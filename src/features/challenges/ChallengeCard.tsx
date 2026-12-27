@@ -1,11 +1,18 @@
-import { useState, type ComponentType, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+} from "react";
 import { m, AnimatePresence } from "framer-motion";
-import { EASE_OUT } from "@/lib/motion";
+import { EASE_OUT, EASE_OUT_CSS } from "@/lib/motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import {
   Clock,
   Trophy,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   LogOut,
   Sprout,
@@ -40,8 +47,10 @@ import ChallengeSportTag from "./ChallengeSportTag";
 import ChallengePeople from "./ChallengePeople";
 import { PEOPLE_COUNT_MIN_VISIBLE, roomPeople } from "@/lib/fillingUp";
 import { haptic } from "@/lib/haptic";
-import { rowMedalFace } from "./rowMedal";
+import { mileageMedals, rowMedalFace } from "./rowMedal";
 import MedalArt from "./MedalArt";
+import MileageBoard from "./MileageBoard";
+import { cn } from "@/lib/utils";
 import { joinFacts } from "@/utils/formatters";
 import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { collectiveTotal as goalTotal } from "./collectiveGoal";
@@ -52,6 +61,7 @@ interface ChallengeCardProps {
   myProgress?: ChallengeParticipant;
   leaderboard?: ChallengeParticipant[];
   joined: boolean;
+  selfUid?: string;
   /* Both action callbacks may return a promise. The card awaits it
      to flip the local busy flag, so the button label becomes
      "Joining…" / "Leaving…" and double-tap is suppressed. */
@@ -207,10 +217,14 @@ function BoardLine({
   challenge,
   entry,
   rank,
+  mileage = false,
+  selfUid,
 }: {
   challenge: Challenge;
   entry: ChallengeParticipant;
   rank: number;
+  mileage?: boolean;
+  selfUid?: string;
 }) {
   const liftUnit = useLiftUnit();
   const distanceUnit = useDistanceUnit();
@@ -219,24 +233,68 @@ function BoardLine({
     challenge.tiers,
     challenge.metric
   );
+  const own = mileage && selfUid && selfUid === entry.uid;
   const name = entry.displayName || "Athlete";
+  const row = useRef<HTMLDivElement>(null);
+  const lastRank = useRef(rank);
+  // Use only the place supplied by the filtered board. The total can
+  // change before the board does, and a distance never implies a rank.
+  useEffect(() => {
+    const previous = lastRank.current;
+    lastRank.current = rank;
+    if (
+      !mileage ||
+      rank === previous ||
+      !row.current?.animate ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const move = row.current.animate(
+      [
+        {
+          transform: `translateY(${Math.sign(previous - rank) * 20}px)`,
+          opacity: 0.5,
+        },
+        { transform: "translateY(0)", opacity: 1 },
+      ],
+      { duration: 420, easing: EASE_OUT_CSS }
+    );
+    return () => move.cancel();
+  }, [mileage, rank]);
   return (
-    <div className="row-divider flex min-h-[48px] items-center gap-3 text-sm [--row-end:0px]">
+    <div
+      ref={row}
+      className={cn(
+        "row-divider flex min-h-[48px] items-center gap-3 text-sm [--row-end:0px]",
+        mileage && "relative min-h-14 px-3",
+        own && "bg-running/10 border-l-2 border-running"
+      )}
+    >
       <span className="w-5 shrink-0 text-right font-medium font-mono tabular-nums text-muted-foreground">
         {rank}
       </span>
       <ProfileLink
         uid={entry.uid}
-        className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch"
+        ariaLabel={mileage ? (own ? "You" : name) : undefined}
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-2.5 self-stretch",
+          mileage && entry.uid && "after:absolute after:inset-0"
+        )}
       >
         <BlockAwareAvatar
           uid={entry.uid}
           photoURL={entry.photoURL}
           displayName={name}
-          size="sm"
+          size={mileage ? "md" : "sm"}
         />
-        <span dir="auto" className="min-w-0 flex-1 truncate text-foreground">
-          {name}
+        <span
+          dir="auto"
+          className={cn(
+            "min-w-0 flex-1 truncate text-foreground",
+            mileage && "font-semibold"
+          )}
+        >
+          {own ? "You" : name}
         </span>
       </ProfileLink>
       <span className="font-semibold font-mono tabular-nums">
@@ -247,7 +305,13 @@ function BoardLine({
           distanceUnit
         )}
       </span>
-      {tier && (
+      {mileage && entry.uid && (
+        <ChevronRight
+          aria-hidden
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+      )}
+      {!mileage && tier && (
         <span
           className="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold text-foreground"
           style={{ boxShadow: `inset 0 0 0 2px ${TIER_COLORS[tier]}` }}
@@ -264,6 +328,7 @@ export function ChallengeCard({
   myProgress,
   leaderboard = [],
   joined,
+  selfUid,
   onJoin,
   onLeave,
   showTimeLeft = true,
@@ -357,7 +422,11 @@ export function ChallengeCard({
      unmapped icon name degrades gracefully instead of leaking the
      string. */
   const HeroIcon = CHALLENGE_ICON_MAP[challenge.icon] ?? Trophy;
-  const face = rowMedalFace(challenge, myProgress, liftUnit, distanceUnit);
+  const mileage = mileageMedals(challenge);
+  const face = mileage
+    ? null
+    : rowMedalFace(challenge, myProgress, liftUnit, distanceUnit);
+  const shownRows = mileage ? 5 : 3;
 
   return (
     /* No entrance of its own: the card is shown only inside a bottom
@@ -369,55 +438,71 @@ export function ChallengeCard({
           opened it for. The sheet's title has the name, so it is not said
           again here. A challenge carries no photograph; its picture is its
           own medal. One that awards none keeps its icon in its place. */}
-      <div className="flex items-center gap-[16px] py-2 @max-[17em]:flex-col @max-[17em]:items-start">
-        {face ? (
-          <MedalArt {...face} size={104} className="shrink-0" />
-        ) : (
-          <span
-            className="grid size-[72px] shrink-0 place-items-center rounded-2xl"
-            style={{ backgroundColor: accentTint, color: accent }}
-          >
-            <HeroIcon size={36} aria-hidden />
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          {status && <p className="text-sm text-muted-foreground">{status}</p>}
-          {progressing ? (
-            <>
-              <p
-                data-challenge-figure=""
-                className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-5xl font-bold font-figure text-foreground @max-[20em]:text-4xl"
-              >
-                <span className="whitespace-nowrap">{figure}</span>
-                {figureUnit && (
-                  <>
-                    {" "}
-                    <span className="font-sans text-base font-semibold text-muted-foreground">
-                      {figureUnit}
-                    </span>
-                  </>
-                )}
-              </p>
-              {next && (
-                <p className="mt-1 text-sm font-semibold text-foreground">
-                  {next}
-                </p>
-              )}
-            </>
+      {mileage ? (
+        <MileageBoard
+          key={JSON.stringify([
+            challenge.id,
+            selfUid ?? myProgress?.uid,
+            joined,
+          ])}
+          medals={mileage}
+          unit={distanceUnit}
+          timeLeft={timeLeft}
+          progress={joined ? myProgress : undefined}
+        />
+      ) : (
+        <div className="flex items-center gap-[16px] py-2 @max-[17em]:flex-col @max-[17em]:items-start">
+          {face ? (
+            <MedalArt {...face} size={104} className="shrink-0" />
           ) : (
-            /* The goal, from the challenge's own target in the reader's
+            <span
+              className="grid size-[72px] shrink-0 place-items-center rounded-2xl"
+              style={{ backgroundColor: accentTint, color: accent }}
+            >
+              <HeroIcon size={36} aria-hidden />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            {status && (
+              <p className="text-sm text-muted-foreground">{status}</p>
+            )}
+            {progressing ? (
+              <>
+                <p
+                  data-challenge-figure=""
+                  className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-5xl font-bold font-figure text-foreground @max-[20em]:text-4xl"
+                >
+                  <span className="whitespace-nowrap">{figure}</span>
+                  {figureUnit && (
+                    <>
+                      {" "}
+                      <span className="font-sans text-base font-semibold text-muted-foreground">
+                        {figureUnit}
+                      </span>
+                    </>
+                  )}
+                </p>
+                {next && (
+                  <p className="mt-1 text-sm font-semibold text-foreground">
+                    {next}
+                  </p>
+                )}
+              </>
+            ) : (
+              /* The goal, from the challenge's own target in the reader's
                units; the stored description only for a metric it cannot
                phrase. */
-            <p className="mt-1 text-xl font-semibold text-foreground text-balance">
-              {goal ? (
-                <InlineNumerals>{goal}</InlineNumerals>
-              ) : (
-                challenge.description
-              )}
-            </p>
-          )}
+              <p className="mt-1 text-xl font-semibold text-foreground text-balance">
+                {goal ? (
+                  <InlineNumerals>{goal}</InlineNumerals>
+                ) : (
+                  challenge.description
+                )}
+              </p>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="space-y-4">
         {/* Join button or progress */}
@@ -432,7 +517,8 @@ export function ChallengeCard({
           >
             {busy === "joining" ? "Joining…" : "Join challenge"}
           </Button>
-        ) : challenge.collectiveTarget && challenge.collectiveTarget > 0 ? (
+        ) : mileage ? null : challenge.collectiveTarget &&
+          challenge.collectiveTarget > 0 ? (
           /* PR 5: group_goal challenge.
              Renders a single collective progress bar instead of the
              per-user tier ladder. The total is the server's, every
@@ -609,7 +695,7 @@ export function ChallengeCard({
             figure and until its first medal is won, then the facts: its sport in words, who is in it and
             the season, and the person's standing. */}
         <div className="space-y-2 text-sm text-muted-foreground">
-          {progressing && !currentTier && (
+          {progressing && !mileage && !currentTier && (
             <p>
               {goal ? (
                 <InlineNumerals>{goal}</InlineNumerals>
@@ -619,7 +705,13 @@ export function ChallengeCard({
             </p>
           )}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <ChallengeSportTag metric={challenge.metric} />
+            {mileage && leaderboard.length > 1 && progressing ? (
+              <h3 className="mr-auto text-xl font-bold text-foreground">
+                Standings
+              </h3>
+            ) : (
+              <ChallengeSportTag metric={challenge.metric} />
+            )}
             {(hasPeople || challenge.season) && (
               <span className="flex items-center gap-1">
                 <ChallengePeople count={challenge.participantCount} />
@@ -641,11 +733,18 @@ export function ChallengeCard({
             person has something on it. The board alone would only repeat
             the figure above to someone who is the only one there. */}
         {leaderboard.length > 1 && progressing && !expanded && (
-          <div className="rounded-2xl bg-card px-4 surface-flat">
-            {leaderboard.slice(0, 3).map((p, i) => (
+          <div
+            className={cn(
+              "rounded-2xl bg-card surface-flat",
+              mileage ? "overflow-hidden" : "px-4"
+            )}
+          >
+            {leaderboard.slice(0, shownRows).map((p, i) => (
               <BoardLine
                 key={p.uid || i}
                 challenge={challenge}
+                mileage={!!mileage}
+                selfUid={selfUid}
                 entry={p}
                 rank={p.rank ?? i + 1}
               />
@@ -654,7 +753,7 @@ export function ChallengeCard({
         )}
 
         {/* Expand toggle */}
-        {joined && leaderboard.length > 3 && (
+        {joined && leaderboard.length > shownRows && (
           <button
             type="button"
             onClick={() => {
@@ -683,11 +782,13 @@ export function ChallengeCard({
             transition={{ duration: 0.2, ease: EASE_OUT }}
             className="overflow-hidden rounded-2xl bg-card surface-flat"
           >
-            <div className="max-h-60 overflow-y-auto px-4">
+            <div className={cn("max-h-60 overflow-y-auto", !mileage && "px-4")}>
               {leaderboard.map((p, i) => (
                 <BoardLine
                   key={p.uid || i}
                   challenge={challenge}
+                  mileage={!!mileage}
+                  selfUid={selfUid}
                   entry={p}
                   rank={p.rank ?? i + 1}
                 />

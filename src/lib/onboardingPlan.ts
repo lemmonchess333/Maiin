@@ -189,7 +189,7 @@ export function savedPastStep(saved: number, step: number): boolean {
 
 /** Stored IDs stay stable even when irrelevant lifting/running chapters are
  *  omitted. The sport is asked first (9, DS12 call 2), and Running first
- *  skips the lifting goal (0) and the lifting week (1). The agreement to
+ *  skips the inline lifting goal (formerly 0) and the lifting week (1). The agreement to
  *  store health details (8, Priv1 call 1) comes before the first body
  *  question: a lifter's limitations (4), or About you's numbers (5).
  *  `runPlan` is a race or an ongoing plan chosen on the running step (3): it
@@ -200,7 +200,7 @@ export function onboardingFlow(
 ): number[] {
   return [
     SPORT_STEP,
-    ...(activity !== "running" ? [0, 1] : []),
+    ...(activity !== "running" ? [1] : []),
     ...(activity !== "lifting" ? [3] : []),
     ...(activity !== "lifting" && runPlan ? [RUN_PLAN_STEP] : []),
     ...(activity !== "running" ? [2] : []),

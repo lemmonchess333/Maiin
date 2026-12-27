@@ -3,7 +3,7 @@
   "screens": {
     "src/pages/Food.tsx": {
       "draws": "the Food page: its order, wheel to food log",
-      "look": "51a3b77f7db92803"
+      "look": "9ef4d885a78dc5f4"
     },
     "src/components/food/FoodDateBar.tsx": {
       "draws": "the Food page's header row",
@@ -31,7 +31,7 @@
     },
     "src/components/FoodAnalyzer.tsx": {
       "draws": "the result sheet",
-      "look": "60cb60dc3b6fd40b"
+      "look": "e82319b6c6d42cfb"
     },
     "src/components/BottomNavigation.tsx": {
       "draws": "the web's tab bar",

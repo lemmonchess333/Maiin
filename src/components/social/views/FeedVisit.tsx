@@ -16,6 +16,7 @@ export default function FeedVisit({
   uid,
   following,
   items,
+  opening,
   canFollow,
   saved,
   toggle,
@@ -24,6 +25,7 @@ export default function FeedVisit({
   uid?: string | null;
   following: boolean;
   items: FeedItem[];
+  opening: boolean;
   canFollow: boolean;
   saved: string[];
   toggle: (id: string) => void;
@@ -40,9 +42,11 @@ export default function FeedVisit({
       );
     return seen && seen !== "0" ? Date.parse(seen) : 0;
   });
-  const [anchor, setAnchor] = useState(items[0]?.id);
+  const [anchor, setAnchor] = useState<string>();
   const index = items.findIndex((item) => item.id === anchor);
-  if (index < 0 && items[0]?.id !== anchor) setAnchor(items[0]?.id);
+  if (opening) {
+    if (anchor !== undefined) setAnchor(undefined);
+  } else if (index < 0 && items[0]?.id !== anchor) setAnchor(items[0]?.id);
   const visible = index > 0 ? items.slice(index) : items;
   const isNew = (post: FeedItem) =>
     cutoff > 0 && instant(post.createdAt) > cutoff;

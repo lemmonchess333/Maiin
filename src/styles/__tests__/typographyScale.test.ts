@@ -203,6 +203,7 @@ describe("typography scale contracts", () => {
     const ALLOWED = new Set([
       "components/home/HomeMomentRow.tsx",
       "components/home/SessionHero.tsx",
+      "components/onboarding/SetupTheme.tsx",
       "components/review/ReviewOpening.tsx",
       "components/review/TrainingRecapStory.tsx",
       "components/share/ShareCardRenderer.tsx",

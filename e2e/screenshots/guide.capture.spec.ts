@@ -109,7 +109,6 @@ test("a new account meets each hint where it is used, and no walk", async ({
   const next = () =>
     page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("radio", { name: "Strength first" }).click();
-  await next();
   await page.getByRole("radio", { name: "Build muscle" }).click();
   await next();
   await next();

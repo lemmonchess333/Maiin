@@ -1,4 +1,6 @@
 import "@fontsource-variable/archivo/wght.css";
+import "@/styles/archivo-cover.css";
+import { isMileage, mileageRenderer } from "@/features/challenges/mileageArt";
 import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
 import { THEME } from "@/lib/theme";
 import type { BadgeTier } from "./badges";
@@ -196,13 +198,14 @@ function drawEngravedText(
 /**
  * Draw the front face of a 3D badge or challenge medal onto a square canvas.
  * Renders bespoke WebP artwork when loaded, or a crisp brushed metallic emblem
- * immediately so the 3D coin looks complete on frame 1.
+ * immediately so the 3D coin looks complete on frame 1. For Mileage,
+ * return the pending enamel repaint so Three can refresh its texture.
  */
 export function drawMedalFrontCanvas(
   canvas: HTMLCanvasElement,
   spec: MedalFaceSpec,
   artImage?: HTMLImageElement | null
-): void {
+): Promise<void> | void {
   const size = canvas.width || 512;
   if (canvas.width !== size) canvas.width = size;
   if (canvas.height !== size) canvas.height = size;
@@ -362,6 +365,21 @@ export function drawMedalFrontCanvas(
     ctx.font = `800 ${Math.round(size * 0.044)}px ${TEXT_FACE}`;
     ctx.fillText(spec.edition.toUpperCase(), half, stripY + stripH / 2 + 1);
     ctx.restore();
+  }
+
+  const { tier, figure, unit, edition } = spec;
+  if (spec.shape === "round" && figure && unit && isMileage(tier, unit)) {
+    const displayFont = "'Archivo Cover'";
+    return mileageRenderer(displayFont).then((mint) => {
+      const coin = mint(
+        { tier, figure, unit, edition, displayFont, width: size },
+        "face"
+      );
+      // On the flat drawing the rim ends at radius 189 of 200. Crop
+      // that margin so it meets the 3D plate's own bevel.
+      const span = size * (200 / 188);
+      ctx.drawImage(coin, (size - span) / 2, (size - span) / 2, span, span);
+    });
   }
 }
 

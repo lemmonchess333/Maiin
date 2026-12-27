@@ -101,7 +101,7 @@ test.describe("the first run, as a new person meets it", () => {
 
       // The welcome, then the way back in for someone with an account.
       await page.goto("/Maiin/");
-      await expect(button(page, "Get started").first()).toBeVisible({
+      await expect(button(page, "Build my week").first()).toBeVisible({
         timeout: 20_000,
       });
       await shoot("welcome");
@@ -124,7 +124,6 @@ test.describe("the first run, as a new person meets it", () => {
         .getByRole("radio", { name: "Run + strength", exact: true })
         .click();
       await shoot("setup-sport-chosen");
-      await next();
       await page
         .getByRole("radiogroup", { name: SETUP.goals })
         .waitFor({ state: "visible" });

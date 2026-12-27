@@ -37,6 +37,8 @@ import ChoiceRadioGroup, {
   type ChoiceRadioOption,
 } from "@/components/onboarding/ChoiceRadioGroup";
 import { resolvePlanRevealCover } from "@/lib/planPhotos";
+import SetupCover from "@/components/onboarding/SetupCover";
+import SetupTheme from "@/components/onboarding/SetupTheme";
 import { openingDay } from "@/lib/weekPreviewDay";
 import { useScrollerCover } from "@/hooks/useScrollerCover";
 import { spaceEditorialImage } from "@/lib/editorialImages";
@@ -302,7 +304,7 @@ const STEP_META = [
     "What would you like to work towards?",
     "Choose the focus for your training plan.",
   ],
-  ["Find your starting rhythm", "Choose how often you lift, and for how long."],
+  ["How often?", "Choose how often you lift, and for how long."],
   [LIFT_KIT_QUESTION.title, LIFT_KIT_QUESTION.hint],
   [
     "How does running fit in?",
@@ -317,46 +319,36 @@ const STEP_META = [
   ["Your plan", "Your first week, built from your answers."],
   [HEALTH_CONSENT_COPY.title, HEALTH_CONSENT_COPY.stored],
   // DS12 call 2: the sport, setup's first question.
-  [
-    "How do you want to train?",
-    "Start with one or both. You can add the other any time.",
-  ],
+  ["How do you train?", "You can change this any time."],
   // The plan chosen on the running step; a race says its own (`Your race`).
   ["Your running plan", "What you want from it, and where you start from."],
 ];
-/* Each goal uses Tropos's drawn exercise / runner art beside its words,
-   keeping onboarding visually unified with Train without mismatched
-   stock photos. Support my running takes the running tone. */
+/* The goal pills retain descriptions for assistive technology. */
 const GOALS: ChoiceRadioOption<PrimaryGoal>[] = [
   {
     value: "hypertrophy",
     label: goalLabel("hypertrophy"),
     desc: "Higher reps, more volume",
-    art: { kind: "exercise", id: "db-curl" },
   },
   {
     value: "strength",
     label: goalLabel("strength"),
     desc: "Heavier lifts, lower reps",
-    art: { kind: "exercise", id: "squat" },
   },
   {
     value: "fat_loss",
     label: goalLabel("fat_loss"),
     desc: "Keeps muscle as you lose fat",
-    art: { kind: "exercise", id: "kettlebell-swing" },
   },
   {
     value: "general",
     label: goalLabel("general"),
     desc: "Balanced training",
-    art: { kind: "exercise", id: "push-ups" },
   },
   {
     value: "running",
     label: goalLabel("running"),
     desc: "Lifting that suits your runs",
-    art: { kind: "run", pose: "run-easy" },
   },
 ];
 
@@ -547,7 +539,9 @@ export default function Onboarding() {
   );
   /* Running first answers the goal (Support my running), since its flow
      asks no lifting goal; leaving Running first unasks it again. */
-  const goalFromSportRef = useRef(false);
+  const [liftGoalPreference, setLiftGoalPreference] = useState(
+    draft?.liftGoalPreference
+  );
   const [runningConfirmed, setRunConfirmed] = useState(
     draft?.runConfirmed ?? pastStep(3)
   );
@@ -579,7 +573,11 @@ export default function Onboarding() {
   );
   const [primaryGoal, setPrimaryGoal] = useState<
     OnboardingDraft["primaryGoal"]
-  >(draft?.primaryGoal ?? "hypertrophy");
+  >(
+    trainingActivity === "running"
+      ? "running"
+      : (draft?.primaryGoal ?? "hypertrophy")
+  );
   const [liftDaysPreference, setDaysPerWeek] = useState<
     Exclude<OnboardingDraft["daysPerWeek"], 0>
   >(draft?.liftDaysPreference ?? (draft?.daysPerWeek || 4));
@@ -664,7 +662,7 @@ export default function Onboarding() {
   // The starter goal's runs a week, two or three, three unless asked for
   // two; apart from a race plan's, which starts at two (Pgm7 A7).
   const [starterRunDays, setStarterRunDays] = useState<number>(() =>
-    draft?.runMode === "starter"
+    draft?.runMode === "starter" || draft?.runDaysPicked
       ? Math.min(STARTER_MOST_RUNS_A_WEEK, Math.max(2, draft.weeklyRunDays))
       : STARTER_MOST_RUNS_A_WEEK
   );
@@ -673,7 +671,16 @@ export default function Onboarding() {
     Math.max(MIN_RACE_RUN_DAYS, draft?.weeklyRunDays ?? MIN_RACE_RUN_DAYS)
   );
   // The runs a week the plan is built on: the starter goal's own count.
+  const [runDaysPicked, setRunDaysPicked] = useState(
+    draft?.runDaysPicked ?? false
+  );
   const planRunDays = runMode === "starter" ? starterRunDays : weeklyRunDays;
+  function pickRunDays(value: string) {
+    const days = Number(value);
+    setRunDaysPicked(true);
+    setWeeklyRunDays(days);
+    setStarterRunDays(Math.min(STARTER_MOST_RUNS_A_WEEK, days));
+  }
   const [raceDistance, setRaceDistance] = useState<RaceDistance>(
     draft?.raceDistance ?? "10k"
   );
@@ -788,6 +795,7 @@ export default function Onboarding() {
       runMode: draftRunMode,
       rollingGoal: draftRollingGoal,
       weeklyRunDays: planRunDays,
+      runDaysPicked,
       raceDistance,
       raceTargetDate,
       raceEntry,
@@ -813,6 +821,7 @@ export default function Onboarding() {
       weightDisplayUnit,
       returnToReview,
       trainingActivity,
+      liftGoalPreference,
       liftDaysPreference,
       sessionMinutes,
       barbellAtHome,
@@ -841,6 +850,7 @@ export default function Onboarding() {
       draftRunMode,
       draftRollingGoal,
       planRunDays,
+      runDaysPicked,
       raceDistance,
       raceTargetDate,
       raceEntry,
@@ -867,6 +877,7 @@ export default function Onboarding() {
       weightDisplayUnit,
       returnToReview,
       trainingActivity,
+      liftGoalPreference,
       liftDaysPreference,
       sessionMinutes,
       barbellAtHome,
@@ -1121,6 +1132,10 @@ export default function Onboarding() {
   const askedPullUps = asksPullUps(equipment, pullUpBar, experience)
     ? pullUps
     : undefined;
+  // Before a hybrid athlete has answered the running question, show the
+  // ongoing plan we would suggest. Nothing is saved as a running answer.
+  const suggestRuns =
+    step === 1 && trainingActivity === "both" && !runConfirmed;
   const plan = useMemo(
     () =>
       buildOnboardingPlan(
@@ -1133,7 +1148,7 @@ export default function Onboarding() {
           experience,
           runFrequency,
           runMode: draftRunMode,
-          rollingGoal: draftRollingGoal,
+          rollingGoal: suggestRuns ? rollingGoal : draftRollingGoal,
           weeklyRunDays: planRunDays,
           raceDistance,
           raceTargetDate,
@@ -1168,6 +1183,8 @@ export default function Onboarding() {
       runFrequency,
       draftRunMode,
       draftRollingGoal,
+      suggestRuns,
+      rollingGoal,
       planRunDays,
       raceDistance,
       raceTargetDate,
@@ -1376,7 +1393,7 @@ export default function Onboarding() {
     answersValid && displayNameValidation.valid,
     // The agreement's own button is the answer: I agree always goes on.
     true,
-    activityConfirmed,
+    activityConfirmed && goalConfirmed,
     validRun && usualDaysHold,
   ];
   /* The review's button stays live while only the name stands in the way
@@ -2093,9 +2110,10 @@ export default function Onboarding() {
           runMode: effectiveRunMode,
           rollingGoal: savedRollingGoal,
           raceDistance,
-          raceSpacePhoto: raceEventSpaceId
-            ? spaceEditorialImage(raceEventSpaceId)
-            : null,
+          raceSpacePhoto:
+            runMode === "race_prep" && raceEventSpaceId
+              ? spaceEditorialImage(raceEventSpaceId)
+              : null,
         })
       : null;
   useScrollerCover(scrollRef, revealRef, revealCover !== null);
@@ -2282,7 +2300,7 @@ export default function Onboarding() {
           chapter's name between them; the bar under it says which of them
           it is and how far through. The side columns are equal, so the
           name is centred on the screen whichever of the two is drawn. */}
-      <div className="grid min-h-11 grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center gap-2 text-sm">
+      <div className="grid min-h-11 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 text-sm">
         <div>
           {canGoBack && <BackButton onClick={goBack} disabled={saving} />}
         </div>
@@ -2291,7 +2309,8 @@ export default function Onboarding() {
         <span className="text-center text-muted-foreground">
           {!revealCover && chapters[chapter]}
         </span>
-        <div className="-mr-[12px] justify-self-end">
+        <div className="-mr-[12px] flex justify-self-end">
+          {!user && <SetupTheme photo={!!revealCover} />}
           {user ? (
             <IconButton
               aria-label="Account settings"
@@ -2309,7 +2328,10 @@ export default function Onboarding() {
           )}
         </div>
       </div>
-      <ol className="flex gap-2" aria-label="Setup chapters">
+      <ol
+        className={revealCover ? "sr-only" : "flex gap-2"}
+        aria-label="Setup chapters"
+      >
         {chapters.map((name, index) => (
           <li
             key={name}
@@ -2413,16 +2435,16 @@ export default function Onboarding() {
           >
             {revealCover && (
               <>
-                <img
-                  src={revealCover.src}
-                  alt=""
-                  aria-hidden="true"
-                  decoding="async"
-                  draggable={false}
-                  className="absolute inset-0 -z-10 size-full object-cover"
-                  style={{ objectPosition: revealCover.focus ?? "center" }}
+                <SetupCover
+                  cover={revealCover}
+                  activity={trainingActivity}
+                  equipment={equipment}
+                  race={
+                    effectiveRunMode === "race_prep" ||
+                    (runMode === "race_prep" && !!raceEventSpaceId)
+                  }
                 />
-                <span aria-hidden="true" className="photo-hero-scrim -z-10" />
+                <span aria-hidden="true" className="setup-scrim -z-10" />
                 {header}
               </>
             )}
@@ -2434,7 +2456,11 @@ export default function Onboarding() {
                   "font-extrabold focus:outline-none",
                   revealCover
                     ? "text-hero text-stage-foreground text-balance"
-                    : "text-h1"
+                    : "text-h1",
+                  revealCover &&
+                    !saveView &&
+                    reveal.kind === "week" &&
+                    "photo-hero__title setup-heading"
                 )}
               >
                 {saveView
@@ -2480,11 +2506,17 @@ export default function Onboarding() {
                       : HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY.body
                     : step === 5 && !hasLifting
                       ? "Your name, then what sets your food targets."
-                      : step === 7
-                        ? reveal.detail
-                        : step === RUN_PLAN_STEP && runMode === "race_prep"
-                          ? "How far, when, and where you start from."
-                          : STEP_META[step][1]}
+                      : step === 1 && trainingActivity === "both"
+                        ? "Choose your lifts and runs together."
+                        : step === 7
+                          ? reveal.kind === "week" &&
+                            trainingActivity === "both" &&
+                            !freeRunning
+                            ? `Run + strength · ${goalLabel(primaryGoal)}`
+                            : reveal.detail
+                          : step === RUN_PLAN_STEP && runMode === "race_prep"
+                            ? "How far, when, and where you start from."
+                            : STEP_META[step][1]}
                 </p>
               )}
             </div>
@@ -2535,22 +2567,17 @@ export default function Onboarding() {
                     setRunFrequency("occasional");
                     setRunConfirmed(false);
                   }
-                  /* Running first asks no lifting goal, so it is Support
-                     my running; leaving it asks the goal again. */
+                  // Never apply a hidden lifting goal to a running-only plan.
+                  // Keep the explicit answer for a switch back, even after reload.
                   if (activity === "running") {
-                    if (!goalConfirmed) {
-                      setPrimaryGoal("running");
-                      setGoalConfirmed(true);
-                      goalFromSportRef.current = true;
-                    }
-                  } else if (
-                    goalFromSportRef.current ||
-                    (trainingActivity === "running" &&
-                      primaryGoal === "running")
-                  ) {
-                    setGoalConfirmed(false);
-                    setPrimaryGoal("hypertrophy");
-                    goalFromSportRef.current = false;
+                    setLiftGoalPreference(
+                      goalConfirmed ? primaryGoal : undefined
+                    );
+                    setPrimaryGoal("running");
+                    setGoalConfirmed(true);
+                  } else if (trainingActivity === "running") {
+                    setGoalConfirmed(liftGoalPreference !== undefined);
+                    setPrimaryGoal(liftGoalPreference ?? "hypertrophy");
                   }
                 }}
               />
@@ -2567,57 +2594,76 @@ export default function Onboarding() {
               />
             </div>
           )}
-          {step === 0 && (
+          {step === SPORT_STEP && activityConfirmed && hasLifting && (
             <div className="space-y-3">
+              <h2 className="text-base font-semibold">
+                What should lifting help with?
+              </h2>
               <ChoiceRadioGroup<PrimaryGoal>
+                pills
                 ariaLabel="Training goal"
                 options={GOALS}
                 value={goalConfirmed ? primaryGoal : null}
                 onChange={(goal) => {
                   setPrimaryGoal(goal);
                   setGoalConfirmed(true);
-                  goalFromSportRef.current = false;
+                  setLiftGoalPreference(goal);
                 }}
               />
             </div>
           )}
-          {step === 1 && (
+          {step === 1 && hasLifting && (
             <div className="space-y-5">
-              {hasLifting && (
-                <LiftWeekQuestion
-                  days={liftDaysPreference}
-                  onDaysChange={(next) => {
-                    setDaysPerWeek(next);
-                    setLiftDaysConfirmed(true);
-                  }}
-                  minutes={sessionMinutes}
-                  onMinutesChange={(next) => {
-                    setSessionMinutes(next);
-                    setLiftDaysConfirmed(true);
-                  }}
-                />
+              <WeekPreview
+                schedule={plan.weekSchedule}
+                workouts={plan.programState.workouts}
+                runDays={plan.programState.runDays}
+                draft
+                compact
+                freeRunning={freeRunning}
+                easyPaceSPerKm={longRunPace}
+                intervalPaceSPerKm={intervalPaceSPerKm}
+              />
+              <LiftWeekQuestion
+                labelled
+                days={liftDaysPreference}
+                onDaysChange={(next) => {
+                  setDaysPerWeek(next);
+                  setLiftDaysConfirmed(true);
+                }}
+                minutes={sessionMinutes}
+                onMinutesChange={(next) => {
+                  setSessionMinutes(next);
+                  setLiftDaysConfirmed(true);
+                }}
+              />
+              {trainingActivity === "both" && !freeRunning && (
+                <div className="space-y-2">
+                  <h2 className="text-base font-semibold">Runs per week</h2>
+                  <SegmentedControl
+                    ariaLabel="Runs per week"
+                    value={String(planRunDays)}
+                    options={RUN_DAY_OPTIONS.filter(
+                      ({ value }) =>
+                        Number(value) <=
+                        (runMode === "starter" || suggestRuns
+                          ? STARTER_MOST_RUNS_A_WEEK
+                          : 7)
+                    )}
+                    onChange={pickRunDays}
+                  />
+                  {suggestRuns && (
+                    <p className="text-sm text-muted-foreground">
+                      Next, choose a running plan or log runs as you go.
+                    </p>
+                  )}
+                </div>
               )}
-              <p className="text-sm text-muted-foreground">
-                {hasLifting
-                  ? "The draft below follows your choices."
-                  : "No lifts will be scheduled."}
-              </p>
-              {hasLifting && !usualDaysOnRunStep && (
+              {!usualDaysOnRunStep && (
                 <UsualDaysQuestion
                   days={trainingDays}
                   onChange={setTrainingDays}
                   fewest={fewestDays}
-                />
-              )}
-              {hasLifting && (
-                <WeekPreview
-                  schedule={plan.weekSchedule}
-                  workouts={plan.programState.workouts}
-                  runDays={plan.programState.runDays}
-                  draft
-                  freeRunning={freeRunning}
-                  easyPaceSPerKm={longRunPace}
-                  intervalPaceSPerKm={intervalPaceSPerKm}
                 />
               )}
             </div>
@@ -2651,9 +2697,10 @@ export default function Onboarding() {
                        plan: two at least (Pgm7 A7). Free running plans
                        none (Run9a), so its weekly target is 0 whichever
                        level is picked, pinned in Onboarding.test.tsx. */
-                    setWeeklyRunDays(
-                      level === "regular" ? 3 : MIN_RACE_RUN_DAYS
-                    );
+                    if (!runDaysPicked)
+                      setWeeklyRunDays(
+                        level === "regular" ? 3 : MIN_RACE_RUN_DAYS
+                      );
                   }}
                 />
               </div>
@@ -2697,7 +2744,7 @@ export default function Onboarding() {
                         <SegmentedControl<"2" | "3">
                           ariaLabel="Runs per week"
                           value={starterRunDays <= 2 ? "2" : "3"}
-                          onChange={(next) => setStarterRunDays(Number(next))}
+                          onChange={pickRunDays}
                           options={[
                             { value: "2", label: "2" },
                             { value: "3", label: "3" },
@@ -2728,7 +2775,7 @@ export default function Onboarding() {
                     <SegmentedControl<string>
                       ariaLabel="Runs per week"
                       value={String(weeklyRunDays)}
-                      onChange={(next) => setWeeklyRunDays(Number(next))}
+                      onChange={pickRunDays}
                       options={RUN_DAY_OPTIONS}
                     />
                   </div>
@@ -2814,7 +2861,7 @@ export default function Onboarding() {
                     <SegmentedControl<string>
                       ariaLabel="Runs per week"
                       value={String(weeklyRunDays)}
-                      onChange={(next) => setWeeklyRunDays(Number(next))}
+                      onChange={pickRunDays}
                       options={RUN_DAY_OPTIONS}
                     />
                   </div>
@@ -3212,6 +3259,7 @@ export default function Onboarding() {
                 </Suspense>
               )}
               <WeekPreview
+                onEdit={() => edit(hasLifting ? 1 : 3)}
                 schedule={plan.weekSchedule}
                 workouts={plan.programState.workouts}
                 runDays={plan.programState.runDays}
@@ -3324,7 +3372,8 @@ export default function Onboarding() {
                       value: goalConfirmed
                         ? goalLabel(primaryGoal)
                         : "Choose your goal",
-                      target: 0,
+                      target: SPORT_STEP,
+                      liftOnly: true,
                       invalid: !goalConfirmed,
                     },
                     {
@@ -3379,9 +3428,7 @@ export default function Onboarding() {
                     .filter(
                       (row) =>
                         hasLifting ||
-                        (row.target !== 0 &&
-                          row.target !== 2 &&
-                          row.target !== 4)
+                        (!row.liftOnly && row.target !== 2 && row.target !== 4)
                     )
                     .map((row) => (
                       <div
@@ -3561,7 +3608,7 @@ export default function Onboarding() {
           )}
           {step === 7 && !user && (
             <p className="text-sm text-muted-foreground">
-              Next, save your plan to an account.
+              Next, choose how to sign in.
             </p>
           )}
           <Button
@@ -3587,7 +3634,7 @@ export default function Onboarding() {
                     ? "Start my plan"
                     : // Signed out, Save your plan comes next, not
                       // the plan itself.
-                      "Continue"
+                      "Save my plan"
                 : step === HEALTH_CONSENT_STEP
                   ? HEALTH_CONSENT_COPY.agree
                   : returnToReview && nextReturnStep === 7

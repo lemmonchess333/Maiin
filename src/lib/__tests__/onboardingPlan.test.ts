@@ -248,18 +248,17 @@ describe("supported running-only plans", () => {
     // DS12 call 2: the sport first (9); Running first asks no lifting
     // goal (0) or lifting week (1).
     expect(onboardingFlow("running")).toEqual([9, 3, 8, 5, 7]);
-    expect(onboardingFlow("lifting")).toEqual([9, 0, 1, 2, 8, 4, 5, 7]);
-    expect(onboardingFlow("both")).toEqual([9, 0, 1, 3, 2, 8, 4, 5, 7]);
+    expect(onboardingFlow("lifting")).toEqual([9, 1, 2, 8, 4, 5, 7]);
+    expect(onboardingFlow("both")).toEqual([9, 1, 3, 2, 8, 4, 5, 7]);
     // A race or an ongoing plan has a screen of its own after the runs.
     expect(onboardingFlow("running", true)).toEqual([9, 3, 10, 8, 5, 7]);
-    expect(onboardingFlow("both", true)).toEqual([
-      9, 0, 1, 3, 10, 2, 8, 4, 5, 7,
-    ]);
+    expect(onboardingFlow("both", true)).toEqual([9, 1, 3, 10, 2, 8, 4, 5, 7]);
     expect(onboardingFlow("lifting", true)).toEqual(onboardingFlow("lifting"));
   });
 
   it("opens a draft on its step, or the last of this flow before it", () => {
     // A lifting week saved before the sport became Running first.
+    expect(resumeStepIn(onboardingFlow("both"), 0)).toBe(9);
     expect(resumeStepIn(onboardingFlow("running"), 1)).toBe(9);
     expect(resumeStepIn(onboardingFlow("running"), 2)).toBe(3);
     expect(resumeStepIn(onboardingFlow("lifting"), 3)).toBe(1);
@@ -283,10 +282,8 @@ describe("supported running-only plans", () => {
 
   /* Priv1 call 1: the agreement to store health details comes before the
      first body question, which is the limitations a lifter is asked (4)
-     and, for a runner, About you's numbers (5). Setup stays within eight
-     screens, nine for a plan with both sports, whose sport and lifting
-     goal are each a screen of their own (DESIGN_GUIDE §14n rule 49, owner
-     2026-11-30). */
+     and, for a runner, About you's numbers (5). The sport and lifting
+     goal now share the first question. */
   it.each(["running", "lifting", "both"] as const)(
     "asks a %s plan for the agreement before any body question",
     (activity) => {
@@ -297,7 +294,7 @@ describe("supported running-only plans", () => {
         const at = flow.indexOf(ONBOARDING_STEP_IDS.indexOf(body));
         if (at !== -1) expect(at).toBeGreaterThan(consent);
       }
-      expect(flow.length).toBeLessThanOrEqual(activity === "both" ? 9 : 8);
+      expect(flow.length).toBeLessThanOrEqual(activity === "both" ? 8 : 7);
     }
   );
 });

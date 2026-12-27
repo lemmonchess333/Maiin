@@ -886,7 +886,7 @@ select.ds-input:focus {
   background: linear-gradient(
     to bottom,
     rgb(0 0 0 / 0) 0,
-    rgb(0 0 0 / 0.42) 120px,
+    rgb(0 0 0 / 0.6) 120px,
     rgb(0 0 0 / 0.72) 230px,
     rgb(0 0 0 / 0.86) 100%
   );
@@ -895,6 +895,9 @@ select.ds-input:focus {
 /* A soft shadow under the words, for the brightest part of a photograph
    (a white studio wall, a cloud) that the ground has not yet darkened. */
 .welcome-copy h1 {
+  --title-size: 3.375rem;
+  --title-fit: 13vw;
+  --title-cap: 4rem;
   text-shadow: 0 1px 14px rgb(0 0 0 / 0.45);
 }
 .welcome-copy h1 + p {
@@ -1708,6 +1711,23 @@ html.launching [data-launch-home] [data-brand-mark] {
   gap: 32px;
   min-height: calc(304px + max(1rem, var(--safe-top)));
   padding: max(1rem, var(--safe-top)) 16px 40px;
+}
+.setup-heading {
+  --title-size: 2.5rem;
+  --title-fit: 8.7vw;
+  --title-cap: 3.5rem;
+}
+.setup-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0.58),
+    transparent 36%,
+    transparent 42%,
+    rgb(0 0 0 / 0.68) 74%,
+    hsl(var(--stage)) 100%
+  );
 }
 .reveal-hero--short .reveal-hero__stage {
   gap: 20px;

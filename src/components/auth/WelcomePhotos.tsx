@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 import { useDarkStage } from "@/hooks/useDarkStage";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { WELCOME_PHOTOS, WELCOME_PHOTO_HOLD_MS } from "@/lib/welcomePhotos";
@@ -16,7 +17,16 @@ import { WELCOME_PHOTOS, WELCOME_PHOTO_HOLD_MS } from "@/lib/welcomePhotos";
  * photograph stays, and the others are never fetched.
  */
 export default function WelcomePhotos() {
+  const dark = useIsDarkTheme();
+  return <Rotation dark={dark} key={String(dark)} />;
+}
+
+// A new sequence resets image readiness too, even on a slow first load.
+function Rotation({ dark }: { dark: boolean }) {
   const reduced = useReducedMotion();
+  const photos = dark
+    ? [...WELCOME_PHOTOS.slice(2), ...WELCOME_PHOTOS.slice(0, 2)]
+    : WELCOME_PHOTOS;
   // The phone's clock is over the photographs, which are dark in both themes.
   useDarkStage();
   const [shown, setShown] = useState(0);
@@ -65,7 +75,7 @@ export default function WelcomePhotos() {
 
   return (
     <div className="welcome-photos" aria-hidden="true">
-      {WELCOME_PHOTOS.map((photo, index) =>
+      {photos.map((photo, index) =>
         index === 0 || cycles ? (
           <img
             key={photo.src}

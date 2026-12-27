@@ -50,7 +50,7 @@ const show = () =>
       <Login />
     </MemoryRouter>
   );
-/** The sign-in form, by "Sign in" under Get started on the welcome. */
+/** The sign-in form, by "Sign in" under Build my week on the welcome. */
 const showSignIn = () => {
   const view = show();
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
@@ -112,7 +112,7 @@ describe("Login — after deleting the account", () => {
     cleanup();
     show();
     expect(
-      screen.getByRole("button", { name: "Get started" })
+      screen.getByRole("button", { name: "Build my week" })
     ).toBeInTheDocument();
     expect(screen.queryByText(/account and all data/)).toBeNull();
   });
@@ -122,9 +122,9 @@ describe("Login — who sees which screen", () => {
   /* The welcome is a dark photograph in either theme, so its button is
      filled in the stage's colours. The theme's fill is near-black in
      light: a dark button on a dark photograph, on the first screen. */
-  it("fills Get started in the stage's colours, not the theme's", () => {
+  it("fills Build my week in the stage's colours, not the theme's", () => {
     show();
-    const getStarted = screen.getByRole("button", { name: "Get started" });
+    const getStarted = screen.getByRole("button", { name: "Build my week" });
     expect(getStarted).toHaveClass("bg-stage-foreground", "text-stage");
     expect(getStarted).not.toHaveClass("bg-foreground");
   });
@@ -133,7 +133,7 @@ describe("Login — who sees which screen", () => {
     show();
     expect(
       screen.getByRole("heading", {
-        name: "Your training and food, planned together",
+        name: "Run. Lift. Or do both.",
       })
     ).toBeInTheDocument();
     expect(screen.queryByText("Welcome back")).toBeNull();
@@ -142,8 +142,8 @@ describe("Login — who sees which screen", () => {
   });
 
   /* A6: the account is made at the end of setup, on Save your plan, so
-     Get started opens setup's first question, with no form before it. */
-  it("Get started opens setup, before any account", () => {
+     Build my week opens setup's first question, with no form before it. */
+  it("Build my week opens setup, before any account", () => {
     render(
       <MemoryRouter>
         <Routes>
@@ -152,7 +152,7 @@ describe("Login — who sees which screen", () => {
         </Routes>
       </MemoryRouter>
     );
-    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    fireEvent.click(screen.getByRole("button", { name: "Build my week" }));
     expect(screen.getByText("Setup")).toBeInTheDocument();
     expect(screens()).toEqual(["welcome"]);
   });
@@ -198,7 +198,7 @@ describe("Login — who sees which screen", () => {
     show();
     expect(
       screen.getByRole("heading", {
-        name: "Your training and food, planned together",
+        name: "Run. Lift. Or do both.",
       })
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(/email/i)).toBeNull();
@@ -238,7 +238,7 @@ describe("Login — who sees which screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back to welcome" }));
     expect(
       screen.getByRole("heading", {
-        name: "Your training and food, planned together",
+        name: "Run. Lift. Or do both.",
       })
     ).toBeInTheDocument();
   });
@@ -273,7 +273,7 @@ describe("Login — what the signed-out screens show", () => {
     // which are fixed, not the theme's.
     expect(
       screen.getByRole("heading", {
-        name: "Your training and food, planned together",
+        name: "Run. Lift. Or do both.",
       })
     ).toHaveClass("text-stage-foreground");
   });
@@ -326,7 +326,7 @@ describe("Login — agreeing to the Terms", () => {
   it("is not on the welcome screen, where no account can be made", () => {
     show();
     expect(
-      screen.getByRole("button", { name: "Get started" })
+      screen.getByRole("button", { name: "Build my week" })
     ).toBeInTheDocument();
     expect(screen.queryByText(/By continuing, you agree/)).toBeNull();
     // The welcome screen keeps its own links to both documents.
@@ -626,7 +626,7 @@ describe("Login — reading the Terms and coming back", () => {
     cleanup();
     show();
     expect(
-      screen.getByRole("button", { name: "Get started" })
+      screen.getByRole("button", { name: "Build my week" })
     ).toBeInTheDocument();
   });
 });

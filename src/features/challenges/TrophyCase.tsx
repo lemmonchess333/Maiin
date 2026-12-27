@@ -97,6 +97,7 @@ export default function TrophyCase({
               <MedalArt
                 {...medalFace(medal, liftUnit, distanceUnit)}
                 size={70}
+                variant="coin"
               />
               <span
                 dir="auto"

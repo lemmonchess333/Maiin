@@ -346,7 +346,7 @@ async function signOutViaUI(page: Page): Promise<void> {
     .getByRole("button", { name: "Sign out" })
     .click();
   await page
-    .getByRole("button", { name: "Get started", exact: true })
+    .getByRole("button", { name: "Build my week", exact: true })
     .waitFor({ state: "visible", timeout: 20_000 });
 }
 

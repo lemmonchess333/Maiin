@@ -168,6 +168,7 @@ export default function BestPrintSheet({
           </p>
         )}
         <Button
+          variant="neutral"
           className="w-full"
           disabled={!image || busy}
           onClick={() => void save()}

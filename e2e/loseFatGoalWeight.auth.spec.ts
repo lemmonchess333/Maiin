@@ -57,7 +57,6 @@ test.describe("lose fat with a goal weight", () => {
       const next = () =>
         page.getByRole("button", { name: "Continue", exact: true }).click();
       await page.getByRole("radio", { name: "Strength first" }).click();
-      await next();
       await page.getByRole("radio", { name: "Lose fat" }).click();
       await next();
       await next();

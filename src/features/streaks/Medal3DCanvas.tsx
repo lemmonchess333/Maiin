@@ -186,7 +186,7 @@ export default function Medal3DCanvas({
     const frontCanvas = document.createElement("canvas");
     frontCanvas.width = 512;
     frontCanvas.height = 512;
-    drawMedalFrontCanvas(frontCanvas, spec);
+    const enamel = drawMedalFrontCanvas(frontCanvas, spec);
 
     const backCanvas = document.createElement("canvas");
     backCanvas.width = 512;
@@ -304,18 +304,25 @@ export default function Medal3DCanvas({
 
     let disposed = false;
 
-    // Upgrade front texture seamlessly once bespoke badge/medal artwork finishes loading.
-    if (spec.imageSrc) {
+    // Enamel has lower metalness than the polished blank. If a lazy
+    // renderer or image fails, the initial drawing stays on the plate.
+    function showEnamel() {
+      if (disposed) return;
+      frontTex.needsUpdate = true;
+      frontMaterial.metalness = 0.36;
+      frontMaterial.roughness = 0.28;
+      frontMaterial.needsUpdate = true;
+    }
+
+    if (enamel) {
+      void enamel.then(showEnamel, () => {});
+    } else if (spec.imageSrc) {
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
         if (disposed) return;
         drawMedalFrontCanvas(frontCanvas, spec, img);
-        frontTex.needsUpdate = true;
-        // Slightly reduce metalness over dark-enamel relief art so colours stay rich.
-        frontMaterial.metalness = 0.36;
-        frontMaterial.roughness = 0.28;
-        frontMaterial.needsUpdate = true;
+        showEnamel();
       };
       img.src = spec.imageSrc;
     }

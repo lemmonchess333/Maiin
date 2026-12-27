@@ -71,7 +71,6 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
   await page
     .getByRole("radio", { name: "Run + strength", exact: true })
     .click();
-  await next();
   await capture(page, "aim");
   await page.getByRole("radio", { name: "Build muscle" }).click();
   await next();

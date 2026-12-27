@@ -642,6 +642,7 @@ export default function FeedView({
                 uid={uid}
                 following={shown === "following"}
                 items={shownItems}
+                opening={activeFeed.opening}
                 saved={saved.ids}
                 toggle={toggleSaved}
                 onShare={openShareCard}

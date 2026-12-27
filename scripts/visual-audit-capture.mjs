@@ -294,13 +294,14 @@ const run = async () => {
     animations: "disabled",
   });
   console.log("  ✓ 11-login");
-  // Onboarding steps: tap sign-up / create account if present.
+  // Setup starts before the account. Wait for the sport question.
   try {
-    const signup = p2
-      .getByRole("button", { name: /sign up|create account|get started/i })
-      .first();
-    await signup.click({ timeout: 5000 });
-    await p2.waitForTimeout(1200);
+    await p2
+      .getByRole("button", { name: "Build my week", exact: true })
+      .click({ timeout: 5000 });
+    await p2
+      .getByRole("radiogroup", { name: "Training activities" })
+      .waitFor({ state: "visible" });
     await p2.addStyleTag({ content: SAFE_AREA_CSS }).catch(() => {});
     await p2.screenshot({
       path: `${OUT}/12-onboarding-step1-top.png`,

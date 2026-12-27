@@ -62,6 +62,10 @@ export function useSocialFeed(
   const [inFlight, setInFlight] = useState<"refresh" | "more" | null>(
     "refresh"
   );
+  // Kept posts paint immediately, but the opening read still belongs
+  // to this visit. Only later arrivals should wait above its first post.
+  const [opening, setOpening] = useState(true);
+  if (!enabled && !opening) setOpening(true);
   const [error, setError] = useState<string | null>(null);
   const lastDocRef = useRef<DocumentSnapshot | undefined>(undefined);
   const [hasMore, setHasMore] = useState(
@@ -89,6 +93,7 @@ export function useSocialFeed(
   if (ownerUid !== uid) {
     const kept = readFeedSnapshot<FeedSnapshot>(uid, source);
     setOwnerUid(uid);
+    setOpening(true);
     setItems(kept?.items ?? []);
     setHasMore(kept?.hasMore ?? true);
     setLoaded(kept !== undefined);
@@ -195,7 +200,10 @@ export function useSocialFeed(
         setError(msg);
         captureError(e instanceof Error ? e : new Error(msg), "network");
       }
-      if (isCurrent()) setInFlight(null);
+      if (isCurrent()) {
+        setOpening(false);
+        setInFlight(null);
+      }
     },
     [uid, highlightsOnly, blockedUsers, hiddenActivityIds]
   );
@@ -234,6 +242,7 @@ export function useSocialFeed(
     items: visible,
     /** A read has landed for this account: the list is known. */
     loaded,
+    opening,
     /** A read is in flight: the first page again, or the next page. */
     loading,
     /** The next page is being read (for the spinner under the list). */

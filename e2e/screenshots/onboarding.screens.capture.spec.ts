@@ -95,7 +95,7 @@ test.describe("onboarding screenshots", () => {
     // A first visit opens on the welcome screen, not on "Welcome back".
     await expect(
       page.getByRole("heading", {
-        name: "Your training and food, planned together",
+        name: "Run. Lift. Or do both.",
       })
     ).toBeVisible({ timeout: 20_000 });
     await shootBoth(page, "onboarding-0-welcome");
@@ -112,7 +112,6 @@ test.describe("onboarding screenshots", () => {
     await page
       .getByRole("radio", { name: "Run + strength", exact: true })
       .click();
-    await next(page);
 
     // Step 0 (goal).
     await shootBoth(page, "onboarding-0-goal");

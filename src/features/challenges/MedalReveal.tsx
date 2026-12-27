@@ -17,6 +17,7 @@ import { useSealBreak } from "@/features/streaks/useSealBreak";
 import { SPORT_ACCENT } from "./challengeSport";
 import MedalArt from "./MedalArt";
 import MedalShareCard from "./MedalShareCard";
+import { waitForMileageArt } from "./mileageArt";
 import {
   medalEditionDates,
   medalEndsLine,
@@ -32,8 +33,7 @@ import {
    named home BadgeEarnedModal gives it). */
 const RAY_MASK = "radial-gradient(circle, #000 0%, transparent 62%)";
 
-/** The medal's width on the reveal, and the seal's; MedalArt is 3 wide
- *  to 4 tall. */
+/** The seal accommodates the taller 3:4 artwork and 4:5 Mileage medal. */
 const MEDAL_W = 184;
 const MEDAL_H = Math.round((MEDAL_W * 4) / 3);
 
@@ -111,6 +111,8 @@ export default function MedalReveal({
     if (!cardRef.current || sharing) return;
     setSharing(true);
     try {
+      if (medal.metric === "total_km") await waitForMileageArt();
+      if (!cardRef.current) return;
       const file = await generateShareImage(cardRef.current, {
         format: "square",
         background: "brand",

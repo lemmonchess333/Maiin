@@ -655,7 +655,7 @@ test.describe("large text", () => {
       await page.goto("/");
       await page
         .getByRole("heading", {
-          name: "Your training and food, planned together",
+          name: "Run. Lift. Or do both.",
         })
         .waitFor({ timeout: 20_000 });
       await measure(page, "welcome", width, found);
@@ -670,7 +670,6 @@ test.describe("large text", () => {
       await page
         .getByRole("radio", { name: "Run + strength", exact: true })
         .click();
-      await next();
       await measure(page, "setup-goal", width, found);
       await page.getByRole("radio", { name: /build muscle/i }).click();
       await next();

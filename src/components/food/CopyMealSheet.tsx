@@ -16,7 +16,7 @@ import { notifyMealsLogged } from "@/lib/mealEntry";
 import { sumMealTotals } from "@/lib/mealTotals";
 import { DURATION_SLOW } from "@/lib/motion";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
-import { formatCalories } from "@/utils/formatNutrition";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { MEAL_LABELS, type MealKey } from "./mealConstants";
 
 /** A photo or a typed meal can contain several foods in one entry. A
@@ -243,7 +243,7 @@ export default function CopyMealSheet({
                   <span className="text-xs font-normal text-muted-foreground">
                     {[
                       source.items?.[0]?.portionSize,
-                      formatCalories(source.totalCalories) + " kcal",
+                      formatCalories(source.totalCalories) + " " + CALORIE_UNIT,
                       done ? "Copied" : null,
                     ]
                       .filter(Boolean)
@@ -282,7 +282,7 @@ export default function CopyMealSheet({
           aria-live="polite"
         >
           <p className="font-mono font-bold tabular-nums">
-            +{formatCalories(totals.calories)} kcal ·{" "}
+            +{formatCalories(totals.calories)} {CALORIE_UNIT} ·{" "}
             {Math.round(totals.protein * 10) / 10} g protein
           </p>
           <div
@@ -303,7 +303,7 @@ export default function CopyMealSheet({
             {target > 0 && (
               <>
                 {" "}
-                of {formatCalories(target)} kcal ·{" "}
+                of {formatCalories(target)} {CALORIE_UNIT} ·{" "}
                 {formatCalories(Math.abs(target - after))}{" "}
                 {after > target ? "over" : "left"}
               </>

@@ -24,11 +24,13 @@ export interface ChoiceRadioOption<T extends string> {
  */
 export default function ChoiceRadioGroup<T extends string>({
   ariaLabel,
+  pills = false,
   options,
   value,
   onChange,
 }: {
   ariaLabel: string;
+  pills?: boolean;
   options: readonly ChoiceRadioOption<T>[];
   value: T | null | undefined;
   onChange: (next: T) => void;
@@ -72,18 +74,25 @@ export default function ChoiceRadioGroup<T extends string>({
   }
 
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className="space-y-3">
+    <div
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className={pills ? "flex flex-wrap gap-2" : "space-y-3"}
+    >
       {options.map((option, index) => {
         const selected = index === selectedIndex;
         const optionId = `${groupId}-${option.value}`;
         return (
-          <div key={option.value} className="@container">
+          <div
+            key={option.value}
+            className={pills ? "max-w-full" : "@container"}
+          >
             <Button
               ref={(el) => {
                 refs.current[index] = el;
               }}
-              variant="ghost"
-              fullWidth
+              variant={pills ? (selected ? "neutral" : "secondary") : "ghost"}
+              fullWidth={!pills}
               role="radio"
               aria-checked={selected}
               aria-labelledby={`${optionId}-label`}
@@ -91,12 +100,16 @@ export default function ChoiceRadioGroup<T extends string>({
               tabIndex={index === tabbable ? 0 : -1}
               onClick={() => select(index)}
               onKeyDown={(e) => onKeyDown(e, index)}
-              className={cn(
-                "h-auto justify-start gap-3 p-[16px] rounded-2xl text-left whitespace-normal hover:bg-card",
-                optionTile(selected, "page")
-              )}
+              className={
+                pills
+                  ? "h-auto min-h-11 px-3 py-2 whitespace-normal"
+                  : cn(
+                      "h-auto justify-start gap-3 p-[16px] rounded-2xl text-left whitespace-normal hover:bg-card",
+                      optionTile(selected, "page")
+                    )
+              }
             >
-              {option.art && (
+              {!pills && option.art && (
                 <span
                   className="shrink-0 @max-[15em]:hidden"
                   aria-hidden="true"
@@ -107,20 +120,28 @@ export default function ChoiceRadioGroup<T extends string>({
               <span className="flex-1 min-w-0 break-words @max-[15em]:hyphens-auto">
                 <span
                   id={`${optionId}-label`}
-                  className="block text-base font-semibold"
+                  className={
+                    pills
+                      ? "block text-sm font-semibold"
+                      : "block text-base font-semibold"
+                  }
                 >
                   {option.label}
                 </span>
                 {option.desc && (
                   <span
                     id={`${optionId}-desc`}
-                    className="block mt-1 text-sm font-normal text-muted-foreground"
+                    className={
+                      pills
+                        ? "sr-only"
+                        : "block mt-1 text-sm font-normal text-muted-foreground"
+                    }
                   >
                     {option.desc}
                   </span>
                 )}
               </span>
-              <OptionMark picked={selected} />
+              {!pills && <OptionMark picked={selected} />}
             </Button>
           </div>
         );

@@ -30,6 +30,7 @@ import {
   timeLeftAnchor,
 } from "./challengeEditions";
 import ChallengeRow from "./ChallengeRow";
+import { mileageMedals } from "./rowMedal";
 import JoinedChallengeRow from "./JoinedChallengeRow";
 import WeeklyChallengeCard from "./WeeklyChallengeCard";
 import { ChallengeFinaleCard } from "./ChallengeFinaleCard";
@@ -258,7 +259,9 @@ export function ChallengeList({
         onOpenChange={(open) => {
           if (!open) setOpenId(null);
         }}
-        title={opened?.name ?? ""}
+        title={
+          opened && mileageMedals(opened) ? "Challenge" : (opened?.name ?? "")
+        }
       >
         {opened && (
           <div className="overflow-y-auto min-h-0 px-[16px] pb-2">
@@ -271,6 +274,7 @@ export function ChallengeList({
             >
               <ChallengeCard
                 challenge={opened}
+                selfUid={uid ?? undefined}
                 myProgress={myProgress[opened.id]}
                 leaderboard={leaderboards[opened.id]}
                 joined={!!myProgress[opened.id]}

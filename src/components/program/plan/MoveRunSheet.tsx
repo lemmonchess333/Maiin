@@ -2,6 +2,7 @@ import type { WorkspaceDay } from "@/lib/trainingPlanWorkspace";
 import { planUndo, type UndoRunMove } from "@/lib/runMoveUndo";
 import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { m } from "framer-motion";
+import { EASE_MOVE } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { optionTile } from "@/components/ui/buttonClasses";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -443,7 +444,10 @@ export default function MoveRunSheet({
                         {selected && (
                           <m.span
                             layoutId="destination-day"
-                            transition={{ duration: still ? 0 : 0.4 }}
+                            transition={{
+                              duration: still ? 0 : 0.4,
+                              ease: EASE_MOVE,
+                            }}
                             className="absolute inset-0 rounded-full border-2 border-foreground"
                           />
                         )}
@@ -469,7 +473,10 @@ export default function MoveRunSheet({
                                   ? "moving-run"
                                   : undefined
                               }
-                              transition={{ duration: still ? 0 : 0.4 }}
+                              transition={{
+                                duration: still ? 0 : 0.4,
+                                ease: EASE_MOVE,
+                              }}
                               className="size-2 rounded-full bg-running"
                             />
                           )}

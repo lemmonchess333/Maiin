@@ -9,7 +9,8 @@ import { readString, remove } from "@/lib/localStore";
 import { cancelSetupSave } from "@/lib/setupSave";
 import { pendingEmailChange } from "@/lib/emailChangeNote";
 import { hasSignedInOnThisDevice } from "@/lib/auth";
-import { CheckCircle2 } from "lucide-react";
+import SetupTheme from "@/components/onboarding/SetupTheme";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import BackButton from "@/components/ui/BackButton";
 import { INLINE_LINK } from "@/components/auth/inlineLink";
@@ -109,15 +110,18 @@ export default function Login() {
             screen and fading from one to the next. */}
         <WelcomePhotos />
         <div className="ds-auth-page welcome-page">
-          <AuthLockup className="welcome-lockup text-stage-foreground" />
+          <div className="flex items-center justify-between gap-2">
+            <AuthLockup className="welcome-lockup text-stage-foreground" />
+            <SetupTheme photo />
+          </div>
           <div className="welcome-copy">
             <div>
-              <h1 className="text-h2 font-extrabold text-stage-foreground text-balance">
-                Your training and food, planned together
+              <h1 className="photo-hero__title text-stage-foreground">
+                Run. Lift. <br />
+                Or do both.
               </h1>
-              <p className="mt-1.5 text-sm text-stage-foreground/80">
-                Answer a few questions and get a week of training and a daily
-                calorie target that fit you.
+              <p className="mt-3 text-base font-semibold text-stage-foreground">
+                See your first week before you sign up.
               </p>
             </div>
             {/* Soc15: arrived from a friend's invite link. */}
@@ -138,7 +142,8 @@ export default function Login() {
                 className="bg-stage-foreground text-stage hover:bg-stage-foreground/90 focus-visible:ring-stage-foreground focus-visible:ring-offset-stage"
                 onClick={startSetup}
               >
-                {hasSetupDraft ? "Continue setup" : "Get started"}
+                {hasSetupDraft ? "Continue setup" : "Build my week"}
+                <ArrowRight aria-hidden="true" className="size-5" />
               </Button>
               <Button
                 size="md"

@@ -6,6 +6,7 @@
  * it, and nothing reaches Firestore before an account exists.
  */
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -160,9 +161,17 @@ function later(ms: number) {
 const agreementHeading = () =>
   screen.queryByRole("heading", { name: SETUP.healthDetails, level: 1 });
 
-/** Signed out at the review, picked up cold: the agreement is asked again
- *  and given, the review comes back, and its Continue opens Save your
- *  plan, whose ways in are their own chunk. */
+// Wait for the actual lazy account chunk before looking for its controls.
+// Its first import can take longer than the DOM polling timeout in CI.
+async function expectAccountOptions() {
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  await screen.findByRole("button", { name: SAVE_PLAN.apple });
+}
+
+/** Signed out at the review, picked up cold, the agreement is asked again
+ *  and given before Save my plan opens the account options. */
 async function openSaveYourPlan() {
   saveSignedOutDraft(review);
   open();
@@ -171,7 +180,7 @@ async function openSaveYourPlan() {
   expect(
     screen.getByRole("heading", { name: SAVE_PLAN.heading, level: 1 })
   ).toBeInTheDocument();
-  await screen.findByRole("button", { name: SAVE_PLAN.apple });
+  await expectAccountOptions();
 }
 
 beforeAll(async () => {
@@ -197,7 +206,7 @@ describe("setup before there is an account", () => {
   it("keeps the answers on the phone, through a reload, and sends nothing", () => {
     open();
     fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
-    fireEvent.click(screen.getByRole("button", { name: SETUP.continue }));
+    expect(screen.getByRole("button", { name: SETUP.continue })).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
     fireEvent.click(screen.getByRole("button", { name: SETUP.continue }));
     expect(loadSignedOutDraft(ONBOARDING_MAX_STEP)).toMatchObject({
@@ -372,7 +381,7 @@ describe("Save your plan", () => {
     expect(
       cover(screen.getByRole("heading", { name: SAVE_PLAN.heading, level: 1 }))
     ).toBe(reviewCover);
-    await screen.findByRole("button", { name: SAVE_PLAN.apple });
+    await expectAccountOptions();
   });
 
   it("opens from the review in its place, and Back returns to it", async () => {
@@ -380,8 +389,7 @@ describe("Save your plan", () => {
     expect(screen.getByText(SAVE_PLAN_COPY.lead)).toBeInTheDocument();
     expect(h.complete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    // Signed out, the review's button is Continue: the plan comes after
-    // the account.
+    // The review offers Save my plan before account creation.
     expect(
       screen.getByRole("button", { name: SETUP.saveNext })
     ).toBeInTheDocument();

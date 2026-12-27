@@ -5,7 +5,7 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
 import { DURATION_SLOW, EASE_OUT_CSS } from "@/lib/motion";
 import type { AmountUnit } from "@/lib/mealPortion";
-import { formatCalories } from "@/utils/formatNutrition";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 
 const PIXELS_PER_GRAM = 5;
 
@@ -139,7 +139,8 @@ export default function BarcodeAmount({
   return (
     <div className="space-y-3">
       <p className="text-center text-sm text-muted-foreground">
-        Label · {formatCalories(calories)} kcal per {grams ? "100 g" : label}
+        Label · {formatCalories(calories)} {CALORIE_UNIT} per{" "}
+        {grams ? "100 g" : label}
       </p>
       <PortionAmountField
         unit={unit}

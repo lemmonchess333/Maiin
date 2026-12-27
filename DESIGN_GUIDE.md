@@ -512,11 +512,26 @@ reference at `/dev/ui`):
   over the page that started it and goes back down (`WorkoutRise`). A run's
   panel is as tall as what it holds, its buttons never scroll away, and the
   map keeps the runner in the part still showing (§14ag).
-- **Setup** (`docs/DESIGN_DECISIONS.md` §14am): Back, the chapter's name and
-  the way out in one row over five segments, and Continue alone at the foot,
-  full width, with one steady line above it saying what is missing. A drawing
-  stands on a dark tile in both themes. The plan reveal and Save your plan are
-  a photograph behind the header with the page rising over its foot.
+- **Setup.** Open on the crew in dark mode and the studio sprinter in light.
+  Set the two-line welcome and the first-week photo title in the same Archivo
+  cut as Home. Keep the account form, questions and race details in Barlow.
+  The signed-out sun or moon previews the other theme during this visit.
+  Show the sport drawings on dark tiles, then the lifting goals as a single
+  group of wrapping radio pills. Running alone skips these. Let the draft
+  week respond to the schedule controls above the fold. Sport icons and
+  labels distinguish lift, run, both and rest without colour. Show the
+  chapter progress through the questions and leave it off the final photo.
+  A week of both sports gets a split photograph. A race keeps its own cover.
+  The week’s Edit button returns to the schedule. Keep the photo through
+  Save your plan.
+- **Mileage medals.** Set the threshold in Archivo Cover and the unit and
+  edition in Barlow. Use one, two or three ribbon stripes and stars. The
+  board uses the 117 px compact award and the detail sheet uses up to 240 px
+  of the full award, both at 4∶5. The trophy shelf uses the coin at 1∶1.
+  A threshold crossed on the open board turns the face once against the
+  fixed ribbon. The tally and track settle together over 1.27 s. Keep the
+  medal visible even if motion is unavailable. Reduce Motion shows the
+  final result immediately.
 - **Maps:** every map built on the dark basemap calls `dressBasemap`
   (`src/lib/basemap.ts`), which lifts its roads and names off the ground.
 - **Wide screens (iPhone Duo):** a touch screen 800 px or wider (`split:`)

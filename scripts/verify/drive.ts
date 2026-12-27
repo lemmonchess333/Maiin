@@ -422,7 +422,9 @@ export async function stillSignedIn(
       timeout: GOTO_TIMEOUT,
     });
     const nav = page.getByRole("navigation", { name: "Main navigation" });
-    const welcome = page.getByRole("button", { name: "Get started" });
+    const welcome = page.getByRole("button", {
+      name: /^(Build my week|Continue setup|Get started)$/,
+    });
     await nav
       .or(welcome)
       .first()

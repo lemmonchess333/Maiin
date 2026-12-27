@@ -165,6 +165,8 @@ export interface OnboardingDraft {
   runFrequency: (typeof DRAFT_RUN_FREQUENCIES)[number];
   runMode: (typeof DRAFT_RUN_MODES)[number];
   weeklyRunDays: number;
+  /** A tap on the draft schedule takes priority over a level's suggestion. */
+  runDaysPicked?: boolean;
   raceDistance: RaceDistance;
   raceTargetDate: string;
   /** Run9: a race entered or run on your own, unset
@@ -211,6 +213,7 @@ export interface OnboardingDraft {
   returnToReview?: boolean;
   trainingActivity?: OnboardingActivity;
   /** Keep the chosen lifting rhythm when switching to running and back. */
+  liftGoalPreference?: OnboardingDraft["primaryGoal"];
   liftDaysPreference?: Exclude<OnboardingDraft["daysPerWeek"], 0>;
   /** About how long a lift session is; the plan is built to fit it. */
   sessionMinutes?: (typeof DRAFT_SESSION_MINUTES)[number];
@@ -299,6 +302,7 @@ export function isValidDraft(
     oneOf(DRAFT_RUN_FREQUENCIES, d.runFrequency) &&
     oneOf(DRAFT_RUN_MODES, d.runMode) &&
     finiteInRange(d.weeklyRunDays, 0, 7) &&
+    (d.runDaysPicked === undefined || typeof d.runDaysPicked === "boolean") &&
     oneOf(VALID_RACE_DISTANCE, d.raceDistance) &&
     typeof d.raceTargetDate === "string" &&
     (d.raceEntry === undefined || oneOf(["race", "own"], d.raceEntry)) &&
@@ -341,6 +345,8 @@ export function isValidDraft(
     (d.returnToReview === undefined || typeof d.returnToReview === "boolean") &&
     (d.trainingActivity === undefined ||
       oneOf(DRAFT_TRAINING_ACTIVITIES, d.trainingActivity)) &&
+    (d.liftGoalPreference === undefined ||
+      oneOf(DRAFT_PRIMARY_GOALS, d.liftGoalPreference)) &&
     (d.liftDaysPreference === undefined ||
       oneOf([2, 3, 4, 5, 6], d.liftDaysPreference)) &&
     (d.sessionMinutes === undefined ||

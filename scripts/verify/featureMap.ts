@@ -148,15 +148,15 @@ export const FEATURES: Feature[] = [
       {
         see: {
           role: "heading",
-          name: "Your training and food, planned together",
+          name: "Run. Lift. Or do both.",
         },
       },
-      { see: { role: "button", name: "Get started", exact: true } },
+      { see: { role: "button", name: "Build my week", exact: true } },
       { see: { role: "button", name: "Sign in", exact: true } },
     ],
     expected:
-      "A full-screen athlete photograph under the heading “Your training " +
-      "and food, planned together”, with Get started and Sign in below it.",
+      "A full-screen athlete photograph under the heading “Run. Lift. Or do both.”, " +
+      "with Build my week and Sign in below it.",
   },
   {
     id: "sign-in-form",
@@ -196,7 +196,7 @@ export const FEATURES: Feature[] = [
        answers planted first (e2e/helpers/auth.ts `openSaveYourPlan`),
        which this map's steps cannot do yet. */
     id: "setup-start",
-    title: "Get started opens setup, signed out",
+    title: "Build my week opens setup, signed out",
     needs: "signed-out",
     sources: [
       "src/pages/Login.tsx",
@@ -206,7 +206,7 @@ export const FEATURES: Feature[] = [
     route: "/setup",
     steps: [
       { goto: "" },
-      { click: { role: "button", name: "Get started", exact: true } },
+      { click: { role: "button", name: "Build my week", exact: true } },
       { url: /\/setup$/ },
       {
         see: {
@@ -216,10 +216,18 @@ export const FEATURES: Feature[] = [
         },
       },
       { absent: { css: "#login-email" } },
+      {
+        click: {
+          role: "radio",
+          name: SETUP_OPTIONS.activities[0],
+          exact: true,
+        },
+      },
+      { see: { role: "radio", name: SETUP_OPTIONS.aims[0], exact: true } },
     ],
     expected:
-      "Setup's first question, signed out: lifting, running or both " +
-      "(Strength first first), with no sign-in or sign-up form on screen.",
+      "Setup opens before sign-in. Picking Strength first reveals the lifting " +
+      "goals on the same screen.",
   },
   {
     id: "public-pages",

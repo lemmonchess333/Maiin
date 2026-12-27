@@ -340,7 +340,7 @@ async function next(page: Page) {
 
 /**
  * Setup's screens, as a person answers them, then the review's button.
- * Signed out (`signUp`) it is Continue, and Save your plan makes the email
+ * Signed out (`signUp`) it is Save my plan, and Save your plan makes the email
  * account and verifies it as a person does; signed in (an account with no
  * plan yet) it is Start my plan, and the plan is built at once. Either way the real `completeOnboarding` builds it, the trial
  * offer follows (Biz1 call 3) and Not now leaves the page on Home, with no
@@ -356,8 +356,8 @@ export async function setUpPlan(
     .getByRole("radiogroup", { name: SETUP.activities })
     .getByRole("radio", { name: answers.activity, exact: true })
     .click();
-  await next(page);
-  if (answers.activity !== "Running first") {
+  if (answers.activity === "Running first") await next(page);
+  else {
     await page
       .getByRole("radiogroup", { name: SETUP.goals })
       .getByRole("radio", { name: answers.aim, exact: true })

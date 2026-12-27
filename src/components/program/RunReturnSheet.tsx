@@ -117,8 +117,8 @@ function ReturnOffer({
       className="overflow-hidden"
     >
       <MotionMaxRoot>
-        <div className="min-h-0 overflow-y-auto overscroll-contain">
-          <div className="relative isolate flex min-h-[clamp(205px,38svh,385px)] flex-col justify-between overflow-hidden bg-black p-4 text-white">
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-4">
+          <div className="relative isolate -mx-4 flex min-h-[clamp(205px,38svh,385px)] flex-col justify-between overflow-hidden bg-black p-4 text-white">
             {preview ? (
               <m.img
                 src={selected.photo}
@@ -178,7 +178,7 @@ function ReturnOffer({
               </p>
             </div>
           </div>
-          <div className="space-y-3 p-4">
+          <div className="space-y-3 py-4">
             {preview ? (
               <p className="text-base text-pretty">
                 {selected.id === short.id

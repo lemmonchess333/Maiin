@@ -12,6 +12,13 @@ In Progress → Bests → Running bests, verified outdoor 1K, 5K and 10K records
 
 Before release, verify Live Activities, spoken rest and interval cues, photo selection, the share sheet, camera permissions and haptics on a physical iPhone. Check the timer again after locking the phone, pausing and reopening from an expired rest.
 
+## Welcome and first week
+
+- **Build my week** opens setup before account creation. A saved draft offers Continue setup. Sign in, invitations and legal links stay available.
+- Ask the sport and any lifting goal on one screen. Keep explicit preferences through edits and reloads. A draft saved on the former lifting goal step reopens on the combined question.
+- Show a suggested hybrid week with the real scheduler. Changing the lift count, duration or runs updates the draft. A suggested run count still needs a running level and plan choice. Keep race preparation, starter, ongoing and log-only options.
+- Ask for health data agreement before limitations or body details. Respect expiry, refusal and draft deletion. The review opens the first scheduled session. Edit week takes the person back to their schedule. Save my plan opens the account step, with no account created by previewing.
+
 ## Home photography and launch
 
 The rounded mark lands beside the Home date as soon as the training card is ready. Diary loading can finish separately. Keep the short fade when Reduce Motion is on.
@@ -51,6 +58,7 @@ Keep the original Food page, including its dial, date strip, three macros, inlin
 - **40 · Together and Feed.** A race can use the documented destination. A member post uses photos the author attached. With no photo, show figures or a permitted, privacy-filtered route. Never infer where someone ran from a goal or insert a Home image into their post.
 - **41 · Replies.** Open the specific comment when available. Preserve the reply target and draft through a failed send and reopening the sheet. Respect photo withdrawals, deleted comments and access changes.
 - **42 · Share your best.** Use the same 4:5 framing for preview and export. Offer a participant-selected photo and a stats-only option. Keep source location metadata out of the export. Explain that a saved image is outside the post's audience controls.
+- **44 · Monthly mileage.** Show the server-confirmed total and tier independently of position in the standings. Before the first award, show the bronze target. Tapping the medal opens all three tiers. Viewing a locked award leaves the earned one unchanged. Show Run history because the board has no verified count of qualifying runs. When a result crosses a threshold, turn the face on the live board once. Opening a trophy or another profile never replays the upgrade.
 - **Weekly focus.** Use Cheer on and Cheered. A cheer is anonymous and leaves the count of members with a focus unchanged. The notification reads “A Circle member cheered you on” and has no profile link.
 - **Shared activities.** Give props uses the open hand. Count each giver once per post. Keep the named giver and accessible post context in the inbox. Reserve Back for navigation.
 
