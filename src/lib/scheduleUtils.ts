@@ -17,6 +17,17 @@ const DAY_LABELS_SHORT = ["S", "M", "T", "W", "T", "F", "S"];
 
 export { DAY_LABELS, DAY_LABELS_SHORT };
 
+/** The days in full, by `ScheduleDay.day`. */
+export const DAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
 /** What a day of the week's schedule is called. */
 export const SCHEDULE_TYPE_LABEL: Record<DayType, string> = {
   lift: "Lift",

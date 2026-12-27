@@ -132,12 +132,13 @@ describe("purple text is lifting's, not the chrome's", () => {
      Your streak, its flame and the chosen day's word, §14bb; the set a
      half-done lift goes back to and a lift's mark in Food's log, §14bd; and
      §14be's four, the unlit streak's flame, a lift's or a week's label on
-     Home, and in the week's review a lift's day and the muscles worked). A
-     link or a text button written in it would raise the number, and the
+     Home, and in the week's review a lift's day and the muscles worked;
+     and on Your week a lift day and the week's number of lifts, §14bg, in
+     place of the old week editor's one). A link or a text button written in it would raise the number, and the
      author has to look at the site and give it `text-foreground` instead.
      The developer labs under pages/dev are not the app: production builds
      leave them out. */
-  it("text-lifting-strong is used on at most 53 lines of the app", () => {
+  it("text-lifting-strong is used on at most 54 lines of the app", () => {
     const n = globSync("src/**/*.{ts,tsx}")
       .filter(
         (f) =>
@@ -150,6 +151,6 @@ describe("purple text is lifting's, not the chrome's", () => {
           sum + (read(f).match(/\btext-lifting-strong\b/g) ?? []).length,
         0
       );
-    expect(n).toBeLessThanOrEqual(53);
+    expect(n).toBeLessThanOrEqual(54);
   });
 });

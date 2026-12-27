@@ -1224,21 +1224,22 @@ test.describe("large text", () => {
       await dialog.waitFor({ timeout: 10_000 });
       await page.waitForTimeout(800);
       await measure(page, "layout-sheet", width, found);
-      // One lifting day made a rest day (Lift, Run, Both, Rest), so the
-      // review has a change to say and the plan stays valid.
-      const liftDay = dialog.getByRole("button", { name: /: Lift\. / }).first();
-      const dayName = ((await liftDay.getAttribute("aria-label")) ?? "").split(
-        ":"
-      )[0];
-      const sameDay = dialog.getByRole("button", {
-        name: new RegExp(`^${dayName}: `),
-      });
-      for (let i = 0; i < 3; i++) await sameDay.click({ timeout: 10_000 });
+      // One lifting day made a rest day, so there is a change to review and
+      // the plan stays valid.
       await dialog
-        .getByRole("button", { name: "Review change" })
+        .getByRole("button", { name: /: Lift$/ })
+        .first()
         .click({ timeout: 10_000 });
       await dialog
-        .getByRole("heading", { name: "Review usual week" })
+        .getByRole("radio", { name: "Rest", exact: true })
+        .click({ timeout: 10_000 });
+      await page.waitForTimeout(500);
+      await measure(page, "layout-changed", width, found);
+      await dialog
+        .getByRole("button", { name: "Review changes" })
+        .click({ timeout: 10_000 });
+      await dialog
+        .getByRole("heading", { name: "Your new week" })
         .waitFor({ timeout: 10_000 });
       await page.waitForTimeout(800);
       await measure(page, "layout-review", width, found);

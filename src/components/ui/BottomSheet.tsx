@@ -34,6 +34,7 @@ import { X, type LucideIcon } from "lucide-react";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { cn } from "@/lib/utils";
+import { BackButton } from "./BackButton";
 import IconButton from "./IconButton";
 
 interface BottomSheetProps {
@@ -61,6 +62,9 @@ interface BottomSheetProps {
    * to its previous step or ask to discard). This callback is sticky, so
    * repeated Back presses remain trapped while the editor stays open. */
   onBack?: () => void;
+  /** Draws a way back before the title, which does what `onBack` does: the
+   *  sheet's second step. Its name, for a screen reader. */
+  backLabel?: string;
   /** Render no header strip (drag handle + title row). Useful for
    *  full-bleed sheets where the body owns the entire surface
    *  including its own close affordance. Default false. */
@@ -131,6 +135,7 @@ export function BottomSheet({
   maxHeight = "max-h-[85vh]",
   dismissible = true,
   onBack,
+  backLabel,
   hideHeader = false,
   className,
   overlayClassName,
@@ -253,6 +258,14 @@ export function BottomSheet({
                    title's longest word has no room beside them (large text
                    on a narrow phone). `items-end` is the top here. */
                 <div className="flex flex-wrap-reverse items-end gap-x-[8px] px-[16px] pb-2">
+                  {backLabel && onBack && (
+                    <BackButton
+                      aria-label={backLabel}
+                      onClick={onBack}
+                      disabled={!dismissible}
+                      className="-mr-[12px] self-end"
+                    />
+                  )}
                   <div
                     className={cn(
                       "min-w-0 max-w-full grow basis-[min-content]",

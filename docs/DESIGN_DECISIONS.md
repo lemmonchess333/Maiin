@@ -1525,3 +1525,19 @@ From the owner's design kit, drawn first and then built: "Share your week" makes
 - **For the share picture and nowhere else.** The month's and the year's recap have no single week and keep their figures. The card's public page keeps its words and figures too: the sessions and their minutes are never sent (`sharedCardShare.ts` lists what is).
 - **Plain lines, no mask, gradient or filter found by an id** (`weekPrint.ts`): the picture is a copy of the DOM, where one may not be found.
 - **Kept**: Story and Square, the four backgrounds, a switch for each figure, the public link. A sport the week had none of is left out, where it read "0km".
+
+### 14bg. Your week (owner, 26 December 2026)
+
+The last of the 23 agreed screens. The usual week was edited in "Edit weekly layout": seven small cards that changed each time they were tapped, under "Tap any day to cycle through Rest, Lift, Run, Both".
+
+- **Seven tall days, each with its wash, icon and word**, Monday first; a day with both is half of each colour. They are ours, in the other designer's shape. Home keeps its own compact week.
+- **Choose a day, then what it is**: Rest, Lift, Run or Both, on the app's one selector. The chosen day has a plain outline in the text's colour, so a choice never reads as lifting. It opens on today. No line explains it.
+- **Three numbers: Lifts, Runs, Active days**, and once a change is made what each was ("3 → 4"). Active days took the place of the count of Both (agreed): a day with both is one of them. The chosen day says "Was rest".
+- **One button, which says what it does**: Done, Save changes, or Review changes. Reset is beside the close button once there is something to undo.
+- **A new number of lift days is said before it is a surprise**: "Four lift days need a new lift plan. You’ll check it before it’s saved." The sheet opens up for it. Seven is refused as before, in words that say what to do.
+- **The review is the sheet's second step**, with the week, the days that changed outlined, and what changes line by line, the lift plan's name included. "Save and rebuild" there is the one confirmation: it was a second box over the first, and from the weekly review a third. A plan whose name stays the same is "New Full Body".
+- **Motion**: the outline glides, the day swells to 1.03 and settles, one icon gives way to the next, the numbers roll. One tick for a change, none for the same day tapped again.
+- **Kept, not drawn**: a week changed from the weekly review's reset is always reviewed, and says it is for every week; "Your plan changed while this was open"; saving, which holds the week still; a save that failed, which keeps the draft; a stored week of seven lifts, which opens and closes.
+- **Unsaved changes are asked about before they are dropped from either way in.** From Your plan they were dropped without a word. "Keep current week" says it itself, so it does not ask.
+- **Large text**: a day has room for its letter and icon, and the numbers become rows. On the narrowest phone at double size the buttons scroll with the page.
+- `BottomSheet` gained `backLabel`: a chevron before the title, for a sheet's second step.

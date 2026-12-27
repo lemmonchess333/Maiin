@@ -451,6 +451,11 @@ reference at `/dev/ui`):
 - **Striped is not eaten yet** (§14bd). A sheet that asks how much draws the
   day's ring: eaten solid, this portion striped, what is left empty. Hollow is
   planned and filled is done, on the week's bars too. Stripes mean nothing else.
+- **A week that can be changed is seven tall days** (§14bg, `WeekDays.tsx`):
+  each one's wash, icon and word say what it is, and a plain outline in the
+  text's colour says which is chosen. The choice is never a sport's colour.
+  A sheet's second step has a chevron before its title (`backLabel`), and its
+  one confirmation is on that step, not in a box over it.
 - **A shared week is a print** (§14bf): a peak a session, as tall as its minutes,
   on one scale for every week. What a card shares is drawn with plain paths and
   inline styles, never a mask, gradient or filter found by an id.
