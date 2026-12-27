@@ -357,7 +357,7 @@ export async function postActivity(activity: ActivityPost) {
 export async function toggleKudos(
   activityId: string,
   userId: string,
-  opts?: { fromName?: string }
+  opts?: { fromName?: string; giveOnly?: boolean }
 ): Promise<boolean> {
   const authedUid = getAuthUid();
   if (userId !== authedUid) throw new Error("Identity mismatch");
@@ -367,11 +367,12 @@ export async function toggleKudos(
   // put text of their choosing in someone else's tray. The recipient
   // uid is read server-side from the activity doc too.
   const fn = httpsCallable<
-    { activityId: string; fromName?: string },
+    { activityId: string; fromName?: string; giveOnly?: boolean },
     { kudosed: boolean }
   >(getFirebaseFunctions(), "toggleKudosCallable");
   const result = await fn({
     activityId,
+    ...(opts?.giveOnly ? { giveOnly: true } : {}),
     ...(opts?.fromName ? { fromName: opts.fromName } : {}),
   });
   return result.data.kudosed;
@@ -468,15 +469,13 @@ export async function deleteSpacePostComment(
   await fn({ spaceId, postId, commentId });
 }
 
-// `giveHighFive` is a thin wrapper around toggleKudos. The original
-// "give once, never undo" semantic was a courtesy; legitimate
-// double-tap UX is now toggling (matches every social app).
+// The feed only gives props. A retry after a lost response is a no-op.
 export async function giveHighFive(
   activityId: string,
   userId: string,
   opts?: { fromName?: string }
 ): Promise<boolean> {
-  return toggleKudos(activityId, userId, opts);
+  return toggleKudos(activityId, userId, { ...opts, giveOnly: true });
 }
 
 export async function getKudosList(

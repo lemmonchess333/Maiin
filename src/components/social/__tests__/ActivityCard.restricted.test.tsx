@@ -115,9 +115,42 @@ describe("ActivityCard props — a restricted account (S4e)", () => {
     renderCard();
     await giveProps();
     expect(screen.getByRole("button", { name: "Give props" })).toBeEnabled();
-    expect(H.toastError).toHaveBeenCalledWith(
-      "Couldn’t give props. Try again."
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t give props.");
+    expect(
+      screen.getByRole("button", { name: /2 people gave props/ })
+    ).toBeInTheDocument();
+    H.giveHighFive.mockResolvedValue(true);
+    const retry = screen.getByRole("button", { name: "Try again" });
+    await act(async () => {
+      fireEvent.click(retry);
+      fireEvent.click(retry);
+    });
+    expect(H.giveHighFive).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /3 people gave props/ })
+    ).toBeInTheDocument();
+  });
+
+  it("only confirms after the reply and ignores taps while waiting", async () => {
+    let finish!: (given: boolean) => void;
+    H.giveHighFive.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      })
     );
+    renderCard();
+    const give = screen.getByRole("button", { name: "Give props" });
+    expect(give).toHaveAccessibleDescription(/To Test Author for /);
+    fireEvent.click(give);
+    fireEvent.click(give);
+    expect(give).toHaveAttribute("aria-busy", "true");
+    expect(give).toHaveAccessibleName("Give props");
+    expect(give).toBeDisabled();
+    expect(H.giveHighFive).toHaveBeenCalledTimes(1);
+    await act(async () => finish(true));
+    expect(give).toHaveAccessibleName("Props given");
+    expect(give).toBeDisabled();
   });
 
   it("gives props for an account that is not restricted", async () => {

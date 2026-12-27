@@ -676,6 +676,11 @@ describe("NotificationsSheet — what a row says", () => {
       }),
     ]);
     expect(screen.getByText("A")).toBeInTheDocument();
+    expect(
+      screen.getByText("A Circle member cheered you on").closest("button")
+    ).toBeDisabled();
+    expect(screen.getByText("Weekly focus")).toBeInTheDocument();
+    expect(screen.queryByText(/backed your weekly focus/)).toBeNull();
     expect(screen.queryByText("S")).toBeNull();
     expect(screen.queryByText(/Sam/)).toBeNull();
   });

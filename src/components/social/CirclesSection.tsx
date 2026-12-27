@@ -10,7 +10,7 @@
  * client-side AND the rules allowlist server-side; the weekly
  * check-in (SOCIAL-FOCUS-01) is SERVER-owned via the
  * goalSpaceWeeklyCheckIn callable — deterministic one-per-week event,
- * optional closed-enum focus, "Back this focus" response loop — so
+ * optional closed-enum focus, "Cheer on" response loop — so
  * raw health data structurally cannot enter either path.
  *
  * Each Circle is a compact row with its one next step (`CircleRow`):
@@ -46,6 +46,7 @@ import { ChevronDown, Copy, UserPlus, Users } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
+import { FocusCheer } from "./FocusCheer";
 import { Button } from "@/components/ui/Button";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cardClasses } from "@/components/ui/cardClasses";
@@ -484,7 +485,6 @@ export default function CirclesSection({
   const [focusBusy, setFocusBusy] = useState(false);
   const [publishBusy, setPublishBusy] = useState(false);
   const publishBusyRef = useRef(false);
-  const [backingId, setBackingId] = useState<string | null>(null);
   /* CIRCLE-TARGET-LIFECYCLE — the reached-target prompt on the featured
      hero. `extendOpen` reveals the date input; `newTargetDate` holds it;
      `targetBusy` guards the in-flight callable (continue OR wrap). */
@@ -1102,15 +1102,14 @@ export default function CirclesSection({
     else toast.success("Shared with your circle.");
   };
 
-  const back = async (eventId: string) => {
-    if (!detailOf || refused()) return;
+  const cheer = async (eventId: string) => {
+    if (!detailOf || refused()) return null;
+    const spaceId = detailOf.space.id;
     haptic("light");
-    setBackingId(eventId);
-    const res = await backCheckIn(detailOf.space.id, eventId);
-    if (res) {
-      // Patch BEFORE clearing backingId so the row flips straight to
-      // "Backed" — clearing first left a window where the button
-      // re-enabled un-backed while a refetch was in flight.
+    const res = await backCheckIn(spaceId, eventId);
+    if (!res?.ok) return false;
+    // A member can post a focus in multiple circles with the same event id.
+    if (detailSpaceIdRef.current === spaceId) {
       setEvents((prev) =>
         prev.map((e) =>
           e.id === eventId && !e.supporterIds.includes(uid)
@@ -1118,10 +1117,8 @@ export default function CirclesSection({
             : e
         )
       );
-    } else {
-      toast.error("Couldn’t back this focus. Try again.");
     }
-    setBackingId(null);
+    return true;
   };
 
   return (
@@ -1919,16 +1916,12 @@ export default function CirclesSection({
                               </span>
                             </p>
                             {backable && (
-                              <Button
-                                variant={backed ? "ghost" : "secondary"}
-                                size="sm"
-                                className="min-h-[44px] shrink-0"
-                                disabled={backed || backingId === e.id}
-                                loading={backingId === e.id}
-                                onClick={() => void back(e.id)}
-                              >
-                                {backed ? "Backed" : "Back this focus"}
-                              </Button>
+                              <FocusCheer
+                                key={detailOf.space.id}
+                                name={name}
+                                cheered={backed}
+                                onCheer={() => cheer(e.id)}
+                              />
                             )}
                           </div>
                         );

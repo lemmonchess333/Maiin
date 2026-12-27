@@ -5,6 +5,7 @@ import {
   ClipboardList,
   HeartHandshake,
   Medal,
+  Megaphone,
   MessageCircle,
   UserCheck,
   UserPlus,
@@ -29,7 +30,7 @@ const TYPE_ICON: Record<NotificationType, LucideIcon | TroposIcon> = {
   follow_request: UserPlus,
   follow_accepted: UserCheck,
   challenge_milestone: Medal,
-  circle_focus_backed: Users,
+  circle_focus_backed: Megaphone,
   circle_milestone: Medal,
   circle_needs_support: HeartHandshake,
   circle_joined: UserPlus,
@@ -54,7 +55,7 @@ const TYPE_ICON: Record<NotificationType, LucideIcon | TroposIcon> = {
  */
 export default function InboxRow({
   item,
-  about,
+  about: post,
   photo,
   fresh,
   onOpen,
@@ -66,6 +67,10 @@ export default function InboxRow({
   fresh: boolean;
   onOpen: () => void;
 }) {
+  const cheer = item.type === "circle_focus_backed";
+  const about: InboxDetail | undefined = cheer
+    ? { title: "Weekly focus" }
+    : post;
   const Icon = TYPE_ICON[item.type] ?? Bell;
   const { name, say } = inboxSentence(item, about?.sport);
   /* A comment's last word is the run or the workout, once it is read: a
@@ -76,7 +81,8 @@ export default function InboxRow({
     <li className="group/row">
       <button
         type="button"
-        onClick={onOpen}
+        disabled={cheer}
+        onClick={cheer ? undefined : onOpen}
         className="flex w-full items-center gap-[12px] pl-[12px] text-left transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
       >
         {isFromPerson(item) ? (

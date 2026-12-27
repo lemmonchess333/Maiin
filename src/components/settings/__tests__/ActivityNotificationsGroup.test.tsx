@@ -188,12 +188,14 @@ describe("ActivityNotificationsGroup", () => {
       )
     ).toBeInTheDocument();
     expect(
-      screen.getByText("To your phone once a day, at 19:00")
+      screen.getByText(
+        "On your shared sessions. To your phone once a day, at 19:00"
+      )
     ).toBeInTheDocument();
     expect(screen.queryByText("Under the bell only")).toBeNull();
     // The Circles switch names the meet-up notices it carries.
     expect(
-      screen.getByText("Meet-ups, backing, milestones, new members")
+      screen.getByText("Meet-ups, cheers, milestones and new members")
     ).toBeInTheDocument();
   });
 
@@ -207,6 +209,8 @@ describe("ActivityNotificationsGroup", () => {
       screen.getByText("These still show under the bell on Social.")
     ).toBeInTheDocument();
     expect(screen.queryByText(/also come to your phone/)).toBeNull();
+    expect(screen.getByText("On your shared sessions")).toBeInTheDocument();
+    expect(screen.queryByText(/19:00/)).toBeNull();
     for (const toggle of screen.getAllByRole("switch"))
       expect(toggle).toBeEnabled();
   });

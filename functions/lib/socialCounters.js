@@ -101,6 +101,7 @@ async function toggleKudos({
   serverTimestamp,
   // A restricted account may take props back but not give them (S4e).
   refuseAdd = false,
+  giveOnly = false,
 }) {
   if (!firestore || !uid || !activityId) {
     throw new Error("toggleKudos: firestore, uid, activityId required");
@@ -127,6 +128,11 @@ async function toggleKudos({
     const kudosSnap = await txn.get(kudosRef);
     const givers = storedGivers(activity);
     if (kudosSnap.exists) {
+      // A retry after a lost acknowledgement must never undo the original
+      // props or increment the count again. Keep legacy toggle callers intact.
+      if (giveOnly) {
+        return { kudosed: true, alreadyGiven: true, activityAuthorId: activity.authorId };
+      }
       let kept = givers.filter((g) => g.uid !== uid);
       /* Taking props back from a post that named you: the next newest
          giver takes the place, so the names still match the count. */

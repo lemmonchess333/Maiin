@@ -130,6 +130,26 @@ describe("toggleKudos", () => {
     expect(updateOp.data.kudosCount).toEqual({ tag: INC_TAG, by: 1 });
   });
 
+  it("a one-way retry leaves existing props, names and count untouched", async () => {
+    const { toggleKudos } = require("../lib/socialCounters");
+    const firestore = makeFirestoreStub({
+      initial: {
+        "activities/A1": { kudosCount: 5 },
+        "kudos/A1/users/alice": { createdAt: 12345 },
+      },
+    });
+    const result = await toggleKudos({
+      firestore,
+      uid: "alice",
+      activityId: "A1",
+      increment,
+      serverTimestamp,
+      giveOnly: true,
+    });
+    expect(result).toMatchObject({ kudosed: true, alreadyGiven: true });
+    expect(firestore._writes).toHaveLength(0);
+  });
+
   it("Cycle 2: existing kudos → deletes doc + decrements counter", async () => {
     const { toggleKudos } = require("../lib/socialCounters");
     const firestore = makeFirestoreStub({

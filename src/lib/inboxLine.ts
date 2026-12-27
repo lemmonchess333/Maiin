@@ -46,7 +46,7 @@ function fallbackMessage(n: NotificationItem): string {
     case "challenge_milestone":
       return "You hit a challenge milestone";
     case "circle_focus_backed":
-      return "A Circle member backed your weekly focus";
+      return "A Circle member cheered you on";
     case "circle_milestone":
       return `${who} hit a milestone`;
     case "circle_needs_support":
@@ -88,7 +88,11 @@ export function inboxSentence(
   n: NotificationItem,
   sport?: InboxSport
 ): { name?: string; say: string } {
-  const whole = n.message || fallbackMessage(n);
+  // Never echo an older focus message that might name a member or goal.
+  const whole =
+    n.type === "circle_focus_backed"
+      ? fallbackMessage(n)
+      : n.message || fallbackMessage(n);
   const name =
     isFromPerson(n) && n.fromName && whole.startsWith(`${n.fromName} `)
       ? n.fromName

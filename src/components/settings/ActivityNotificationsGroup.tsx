@@ -37,7 +37,7 @@ const ROWS: {
   {
     category: "kudos",
     label: "Props",
-    description: "To your phone once a day, at 19:00",
+    description: "On your shared sessions. To your phone once a day, at 19:00",
   },
   { category: "comments", label: "Comments" },
   {
@@ -53,7 +53,7 @@ const ROWS: {
   {
     category: "circles",
     label: "Circles",
-    description: "Meet-ups, backing, milestones, new members",
+    description: "Meet-ups, cheers, milestones and new members",
   },
   {
     category: "spaces",
@@ -119,7 +119,11 @@ export default function ActivityNotificationsGroup() {
         <SettingsRow
           key={row.category}
           label={row.label}
-          description={row.description}
+          description={
+            bellOnly && row.category === "kudos"
+              ? "On your shared sessions"
+              : row.description
+          }
           trailing={
             <Toggle
               label={row.label}

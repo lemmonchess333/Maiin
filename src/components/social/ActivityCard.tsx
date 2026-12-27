@@ -4,6 +4,7 @@ import {
   useState,
   memo,
   useEffect,
+  useId,
   useRef,
   type ReactNode,
 } from "react";
@@ -65,6 +66,7 @@ import { haptic } from "../../lib/haptic";
 import { useMenuButton } from "../../hooks/useMenuButton";
 import { cn } from "@/lib/utils";
 import {
+  Check,
   MessageCircle,
   Trophy,
   Mountain,
@@ -210,6 +212,10 @@ function ActivityCard({
      count is written by the server and reaches the card only on the next
      feed read, so the card adds what it saw happen. */
   const [commentDelta, setCommentDelta] = useState(0);
+  const propsContextId = useId();
+  const propsInFlight = useRef(false);
+  const [propsFailed, setPropsFailed] = useState(false);
+  const [propsSending, setPropsSending] = useState(false);
   const [propsCelebrating, setPropsCelebrating] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [removed, setRemoved] = useState(false);
@@ -277,13 +283,16 @@ function ActivityCard({
   );
 
   const handleHighFive = async () => {
-    if (!user || liked) return; // One-way — can't undo
+    if (!user || liked || propsInFlight.current) return; // One-way — can't undo
     // A restricted account gives no props (S4e); the tap says why.
     if (isRestricted) {
       haptic("error");
       showRestrictedToast();
       return;
     }
+    propsInFlight.current = true;
+    setPropsSending(true);
+    setPropsFailed(false);
     // Optimistic UI
     setLiked(true);
     setKudosCount((c) => c + 1);
@@ -314,9 +323,10 @@ function ActivityCard({
       haptic("error");
       // A restriction that landed after the feed loaded.
       if (isRestrictedRefusal(err)) showRestrictedToast();
-      // The haptic alone says nothing on the web, where the count just
-      // drops back.
-      else toast.error("Couldn’t give props. Try again.");
+      else setPropsFailed(true);
+    } finally {
+      propsInFlight.current = false;
+      setPropsSending(false);
     }
   };
 
@@ -1290,8 +1300,10 @@ function ActivityCard({
             <button
               type="button"
               onClick={handleHighFive}
-              disabled={liked}
-              aria-label={liked ? "Props given" : "Give props"}
+              disabled={liked || propsSending}
+              aria-busy={propsSending}
+              aria-label={liked && !propsSending ? "Props given" : "Give props"}
+              aria-describedby={propsContextId}
               className={cn(
                 "inline-flex min-h-[44px] min-w-[44px] items-center justify-start rounded-lg pl-[16px] pr-[6px]",
                 PRESS_ROUND
@@ -1308,13 +1320,24 @@ function ActivityCard({
                 <PropsIcon
                   filled={liked}
                   className={cn(
-                    "size-5",
+                    "size-[22px]",
                     liked ? "text-foreground" : "text-muted-foreground",
                     propsCelebrating && "ds-props-pop"
                   )}
                 />
+                {liked && !propsSending && (
+                  <Check
+                    aria-hidden="true"
+                    strokeWidth={3}
+                    className="absolute -bottom-1 -right-1 size-3.5 rounded-full bg-card text-success-strong"
+                  />
+                )}
               </span>
             </button>
+            <span id={propsContextId} hidden>
+              To {feedItem.authorName || "the author"} for{" "}
+              {activityTitle || (isRun ? "this run" : "this workout")}
+            </span>
             {kudosCount > 0 && (
               <button
                 type="button"
@@ -1396,6 +1419,22 @@ function ActivityCard({
             </button>
           )}
         </div>
+
+        {propsFailed && !liked && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-x-3 text-sm"
+          >
+            <span>Couldn’t give props.</span>
+            <button
+              type="button"
+              className="min-h-[44px] min-w-[44px] font-semibold underline"
+              onClick={handleHighFive}
+            >
+              Try again
+            </button>
+          </div>
+        )}
 
         {/* Who gave props (Mob2): their faces and names under the row,
             nobody either side of a block with the reader, the reader as
