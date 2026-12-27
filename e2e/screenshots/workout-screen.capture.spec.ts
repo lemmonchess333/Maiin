@@ -3,12 +3,51 @@
  * rest timer, move to next exercise, review, and finish in both themes, then
  * a full session filmed.
  */
-import { test, expect, type Locator, type Page } from "@playwright/test";
-import { signInAsTestUser } from "../helpers/auth";
+import { test as base, expect, type Page } from "@playwright/test";
+import { deleteApp, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
+import { signInAsTestUser, TEST_USER } from "../helpers/auth";
 import { emulatorActive } from "../helpers/emulator";
 import { settleImages } from "../helpers/settleImages";
 import { setsToDo } from "../helpers/workoutScreen";
 import { WORKOUT } from "../../src/test/journeyScreens";
+
+// Each capture starts its own copy of the seeded plan. Saving the first
+// session can otherwise leave no workout to film on the last day of a week.
+const test = base.extend<{ lifter: typeof TEST_USER }>({
+  lifter: async ({ browserName }, use) => {
+    if (!emulatorActive) throw new Error("A lifter needs the local emulators");
+    const app = initializeApp(
+      { projectId: "demo-tropos" },
+      `workout-capture-${browserName}`
+    );
+    try {
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+      const seed = await auth.getUserByEmail(TEST_USER.email);
+      const users = db.collection("users");
+      const profile = (await users.doc(seed.uid).get()).data();
+      if (!profile) throw new Error("Missing seeded lifter");
+      const email = `workout-capture-${browserName}-${Date.now()}@tropos.test`;
+      const password = TEST_USER.password;
+      const { uid } = await auth.createUser({
+        email,
+        password,
+        emailVerified: true,
+      });
+      try {
+        await users.doc(uid).set({ ...profile, uid, email });
+        await use({ email, password });
+      } finally {
+        await db.recursiveDelete(users.doc(uid));
+        await auth.deleteUser(uid);
+      }
+    } finally {
+      await deleteApp(app);
+    }
+  },
+});
 
 test.use({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 });
 
@@ -54,46 +93,6 @@ async function startFromTrain(page: Page) {
   const start = page
     .getByRole("button", { name: "Start workout", exact: true })
     .filter({ visible: true });
-  const week = page.getByRole("tablist", { name: "Training week" });
-  await expect(start.or(week).first()).toBeVisible({ timeout: 20_000 });
-  if (!(await start.isVisible())) {
-    // Test 1 completes today's lift on the shared E2E account, leaving today's
-    // calendar cell Done with no Start CTA. Pick the next lift still to do: an
-    // open day on the week strip, or late in the week, with no day left to
-    // hold one, a session under "Also this week". One that is upcoming is
-    // promoted with "Make this next".
-    const makeNext = page
-      .getByRole("button", { name: "Make this next", exact: true })
-      .filter({ visible: true });
-    const open: Locator[] = [];
-    for (const tab of await week.getByRole("tab").all()) {
-      const label = (await tab.getAttribute("aria-label")) ?? "";
-      if (/, (completed lift|rest day|before you started)/.test(label))
-        continue;
-      if (label.includes(",")) open.push(tab);
-    }
-    open.push(
-      ...(await page
-        .getByLabel("More sessions this week")
-        .getByRole("button")
-        .all())
-    );
-    for (const lift of open) {
-      await lift.click();
-      // A skipped day has neither, so the next one is tried.
-      await start
-        .or(makeNext)
-        .first()
-        .waitFor({ timeout: 5_000 })
-        .catch(() => {});
-      if (await start.isVisible()) break;
-      if (await makeNext.isVisible()) {
-        await makeNext.click();
-        await expect(start).toBeVisible({ timeout: 10_000 });
-        break;
-      }
-    }
-  }
   await expect(start).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1500);
   await start.click();
@@ -111,9 +110,9 @@ test.describe("the workout screen", () => {
   test.skip(!emulatorActive, "emulator capture only");
   test.describe.configure({ timeout: 180_000 });
 
-  test("each part, both themes", async ({ page }) => {
+  test("each part, both themes", async ({ page, lifter }) => {
     await prepare(page);
-    await signInAsTestUser(page);
+    await signInAsTestUser(page, lifter);
     await startFromTrain(page);
     await page.waitForTimeout(600);
     await shoot(page, "set");
@@ -165,7 +164,7 @@ test.describe("the workout screen", () => {
     await shoot(page, "finish");
   });
 
-  test("a session from Start, filmed", async ({ browser, baseURL }) => {
+  test("a session from Start, filmed", async ({ browser, baseURL, lifter }) => {
     const context = await browser.newContext({
       baseURL,
       viewport: { width: 393, height: 852 },
@@ -177,7 +176,7 @@ test.describe("the workout screen", () => {
     });
     const page = await context.newPage();
     await prepare(page);
-    await signInAsTestUser(page);
+    await signInAsTestUser(page, lifter);
     await startFromTrain(page);
     await page.waitForTimeout(800);
     for (let set = 0; set < 3; set++) {

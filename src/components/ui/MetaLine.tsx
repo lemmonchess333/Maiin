@@ -47,7 +47,7 @@ export default function MetaLine({
               <span
                 aria-hidden="true"
                 data-meta-separator=""
-                className="inline-block w-[0.6em] whitespace-pre text-center"
+                className="inline-block w-[0.6em] whitespace-normal text-center"
               >
                 {i > 0 ? "· " : ""}
               </span>

@@ -206,7 +206,12 @@ export default function RecapStory({
               ))}
           </nav>
           <div className="relative z-10 flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-baseline gap-2">
+            <div
+              className={cn(
+                "flex min-w-0 items-baseline gap-2",
+                onPhoto && "-mx-2 -my-1 rounded-lg bg-black/65 px-2 py-1"
+              )}
+            >
               <p className="min-w-0 text-sm font-medium text-muted-foreground">
                 {eyebrow}
               </p>

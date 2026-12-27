@@ -750,16 +750,17 @@ for (const frameClass of FRAME_CLASSES) {
       await expect(food.getByText("Protein")).toBeVisible();
 
       // The day's water, logged the way it is: first glass from the empty
-      // tile's preset pill, then three taps on the tile's plus disc.
+      // tile's preset pill, then three taps on its repeat button.
       await page.getByRole("button", { name: "Log 250 ml" }).click();
       const addGlass = page.getByRole("button", { name: /^Add \d+ ml$/ });
       for (let glass = 0; glass < 3; glass++) await addGlass.click();
-      await expect(page.getByText(/^Tap \+ for/)).toBeVisible({
-        timeout: 15_000,
-      });
       await expect(
         page.getByRole("button", { name: /Add water, choose a container size/ })
       ).toHaveAccessibleName(/^Water 1 L\b/);
+      // The temporary Undo replaces the quiet state after a drink.
+      await expect(
+        page.getByRole("button", { name: "Undo 250 ml", exact: true })
+      ).toHaveCount(0, { timeout: 15_000 });
 
       // Last, so a badge the water earned is opened with the rest.
       await openWaitingBadges(page);
@@ -870,7 +871,8 @@ for (const frameClass of FRAME_CLASSES) {
       // run straddles midnight after seeding, its empty state.
       await expect(
         page
-          .getByRole("heading", { name: /^Today’s log, \d+ items?/ })
+          .getByRole("heading", { name: /^Today’s log/ })
+          .filter({ hasText: /\d+ items?\b/ })
           .or(page.getByText("Meals you log today show here."))
       ).toBeVisible({ timeout: 20_000 });
       await expect(
@@ -935,7 +937,7 @@ for (const frameClass of FRAME_CLASSES) {
 
       const plan = page.getByRole("region", { name: "Race plan" });
       await expect(plan).toBeVisible({ timeout: 20_000 });
-      await expect(plan).toContainText(/\d+ days? out/);
+      await expect(plan).toContainText(/\d+\s*days? to go/);
       // The phase rail, the last of each word in the card.
       for (const phase of ["Base", "Build", "Taper", "Race"])
         await expect(
@@ -951,10 +953,10 @@ for (const frameClass of FRAME_CLASSES) {
       await openSeasonAthlete(page, "social");
       await page.goto("social?tab=feed&feed=explore");
 
-      await expect(page.getByText("Morning run")).toBeVisible({
+      await expect(page.getByText("Morning run", { exact: true })).toBeVisible({
         timeout: 20_000,
       });
-      await expect(page.getByText("Push day")).toBeVisible();
+      await expect(page.getByText("Push day", { exact: true })).toBeVisible();
       await settled(page);
       await shoot(page, "07-social");
     });

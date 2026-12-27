@@ -881,7 +881,7 @@ function ActivityCard({
             structured fields and the user isn't the author (no point
             comparing yourself to yourself). */}
         {exercises.length > 0 && (
-          <div className="space-y-1">
+          <div className="space-y-1 @max-[10em]:-mx-2">
             {shownExercises.map((ex, i) => {
               /* The summary is formatted from the row's figures when it
                  has any, so the "0kg" in old posts is fixed as it is drawn,
@@ -895,11 +895,10 @@ function ActivityCard({
                  the same visual weight per row — kg numbers should
                  stand out more than "BW" strings. */
               const isBodyweight = displaySummary.endsWith(" BW");
-              /* whitespace-nowrap joins shrink-0: a summary like
-                 "3 x 8 60kg" was free to break mid-token once the name
-                 beside it grew. The name owns the flexible half, the
-                 summary owns a fixed one. */
-              const summaryClass = `ml-auto text-sm shrink-0 whitespace-nowrap ${
+              /* Wrap beneath the name when the figures need a row of their
+                 own. At large text even that row can be narrower than the
+                 figures, so let the spaces break and keep the chevron. */
+              const summaryClass = `ml-auto min-w-0 max-w-full text-right text-sm break-words ${
                 isBodyweight
                   ? "text-muted-foreground"
                   : "text-foreground font-semibold"
@@ -916,7 +915,7 @@ function ActivityCard({
                         and the summary cannot share the row, the summary
                         wraps under the name instead of leaving it one
                         letter wide. */}
-                    <span className="min-w-[min(6em,100%)] flex-1 line-clamp-2 break-words text-sm font-medium text-foreground">
+                    <span className="min-w-[min(6em,100%)] flex-1 @max-[10em]:basis-full line-clamp-2 break-words text-sm font-medium text-foreground">
                       {ex.name}
                     </span>
                     {ex.superset !== undefined && (
@@ -944,7 +943,7 @@ function ActivityCard({
                       tap does, unseen (WCAG 2.5.3, Label in Name). The
                       spaces keep the words apart in its text; the flex
                       row draws nothing for them. */}
-                  <span className="min-w-[min(6em,100%)] flex-1 line-clamp-2 break-words text-sm font-medium text-foreground">
+                  <span className="min-w-[min(6em,100%)] flex-1 @max-[10em]:basis-full line-clamp-2 break-words text-sm font-medium text-foreground">
                     {ex.name}
                   </span>{" "}
                   {ex.superset !== undefined && (
@@ -954,7 +953,7 @@ function ActivityCard({
                   )}
                   {/* The chevron stays with the figures: where the row
                       wraps it was left on a line of its own. */}
-                  <span className="ml-auto flex shrink-0 items-center gap-2">
+                  <span className="ml-auto flex min-w-0 max-w-full items-center gap-2">
                     <span className={summaryClass}>{displaySummary}</span>
                     <ChevronRight
                       className="size-3.5 shrink-0 text-muted-foreground"

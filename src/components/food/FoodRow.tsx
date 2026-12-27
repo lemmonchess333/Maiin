@@ -278,7 +278,7 @@ export default function FoodRow({
     </span>
   );
   const rowBody = (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 max-w-full flex-1">
       {/* flex-wrap: the name is what the row is for, so when it and
           the pills cannot share a line the pills move under it,
           rather than the name being cut to "Protei…" beside them.
@@ -393,7 +393,7 @@ export default function FoodRow({
      mid-word at double text on a 320 px phone. */
   const words = (
     <div className="@container min-w-0 flex-1">
-      <div className="flex items-center gap-3.5 @max-[9em]:flex-col @max-[9em]:items-start @max-[9em]:gap-2">
+      <div className="flex items-center gap-3.5 @max-[9em]:flex-col @max-[9em]:items-stretch @max-[9em]:gap-2">
         {picture}
         {rowBody}
       </div>

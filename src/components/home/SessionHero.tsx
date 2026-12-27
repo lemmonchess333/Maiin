@@ -179,7 +179,7 @@ export function HeroMeta({
                 <span
                   aria-hidden="true"
                   data-meta-separator=""
-                  className="inline-block w-[0.72em] shrink-0 whitespace-pre text-center"
+                  className="inline-block w-[0.72em] shrink-0 whitespace-normal text-center"
                 >
                   {" · "}
                 </span>

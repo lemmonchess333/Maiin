@@ -247,7 +247,7 @@ export default function WeekPreview({
           liveWeek
             ? "gap-[3px] -mx-2"
             : draft
-              ? "gap-[4px] -mx-1 py-1"
+              ? "gap-[4px] -mx-3 py-1"
               : "gap-[2px] -mx-2"
         )}
       >

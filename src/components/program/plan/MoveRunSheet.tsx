@@ -344,7 +344,7 @@ export default function MoveRunSheet({
             </>
           ) : (
             <>
-              <fieldset className="space-y-2" disabled={saving}>
+              <fieldset className="min-w-0 space-y-2" disabled={saving}>
                 <legend className="mb-2 text-base font-semibold">
                   Planned run
                 </legend>
@@ -389,7 +389,7 @@ export default function MoveRunSheet({
                   </label>
                 ))}
               </fieldset>
-              <fieldset className="space-y-2" disabled={saving || stale}>
+              <fieldset className="min-w-0 space-y-2" disabled={saving || stale}>
                 <legend className="mb-2 text-base font-semibold">
                   Move to
                 </legend>

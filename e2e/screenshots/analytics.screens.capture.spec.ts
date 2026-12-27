@@ -333,6 +333,9 @@ test.describe("analytics tab screenshots", () => {
       .getByRole("radio", { name: /^Bests$/ })
       .click({ timeout: 10_000 });
 
+    await page
+      .getByRole("radio", { name: "Running", exact: true })
+      .click({ timeout: 15_000 });
     await expect(page.getByText("Best pace · 5K+").first()).toBeVisible({
       timeout: 15_000,
     });
