@@ -1,0 +1,42 @@
+/* One end of a loaded bar, to scale: the shaft, the collar, a plate for
+   each plate on that side, and the rest of the sleeve. */
+@layer components {
+  .plate-bar {
+    display: flex;
+    align-items: center;
+    height: 72px;
+  }
+  .plate-bar > * {
+    flex: none;
+    background: hsl(var(--muted-foreground) / 0.45);
+  }
+  .plate-bar-shaft {
+    width: 22%;
+    height: 7px;
+    border-radius: 3px 0 0 3px;
+  }
+  .plate-bar-collar {
+    width: 9px;
+    height: 24px;
+    border-radius: 3px;
+    background: hsl(var(--muted-foreground) / 0.75);
+  }
+  .plate-bar-sleeve {
+    flex: 1 1 0;
+    height: 12px;
+    border-radius: 0 4px 4px 0;
+    background: hsl(var(--muted-foreground) / 0.3);
+  }
+  .plate-bar-plate {
+    width: calc(var(--w) * 1px);
+    height: calc(var(--h) * 72px);
+    margin-right: 2px;
+    border-radius: 4px;
+    background: hsl(var(--lifting));
+    box-shadow: inset -2px 0 0 hsl(0 0% 0% / 0.14);
+    transition: height var(--site-swap) var(--site-ease);
+  }
+  .plate-bar-plate:nth-of-type(even) {
+    opacity: 0.72;
+  }
+}

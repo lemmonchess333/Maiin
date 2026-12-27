@@ -1,0 +1,119 @@
+@layer components {
+  .week-by-week {
+    display: grid;
+    gap: 28px 64px;
+  }
+  .week-by-week details {
+    border-top: 1px solid hsl(var(--border));
+  }
+  .week-by-week details:last-child {
+    border-bottom: 1px solid hsl(var(--border));
+  }
+  .week-by-week summary {
+    display: grid;
+    grid-template-columns: 74px 56px 1fr auto 20px;
+    align-items: center;
+    gap: 10px;
+    min-height: 60px;
+    list-style: none;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .week-by-week summary::-webkit-details-marker {
+    display: none;
+  }
+  .week-by-week summary > b {
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .week-fold-date {
+    font-size: 15px;
+    color: hsl(var(--muted-foreground));
+  }
+  .week-by-week summary > i {
+    width: calc(var(--km) * 100%);
+    height: 10px;
+    border-radius: 3px;
+    background: hsl(var(--running-fill));
+  }
+  .week-fold-km {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .week-by-week summary > svg {
+    color: hsl(var(--muted-foreground));
+    transition: rotate var(--site-press) var(--site-ease);
+  }
+  .week-by-week details[open] > summary > svg {
+    rotate: 45deg;
+  }
+  .week-fold-sum {
+    color: hsl(var(--muted-foreground));
+  }
+  .week-by-week dl {
+    padding-block: 6px 22px;
+  }
+  .week-by-week dl > div {
+    display: grid;
+    gap: 0 20px;
+    padding-block: 9px;
+  }
+  .week-by-week dt {
+    font-size: 15px;
+    line-height: 22px;
+    color: hsl(var(--muted-foreground));
+  }
+  .week-by-week dd > * {
+    display: block;
+  }
+  .week-by-week dd b {
+    font-size: 18px;
+    line-height: 26px;
+    font-weight: 700;
+  }
+  .week-by-week dd span {
+    font-size: 16px;
+    line-height: 23px;
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+    font-variant-numeric: tabular-nums;
+  }
+  [data-kind="lift"] > dd b {
+    color: hsl(var(--lifting-strong));
+  }
+  :is([data-kind="easy"], [data-kind="hard"], [data-kind="long"]) > dd b {
+    color: hsl(var(--running-strong));
+  }
+  .week-by-week [data-kind="rest"] > dd b {
+    font-weight: 400;
+    color: hsl(var(--muted-foreground));
+  }
+  @media (min-width: 768px) {
+    .week-by-week summary {
+      grid-template-columns: 96px 80px 1fr 72px 20px;
+      gap: 16px;
+      min-height: 64px;
+    }
+    .week-fold-km {
+      text-align: right;
+    }
+    .week-by-week dl > div {
+      grid-template-columns: 96px 1fr;
+    }
+    .week-by-week dt {
+      line-height: 26px;
+      font-size: 16px;
+    }
+  }
+  @media (min-width: 1200px) {
+    .week-by-week {
+      grid-template-columns: 1fr 2fr;
+    }
+    .week-by-week > div:first-child {
+      position: sticky;
+      top: 40px;
+      align-self: start;
+    }
+  }
+}

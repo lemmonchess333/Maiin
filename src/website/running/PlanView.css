@@ -1,0 +1,121 @@
+@layer components {
+  .plan-view > aside {
+    display: none;
+  }
+  /* Under its week, inside the table. */
+  .session-panel {
+    padding: 14px;
+    border-radius: 16px;
+    background: hsl(var(--background));
+    text-align: left;
+  }
+  .session-when {
+    font-size: 14px;
+    line-height: 20px;
+    color: hsl(var(--muted-foreground));
+  }
+  .session-panel .site-session {
+    margin-top: 4px;
+    font-size: 24px;
+    line-height: 28px;
+    text-wrap: balance;
+  }
+  .session-body > p {
+    margin-top: 6px;
+    font-size: 16px;
+    line-height: 23px;
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+  .session-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin-top: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .session-facts dt {
+    font-size: 14px;
+    line-height: 20px;
+    color: hsl(var(--muted-foreground));
+  }
+  .session-facts dd {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .session-lifts {
+    margin-top: 8px;
+    font-size: 16px;
+    line-height: 22px;
+    font-variant-numeric: tabular-nums;
+  }
+  .session-lifts li {
+    display: grid;
+    grid-template-columns: 1fr auto 62px;
+    gap: 10px;
+    padding-block: 5px;
+  }
+  .session-lifts li > :first-child {
+    font-weight: 600;
+  }
+  .session-lifts li > :last-child {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 1200px) {
+    .plan-view {
+      display: grid;
+      grid-template-columns: 1fr 344px;
+      gap: 20px;
+      align-items: start;
+    }
+    .plan-view > aside {
+      position: sticky;
+      top: 24px;
+      display: block;
+    }
+    .session-panel.site-card {
+      padding: 0;
+      overflow: hidden;
+      border-radius: 28px;
+      background: hsl(var(--card));
+    }
+    .session-cover {
+      position: relative;
+      color: #fff;
+    }
+    .session-cover .site-photo {
+      height: 330px;
+    }
+    /* The words stand on the picture's dark foot. */
+    .session-cover > div {
+      position: absolute;
+      inset: auto 0 0;
+      padding: 96px 22px 18px;
+      background: linear-gradient(transparent, rgb(14 14 17 / 0.88) 62%);
+    }
+    .session-cover .session-when {
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .session-cover .site-session {
+      font-size: 32px;
+      line-height: 34px;
+    }
+    .session-body {
+      padding: 14px 22px 22px;
+    }
+    .session-body > p {
+      margin-top: 0;
+      min-height: 46px;
+    }
+    .session-facts {
+      justify-content: space-between;
+      gap: 8px 14px;
+    }
+  }
+}

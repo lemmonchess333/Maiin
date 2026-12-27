@@ -140,9 +140,14 @@ const revenueCat = require("./revenueCat");
 exports.revenueCatWebhook = revenueCat.revenueCatWebhook;
 exports.syncRevenueCatEntitlement = revenueCat.syncRevenueCatEntitlement;
 exports.getSubscriptionManagementUrl = revenueCat.getSubscriptionManagementUrl;
+exports.getWebAccount = revenueCat.getWebAccount;
 
 // The reminder before a free trial is charged (Sub1, STATUS 2026-10-06).
 exports.trialReminderSweep = require("./trialReminders").trialReminderSweep;
+
+// The emails owed for Pro bought by card on troposfit.com.
+exports.webSubscriptionSweep =
+  require("./webSubscriptionEmails").webSubscriptionSweep;
 
 // The pre-run weather strip, from MET Norway through this server (currentWeather.js).
 exports.getCurrentWeather = require("./currentWeather").getCurrentWeather;
@@ -550,7 +555,8 @@ exports.deleteMyAccount = functions
 exports.resumeAccountDeletions = functions
   .runWith({
     ...SCHEDULED_CAP,
-    // RESEND_API_KEY: the email that tells the owner a deletion is stuck.
+    // RESEND_API_KEY: the emails that tell the owner a deletion is stuck, or
+    // that a deleted account's website subscription can still charge.
     secrets: [STRIPE_SECRET_KEY, BILLING_HMAC_SECRET, RESEND_API_KEY],
   })
   .pubsub.schedule("every 5 minutes")
@@ -561,7 +567,11 @@ exports.resumeAccountDeletions = functions
       const firestore = admin.firestore();
       const deadline = Date.now() + 450000;
       try {
-        await retry.retryBilling({ firestore, logger: functions.logger });
+        await retry.retryBilling({
+          firestore,
+          logger: functions.logger,
+          sendEmail: sendViaResend,
+        });
       } catch (error) {
         functions.logger.error("deleteAccount.billing_retry_failed", {
           code: error.code || "unavailable",

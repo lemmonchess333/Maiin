@@ -568,8 +568,10 @@ jobs:
   # it, so a page that failed to hydrate, a picture that did not ship, a
   # page wider than a phone or a kept address that stopped answering came
   # to light at the release. This builds it as deploy-hosting does and
-  # opens every page and kept address in Chromium at 393 and 1440 px,
-  # served with firebase.json's rules (scripts/website/check-site.ts).
+  # opens every page in Chromium at 320, 393, 768 and 1440 px and every kept
+  # address at 393, served with firebase.json's rules, with each page's
+  # budgets, axe, a keyboard, no script and Reduce Motion
+  # (scripts/website/check-site.ts).
   # Not a required check: `unit` and `emulator-tests` are. Since #3815 the
   # lanes that are not required run nightly and on a manual dispatch, not on
   # every pull request, and this one follows them; a red night opens the

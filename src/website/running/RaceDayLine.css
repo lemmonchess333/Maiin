@@ -1,0 +1,202 @@
+@layer components {
+  .race-day {
+    font-variant-numeric: tabular-nums;
+  }
+  .race-day-finish > p:first-child > span {
+    display: block;
+    font-weight: 600;
+  }
+  .race-day-finish > p:first-child > b {
+    display: block;
+    margin-top: 2px;
+    font-size: 84px;
+    line-height: 88px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+  .race-day-finish .site-lede {
+    color: hsl(var(--muted-foreground));
+  }
+  .race-day-finish .site-lede b {
+    font-weight: 700;
+    color: hsl(var(--foreground));
+  }
+  .race-day-line {
+    position: relative;
+    margin-top: 28px;
+  }
+  .race-day-line ol {
+    position: relative;
+    height: 48px;
+  }
+  .race-day-line li:not(.sr-only) {
+    position: absolute;
+    left: calc(var(--at) * 100%);
+    translate: -50% 0;
+    display: grid;
+    justify-items: center;
+    white-space: nowrap;
+  }
+  /* A marker so near the finish that its time would run off the screen
+     ends with the road instead. */
+  @media (max-width: 1279px) {
+    .race-day-line li[data-last] {
+      right: 0;
+      left: auto;
+      translate: none;
+      justify-items: end;
+    }
+  }
+  .race-day-line li > span {
+    font-size: 14px;
+    line-height: 20px;
+    color: hsl(var(--muted-foreground));
+  }
+  .race-day-line li > b {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  /* The road, its markers and the line at the end of it. */
+  .race-day-road {
+    position: relative;
+    height: 24px;
+    margin-top: 6px;
+  }
+  .race-day-road > i {
+    position: absolute;
+    inset: 8px 0;
+    border-radius: 4px;
+    background: hsl(var(--running-fill));
+    transform-origin: 0 50%;
+  }
+  .race-day-road > u {
+    position: absolute;
+    left: calc(var(--at) * 100%);
+    top: 4px;
+    width: 16px;
+    height: 16px;
+    margin-left: -8px;
+    border: 4px solid hsl(var(--running-fill));
+    border-radius: 50%;
+    background: #fff;
+  }
+  .race-day-road > em {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 5px;
+    height: 24px;
+    border-radius: 2px;
+    background: hsl(var(--foreground));
+  }
+  .race-day-line .race-day-gels {
+    margin-top: 8px;
+  }
+  .race-day-gels li::before {
+    content: "";
+    width: 2px;
+    height: 10px;
+    margin-bottom: 4px;
+    border-radius: 1px;
+    background: hsl(var(--nutrition));
+  }
+  .race-day-gels li > b {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .race-day-line .race-day-gels {
+    height: 56px;
+  }
+  @media (max-width: 359px) {
+    .race-day-finish > p:first-child > b {
+      font-size: 68px;
+      line-height: 72px;
+    }
+    .race-day-line li > b {
+      font-size: 14px;
+    }
+    .race-day-gels li > b {
+      font-size: 14px;
+    }
+  }
+  @media (min-width: 768px) {
+    .race-day-finish > p:first-child > b {
+      font-size: 132px;
+      line-height: 132px;
+    }
+    .race-day-line {
+      margin-top: 44px;
+    }
+    .race-day-line ol {
+      height: 66px;
+    }
+    .race-day-line li > span {
+      font-size: 16px;
+      line-height: 22px;
+    }
+    .race-day-line li > b {
+      font-size: 34px;
+      line-height: 40px;
+      letter-spacing: -0.02em;
+    }
+    .race-day-gels li > b {
+      font-size: 18px;
+      line-height: 24px;
+      letter-spacing: 0;
+    }
+  }
+  @media (max-width: 1199px) {
+    .race-day[data-long] .race-day-line {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 24px;
+    }
+    .race-day[data-long] .race-day-road {
+      grid-column: 1 / -1;
+      order: -1;
+      margin: 0 0 12px;
+    }
+    .race-day[data-long] .race-day-line ol {
+      height: auto;
+      margin: 0;
+    }
+    .race-day[data-long] .race-day-line li:not(.sr-only) {
+      position: static;
+      translate: none;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-block: 9px;
+      border-top: 1px solid hsl(var(--border));
+    }
+    .race-day[data-long] .race-day-line :is(li > span, li > b) {
+      font-size: 16px;
+      line-height: 24px;
+      letter-spacing: 0;
+    }
+    .race-day[data-long] .race-day-gels li::before {
+      display: none;
+    }
+    .race-day[data-long] .race-day-gels li > b {
+      color: hsl(var(--nutrition-strong));
+    }
+  }
+  @media (max-width: 359px) {
+    .race-day[data-long] .race-day-line :is(li > span, li > b) {
+      font-size: 15px;
+    }
+  }
+  /* Another race chosen: its road is laid once. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-swapped] .race-day-road > i {
+      animation: race-day-lay var(--site-fill) var(--site-ease);
+    }
+  }
+  @keyframes race-day-lay {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}

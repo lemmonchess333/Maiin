@@ -1,0 +1,250 @@
+@layer components {
+  .tool-calories-ask {
+    display: grid;
+    gap: 36px;
+  }
+  .tool-calories-answer {
+    display: flex;
+    flex-direction: column;
+    border-radius: 24px;
+  }
+  .tool-calories-answer h2 {
+    font-size: 17px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+  .tool-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  .tool-body legend {
+    margin-bottom: 8px;
+  }
+  .tool-body .site-segmented {
+    height: 56px;
+    align-items: stretch;
+    border-radius: 16px;
+  }
+  .tool-body .site-segmented label {
+    border-radius: 13px;
+  }
+
+  /* ─── How much you train ───────────────────────────────────── */
+  .tool-activity {
+    display: grid;
+    gap: 2px;
+    margin-inline: -8px;
+  }
+  .tool-activity label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 8px;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+  /* In one box, so a hint that wraps stands under its title. */
+  .tool-activity-words {
+    min-width: 0;
+    color: hsl(var(--muted-foreground));
+  }
+  .tool-activity label:has(:checked) {
+    background: hsl(var(--track-fill));
+  }
+  .tool-activity label:has(:focus-visible) {
+    outline: 2px solid hsl(var(--foreground));
+    outline-offset: 2px;
+  }
+  .tool-activity input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .tool-activity .site-radio {
+    flex: none;
+    margin-top: 0;
+  }
+  .tool-activity b {
+    margin-right: 8px;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+  }
+
+  /* ─── The answer ───────────────────────────────────────────── */
+  .tool-kcal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 12px;
+    margin-top: 4px;
+  }
+  .tool-kcal b {
+    font-size: 88px;
+    line-height: 92px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: hsl(var(--nutrition-strong));
+  }
+  .tool-kcal span {
+    font-size: 22px;
+    line-height: 30px;
+    font-weight: 600;
+  }
+  .tool-kcal-none b {
+    display: block;
+    margin-block: 8px;
+    font-size: 40px;
+    line-height: 48px;
+    letter-spacing: -0.02em;
+  }
+
+  .tool-from {
+    margin-top: 24px;
+    font-variant-numeric: tabular-nums;
+  }
+  .tool-from-bar {
+    display: flex;
+    gap: 3px;
+    height: 56px;
+  }
+  .tool-from-bar i {
+    flex: none;
+    width: calc(var(--part) * 100%);
+    border-radius: 8px;
+    transition: width var(--site-swap) var(--site-ease);
+  }
+  .tool-from-bar i + i {
+    margin-left: -3px;
+    border-left: 3px solid hsl(var(--card));
+  }
+  .tool-from dl {
+    margin-top: 14px;
+  }
+  .tool-from dl > div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-block: 4px;
+  }
+  .tool-from dl > div::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+  }
+  .tool-from dd {
+    margin-left: auto;
+    font-weight: 700;
+  }
+  .tool-from i[data-part="rest"],
+  .tool-from div[data-part="rest"]::before {
+    background: hsl(var(--nutrition-strong));
+  }
+  .tool-from i[data-part="move"],
+  .tool-from div[data-part="move"]::before {
+    background: hsl(var(--nutrition));
+  }
+  .tool-from i[data-part="more"],
+  .tool-from div[data-part="more"]::before {
+    background: hsl(var(--nutrition) / 0.45);
+  }
+  /* Taken away: its outline is left. */
+  .tool-from i[data-part="less"],
+  .tool-from div[data-part="less"]::before {
+    border: 2px dashed hsl(var(--nutrition));
+    background: none;
+  }
+
+  .tool-macros {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 28px;
+  }
+  .tool-macros b {
+    display: block;
+    font-size: 30px;
+    line-height: 38px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .tool-macros i {
+    display: block;
+    height: 8px;
+    margin-top: 6px;
+    border-radius: 4px;
+    background: linear-gradient(
+      to right,
+      hsl(var(--nutrition)) calc(var(--part) * 100%),
+      hsl(var(--track-fill)) calc(var(--part) * 100%)
+    );
+  }
+  .tool-working {
+    margin-top: auto;
+    padding-top: 24px;
+    font-size: 15px;
+    line-height: 24px;
+    font-variant-numeric: tabular-nums;
+    color: hsl(var(--muted-foreground));
+  }
+  .tool-working b {
+    font-weight: 600;
+    color: hsl(var(--foreground));
+  }
+  @media (max-width: 359px) {
+    .tool-kcal b {
+      font-size: 72px;
+      line-height: 78px;
+    }
+    .tool-macros b {
+      font-size: 26px;
+    }
+  }
+  @media (min-width: 768px) {
+    .tool-body .site-segmented {
+      display: flex;
+    }
+    .tool-calories .site-segmented {
+      display: flex;
+    }
+  }
+  @media (min-width: 1024px) {
+    .tool-calories-ask {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      gap: 72px;
+    }
+    .tool-kcal b {
+      font-size: 156px;
+      line-height: 152px;
+    }
+    .tool-kcal span {
+      font-size: 28px;
+    }
+    .tool-from {
+      margin-top: 32px;
+    }
+    .tool-from-bar {
+      height: 88px;
+    }
+    .tool-from-bar i {
+      border-radius: 14px;
+    }
+    .tool-macros {
+      gap: 24px;
+      margin-top: 40px;
+    }
+    .tool-macros b {
+      font-size: 44px;
+      line-height: 52px;
+    }
+  }
+}

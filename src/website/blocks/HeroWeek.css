@@ -1,0 +1,349 @@
+/* Home's week, laid out: seven days across a wide page with one of them
+   open, a cover and rows on a phone. */
+@layer components {
+  .hero-week {
+    display: grid;
+    gap: 6px;
+  }
+  .hero-day {
+    position: relative;
+    min-width: 0;
+  }
+  .hero-day > a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 76px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #0e0e11;
+    color: #fff;
+    padding: 0 18px 0 86px;
+    outline-offset: 3px;
+    transition: scale var(--site-press) var(--site-ease);
+  }
+  .hero-day > a:active {
+    scale: 0.985;
+  }
+  .hero-day .site-photo {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 46%;
+    background: none;
+  }
+  /* The photograph gives way to the words: from the left in a row, from
+     the foot on a cover. */
+  .hero-day .site-photo::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(to right, #0e0e11, rgb(14 14 17 / 0) 75%);
+  }
+  .hero-day-name {
+    position: absolute;
+    left: 18px;
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 600;
+  }
+  .hero-day-name > span {
+    display: none;
+  }
+  .hero-day-name::after {
+    content: "";
+    position: absolute;
+    top: -8px;
+    left: 48px;
+    width: 4px;
+    height: 36px;
+    border-radius: 2px;
+    background: var(--sport);
+  }
+  .hero-day[data-sport="lift"] {
+    --sport: hsl(var(--lifting));
+  }
+  .hero-day[data-sport="run"] {
+    --sport: hsl(var(--running));
+  }
+  .hero-day[data-sport="rest"] {
+    --sport: #8e8e99;
+  }
+  .hero-day-words {
+    position: relative;
+    z-index: 2;
+  }
+  .hero-day-words .site-session {
+    font-size: 21px;
+  }
+  .hero-day-line {
+    display: block;
+    margin-top: 4px;
+    font-size: 15px;
+    line-height: 20px;
+    white-space: nowrap;
+    color: rgb(255 255 255 / 0.86);
+  }
+  .hero-day-more {
+    display: none;
+  }
+  .hero-day-detail {
+    display: block;
+    margin-top: 8px;
+    font-size: 15px;
+    line-height: 21px;
+    color: rgb(255 255 255 / 0.86);
+  }
+  .hero-day-detail b {
+    display: block;
+    font-size: 17px;
+    line-height: 23px;
+    font-weight: 600;
+    color: #fff;
+  }
+  /* The first row of the day's log, ticked. */
+  .hero-set {
+    display: none;
+  }
+  .hero-route {
+    display: none;
+  }
+
+  /* The open day: a cover. On a phone it is the first, and stays so. */
+  .hero-day[data-first] > a {
+    justify-content: flex-end;
+    height: 200px;
+    padding: 0 18px 18px;
+  }
+  .hero-day[data-first] .site-photo {
+    width: 100%;
+  }
+  .hero-day[data-first] .site-photo::before {
+    background: linear-gradient(
+      to top,
+      rgb(14 14 17 / 0.94),
+      rgb(14 14 17 / 0.62) 42%,
+      rgb(14 14 17 / 0) 72%
+    );
+  }
+  .hero-day[data-first] .hero-day-name {
+    top: 16px;
+  }
+  .hero-day[data-first] .hero-day-name::after {
+    display: none;
+  }
+  .hero-day[data-first] .hero-day-words .site-session {
+    font-size: 34px;
+  }
+  .hero-day[data-first] .hero-day-short {
+    display: none;
+  }
+  .hero-day[data-first] .hero-day-more {
+    display: block;
+  }
+
+  @media (min-width: 768px) {
+    .hero-week {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .hero-day > a {
+      height: 190px;
+      justify-content: flex-end;
+      padding: 0 16px 16px;
+    }
+    .hero-day .site-photo {
+      width: 100%;
+    }
+    .hero-day .site-photo::before,
+    .hero-day[data-first] .site-photo::before {
+      background: linear-gradient(
+        to top,
+        rgb(14 14 17 / 0.94),
+        rgb(14 14 17 / 0.66) 34%,
+        rgb(14 14 17 / 0) 68%,
+        rgb(14 14 17 / 0.38)
+      );
+    }
+    .hero-day-name,
+    .hero-day[data-first] .hero-day-name {
+      top: 16px;
+      left: 16px;
+    }
+    .hero-day-name::after {
+      display: none;
+    }
+    .hero-day-words::before {
+      content: "";
+      display: block;
+      width: 36px;
+      height: 6px;
+      margin-bottom: 12px;
+      border-radius: 3px;
+      background: var(--sport);
+    }
+    .hero-day-words .site-session {
+      font-size: 26px;
+    }
+    .hero-day[data-first] {
+      grid-column: 1 / -1;
+    }
+    .hero-day[data-first] > a {
+      /* Tall enough, at any width, that the crop keeps the whole face. */
+      height: 45vw;
+      padding: 0 24px 24px;
+    }
+    .hero-day[data-first] .hero-day-name {
+      left: 24px;
+      top: 20px;
+    }
+    .hero-day[data-first] .hero-day-words .site-session {
+      font-size: 46px;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    /* A day's own width, worked out from the week's, so its words are laid
+       out once for both states at every width. */
+    .hero-week {
+      --closed: calc((100cqw - 48px) / 8.44 - 32px);
+      --opened: calc((100cqw - 48px) * 2.44 / 8.44 - 32px);
+      container-type: inline-size;
+      display: flex;
+      height: clamp(320px, calc(100vh - 492px), 480px);
+    }
+    .hero-day,
+    .hero-day[data-first] {
+      flex: 1 1 0;
+      transition: flex-grow 360ms var(--site-ease);
+    }
+    .hero-day[data-open] {
+      flex-grow: 2.44;
+    }
+    .hero-day > a,
+    .hero-day[data-first] > a {
+      height: 100%;
+      padding: 0 16px 20px;
+    }
+    .hero-day[data-first] .hero-day-name {
+      top: 16px;
+      left: 16px;
+    }
+    /* The picture keeps the open day's size, so opening a day uncovers it
+       and never scales the person. */
+    .hero-day .site-photo,
+    .hero-day[data-first] .site-photo {
+      inset: 0 auto 0 50%;
+      width: max(100%, 392px);
+      translate: -50%;
+    }
+    .hero-day-name > span {
+      display: inline;
+    }
+    /* Both names are in place and one is seen, so the words neither wrap
+       nor jump while the day opens. */
+    .hero-day-words {
+      display: grid;
+    }
+    .hero-day-words::before {
+      grid-row: 1;
+    }
+    .hero-day-short {
+      width: var(--closed);
+    }
+    .hero-day-more {
+      width: var(--opened);
+    }
+    .hero-day-line {
+      white-space: normal;
+    }
+    .hero-day-short,
+    .hero-day-more,
+    .hero-day[data-first] :is(.hero-day-short, .hero-day-more) {
+      display: block;
+      grid-area: 2 / 1;
+      align-self: end;
+      transition: opacity 200ms var(--site-ease);
+    }
+    .hero-day-more,
+    .hero-day[data-first]:not([data-open]) .hero-day-more {
+      opacity: 0;
+    }
+    .hero-day[data-open] .hero-day-more {
+      opacity: 1;
+    }
+    .hero-day[data-open] .hero-day-short {
+      opacity: 0;
+    }
+    .hero-day .hero-day-short .site-session,
+    .hero-day[data-first] .hero-day-short .site-session {
+      font-size: clamp(20px, 1.87cqw, 28px);
+    }
+    .hero-day-more .site-session,
+    .hero-day[data-first] .hero-day-more .site-session {
+      font-size: clamp(35px, 3.1cqw, 44px);
+    }
+    .hero-set {
+      display: grid;
+      grid-template-columns: 24px 1fr 1fr auto;
+      align-items: center;
+      width: 100%;
+      height: 48px;
+      margin-top: 14px;
+      padding-inline: 14px;
+      border-radius: 14px;
+      background: rgb(255 255 255 / 0.14);
+      font-size: 16px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .hero-set i {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: hsl(var(--lifting-fill));
+    }
+    .hero-route {
+      display: block;
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: min(168px, 10.5cqw);
+      height: auto;
+    }
+  }
+  @media (min-width: 1200px) and (max-height: 760px) {
+    .hero-week {
+      height: 300px;
+    }
+  }
+
+  /* ─── Laid out once ─────────────────────────────────────────
+     The lifts first, then the runs, then the rest, as the planner places
+     them; a new race swaps the days in a shorter move. */
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-day {
+      animation: hero-day-in 480ms var(--site-ease) both;
+      animation-delay: calc(var(--turn) * 60ms);
+    }
+    .hero-week[data-swapped] .hero-day {
+      animation: hero-day-swap var(--site-swap) var(--site-ease) both;
+      animation-delay: calc(min(var(--at), 5) * 30ms);
+    }
+  }
+}
+@keyframes hero-day-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+@keyframes hero-day-swap {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

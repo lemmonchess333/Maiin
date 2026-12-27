@@ -15,13 +15,16 @@
 import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-// The app's UI face and its styles, as src/main.tsx loads them.
-import "@/styles/barlow.css";
+// The site's own files of the app's face, then the app's styles.
+import "@/website/styles/barlow.css";
 import "@/index.css";
-import "@/website/website.css";
+import "@/website/styles/site.css";
+import "@/website/styles/chrome.css";
+import "@/website/styles/parts.css";
 import WebsiteRoutes from "@/website/WebsiteRoutes";
-import { WEBSITE_PAGE_MODULES } from "@/website/pageModules";
+import { loadPage } from "@/website/pageModules";
 import {
+  prerenderedKeyFor,
   takesOverHtml,
   websiteRoute,
   withoutIndexFile,
@@ -47,15 +50,12 @@ async function start() {
     );
   }
   const route = websiteRoute(pathname);
+  // One of the app's own addresses draws Home; the 404 is already here.
   const key =
     route.kind === "post" || route.kind === "card"
       ? route.kind
-      : route.kind === "page"
-        ? route.key
-        : null;
-  if (key && key !== "home") {
-    await WEBSITE_PAGE_MODULES[key]().catch(() => undefined);
-  }
+      : prerenderedKeyFor(pathname);
+  if (key) await loadPage(key)?.catch(() => undefined);
   if (takesOverHtml(pathname, container.dataset.page)) {
     hydrateRoot(container, app);
     return;

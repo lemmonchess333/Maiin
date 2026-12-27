@@ -1,9 +1,14 @@
-import pullUp from "@/assets/welcome/welcome-4-pull-up.webp";
+import "./About.css";
+import { FREE_TO_DOWNLOAD } from "@/website/downloadLines";
 import GetTheApp from "@/website/blocks/GetTheApp";
+import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
+import SiteLink from "@/website/chrome/SiteLink";
+import PlatePhoto from "@/website/parts/PlatePhoto";
+import SportPhoto from "@/website/parts/SportPhoto";
+import TwoTone from "@/website/parts/TwoTone";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
-import SiteHeadline from "@/website/blocks/SiteHeadline";
 
 /** How Tropos treats the people who use it, each true of the app on main
  *  and said in its own terms (the Privacy Policy, Food9, the league's
@@ -12,18 +17,38 @@ const PROMISES = [
   {
     title: "Your numbers against your own",
     body: "A week is measured against your plan and your usual week, and a league against your own plan, not against people who train twice as much.",
+    more: { to: "/social#league", label: "How the league is scored" },
   },
   {
     title: "Meal photos are stored only on your phone",
     body: "A photo goes to Google’s Gemini to be read only once you’ve said yes, and Tropos keeps it on your phone, never on a server.",
+    more: { to: "/help#photos", label: "Where a photo goes" },
   },
   {
     title: "No adverts, and your data is not sold",
     body: "Tropos shows no adverts and does not use your data for advertising. The Privacy Policy says what is collected and why.",
+    more: { to: "/privacy", label: "Privacy Policy" },
   },
   {
     title: "A missed day is just a day",
     body: "A lift you miss waits for your next lift day, and a planned rest day keeps your streak going.",
+    more: { to: "/help#move", label: "Moving and skipping sessions" },
+  },
+] as const;
+
+/** The three things, side by side as one picture. */
+const THREE = [
+  {
+    name: "home-push-dumbbell-press",
+    label: "Lifting",
+    alt: "A man pressing two dumbbells on a bench.",
+    focus: "24% 40%",
+  },
+  {
+    name: "home-run-long-forest",
+    label: "Running",
+    alt: "A man running past tall pines.",
+    focus: "50% 24%",
   },
 ] as const;
 
@@ -35,50 +60,77 @@ export default function About() {
   usePageHead(sitePageHead(sitePage("about")));
   return (
     <SiteLayout>
-      <section className="site-container grid gap-10 pt-6 pb-14 md:grid-cols-[1.3fr_1fr] md:items-center md:pt-12 lg:pb-20">
-        <div>
-          <p className="site-kicker text-lifting-strong">About</p>
-          <SiteHeadline className="mt-2">
-            One plan for lifting, running and food
-          </SiteHeadline>
-          <div className="site-lede mt-4 space-y-4 text-muted-foreground max-w-[36rem]">
-            <p>
-              A lifting app plans your lifts, a running app plans your runs and
-              a food app counts your calories, and none of them knows about the
-              others.
-            </p>
-            <p>
-              Tropos is one plan for all three: your lifts on the days you
-              choose, your runs fitted around them, and a calorie target for
-              your goal. It is an iPhone app.
-            </p>
-          </div>
+      <section className="site-container about-opening">
+        <SiteHeadline className="max-w-[14em]">
+          Why lifting, running and food share one plan
+        </SiteHeadline>
+      </section>
+      <div className="site-wide">
+        <ul className="site-picture about-three">
+          {THREE.map((one) => (
+            <li key={one.name}>
+              <SportPhoto
+                name={one.name}
+                alt={one.alt}
+                sizes="(min-width: 1440px) 460px, 33vw"
+                focus={one.focus}
+                priority
+              />
+              <span className="about-label">{one.label}</span>
+            </li>
+          ))}
+          <li>
+            <PlatePhoto
+              alt="Two plates of pasta on a wooden table by a candle."
+              sizes="(min-width: 1440px) 460px, 33vw"
+              priority
+              className="about-plate"
+            />
+            <span className="about-label">Food</span>
+          </li>
+        </ul>
+      </div>
+      <section className="site-section" aria-label="Why one plan">
+        <div className="site-container about-why">
+          <TwoTone
+            size="big"
+            lead="A lifting app plans your lifts, a running app plans your runs, and a food app counts your calories."
+          >
+            None of them knows about the others, so fitting them into one week
+            is left to you.
+          </TwoTone>
+          <TwoTone size="big" lead="Tropos is one plan for all three.">
+            Your lifts on the days you choose, your runs fitted around them, and
+            a calorie target for your goal. It’s an iPhone app.
+          </TwoTone>
         </div>
-        <img
-          src={pullUp}
-          alt="A woman holding the top of a pull-up."
-          width={1080}
-          height={2340}
-          decoding="async"
-          className="w-full max-w-[18rem] mx-auto aspect-[3/4] object-cover rounded-[28px]"
-          style={{ objectPosition: "50% 30%" }}
-        />
       </section>
 
-      <section className="site-section" aria-labelledby="about-promises">
-        <div className="site-container grid gap-8 md:grid-cols-[1fr_1.6fr] md:gap-12">
+      <section
+        className="site-white site-section"
+        aria-labelledby="about-promises"
+      >
+        <div className="site-container about-treats">
           <div>
             <h2 id="about-promises" className="site-h2">
               How Tropos treats you
             </h2>
+            <SportPhoto
+              name="home-rest-laugh"
+              alt="A woman laughing after a session."
+              sizes="(min-width: 1200px) 480px, (min-width: 768px) 40vw, 100vw"
+              focus="58% 30%"
+              className="about-laugh"
+            />
           </div>
-          <ul className="border-t border-border/60 divide-y divide-border/60">
+          <ul>
             {PROMISES.map((promise) => (
-              <li key={promise.title} className="py-6 first:pt-4">
-                <h3 className="text-lg font-bold">{promise.title}</h3>
-                <p className="mt-2 text-base text-muted-foreground max-w-[38rem]">
-                  {promise.body}
-                </p>
+              <li key={promise.title}>
+                <h3 className="site-h3">{promise.title}</h3>
+                <p className="text-muted-foreground">{promise.body}</p>
+                <SiteLink to={promise.more.to} className="site-link">
+                  {promise.more.label}
+                </SiteLink>
               </li>
             ))}
           </ul>
@@ -86,25 +138,36 @@ export default function About() {
       </section>
 
       <section className="site-section" aria-labelledby="about-who">
-        <div className="site-container max-w-[48rem]">
+        <div className="site-container about-who">
           <h2 id="about-who" className="site-h2">
             Who runs it
           </h2>
-          <p className="site-lede mt-4 text-muted-foreground">
-            Tropos is operated by Myles Kennedy. Questions, ideas and problems
-            go to{" "}
-            <a
-              href="mailto:support@troposfit.com"
-              className="font-semibold text-foreground underline underline-offset-4"
-            >
-              support@troposfit.com
-            </a>
-            .
-          </p>
+          <div>
+            <p className="site-lede">
+              Tropos is operated by Myles Kennedy. Questions, ideas and problems
+              go to{" "}
+              <a
+                href="mailto:support@troposfit.com"
+                className="site-inline-link"
+              >
+                support@troposfit.com
+              </a>
+              .
+            </p>
+            <p className="mt-6">
+              <SiteLink to="/press" className="site-link">
+                Writing about Tropos?
+              </SiteLink>
+            </p>
+          </div>
         </div>
       </section>
 
-      <GetTheApp badge />
+      <GetTheApp
+        title="Give it one week"
+        line={`Lift, run and eat to one plan for seven days, then look at the week it writes next. ${FREE_TO_DOWNLOAD}`}
+        badge
+      />
     </SiteLayout>
   );
 }

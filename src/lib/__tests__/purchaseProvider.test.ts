@@ -272,7 +272,7 @@ describe("in mobile Safari on an iPhone (the web build)", () => {
     const result = await purchase("yearly", "uid/1", "a@example.com");
 
     const expected =
-      "https://pay.rev.cat/tok_prod/uid%2F1?package_id=%24rc_annual&email=a%40example.com";
+      "https://pay.rev.cat/tok_prod/uid%2F1?package_id=%24rc_annual&email=a%40example.com&skip_purchase_success=true";
     expect(result).toEqual({ kind: "redirected", url: expected });
     expect(window.location.href).toBe(expected);
     expect(fetchSpy).not.toHaveBeenCalled();

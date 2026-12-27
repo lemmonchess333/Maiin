@@ -2,7 +2,10 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { firstPaintFontPreloads } from "./first-paint-fonts";
+import {
+  WEBSITE_FIRST_PAINT_FONTS,
+  firstPaintFontPreloads,
+} from "./first-paint-fonts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -62,7 +65,9 @@ describe("first-paint font preloads", () => {
 
     const main = readFileSync(resolve(root, "src/main.tsx"), "utf8");
     expect(main).toContain('import "./styles/barlow.css";');
-    expect(main).not.toContain('import "@fontsource-variable/archivo/wght.css";');
+    expect(main).not.toContain(
+      'import "@fontsource-variable/archivo/wght.css";'
+    );
   });
 
   it("preloads the files styles/barlow.css declares, at the weights it declares", () => {
@@ -77,6 +82,38 @@ describe("first-paint font preloads", () => {
       String(t.attrs?.href).replace(/^\//, "")
     );
     expect(preloaded).toEqual(latin);
+  });
+
+  it("asks the website only for the two weights its first screen draws, from its own files", () => {
+    const main = readFileSync(resolve(root, "src/website/main.tsx"), "utf8");
+    expect(main).toContain('import "@/website/styles/barlow.css";');
+    expect(main).not.toContain('import "@/styles/barlow.css";');
+    const css = readFileSync(
+      resolve(root, "src/website/styles/barlow.css"),
+      "utf8"
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    /* The app's 106% is in these files' units per em. Asked for here as
+       well, it would be applied twice; one face on the published file would
+       set an accented name in two weights. */
+    expect(css).not.toContain("size-adjust");
+    expect(css).not.toContain("@fontsource");
+    const files = [
+      ...css.matchAll(/url\("\.\.\/fonts\/([\w-]+)\.woff2"\)/g),
+    ].map(([, name]) => name);
+    expect(files).toHaveLength(12);
+    expect(readdirSync(resolve(root, "src/website/fonts")).sort()).toEqual(
+      files.map((name) => `${name}.woff2`).sort()
+    );
+    expect(
+      firstPaintFontPreloads(
+        files.map((name) => `assets/${name}-HASHHASH.woff2`),
+        "/",
+        WEBSITE_FIRST_PAINT_FONTS
+      ).map((t) => t.attrs?.href)
+    ).toEqual([
+      "/assets/barlow-latin-400-normal-HASHHASH.woff2",
+      "/assets/barlow-latin-700-normal-HASHHASH.woff2",
+    ]);
   });
 
   it("ships Barlow's licence with the files, as the OFL asks", () => {

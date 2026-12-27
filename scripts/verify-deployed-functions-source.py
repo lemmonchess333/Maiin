@@ -69,6 +69,8 @@ def source_targets():
     training_paths = ["index.js", "package-lock.json", "lib/stateTransition.js", "lib/workoutCorrections.js", "lib/programCommands.js"]
     deletion_paths = ["index.js", "package-lock.json", "accountDeletion.js", "lib/spaceIds.js",
                       "lib/accountDeletionSocial.js", "lib/accountDeletionRetry.js",
+                      "lib/orphanSubscriptionAlert.js", "lib/webSubscription.js",
+                      "lib/webSubscriptionEmail.js",
                       "lib/accountDeletionLocks.js", "lib/accountDeletionAuth.js",
                       "lib/accountDeletionLedger.js", "lib/accountDeletionMinimisation.js",
                       "lib/accountDeletionStatus.js", "lib/commentReactions.js",
@@ -89,6 +91,13 @@ def source_targets():
     invite_paths = ["index.js", "package-lock.json", "lib/inviteCodes.js",
                     "lib/deletionTransactionGuard.js", "lib/accountDeletionStatus.js",
                     "lib/restriction.js", "lib/accountDeletionLocks.js"]
+    # Pro from RevenueCat, and the website's subscription beside it: every
+    # function that reads one runs all of this.
+    revenuecat_paths = ["revenueCat.js", "lib/revenueCatEntitlement.js", "lib/trialReminder.js",
+                        "lib/webSubscription.js", "lib/webSubscriptionNotice.js",
+                        "lib/webSubscriptionEmail.js", "lib/webPlanInformation.js",
+                        "lib/authEmail.js", "email/accountEmails.js",
+                        "lib/orphanSubscriptionAlert.js"]
     # Soc15 call 3: the leagues' one writer, its rules and its planned count.
     league_lib = ["lib/leagues.js", "lib/leagueRules.js", "lib/leaguePlanned.js"]
     # Soc15: the live pulse's one writer, and the deletion guard it reads.
@@ -263,11 +272,13 @@ def source_targets():
         "onFollowRequestCreated": ["index.js", "package-lock.json", "lib/socialFanout.js"],
         "getCurrentWeather": ["index.js", "currentWeather.js", "lib/metWeather.js"],
         # The reminder before a free trial is charged, and the sync it reads.
-        "trialReminderSweep": ["index.js", "trialReminders.js", "lib/trialReminder.js",
-                               "lib/trialReminderEmail.js", "revenueCat.js",
-                               "lib/revenueCatEntitlement.js", "email/accountEmails.js"],
-        "syncRevenueCatEntitlement": ["index.js", "revenueCat.js", "lib/revenueCatEntitlement.js",
-                                      "lib/trialReminder.js"],
+        "trialReminderSweep": ["index.js", "trialReminders.js", "lib/trialReminderEmail.js"]
+                              + revenuecat_paths,
+        "revenueCatWebhook": ["index.js"] + revenuecat_paths,
+        "syncRevenueCatEntitlement": ["index.js"] + revenuecat_paths,
+        # Pro bought on troposfit.com: what its pages ask, and its emails.
+        "getWebAccount": ["index.js"] + revenuecat_paths,
+        "webSubscriptionSweep": ["index.js", "webSubscriptionEmails.js"] + revenuecat_paths,
         # The daily race sweep: a no-show, the end of recovery, a finished race with no plan.
         "dailyRaceReconciliationSweep": ["index.js", "lib/raceReconciliation.js",
                                          "lib/raceDayCompletion.js", "lib/runModeResolution.js", "lib/dateUtils.js"],

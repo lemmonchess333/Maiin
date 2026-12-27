@@ -1,0 +1,456 @@
+/* troposfit.com: the ground every page stands on.
+
+   The app's tokens, fonts and components come from src/index.css. These
+   three files hold what a page wider than a phone needs, and belong to the
+   site's frame: this one (tokens, column, type, buttons), `chrome.css`
+   (the header, the week strip, the foot) and `parts.css` (the shared
+   parts). A page's own CSS lives beside it (`pages/Home.css`) and is
+   imported by it, so it travels with that page alone.
+
+   The rules (docs/website/design.md):
+   - The site is light for everyone, whatever the phone's theme, with dark
+     chapters: a run on the road, the flight, covers and the foot. A dark
+     chapter is a section with `class="dark site-dark"`; every token inside
+     it then takes its dark value.
+   - Barlow for every sentence. Archivo's italic names a thing: a day, a
+     sport, a session, Pro (`CoverWord`, `.site-session`).
+   - A sport's colour marks only that sport. Words in it use its `-strong`
+     step. Buttons are ink on light and white on dark.
+   - No glow. A picture may carry its sport's tint over its empty side.
+   - Grounds part the sections, so there is no line between two of them.
+   - Motion says something: a press, a choice, one live part played once.
+     Nothing loops, and no text fades in on scroll (`siteMotion.test.tsx`).
+
+   Everything is in `@layer components`, so a utility class on an element
+   wins over the class here. */
+
+/* The cover face's letters, 11 kB, fetched where a page names a session. */
+@import "../../styles/archivo-cover.css";
+
+/* What a page is drawn in until Barlow arrives: Arial, which a phone and a
+   computer both have (Liberation Sans is Linux's copy, the same widths),
+   made as wide as Barlow is over the site's own words. Nearly every line
+   then breaks in the same place in both, so the page stays still as Barlow
+   comes (`fontJumpProblems` in scripts/website/siteChecks.ts). */
+@font-face {
+  font-family: "Barlow Fallback";
+  font-weight: 400;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  size-adjust: 104%;
+}
+@font-face {
+  font-family: "Barlow Fallback";
+  font-weight: 700;
+  src:
+    local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  size-adjust: 99%;
+}
+
+/* What the app does for a phone's screen and a browser does by itself. */
+html:root {
+  --font-sans:
+    "Barlow", "Barlow Fallback", ui-sans-serif, system-ui, sans-serif;
+  /* The app keeps 44px clear under an iPhone's status bar where the
+     browser reports none; Safari's own bar is already above this page. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  /* Barlow's 500 file stays home: the site sets 400, 600 and 700. */
+  --font-weight-medium: 600;
+  scroll-padding-top: 0;
+}
+html:root body {
+  font-family: var(--font-sans);
+  overscroll-behavior-y: auto;
+  font-size: 17px;
+  line-height: 26px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:root {
+    scroll-behavior: smooth;
+  }
+}
+
+:root {
+  /* Monday's ground: the lavender a lift stands on. Ink on it is 14:1,
+     lifting's strong step 4.9:1 (`siteContrast.test.ts`). */
+  --site-lift-stage: 248 78% 91%; /* #DCD6FA */
+  --site-ease: var(--ease-out);
+  --site-press: 150ms;
+  --site-swap: 240ms;
+  --site-fill: 700ms;
+
+  /* The side margin, and the two measures inside it. */
+  --site-side: 16px;
+  --site-column: 1248px;
+  --site-wide: 1560px;
+  --site-gap: 72px;
+
+  /* A cover word's colours. Letters this large need 3:1, so running's
+     and food's take the brighter step on light. */
+  --site-word-lift: var(--lifting-strong);
+  --site-word-run: var(--running-fill);
+  --site-word-food: var(--nutrition);
+  --site-word-rest: 240 4% 52%;
+}
+.dark {
+  /* #FF7B96: as bright on the dark as the light page's coral is on it. */
+  --site-word-run: 348 100% 74%;
+  --site-word-rest: 240 4% 48%;
+
+  /* A dark chapter on a light page. The `--color-*` names the utility
+     classes read were worked out at the page's root, in its light theme,
+     so inside a chapter they are worked out again, all of them, as
+     `.dark.on-photo` does in the app (`siteContrast.test.ts`). */
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-strong: hsl(var(--primary-strong));
+  --color-running: hsl(var(--running));
+  --color-running-strong: hsl(var(--running-strong));
+  --color-running-fill: hsl(var(--running-fill));
+  --color-lifting-strong: hsl(var(--lifting-strong));
+  --color-lifting-fill: hsl(var(--lifting-fill));
+  --color-lifting: hsl(var(--lifting));
+  --color-nutrition: hsl(var(--nutrition));
+  --color-nutrition-fill: hsl(var(--nutrition-fill));
+  --color-nutrition-strong: hsl(var(--nutrition-strong));
+  --color-muted: hsl(var(--fill));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-border: hsl(var(--border));
+  --color-segment-selected: hsl(var(--segment-selected));
+  --color-segment-selected-foreground: hsl(var(--segment-selected-foreground));
+  --color-segment-thumb: hsl(var(--segment-thumb));
+  --color-segment-thumb-foreground: hsl(var(--segment-thumb-foreground));
+  --color-track: hsl(var(--track-fill));
+  --color-control-edge: hsl(var(--control-edge));
+  --color-switch-off: hsl(var(--switch-off));
+  --color-avatar: hsl(var(--avatar));
+  --color-avatar-foreground: hsl(var(--avatar-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-strong: hsl(var(--destructive-strong));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-destructive-bg: hsl(var(--destructive-bg));
+  --color-teal: hsl(var(--teal));
+  --color-teal-foreground: hsl(var(--teal-foreground));
+  --color-success: hsl(var(--success));
+  --color-success-strong: hsl(var(--success-strong));
+  --color-success-foreground: hsl(var(--success-foreground));
+  --color-success-bg: hsl(var(--success-bg));
+  --color-warning: hsl(var(--warning));
+  --color-warning-strong: hsl(var(--warning-strong));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-warning-bg: hsl(var(--warning-bg));
+  --color-achievement: hsl(var(--achievement));
+  --color-achievement-strong: hsl(var(--achievement-strong));
+  --color-achievement-bg: hsl(var(--achievement-bg));
+}
+/* The quiet grey, a step darker: the page's own is 4.3:1 on lavender. */
+.site-lavender {
+  --muted-foreground: 245 10% 34%;
+  --color-muted-foreground: hsl(var(--muted-foreground));
+}
+@media (min-width: 768px) {
+  :root {
+    --site-side: 32px;
+    --site-gap: 96px;
+  }
+}
+@media (min-width: 1200px) {
+  :root {
+    --site-gap: 128px;
+  }
+}
+
+/* A shared post or card arrives as Home's HTML with its data in the head
+   (functions/lib/publicPost.js). Home's drawing stays hidden until the
+   post's page replaces it, which takes the `data-page` mark away. */
+html:has(#tropos-public-post) #root[data-page] {
+  visibility: hidden;
+}
+
+@layer components {
+  /* ─── The column ───────────────────────────────────────────
+     1248px of words and pictures: 96px clear at each side of a 1440px
+     window, 32px on a tablet, 16px on a phone. `.site-wide` is for what
+     may run wider: 24px clear at 1440, and it stops at 1560px. */
+  .site-container {
+    width: 100%;
+    padding-inline: max(
+      var(--site-side),
+      calc((100% - var(--site-column)) / 2)
+    );
+  }
+  .site-wide {
+    width: 100%;
+    max-width: var(--site-wide);
+    margin-inline: auto;
+    padding-inline: min(var(--site-side), 24px);
+  }
+
+  /* A section: its space above and below. Grounds part two sections, so
+     two on the same ground share one gap between them
+     (`.site-section--join` drops the second's top). */
+  .site-section {
+    padding-block: var(--site-gap);
+  }
+  .site-section--join {
+    padding-top: 0;
+  }
+  /* Grounds: the page's grey is the default. */
+  .site-white {
+    background: hsl(var(--card));
+  }
+  .site-dark {
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+  .site-lavender {
+    background: hsl(var(--site-lift-stage));
+  }
+
+  /* A card, and a picture in the column. */
+  .site-card {
+    border-radius: 28px;
+    background: hsl(var(--card));
+    color: hsl(var(--card-foreground));
+    box-shadow: var(--ds-shadow-card);
+  }
+  .site-picture {
+    border-radius: 28px;
+    overflow: hidden;
+  }
+
+  /* ─── Type ─────────────────────────────────────────────────
+     Barlow, at four widths: 320, 393, 768 and 1200px up. */
+  .site-h1 {
+    font-size: 40px;
+    line-height: 42px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .site-h2 {
+    font-size: 32px;
+    line-height: 36px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .site-h3 {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .site-lede {
+    font-size: 17px;
+    line-height: 26px;
+    text-wrap: pretty;
+  }
+  .site-small {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  /* A figure that leads its section: a price, a distance, kcal left. */
+  .site-figure {
+    font-size: 44px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  /* A session's name, in the app's cover face. */
+  .site-session {
+    font-family: "Archivo Cover", var(--font-sans);
+    font-style: italic;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  @media (min-width: 360px) {
+    .site-h1 {
+      font-size: 48px;
+      line-height: 50px;
+    }
+    .site-h2 {
+      font-size: 36px;
+      line-height: 40px;
+    }
+    .site-h3 {
+      font-size: 24px;
+      line-height: 30px;
+    }
+    .site-lede {
+      font-size: 18px;
+      line-height: 27px;
+    }
+    .site-figure {
+      font-size: 52px;
+    }
+  }
+  @media (min-width: 768px) {
+    .site-h1 {
+      font-size: 64px;
+      line-height: 67px;
+    }
+    .site-h2 {
+      font-size: 44px;
+      line-height: 48px;
+    }
+    .site-h3 {
+      font-size: 26px;
+      line-height: 32px;
+    }
+    .site-lede {
+      font-size: 19px;
+      line-height: 29px;
+    }
+    .site-figure {
+      font-size: 60px;
+    }
+  }
+  @media (min-width: 1200px) {
+    .site-h1 {
+      font-size: 88px;
+      line-height: 90px;
+    }
+    .site-h2 {
+      font-size: 56px;
+      line-height: 60px;
+    }
+    .site-h3 {
+      font-size: 28px;
+      line-height: 34px;
+    }
+    .site-lede {
+      font-size: 20px;
+      line-height: 30px;
+    }
+    .site-figure {
+      font-size: 72px;
+    }
+    /* A short laptop screen: the headline gives way before what is under
+       it falls out of the first screen. */
+    @media (max-height: 760px) {
+      .site-h1 {
+        font-size: 64px;
+        line-height: 67px;
+      }
+    }
+  }
+  /* A headline under its page's name (`PageOpening` with a word): the
+     name is the largest thing there, so this is a section's size. */
+  .site-h1--named {
+    font-size: 32px;
+    line-height: 36px;
+  }
+  @media (min-width: 360px) {
+    .site-h1--named {
+      font-size: 36px;
+      line-height: 40px;
+    }
+  }
+  @media (min-width: 768px) {
+    .site-h1--named {
+      font-size: 44px;
+      line-height: 48px;
+    }
+  }
+  @media (min-width: 1200px) {
+    .site-h1--named {
+      font-size: 56px;
+      line-height: 60px;
+    }
+  }
+  /* A headline takes focus when a visitor moves to its page, so a screen
+     reader starts there. It is not a control, so it draws no ring. */
+  .site-h1[tabindex="-1"] {
+    outline: none;
+  }
+
+  /* ─── Buttons and links ────────────────────────────────────
+     One filled button: ink on light, white on dark, as the app's is. */
+  .site-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 10px 24px;
+    border-radius: 14px;
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+    font-size: 17px;
+    line-height: 24px;
+    font-weight: 600;
+    text-align: center;
+    transition:
+      background-color var(--site-press) var(--site-ease),
+      scale var(--site-press) var(--site-ease);
+  }
+  .site-button:active {
+    scale: 0.97;
+  }
+  .site-button--small {
+    min-height: 44px;
+    padding: 8px 18px;
+    font-size: 16px;
+  }
+  .site-button--quiet {
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+    box-shadow: var(--ds-shadow-flat);
+  }
+  .dark .site-button--quiet {
+    background: hsl(var(--muted));
+  }
+  /* Where Apple's badge will stand, until the app is out. */
+  .site-not-yet {
+    /* The badge's own clear space, since it stands in its place. */
+    margin-block: 12px;
+    padding: 10px 18px;
+    white-space: nowrap;
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 1.5px hsl(var(--foreground) / 0.4);
+    font-size: 17px;
+    line-height: 28px;
+    font-weight: 600;
+  }
+  /* A way on, in words: "Compare free and Pro". */
+  .site-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 6px;
+    text-decoration-color: hsl(var(--foreground) / 0.35);
+    transition: text-decoration-color var(--site-press) var(--site-ease);
+  }
+  @media (hover: hover) {
+    .site-button:hover {
+      background: hsl(var(--foreground) / 0.85);
+    }
+    .site-button--quiet:hover {
+      background: hsl(var(--card) / 0.7);
+    }
+    .dark .site-button--quiet:hover {
+      background: hsl(var(--muted) / 0.7);
+    }
+    .site-link:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+  /* A link inside a sentence. */
+  .site-inline-link {
+    color: hsl(var(--foreground));
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+}

@@ -29,8 +29,14 @@ describe("trial periods — the products the app sells", () => {
   it("names every product the app sells, with the period its plan bills", () => {
     expect(server.periodFor(APPLE_PRODUCT_IDS.monthly)).toBe("month");
     expect(server.periodFor(APPLE_PRODUCT_IDS.yearly)).toBe("year");
+    // And the website's year, under an identifier that is not the App
+    // Store's, so RevenueCat keeps both of two subscriptions.
+    expect(server.periodFor(server.WEB_PRODUCT_ID)).toBe("year");
+    expect(Object.values(APPLE_PRODUCT_IDS)).not.toContain(
+      server.WEB_PRODUCT_ID
+    );
     expect(Object.keys(server.PRODUCT_PERIODS).sort()).toEqual(
-      Object.values(APPLE_PRODUCT_IDS).sort()
+      [...Object.values(APPLE_PRODUCT_IDS), server.WEB_PRODUCT_ID].sort()
     );
   });
 });

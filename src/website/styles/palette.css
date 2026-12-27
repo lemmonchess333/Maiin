@@ -1,0 +1,137 @@
+/* The website's own colours, sizes and shadows, where they differ from the
+   app's (`src/styles/tokens.css`, `src/index.css`).
+
+   The site is light, on wide pages, beside photographs. Its colours are the
+   app's own hues taken a step deeper, so an orange or a coral word reads on
+   a white chapter (`siteContrast.test.ts`), and its reading sizes are 13, 15
+   and 17px. The app keeps its own values: nothing here reaches it.
+
+   The Hosting build joins this file to the end of `src/index.css` before
+   Tailwind reads it (`scripts/website/websiteStyles.ts`), so the names below
+   make utility classes there and in no other build. */
+@theme {
+  --color-muted: hsl(var(--fill));
+  --color-track: hsl(var(--track-fill));
+  --color-segment-thumb: hsl(var(--segment-thumb));
+  --color-segment-thumb-foreground: hsl(var(--segment-thumb-foreground));
+  --color-control-edge: hsl(var(--control-edge));
+  --color-switch-off: hsl(var(--switch-off));
+  --color-avatar: hsl(var(--avatar));
+  --color-avatar-foreground: hsl(var(--avatar-foreground));
+
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.02em;
+  --text-hero--letter-spacing: -0.02em;
+  --text-h1--line-height: 1.125;
+  --text-h1--letter-spacing: -0.02em;
+  --text-h2--letter-spacing: -0.015em;
+  --text-h3--letter-spacing: -0.01em;
+  --text-body--line-height: 1.4;
+  --text-small--line-height: 1.4;
+  --text-micro--line-height: 1.385;
+  --text-xs: var(--ds-text-micro);
+  --text-xs--line-height: 1.385;
+  --text-sm: var(--ds-text-small);
+  --text-sm--line-height: 1.4;
+  --text-base: var(--ds-text-body);
+  --text-base--line-height: 1.4;
+  --text-xl: var(--ds-text-h3);
+  --text-xl--letter-spacing: -0.01em;
+  --text-2xl: var(--ds-text-h2);
+  --text-2xl--letter-spacing: -0.015em;
+  --text-3xl: var(--ds-text-h1);
+  --text-3xl--line-height: 1.125;
+  --text-3xl--letter-spacing: -0.02em;
+  --text-4xl--letter-spacing: -0.02em;
+  --text-5xl--line-height: 1;
+  --text-5xl--letter-spacing: -0.02em;
+}
+
+:root {
+  --ds-text-h1: calc(1rem + 16px);
+  --ds-text-body: 1.0625rem;
+  --ds-text-small: 0.9375rem;
+  --ds-text-micro: 0.8125rem;
+
+  --background: 240 12% 95.5%;
+  --foreground: 240 10% 3%;
+  --card-foreground: 240 10% 3%;
+  --primary: 240 10% 3%;
+  --primary-strong: 240 10% 3%;
+  --running: 346 75.3% 57.1%;
+  --running-strong: 345 74% 40%;
+  --running-fill: 343 64% 52.4%;
+  --lifting: 246 82% 66%;
+  --lifting-strong: 247 80% 57.5%;
+  --lifting-fill: 246 80% 65%;
+  --nutrition: 23 100% 42.5%;
+  --nutrition-strong: 23 100% 31.4%;
+  --nutrition-fill: 24 100% 38.6%;
+  --teal: 199 100% 31%;
+  /* The quiet grey: seen through (`--fill`), and the same grey opaque. A
+     bar's ground is a step deeper, the same two ways. */
+  --muted: 240 9% 94.3%;
+  --fill: 240 4% 48% / 0.12;
+  --track: 240 7% 91.5%;
+  --track-fill: 240 4% 48% / 0.16;
+  --muted-foreground: 240 4% 40%;
+  --segment-thumb: 0 0% 100%;
+  --segment-thumb-foreground: 240 10% 3%;
+  /* The outline of what is typed into or chosen: 3:1 on card and page. */
+  --control-edge: 240 6% 55.2%;
+  --switch-off: 240 2% 55%;
+  --avatar: 240 14.3% 90.4%;
+  --avatar-foreground: 240 7.3% 21.6%;
+  --border: 240 5% 84%;
+  --input-fill: 240 9% 94.3%;
+
+  /* A card's hairline of ink, a contact shadow and a soft one below it. */
+  --lift-ink: 240 30% 20%;
+  --ds-shadow-card:
+    0 0 0 0.5px hsl(var(--lift-ink) / 0.11),
+    0 1px 2px hsl(var(--lift-ink) / 0.06),
+    0 16px 28px -16px hsl(var(--lift-ink) / 0.26);
+  --ds-shadow-card-hover:
+    0 0 0 0.5px rgb(0 0 0 / 0.08), 0 2px 5px rgb(24 24 44 / 0.06),
+    0 14px 28px -14px rgb(24 24 44 / 0.2);
+  --ds-shadow-elevated:
+    0 0 0 0.5px rgb(0 0 0 / 0.08), 0 12px 32px -8px rgb(24 24 44 / 0.18);
+  --ds-shadow-flat:
+    0 0 0 0.5px hsl(var(--lift-ink) / 0.1),
+    0 1px 1.5px hsl(var(--lift-ink) / 0.05),
+    0 8px 16px -10px hsl(var(--lift-ink) / 0.18);
+  --ds-shadow-thumb:
+    0 0 0 0.5px rgb(0 0 0 / 0.05), 0 1px 1px rgb(0 0 0 / 0.05),
+    0 3px 8px -1px rgb(0 0 0 / 0.12);
+  --ds-shadow-input-rest: 0 1px 2px hsl(var(--lift-ink) / 0.05);
+  --ds-color-input-border-rest: hsl(var(--control-edge));
+}
+
+/* A dark chapter keeps the app's dark colours; these are the names above
+   that the app's own dark does not set. */
+.dark {
+  --fill: var(--muted);
+  --track-fill: var(--track);
+  --segment-thumb: 240 4% 46%;
+  --segment-thumb-foreground: 0 0% 100%;
+  --control-edge: var(--border);
+  --switch-off: 240 4% 46%;
+  --avatar: 240 7.9% 24.7%;
+  --avatar-foreground: 240 10% 96%;
+  --ds-shadow-thumb: 0 0 rgba(0, 0, 0, 0);
+}
+
+/* A slider's groove takes the grey that shows on a white card. */
+input[type="range"] {
+  --muted: var(--fill);
+}
+
+/* Increase Contrast: a card takes a solid line and no shadow. */
+@media (prefers-contrast: more) {
+  :root:not(.dark) {
+    --border: var(--control-edge);
+    --ds-shadow-card: 0 0 0 1px hsl(var(--border));
+    --ds-shadow-card-hover: 0 0 0 1px hsl(var(--border));
+    --ds-shadow-flat: 0 0 0 1px hsl(var(--border));
+  }
+}
