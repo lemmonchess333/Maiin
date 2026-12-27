@@ -69,7 +69,7 @@ it("claims only what the sessions support", () => {
         });
         expect(words.headline.map((p) => p.text).join("")).not.toBe("");
         expect(`${words.evidence} ${JSON.stringify(words.rows)}`).not.toMatch(
-          /NaN|undefined|Infinity|null\b(?!,"to")/
+          /NaN|undefined|Infinity|null\b(?!,"(?:to|href)")/
         );
       }
     )

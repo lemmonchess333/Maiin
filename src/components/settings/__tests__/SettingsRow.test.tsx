@@ -8,8 +8,9 @@
  * the parts that make it so; the words are measured in
  * `largeText.capture.spec.ts`.
  */
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { Toggle } from "@/components/ui/Toggle";
 import { SettingsRow } from "../SettingsList";
 
 describe("SettingsRow with a value", () => {
@@ -44,5 +45,33 @@ describe("SettingsRow with a value", () => {
     );
     const row = screen.getByRole("button", { name: "Widgets" });
     expect(row.querySelectorAll("svg")).toHaveLength(1);
+  });
+});
+
+describe("SettingsRow that opens something and carries a switch", () => {
+  it("is two controls side by side: the words open, the switch turns", () => {
+    const open = vi.fn();
+    const flip = vi.fn();
+    render(
+      <ul>
+        <SettingsRow
+          label="Meals"
+          description="08:00, 12:30"
+          onClick={open}
+          trailing={<Toggle checked label="Meal reminders" onChange={flip} />}
+        />
+      </ul>
+    );
+    const words = screen.getByRole("button", { name: /^Meals/ });
+    const toggle = screen.getByRole("switch", { name: "Meal reminders" });
+    expect(words).not.toContainElement(toggle);
+    // Its chevron is in the words' own button, just before the switch.
+    expect(words.querySelectorAll("svg")).toHaveLength(1);
+    fireEvent.click(words);
+    expect(open).toHaveBeenCalledOnce();
+    expect(flip).not.toHaveBeenCalled();
+    fireEvent.click(toggle);
+    expect(flip).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledOnce();
   });
 });

@@ -194,6 +194,20 @@ export function pendingHealthWorkoutExports(
     }));
 }
 
+/** Every one of these runs reached Health. A run can also stop waiting
+ *  because it was deleted, or because the choice was turned off. */
+export function healthWorkoutsExported(
+  uid: string,
+  runIds: readonly string[]
+): boolean {
+  const exported = new Set(
+    readRecords(uid)
+      .filter((record) => record.state === "exported")
+      .map((record) => record.runId)
+  );
+  return runIds.length > 0 && runIds.every((id) => exported.has(id));
+}
+
 function millis(value: unknown): number | null {
   if (!value || typeof value !== "object") return null;
   const candidate = value as { toMillis?: () => number };

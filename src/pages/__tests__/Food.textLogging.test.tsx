@@ -599,6 +599,55 @@ describe("the composer's placeholder", () => {
   });
 });
 
+describe("Food — a match from the foods the app knows", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ products: [] }) }))
+    );
+    render(
+      <MemoryRouter>
+        <Food />
+      </MemoryRouter>
+    );
+  });
+  const type = (value: string) => {
+    const box = screen.getByLabelText("What did you eat");
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value } });
+    return box;
+  };
+
+  it("opens how much for a food typed alone, and logs what was chosen", async () => {
+    type("oatm");
+    fireEvent.click(await screen.findByRole("button", { name: /^Oatmeal\b/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Oatmeal" });
+    // Our own figures, so no credit to Open Food Facts.
+    expect(sheet).not.toHaveTextContent("Open Food Facts");
+    expect(api.createMealEntry).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Log food" }));
+    await waitFor(() => expect(api.createMealEntry).toHaveBeenCalledOnce());
+    expect(api.createMealEntry.mock.calls[0][1]).toMatchObject({
+      foodName: "Oatmeal",
+    });
+    expect(api.notifyMealsLogged).toHaveBeenCalledWith(
+      expect.anything(),
+      ["m1"],
+      "Logged Oatmeal",
+      { path: "typeahead" }
+    );
+  });
+
+  it("finishes the words of a longer meal, and opens nothing", async () => {
+    const box = type("2 eggs, oatm");
+    fireEvent.click(await screen.findByRole("button", { name: /^Oatmeal\b/ }));
+    expect(box).toHaveValue("2 eggs, oatmeal");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.createMealEntry).not.toHaveBeenCalled();
+  });
+});
+
 describe("a typed meal, kept and recovered", () => {
   beforeEach(() => sessionStorage.clear());
 

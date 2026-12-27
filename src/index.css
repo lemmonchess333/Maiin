@@ -84,6 +84,10 @@
   /* White-text fill step for purple. */
   --color-lifting-fill: hsl(var(--lifting-fill));
   --color-lifting: hsl(var(--lifting));
+  /* A session done, on the week's bars: brighter than the sport's own
+     colour in the dark theme, where seven small pills looked dull (§14bd). */
+  --color-week-lift: hsl(var(--week-lift));
+  --color-week-run: hsl(var(--week-run));
   /* Nutrition domain colour: orange, the food/calorie/macro identity
      (#D95300 in light, #D9884E in dark). `--nutrition` is the identity tint value (bg-nutrition,
      bg-nutrition/10); `--nutrition-fill` is the step
@@ -121,6 +125,7 @@
   --color-segment-selected: hsl(var(--segment-selected));
   --color-segment-selected-foreground: hsl(var(--segment-selected-foreground));
   --color-segment-thumb: hsl(var(--segment-thumb));
+  --color-segment-thumb-quiet: hsl(var(--foreground) / 0.15);
   --color-segment-thumb-foreground: hsl(var(--segment-thumb-foreground));
   /* The fill of a track that holds progress (`track-cut`), on a card or
      on the page. */
@@ -504,6 +509,8 @@
   --running-strong: 345 74% 40%; /* #B11B40 */
   --running-fill: 343 64% 52.4%; /* #D33864 */
   --lifting: 246 82% 66%; /* #6F61EF */
+  --week-lift: var(--lifting);
+  --week-run: var(--running);
   --lifting-strong: 247 80% 57.5%; /* #503CE9 */
   --lifting-fill: 246 80% 65%; /* #6D5EED */
   --nutrition: 23 100% 42.5%; /* #D95300 */
@@ -556,11 +563,11 @@
      a screen's one filled button. */
   --segment-selected: 240 4% 46%; /* #71717A */
   --segment-selected-foreground: 0 0% 100%;
-  /* A SegmentedControl's thumb: a white plate with ink on it, as iOS
-     draws one. Its label is bold and the others are not, so the choice
-     never rests on the plate alone (1.34:1 against its track). */
-  --segment-thumb: 0 0% 100%;
-  --segment-thumb-foreground: 240 10% 3%;
+  /* A SegmentedControl's pill: the theme's ink with the page's colour on
+     it, over 12:1 against its track in both themes (owner, 26 December
+     2026, §14ba). A picked chip with no track stays the grey above. */
+  --segment-thumb: 240 10% 3%;
+  --segment-thumb-foreground: 0 0% 100%;
   /* An outline means one thing: type, or choose, here. 3.59:1 on the card
      and 3.22:1 on the page. */
   --control-edge: 240 6% 55.2%; /* #868694 */
@@ -620,7 +627,7 @@
 
   /* DS3 (2026-09-27, owner-approved redesign) — a deeper, cooler canvas
      with calmer cards: page #0E0E11, card #17171B, raised #212127, text
-     #F4F4F6. DS2 had lifted the card to 13% (#202022) to separate it from
+     #F4F4F6. (The card and raised have since come up to the values below.) DS2 had lifted the card to 13% (#202022) to separate it from
      a 7% page lit by the ambient glow; with the glow retired the page
      drops to 6%, and a 10% card separates from it on luminance alone
      without reading as a grey slab. */
@@ -647,6 +654,8 @@
   --lifting-strong: 245 73% 75.5%; /* #9B93EE — worst case 4.60:1 (12% tint over muted) */
   --lifting-fill: 245 73% 64.5%; /* #6D62E7 — 4.60:1 under white */
   --lifting: 245 73% 68%; /* #7B72E9 purple */
+  --week-lift: 248 86% 74%; /* #9484F6 */
+  --week-run: 348 77% 72%; /* #EF8197 */
   /* Media stage — IDENTICAL to :root (fixed dark surface). */
   --stage: 240 4% 7%;
   --stage-foreground: 240 6% 96%;
@@ -684,8 +693,8 @@
      theme. Dark's thumb is that grey too, as iOS's dark one is. */
   --segment-selected: 240 4% 46%; /* #71717A */
   --segment-selected-foreground: 0 0% 100%;
-  --segment-thumb: 240 4% 46%;
-  --segment-thumb-foreground: 0 0% 100%;
+  --segment-thumb: 240 10% 96%;
+  --segment-thumb-foreground: 240 10% 6%;
   --border: 240 6% 22%; /* #35353B */
   --control-edge: var(--border);
   --switch-off: 240 4% 46%; /* #71717A */
@@ -746,8 +755,7 @@
 }
 .bg-card,
 .food-day-card,
-.session-bleed-card,
-.ds-status-banner {
+.session-bleed-card {
   --quiet-fill: hsl(var(--fill));
   --quiet-hover: color-mix(in oklab, hsl(var(--fill)) 80%, transparent);
   --quiet-shadow: 0 0 transparent;
@@ -755,7 +763,7 @@
 .dark,
 .dark .bg-background,
 .dark .bg-card,
-.dark :is(.food-day-card, .session-bleed-card, .ds-status-banner) {
+.dark :is(.food-day-card, .session-bleed-card) {
   --quiet-fill: hsl(var(--fill));
   --quiet-hover: color-mix(in oklab, hsl(var(--fill)) 80%, transparent);
   --quiet-shadow: var(--ds-shadow-chip);

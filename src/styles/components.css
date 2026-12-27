@@ -5,7 +5,7 @@
    Primitive usage (May 2026 visual cohesion pass):
      .ds-input             Every form field: typed inputs, textareas,
                            and the Select primitive's select.
-     .ds-status-banner     Global online/offline + app-state banners.
+     .sync-line            The line at the top while a change is not synced.
      .ds-auth-shell        The signed-out screens' page (welcome,
                            sign-in, sign-up) only.
      .ds-auth-page         Their one phone-wide column.
@@ -144,6 +144,42 @@
 .dark .bottom-nav-frost[data-refract="true"] {
   backdrop-filter: url(#tropos-glass-capsule) blur(10px) saturate(1.9)
     brightness(1.1);
+}
+
+/* The session that waits, over the tabs (`ActiveSessionMiniBar`, §14bc):
+   the tab bar's own curve and edge, but solid. On glass, the diary's words
+   showed through the bar's. */
+.session-bar {
+  /* Half its height, so a capsule, and still these corners once large text
+     has made it taller. */
+  border-radius: 31px;
+  background-color: var(--surface-solid);
+  box-shadow: var(--ds-shadow-nav);
+}
+.dark .session-bar {
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.1) 0%,
+    rgb(255 255 255 / 0.03) 48%,
+    rgb(255 255 255 / 0.05) 100%
+  );
+  box-shadow:
+    var(--ds-shadow-nav),
+    inset 0 1px 0.5px rgb(255 255 255 / 0.18),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
+}
+/* Its icon's breath (`animations.css`), nothing without motion. */
+.session-breath {
+  opacity: 0;
+}
+/* The page going out behind it, so no row is cut in half by its edge. */
+.session-fade {
+  height: calc(var(--page-bottom-pad) + 32px);
+  background-image: linear-gradient(
+    to top,
+    hsl(var(--background)) 45%,
+    transparent
+  );
 }
 
 .bottom-nav-link--active {
@@ -438,6 +474,18 @@
   transform: scale(0.97);
 }
 
+/* One of a question's answers (`AnswerRows`): the row gives under the
+   finger, and the ones not chosen step back. */
+.answer-row {
+  transition:
+    transform 120ms var(--ease-out),
+    opacity 200ms var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.answer-row:active {
+  transform: scale(0.98);
+}
+
 /* ─── COHESIVE SURFACES ──────────────────────────────────────
    Shared visual primitives used during the May 2026 UI audit.
    These keep auth, shell, and feature cards on the same radius,
@@ -569,35 +617,62 @@ select.ds-input:focus {
   box-shadow: var(--ds-shadow-input-rest);
 }
 
-.ds-status-banner {
+/* The one line at the top while something is not in the account yet, or
+   there is no connection (`SyncLine`, §14bc). It makes its own room on a
+   page, and on Home it lies on the photograph, under the header. */
+/* Close over the page it is about: into the page's own top margin. */
+.sync-line-host:not([data-on-photo]) .sync-line-room {
+  margin-bottom: -14px;
+}
+.sync-line {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  font-size: var(--ds-text-micro);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-
-.ds-status-banner--warning {
+  min-height: 38px;
+  padding: 0.375rem 0.625rem 0.375rem 0.75rem;
+  border-radius: 19px;
   background: hsl(var(--card));
+  box-shadow: var(--ds-shadow-chip);
   color: hsl(var(--foreground));
-  border-bottom: 1px solid hsl(var(--border));
+  font-size: var(--ds-text-micro);
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: start;
 }
-
-.ds-status-banner--warning > svg {
+.sync-line > svg {
+  flex-shrink: 0;
+}
+.sync-line[data-sync="failed"] > svg:first-child {
   color: hsl(var(--warning-strong));
 }
-
-.ds-status-banner--success {
-  background: hsl(var(--card));
-  color: hsl(var(--foreground));
-  border-bottom: 1px solid hsl(var(--border));
+.sync-line[data-sync="back"] {
+  padding-inline-end: 0.875rem;
 }
-
-.ds-status-banner--success > svg {
+.sync-line[data-sync="back"] > svg {
   color: hsl(var(--success-strong));
+}
+.sync-line-host[data-on-photo] .sync-line {
+  background: rgb(0 0 0 / 0.6);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+.sync-line-host[data-on-photo]
+  .sync-line[data-sync="failed"]
+  > svg:first-child {
+  color: #ffc46b;
+}
+.sync-line-host[data-on-photo] .sync-line[data-sync="back"] > svg {
+  color: #fff;
+}
+/* On the picture it is one line at any size of text: the session's own
+   words are not far under it, and the tap says the rest. */
+.sync-line-host[data-on-photo] {
+  container-type: inline-size;
+}
+@container (max-width: 15.6em) {
+  .sync-line-host[data-on-photo] .sync-line-then {
+    display: none;
+  }
 }
 
 /* The signed-out screens (DS8): the welcome, sign-in and sign-up sit on
@@ -1063,14 +1138,139 @@ select.ds-input:focus {
   backdrop-filter: none;
 }
 
-/* A SegmentedControl's thumb: a white plate with a contact shadow in
-   light, a grey one with a lit rim on dark. `segment-chip-surface` is a
-   picked chip that stands with no track round it: grey in both themes, so
-   it takes dark's rim and, in light, nothing. */
-.segment-pill-surface {
-  box-shadow: var(--ds-shadow-thumb);
+/* The one light a card may carry: a soft wash from its top right corner,
+   behind the words, saying what the card is about. Purple for a card that
+   shows the app at work, amber for one that is waiting for the person
+   (`AttentionCard`). One lit card a screen (DESIGN_GUIDE §4, §14ba). */
+.card-light {
+  --light: var(--lifting);
+  background-image: radial-gradient(
+    130% 150% at 85% 0%,
+    hsl(var(--light) / 0.16),
+    transparent 62%
+  );
+  pointer-events: none;
 }
-.dark .segment-pill-surface,
+.card-light-waiting {
+  --light: var(--warning);
+  background-image: radial-gradient(
+    130% 150% at 85% 0%,
+    hsl(var(--light) / 0.2),
+    transparent 62%
+  );
+}
+
+/* The soft lilac behind the body Progress opens with, there only once its
+   muscles are lit: it says the body is showing something (§14bb). Round,
+   and gone before it reaches the words over it or the rows under it. */
+.story-light {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 330px;
+  max-width: 100%;
+  height: 290px;
+  translate: -50% -50%;
+  background-image: radial-gradient(
+    closest-side,
+    hsl(var(--lifting) / 0.26),
+    hsl(var(--lifting) / 0.1) 55%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+/* The light behind a profile's photo: the ring's own colour, very soft,
+   lilac to the left and coral to the right for someone who trains both
+   (§14bb). It fades out before the words beside it. */
+.profile-light {
+  position: absolute;
+  inset: -56px;
+  opacity: 0.35;
+  background-image:
+    radial-gradient(
+      circle at 34% 50%,
+      hsl(var(--lifting) / 0.55),
+      transparent 62%
+    ),
+    radial-gradient(
+      circle at 66% 50%,
+      hsl(var(--running) / 0.5),
+      transparent 62%
+    );
+  -webkit-mask-image: radial-gradient(circle, #000 30%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 30%, transparent 70%);
+  pointer-events: none;
+}
+.dark .profile-light {
+  opacity: 0.45;
+}
+.profile-light[data-sport="lifting"] {
+  background-image: radial-gradient(
+    circle,
+    hsl(var(--lifting) / 0.55),
+    transparent 62%
+  );
+}
+.profile-light[data-sport="running"] {
+  background-image: radial-gradient(
+    circle,
+    hsl(var(--running) / 0.5),
+    transparent 62%
+  );
+}
+
+/* The app's lilac behind the top of a page that is all words: checking the
+   inbox, the health agreement (§14ba). It scrolls away with nothing of its
+   own on it, and is not used behind a figure. */
+.page-light {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 360px;
+  background-image: radial-gradient(
+    120% 100% at 70% 0%,
+    hsl(var(--lifting) / 0.2),
+    transparent 70%
+  );
+  pointer-events: none;
+}
+/* The large mark on it, with its own light behind. */
+.reset-mark {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-block: 18px;
+}
+.reset-mark::before {
+  content: "";
+  position: absolute;
+  inset: -30px 0;
+  margin-inline: auto;
+  width: 300px;
+  max-width: 100%;
+  background-image: radial-gradient(
+    closest-side,
+    hsl(var(--lifting) / 0.34),
+    transparent
+  );
+}
+.reset-mark > * {
+  position: relative;
+}
+
+/* Something left out, in a row of things that went in: amber, and hatched
+   so that it is told from the green beside it without its colour. */
+.hatch-waiting {
+  background-image: repeating-linear-gradient(
+    135deg,
+    hsl(var(--warning)) 0 3px,
+    hsl(var(--warning) / 0.3) 3px 6px
+  );
+}
+
+/* A picked chip that stands with no track round it: grey in both themes,
+   with a lit rim on dark and, in light, nothing. A SegmentedControl's pill
+   is solid ink and needs no edge of its own. */
 .dark .segment-chip-surface {
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
@@ -1244,6 +1444,14 @@ select.ds-input:focus {
   );
   transition: opacity 160ms var(--ease-out);
 }
+:root[data-cover-tone="light"][data-cover] .ds-safe-top-occluder {
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--background) / 0.9) 0%,
+    hsl(var(--background) / 0.9) calc(100% - 12px),
+    hsl(var(--background) / 0) 100%
+  );
+}
 :root[data-cover="top"] .ds-safe-top-occluder {
   opacity: 0;
 }
@@ -1292,7 +1500,8 @@ html[data-launch="light"] .launch-splash {
   display: block;
   height: calc(max(100vw, 100vh) * 0.111);
   width: auto;
-  color: hsl(var(--launch-mark));
+  color: var(--landing, hsl(var(--launch-mark)));
+  transition: color 240ms linear;
 }
 /* The mark's moving parts (LaunchSplash), each a layer of its own that
    only transform and opacity move, so the browser can run the motion off
@@ -1648,8 +1857,6 @@ html.launching [data-brand-mark] {
    screen, `--cover-left` and `--cover-right` out to its sides. */
 .photo-hero {
   --cover-ground: 240 10% 6%; /* the dark page, in both themes */
-  /* How far the photograph runs on below the hero, under the page. */
-  --cover-foot: 0px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1674,32 +1881,51 @@ html.launching [data-brand-mark] {
   z-index: -1;
   top: calc(-1 * var(--cover-top, 0px));
   right: calc(-1 * var(--cover-right, 0px));
-  bottom: calc(-1 * var(--cover-foot));
+  bottom: 0;
   left: calc(-1 * var(--cover-left, 0px));
   overflow: hidden;
   background-color: hsl(var(--cover-ground));
   pointer-events: none;
 }
 /* On the dark page the photograph fades into the page itself. On the light
-   one the page comes up over its foot with a round shoulder each side, as a
-   sheet does, so the page is one white-grey sheet and the photograph is what
-   is behind it. The photograph had round corners of its own at its foot,
-   which left it hanging above a page it never met. */
+   one it ends in a round foot, over the page (owner, 26 December 2026,
+   §14bd). */
 @media (max-width: 767px) {
-  :root:not(.dark) .photo-hero:not(.photo-hero--card) {
-    --cover-foot: 28px;
+  :root:not(.dark) .photo-hero:not(.photo-hero--card) > .photo-hero__photo {
+    border-radius: 0 0 28px 28px;
   }
-  :root:not(.dark) .photo-hero:not(.photo-hero--card)::after {
+}
+/* On the dark page Home's session lends the page its colour (§14az): the
+   photograph's foot fades to a deep red for a run and a deep purple for a
+   lift, and that fades into the page behind the week and the first card. It
+   is the picture's own edge, not a light behind it. A rest day has no
+   colour, and the light page is a sheet with an edge (above). */
+@media (max-width: 767px) {
+  .dark .photo-hero[data-hero-sport="run"] {
+    --cover-ground: 345 26% 11%;
+  }
+  .dark .photo-hero[data-hero-sport="lift"] {
+    --cover-ground: 250 24% 12%;
+  }
+  /* The header's shade stays the page's own dark. */
+  .dark .photo-hero[data-hero-sport] > .photo-hero__photo::after {
+    --cover-ground: 240 10% 6%;
+  }
+  .dark .photo-hero[data-hero-sport="run"]::after,
+  .dark .photo-hero[data-hero-sport="lift"]::after {
     content: "";
     position: absolute;
     z-index: -1;
     top: 100%;
     right: calc(-1 * var(--cover-right, 0px));
     left: calc(-1 * var(--cover-left, 0px));
-    /* 1px past the photograph's foot, so no dark line shows between. */
-    height: calc(var(--cover-foot) + 1px);
-    border-radius: 28px 28px 0 0;
-    background: hsl(var(--background));
+    height: 260px;
+    background: linear-gradient(
+      to bottom,
+      hsl(var(--cover-ground)) 0,
+      hsl(var(--cover-ground) / 0.55) 45%,
+      hsl(var(--cover-ground) / 0) 100%
+    );
     pointer-events: none;
   }
 }
@@ -1753,7 +1979,7 @@ html.launching [data-brand-mark] {
   position: absolute;
   z-index: 1;
   inset: auto 0 0;
-  height: calc(var(--cover-words, 230px) + 150px + var(--cover-foot, 0px));
+  height: calc(var(--cover-words, 230px) + 150px);
   background: linear-gradient(
     to bottom,
     hsl(var(--cover-ground) / 0) 0,
@@ -1775,7 +2001,7 @@ html.launching [data-brand-mark] {
   );
 }
 .photo-hero--short > .photo-hero__photo::before {
-  height: calc(var(--cover-words, 230px) + 70px + var(--cover-foot, 0px));
+  height: calc(var(--cover-words, 230px) + 70px);
   background: linear-gradient(
     to bottom,
     hsl(var(--cover-ground) / 0) 0,
@@ -1783,6 +2009,57 @@ html.launching [data-brand-mark] {
     hsl(var(--cover-ground) / 0.84) 150px,
     hsl(var(--cover-ground)) 100%
   );
+}
+/* A daylight photograph, in the light theme (`DAYLIGHT`, homePhotos.ts): the
+   shades are white and the words the page's own dark. The words' shade is as
+   deep at the top of the facts as they need over a black vest, and white by
+   the numbers. `homePhotos.test.ts` measures both from these stops. */
+.photo-hero[data-daylight] {
+  --cover-ground: 0 0% 100%;
+}
+/* The hero is white, so a round button on it is the page's grey. */
+.photo-hero[data-daylight] .hero-look {
+  background: hsl(var(--muted));
+}
+.photo-hero[data-daylight] > .photo-hero__photo {
+  box-shadow:
+    0 1px 0 rgb(0 0 0 / 0.05),
+    0 14px 28px -20px rgb(24 24 44 / 0.35);
+}
+.photo-hero[data-daylight] > .photo-hero__photo::after {
+  height: calc(var(--safe-top) + 130px);
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0.72) 0,
+    hsl(var(--cover-ground) / 0.6) calc(var(--safe-top) + 62px),
+    hsl(var(--cover-ground) / 0) 100%
+  );
+}
+.photo-hero[data-daylight] > .photo-hero__photo::before {
+  height: calc(var(--cover-words, 230px) + 120px);
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0) 0,
+    hsl(var(--cover-ground) / 0.3) 60px,
+    hsl(var(--cover-ground) / 0.7) 112px,
+    hsl(var(--cover-ground) / 0.88) 156px,
+    hsl(var(--cover-ground)) 240px
+  );
+}
+/* The page's header over one: its quiet words are a step darker, for the
+   photograph under them. */
+.on-daylight {
+  --muted-foreground: 240 4% 20%;
+  --color-muted-foreground: hsl(var(--muted-foreground));
+}
+/* While the plan is read there is no picture yet: a plain plate. */
+.photo-hero[data-daylight][data-hero-pending] > .photo-hero__photo {
+  background-color: hsl(var(--muted));
+  box-shadow: none;
+}
+.photo-hero[data-daylight][data-hero-pending] > .photo-hero__photo::before,
+.photo-hero[data-daylight][data-hero-pending] > .photo-hero__photo::after {
+  content: none;
 }
 .photo-hero__words {
   position: relative;
@@ -1844,7 +2121,7 @@ html.launching [data-brand-mark] {
     hsl(var(--cover-ground)) 100%
   );
 }
-/* Each lift's photograph is slid until the line under its face
+/* Each photograph is slid until the line under its face
    (`--card-cut`, a share of the picture's height: `CARD_CUT`) meets the top
    of the words, so a first session's step or a wider card moves the picture
    up and not the words onto the face. The pictures are 5 by 7, so on a card
@@ -1878,6 +2155,104 @@ html.launching [data-brand-mark] {
   box-shadow:
     0 0 0 0.5px rgb(0 0 0 / 0.3),
     0 16px 28px -18px rgb(14 14 17 / 0.5);
+}
+/* The head of a recap's page (`RecapStory`): from the top of the screen,
+   behind the story's own header (`--story-head`, measured), out to its
+   sides at every width, and as tall as the page under it leaves. The story's
+   header brings its own shade (`.story-cap`), which stays put as the page
+   scrolls. Above the photograph is its own dark, so a page pulled down shows
+   no strip of another colour. */
+.photo-hero.photo-hero--story {
+  flex: 1 0 auto;
+  min-height: calc(clamp(320px, 50svh, 460px) - var(--story-head, 0px));
+  padding: 24px 0 20px;
+  border-radius: 0;
+}
+.dark .photo-hero.photo-hero--story {
+  padding-bottom: 4px;
+}
+.photo-hero.photo-hero--story > .photo-hero__photo {
+  top: calc(-1 * var(--story-head, 0px));
+  right: calc((100% - 100vw) / 2);
+  left: calc((100% - 100vw) / 2);
+  border-radius: 0;
+  box-shadow: 0 -320px 0 hsl(var(--cover-ground));
+}
+.photo-hero--story > .photo-hero__photo::after {
+  content: none;
+}
+:root:not(.dark) .photo-hero.photo-hero--story {
+  --cover-foot: 28px;
+}
+:root:not(.dark) .photo-hero.photo-hero--story::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 100%;
+  right: calc((100% - 100vw) / 2);
+  left: calc((100% - 100vw) / 2);
+  height: calc(var(--cover-foot) + 1px);
+  border-radius: 28px 28px 0 0;
+  background: hsl(var(--background));
+  pointer-events: none;
+}
+/* What a recap's page scrolls under: the page's own colour, behind the
+   story's header. On a photograph it is the header's shade, Home's, until
+   the page's words reach the header; then the photograph's own ground,
+   until the photograph has gone by. */
+.story-cap {
+  --cover-ground: 240 10% 6%;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  flex: none;
+  height: var(--story-head, 0px);
+  margin: 0 -1rem calc(-1 * var(--story-head, 0px));
+  background-color: hsl(var(--background));
+  transition: background-color 160ms var(--ease-out);
+  pointer-events: none;
+}
+.story-cap[data-on-photo="shade"] {
+  z-index: 0; /* under the words, which a short screen has close by */
+  background-color: transparent;
+}
+.story-cap[data-on-photo="solid"],
+.story-cap[data-on-photo="edge"] {
+  background-color: hsl(var(--cover-ground));
+}
+.story-cap::before,
+.story-cap::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  opacity: 0;
+  transition: opacity 160ms var(--ease-out);
+}
+.story-cap[data-on-photo="shade"]::before,
+.story-cap[data-on-photo="solid"]::after {
+  opacity: 1;
+}
+.story-cap::before {
+  top: 0;
+  height: calc(var(--safe-top) + 170px);
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0.8) 0,
+    hsl(var(--cover-ground) / 0.66) calc(var(--safe-top) + 62px),
+    hsl(var(--cover-ground) / 0) 100%
+  );
+}
+/* The photograph goes on below the solid strip, so its edge is soft, until
+   the light page's sheet is there (`edge`). */
+.story-cap::after {
+  top: 100%;
+  height: 28px;
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground)),
+    hsl(var(--cover-ground) / 0)
+  );
 }
 /* While Train loads, the photograph's place is a grey plate in light. A
    black slab on a white page read as something broken. */
@@ -1923,6 +2298,8 @@ html.launching [data-brand-mark] {
   --color-lifting-strong: hsl(var(--lifting-strong));
   --color-lifting-fill: hsl(var(--lifting-fill));
   --color-lifting: hsl(var(--lifting));
+  --color-week-lift: hsl(var(--week-lift));
+  --color-week-run: hsl(var(--week-run));
   --color-nutrition: hsl(var(--nutrition));
   --color-nutrition-fill: hsl(var(--nutrition-fill));
   --color-nutrition-strong: hsl(var(--nutrition-strong));
@@ -1932,6 +2309,7 @@ html.launching [data-brand-mark] {
   --color-segment-selected: hsl(var(--segment-selected));
   --color-segment-selected-foreground: hsl(var(--segment-selected-foreground));
   --color-segment-thumb: hsl(var(--segment-thumb));
+  --color-segment-thumb-quiet: hsl(var(--foreground) / 0.15);
   --color-segment-thumb-foreground: hsl(var(--segment-thumb-foreground));
   --color-track: hsl(var(--track-fill));
   --color-control-edge: hsl(var(--control-edge));
@@ -1955,6 +2333,11 @@ html.launching [data-brand-mark] {
   --color-achievement: hsl(var(--achievement));
   --color-achievement-strong: hsl(var(--achievement-strong));
   --color-achievement-bg: hsl(var(--achievement-bg));
+}
+/* The run's stage, dark in both themes with no photograph under it
+   (Finding GPS): the dark page's own quiet grey. */
+.dark.on-photo.on-stage {
+  --muted-foreground: 240 5% 73%;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2059,4 +2442,189 @@ html.launching [data-brand-mark] {
 .ds-cv-exercise-row {
   content-visibility: auto;
   contain-intrinsic-size: auto 64px;
+}
+
+/* ─── FINDING GPS ─────────────────────────────────────────────
+   On the run's own map, which is dark in both themes (`FindingGps`,
+   `RunMap`'s `place`, §14bc). The accuracy circle is the map's; these are
+   the dot in the middle of it, the pulse as a fix comes, and the rings
+   while there is no place to mark. Under Reduce Motion the dot, the halo
+   and the rings stand still. */
+.gps-place {
+  width: 24px;
+  height: 24px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: hsl(var(--running));
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+}
+.gps-place::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -12px;
+  border-radius: 50%;
+  background: hsl(var(--running));
+  opacity: 0.25;
+}
+.gps-found {
+  position: absolute;
+  inset: -34px;
+  border: 3px solid hsl(var(--running));
+  border-radius: 50%;
+  pointer-events: none;
+}
+.gps-search {
+  position: absolute;
+  color: hsl(var(--foreground));
+}
+.gps-search > span {
+  position: absolute;
+  inset: -76px;
+  border: 2px dashed currentColor;
+  border-radius: 50%;
+  opacity: 0.3;
+}
+.gps-search > span:nth-child(2) {
+  inset: -52px;
+}
+.gps-search > span:nth-child(3) {
+  inset: -30px;
+}
+.gps-search > svg {
+  position: absolute;
+  inset: -16px;
+  width: 32px;
+  height: 32px;
+  opacity: 0.8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gps-search > span:nth-child(n) {
+    inset: -76px;
+  }
+}
+
+/* ─── LOAD THE BAR ──────────────────────────────────────────────
+   A bar and its plates, drawn as they are in a gym (owner, 26 December 2026,
+   DESIGN_DECISIONS §14bd). The paints are the colours competition plates are
+   painted, so they are not the app's and do not change with the theme, bar
+   the white and grey ones, which have to stand off a white card. */
+[data-plate-paint="red"] {
+  --plate: #d9505f;
+  --plate-ink: #ffffff;
+}
+[data-plate-paint="blue"] {
+  --plate: #5b86ee;
+  --plate-ink: #ffffff;
+}
+[data-plate-paint="yellow"] {
+  --plate: #e2b04a;
+  --plate-ink: #111111;
+}
+[data-plate-paint="green"] {
+  --plate: #4fb286;
+  --plate-ink: #ffffff;
+}
+[data-plate-paint="white"] {
+  --plate: #f4f4f8;
+  --plate-ink: #111111;
+  --plate-edge: #7f7f8c;
+}
+[data-plate-paint="grey"] {
+  --plate: #74747f;
+  --plate-ink: #ffffff;
+}
+.dark [data-plate-paint="white"] {
+  --plate: #dcdce4;
+  --plate-edge: rgb(0 0 0 / 0.35);
+}
+.dark [data-plate-paint="grey"] {
+  --plate: #8e8e99;
+}
+.plate-body {
+  fill: var(--plate);
+  stroke: var(--plate-edge, rgb(0 0 0 / 0.35));
+  stroke-width: 1;
+}
+.plate-number {
+  fill: var(--plate-ink);
+}
+.barbell .steel-1 {
+  stop-color: #6f6f7a;
+}
+.barbell .steel-2 {
+  stop-color: #f3f3f7;
+}
+.barbell .steel-3 {
+  stop-color: #c4c4cd;
+}
+.barbell .steel-4 {
+  stop-color: #7b7b86;
+}
+.barbell .steel-5 {
+  stop-color: #5d5d67;
+}
+.bar-edge {
+  stroke: rgb(0 0 0 / 0.4);
+  stroke-width: 0.5;
+}
+.bar-grip {
+  stroke: #33333b;
+  stroke-width: 0.7;
+  opacity: 0.3;
+}
+/* A plate to add: its colour as a ring, and a tint of it under the finger. */
+.plate-ring,
+.plate-ring:hover {
+  border: 4px solid var(--plate);
+  background-color: hsl(var(--card));
+  /* In px, as the ring is: "1.25" stays inside it at any text size. */
+  font-size: 15px;
+}
+:root:not(.dark) [data-plate-paint="white"].plate-ring {
+  border-color: #d9d9e1;
+  box-shadow:
+    0 0 0 1px var(--plate-edge),
+    inset 0 0 0 1px var(--plate-edge);
+}
+.plate-ring:active:active {
+  scale: 0.95;
+  background-color: color-mix(in srgb, var(--plate) 34%, hsl(var(--card)));
+}
+.plate-dot {
+  background-color: var(--plate);
+}
+:root:not(.dark) [data-plate-paint="white"].plate-dot {
+  box-shadow: inset 0 0 0 1.5px var(--plate-edge);
+}
+.bar-total {
+  font-size: calc(1rem + 43px);
+  line-height: 1;
+}
+/* A short phone keeps the plates to add on its first screen. */
+@media (max-height: 740px) {
+  .bar-total {
+    font-size: calc(1rem + 29px);
+  }
+  .barbell {
+    max-width: 268px;
+  }
+}
+@media (max-height: 740px) and (max-width: 374px) {
+  .barbell {
+    max-width: 236px;
+  }
+}
+
+/* A swap that stays in the plan: a thin lilac edge and a soft lilac fill
+   (owner, 26 December 2026, DESIGN_DECISIONS §14bd). */
+.swap-kept {
+  background-image: linear-gradient(
+    hsl(var(--lifting) / 0.1),
+    hsl(var(--lifting) / 0.1)
+  );
+  box-shadow: inset 0 0 0 1.5px hsl(var(--lifting) / 0.9);
+}
+.swap-kept-ink {
+  color: hsl(var(--lifting-strong));
 }

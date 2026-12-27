@@ -269,11 +269,7 @@ for (const budget of [null, 30] as const) {
         exact: true,
       })
     ).toBeVisible();
-    for (const name of [
-      "Share with followers",
-      "Share publicly",
-      "Don’t share",
-    ]) {
+    for (const name of ["Followers", "Everyone", "Don’t share"]) {
       await expect(
         page.getByRole("button", { name, exact: true })
       ).toBeVisible();

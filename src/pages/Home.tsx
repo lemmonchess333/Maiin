@@ -14,6 +14,8 @@ import { lbToKg, resolveBodyWeightUnit } from "@/lib/weightUnits";
 import { useAuth } from "@/lib/auth";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useWorkouts } from "@/hooks/useWorkouts";
+import { useHomeMoment } from "@/hooks/useHomeMoment";
+import HomeMomentRow from "@/components/home/HomeMomentRow";
 import { useTrainingReturn } from "@/features/program/useTrainingReturn";
 import { returnRunTemplateId } from "@/features/program/runReturn";
 import {
@@ -110,6 +112,7 @@ import Avatar from "@/components/Avatar";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import WeekStrip from "@/components/home/WeekStrip";
 import WeekSessions from "@/components/home/WeekSessions";
+import DotPair from "@/components/ui/DotPair";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { Card } from "@/components/ui/Card";
 import { cardClasses } from "@/components/ui/cardClasses";
@@ -173,8 +176,8 @@ const DayActionSheet = lazyRetry(
    Home fetches it once it has drawn (below) and the tap does not wait. */
 const loadWeightLogSheet = () => import("@/components/home/WeightLogSheet");
 const WeightLogSheet = lazyRetry(loadWeightLogSheet);
-const loadStreakSheet = () => import("@/features/streaks/StreakSheet");
-const StreakSheet = lazyRetry(loadStreakSheet);
+const loadStreakScreen = () => import("@/features/streaks/StreakScreen");
+const StreakScreen = lazyRetry(loadStreakScreen);
 const BadgeEarnedModal = lazyRetry(() =>
   import("@/features/streaks/BadgeEarnedModal").then((m) => ({
     default: m.BadgeEarnedModal,
@@ -194,7 +197,7 @@ const RunReturnSheet = lazyRetry(
 );
 
 /** A plain week's card, in px: its place before this phone has drawn one. */
-const WEEK_CARD_HEIGHT = 211;
+const WEEK_CARD_HEIGHT = 182;
 
 export default function Home() {
   const { user, profile, updateProfile, refreshProfile } = useAuth();
@@ -257,6 +260,7 @@ export default function Home() {
     hasLoggedToday,
     loading: streakLoading,
     loadFailed: streakLoadFailed,
+    pickUp: streakPickUp,
     newBadge,
     dismissNewBadge,
   } = useStreaks();
@@ -348,17 +352,13 @@ export default function Home() {
   const prevStreakRef = useRef<number>(0);
   const [streakBounce, setStreakBounce] = useState(false);
   const [showWeightSheet, setShowWeightSheet] = useState(false);
-  // The flame's sheet: mounted on the first tap and kept, so it closes
-  // with its own motion rather than vanishing.
-  const [streakSheet, setStreakSheet] = useState<"unopened" | boolean>(
-    "unopened"
-  );
+  const [streakOpen, setStreakOpen] = useState(false);
   // After Home's first paint, not in it: the weight tile's and the
-  // flame's taps open a sheet that is already here. A failed fetch is
+  // flame's taps open something that is already here. A failed fetch is
   // the lazy()'s to retry.
   useEffect(() => {
     void loadWeightLogSheet().catch(() => {});
-    void loadStreakSheet().catch(() => {});
+    void loadStreakScreen().catch(() => {});
   }, []);
   const [showProModal, setShowProModal] = useState(false);
   // HealthKit steps (native iOS only; web resolves to status "unavailable"
@@ -1206,6 +1206,20 @@ export default function Home() {
     (!firstWeekLifts || (!workoutsLoading && !workoutsFailed)) &&
     !!programState &&
     !raceWeekBuilding;
+  // The one line about the person at the head of the week card, on the days
+  // there is one (`homeMoment.ts`).
+  const { moment: homeMoment, waiting: momentWaiting } = useHomeMoment({
+    ready: showWeekStrip,
+    todayKey,
+    uid: homeVisitUid,
+    profile,
+    programState,
+    workouts,
+    workoutsLoading,
+    workoutsFailed,
+    runs: savedRuns,
+    runsLoading: savedRunsLoading,
+  });
   const retryTraining = () => {
     retryProgram();
     if (workoutsFailed) refreshWorkouts?.();
@@ -1475,35 +1489,22 @@ export default function Home() {
          app's first page, small, and is where the launch animation sets
          its mark down. */
       eyebrow={
-        <span className="inline-flex flex-wrap items-center gap-x-[calc(0.375rem+0.49em)]">
-          {/* The mark and the date hold together too: where the row is too
-              short for both, the week goes under them or the streak and
-              avatar do, and the mark never stands on a line alone. */}
-          <span className="inline-flex items-center gap-x-1.5 whitespace-nowrap">
-            <BrandMark />
-            {/* The date holds together ("Mon 23 Nov"): at large text the
-              header row wraps the streak and avatar under it instead of
-              stacking the date a word to a line beside them. The dot hangs
-              in the gap after it (0.49em is the dot and its space), so a
-              long kicker ("Recovery week 1 of 4") that takes the next line
-              never starts with one, and the date takes no more room. */}
-            <span className="relative whitespace-nowrap">
+        <DotPair
+          /* The mark and the date hold together, and each stays whole: at
+             large text the row wraps the streak and avatar under it, or the
+             week under the date, and never a word of the date alone. */
+          first={
+            <span className="inline-flex items-center gap-x-1.5 whitespace-nowrap">
+              <BrandMark className="text-foreground" />
               <span className="font-bold text-foreground">
                 {formatShortWeekdayDayMonth(today)}
               </span>
-              {headerKicker && (
-                <span aria-hidden="true" className="absolute left-full ml-1.5">
-                  ·
-                </span>
-              )}
             </span>
-          </span>
-          {headerKicker && (
-            <span>
-              <InlineNumerals>{headerKicker}</InlineNumerals>
-            </span>
-          )}
-        </span>
+          }
+          second={
+            headerKicker && <InlineNumerals>{headerKicker}</InlineNumerals>
+          }
+        />
       }
       title="Today"
       titleHidden
@@ -1513,12 +1514,14 @@ export default function Home() {
               logged and covered days, and the way to the badges. */}
           <button
             type="button"
-            onClick={() => setStreakSheet(true)}
+            onClick={() => setStreakOpen(true)}
             aria-haspopup="dialog"
             aria-label={
               streak > 0
                 ? `${streak}-day streak, show the days`
-                : "Streak history and badges"
+                : streakPickUp
+                  ? `${streakPickUp.was}-day streak, log today to keep it, show the days`
+                  : "Streak history and badges"
             }
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
@@ -1621,6 +1624,7 @@ export default function Home() {
                       session={session}
                       liftReadiness={liftReadiness}
                       runReadiness={runReadiness}
+                      offerEasier={homeMoment?.kind === "streak"}
                       unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
                       todayKey={todayKey}
                       liftUnit={resolveLiftUnit(profile?.liftingWeightUnit)}
@@ -1661,7 +1665,7 @@ export default function Home() {
           it last had, or a plain week's before it has been drawn: without
           it the card arrived under the hero and pushed the food card down
           its whole height. */}
-          {heroPlaceholder && !showWeekStrip && (
+          {((heroPlaceholder && !showWeekStrip) || momentWaiting) && (
             <div
               aria-hidden="true"
               className="rounded-xl bg-muted motion-safe:animate-pulse"
@@ -1672,7 +1676,7 @@ export default function Home() {
           {/* The week folds into the hero (DS4 call 5): a card one step down
           from it, the week's sessions done and the next one over seven
           segments, each a day that opens its peek. */}
-          {showWeekStrip && (
+          {showWeekStrip && !momentWaiting && (
             <m.div variants={pageItemVariant} className="space-y-3">
               {/* WeekStrip + DayPeekCard render raw program/profile/claim data.
             Isolated in a SectionErrorBoundary so a data-shape bug here
@@ -1686,10 +1690,17 @@ export default function Home() {
                     size: "compact",
                     tone: "flat",
                     padded: false,
-                    className: "space-y-2 px-4 pt-3.5 pb-3",
+                    className: "space-y-3 px-4 pt-4 pb-3.5",
                   })}
                 >
+                  {homeMoment && (
+                    <HomeMomentRow
+                      moment={homeMoment}
+                      onOpenStreak={() => setStreakOpen(true)}
+                    />
+                  )}
                   <WeekSessions
+                    brief={homeMoment !== null}
                     done={weekSessionCount.done}
                     of={weekSessionCount.of}
                     extra={weekSessionCount.extra}
@@ -1709,17 +1720,21 @@ export default function Home() {
                   Weekly Review while one waits (Trim1 call 1). Hidden when
                   neither renders anything so no orphan hairline divider sits
                   at the bottom of the week card. */}
-                  <div className="empty:hidden flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-2.5">
-                    <SectionErrorBoundary sectionName="week-summary">
-                      <WeekSummary
-                        counts={weekCounts}
-                        runner={planKind.runs}
-                        foodPending={mealsLoading && !mealsError}
-                      />
-                    </SectionErrorBoundary>
-                    <SectionErrorBoundary sectionName="weekly-review-entry">
-                      <WeeklyReviewEntry />
-                    </SectionErrorBoundary>
+                  <div className="empty:hidden flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-3">
+                    {!homeMoment && (
+                      <SectionErrorBoundary sectionName="week-summary">
+                        <WeekSummary
+                          counts={weekCounts}
+                          runner={planKind.runs}
+                          foodPending={mealsLoading && !mealsError}
+                        />
+                      </SectionErrorBoundary>
+                    )}
+                    {homeMoment?.kind !== "review" && (
+                      <SectionErrorBoundary sectionName="weekly-review-entry">
+                        <WeeklyReviewEntry />
+                      </SectionErrorBoundary>
+                    )}
                   </div>
                 </div>
                 <AnimatePresence>
@@ -1849,7 +1864,7 @@ export default function Home() {
           {/* Water and weight share a row; items-stretch keeps the pair
           equal-height. */}
           <m.div variants={pageItemVariant} className="@container">
-            <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
+            <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-3 items-stretch">
               <SectionErrorBoundary sectionName="water">
                 <WaterCard
                   compact
@@ -1905,17 +1920,18 @@ export default function Home() {
         </Pane>
       </TwoPanes>
 
-      {streakSheet !== "unopened" && user && (
-        <Suspense fallback={null}>
-          <StreakSheet
-            open={streakSheet}
-            onOpenChange={(open) => setStreakSheet(open)}
-            /* The badges are on the profile, above the medals (Trim1
-               call 3(c)). */
-            badgesTo={badgeShelfPath(user.uid)}
-          />
-        </Suspense>
-      )}
+      <AnimatePresence>
+        {streakOpen && user && (
+          <Suspense fallback={null}>
+            <StreakScreen
+              onClose={() => setStreakOpen(false)}
+              /* The badges are on the profile, above the medals (Trim1
+                 call 3(c)). */
+              badgesTo={badgeShelfPath(user.uid)}
+            />
+          </Suspense>
+        )}
+      </AnimatePresence>
 
       {/* Weight Log Bottom Sheet */}
       <AnimatePresence>

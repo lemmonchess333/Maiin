@@ -43,23 +43,51 @@ function setup(updateResult: UpdateProfileResult = { ok: true }) {
   return { ...callbacks, ...view };
 }
 
-function chooseTuesdayRun() {
-  fireEvent.click(screen.getByRole("button", { name: /Tue: Rest/ }));
-  fireEvent.click(screen.getByRole("button", { name: /Tue: Lift/ }));
+/** Tuesday from rest to this. */
+function setTuesday(type: "Lift" | "Run") {
+  fireEvent.click(screen.getByRole("button", { name: "Tuesday: Rest" }));
+  fireEvent.click(screen.getByRole("radio", { name: type }));
 }
+const press = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
 
-describe("guided usual-week change", () => {
-  it("requires an accurate recurring-scope review before the profile write", async () => {
+/** The profile changes underneath the open sheet. */
+function changeProfile(
+  callbacks: ReturnType<typeof setup>,
+  change: Partial<UserProfile>
+) {
+  const { rerender, ...rest } = callbacks;
+  rerender(
+    <ScheduleLayoutSheet
+      open
+      guided
+      profile={{ ...profile, ...change }}
+      onClose={rest.onClose}
+      onSaved={rest.onSaved}
+      updateProfile={rest.updateProfile}
+      refreshRunSchedule={rest.refreshRunSchedule}
+      regenerateProgram={rest.regenerateProgram}
+    />
+  );
+}
+const CHANGED =
+  "Your plan changed while this was open. Close it and try again.";
+
+describe("the usual week, changed from the weekly review's reset", () => {
+  it("is read over as every week's before anything is written", async () => {
     const callbacks = setup();
-    chooseTuesdayRun();
+    setTuesday("Run");
+    // The lift plan stands, and it is reviewed all the same.
+    press("Review changes");
+    expect(
+      screen.getByText("This changes every week, not just this one.")
+    ).toBeVisible();
+    const rows = within(screen.getByRole("list", { name: "What changes" }))
+      .getAllByRole("listitem")
+      .map((row) => row.textContent);
+    expect(rows).toEqual(["TuesdayRestRun", "Run days01"]);
     expect(callbacks.updateProfile).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Review change" }));
-    expect(screen.getByText(/not a one-week adjustment/i)).toBeVisible();
-    expect(screen.getByText("Rest → Run")).toBeVisible();
-    expect(screen.getByText("4 → 4")).toBeVisible();
-    expect(screen.getByText("0 → 1")).toBeVisible();
-    expect(callbacks.updateProfile).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm usual week" }));
+    press("Save changes");
     await waitFor(() => expect(callbacks.onSaved).toHaveBeenCalledOnce());
     expect(callbacks.updateProfile).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -71,15 +99,13 @@ describe("guided usual-week change", () => {
     expect(callbacks.onClose).toHaveBeenCalledOnce();
   });
 
-  it("retains the separate rebuild confirmation when lift-day count changes", async () => {
+  it("confirms a rebuild on the same page", async () => {
     const callbacks = setup();
-    fireEvent.click(screen.getByRole("button", { name: /Tue: Rest/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Review change" }));
-    expect(screen.getByText("4 → 5")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm usual week" }));
-    const dialog = await screen.findByRole("alertdialog");
+    setTuesday("Lift");
+    press("Review changes");
+    expect(screen.getByText("Rebuilding can’t be undone.")).toBeVisible();
     expect(callbacks.regenerateProgram).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    press("Save and rebuild");
     await waitFor(() => expect(callbacks.onSaved).toHaveBeenCalledOnce());
     expect(callbacks.regenerateProgram).toHaveBeenCalledWith(
       undefined,
@@ -90,115 +116,49 @@ describe("guided usual-week change", () => {
     );
   });
 
-  it("blocks a draft when the source profile changes while it is open", () => {
+  it("blocks a save when the plan changes while it is open", () => {
     const callbacks = setup();
-    chooseTuesdayRun();
-    fireEvent.click(screen.getByRole("button", { name: "Review change" }));
-    callbacks.rerender(
-      <ScheduleLayoutSheet
-        open
-        guided
-        profile={{ ...profile, weeklyRunDaysTarget: 2 }}
-        onClose={callbacks.onClose}
-        onSaved={callbacks.onSaved}
-        updateProfile={callbacks.updateProfile}
-        refreshRunSchedule={callbacks.refreshRunSchedule}
-        regenerateProgram={callbacks.regenerateProgram}
-      />
-    );
-    expect(
-      screen.getByText(
-        "Your plan changed while this was open. Close it and try again."
-      )
-    ).toBeVisible();
-    expect(
-      screen.getByText("This changes every week from now on.")
-    ).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Confirm usual week" })
-    ).toBeDisabled();
+    setTuesday("Run");
+    press("Review changes");
+    changeProfile(callbacks, { weeklyRunDaysTarget: 2 });
+    expect(screen.getByText(CHANGED)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
     expect(callbacks.updateProfile).not.toHaveBeenCalled();
   });
 
-  it("does not carry a draft into another account with the same layout", () => {
+  it("blocks a rebuild the same way", () => {
     const callbacks = setup();
-    chooseTuesdayRun();
-    callbacks.rerender(
-      <ScheduleLayoutSheet
-        open
-        guided
-        profile={{ ...profile, uid: "u2" }}
-        onClose={callbacks.onClose}
-        onSaved={callbacks.onSaved}
-        updateProfile={callbacks.updateProfile}
-        refreshRunSchedule={callbacks.refreshRunSchedule}
-        regenerateProgram={callbacks.regenerateProgram}
-      />
-    );
-    expect(
-      screen.getByRole("button", { name: "Review change" })
-    ).toBeDisabled();
-    expect(callbacks.updateProfile).not.toHaveBeenCalled();
-  });
-
-  it("blocks a rebuild if the profile changes after its final confirmation opens", async () => {
-    const callbacks = setup();
-    fireEvent.click(screen.getByRole("button", { name: /Tue: Rest/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Review change" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm usual week" }));
-    await waitFor(() =>
-      expect(
-        screen.getByRole("alertdialog", { name: "Restructure programme?" })
-      ).toBeVisible()
-    );
-    callbacks.rerender(
-      <ScheduleLayoutSheet
-        open
-        guided
-        profile={{ ...profile, weeklyRunDaysTarget: 2 }}
-        onClose={callbacks.onClose}
-        onSaved={callbacks.onSaved}
-        updateProfile={callbacks.updateProfile}
-        refreshRunSchedule={callbacks.refreshRunSchedule}
-        regenerateProgram={callbacks.regenerateProgram}
-      />
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    setTuesday("Lift");
+    press("Review changes");
+    changeProfile(callbacks, { weeklyRunDaysTarget: 2 });
+    const save = screen.getByRole("button", { name: "Save and rebuild" });
+    expect(save).toBeDisabled();
+    fireEvent.click(save);
     expect(callbacks.regenerateProgram).not.toHaveBeenCalled();
     expect(callbacks.onSaved).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole("button", { name: "Confirm usual week" })
-    ).toBeDisabled();
   });
 
-  it("asks before discarding a dirty guided draft", () => {
+  it("does not carry a draft into another account with the same week", () => {
     const callbacks = setup();
-    fireEvent.click(screen.getByRole("button", { name: /Tue: Rest/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    const dialog = screen.getByRole("alertdialog");
-    expect(callbacks.onClose).not.toHaveBeenCalled();
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Keep editing" })
-    );
+    setTuesday("Run");
+    changeProfile(callbacks, { uid: "u2" });
+    expect(screen.getByText(CHANGED)).toBeVisible();
     expect(
-      screen.getByRole("button", { name: /Tue: Lift/ })
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
-    expect(callbacks.onClose).toHaveBeenCalledOnce();
+      screen.getByRole("button", { name: "Review changes" })
+    ).toBeDisabled();
     expect(callbacks.updateProfile).not.toHaveBeenCalled();
   });
 
-  it("keeps a failed save on the preview without claiming completion", async () => {
+  it("keeps a failed save on the review without claiming it is done", async () => {
     const callbacks = setup({ ok: false, error: new Error("unavailable") });
-    chooseTuesdayRun();
-    fireEvent.click(screen.getByRole("button", { name: "Review change" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm usual week" }));
+    setTuesday("Run");
+    press("Review changes");
+    press("Save changes");
     await waitFor(() => expect(callbacks.updateProfile).toHaveBeenCalledOnce());
     expect(callbacks.onSaved).not.toHaveBeenCalled();
     expect(callbacks.onClose).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole("button", { name: "Confirm usual week" })
-    ).toBeEnabled();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled()
+    );
   });
 });

@@ -3,7 +3,7 @@
  * streak, and the next tier above the current one with how far off it is.
  */
 import { describe, expect, it } from "vitest";
-import { STREAK_TIERS, standingLines, streakStanding } from "../streakStanding";
+import { STREAK_TIERS, nextBadgeLine, streakStanding } from "../streakStanding";
 
 const none = new Set<string>();
 
@@ -84,94 +84,39 @@ describe("streakStanding", () => {
   });
 });
 
-describe("the band's words", () => {
-  const words = (current: number, longest: number, held: string[] = []) =>
-    standingLines(streakStanding(current, longest, new Set(held)), current);
+describe("the line under See your badges", () => {
+  const line = (current: number, held: string[] = []) =>
+    nextBadgeLine(streakStanding(current, current, new Set(held)), current)
+      // The hyphen in "14-day" does not break.
+      ?.replace("\u2011", "-");
 
-  it("names the badge ahead and the days to it, then the longest", () => {
-    expect(words(12, 21)).toEqual({
-      title: "2 days to a 14-day streak",
-      progress: "12 of 14 days",
-      held: null,
-      best: "Longest 21 days",
-    });
+  it("names the badge ahead by its length and the days to it", () => {
+    expect(line(12)).toBe("2 days to a 14-day streak");
+    expect(line(13)).toBe("1 day to a 14-day streak");
+    expect(line(2)).toBe("1 day to a 3-day streak");
   });
 
-  it("says one day, never one days", () => {
-    expect(words(13, 13).title).toBe("1 day to a 14-day streak");
-    expect(words(20, 21).best).toBe("Longest 21 days");
-    expect(words(20, 20, []).best).toBe("This is your longest");
-    expect(words(2, 2).title).toBe("1 day to a 3-day streak");
-    expect(words(0, 1).best).toBe("Longest 1 day");
+  it("skips a badge already held for the next one that is not", () => {
+    expect(line(1, ["three_day"])).toBe("6 days to a 7-day streak");
   });
 
-  it("skips already-earned milestones to point at the next unearned streak goal", () => {
-    expect(words(1, 4, ["three_day"])).toEqual({
-      title: "6 days to a 7-day streak",
-      progress: "1 of 7 days",
-      held: null,
-      best: "Longest 4 days",
-    });
-  });
-
-  it("falls back to the next length and says it is held only when every higher tier is already earned", () => {
+  it("falls back to the next length, and says it is held, only when every longer one is", () => {
     expect(
-      words(
+      line(
         5,
-        400,
         STREAK_TIERS.map((t) => t.id)
       )
-    ).toEqual({
-      title: "2 days to a 7-day streak",
-      progress: "5 of 7 days",
-      held: "7 days in a row already earned",
-      best: "Longest 400 days",
-    });
+    ).toBe("2 days to a 7-day streak, earned before");
   });
 
-  it("past the last tier, names its badge, held or not", () => {
-    expect(words(400, 400, ["year_long"])).toEqual({
-      title: "Year of Tropos",
-      progress: null,
-      held: "Already earned",
-      best: "This is your longest",
-    });
+  it("with no streak, is the badge ahead and nothing said twice", () => {
+    expect(line(0)).toBe("First one at 3 days");
+    expect(line(0, ["three_day"])).toBe("Next one at 7 days");
+  });
+
+  it("past the last, names its badge, held or not", () => {
+    expect(line(400, ["year_long"])).toBe("Year of Tropos, earned");
     // The server's award not read yet: no claim either way.
-    expect(words(365, 500)).toEqual({
-      title: "Year of Tropos",
-      progress: null,
-      held: null,
-      best: "Longest 500 days",
-    });
-  });
-
-  it("with no streak and no record, says nothing of a longest", () => {
-    expect(words(0, 0)).toEqual({
-      title: "First streak badge at 3 days",
-      progress: "0 of 3 days",
-      held: null,
-      best: null,
-    });
-  });
-
-  it("between streaks, names the next badge not yet held", () => {
-    expect(words(0, 9, ["three_day", "week_warrior"])).toEqual({
-      title: "Next streak badge at 14 days",
-      progress: "0 of 14 days",
-      held: null,
-      best: "Longest 9 days",
-    });
-  });
-});
-
-describe("the last tier", () => {
-  it("is set only once the current streak has reached it", () => {
-    expect(streakStanding(364, 364, new Set()).lastTier).toBeNull();
-    expect(
-      streakStanding(365, 365, new Set(["year_long"])).lastTier
-    ).toMatchObject({
-      badge: { id: "year_long" },
-      earned: true,
-    });
+    expect(line(365)).toBe("Year of Tropos");
   });
 });

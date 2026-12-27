@@ -253,14 +253,14 @@ describe("MacroColumn — numeric hierarchy", () => {
 
   it.each([
     [false, "text-base"],
-    [true, "text-sm"],
+    [true, "text-xs"],
   ])(
     "sets the g as a word on the figure's baseline (compact: %s)",
     (compact, size) => {
       /* The owner read "150g left" on Home as a big number with a much
          smaller "g" glued to it: a 12px bold g under a 20px figure sits
          like a subscript. The g is a word, so it takes the text face at
-         the weight of the tile's other words, about two thirds of the
+         the weight of the word after it, about two thirds of the
          figure, as the weight tile's "kg" does — and stays unspaced,
          the food surface's "128g". */
       const { container } = render(
@@ -277,7 +277,6 @@ describe("MacroColumn — numeric hierarchy", () => {
       expect(unit).toHaveTextContent(/^g$/);
       expect(unit).toHaveClass("font-sans", "font-medium", size);
       expect(unit).not.toHaveClass("font-bold");
-      expect(unit).not.toHaveClass("text-xs");
       expect(unit?.previousSibling?.textContent).toMatch(/\d$/);
     }
   );
@@ -523,14 +522,14 @@ describe("MacroColumn — compact size", () => {
     expect(tile.track).toContain("var(--muted)");
   });
 
-  it("draws Home's tile smaller, with the ring's grey track", () => {
+  it("draws Home's line smaller, with the ring's grey track", () => {
     const compact = draw("compact");
-    expect(compact.icon).toContain("size-3.5");
+    expect(compact.icon).toContain("size-[14px]");
     expect(compact.number).toContain("text-xl");
     expect(compact.track).toContain("var(--muted-foreground)");
   });
 
-  it("leads with the name, and drops the icon before the name in a narrow column", () => {
+  it("leads with the name, then the figure and its word on one line, as Food's does", () => {
     const { container } = render(
       <MacroColumn
         macroKey="carbs"
@@ -546,7 +545,9 @@ describe("MacroColumn — compact size", () => {
     expect(tile).toHaveTextContent(/^Carbs 164g left$/);
     expect(tile.firstElementChild).toHaveTextContent(/^Carbs$/);
     expect(tile.lastElementChild).toHaveAttribute("data-macro-bar");
-    expect(tile.querySelector("svg")).toHaveClass("@max-[3.9em]:hidden");
+    const figure = tile.querySelector("[data-macro-unit]")!.parentElement!;
+    expect(figure.nextElementSibling).toHaveTextContent(/^left$/);
+    expect(figure.parentElement).toHaveClass("flex-wrap", "items-baseline");
   });
 });
 
@@ -671,9 +672,7 @@ describe("MacroColumnPlaceholder", () => {
       const tile = real.container.querySelector("[data-macro='protein']")!;
       const figure = tile.querySelector("[data-macro-unit]")!.parentElement!;
       const tileName =
-        size === "compact"
-          ? tile.querySelector("svg")!.parentElement!.nextElementSibling
-          : tile.lastElementChild;
+        size === "compact" ? tile.firstElementChild : tile.lastElementChild;
       const lines = {
         icon: sizing(tile.querySelector("svg")),
         figure: sizing(figure),
@@ -691,7 +690,7 @@ describe("MacroColumnPlaceholder", () => {
       const parts = Array.from(group.firstElementChild!.children);
       const [icon, text, bar, name] =
         size === "compact"
-          ? [parts[0].children[0], parts[1], parts[2], parts[0].children[1]]
+          ? [parts[0].children[0], parts[1], parts[2], parts[0]]
           : parts;
       const [heldFigure, heldWord] = Array.from(text.children);
       expect(sizing(icon)).toBe(lines.icon);

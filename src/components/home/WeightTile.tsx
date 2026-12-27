@@ -214,7 +214,9 @@ export default function WeightTile({
             className="size-3.5 shrink-0 text-muted-foreground @max-[9em]:hidden"
             aria-hidden="true"
           />
-          <SectionLabel>Weight</SectionLabel>
+          <SectionLabel className="text-sm font-semibold text-foreground">
+            Weight
+          </SectionLabel>
         </div>
         {/* Spaces in the text between the tile's words, so they read as
             words, as the name does; the flex boxes draw nothing for

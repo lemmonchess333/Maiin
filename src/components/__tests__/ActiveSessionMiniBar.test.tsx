@@ -40,7 +40,7 @@ describe("ActiveSessionMiniBar", () => {
     );
     const link = screen.getByRole("link", { name: /Run in progress/i });
     expect(link).toHaveAttribute("href", "/run?resume=1");
-    expect(screen.getByText("13 min")).toBeInTheDocument();
+    expect(link).toHaveTextContent("Run in progress13:00Resume");
   });
 
   it("ticks live every second for a running session and updates time-target progress hairline", () => {
@@ -62,6 +62,9 @@ describe("ActiveSessionMiniBar", () => {
     );
 
     expect(screen.getByTestId("mini-bar-detail")).toHaveTextContent("10:05");
+    // Still going: a look at it, not a way to start it again.
+    expect(screen.getByRole("link")).toHaveTextContent("View");
+    expect(screen.getByTestId("mini-bar-live")).toBeInTheDocument();
     expect(
       screen.getByTestId("mini-bar-progress").firstElementChild
     ).toHaveStyle({ width: "50%" });
@@ -92,7 +95,38 @@ describe("ActiveSessionMiniBar", () => {
     expect(
       screen.getByRole("link", { name: /Run paused/i })
     ).toBeInTheDocument();
-    expect(screen.getByTestId("mini-bar-detail")).toHaveTextContent("13 min");
+    expect(screen.getByTestId("mini-bar-detail")).toHaveTextContent("13:00");
+    expect(screen.getByRole("link")).toHaveTextContent("Resume");
+    expect(screen.queryByTestId("mini-bar-live")).toBeNull();
+  });
+
+  it("says a finished run is not saved, and goes to save it, before any workout", () => {
+    mockInFlight.run = {
+      accumulatedSeconds: 1700,
+      phase: "finished",
+      isRunning: false,
+      lastWriteAt: 1,
+    };
+    mockInFlight.drafts = [
+      {
+        identity: "programme|0|1|Upper A|",
+        dayIndex: 1,
+        elapsedSeconds: 60,
+        savedAt: 2,
+        prescription: { dayName: "Upper A", exercises: [] },
+        setLogs: [],
+      },
+    ];
+    render(
+      <MemoryRouter>
+        <ActiveSessionMiniBar uid="u1" pathname="/food" />
+      </MemoryRouter>
+    );
+    const link = screen.getByRole("link", { name: /Run finished/ });
+    expect(link).toHaveAttribute("href", "/run-summary");
+    expect(link).toHaveTextContent("28:20 · not saved");
+    expect(link).toHaveTextContent("Review & save");
+    expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
   it("stays hidden on Home and Train where the full in-progress strip renders", () => {
@@ -137,13 +171,13 @@ describe("ActiveSessionMiniBar", () => {
     );
     const link = screen.getByRole("link", { name: /Upper A/i });
     expect(link).toHaveAttribute("href", "/program?day=1&resume=1");
-    expect(screen.getByText("2/4 sets · 20 min")).toBeInTheDocument();
+    expect(screen.getByText("2/4 sets · 20:00")).toBeInTheDocument();
     expect(
       screen.getByTestId("mini-bar-progress").firstElementChild
     ).toHaveStyle({ width: "50%" });
   });
 
-  it("reserves --mini-bar-height while visible and sits 12px above the tab bar", () => {
+  it("reserves --mini-bar-height while visible and sits 8px above the tab bar", () => {
     mockInFlight.run = { accumulatedSeconds: 120 };
     const { container, unmount } = render(
       <MemoryRouter>
@@ -152,9 +186,11 @@ describe("ActiveSessionMiniBar", () => {
     );
     expect(
       document.documentElement.style.getPropertyValue("--mini-bar-height")
-    ).toBe("68px");
-    expect(container.firstElementChild).toHaveStyle({
-      bottom: "calc(var(--tab-bar-height) + var(--safe-bottom) + 12px)",
+    ).toBe("70px");
+    expect(
+      container.querySelector("a")!.parentElement!.parentElement
+    ).toHaveStyle({
+      marginBottom: "calc(var(--tab-bar-height) + var(--safe-bottom) + 8px)",
     });
     unmount();
     expect(

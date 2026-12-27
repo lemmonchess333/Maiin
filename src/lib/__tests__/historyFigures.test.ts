@@ -6,6 +6,7 @@ import {
   nutritionFigures,
   periodSummaryFigures,
   runRecordRows,
+  weeklySetCounts,
   type RunRecordRow,
 } from "../historyFigures";
 import { addLocalDays, localDateString, parseLocalDate } from "../dateHelpers";
@@ -563,6 +564,7 @@ describe("runRecordRows", () => {
         label: "Fastest 1K",
         value: "4:30",
         date: formatDayMonth(parseLocalDate(key(3))),
+        dayKey: key(3),
         isNew: true,
         runId: "recent",
         // Your top three (Run29): the 2nd under it, a row of its own.
@@ -580,6 +582,7 @@ describe("runRecordRows", () => {
         label: "Fastest 5K",
         value: "24:10",
         date: formatDayMonth(parseLocalDate(key(3))),
+        dayKey: key(3),
         isNew: true,
         runId: "recent",
         runnersUp: [
@@ -596,6 +599,7 @@ describe("runRecordRows", () => {
         label: "Fastest 10K",
         value: "50:00",
         date: formatDayMonth(parseLocalDate(key(40))),
+        dayKey: key(40),
         isNew: false,
         runId: "old",
       },
@@ -857,4 +861,36 @@ it("keeps future outdoor and indoor runs out of records", () => {
   );
   expect(runRecordRows(future, range30(), "km").hasAnyRecent).toBe(false);
   expect(runRecordRows(future, range30(), "km").hasAnyIndoor).toBe(false);
+});
+
+describe("weeklySetCounts, the shape of Progress's Lifting row", () => {
+  // Monday 14 September starts the week of NOW, two days before it.
+  const three = exercise("Bench Press", [
+    [100, 5],
+    [100, 5],
+    [60, 8, "warmup"],
+  ]);
+
+  it("counts the working sets of each full week, oldest first, and leaves this week out", () => {
+    const counts = weeklySetCounts(
+      [
+        workout(1, [three]), // this week
+        workout(3, [three]), // last week
+        workout(5, [three]),
+        workout(17, [three]), // three weeks ago
+      ],
+      key(0)
+    );
+    // The empty week between is a week not trained, so it is drawn.
+    expect(counts).toEqual([2, 0, 4]);
+  });
+
+  it("starts at the first session, and goes back eight weeks at most", () => {
+    expect(weeklySetCounts([], key(0))).toEqual([]);
+    expect(weeklySetCounts([workout(1, [three])], key(0))).toEqual([]);
+    const long = Array.from({ length: 20 }, (_, week) =>
+      workout(3 + week * 7, [three])
+    );
+    expect(weeklySetCounts(long, key(0))).toHaveLength(8);
+  });
 });

@@ -1,16 +1,23 @@
 /**
- * The overview's "Go deeper" tiles, each with one live line: the thing on
- * that page most worth opening it for. A tile that said "Volume, sessions,
- * muscles" described the page to someone who has not seen it; this says
- * what it holds for this user this range. Pure, so every line and its
- * fallback are tested without mounting History. A page with nothing true
- * to say keeps its plain description.
+ * The four rows under Progress's story, each with one live line: the thing
+ * on that page most worth opening it for. A row that said "Volume,
+ * sessions, muscles" described the page to someone who has not seen it;
+ * this says what it holds for this user this range. Pure, so every line and
+ * its fallback are tested without mounting History. A page with nothing
+ * true to say keeps its plain description.
  */
 import type { GoDeeperRow } from "./AnalyticsGoDeeper";
 import type { AnalyticsPage } from "./analyticsPages";
 import type { TrendRow } from "./trendRows";
 import { NEW_BEST_DAYS, type LiftProgressRow } from "@/lib/liftProgress";
-import type { PaceByKindRow } from "@/lib/runInsights";
+import {
+  runKindOf,
+  type InsightRun,
+  type PaceByKindRow,
+} from "@/lib/runInsights";
+import { runEvidenceDate } from "@/lib/runExecutionEvidence";
+import { isPaceEligible, isVolumeEligible } from "@/lib/runStatsEligibility";
+import { dataColour } from "@/lib/theme";
 import { paceIn, paceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import { distanceLabel } from "@/lib/runLabels";
 import { kgToLb, type BodyWeightUnit } from "@/lib/weightUnits";
@@ -20,19 +27,45 @@ import { STEADY_RATE_KG } from "@/utils/weightTrend";
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 
-export function liftingLine(rows: readonly LiftProgressRow[]): string | null {
-  const newBests = rows.filter((r) => r.newBest).length;
-  if (newBests > 0)
-    // The PRs tab's window, not the calendar week: on a Tuesday "this week"
-    // claimed Saturday's bests.
-    return `${plural(newBests, "new best", "new bests")} in the last ${keepTogether(`${NEW_BEST_DAYS} days`)}`;
-  const up = rows.filter((r) => !r.holding && r.direction === "up").length;
-  const holding = rows.filter((r) => r.holding).length;
-  const parts = [
-    up > 0 ? `${plural(up, "lift", "lifts")} up` : null,
+/** The Lifting row: the muscles on target over the lifts that moved, the
+ *  new bests as its figure (the lifts going up when there are none), and
+ *  the sets of each full week as its shape. */
+export function liftingRow({
+  progress,
+  musclesOnTarget,
+  weeklySets,
+}: {
+  progress: readonly LiftProgressRow[];
+  /** "9 of 13 muscles on target", when there are weeks to judge. */
+  musclesOnTarget: string | null;
+  weeklySets: readonly number[];
+}): GoDeeperRow | null {
+  const bests = progress.filter((r) => r.newBest).length;
+  const up = progress.filter((r) => !r.holding && r.direction === "up").length;
+  const holding = progress.filter((r) => r.holding).length;
+  const moved = [
+    up > 0 && bests > 0 ? `${plural(up, "lift", "lifts")} up` : null,
     holding > 0 ? `${holding} holding` : null,
   ].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : null;
+  const detail = musclesOnTarget ?? (moved.join(" · ") || null);
+  const figure =
+    bests > 0
+      ? {
+          value: String(bests),
+          unit: bests === 1 ? "best" : "bests",
+          // The PRs tab's window, said where the row has no room to show it.
+          said: `${plural(bests, "new best", "new bests")} in the last ${NEW_BEST_DAYS} days`,
+        }
+      : up > 0
+        ? { value: String(up), unit: up === 1 ? "lift up" : "lifts up" }
+        : null;
+  if (!detail && !figure) return null;
+  return {
+    detail,
+    ...figure,
+    series: weeklySets.length >= 3 ? weeklySets : undefined,
+    color: dataColour("lifting"),
+  };
 }
 
 export function runningLine({
@@ -89,49 +122,62 @@ export function foodLine({
   return `Logged ${daysLogged} of ${rangeDays} days`;
 }
 
-/** Only the lines there are; a missing page keeps its description. */
-export function goDeeperLines(
-  lines: Record<AnalyticsPage, string | null>
-): Partial<Record<AnalyticsPage, string>> {
-  const out: Partial<Record<AnalyticsPage, string>> = {};
-  for (const [page, line] of Object.entries(lines) as [
-    AnalyticsPage,
-    string | null,
-  ][]) {
-    if (line) out[page] = line;
-  }
-  return out;
+/** Each easy run's pace, faster drawn higher, or each run's distance when
+ *  the row's line is the longest run: the shape of what the row says. */
+export function runningSeries({
+  runs,
+  sinceKey,
+  easy,
+}: {
+  runs: readonly InsightRun[];
+  sinceKey: string;
+  easy: boolean;
+}): number[] | undefined {
+  const values = runs
+    .filter((r) => runEvidenceDate(r) >= sinceKey)
+    .filter((r) =>
+      easy
+        ? isPaceEligible(r) && runKindOf(r.activityType) === "easy"
+        : isVolumeEligible(r)
+    )
+    .sort((a, b) => runEvidenceDate(a).localeCompare(runEvidenceDate(b)))
+    .map((r) => (easy ? -r.avgPace : r.distance));
+  return values.length >= 3 ? values : undefined;
 }
 
 /**
- * The overview's four rows, each page once: its live line, with the figure
- * and the shape of the measure it charts. Body weight, calories, protein
- * and the 10K prediction were four rows of their own ("Trends") that
- * opened the same four pages the rows under them did.
+ * The four rows under Progress's story, each page once: its live line, the
+ * figure it charts and its shape, in the page's own colour. A page with
+ * nothing true to say yet is left out, and the row says what it holds.
  */
 export function goDeeperRows({
-  lines,
+  lifting,
+  running,
+  bodyLine: body,
+  foodLine: food,
   trends,
-  musclesOnTarget,
 }: {
-  lines: Partial<Record<AnalyticsPage, string>>;
+  lifting: GoDeeperRow | null;
+  running: { line: string | null; series?: readonly number[] };
+  bodyLine: string | null;
+  foodLine: string | null;
   trends: readonly TrendRow[];
-  /** "9 of 13 muscles on target", when there are weeks to judge. */
-  musclesOnTarget: string | null;
 }): Partial<Record<AnalyticsPage, GoDeeperRow>> {
   const trend = (key: string) => trends.find((row) => row.key === key);
-  const join = (...parts: (string | null | undefined)[]) =>
-    parts.filter(Boolean).join(" · ");
   const rows: Partial<Record<AnalyticsPage, GoDeeperRow>> = {};
-  const lifting = join(lines.lifting, musclesOnTarget);
-  if (lifting) rows.lifting = { detail: lifting };
+  if (lifting) rows.lifting = lifting;
   const tenK = trend("10k");
-  if (tenK)
+  if (tenK || running.line)
     rows.running = {
-      detail: join("10K prediction", lines.running),
-      value: tenK.value,
+      detail: running.line ?? "10K prediction",
+      ...(tenK && {
+        value: tenK.value,
+        unit: "10K",
+        said: `10K prediction ${tenK.value}`,
+      }),
+      series: running.series,
+      color: dataColour("running"),
     };
-  else if (lines.running) rows.running = { detail: lines.running };
   const weight = trend("weight");
   if (weight)
     rows.body = {
@@ -141,19 +187,20 @@ export function goDeeperRows({
       series: weight.series,
       color: weight.color,
     };
-  else if (lines.body) rows.body = { detail: lines.body };
+  else if (body) rows.body = { detail: body };
   const calories = trend("calories");
   const protein = trend("protein");
   if (calories)
     rows.food = {
       detail: protein
-        ? `Daily average, ${keepTogether(`${protein.value} g protein`)}`
+        ? `${keepTogether(`${protein.value} g protein`)} a\u00A0day`
         : "Daily average",
       value: calories.value,
       unit: calories.unit,
+      said: `${calories.value} ${calories.unit ?? ""} a day`,
       series: calories.series,
       color: calories.color,
     };
-  else if (lines.food) rows.food = { detail: lines.food };
+  else if (food) rows.food = { detail: food };
   return rows;
 }

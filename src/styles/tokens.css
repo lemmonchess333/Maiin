@@ -95,10 +95,6 @@
   --ds-shadow-nav:
     0 0 0 0.5px rgb(0 0 0 / 0.1), 0 8px 24px -6px rgb(24 24 44 / 0.16),
     0 1px 3px rgb(24 24 44 / 0.06);
-  /* A segmented control's thumb on its track. */
-  --ds-shadow-thumb:
-    0 0 0 0.5px rgb(0 0 0 / 0.05), 0 1px 1px rgb(0 0 0 / 0.05),
-    0 3px 8px -1px rgb(0 0 0 / 0.12);
   --ds-shadow-purple-glow: 0 4px 16px rgba(123, 114, 233, 0.22);
   --ds-shadow-orange-glow: 0 4px 16px rgba(232, 115, 22, 0.22);
   --ds-shadow-green-glow: 0 4px 14px rgba(34, 184, 88, 0.2);
@@ -179,7 +175,6 @@
     inset 0 1px 1px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.07);
   --ds-ring-track: hsl(var(--track));
   --ds-ring-lip: rgba(255, 255, 255, 0.07);
-  --ds-shadow-thumb: 0 0 rgba(0, 0, 0, 0);
   --ds-shadow-nav:
     0 14px 36px -6px rgba(0, 0, 0, 0.56), 0 2px 10px rgba(0, 0, 0, 0.34);
   /* Input shadows + borders — slightly higher alphas in dark mode

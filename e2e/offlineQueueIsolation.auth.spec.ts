@@ -565,10 +565,10 @@ test.describe("offline-queue uid isolation across an account switch", () => {
     expect(await listLogDocs(uidA)).toEqual(logsBeforeOffline);
     expect(await listLogDocs(uidA, "meals")).toHaveLength(0);
     expect(await listLogDocs(uidA, "runs")).toHaveLength(0);
-    // The user-facing offline banner counts the queued change.
-    await expect(page.getByText(/2 changes saved on this phone/i)).toBeVisible({
-      timeout: 10_000,
-    });
+    // The line at the top counts the meal, and not its activity summary.
+    await expect(
+      page.getByRole("button", { name: /^Offline\s*· 1 saved on this phone$/ })
+    ).toBeVisible({ timeout: 10_000 });
 
     // A's first activity just landed — give its badge celebration time
     // to mount and clear it before the click-through navigation below.
@@ -609,7 +609,7 @@ test.describe("offline-queue uid isolation across an account switch", () => {
     // A's first finish asks once; answering shares this run straight away,
     // which offline means queueing it, and the finish screen says so.
     await page
-      .getByRole("button", { name: "Share with followers", exact: true })
+      .getByRole("button", { name: "Followers", exact: true })
       .click({ timeout: 15_000 });
     await expect(
       page.getByText("Will share with your followers when you’re back online", {

@@ -20,6 +20,7 @@ import {
 } from "@/lib/shareCard/instagramShare";
 import { buildRoutePath } from "@/lib/shareCard/polyline";
 import {
+  PRINT_MINUTES,
   TOGGLEABLE_STATS,
   toggleStat,
   visibleStatCount,
@@ -35,6 +36,7 @@ import type { SharedCardSources } from "@/lib/sharedCardShare";
 import type { SheetCardLinks } from "@/lib/sharedCardCalls";
 import type { GPSPoint } from "@/lib/gps";
 import type { ShareCardLift } from "@/lib/shareCard/liftRows";
+import type { PrintSession } from "@/lib/shareCard/weekPrint";
 import type { FinishTone } from "@/lib/finishMoment";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
@@ -116,6 +118,9 @@ export interface ShareCardSheetData {
   streakDays?: number;
   /** The recap's heading on the card; "This week" when absent. */
   recapTitle?: string;
+  /** The week's sessions: the recap is drawn as the weekly print (§14bf).
+   *  Drawn on the phone; a card's page is never sent them. */
+  week?: readonly PrintSession[];
 }
 
 const STAT_LABELS: StatLabels = {
@@ -134,6 +139,7 @@ const STAT_LABELS: StatLabels = {
   macros: "Macros",
   sessions: "Sessions",
   streak: "Streak",
+  [PRINT_MINUTES]: "Minutes",
 };
 
 /** Stats with no data for this run/session aren't offered as toggles. */
@@ -147,6 +153,11 @@ function statHasData(key: string, data: ShareCardSheetData): boolean {
       return (data.prCount ?? 0) > 0;
     case "streak":
       return (data.streakDays ?? 0) > 0;
+    // The print leaves out a sport the week had none of.
+    case "runDistance":
+      return !data.week || (data.distanceKm ?? 0) > 0;
+    case "liftVolume":
+      return !data.week || (data.totalVolumeKg ?? 0) > 0;
     default:
       return true;
   }
@@ -311,11 +322,15 @@ export function ShareCardSheet({
     sessionsCount: data.sessionsCount,
     streakDays: data.streakDays,
     recapTitle: data.recapTitle,
+    week: data.week,
   };
 
-  const toggleKeys = TOGGLEABLE_STATS[data.template].filter((k) =>
+  const figureKeys = TOGGLEABLE_STATS[data.template].filter((k) =>
     statHasData(k, data)
   );
+  const toggleKeys = data.week?.some((session) => session.minutes !== null)
+    ? [PRINT_MINUTES, ...figureKeys]
+    : figureKeys;
 
   const previewW = format === "story" ? 208 : 240;
   const cardW = 1080;
@@ -325,8 +340,9 @@ export function ShareCardSheet({
   const handleToggle = (key: string) => {
     // Don't let the user hide the last visible stat (card would be empty).
     if (
+      key !== PRINT_MINUTES &&
       !hidden.has(key) &&
-      visibleStatCount(data.template, hidden, toggleKeys) <= 1
+      visibleStatCount(data.template, hidden, figureKeys) <= 1
     )
       return;
     haptic();
@@ -545,7 +561,7 @@ export function ShareCardSheet({
 
         {/* Per-stat eye toggles */}
         {toggleKeys.length > 0 && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-[6px]">
             {toggleKeys.map((key) => {
               const visible = !hidden.has(key);
               return (
@@ -555,7 +571,7 @@ export function ShareCardSheet({
                   onClick={() => handleToggle(key)}
                   aria-pressed={visible}
                   className={cn(
-                    "flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-medium chip-edge",
+                    "flex items-center gap-1.5 min-h-[44px] px-[10px] rounded-xl text-sm font-medium chip-edge",
                     PRESS_BUTTON,
                     visible
                       ? "bg-segment-selected text-segment-selected-foreground"

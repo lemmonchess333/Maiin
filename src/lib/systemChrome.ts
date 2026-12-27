@@ -10,9 +10,9 @@
  * (`public/init.js`, `themePreference.ts`, the dev lab). Rather than ask
  * each of them to remember this, it watches the class.
  *
- * Home's photograph is dark in both themes and runs behind the status bar,
- * so while it is there (`data-cover`, usePhotoCover.ts) the text is light
- * whatever the theme. So it is under a full-screen dark stage, such as the
+ * Home's photograph runs behind the status bar, so while it is there
+ * (`data-cover`, usePhotoCover.ts) the text is light whatever the theme,
+ * unless it is a daylight one (`data-cover-tone`). So it is under a full-screen dark stage, such as the
  * flyover (`data-stage`, useDarkStage.ts). While the launch overlay is up
  * (`data-launch`, public/init.js), it follows that instead.
  */
@@ -75,7 +75,8 @@ function syncSystemChrome(): void {
   const lightText = root.dataset.launch
     ? root.dataset.launch === "dark"
     : dark ||
-      root.dataset.cover !== undefined ||
+      (root.dataset.cover !== undefined &&
+        root.dataset.coverTone !== "light") ||
       root.dataset.stage !== undefined;
   if (lightText === lastLightText) return;
   lastLightText = lightText;
@@ -95,7 +96,13 @@ export function startSystemChromeSync(): () => void {
   const observer = new MutationObserver(syncSystemChrome);
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ["class", "data-cover", "data-stage", "data-launch"],
+    attributeFilter: [
+      "class",
+      "data-cover",
+      "data-cover-tone",
+      "data-stage",
+      "data-launch",
+    ],
   });
   return () => observer.disconnect();
 }

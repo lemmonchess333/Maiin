@@ -908,7 +908,7 @@ export default function SessionCompleteScreen({
             opens the session's card. */}
           {saved && (
             <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-border/35 bg-background px-4 pt-2.5 pb-[calc(0.4rem+var(--safe-bottom))]">
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 <Button
                   variant="outline"
                   size="lg"

@@ -31,10 +31,11 @@
  * tick on every link, the tick on a logged set said nothing. The other
  * haptics are played wherever they are asked for.
  *
- * Nothing plays once the person has turned haptics off
- * (`hapticsPreference.ts`).
+ * The person chooses how much of this plays (`hapticsPreference.ts`):
+ * everything, the key moments, or nothing. A sample they asked to feel, on
+ * the page where they choose, plays whatever the choice is.
  */
-import { hapticsEnabled } from "./hapticsPreference";
+import { hapticsLevel } from "./hapticsPreference";
 import { isNativePlatform } from "./platform";
 import {
   FALLBACK,
@@ -204,10 +205,24 @@ const currentPage = () =>
 const isLightPress = (resolved: Resolved) =>
   resolved.kind === "feedback" && resolved.name === "light";
 
+/** Whether the person's choice lets this one play. */
+function wanted(resolved: Resolved): boolean {
+  const level = hapticsLevel();
+  if (level !== "key") return level === "all";
+  return resolved.kind === "feedback"
+    ? resolved.name === "error"
+    : resolved.kind === "shape";
+}
+
+function play(resolved: Resolved) {
+  if (isNativePlatform()) nativePlay(resolved);
+  else webVibrate(resolved);
+}
+
 function flush() {
   const next = pending;
   pending = null;
-  if (!next || !hapticsEnabled()) return;
+  if (!next || !wanted(next.resolved)) return;
   if (isLightPress(next.resolved) && currentPage() !== next.page) return;
   const now = Date.now();
   if (quiet && now < quiet.until && next.rank < quiet.rank) return;
@@ -215,19 +230,26 @@ function flush() {
     const seconds = shapeLength(next.resolved.shape);
     if (seconds > 0) quiet = { until: now + seconds * 1000, rank: next.rank };
   }
-  if (isNativePlatform()) nativePlay(next.resolved);
-  else webVibrate(next.resolved);
+  play(next.resolved);
 }
 
 /**
  * Play a haptic. Fire and forget: it never throws and never waits, and a
- * phone that cannot play it plays nothing.
+ * phone that cannot play it plays nothing. `sample` is for one the person
+ * asked to feel: it plays at once, whatever they have chosen.
  */
-export function haptic(pattern: HapticPattern = "light") {
+export function haptic(
+  pattern: HapticPattern = "light",
+  { sample = false }: { sample?: boolean } = {}
+) {
   let resolved: Resolved;
   try {
     resolved = resolve(pattern);
   } catch {
+    return;
+  }
+  if (sample) {
+    play(resolved);
     return;
   }
   const rank = rankOf(resolved);

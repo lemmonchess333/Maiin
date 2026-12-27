@@ -41,4 +41,15 @@ describe("share-card palette stays in lockstep with THEME", () => {
       THEME.semantic.nutrition.toLowerCase()
     );
   });
+  /* The weekly print's peaks are the week's bars as Home draws them in the
+     dark theme, whose stage the card is on. */
+  it("WEEK_LIFT and WEEK_RUN are the dark theme's week bars", () => {
+    const css = readFileSync(resolve(here, "../../index.css"), "utf8");
+    const dark = (token: string) =>
+      [...css.matchAll(new RegExp(`${token}: [^;]+; /\\* (#[0-9A-F]{6})`, "g"))]
+        .at(-1)?.[1]
+        .toLowerCase();
+    expect(literal("WEEK_LIFT")).toBe(dark("--week-lift"));
+    expect(literal("WEEK_RUN")).toBe(dark("--week-run"));
+  });
 });

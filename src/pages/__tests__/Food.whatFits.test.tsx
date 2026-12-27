@@ -187,9 +187,13 @@ describe("Food: what fits the rest of today", () => {
     // The wheel says what is left; the row says whose foods these are.
     expect(row).toHaveTextContent("1 food you’ve logged before");
     expect(row).not.toHaveTextContent("700 kcal");
-    // Under the diary, so the day's meals start on the first screen.
+    // Under the meal input, over the log (owner, 26 December 2026, §14bd).
     expect(
-      screen.getByTestId("diary").compareDocumentPosition(row!) &
+      row!.compareDocumentPosition(screen.getByTestId("diary")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText("What did you eat").compareDocumentPosition(row!) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     fireEvent.click(row!);

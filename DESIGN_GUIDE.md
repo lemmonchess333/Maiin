@@ -55,7 +55,7 @@ or coloured `rgba()` into components.
 | **Nutrition**             | `bg-nutrition`, `text-nutrition-strong`, `bg-nutrition-fill`                                       | `dataColour("nutrition")`             | Calorie ring, food composer focus, camera icon, food CTAs                                                                                |
 | **Hydration**             | `bg-teal`, `text-teal`, `text-teal-foreground`                                                     | `dataColour("teal")`                  | Water tile and hydration progress                                                                                                        |
 | **Achievement / PR**      | `text-achievement-strong`, `bg-achievement-bg`                                                     | `--achievement`                       | New bests, PR trophies, longest streak only                                                                                              |
-| **Done / Positive**       | `text-success`, `text-success-strong`, `bg-success-bg`                                             | `THEME.semantic.positive` (`#4DB872`) | Completed ticks beside neutral copy (never PR)                                                                                           |
+| **Done / Positive**       | `text-success`, `text-success-strong`, `bg-success-bg`                                             | `THEME.semantic.positive` (`#4DB872`) | Completed ticks beside neutral copy (never PR); green words only on a request just accepted, §14bb                                       |
 | **Warning / Destructive** | `text-warning`, `bg-warning-bg`, `bg-destructive`, `text-destructive`, `bg-destructive-bg`         | `THEME.amber`, `THEME.danger`         | Warning banners / errors & destructive actions (always with icon)                                                                        |
 
 ### Colour rules
@@ -98,8 +98,8 @@ or coloured `rgba()` into components.
   The flyover's line is not a pace scale: coral, cream behind the runner,
   and gold for the fastest kilometre only (`LINE` in
   `src/lib/flyover/light.ts`).
-- **Surfaces:** Dark is a `#0E0E11` page, `#17171B` card, `#212127` raised
-  and `#F4F4F6` text. Light is white cards on a cool
+- **Surfaces:** Dark is a `#0E0E11` page, `#1F1F24` card, `#28282E` raised
+  and `#F4F4F6` text (`#17171B` is the frost behind the tab bar, not a card). Light is white cards on a cool
   near-white page, as iOS groups a list. A grey surface inside a card
   (`bg-muted`) is see-through grey in light, so it reads on a card, on the
   page and on a tint alike; where it must cover what is behind it, use
@@ -119,8 +119,10 @@ or coloured `rgba()` into components.
   are the exception, on the owner's choice of 25 December 2026: a workout's
   buttons and the empty box of a set not done (§14au), and Together's Join
   challenge (§14as), keep their outline (`SECONDARY_ON_CARD_EDGE`).
-- **Picked looks one way.** On a track (`SegmentedControl`), a raised plate, white in
-  light, under the one bold label. In a list of options, `optionTile(picked, on)`
+- **Picked looks one way.** On a track (`SegmentedControl`), a round pill of ink with
+  the page's colour on it, in both themes; over a figure or a chart that is the
+  screen's own (Progress's range), the quiet grey pill (`pill="quiet"`), so the
+  control is not the brightest thing there. In a list of options, `optionTile(picked, on)`
   with an `OptionMark`: a white tile with a solid line and a filled mark.
   Not picked, it follows what it stands on, which every call names: white on
   the page (`"page"`: setup) and on a sheet (`"sheet"`),
@@ -150,8 +152,8 @@ or coloured `rgba()` into components.
    (`.ds-display-figure`, `54–120 px`, `700`, upright).
    `--font-weight-extrabold` maps to real `700`.
 2. **Archivo**, wide, heavy and slanted — **words over a photograph** (Home's
-   and Train's session name and a recap's month, `.photo-hero__title`, an
-   11 KB static cut in
+   and Train's session name, a recap's month, a week's name in its review and
+   beside its photograph on Home, `.photo-hero__title`, an 11 KB static cut in
    `src/styles/archivo-cover.css`), **share cards** and **3D medals**. Never a
    clock, a count or a control: on those it made one workout look like four
    apps (`docs/DESIGN_DECISIONS.md` §14af). `typographyScale.test.ts` lists
@@ -176,7 +178,7 @@ takes it.
 | -------------- | --------- | ----------- | ----------------------------------------------------------- |
 | `text-display` | 48 px     | 1.00        | Hero KPI figures                                            |
 | `text-hero`    | 36 px     | 1.08        | Train's session card, a race's hero                         |
-| `text-h1`      | 32 px     | 1.125       | Page titles (`PageShell`, onboarding questions)             |
+| `text-h1`      | 32 px     | 1.125       | Page titles (`PageShell`, setup), Progress's headline       |
 | `text-h2`      | 25 px     | 1.20        | Secondary hero titles (Train Up next)                       |
 | `text-h3`      | 20 px     | 1.25        | Page section headings (`SectionHeading` `page`)             |
 | `text-body`    | 17 px     | 1.40        | Body copy, card/sheet headings (`SectionHeading` `compact`) |
@@ -186,8 +188,9 @@ takes it.
 
 ### Weight, casing, and numbers
 
-- **Weight ladder:** `700` page/hero titles & everyday figures · `600` section
-  & card headings, buttons, pills, selected tabs · `500` small-text emphasis
+- **Weight ladder:** `700` page/hero titles, the 20 px section headings
+  (§14ba) & everyday figures · `600` card headings, row names, buttons, pills,
+  selected tabs · `500` small-text emphasis
   only (`text-sm` / `text-xs`, **never above `text-base`**) · `400` body &
   quiet meta. Never mix `700` and `800` in the same tier.
 - **A size carries its own line height and tracking.** `tracking-tight` and
@@ -220,19 +223,23 @@ takes it.
 - **Card padding:** `p-4` hero/standard, `p-3` compact tile.
 - **Vertical stacks:** `space-y-1 / 2 / 3 / 4` only — no half-step stacks
   (`space-y-0.5 / 1.5 / 2.5`, enforced by `designSystemInvariants.test.ts`).
-- **Icon containers:** `w-9 h-9` (icon `w-4 h-4`) standard; `w-12 h-12` (icon
-  `w-5 h-5`) hero.
+- **Icon containers:** a round `TintedIcon`: 40 px (icon 20) at the start of a row,
+  48 px (icon 23) at the head of a card. Its wash says what the row is about,
+  coral a run, purple a lift or the streak, orange food, teal the body and
+  water, amber something waiting, green something done; plain for the rest. A
+  page of six colours says as little as a page of none, so a row with no domain
+  stays plain.
 
 ### Radius scale (3 UI tiers)
 
 Tailwind's `--radius` curve in `src/index.css` maps cleanly to three everyday
 tiers:
 
-| Tier               | Class          | Computed | Use                                                                                                        |
-| ------------------ | -------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| **Card / Sheet**   | `rounded-2xl`  | 22 px    | Standard & hero cards, sheets, dialogs                                                                     |
-| **Control / Tile** | `rounded-xl`   | 16 px    | Inputs (`.ds-input`), buttons, compact tiles, inset callouts (`rounded-lg` 10 px for dense inner elements) |
-| **Pill / Chip**    | `rounded-full` | 9999 px  | Chips, status pills, icon buttons, toggles, avatars                                                        |
+| Tier               | Class          | Computed | Use                                                                                               |
+| ------------------ | -------------- | -------- | ------------------------------------------------------------------------------------------------- |
+| **Card / Sheet**   | `rounded-2xl`  | 22 px    | Standard & hero cards, a Settings group, sheets, dialogs                                          |
+| **Control / Tile** | `rounded-xl`   | 16 px    | Inputs (`.ds-input`), compact tiles, inset callouts (`rounded-lg` 10 px for dense inner elements) |
+| **Pill / Chip**    | `rounded-full` | 9999 px  | Buttons, chips, segmented controls, status pills, icon buttons, toggles, avatars                  |
 
 Do not invent arbitrary `rounded-[...]` radii for cards or buttons. Exceptions
 are geometric only (2–3 px chart bars, concentric `SegmentedControl` inner
@@ -250,8 +257,12 @@ of the card's edge. Together's lists keep a line from edge to edge
 A Settings page is groups of rows and nothing else (`SettingsGroup`,
 `SettingsItem`, `SettingsRow`), 24 px apart, each group under its heading. A
 row that opens a page of ours has a chevron right; one that opens under itself
-has a chevron down; one that leaves the app has none. What a page is for comes
-first and largest. A mistake is said under its field, not in a toast
+has a chevron down; one that leaves the app has none. A row can open something
+and carry a switch: its words are the button, their chevron stands just before
+the switch, and the switch keeps its own tap (Notifications, §14ba). A row with
+an icon is 68 px, its line runs from edge to edge under the icon, and one
+choice with its own heading stands on the page with no card round it
+(`SettingsChoice`). What a page is for comes first and largest. A mistake is said under its field, not in a toast
 (`settingsRows.test.ts`).
 
 Nutrition is the exception, kept as it was before the light pass (owner, 25
@@ -280,6 +291,51 @@ Shadows flip automatically between light drop-shadows and dark lit rims
 | **Floating / Modal** | `--ds-shadow-elevated` / `--ds-shadow-nav`                          | Popovers, dialogs, sticky bottom bars, bottom nav capsule                      |
 | **Inset / Edge**     | `chip-edge` (`--ds-shadow-chip`), `track-cut` (`--ds-shadow-track`) | Dark-mode chip rims and recessed progress tracks                               |
 
+**A card may carry a light of its own, one to a screen** (§14ba): a soft wash in
+one corner, amber on the card that is waiting for the person
+(`AttentionCard`), purple on one that shows the app at work (`card-light`).
+Three pages, checking the inbox, the health agreement and Your streak,
+have the purple behind their top (`page-light`). Never on a card of the
+person's data.
+
+**Three things have a light behind them** (§14bb), all soft: the body Progress
+opens with (`story-light`), only while its muscles are lit; the one point chosen
+on a lift's line; and the photo on a profile (`profile-light`), in the colours
+of the ring round it. Each says "this is what is being shown", so there is never
+one on something that waits, and never two on a screen. No other hero or figure
+takes one (DS6 stands).
+
+**A run is a circle and a lift is a diamond** wherever small marks stand for
+sessions (`SportMark`), the diamond inside a circle for a day with both. The
+shape says it without the colour (§14bb).
+
+**A chosen point stays chosen** (§14bb). On a chart that opens what it draws, the
+page's own figure and words follow the point, nothing pops up beside the finger,
+and it is still chosen when the finger lifts. A tap or a finger along it, a tick
+at each one crossed: `useSlideChoice`, for a lift's sessions and a profile's
+weeks alike.
+
+**A page of several reads shows each as it lands** (§14bb). Every row and card
+waits for its own data, in its own grey shape (`LineBar thin` on the flat page),
+and fades in where that shape was (`part-in`); nothing under it moves. A
+sentence that speaks for two reads waits for both. A read that failed is said
+where its figures would be, with Try again, and past 15 seconds "Taking longer
+than usual" with Reload. Its figures are a dash, never a nought.
+
+**A question about what is counted or who sees something has equal answers**
+(§14bc): `AnswerRows`, a row each with its icon and what it will do, none filled
+or pushed. The one tapped keeps its light, and ticks once what it does is done.
+On a finish page the outcome is then one line where the answer was given
+(`FinishSaid`), with Undo at its end where there is one.
+
+**A map is dragged under what is being placed on it** (§14bc), which stands
+still in the middle (`ZoneMap`). A circle on a map is always to the map's own
+scale: coral and soft for how sure GPS is, the page's ink for a place the person
+chose.
+
+**A dark part of a light page** carries `dark on-photo on-stage` (§14bc): the
+tokens are said again inside it, which `dark` alone does not do.
+
 Glass (`backdrop-blur-*`) is restricted to floating chrome over scrolling
 content (bottom nav capsule, sheets, toasts) — never data cards — and must
 always pair with `transparency-reduce:backdrop-blur-none` plus a solid
@@ -303,7 +359,8 @@ durations (pinned by `motionCurves.test.ts`):
   - `EASE_DRAWER` / `ease-drawer` (`0.32, 0.72, 0, 1`) — sheets and edge panels
   - `EASE_OVERSHOOT` (`0.34, 1.56, 0.64, 1`) — rewards only (never controls)
 - **Springs:** `SPRING_SNAP` (hand-moved settling, no bounce) · `SPRING_POP`
-  (reward landing, small bounce).
+  (reward landing, small bounce) · `SPRING_PLATE` (a thing put on or ticked: a
+  plate on the bar, a swap that stays).
 - **Durations:**
   - `DURATION_INSTANT` (`0.08s`) — immediate micro-swap / press response
   - `DURATION_FAST` (`0.15s` / `--ds-transition-fast` / `duration-150`) — controls, chips, press states
@@ -325,7 +382,7 @@ durations (pinned by `motionCurves.test.ts`):
 
 - Use semantic patterns only (`"select"`, `"light"`, `"medium"`, `"heavy"`, `"success"`, `"warning"`, `"error"`, `"split"`, `"setLogged"`, `"newBest"`, `"restOver"`, `"finish"`). Never pass raw millisecond numbers or arrays.
 - `light` is for a value that changed or a thing that was saved. A tap that opens another page is silent, whatever its call site asks for (`haptic.ts` drops it): the page arriving is the answer.
-- The person can turn haptics off (`hapticsPreference.ts`), and nothing plays then.
+- The person chooses how much plays (`hapticsPreference.ts`): all of it, the key moments (every shape in `SIGNATURES`, and `"error"`), or nothing. So a moment that must be felt has a shape there, and is not a `"success"` or a press.
 - Native iOS pre-warms `light` and `selection` UIKit generators on plugin load.
 
 ---
@@ -335,11 +392,11 @@ durations (pinned by `motionCurves.test.ts`):
 Use `src/components/ui/` primitives instead of hand-rolled markup (live visual
 reference at `/dev/ui`):
 
-- **Actions:** `Button` (`primary`/`neutral`, `secondary`, `destructive`, `ghost`, `outline`, `sport`, `sport-tinted`, `lifting-tinted`, `nutrition`, `nutrition-tinted`; default `md` 44 px, `lg` 52 px; `sm` is 36 px drawn in a 44 px target), `IconButton` (44 px square, requires `aria-label`), `DisclosureSummary` (a `<details>`' own summary, with our chevron; the `<details>` takes `group`), `BackButton` (the one way back from a pushed page: a chevron on the page's margin, with the name of where it goes when there is room; an `X` only closes something that rose), `ShowAll` (the end of a cut list: "Show all 13 muscles", on the card's left edge), `RunControlButton`, `link-standalone` (with trailing chevron) / `link-inline` (underlined).
-- **Surfaces & headings:** `PageShell` (route title at `text-h1`), `Card` (`hero` / `flat` / `compact`), `.ds-card-interactive` (on real `<button>`/`<a>` only), `SectionHeading` (`page` 32 px / `section` 20 px / `compact` 17 px), `SectionLabel` (13 px caption).
-- **Inputs & navigation:** `.ds-input`, `Select` (`SelectPlate` for a filter beside a search), `Toggle`, `RangeInput`, `SegmentedControl` (pill track default; `size="sm"`, 36 px drawn in a 44 px target, wherever it switches a view, its words never cut: a longer one takes more room, and a row too short wraps; and the 52 px one only for an answer in a form; `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
-- **Overlays & feedback:** `BottomSheet` (editing), `Dialog` (portaled modal), `ConfirmDialog` (destructive confirmation with built-in haptics), `ChoiceSheet`, `Tooltip`, `Banner` (`info` / `warning` — transient errors use `sonner` toasts, never a banner).
-- **Data & states:** `ProgressRing`, `AnimatedNumber`, `RollingNumber`, `StatFigure`, `MetaLine`, `Spinner`, `EmptyState` (brand hexagon — for no-results/errors only, never Day 1), `ErrorState`.
+- **Actions:** `Button` (`primary`/`neutral`, `secondary`, `destructive`, `ghost`, `outline`, `sport`, `sport-tinted`, `lifting-tinted`, `nutrition`, `nutrition-tinted`; default `md` 44 px, `lg` 52 px; `sm` is 36 px drawn in a 44 px target), `IconButton` (44 px square, requires `aria-label`), `DisclosureSummary` (a `<details>`' own summary, with our chevron; the `<details>` takes `group`), `BackButton` (the one way back from a pushed page: a chevron on the page's margin, with the name of where it goes when there is room; `round`, a 44 px disc, above a Settings page's large title; an `X` only closes something that rose), `ShowAll` (the end of a cut list: "Show all 13 muscles", on the card's left edge), `RunControlButton`, `link-standalone` (with trailing chevron) / `link-inline` (underlined).
+- **Surfaces & headings:** `PageShell` (route title at `text-h1`), `Card` (`hero` / `flat` / `compact`), `TintedIcon`, `AttentionCard` (the one card that waits for the person: what is waiting, that it is safe, why, and what to tap; it ticks, one success haptic, and folds away when it comes right in front of them), `ProPill`, `.ds-card-interactive` (on real `<button>`/`<a>` only), `SectionHeading` (`page` 32 px / `section` 20 px / `compact` 17 px), `SectionLabel` (13 px caption).
+- **Inputs & navigation:** `.ds-input`, `Select` (`SelectPlate` for a filter beside a search), `Toggle` (`held`: on, and quiet, while the phone stops what it does), `RangeInput`, `SegmentedControl` (pill track default; `size="sm"`, 36 px drawn in a 44 px target, wherever it switches a view, its words never cut: a longer one takes more room, and a row too short wraps; and the 52 px one only for an answer in a form; `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
+- **Overlays & feedback:** `BottomSheet` (editing), `OverlayScreen` (a whole page over the one that asked for it, with no address: Forgot password, Your streak), `Dialog` (portaled modal), `ConfirmDialog` (destructive confirmation with built-in haptics), `ChoiceSheet`, `Tooltip`, `Banner` (`info` / `warning` — transient errors use `sonner` toasts, never a banner).
+- **Data & states:** `ProgressRing`, `AnimatedNumber`, `RollingNumber`, `StatFigure`, `MetaLine`, `DotPair` (two facts and a dot, which goes when the second takes its own line), `Spinner`, `EmptyState` (brand hexagon — for no-results/errors only, never Day 1), `ErrorState`.
 - **Icons:** what the app is about is drawn by us
   (`src/components/icons/TroposIcons.tsx`); tools and arrows are individual
   `lucide-react` imports. Filled means done, on, or a mark on data; an outline
@@ -375,8 +432,11 @@ reference at `/dev/ui`):
   the name in Archivo italic, one line of numbers and the one filled button on
   its dark lower half. Words on a photograph sit in `dark on-photo` and hold
   4.5:1 (3:1 for the title) over its brightest spot, which
-  `homePhotos.test.ts` measures. What may be in the picture:
-  `src/assets/home/README.md`.
+  `homePhotos.test.ts` measures. In light mode it is a daylight photograph
+  with dark words (§14bd); a session with no daylight partner yet keeps its dark
+  one whole, never brightened by a filter. What may be in the picture:
+  `src/assets/home/README.md`. A workout under way takes the hero over: the set
+  to go back to with its drawing, the count, the time, and Resume.
 - **Train shows the same session the same way** (§14ad): Home's photograph as
   a card under the week, with the same name, line and button. One photograph a
   screen: a double day's second session is the small washed card with its
@@ -388,6 +448,26 @@ reference at `/dev/ui`):
   chevron, on a white card. The reason, the yes and "Not this week" are in the
   sheet it opens. A tinted card with its own buttons, between the session and
   its exercises, was louder than both.
+- **Striped is not eaten yet** (§14bd). A sheet that asks how much draws the
+  day's ring: eaten solid, this portion striped, what is left empty. Hollow is
+  planned and filled is done, on the week's bars too. Stripes mean nothing else.
+- **A week that can be changed is seven tall days** (§14bg, `WeekDays.tsx`):
+  each one's wash, icon and word say what it is, and a plain outline in the
+  text's colour says which is chosen. The choice is never a sport's colour.
+  A sheet's second step has a chevron before its title (`backLabel`), and its
+  one confirmation is on that step, not in a box over it.
+- **A shared week is a print** (§14bf): a peak a session, as tall as its minutes,
+  on one scale for every week. What a card shares is drawn with plain paths and
+  inline styles, never a mask, gradient or filter found by an id.
+- **A log is on the page, not in a card** (§14bd): a heading with its total, a
+  row for each thing with its picture and its two actions showing, thin lines
+  between. Food's holds sessions too, in the same line of time and quieter.
+- **A choice that stays has a thin edge and a soft fill in its sport's colour**
+  and a solid tick (`.swap-kept`); one that doesn't is a plain card with an empty
+  ring. The button says what the ticks add up to ("Keep 1 swap").
+- **Closing a question never loses the work behind it** (§14bd). A sheet that
+  opens over a finished workout saves it whichever way it is closed, on the
+  answer that changes least.
 - **Gold is the standing best.** On an exercise's page one point of the chart
   and one session carry it, not each session that was a best in its day.
 - **Live workout & PRs:** Live logging keeps steppers unobstructed at all

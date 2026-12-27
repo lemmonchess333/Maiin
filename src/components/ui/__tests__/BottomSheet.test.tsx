@@ -17,9 +17,17 @@
  *     title row.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { Activity } from "react";
-import { render, screen, cleanup, act, waitFor } from "@testing-library/react";
+import { Activity, useState } from "react";
+import {
+  render,
+  screen,
+  cleanup,
+  act,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { BottomSheet } from "../BottomSheet";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { BackDismissContext } from "@/lib/backDismiss";
 
 afterEach(cleanup);
@@ -284,5 +292,60 @@ describe("BottomSheet — on a tab that is kept but hidden", () => {
     expect(screen.queryByText("Empty workout")).not.toBeInTheDocument();
     view.rerender(page("visible", true));
     expect(await screen.findByText("Empty workout")).toBeInTheDocument();
+  });
+});
+
+/* 27 December 2026: "Edit" on a meal's high figure threw the meal away on a
+   phone, and "Keep workout" left the workout. A finger's tap reaches the
+   sheet on its click, when the question it answered has already gone. */
+describe("a finger's tap on a question over the sheet", () => {
+  function Asking({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
+    const [asking, setAsking] = useState(true);
+    return (
+      <>
+        <BottomSheet open onOpenChange={onOpenChange} title="Quick add">
+          <input aria-label="Name" />
+        </BottomSheet>
+        <ConfirmDialog
+          open={asking}
+          overSheet
+          title="7,000 calories looks unusually high"
+          cancelLabel="Edit"
+          onCancel={() => setAsking(false)}
+          onConfirm={() => {}}
+        />
+      </>
+    );
+  }
+  const tap = (on: Element) => {
+    fireEvent.pointerDown(on, { pointerType: "touch" });
+    fireEvent.pointerUp(on, { pointerType: "touch" });
+    fireEvent.click(on);
+  };
+  /** The sheet listens for taps from the moment after it opens. */
+  const listening = () => act(() => new Promise((r) => setTimeout(r, 5)));
+
+  it.each([
+    ["its answer", () => screen.getByText("Edit")],
+    ["the dim behind it", () => document.querySelector("[data-dialog-dim]")!],
+  ])("leaves the sheet open: %s", async (_, on) => {
+    const onOpenChange = vi.fn();
+    render(<Asking onOpenChange={onOpenChange} />);
+    await listening();
+    tap(on());
+    await waitFor(() => expect(screen.queryByText("Edit")).toBeNull());
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("still closes the sheet when the tap is beside it", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <BottomSheet open onOpenChange={onOpenChange} title="Quick add">
+        <p>Body</p>
+      </BottomSheet>
+    );
+    await listening();
+    tap(document.querySelector("[data-vaul-overlay]")!);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

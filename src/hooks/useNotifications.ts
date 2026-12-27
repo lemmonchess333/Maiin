@@ -373,5 +373,14 @@ export function useNotifications() {
    *  failed rows synchronously, and ignores the old listener's callbacks. */
   const retry = useCallback(() => retryTray(uid), [uid]);
 
-  return { items, loading, error, unreadCount, markAllSeen, retry };
+  return {
+    items,
+    loading,
+    error,
+    unreadCount,
+    /** When the tray was last opened: what is newer has not been seen. */
+    lastSeenMs,
+    markAllSeen,
+    retry,
+  };
 }

@@ -31,9 +31,7 @@ describe("VerifyEmailNotice", () => {
       "Verify your email to post"
     );
     expect(screen.getByRole("button", { name: "Resend link" })).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "I have verified" })
-    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "I’ve verified" })).toBeVisible();
   });
 
   it("says 'comment' on the comment sheets", () => {
@@ -55,7 +53,7 @@ describe("VerifyEmailNotice", () => {
   it("recheck reports the outcome of the parent's reload", async () => {
     const onRecheck = vi.fn(async () => false);
     render(<VerifyEmailNotice onRecheck={onRecheck} />);
-    fireEvent.click(screen.getByRole("button", { name: "I have verified" }));
+    fireEvent.click(screen.getByRole("button", { name: "I’ve verified" }));
     await waitFor(() => expect(onRecheck).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(toastSuccess).not.toHaveBeenCalled();
@@ -68,15 +66,13 @@ describe("VerifyEmailNotice", () => {
         }}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "I have verified" }));
+    fireEvent.click(screen.getByRole("button", { name: "I’ve verified" }));
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
         expect.stringContaining("Couldn’t check verification")
       )
     );
     expect(toastSuccess).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole("button", { name: "I have verified" })
-    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "I’ve verified" })).toBeEnabled();
   });
 });

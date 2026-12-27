@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "@/components/ui/Button";
-import BrandMark from "@/components/ui/BrandMark";
+import AuthLockup from "@/components/auth/AuthLockup";
 import HealthConsentDeclineActions from "@/components/healthConsent/HealthConsentDeclineActions";
-import HealthConsentPolicyLink from "@/components/healthConsent/HealthConsentPolicyLink";
+import HealthConsentTerms from "@/components/healthConsent/HealthConsentTerms";
 import { noteAnalyticsNoticeShown } from "@/lib/analyticsProvider";
 import AnalyticsNotice from "@/components/healthConsent/AnalyticsNotice";
 import {
@@ -122,14 +122,15 @@ export default function HealthConsentGate({
 
   return (
     <main
-      className="min-h-dvh bg-background text-foreground flex flex-col px-4 max-w-lg mx-auto"
+      className="relative min-h-dvh bg-background text-foreground flex flex-col px-4 max-w-lg mx-auto"
       style={{
         paddingTop: "max(1.5rem, env(safe-area-inset-top))",
         paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
       }}
     >
-      <div className="flex-1 space-y-4 pt-4">
-        <BrandMark className="h-6" />
+      <span aria-hidden="true" className="page-light" />
+      <div className="relative flex-1 space-y-4 pt-4">
+        <AuthLockup />
         <h1
           ref={headingRef}
           tabIndex={-1}
@@ -145,12 +146,7 @@ export default function HealthConsentGate({
           </p>
         ) : (
           <>
-            <p className="text-base text-muted-foreground">
-              {HEALTH_CONSENT_COPY.stored}
-            </p>
-            <p className="text-base">{HEALTH_CONSENT_COPY.use}</p>
-            <p className="text-base">{HEALTH_CONSENT_COPY.withdraw}</p>
-            <HealthConsentPolicyLink />
+            <HealthConsentTerms />
             <AnalyticsNotice
               off={analyticsOff || turnedOff}
               onTurnOff={() => void turnOffAnalytics()}
@@ -164,7 +160,7 @@ export default function HealthConsentGate({
           </p>
         )}
       </div>
-      <div className="pt-6">
+      <div className="relative pt-6">
         {declined ? (
           <HealthConsentDeclineActions
             onBack={() => show("asking")}
@@ -190,7 +186,7 @@ export default function HealthConsentGate({
               {HEALTH_CONSENT_COPY.agree}
             </Button>
             <Button
-              variant="ghost"
+              variant="secondary"
               size="lg"
               fullWidth
               disabled={view === "saving"}

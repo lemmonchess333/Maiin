@@ -17,6 +17,8 @@ import runRace from "@/assets/home/home-run-race-day.webp";
 import restCoffee from "@/assets/home/home-rest-coffee.webp";
 import restBench from "@/assets/home/home-rest-bench.webp";
 import restLaugh from "@/assets/home/home-rest-laugh.webp";
+import dayPull from "@/assets/welcome/welcome-4-pull-up.webp";
+import dayEasy from "@/assets/welcome/welcome-5-underpass.webp";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import type { RunTemplate } from "@/lib/workoutTemplates";
 
@@ -51,9 +53,10 @@ export const HOME_PHOTOS = {
 } as const satisfies Record<string, readonly string[]>;
 
 /**
- * How far down each lift's photograph the words start on Train's card, as a
- * share of the picture's height: just under the face. That card is a third
- * of a phone's height (`photo-hero--brief`), so there is no room to guess:
+ * How far down each photograph the words start on the short card, as a share
+ * of the picture's height: just under the face. That card is a third of a
+ * phone's height (`photo-hero--brief`: a lift on Train, a run's own page,
+ * the newest best), so there is no room to guess:
  * the picture is slid until this line meets the top of the words, whatever
  * the card's width and however many lines the words take (the rule beside
  * `--card-cut`, styles/components.css). Everywhere else has one cut for
@@ -68,6 +71,39 @@ export const CARD_CUT: Readonly<Record<string, number>> = {
   [pullUp]: 0.376,
   [pushDumbbell]: 0.54,
   [pushIncline]: 0.43,
+  [runCityNight]: 0.374,
+  [runIntervals]: 0.365,
+  [runLong]: 0.33,
+  [runNightCrew]: 0.409,
+  [runRace]: 0.449,
+  [runStoneSteps]: 0.3,
+  [runStreetCrew]: 0.445,
+  [runTempo]: 0.33,
+};
+
+/** A bright photograph, and where in it the frame sits
+ *  (`object-position`). */
+export interface DayPhoto {
+  src: string;
+  at: string;
+}
+const EASY_DAY: DayPhoto = { src: dayEasy, at: "50% 12.5%" };
+const PULL_DAY: DayPhoto = { src: dayPull, at: "50% 23%" };
+
+/**
+ * The daylight partner of a photograph, for Home's hero in the light theme
+ * (owner, 26 December 2026, DESIGN_DECISIONS §14bd): a bright picture with
+ * dark words on it. A photograph with no partner yet keeps its own look
+ * there, white words on the dark. What may be one is in
+ * `src/assets/home/README.md`.
+ */
+export const DAYLIGHT: Readonly<Record<string, DayPhoto>> = {
+  [runCityNight]: EASY_DAY,
+  [runStreetCrew]: EASY_DAY,
+  [runStoneSteps]: EASY_DAY,
+  [runNightCrew]: EASY_DAY,
+  [pullRow]: PULL_DAY,
+  [pullUp]: PULL_DAY,
 };
 
 type LiftSet = "push" | "pull" | "legs" | "lower" | "upper" | "full";
@@ -128,4 +164,32 @@ export function runPhoto(
 
 export function restPhoto(todayKey: string): string {
   return at(HOME_PHOTOS.rest, dayNumber(todayKey));
+}
+
+/** Movements with a photograph of their own, by the exercise's name. */
+const MOVEMENT: [RegExp, string][] = [
+  [/deadlift/i, legsDeadlift],
+  [/front squat/i, legsFront],
+  [/squat/i, legsBack],
+  [/(pull|chin)-?ups?\b/i, pullUp],
+  [/dumbbell.*(press|fly)/i, pushDumbbell],
+];
+
+/** The photograph behind a lift's new best: the movement's own where there
+ *  is one, otherwise one of what the exercise trains. */
+export function liftBestPhoto(exercise: {
+  name: string;
+  /** Its group in the library, absent on a person's own exercise. */
+  category?: string;
+}): string {
+  return (
+    MOVEMENT.find(([re]) => re.test(exercise.name))?.[1] ??
+    liftPhoto({ dayType: "", title: "", muscleGroups: exercise.category })
+  );
+}
+
+/** The photograph behind a running best: the long run's for the longest
+ *  yet, the hard run's for a fastest time or pace. */
+export function runBestPhoto(kind: "distance" | "speed"): string {
+  return kind === "distance" ? runLong : runTempo;
 }

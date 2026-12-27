@@ -98,7 +98,8 @@ export function weightRow({
         : formatWeightInUnit(last.trend, unit),
     unit: hideNumber || unit === "st" ? undefined : unit,
     series: base ? inRange.map((p) => p.trend) : undefined,
-    color: "hsl(var(--muted-foreground))",
+    // Teal is the body's, as its row's icon is (§14ba).
+    color: dataColour("teal"),
     page: "body",
   };
 }

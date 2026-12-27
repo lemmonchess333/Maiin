@@ -291,6 +291,11 @@ export default function LaunchSplash() {
     const motions: (Animation | null)[] = [];
     if (leaving.flight) {
       root.classList.add("launching");
+      // It takes the header mark's own colour on the way: white on a
+      // photograph, near black on a bright one.
+      const landing = document.querySelector("[data-brand-mark]");
+      if (mark && landing)
+        mark.style.setProperty("--landing", getComputedStyle(landing).color);
       motions.push(
         play(
           mark,

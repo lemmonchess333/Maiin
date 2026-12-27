@@ -228,7 +228,7 @@ export function useLiftSession({
 
   /* Resume, from the In progress strip, opens the workout as it was
      started (its variant or gym-kit override) and carries on without
-     asking "Resume workout?" again. */
+     asking "Resume Push A?" again. */
   const openResumedLift = useCallback(
     (lift: ResumableLift) => {
       const requestId = ++resumeRequestRef.current;

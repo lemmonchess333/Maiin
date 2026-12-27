@@ -48,7 +48,7 @@ These sat in CLAUDE.md's design-system section until 2026-10-05, loaded on every
 - **Light mode:** The opt-in alternate (selectable in Settings → writes `profile.darkMode = false`). It's a clean, warm, iOS-inspired look (#F2F2F7 grouped background, cards on white — minimal and calm with subtle depth, NOT a dark-glass app rendered light). Default-dark is applied pre-React in `public/init.js` (dark unless an explicit `"false"` is stored) and mirrored by the `profile.darkMode` defaults in `src/lib/auth.tsx`.
 - **Brand colour:** Purple #7B72E9 — lifting, and the brand in the mark, the lockup and the drawn art (DS4 call 1, DS10 call 1). Lifting actions and data and progress on a lifting goal take it; the open tab, selection, links, switches, focus and generic actions are neutral (DS10, owner 22 November 2026: the chrome had made purple mean "selected", "a link", "Pro" and "lifting" at once). Never as a full background, and no button carries a gradient (the paywall's purple-to-teal ones went in the plain-text cleanup).
 - **Sport-coding:** Lifting = purple (#7B72E9), Running = coral (#D4637A). These two colours appear in calendar dots, section headings, icon tints, and contextual cards.
-- **Logo:** a T whose stem rises into its bar: a bar notched under its middle and a stem pointed to fit, with an upward chevron as the gap between them. White on a purple field that lightens toward the top on the app icon, and brand purple in the app. The owner chose it on 2026-11-11 (DS7; `docs/visual-audit/bakeoff/DECISION.md`, decision 5) over the hexagon of decision 4, from the top apps' marks: a letter of the name, one shape straight on the field. It is the app icon (with dark and tinted versions for iOS's home-screen modes), the mark in the welcome and sign-in screens' lockup (DS8, §14p), the mark in the share card's lockup, and the launch image (the bar alone). The hexagon is no longer the logo; it stays the shape of badges and empty states (§7). Home no longer carries the "TROPOS" wordmark: DS3 titles it with the date and "Today", and the user's initials open Settings. The mark itself signs Home, small, before the date (`BrandMark`), so "Today" keeps the left edge the cards below it start on. The geometry lives in `src/lib/brandMark.ts` and `src/assets/brand/app-icon.svg`, held together by `BrandMark.test.tsx`; after changing it, run `node scripts/art/gen-app-icon.mjs` (every app and web icon) and `node scripts/art/gen-splash.mjs` (the launch image).
+- **Logo:** a T whose stem rises into its bar: a bar notched under its middle and a stem pointed to fit, with an upward chevron as the gap between them. Its corners, its stem's foot and its chevron are rounded (owner, 25 December 2026, §14az; they were square to within 20 of the icon's 1024 until then). White on a purple field that lightens toward the top on the app icon, and brand purple in the app. The owner chose it on 2026-11-11 (DS7; `docs/visual-audit/bakeoff/DECISION.md`, decision 5) over the hexagon of decision 4, from the top apps' marks: a letter of the name, one shape straight on the field. It is the app icon (with dark and tinted versions for iOS's home-screen modes), the mark in the welcome and sign-in screens' lockup (DS8, §14p), the mark in the share card's lockup, and the launch image (the bar alone). The hexagon is no longer the logo; it stays the shape of badges and empty states (§7). Home no longer carries the "TROPOS" wordmark: DS3 titles it with the date and "Today", and the user's initials open Settings. The mark itself signs Home, small, before the date (`BrandMark`), so "Today" keeps the left edge the cards below it start on. The geometry lives in `src/lib/brandMark.ts` and `src/assets/brand/app-icon.svg`, held together by `BrandMark.test.tsx`; after changing it, run `node scripts/art/gen-app-icon.mjs` (every app and web icon, and the Watch app's) and `node scripts/art/gen-splash.mjs` (the launch image).
 - **Launch animation:** `LaunchSplash` takes over from the launch image (index.html paints the same bar, `#boot-splash`, until the bundle runs). Once its first frame is up it takes the native launch image down (`nativeLaunchImage.ts`; the two frames are the same), so the rise is seen and not played underneath it. The stem rises into the bar; if the app is still loading a beat later, the mark breathes until it leaves. Once the app is ready (on Home, once Home's header mark holds still and Home has drawn today's session and food, `data-page-ready`, waited for at most a second) the mark flies into Home's header mark on a soft arc that leaves upward, on a spring with no bounce, as the page shows; anywhere but Home it lifts a little as the overlay fades. Every movement is a transform or an opacity, played by the Web Animations API on a layer of its own, so it keeps its frames while the app starts underneath. Reduce Motion: the stem fades in where it stays, nothing breathes, and the overlay fades. Its ground and mark are the page's in the theme the launch opened in (`data-launch`, set by `public/init.js`; §14ap), as the launch image's are, and it keeps them to the end: an account whose theme is not the one this phone last drew turns the page out of sight beneath it. It never shows under automation (`navigator.webdriver`), so specs and captures see the app as before. The four copies of the first frame (launch PNG, index.html, the overlay's CSS size, `brandMark.ts`) are pinned together by `launchSplash.test.ts`.
 
 ### 14b. Colour System (src/styles/tokens.css + src/lib/theme.ts)
@@ -193,7 +193,7 @@ These sat in CLAUDE.md's design-system section until 2026-10-05, loaded on every
 - **Quick actions:** there is no pill row. Today's actions are the Start
   buttons on the Today cards, and food logging is the "Log food" button in
   `TodayEnergy`'s header.
-- **Inline banners:** the `Banner` primitive (`src/components/ui/Banner.tsx`), three variants — `info` (coral, running context), `warning` (amber), `neutral` (muted, no domain colour) — on the compact-card pairing, `rounded-xl p-3`. The sustained-offline notices render through `neutral` and render NOTHING while idle: the permanent live-region wrapper they used to keep was an empty first child in the page rhythm, pushing Food's and Train's headers down a step. Pinned in `designSystemInvariants.test.ts`. The global online/offline strip in `Layout` (`ds-status-banner`) is app-shell chrome, not an inline banner.
+- **Inline banners:** the `Banner` primitive (`src/components/ui/Banner.tsx`), three variants — `info` (coral, running context), `warning` (amber), `neutral` (muted, no domain colour) — on the compact-card pairing, `rounded-xl p-3`. The sustained-offline notices render through `neutral` and render NOTHING while idle: the permanent live-region wrapper they used to keep was an empty first child in the page rhythm, pushing Food's and Train's headers down a step. Pinned in `designSystemInvariants.test.ts`. The global online/offline strip in `Layout` (`ds-status-banner`) is app-shell chrome, not an inline banner. **STATUS 2026-12-26 (owner):** that strip is one short line with a sheet behind it (`SyncLine`, §14bc).
 - **Section headings:** a group of cards or rows opens with `SectionHeading` (`src/components/ui/SectionHeading.tsx`) — a real heading in sentence case: `page` size (20px bold, the H3 step) on a page or tab, `compact` (16px bold) inside a sheet, a card or a dense settings form, with an optional `action` on the same row. DS3 retired the 12px capital-letter group label. `SectionLabel`'s `tier="section"` now marks a small group inside a Food sheet or list only (the Details sheet, the food suggestions): 12px bold, sentence case since the Food pass. Its surfaces are pinned by `designSystemInvariants.test.ts`.
 - **Labels inside a card:** `SectionLabel`'s caption tier — 12px semibold muted, **sentence case**, no letter-spacing. Write the text the way it is said ("Total volume"); it renders as written. Capitals are kept for table column headers. No hand-rolled label classes (ratcheted in `designSystemInvariants.test.ts`)
 
@@ -670,7 +670,7 @@ or touching a CTA button, route it through `Button` with the variant above.
 - **A track on the page is not cut.** On a card the cut track measures 1.11:1 against it, as the lighter one did (1.12:1), and a lifting fill rises from 4.1:1 to 5.1:1 against its track. The page is already near black: a cut track there measures about 1.03:1 and all but goes, so a track that sits on the page (setup's progress, Food's week bars) keeps its lighter fill. The calorie ring keeps its plain grey groove (DS3's quiet-ring call): on Food it sits on the page, not a card.
 - **Glass on what floats, and only there.** A surface that sits over scrolling content and moves or can be dismissed may be frosted: the tab bar (so since 8 September 2026), header chips over a hero, a sheet and its handle, a toast, and the workout's docked rest and new-best cards. It is a static backdrop blur with a translucent fill and a lit rim. A card that holds the person's numbers in the page's flow is never glass. Every frosted surface keeps opaque labels, a solid fallback under Reduce Transparency and where backdrop blur is unsupported, and the §10 contrast floors measured over the busiest content that can pass behind it. The blur is never animated (§14h).
 - **Glass, as built (step 3, 18 November 2026).** The tab bar's rim is the card's lit edge at the bar's size: on dark a faint outline at 8% and a hairline of light at 14% along the top, 1.55:1 against the page in a capture where it measured 1.37:1 (1.60:1 and 1.39:1 computed over the solid fill). Behind the bar the page's own colour rises from nothing at the bar's top edge to solid at its bottom edge, and stays solid to the screen's foot, so nothing scrolled past reads in the gap and the safe area below it; a plain gradient, since a second full-width blur would double the cost. Four WebKit facts hold every frosted surface. Write `-webkit-backdrop-filter` beside `backdrop-filter`: the app runs from iOS 15.4 and the unprefixed name arrived in Safari 18. Write the blur as a literal: `-webkit-backdrop-filter` ignores a custom property (WebKit bug 289800). Give the fill enough strength to read with no blur at all: before Safari 18 a blur could fail to draw on an element added after the page loaded. And never fade, filter or mask an ancestor of a frosted surface: that makes it a backdrop root, and the blur no longer sees what is behind it. WebKit has no `prefers-reduced-transparency` (WebKit bug 175497), so on iPhone the phone's Reduce Transparency reaches the page as `data-reduced-transparency` on `<html>` (`src/lib/reducedTransparency.ts`, from `AccessibilityPrefsPlugin`). Each frosted surface writes its solid fallback under that attribute and under the media query alike: the tab bar and the status bar's scrim from step 3, each later surface in its own step.
-- **Heroes stand on the flat page (owner, 23 November 2026, after designers said the app looked AI-generated).** A radial light behind a hero is a named tell of a generated app, so nothing is drawn behind a hero or a figure: Home's session, the finish screens, the rest day, sign-in's lifter, Food's wheel, a medal, a badge, a league tier and the share card's stage all stand on the page or the card as it is. The calorie ring keeps its arc and its colour and has no glow, even when the day's goals are met: "Goal hit" says so. A feed card's route and lift panels are the card's own surface, ruled off from the post under them, with no tint or gradient. Depth comes from type, contrast and the surface levels: the hero's headline or display figure, the drawing's own light and shadow, and the lit edges above. A drawn figure stands on a short floor shadow under its feet (`.figure-floor`, Home's hero and `FinishFigure` on every finish), so it sits on the page instead of floating; on a finish the figure is as wide as the screen allows, up to 22rem, so the space the light took is the drawing's. A reward is loud through its object, its figure, its coloured line, its rays and its confetti, never a light. The run screen's Resume is the coral fill with a neutral shadow, no glow. Kept: the live pulse's ring, which says sessions are happening now; the muscle map's glow on the muscles it counts; the seal's glint and its flash as it breaks; and the welcome photographs' dark fade, which holds the words' contrast. The Live Activity card's light (§14q) and the website's hero lights (`docs/website/design.md`) are outside the app and follow in their own passes.
+- **Heroes stand on the flat page (owner, 23 November 2026, after designers said the app looked AI-generated).** A radial light behind a hero is a named tell of a generated app, so nothing is drawn behind a hero or a figure: Home's session, the finish screens, the rest day, sign-in's lifter, Food's wheel, a medal, a badge, a league tier and the share card's stage all stand on the page or the card as it is. The calorie ring keeps its arc and its colour and has no glow, even when the day's goals are met: "Goal hit" says so. A feed card's route and lift panels are the card's own surface, ruled off from the post under them, with no tint or gradient. Depth comes from type, contrast and the surface levels: the hero's headline or display figure, the drawing's own light and shadow, and the lit edges above. A drawn figure stands on a short floor shadow under its feet (`.figure-floor`, Home's hero and `FinishFigure` on every finish), so it sits on the page instead of floating; on a finish the figure is as wide as the screen allows, up to 22rem, so the space the light took is the drawing's. A reward is loud through its object, its figure, its coloured line, its rays and its confetti, never a light. The run screen's Resume is the coral fill with a neutral shadow, no glow. Kept: the live pulse's ring, which says sessions are happening now; the muscle map's glow on the muscles it counts; the seal's glint and its flash as it breaks; and the welcome photographs' dark fade, which holds the words' contrast. The Live Activity card's light (§14q) and the website's hero lights (`docs/website/design.md`) are outside the app and follow in their own passes. **STATUS 2026-12-26 (owner):** one exception, the body Progress opens with, while its muscles are lit (§14bb).
 - **Still out.** Neon (a saturated outline or glow on chrome, text or buttons), a "nice blue", a two-hue or rainbow gradient, a coloured wash over a whole page, a light behind a hero or a figure, and glass on data.
 - **Check on a phone.** Backdrop blur costs paint in a web view. Each frosted surface is checked on a phone while content scrolls behind it, and one that drops frames goes back to solid with its rim.
 - **Toasts are glass; sheets stay solid (step 4, 18 November 2026).** A toast floats over the page with nothing between, so it is glass: the card's colour at 94% on light and 90% on dark over a static blur, so the grey line holds 4.5:1 with a margin (4.77:1 and 5.28:1; 6.78:1 on dark since the dark grey rose to 73% on 28 November 2026, §14b) over black and over white with no blur at all, and the lit edge on dark. A sheet sits under a 50% black overlay on a near-black page: measured, a blur at the 90% fill its words need moved no pixel by more than 3 levels in 255 on dark, and on light the grey line falls to 3.7:1 at 90%. So a sheet keeps its solid fill and takes what shows, the lit rim along its top on dark (`sheet-surface`) and a grab handle that can be seen (`sheet-handle`, the secondary grey at 45%).
@@ -1114,7 +1114,7 @@ Benchmarked against Runna, Hevy, and Strava:
 - **It is worked out, never written.** `progressStory.ts` compares the last four weeks with the four before, and takes the first claim the sessions support: time away, a return, the first two weeks, stronger and faster, stronger, a running best or a quicker easy pace, strength kept while losing weight, one lift up, every week trained, more sessions, strength held, a quieter month, a tougher one, a steady one.
 - **What it will not say.** A lift is up only with two sessions on each side and a bar at least as heavy. Easy runs are faster only if the heart rate, where it was measured, did not rise. "Yet" and "longest" wait for every run to be read. A month that went down says so and shows the lifts that did. Nothing sets the person beside anyone else.
 - **It does not follow the range pill.** Choosing "1W" would otherwise change what the page says about someone.
-- **Under it, fewer things.** Performance, smaller, with Fitness and form folded beside "Score details"; the range and its card; Go deeper; then the training calendar and the lifetime totals as the long view. Trends went: its four figures opened the same four pages as Go deeper, so each page is one row now, with its figure and its line. The small muscles card went for the same reason: Lifting keeps the full one, and its row says "9 of 13 muscles on target".
+- **Under it, fewer things.** Performance, smaller, with Fitness and form folded beside "Score details"; the range and its card; Go deeper; then the training calendar and the lifetime totals as the long view. Trends went: its four figures opened the same four pages as Go deeper, so each page is one row now, with its figure and its line. The small muscles card went for the same reason: Lifting keeps the full one, and its row says "9 of 13 muscles on target". **STATUS 2026-12-26 (owner):** the four rows stand right under the picture, with no heading, and each waits for its own data (§14bb).
 - **Day one keeps its picture** (§14w): with nothing saved there is no story, and the person's own first week is the picture. Only the Go deeper rows under it change, to the two-line form.
 
 ### 14ai. Guided runs: the coach talks you through (owner, 23 December 2026)
@@ -1318,3 +1318,226 @@ Asked whether anything else in the second set of mockups was better than ours (�
 - **A pin stands beside the live run's main figure.** A tap on distance, pace or time has always swapped it, and only a screen reader was told.
 - **Settings, Social & privacy says who can follow**: "Approved only" or "Open to all". It was the one row of its kind with nothing beside it.
 - **Not taken:** two-line exercise rows, which drop the weight or last time, and the mockup's smaller calorie ring.
+
+### 14az. The rounded logo, and six screens from the second set of mockups (owner, 25 December 2026)
+
+The owner sent a second set of mockups; eight ideas from it were drawn beside the app's own screens, and the owner took seven. The welcome screen's headline was the eighth: the owner found the mockup's lettering odd, so the welcome keeps its own.
+
+- **The logo is rounded.** Same T, same chevron, same box: the bar's corners go from a radius of 20 to 60, the stem's foot matches them, and the notch and the point are eased. The Watch app had kept the hexagon that DS7 retired, because no generator wrote its icon; `gen-app-icon.mjs` does now, and `BrandMark.test.tsx` holds the two icons equal. The site's press files are copies and change with the site.
+- **Bests opens on the newest best** (`NewestBest`): for the week it is new, the figure in the display face over a photograph of the movement, or of the kind of run, and a tap opens its exercise or its run. Lifting and running each have their own; of one run's bests it is the time over the longest distance. The lists under it keep its row, since they are the whole record book.
+- **The picker shows what is picked** (`PickedTray`): a picture each over the Add button, in the order they were ticked, which is now the order they are added in. A tap takes one out. On a screen under 560 px tall, such as a phone with its keyboard up, the tray gives its row back to the list.
+- **Setup's draft week is drawn in colour**: each training day a capsule in its sport's `-fill`, a day with both half and half, rest quiet. The mockup's "tap to move" is not taken: tapping opens the day, and which days to train is the question before.
+- **Haptics has three levels** (`HapticsGroup`): Off, Key moments and All, kept on the phone. Key moments is every haptic with a shape of its own and a failure (§5 of the guide). Four rows play one each at any level, and draw it from the shape the phone plays.
+- **Home's photograph lends the dark page its colour**: its foot fades to a deep red for a run and a deep purple for a lift, and that into the page behind the week. This takes back part of 23 November's rule that nothing stands behind a hero (§14o): the colour is the picture's own edge and not a light behind it, and a rest day has none.
+- **Not taken:** the welcome headline in the mockup's lettering.
+
+### 14ba. Settings and account, the first six screens built (owner, 26 December 2026)
+
+Twenty-three screens (studies 74 to 100) were drawn one at a time beside the owner's own mockups and agreed, and are built in groups. This is the first group: Units & appearance, Notifications, Apple Health, Import results, Forgot password and the health agreement. Two of the owner's rules hold for all of them: what a drawing does not show stays in the app, and a drawing's facts give way to the app's (a countdown, a "synced at" time and a weight it did not know were left out).
+
+- **One look for every Settings page.** A small round tinted icon in restrained colours, coral running, purple lifting, orange food, teal body and plain for the rest (`TintedIcon`); rows grouped in one card with lines from edge to edge; the picked option a round pill of ink. Buttons are round everywhere. The way back over a large title is a round disc.
+- **Units & appearance shows what a unit does.** A run of 5 km and a lift of 60 kg at the top, made by the app's own formatters, whose digits roll to the new unit as it is picked. The four small explanations are one line. Never the person's own weight.
+- **Notifications: one row a reminder.** Its times stand under its name and a tap opens them in a sheet (`ReminderTimesSheet`), where they unfolded down the page. While the iPhone lets nothing through and a reminder is on, one amber card says "Reminders on hold", that the times are saved and what to tap; the groups say "On hold" and their switches keep their place and go quiet. Not "paused by iOS": the person turned it off. Activity says "Under the bell only", since those still show there. On the way back it ticks, names the next reminder the phone really holds (`nextReminder.ts`), and folds. The weekly review alone never raises the card.
+- **Apple Health in two directions.** From: steps, runs, and sleep and heart, which readiness reads for Pro and this page never said. To: runs you record, then the Apple Watch, only in a build where they are released. iOS never says whether reading was refused, so no steps is "None yet today" and where to look, never "denied". What is waiting to be written is one card, "2 runs waiting" only when every one is a run to add and otherwise "2 changes pending", and it goes by itself once access is given. The way there is "search for Health": it has not been in one place across iPhone versions.
+- **Import results is a sheet over Account.** Each run file fills its own place as it is read, green in, amber and hatched left out, and each one left out has its reason in the app's own words. A run already in the history is a plain tick. "Try 2 files again" is offered only for a reason that can pass. See your runs opens the history on the days they were run. A file's name stays on the phone.
+- **Forgot password has its own screen** (`ForgotPassword`), over the form, on sign-in and on Save your plan. It never says whether an account exists. No countdown: the server does not say how long is left, so its own words are shown. With no address typed it asks for one, where that was an error.
+- **The health agreement in three parts**, under headings the owner approved: What Tropos stores, How it’s used, How to withdraw. The sentences are unchanged, so the version stays and nobody is asked again. Not now is a real button. Setup's own step keeps its layout for now: its file is being changed elsewhere.
+- **Links in purple** on the last two only (`LIT_PAGE_INK`), as drawn; in a sentence they keep their underline. Everywhere else a link is the page's ink.
+- **Sheets**: the title is a group heading's size, the close a round disc, and no line under them.
+
+### 14bb. Progress and what people share, the second group built (owner, 26 December 2026)
+
+The next five of the twenty-three agreed drawings: Progress with part of its data, one lift up close, the Streak calendar, Shared training weeks and the Activity inbox. §14ba's two rules hold: what a drawing does not show stays in the app, and a drawing's facts give way to the app's.
+
+- **Progress shows each part as it lands.** One switch held almost the whole page until every kind of data had answered, food included, so the slowest read decided when anybody saw their headline. Now each part waits for its own. The headline speaks for lifting and running together, so it waits for both and for nothing else: "stronger" never turns into "stronger and faster" a second later. (Someone losing weight on purpose waits for their weigh-ins too, since the headline may be about them; not for longer than 15 seconds.) Until then its lines are grey and the body stands unlit; the light and the muscles come up together over it.
+- **The four pages are right under the body.** Lifting, Running, Body and Food, each with its icon on its own tint, a line, a small drawing of its shape, its figure and a chevron. They were at the foot of the page under "Go deeper". They open from the first moment, whatever has loaded. Lifting draws the working sets of its last full weeks, Running each easy run's pace with faster higher.
+- **A read that failed is said on its own row**, "Couldn’t load your runs" with Try again, and past 15 seconds "Taking longer than usual" with Reload. Two cards lower down the page said the same for all of them at once.
+- **The headline claims only what loaded.** Lifts alone: "You’re getting stronger this month". Runs alone: "Your easy pace has improved", over the pace drawing. Neither: "Your training this month", and no claim. Nothing that counts sessions, weeks or a break is said from one list, since the other may hold the answer (`missing` in `progressStory.ts`).
+- **A list that did not load is not a nought.** "This period" said "0 km run" and called a count of lifts "sessions" when the runs failed, and Lifetime said 0 km and 0 runs. Both show a dash and say which list they need; the training calendar says some days are blank; Fitness and form, which needs both lists, is not drawn.
+- **The numbers under the headline have a name**: "What went up" when they all did, "Then and now" when they did not, "Last time" and "So far" for someone away or in their first weeks.
+- **Kept, not drawn**: Performance with Score details and Fitness and form, This period and its ranges, the weekly review, the training calendar, Lifetime, Bests, All sessions, and day one.
+
+**Looking closely at one lift.**
+
+- **The chosen session stays.** A finger along the line, or a tap, chooses a session, and it is still chosen when the finger lifts. The page's big figure, the sentence under it and the row under the chart all follow it, so nothing pops up beside the finger (a small readout over the chart said it before, and went as the finger did). A light tick at each session crossed; the figure rolls. "Latest" goes back, and is there only once an older one is chosen.
+- **The point says which it is**: a dashed line, a ringed dot with a soft lilac light behind it, and its date in a pill on the axis. This is the second light behind data the owner allows (§14o); it is on the one chosen point. The gold best stays gold while another is chosen.
+- **The row under the chart is that session**: its workout, its day and "4 sets · 77.5 kg × 6", and it opens that workout by its id, so two sessions on one day are two points. Sets that were not equal read "5 sets · top 80 kg × 8", so the two never look the same. Recent sessions says it the same way.
+- **One session draws where the line will go**: "One session so far. Your next one starts the line." It is not called a best, there being nothing to beat.
+- **The movement stands beside its name** on the page, with no tile behind it; one with no drawing shows the muscles it works.
+- **Drawn by us, not by Recharts**, because the chosen point has to know where the line is (`lineDrawing.ts`). The line never bends past a session, so it cannot draw a best nobody lifted.
+- **Kept, not drawn**: Form and Leaderboard, the bests as the chart's switch, the ranges with their Pro locks, Bests by reps, Weights for your level, Recent sessions, the sentence a screen reader hears. A slider with a stop a session makes the same choice by keyboard or VoiceOver.
+
+**Your streak.**
+
+- **A page of its own**, over Home, where it was a sheet: the flame and the count in the middle, the days it runs over and the longest under them, the month in a card, the chosen day, and "See your badges" at the foot with the next badge, a ring for how close it is and "6 days to a 30-day streak". The app's lilac stands behind its top (`page-light`), as on the two pages in §14ba. The next badge's own card and the full-width button became the one row.
+- **Three marks for three things.** Filled is a day logged, a solid ring the plan's rest day, a dashed ring a day off covered by the one in any seven. The last two were one ring, "Covered", which said a planned rest and a day with nothing on it were the same. Under the month only the marks it draws are named.
+- **Tap a day and it says what it was**: what was logged, by name; "Your plan’s rest day. It keeps your streak going."; "Nothing logged. One day off in any seven is covered."; "Nothing logged." Only as far as the streak itself knows, from the rows it is counted from, so nothing more is read. The chosen day has a plain outline that glides to it. The paragraph of rules went, since each day says its part.
+- **Today is a filled disc once the streak holds it, and a soft one until then.** It says "Nothing logged yet." and never a warning (Streak1). While today is open the dates read "Since 3 December": "3–25 December" would say it had ended. Yesterday covered takes the dates' place, "Yesterday was covered".
+- **Kept, not drawn**: months back as far as the streak reads (90 days; an older day cannot be tapped), loading, couldn't load (which the sheet never said, and now has Try again), a badge already held, past the last badge.
+- **`OverlayScreen`** is the page over a page: Forgot password's, made shared.
+
+**Shared training, on a profile.**
+
+- **The page opens on the person**: the way back and the menu as two round discs, then the photo, the name, Follow beside it and the counts, on the page itself with no card. The ring round the photo stays, half lilac and half coral for someone who trains both, with a very soft light of the same colours behind it. No photograph behind the name.
+- **Twelve weeks, one of them open.** A column a week and a mark a day: a circle for a run, a diamond for a lift, the diamond in a circle for both, so the two are told apart without their colour. A finger along the grid, a tap, or the arrows choose a week, and the outline glides to it; its three figures roll and its own sessions stand under them, each a row that opens its post. It opens on this week.
+- **Read by date.** The grid was drawn from the twenty newest posts, so someone who shares five sessions a week had eight empty weeks. The page reads on from the twentieth post to the first of the twelve weeks, only for the people it has to, and draws nothing until it has them all: a week not read would look like a week with nothing in it.
+- **"No sessions shared this week"**, never "no training": a profile knows only what was shared. Someone with nothing in twelve weeks but something before has "Nothing in the last 12 weeks."
+- **The weeks that could not be read say so in their own card**, with Try again, while the newest sessions under them stay.
+- **Follow waits in the quiet look.** It opened on the solid Follow with a spinner and turned to Following, as if something had been undone.
+- **Kept, not drawn**: the bar that says how a week split between lifting and running, "Show all" on a week of more than seven sessions, your own counts as links to your lists, Edit profile on your own.
+- **Kept as they were**: the race chip (its weeks written out now, "17 weeks"), a request's answer, report and block, blocked, badges, highlights with their trophies, Recent sessions with its filter.
+
+**The Activity inbox.**
+
+- **Still a sheet over Together**, titled Notifications, with a gear to their settings beside the close.
+- **Waiting for you comes first.** Every follow request still unanswered, read from the requests themselves, so one older than the newest fifty notices is not lost. Two at most, then "See all 6 requests", which opens People. A request is a person to answer and never a line of news as well.
+- **Accept turns into a soft green tick once it is saved**, never before, with one haptic; "Follows you now" stands for 1.2 seconds and the card closes up. An answer that was not saved says "That didn’t save. Try again." on the card and keeps both buttons, where a toast said it.
+- **Then Today and Earlier.** A person has their face with a small mark for the kind of news, in the colour of the session it is about: coral for a run, purple for a workout, plain for the rest. News from nobody (a league, a Circle, a meet-up) has an icon and never a name.
+- **A row says what it was about**, "Evening run · 26 min ago", or the comment in its own words. The phone reads both from the post, so a deleted comment is simply not there, and nothing the server writes has changed. While they are read a grey bar holds their place.
+- **The dot at the far right is news since the last look.** Opening the inbox clears the bell and not the dots: they stay for that visit and are gone at the next.
+- **The row's type is 15 over 13**, where the drawing has 16 over 14: at the scale's next step up, "commented on your run" took two lines.
+- **Kept, not drawn**: a request that came from the person's own invite says so, the requests that could not be read have their own Try again, a request answered elsewhere stays as news, all nineteen kinds and where each goes.
+
+### 14bc. The run screens, the third group built (owner, 26 December 2026)
+
+The next six of the twenty-three agreed drawings: the session bar, When saving goes wrong, Did that run count, Share a run, Finding GPS and Location privacy. §14ba's two rules hold: what a drawing does not show stays in the app, and a drawing's facts give way to the app's.
+
+**The session bar**, over the tabs while a run or a workout waits.
+
+- **Solid, where it was glass**, with the page fading out behind it: the diary's words showed through its own. It rises from behind the tabs and goes back the same way, and the page keeps clear of it by its measured height.
+- **The button names the tap.** "Review & save" for a finished run that is not saved (the one session that can be lost, so the one solid button), "Resume" for one paused or a workout, "View" for a run still going, whose clock ticks and whose icon breathes. A thin line in the sport's colour fills when there is something to measure against.
+- **What it says is one function** (`sessionBar.ts`), apart from the drawing.
+
+**When saving goes wrong.**
+
+- **One short line at the top**, "Offline · 2 saved on this phone", "Syncing 2 changes", "1 couldn’t sync", where a banner took up to three lines. On Home it hangs in the photograph's header, which gives up the room, so the session's words do not move. At narrow widths or large text it drops "saved on this phone".
+- **Its tap names each one**: the run, meal, workout or weight, its day and time, and why it is still here. Try again ticks each off as it lands. One the server will never take has its own words, and Discard asks first, one change at a time.
+- **A meal's own daily count is not a second change.** The old banner counted it.
+- **Kept, not drawn**: "Back online", the plan's changes counted as one row, and a change whose document the phone cannot name.
+
+**Did that run count.**
+
+- **A sheet, once**, 1.2 seconds after the save, or after any reward: what was planned beside what was run, then three answers that each say what they do. It was a card headed "Off-plan save", half below the first screen. The answer leaves one line on the page (`FinishSaid`).
+- **A day already done is not asked about.** A free run on an easy day counts by itself, and the page asked about it all the same. A race asks "Is today’s race still on?": it offered a "complete" the plan always refuses.
+- **Share and Done take a row each** on both finish pages when large text leaves no room for the two.
+
+**Share a run.**
+
+- **The post's own map**, whole, with its credit, where the sheet drew the route squashed; the post then takes that picture instead of drawing a second.
+- **What is kept back is said as it is**: "Your first and last 200 m are hidden", or a short run's own figure, since a run under 2 km hides a tenth at each end. The drawing said 200 m for every run.
+- **"Just this run" or "Every run from now on"** stands over the answers and always opens on just this one. Followers, Everyone and Don’t share are three equal taps, ticked only once the post is in.
+- **"Everyone" is the word everywhere**, Settings included, where it was "Public".
+- **"Shared with your followers · Undo" stands where the row was tapped**, lower on the page than the drawing had it: it comes up under the finger, and nothing above it moves.
+
+**Finding GPS.**
+
+- **On the run's own map.** The circle is the phone's real accuracy, to scale, and tightens as the signal does; when the fix comes it closes on the dot, the dot pulses once and the sheet grows into the run's panel. Nothing is loaded again. It was a page of its own with rings that meant nothing.
+- **"Start now" is quiet for the first 15 seconds** and coral after, when Track without GPS opens into room kept for it, so nothing moves under a finger. It was "Start anyway".
+- **With no place yet the map is the last run's, faded.** It opened on London.
+- **Dark in both themes**, though a light one was drawn. The countdown before it and the run after it are dark, so a light page between them would flash, and the map would load twice.
+- **No handle on its sheet**, which cannot be dragged, and no "GPS found" card between the search and the run: the map says it.
+- **Faults found on the way**: the map lurched as the panel measured itself, and "GPS recovering" showed on a run started before GPS had ever been found.
+
+**Location privacy.**
+
+- **A zone is placed on a map and seen before it is saved.** The zone stands still and the map is dragged under it, so the finger never covers the place; the circle is to scale; the last run turns to dots where the zone would take it out. Adding one was a name, a size and a tap, round wherever the phone was, unseen. Save waits for the map to be on screen.
+- **The words say what a zone does**: that part of a run is gone before the run is saved, for its own runner too, and distance and time still count. Removing one says that what it took does not come back.
+- **The circle is the page's ink, not coral**: coral round a dot is how sure GPS is.
+- **Kept, not drawn**: no location (the map opens on the last run), neither (it says so, with Try again), and no map at all, when a zone can still be saved round where the phone is, as before.
+- **At large text the words over the map give way** to the zone, and are read out.
+
+### 14bd. The everyday screens, the fourth group built (owner, 26 December 2026)
+
+Five of the last six agreed drawings: Home, a workout under way, Food, Load the bar and Which swaps stay. Your week, the sixth, waits for the training work it edits (#3945). §14ba's two rules hold: what a drawing does not show stays in the app, and a drawing's facts give way to the app's. From the owner's design kit of the same day come the striped portion on the ring, "Add 2.5 kg each side" and Home's ring growing into Food's.
+
+**Home.**
+
+- **"This week" is headed**, with its count beside it and one line under its bars. A planned session is a hollow bar in its sport's colour, a done one is filled, a rest day is plain grey. It was seven small pills with no title.
+- **Food reads the same on both pages**: the ring, then the three macros on one line each.
+- **Water's button says what it adds**, so the line that explained it goes.
+- **In light mode the photograph is a daylight one**, with dark words, a dark header and the phone's clock turned dark with it. This moves §14ac's "Dark in both themes". An easy run and a pull day have one. Push, legs, full body, intervals, tempo, the long run, a race and rest still show their dark photograph, whole: a dark picture brightened by a filter looked worse than either. Train's card keeps the dark ones.
+- **A day's second session keeps its own Start**, where the drawing had an arrow.
+
+**A workout under way.**
+
+- **It takes Home's hero**: "In progress", the workout, the set to go back to with its lift drawn, a thin line, sets done and the time, and one full-width Resume that goes straight to that set. It was a card laid over the photograph. While it is there the muscles and "same as last time" are not (agreed).
+- **Starting another asks about this one first**, in a sheet that names it, says how far it got and shows its next set. "Discard workout…" is a quiet line that asks again before it deletes: "Start fresh" deleted the sets with one tap.
+- **Kept, not drawn**: starting the other workout with this one kept.
+
+**Food.**
+
+- **The log is on the page, not in a card**: a heading with the day's calories, then a row a meal with its picture, a + to log it again and a bin. The two swipes stay. A run or a workout is a row in the same line of time, quieter than a meal, in its sport's colour.
+- **"What fits today?" is a slim row under the meal box**, where §14ay had it under the log. It opens the same list, by the same rules, and "Your usual" still goes before it.
+- **Search is Yours, then More.** "+ Log" logs; the rest of the row changes how much first. A food the app knows opens how much when it is typed alone; inside a longer meal it finishes the words, as before.
+- **Every sheet that asks how much shows the day's ring with the portion striped on it**: eaten is solid, the portion is striped, what is left is empty. Striped is not eaten yet, here and nowhere else.
+- **"Log food" on Home grows its ring into Food's** (350 ms). Any other way to Food opens it as before.
+- **Faults found on the way**: a meal just logged showed, went and came back while the phone changed from its own copy to the saved one; water's sheet said "Today’s drinks" over yesterday's; "Details" covered the target at double text.
+
+**Load the bar.**
+
+- **The load is the headline, over the whole bar**, both ends drawn, with how far it is from the set: "2 kg under your set". Plates are the colours competition plates are painted, the 5 kg one edged in light.
+- **A tap on a plate slides it on at both ends** as the weight rolls (`SPRING_PLATE`); a tap on a loaded one takes it off. One button uses the weight, or is Done where the set has it already.
+- **"Add 2.5 kg each side" shows only after a set whose plates this sheet loaded.** A weight does not say which plates made it.
+- **Kept, not drawn**: below the bar, just the bar, small plates, the 15 kg bar and pounds.
+
+**Which swaps stay.**
+
+- **Each swap has its own answer**, all ticked at first, with the planned lift dim beside the one done and "Starts at 28 kg × 8" under it. That figure is the save's own step asked early, so it is what the plan then holds. The button says how many are kept. One answer used to cover them all.
+- **Every way out saves the workout.** Closing the question left a finished workout unsaved behind it; it now saves, with the swaps just for today.
+- **A saved routine is not asked.** Its answer went nowhere, and its finish already offers Update saved routine.
+
+**Every sheet.** On a phone, a tap on a question standing over a sheet closed the sheet too: "Edit" on a meal's high figure threw the meal away, and "Keep workout" left the workout. The library tells a sheet about a finger's tap once the finger lifts, when the question has already gone. `BottomSheet` now leaves such a tap alone. A mouse never showed it, so check a new question with `touchscreen.tap`, not `click`.
+
+### 14be. Home has a word for the person, and the week is told full screen (owner, 26 December 2026)
+
+The owner asked for an app people look forward to opening. Four moments were drawn before and after; three were agreed. "Something noticed" (what the app has worked out about your training) waits.
+
+- **One line, at the top of the week card, and only on a day with something to say.** On any other day Home is as it was. It is a row in the card, never a card of its own, and the summary under the week steps aside for it, so the card keeps its height and the hero its place. The first that applies: a streak that missed yesterday, last week's review until it is opened, yesterday's first, yesterday's best. Nothing once today has a session: the day has its own answer then (`homeMoment.ts`).
+
+**A missed day.**
+
+- **The flame goes out and keeps its number.** A streak that covers one missed day in seven read 0 the next morning, which said it was gone. It is unlit with the 3 still beside it, and the card says "Keep your 3-day streak" over "Log a lift, run or meal today to reach 5 days." No countdown and no warning (Streak1). A streak that is really over is an unlit flame with no number.
+- **"Go easier today" stands under the session's name**, in place of the line about effort, on that day only. It is Train's own easier session. The page never chooses it.
+
+**The week's review.**
+
+- **Monday's line is the week itself**: a photograph of what was trained, its name, and "3 sessions · 4,013 kg · 5.0 km". The small Weekly review link is there on every other day.
+- **A week is named by its number**, "Week one", "Week nine": the plan's own number where there is a plan, since the hero counts by it, and the account's otherwise. Someone who joins at a weekend starts week one on the Monday. A week with neither is "Your week".
+- **Three pages, each with one thing to say.** What you did: the photograph, three figures and a tile for every session, which opens it. What you worked: our man, front and back, in two shades. The week ahead: "Up next", the next two sessions, the check-in, "Looks good". The photographs are the hero's own.
+- **The seven bars went.** They drew how much on which day; the tiles say what. "2 more than the week before" stays, on level or better weeks only.
+- **Kept, not drawn**: the longest run, food and weight when logged, the best moment and Pro month pages, a quiet week, the first days, a week with food and no training, every offer, sharing, which moved to the top.
+- **On the first Monday of a month the month's recap goes first** and the row waits until it is opened, so Home never offers two looks back. Not in someone's first week, which is the bigger news.
+
+**The day after a first or a best.**
+
+- **"Yesterday · Your first lift", "Your first run", "Your best squat · 57.5 kg × 10, up from 9 reps".** A first lift, a first run or a record, and nothing after an ordinary session. It is what the finish screen said, kept on the phone (`lastReward.ts`), and never worked out again on Home, so the two cannot disagree. An easy run later the same day leaves it standing, and a session deleted or corrected since is not celebrated.
+
+### 14bf. The weekly print (owner, 27 December 2026)
+
+From the owner's design kit, drawn first and then built: "Share your week" makes a picture worth keeping. It was three small figures on a black card, headed "This week" over last week's numbers.
+
+- **A peak for each session, as tall as its minutes**, on the day it was done: lilac for a lift, coral for a run, flat lines on a rest day. Two on a day stand side by side. The minutes are over each peak, and "Minutes" is a switch of its own.
+- **One scale for every week**: 100 minutes is full height, so a quiet week looks quiet. A longer session stretches its own week's, which stays in proportion. A session saved without its time, or a run marked done by hand, has a small peak and no figure.
+- **The title is the week's one double** ("A double on Friday"), else its number of sessions. Hiding Sessions takes the count out of the title too.
+- **A key under the title**: a dot and "Lifts", a dot and "Runs", "in minutes". The owner, on the first pictures: "What do these mean? The numbers attached to the red and purple?" A friend sees the picture with nobody to ask.
+- **On a photo everything keeps to the lower half**, clear of whoever is in it. A square has no lower half to spare, so there the photo is dimmed.
+- **Colour is both sports' colours at the ends of the dark stage**, the one card with a graded field: a week is of both, and white lines would say neither. §14o's flat field stands for the rest.
+- **For the share picture and nowhere else.** The month's and the year's recap have no single week and keep their figures. The card's public page keeps its words and figures too: the sessions and their minutes are never sent (`sharedCardShare.ts` lists what is).
+- **Plain lines, no mask, gradient or filter found by an id** (`weekPrint.ts`): the picture is a copy of the DOM, where one may not be found.
+- **Kept**: Story and Square, the four backgrounds, a switch for each figure, the public link. A sport the week had none of is left out, where it read "0km".
+
+### 14bg. Your week (owner, 26 December 2026)
+
+The last of the 23 agreed screens. The usual week was edited in "Edit weekly layout": seven small cards that changed each time they were tapped, under "Tap any day to cycle through Rest, Lift, Run, Both".
+
+- **Seven tall days, each with its wash, icon and word**, Monday first; a day with both is half of each colour. They are ours, in the other designer's shape. Home keeps its own compact week.
+- **Choose a day, then what it is**: Rest, Lift, Run or Both, on the app's one selector. The chosen day has a plain outline in the text's colour, so a choice never reads as lifting. It opens on today. No line explains it.
+- **Three numbers: Lifts, Runs, Active days**, and once a change is made what each was ("3 → 4"). Active days took the place of the count of Both (agreed): a day with both is one of them. The chosen day says "Was rest".
+- **One button, which says what it does**: Done, Save changes, or Review changes. Reset is beside the close button once there is something to undo.
+- **A new number of lift days is said before it is a surprise**: "Four lift days need a new lift plan. You’ll check it before it’s saved." The sheet opens up for it. Seven is refused as before, in words that say what to do.
+- **The review is the sheet's second step**, with the week, the days that changed outlined, and what changes line by line, the lift plan's name included. "Save and rebuild" there is the one confirmation: it was a second box over the first, and from the weekly review a third. A plan whose name stays the same is "New Full Body".
+- **Motion**: the outline glides, the day swells to 1.03 and settles, one icon gives way to the next, the numbers roll. One tick for a change, none for the same day tapped again.
+- **Kept, not drawn**: a week changed from the weekly review's reset is always reviewed, and says it is for every week; "Your plan changed while this was open"; saving, which holds the week still; a save that failed, which keeps the draft; a stored week of seven lifts, which opens and closes.
+- **Unsaved changes are asked about before they are dropped from either way in.** From Your plan they were dropped without a word. "Keep current week" says it itself, so it does not ask.
+- **Large text**: a day has room for its letter and icon, and the numbers become rows. On the narrowest phone at double size the buttons scroll with the page.
+- `BottomSheet` gained `backLabel`: a chevron before the title, for a sheet's second step.

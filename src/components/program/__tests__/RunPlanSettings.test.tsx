@@ -661,7 +661,7 @@ describe("RunPlanSettings", () => {
     const groups = ["Running goal", "Your race", "Your week", "How hard it is"];
     for (const name of groups) {
       const heading = screen.getByRole("heading", { name });
-      expect(heading.className, name).toContain("text-h3 font-semibold");
+      expect(heading.className, name).toContain("text-h3 font-bold");
     }
     const order = screen
       .getAllByRole("heading")

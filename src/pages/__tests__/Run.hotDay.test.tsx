@@ -412,7 +412,7 @@ async function finishOnTheTreadmill() {
   await saveOnTheTreadmill("5");
 }
 
-async function tap(name: string) {
+async function tap(name: string | RegExp) {
   await act(async () => {
     fireEvent.click(await screen.findByRole("button", { name }));
   });

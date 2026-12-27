@@ -247,7 +247,7 @@ test.describe("analytics tab screenshots", () => {
     // one assertion per seeded discipline, so a section that renders its
     // heading but never its data still fails. All three feed `dataLoading`
     // and all three must have arrived. DS3 put each discipline on its own
-    // page behind the overview's Go deeper tiles, so the check opens each
+    // page behind the overview's four rows, so the check opens each
     // page, and comes back the way a user does.
     const overview = page.getByRole("button", {
       name: "Back to Progress",
@@ -409,9 +409,7 @@ test.describe("analytics tab screenshots", () => {
     await expect(
       page.getByRole("heading", { name: "Last 30 days" })
     ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Go deeper" })
-    ).toBeVisible();
+    await expect(page.locator('[data-read="ok"]')).toHaveCount(4);
     await settleFullPageHeight(page);
     await shootBoth(page, "analytics-rich");
 

@@ -1,9 +1,8 @@
 import { useId, useState } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { WaterIcon } from "@/components/icons/TroposIcons";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
-import SectionLabel from "@/components/ui/SectionLabel";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { haptic } from "@/lib/haptic";
 import WaterContainerIcon, {
@@ -13,10 +12,16 @@ import {
   WATER_PRESETS,
   MAX_SINGLE_LOG_ML,
   formatWaterVolume,
+  splitWaterVolume,
+  waterProgress,
   waterTargetWords,
 } from "@/lib/waterUnits";
+import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import type { WaterDrink } from "@/lib/waterActions";
-import { formatTimeOfDay } from "@/utils/formatters";
+import {
+  formatShortWeekdayDayMonth,
+  formatTimeOfDay,
+} from "@/utils/formatters";
 import { Collapse } from "@/components/ui/Collapse";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 
@@ -30,21 +35,23 @@ export default function WaterSizeSheet({
   targetMl,
   drinks,
   onRemoveDrink,
-  title = "Water today",
+  date,
 }: {
   open: boolean;
   onClose: () => void;
   onLog: (ml: number) => void | boolean;
-  /** The day's total, shown beside the title. Undefined on call sites
+  /** The day's total, shown under the title. Undefined on call sites
    *  that only add (the full-width card), which then render no log. */
   totalMl?: number;
   /** Daily hydration target in ml, shown beside the day's running total. */
   targetMl?: number;
-  /** Today's drinks, newest first. Each row takes back THAT drink. */
+  /** The day's drinks, newest first. Each row takes back THAT drink. */
   drinks?: WaterDrink[];
   onRemoveDrink?: (id: string) => void | boolean;
-  /** Sheet title; defaults to "Water today" on Home and today's Food view. */
-  title?: string;
+  /** The day the water is for ("YYYY-MM-DD"), when it is not today: the
+   *  Food diary opens past days too, and the sheet names the one it adds
+   *  to. */
+  date?: string;
 }) {
   const amountId = useId();
   const [customOpen, setCustomOpen] = useState(false);
@@ -79,6 +86,10 @@ export default function WaterSizeSheet({
     haptic("light");
   }
 
+  const day =
+    date && date !== localDateString()
+      ? formatShortWeekdayDayMonth(parseLocalDate(date))
+      : null;
   const targetSummary =
     totalMl !== undefined && targetMl !== undefined
       ? waterTargetWords(totalMl, targetMl)
@@ -98,51 +109,71 @@ export default function WaterSizeSheet({
           onClose();
         }
       }}
-      title={title}
+      title={day ? `Water · ${day}` : "Water today"}
     >
-      <div className="overflow-y-auto px-4 py-4 space-y-3">
-        {/* The day's running total, beside the presets that change it.
-            The tile carries this figure too, but the sheet covers the
-            tile the moment it opens — without it you are adding to a
-            number you can no longer see. */}
+      <div className="min-h-0 space-y-3 overflow-y-auto px-4 pt-1 pb-4">
+        {/* The day's running total and how far to the target, over the
+            sizes that change it. The tile carries this figure too, but the
+            sheet covers the tile the moment it opens — without it you are
+            adding to a number you can no longer see. */}
         {totalMl !== undefined && (
-          <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
-            {formatWaterVolume(totalMl)}
-            <span className="ml-2 text-xs font-medium font-sans text-muted-foreground">
-              {targetSummary ? (
-                <>
-                  {targetSummary.met && <span aria-hidden="true">· </span>}
-                  <InlineNumerals>{targetSummary.words}</InlineNumerals>
-                </>
-              ) : (
-                "today"
-              )}
-            </span>
-          </p>
+          <>
+            <p className="text-3xl font-bold leading-none text-foreground">
+              <span className="font-figure tabular-nums">
+                {splitWaterVolume(totalMl).value}
+              </span>{" "}
+              <span className="text-base font-medium text-muted-foreground">
+                {splitWaterVolume(totalMl).unit}
+                {targetSummary ? (
+                  <>
+                    {targetSummary.met && <span aria-hidden="true"> ·</span>}{" "}
+                    <InlineNumerals>{targetSummary.words}</InlineNumerals>
+                  </>
+                ) : (
+                  " today"
+                )}
+              </span>
+            </p>
+            {targetMl !== undefined && (
+              <span
+                data-water-bar=""
+                aria-hidden="true"
+                className="block h-2.5 overflow-hidden rounded-full bg-muted-foreground/22"
+              >
+                <span
+                  className="block h-full rounded-full bg-teal motion-safe:transition-[width] motion-safe:duration-300"
+                  style={{
+                    width: `${waterProgress(totalMl, targetMl) * 100}%`,
+                  }}
+                />
+              </span>
+            )}
+          </>
         )}
-        <div className="grid grid-cols-3 gap-2">
-          {WATER_PRESETS.map((preset) => (
+        <div className="grid grid-cols-3 gap-2.5 pt-1">
+          {WATER_PRESETS.map((preset, i) => (
             <Button
               key={preset.id}
               variant="secondary"
               onClick={() => log(preset.ml)}
               aria-label={`Add ${preset.ml} ml ${preset.label.toLowerCase()}`}
-              className="h-auto min-h-24 flex-col gap-2 px-2 py-3"
+              className="h-auto min-h-[92px] flex-col justify-end gap-1.5 rounded-xl px-1 py-3 text-teal"
             >
+              {/* Each container a step taller than the one before it. */}
               <WaterContainerIcon
                 type={preset.id as WaterContainerType}
-                size={28}
+                size={[30, 34, 38][i] ?? 34}
               />
-              <span className="font-mono tabular-nums text-base font-semibold">
-                {preset.ml}
-                <span className="ml-1 text-xs font-normal text-muted-foreground">
+              <span className="text-center text-base leading-tight font-bold text-foreground">
+                <span className="font-mono tabular-nums">{preset.ml}</span>{" "}
+                <span className="text-xs font-medium text-muted-foreground">
                   ml
                 </span>
               </span>
             </Button>
           ))}
         </div>
-        <div className="border-t border-border/50 pt-1">
+        <div>
           <Button
             variant="ghost"
             fullWidth
@@ -152,7 +183,7 @@ export default function WaterSizeSheet({
             onClick={() => setCustomOpen((current) => !current)}
             rightIcon={
               <ChevronDown
-                className={`size-4 text-muted-foreground motion-safe:transition-transform duration-200 ${customOpen ? "rotate-180" : ""}`}
+                className={`size-[20px] text-muted-foreground motion-safe:transition-transform duration-200 ${customOpen ? "rotate-180" : ""}`}
               />
             }
           >
@@ -229,25 +260,31 @@ export default function WaterSizeSheet({
             carried a time still list; they show no time rather than
             being dropped. */}
         {visibleDrinks && visibleDrinks.length > 0 && onRemoveDrink && (
-          <div className="border-t border-border/50 pt-3 space-y-1">
-            <SectionLabel>Today&rsquo;s drinks</SectionLabel>
-            <ul className="space-y-1">
+          <div className="border-t border-border/50 pt-4">
+            <h3 className="text-base font-bold">
+              {day ? `Drinks on ${day}` : "Today’s drinks"}
+            </h3>
+            <ul>
               {visibleDrinks.map((drink) => (
-                <li key={drink.id} className="flex items-center gap-3">
-                  <span
+                <li
+                  key={drink.id}
+                  className="row-divider flex min-h-[52px] items-center gap-3 [--row-end:0px]"
+                >
+                  <WaterIcon
+                    filled
                     aria-hidden="true"
-                    className="size-7 rounded-lg flex items-center justify-center shrink-0 bg-teal/10"
-                  >
-                    <WaterIcon filled className="size-3.5 text-teal" />
-                  </span>
-                  <span className="text-sm font-mono tabular-nums font-semibold text-foreground">
-                    {formatWaterVolume(drink.ml)}
-                  </span>
-                  {drink.at !== undefined && (
-                    <span className="text-micro font-mono tabular-nums text-muted-foreground">
-                      {formatTimeOfDay(new Date(drink.at))}
+                    className="size-[18px] shrink-0 text-teal"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="font-mono text-base font-semibold tabular-nums text-foreground">
+                      {formatWaterVolume(drink.ml)}
                     </span>
-                  )}
+                    {drink.at !== undefined && (
+                      <span className="ml-2 font-mono text-sm tabular-nums text-muted-foreground">
+                        {formatTimeOfDay(new Date(drink.at))}
+                      </span>
+                    )}
+                  </span>
                   <IconButton
                     aria-label={`Remove ${formatWaterVolume(drink.ml)}${
                       drink.at !== undefined
@@ -256,8 +293,8 @@ export default function WaterSizeSheet({
                     }`}
                     onClick={() => removeDrink(drink.id)}
                     variant="ghost"
-                    className="ml-auto -mr-2 text-muted-foreground"
-                    icon={<X className="size-4" />}
+                    className="-mr-[12px] text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10"
+                    icon={<Trash2 className="size-[19px]" />}
                   />
                 </li>
               ))}

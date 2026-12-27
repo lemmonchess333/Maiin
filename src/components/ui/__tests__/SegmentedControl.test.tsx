@@ -327,7 +327,7 @@ describe("SegmentedControl", () => {
       .getByRole("radiogroup", { name: "Feed source" })
       .className.split(" ");
     expect(track).toEqual(
-      expect.arrayContaining(["bg-track", "rounded-xl", "flex-wrap"])
+      expect.arrayContaining(["bg-track", "rounded-[26px]", "flex-wrap"])
     );
     // Equal parts that wrap rather than cut: a zero-basis flex-1 held
     // at its label's width, never the fill layout's truncation.
@@ -456,7 +456,7 @@ describe("SegmentedControl", () => {
   });
 });
 
-describe("SegmentedControl — the 36pt track (size sm, §14m rule 18)", () => {
+describe("SegmentedControl — the 42pt track (size sm)", () => {
   function renderSlim() {
     render(
       <SegmentedControl
@@ -477,18 +477,18 @@ describe("SegmentedControl — the 36pt track (size sm, §14m rule 18)", () => {
     };
   }
 
-  it("keeps each option's 44pt hit area and draws a 36pt track inside it", () => {
+  it("keeps each option's 44pt hit area and draws a 42pt track inside it", () => {
     const { group, lift } = renderSlim();
     expect(lift.className).toMatch(/min-h-\[44px\]/);
-    // The track is the group's backdrop, 4pt in from the 44pt row.
-    expect(group.className).toContain("before:inset-y-[4px]");
+    // The track is the group's backdrop, 1pt in from the 44pt row.
+    expect(group.className).toContain("before:inset-y-[1px]");
     expect(group.className).not.toMatch(/(^|\s)bg-muted(\s|$)/);
   });
 
-  it("puts the selected fill on a 32pt pill inside the option, in the neutral fill", () => {
+  it("puts the selected fill on a 36pt pill inside the option, in the neutral fill", () => {
     const { lift, run } = renderSlim();
     const pill = lift.firstElementChild as HTMLElement;
-    expect(pill.className.split(" ")).toContain("min-h-[32px]");
+    expect(pill.className.split(" ")).toContain("min-h-[36px]");
     expect(
       pill.className.includes("bg-segment-thumb") ||
         pill.querySelector(".bg-segment-thumb") !== null
@@ -506,8 +506,31 @@ describe("SegmentedControl — the 36pt track (size sm, §14m rule 18)", () => {
     const pill = lift.firstElementChild as HTMLElement;
     expect(group.className).not.toMatch(/before:inset-y-\d/);
     expect(pill.className).not.toMatch(/(^|\s)(min-)?h-\d/);
-    // 32 + 2 × 6 is the 44pt row; the track is 4 in from it, the pill 6.
-    expect(lift.className.split(" ")).toContain("py-[6px]");
+    // 36 + 2 × 4 is the 44pt row; the track is 1 in from it, the pill 4.
+    expect(lift.className.split(" ")).toContain("py-[4px]");
+  });
+
+  it("takes a soft pill for a page's second track, told by its label", () => {
+    render(
+      <SegmentedControl
+        ariaLabel="Range"
+        value="1M"
+        onChange={() => {}}
+        size="sm"
+        pill="quiet"
+        options={[
+          { value: "1M", label: "1M" },
+          { value: "3M", label: "3M" },
+        ]}
+      />
+    );
+    const picked = screen.getByRole("radio", { name: "1M" });
+    expect(picked.className.split(" ")).toContain("text-foreground");
+    expect(picked.querySelector(".bg-segment-thumb")).toBeNull();
+    expect(picked.querySelector(".bg-segment-thumb-quiet")).not.toBeNull();
+    expect(
+      screen.getByRole("radio", { name: "3M" }).className.split(" ")
+    ).toContain("text-muted-foreground");
   });
 
   /* An exercise's page read "Leaderbo…" at 320px, and at 393px with larger

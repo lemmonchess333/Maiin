@@ -13,6 +13,10 @@ interface ToggleProps {
   /** Accessible name (required — switches are icon-only). */
   label: string;
   disabled?: boolean;
+  /** On, but nothing comes of it just now: the phone is holding reminders
+   *  back. The knob keeps its place and the track goes quiet; it can still
+   *  be turned off. The group it is in says why. */
+  held?: boolean;
   /** Layout passthrough on the hit-area button (e.g. `ml-3`). */
   className?: string;
 }
@@ -56,6 +60,7 @@ export function Toggle({
   onChange,
   label,
   disabled,
+  held = false,
   className,
 }: ToggleProps) {
   const trackRef = useRef<HTMLSpanElement>(null);
@@ -180,11 +185,12 @@ export function Toggle({
       <span
         ref={trackRef}
         className={cn(
-          "w-[48px] h-[28px] rounded-full transition-colors duration-200 flex items-center px-[3px]",
+          "w-[48px] h-[28px] rounded-full transition-[background-color,opacity] duration-200 flex items-center px-[3px]",
           /* Off is a solid grey, 3:1 on the card and the page in both
              themes, so the switch needs no outline: an outline means
              "type here" (DESIGN_GUIDE §7). */
-          checked ? "bg-primary justify-end" : "bg-switch-off justify-start"
+          checked ? "bg-primary justify-end" : "bg-switch-off justify-start",
+          held && checked && "opacity-50"
         )}
       >
         {/* On, the track is the text colour (DS10 call 1: a switch is

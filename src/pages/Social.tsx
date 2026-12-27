@@ -20,6 +20,7 @@ import { X, Search, Bell } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import SectionHeading from "@/components/ui/SectionHeading";
+import { useFollowRequests } from "@/hooks/useFollowRequests";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { lazyRetry } from "@/lib/lazyRetry";
@@ -190,6 +191,20 @@ export default function Social() {
   // engagement loop — the server already writes these; this surfaces them.
   const [showNotifications, setShowNotifications] = useState(false);
   const notifications = useNotifications();
+  /* What the inbox marks as new: whatever came since it was last open. Read
+     as it opens, since opening it is what clears the bell. */
+  const [inboxNewSince, setInboxNewSince] = useState(0);
+  /* Read before the bell is tapped when there is word of a request, so the
+     inbox opens with it in place, and again when another comes. */
+  const newestRequest = notifications.items.find(
+    (n) => n.type === "follow_request"
+  )?.id;
+  const followRequests = useFollowRequests(
+    showNotifications || newestRequest !== undefined,
+    /* And as either list opens or closes: one may have been answered in
+       the other. */
+    `${newestRequest}/${showNotifications}/${peopleOpen}`
+  );
   const peopleDialogRef = useFocusTrap<HTMLDivElement>(peopleOpen);
 
   useEffect(() => {
@@ -299,6 +314,7 @@ export default function Social() {
               variant="ghost"
               onClick={() => {
                 haptic("light");
+                setInboxNewSince(notifications.lastSeenMs);
                 setShowNotifications(true);
                 if (!notifications.error) notifications.markAllSeen();
               }}
@@ -335,6 +351,9 @@ export default function Social() {
             loading={notifications.loading}
             error={notifications.error}
             onRetry={notifications.retry}
+            newSince={inboxNewSince}
+            followRequests={followRequests}
+            onSeeRequests={openPeople}
           />
         </Suspense>
       )}

@@ -6,8 +6,8 @@ import {
 } from "react-router-dom";
 import BottomNavigation from "@/components/BottomNavigation";
 import ActiveSessionMiniBar from "@/components/ActiveSessionMiniBar";
+import SyncLine from "@/components/SyncLine";
 import { cn } from "@/lib/utils";
-import { WifiOff, Check, CloudUpload } from "lucide-react";
 import {
   FoodTabIcon,
   HomeTabIcon,
@@ -16,35 +16,11 @@ import {
   TrainTabIcon,
   type TabIcon,
 } from "@/components/icons/TabIcons";
-import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useOnScreenKeyboard } from "@/hooks/useOnScreenKeyboard";
 import { useNativeTabBar } from "@/hooks/useNativeTabBar";
-import {
-  getQueueLength,
-  getFailedWorkoutCompletionCount,
-  getFailedRunSaveCount,
-  getFailedMealSaveCount,
-  getRefusedSaveCount,
-  subscribeQueuedWrites,
-  flushQueue,
-  discardRefusedSaves,
-} from "@/lib/offlineQueue";
-import { db } from "@/lib/firebase";
-import Button from "@/components/ui/Button";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { toast } from "@/lib/toast";
-import InlineNumerals from "@/components/ui/InlineNumerals";
-import { haptic } from "@/lib/haptic";
-import {
-  outboxLength,
-  subscribeCommandOutbox,
-} from "@/features/program/commandOutbox";
 import { layoutKey } from "@/lib/sessionPages";
 import { useUid } from "@/lib/auth";
-import { m, AnimatePresence } from "framer-motion";
-import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
-import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
 import { useEdgeSwipeBack } from "@/hooks/useEdgeSwipeBack";
 import { useDesktopNavShortcuts } from "@/hooks/useDesktopNavShortcuts";
@@ -54,8 +30,6 @@ import {
   Suspense,
   useContext,
   useEffect,
-  useSyncExternalStore,
-  useCallback,
   useState,
   type ContextType,
   type ReactNode,
@@ -75,71 +49,6 @@ function TabPaintBeacon({ pathname }: { pathname: string }) {
   // The first page is drawn, so the other tabs' code can start to come.
   useEffect(() => warmTabs(tabs.map((tab) => tab.to)), []);
   return null;
-}
-
-/** Queue state describes local persistence, not network connectivity. */
-function useQueuedChanges(uid: string | null) {
-  const subscribe = useCallback(
-    (cb: () => void) => {
-      if (!uid) return () => {};
-      // Both Firestore queue writes and programme command outbox writes publish
-      // immediately via in-tab pub/sub and cross-tab storage events.
-      const unsubscribeWrites = subscribeQueuedWrites(cb);
-      const unsubscribeOutbox = subscribeCommandOutbox(cb);
-      window.addEventListener("storage", cb);
-      return () => {
-        unsubscribeWrites();
-        unsubscribeOutbox();
-        window.removeEventListener("storage", cb);
-      };
-    },
-    [uid]
-  );
-  const getSnapshot = useCallback(
-    // A stable primitive snapshot avoids allocating a new object on each
-    // external-store read. Both queues and failures belong to THIS account.
-    () =>
-      uid
-        ? `${getQueueLength(uid) + outboxLength(uid)}:${getFailedWorkoutCompletionCount(uid)}:${getFailedRunSaveCount(uid)}:${getFailedMealSaveCount(uid)}:${getRefusedSaveCount(uid)}`
-        : "0:0:0:0:0",
-    [uid]
-  );
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot);
-  const [count, failedWorkouts, failedRuns, failedMeals, refused] = snapshot
-    .split(":")
-    .map(Number);
-  return { count, failedWorkouts, failedRuns, failedMeals, refused };
-}
-
-/** How long an online change waits on this phone before the banner says
- *  so. A meal deleted online goes through the durable queue and syncs in
- *  well under a second, and saying so flashed the banner for half a
- *  second each time (owner's recording, 29 November 2026). Two seconds
- *  is a Tropos heuristic: past the one second people notice as a wait,
- *  so a change that has not synced by then is worth naming. */
-const SYNC_LINE_HOLD_MS = 2000;
-
-/**
- * Whether the "waiting to sync" banner is due while changes are queued.
- * It is due at once when there is something to act on or the phone is
- * offline (`showNow`), and otherwise once the changes have waited
- * `SYNC_LINE_HOLD_MS`. Once shown it stays until the queue empties, so
- * coming back online never hides it for the length of the hold.
- *
- * React's adjust-state-while-rendering pattern for the latch and the
- * reset, as in `useArrivedAfterLoading`; only the hold's timer sets state
- * from an effect.
- */
-function useSyncLineDue(pending: boolean, showNow: boolean): boolean {
-  const [due, setDue] = useState(false);
-  if (!pending && due) setDue(false);
-  if (pending && showNow && !due) setDue(true);
-  useEffect(() => {
-    if (!pending || due) return;
-    const id = window.setTimeout(() => setDue(true), SYNC_LINE_HOLD_MS);
-    return () => window.clearTimeout(id);
-  }, [pending, due]);
-  return pending && (due || showNow);
 }
 
 const tabs: { to: string; icon: TabIcon; label: string }[] = [
@@ -207,14 +116,12 @@ export default function Layout() {
       delete root.dataset.mobileNavHidden;
     };
   }, [isPushedDetailRoute]);
-  const { isOnline, wasOffline } = useOnlineStatus();
   /* The Social tab's dot is the notification tray's unread (App1 Q34):
      someone did something for you. It is the same count Social's bell
      shows, and opening the tray there clears both. */
   const { unreadCount: unreadActivity } = useNotifications();
   const tabBar = useNativeTabBar(tabs);
   const tabFrom = (location.state as { from?: string } | null)?.from ?? null;
-  const prefersReducedMotion = useReducedMotion();
   const uid = useUid();
 
   const currentKey = layoutKey(location.pathname);
@@ -288,69 +195,6 @@ export default function Layout() {
   }
   const visibleKeptTabs = keptTabs.uid === uid ? keptTabs.tabs : [];
 
-  const {
-    count: queueCount,
-    failedWorkouts,
-    failedRuns,
-    failedMeals,
-    refused,
-  } = useQueuedChanges(uid);
-  const [retryingUid, setRetryingUid] = useState<string | null>(null);
-  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
-  const failedCount = failedWorkouts + failedRuns + failedMeals;
-  const failedNoun = failedMeals
-    ? failedWorkouts || failedRuns
-      ? "change"
-      : "meal"
-    : failedRuns
-      ? failedWorkouts
-        ? "session"
-        : "run"
-      : "workout";
-  const syncLineDue = useSyncLineDue(
-    queueCount > 0,
-    !isOnline || failedCount > 0 || refused > 0
-  );
-  const waitingCount = Math.max(0, queueCount - failedCount);
-  const pendingText =
-    failedCount > 0
-      ? `${failedCount} ${failedNoun}${failedCount === 1 ? " needs" : "s need"} attention · saved on this phone${waitingCount > 0 ? `. ${waitingCount} other change${waitingCount === 1 ? "" : "s"} waiting to sync` : ""}`
-      : `${queueCount} change${queueCount === 1 ? "" : "s"} saved on this phone · waiting to sync`;
-
-  async function retryChanges() {
-    if (!uid) return;
-    const owner = uid;
-    haptic();
-    setRetryingUid(owner);
-    try {
-      await flushQueue(db, owner);
-      if (outboxLength(owner) > 0) {
-        const { flushProgramCommands } =
-          await import("@/features/program/programCommandClient");
-        await flushProgramCommands(owner);
-      }
-    } catch {
-      // The durable record remains queued. Keep its status visible; a
-      // failed retry must never turn into a server-saved acknowledgement.
-    } finally {
-      setRetryingUid((current) => (current === owner ? null : current));
-    }
-  }
-
-  /* A save the server refuses for good (its rules, or a record it cannot
-     store) fails the same way on every Retry, so without a way to let it
-     go the banner stayed for good. */
-  async function discardRefused() {
-    setConfirmingDiscard(false);
-    if (!uid) return;
-    haptic();
-    try {
-      await discardRefusedSaves(uid);
-    } catch {
-      toast.error("Couldn’t discard on this phone. Try again.");
-    }
-  }
-
   // Swipe-between-tabs. Active only on the tab roots (the hook no-ops on
   // sub-pages); conflict avoidance lives in the hook + the data-no-page-swipe
   // / data-swipe-card opt-outs on horizontal-gesture owners.
@@ -423,108 +267,8 @@ export default function Layout() {
           stops with slightly different text ('Skip to main content'
           vs 'Skip to content') for the same destination. */}
 
-      {/* Connectivity and pending local changes use the existing banner.
-          Animations gated on `prefersReducedMotion` — the
-          height/opacity reveal is decorative, not informational.
-          aria-live="polite" announces the banner text regardless of
-          whether the transition plays. */}
-      <div aria-live="polite">
-        <AnimatePresence>
-          {(!isOnline || syncLineDue) && (
-            <m.div
-              key="pending-sync"
-              initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={
-                prefersReducedMotion
-                  ? { opacity: 0 }
-                  : { height: 0, opacity: 0 }
-              }
-              transition={
-                prefersReducedMotion
-                  ? { duration: 0 }
-                  : { duration: DURATION_BASE, ease: EASE_OUT }
-              }
-              className="overflow-hidden"
-            >
-              <div className="ds-status-banner ds-status-banner--warning flex-wrap">
-                {isOnline ? (
-                  <CloudUpload
-                    className="size-3.5 shrink-0"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <WifiOff className="size-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span className="min-w-0 flex-1 basis-40 break-words">
-                  <InlineNumerals>
-                    {queueCount > 0
-                      ? `${isOnline ? "" : "You’re offline · "}${pendingText}`
-                      : "You’re offline"}
-                  </InlineNumerals>
-                </span>
-                {isOnline && failedCount > 0 && (
-                  <Button
-                    variant="ghost"
-                    className="shrink-0 px-2 text-xs text-warning-strong"
-                    loading={retryingUid === uid}
-                    onClick={retryChanges}
-                    aria-label={`Retry syncing ${failedNoun}s`}
-                  >
-                    Retry
-                  </Button>
-                )}
-                {isOnline && refused > 0 && (
-                  <Button
-                    variant="ghost"
-                    className="shrink-0 px-2 text-xs text-warning-strong"
-                    onClick={() => setConfirmingDiscard(true)}
-                    aria-label="Discard changes that won’t save"
-                  >
-                    Discard
-                  </Button>
-                )}
-              </div>
-            </m.div>
-          )}
-          {isOnline && wasOffline && queueCount === 0 && (
-            <m.div
-              key="back-online"
-              initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={
-                prefersReducedMotion
-                  ? { opacity: 0 }
-                  : { height: 0, opacity: 0 }
-              }
-              transition={
-                prefersReducedMotion
-                  ? { duration: 0 }
-                  : { duration: DURATION_BASE, ease: EASE_OUT }
-              }
-              className="overflow-hidden"
-            >
-              <div className="ds-status-banner ds-status-banner--success">
-                <Check className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>Back online</span>
-              </div>
-            </m.div>
-          )}
-        </AnimatePresence>
-      </div>
-      <ConfirmDialog
-        open={confirmingDiscard}
-        title={
-          refused === 1
-            ? "Discard the change that won’t save?"
-            : `Discard the ${refused} changes that won’t save?`
-        }
-        description={`Retrying won’t save ${refused === 1 ? "it" : "them"}. Discarding removes ${refused === 1 ? "it" : "them"} from this phone, and ${refused === 1 ? "it" : "they"} can’t be brought back.`}
-        confirmLabel="Discard"
-        destructive
-        onConfirm={discardRefused}
-        onCancel={() => setConfirmingDiscard(false)}
-      />
+      {/* What is not in the account yet, or no connection. */}
+      <SyncLine uid={uid} />
 
       {/* Page fade also gated on reduced motion — the cross-page
           opacity transition is purely cosmetic. Reduced-motion users

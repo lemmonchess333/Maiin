@@ -53,7 +53,7 @@ type IconButtonProps = Omit<
 
 const BASE_CLASSES = [
   "inline-flex items-center justify-center shrink-0",
-  "rounded-xl select-none",
+  "rounded-full select-none",
   PRESS_ROUND,
   "disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",

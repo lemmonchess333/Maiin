@@ -1,11 +1,11 @@
 /**
  * The Progress overview, in the order a person reads it: one story about
- * them, then the last seven days, then "This period", the range pill with
- * the range's summary and its chart, then Go deeper and Lifetime. Each is a
- * heading on the page with its cards or rows under it, not a card round a
- * heading. It was seven sections of charts until the page opened with the
- * story; Trends and the muscles are lines in Go deeper's four rows now, and
- * Fitness and form is folded under Performance.
+ * them with its picture, the four rows into its pages, the story's own
+ * numbers, then the last seven days, then "This period", the range pill
+ * with the range's summary and its chart, and Lifetime. Each is a heading
+ * on the page with its cards or rows under it, not a card round a heading.
+ * The four rows stood near the foot of the page under "Go deeper" until the
+ * owner moved them up (26 December 2026, §14bb).
  *
  * History is rendered for real with its data hooks replaced, as
  * `History.trainingCards.test.tsx` does (its setup, copied).
@@ -252,11 +252,17 @@ describe("the Progress overview reads in sections", () => {
       .map((el) => el.textContent?.trim());
     expect(headings).toEqual([
       expect.stringMatching(/^You’ve trained every week for \d+\sweeks$/),
+      "Then and now",
       "Performance",
       "This period",
-      "Go deeper",
       "Lifetime",
     ]);
+    // The four rows come straight after the story's picture.
+    const story = document.querySelector("[data-story]")!;
+    const rows = screen.getByRole("region", {
+      name: "Lifting, running, body and food",
+    });
+    expect(story.nextElementSibling).toBe(rows);
   });
 
   it("holds the range pill and the range's summary under This period", async () => {
@@ -288,8 +294,8 @@ describe("the Progress overview reads in sections", () => {
     h.workouts = liftWeeks();
     open("/history");
     await settle();
-    const story = document.querySelector<HTMLElement>("[data-story]")!;
-    const links = within(story).getAllByRole("link");
+    const rows = screen.getByRole("region", { name: "Then and now" });
+    const links = within(rows).getAllByRole("link");
     expect(links.map((l) => l.getAttribute("href"))).toContain(
       "/history/exercise/Bench%20Press"
     );

@@ -1,24 +1,19 @@
+import { useId, useLayoutEffect, useMemo, useState } from "react";
 import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-} from "recharts";
-import { useMemo, useRef, useState, type PointerEvent } from "react";
-import {
-  CHART_TOOLTIP_STYLE,
-  CHART_AXIS_TICK,
-  CHART_TOP_ROOM,
-  CHART_Y_AXIS_PROPS,
-} from "./chartStyles";
-import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
-import { formatBinLabel } from "@/lib/chartGranularity";
+  abbreviateK,
+  formatDayMonth,
+  formatDayMonthYear,
+} from "@/utils/formatters";
+import { parseLocalDate } from "@/lib/dateHelpers";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
-import { haptic } from "@/lib/haptic";
+import RangeInput from "@/components/ui/RangeInput";
+import { useSlideChoice } from "@/hooks/useSlideChoice";
+import { monotonePath, niceAxis } from "@/lib/lineDrawing";
+import { cn } from "@/lib/utils";
 
 export interface ExerciseProgressPoint {
+  /** The session's own id: two on one day are two points. */
+  id: string;
   date: string;
   value: number;
   // Whether this session holds the all-time best for the active metric:
@@ -31,11 +26,25 @@ interface Props {
   accent: string;
   metricLabel: string;
   unit: string;
+  /** The session the page is showing, by its place in `data`. */
+  chosen: number;
+  onChoose: (index: number) => void;
 }
 
-const HAPTIC_COOLDOWN_MS = 60;
-const PLOT_LEFT_PX = 40;
-const PLOT_RIGHT_PX = 12;
+const HEIGHT = 212;
+/** With one session there is no scale and no dates to read under it. */
+const ONE_HEIGHT = 128;
+/** The plot's own edges: the axis figures at its left, clear of a ringed
+ *  dot on the first session, and the dates under it. */
+const LEFT = 40;
+const RIGHT = 14;
+const TOP = 14;
+const BOTTOM = 176;
+/** Before it is measured, and where nothing measures (tests). */
+const WIDTH = 361;
+/** Past this many sessions the dots run into one another: the line alone,
+ *  with the best and the chosen one on it. */
+const DOTS_MAX = 45;
 
 function formatValue(value: number, unit: string, spoken = false) {
   const number = value.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -45,64 +54,77 @@ function formatValue(value: number, unit: string, spoken = false) {
   return `${number} ${unit === "reps" && value === 1 ? "rep" : unit}`;
 }
 
-// Custom dot factory: one larger gold point on the standing best, a small
-// dot in the line's colour on the rest. Recharts passes cx/cy already adjusted to the chart
-// coordinate system, so the drawing code here is geometry-only.
-function dotRenderer(accent: string) {
-  return (props: {
-    cx?: number;
-    cy?: number;
-    payload?: { isPR?: boolean };
-  }) => {
-    const { cx, cy, payload } = props;
-    if (cx == null || cy == null) return <g />;
-    if (payload?.isPR) {
-      // Gold means a best across Tropos (DS3). The ring is the page's own
-      // colour, which lifts the point off the line it sits on.
-      return (
-        <circle
-          cx={cx}
-          cy={cy}
-          r={5}
-          fill="hsl(var(--achievement))"
-          stroke="hsl(var(--background))"
-          strokeWidth={1.5}
-        />
-      );
-    }
-    return <circle cx={cx} cy={cy} r={3} fill={accent} />;
-  };
-}
+const clamp = (n: number, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, n));
 
+/**
+ * One lift, session by session, and the one the page is showing.
+ *
+ * A tap or a finger along the line chooses a session and it stays chosen
+ * when the finger lifts (owner, 26 December 2026, §14bb): the page's figure,
+ * the sentence under it and the row under the chart all follow it, so
+ * nothing pops up beside the finger. A dashed line, a ringed dot with a
+ * soft light behind it, and its date in a pill on the axis say which it is.
+ * The gold best stays gold while another is chosen.
+ *
+ * Drawn here rather than by Recharts: the chosen point has to know where
+ * the line is.
+ */
 export default function ExerciseProgressChart({
   data,
   accent,
   metricLabel,
   unit,
+  chosen,
+  onChoose,
 }: Props) {
-  /* One formatter for every date axis in the app. This copy was
-     CORRECT — the "T12:00:00" suffix forced a local parse to match the
-     local `getDate()` — but two of its four siblings were not, and four
-     hand-rolled copies of the same three lines is how one of them
-     drifts. `chartGranularityUsage.test.ts` bans new copies. */
-  const tickFormatter = (v: string) => formatBinLabel(v, "daily");
-  const DotFn = useMemo(() => dotRenderer(accent), [accent]);
+  const ids = useId().replace(/:/g, "");
   /* The line draws from the first session to the last, then its dots
      land, once a visit; a metric or a range chosen afterwards redraws it
-     where it stands. Recharts' own entrance stays off on the line
-     (`isAnimationActive={false}`): it is a requestAnimationFrame loop. */
+     where it stands. */
   const entrance = useChartEntrance<HTMLDivElement>("exercise-progress", {
     ready: data.length > 0,
   });
+  const [width, setWidth] = useState(WIDTH);
+  useLayoutEffect(() => {
+    const el = entrance.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.clientWidth > 0) setWidth(el.clientWidth);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [entrance]);
 
-  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
-  const draggingRef = useRef(false);
-  const lastIndexRef = useRef<number | null>(null);
-  const lastHapticAtRef = useRef(0);
+  const last = data.length - 1;
+  const can = last > 0;
+  const plot = width - LEFT - RIGHT;
+  const { finger, surface } = useSlideChoice({
+    count: data.length,
+    chosen: clamp(chosen, 0, Math.max(0, last)),
+    onChoose,
+    left: LEFT,
+    right: RIGHT,
+  });
+  const { axis, line, points } = useMemo(() => {
+    const axis = niceAxis(data.map((d) => d.value));
+    const points = data.map(
+      (d, i) =>
+        [
+          LEFT + (last > 0 ? (plot * i) / last : 0),
+          BOTTOM -
+            ((d.value - axis.lo) * (BOTTOM - TOP)) / (axis.hi - axis.lo || 1),
+        ] as const
+    );
+    return { axis, points, line: monotonePath(points) };
+  }, [data, last, plot]);
 
   if (data.length === 0) {
     return (
-      <div className="h-[200px] flex items-center justify-center">
+      <div className="flex h-[212px] items-center justify-center">
         <p className="text-sm text-muted-foreground">
           No sessions in this range
         </p>
@@ -110,206 +132,266 @@ export default function ExerciseProgressChart({
     );
   }
 
-  // Screen-reader summary. Recharts renders raw SVG with no built-in
-  // accessible name, so VoiceOver users hit a silent rectangle without
-  // this. Includes session count, range, latest value, and the best
+  // Screen-reader summary: session count, range, latest value, and the best
   // — enough to convey the trend without the visual.
-  const best = data.find((d) => d.isPR);
-  const firstDate = formatDayMonth(new Date(data[0].date + "T12:00:00"));
-  const lastDate = formatDayMonth(
-    new Date(data[data.length - 1].date + "T12:00:00")
-  );
-  const latestValue = formatValue(data[data.length - 1].value, unit, true);
-  const ariaLabel = `Progression chart, ${metricLabel}. ${data.length} session${data.length === 1 ? "" : "s"} from ${firstDate} to ${lastDate}. Latest value: ${latestValue}.${best ? ` Best: ${formatValue(best.value, unit, true)}, on ${formatDayMonth(new Date(best.date + "T12:00:00"))}.` : ""}`;
+  const sentence = () => {
+    const day = (key: string) => formatDayMonth(parseLocalDate(key));
+    const best = data.find((d) => d.isPR);
+    return `Progression chart, ${metricLabel}. ${data.length} session${data.length === 1 ? "" : "s"} from ${day(data[0].date)} to ${day(data[last].date)}. Latest value: ${formatValue(data[last].value, unit, true)}.${best ? ` Best: ${formatValue(best.value, unit, true)}, on ${day(best.date)}.` : ""}`;
+  };
 
-  const canScrub = data.length >= 2;
-  const active =
-    canScrub &&
-    scrubIndex != null &&
-    scrubIndex >= 0 &&
-    scrubIndex < data.length
-      ? data[scrubIndex]
-      : null;
-  const activeDelta =
-    active && scrubIndex != null && scrubIndex > 0
-      ? Math.round((active.value - data[0].value) * 100) / 100
-      : null;
-  const scrubFraction =
-    active && scrubIndex != null && data.length > 1
-      ? scrubIndex / (data.length - 1)
-      : 0;
-
-  const updateScrub = (e: PointerEvent<HTMLDivElement>) => {
-    if (!canScrub) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const plotWidth = rect.width - PLOT_LEFT_PX - PLOT_RIGHT_PX;
-    if (plotWidth <= 0) return;
-    const fraction = Math.max(
-      0,
-      Math.min(1, (e.clientX - rect.left - PLOT_LEFT_PX) / plotWidth)
+  if (!can)
+    return (
+      /* Where the line will go. No gold: a first session is a best only
+         because there is nothing to beat. */
+      <div ref={entrance} role="img" aria-label={sentence()}>
+        <svg
+          width={width}
+          height={ONE_HEIGHT}
+          viewBox={`0 0 ${width} ${ONE_HEIGHT}`}
+          className="block"
+          fill="none"
+          aria-hidden="true"
+        >
+          {[0.16, 0.5, 0.84].map((at) => (
+            <path
+              key={at}
+              d={`M0 ${ONE_HEIGHT * at}H${width}`}
+              className="stroke-border"
+              strokeDasharray="2 5"
+            />
+          ))}
+          <path
+            data-chart-line=""
+            d={`M${LEFT} ${ONE_HEIGHT / 2}H${width - RIGHT}`}
+            style={{ stroke: accent }}
+            strokeWidth={3}
+            strokeDasharray="1 11"
+            strokeLinecap="round"
+            opacity={0.45}
+          />
+          <circle
+            data-chosen-point={data[0].id}
+            cx={LEFT}
+            cy={ONE_HEIGHT / 2}
+            r={9}
+            className="stroke-foreground"
+            style={{ fill: accent }}
+            strokeWidth={3}
+          />
+        </svg>
+      </div>
     );
-    const nextIdx = Math.round(fraction * (data.length - 1));
-    if (nextIdx === lastIndexRef.current) return;
-    lastIndexRef.current = nextIdx;
-    const now = Date.now();
-    if (now - lastHapticAtRef.current >= HAPTIC_COOLDOWN_MS) {
-      lastHapticAtRef.current = now;
-      haptic("select");
-    }
-    setScrubIndex(nextIdx);
-  };
 
-  const clearScrub = () => {
-    draggingRef.current = false;
-    if (lastIndexRef.current === null && scrubIndex === null) return;
-    lastIndexRef.current = null;
-    setScrubIndex(null);
-  };
+  const on = clamp(chosen, 0, last);
+  const [x, y] = points[on];
+  const bestAt = data.findIndex((d) => d.isPR);
+  const day = (key: string) => parseLocalDate(key);
+  const years = new Set(data.map((d) => d.date.slice(0, 4)));
+  /* The year only when the line runs across one. */
+  const dayText = (key: string) =>
+    years.size > 1 ? formatDayMonthYear(day(key)) : formatDayMonth(day(key));
+
+  const best = data[bestAt];
+
+  /* The date's pill, held inside the plot's edges. The words are 13px, so
+     about 7px a letter. */
+  const picked = dayText(data[on].date);
+  const pillWidth = Math.max(62, Math.round(picked.length * 7.2 + 22));
+  const lineX = finger ?? x;
+  const pillX = clamp(lineX, pillWidth / 2, width - pillWidth / 2);
+  const settle =
+    finger === null &&
+    "motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out";
+  const glide =
+    "motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out";
 
   return (
-    <div
-      ref={entrance}
-      data-testid="exercise-progress-scrub-surface"
-      data-no-page-swipe=""
-      className={
-        canScrub
-          ? "relative h-[200px] touch-pan-y select-none cursor-ew-resize"
-          : "relative h-[200px]"
-      }
-      role="img"
-      aria-label={ariaLabel}
-      onPointerDown={
-        canScrub
-          ? (e) => {
-              draggingRef.current = true;
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-              updateScrub(e);
-            }
-          : undefined
-      }
-      onPointerMove={
-        canScrub
-          ? (e) => {
-              if (!draggingRef.current) return;
-              updateScrub(e);
-            }
-          : undefined
-      }
-      onPointerUp={canScrub ? clearScrub : undefined}
-      onPointerCancel={canScrub ? clearScrub : undefined}
-    >
-      {/* Thumb-free pinned scrub readout at the top of the plot while dragging
-          so fingers never obscure the session value, delta, or PR tag. */}
-      {active && (
-        <div
+    <div className="relative rounded-xl has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-primary">
+      <div
+        ref={entrance}
+        data-testid="exercise-progress-scrub-surface"
+        data-no-page-swipe=""
+        className="relative h-[212px] cursor-pointer touch-pan-y select-none"
+        role="img"
+        aria-label={sentence()}
+        {...surface}
+      >
+        <svg
+          width={width}
+          height={HEIGHT}
+          viewBox={`0 0 ${width} ${HEIGHT}`}
+          className="block overflow-visible"
+          fill="none"
           aria-hidden="true"
-          data-testid="exercise-scrub-readout"
-          className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 rounded-lg bg-card/95 px-2.5 py-1 text-xs ring-1 ring-border elevated-shadow"
         >
-          <span className="truncate text-muted-foreground">
-            {formatDayMonthYear(new Date(active.date + "T12:00:00"))}
-          </span>
-          <span className="flex items-center gap-1.5 shrink-0">
-            <span className="font-mono tabular-nums font-semibold text-foreground">
-              {formatValue(active.value, unit)}
-            </span>
-            {activeDelta !== null && activeDelta !== 0 && (
-              <span className="font-mono tabular-nums text-muted-foreground">
-                ({activeDelta > 0 ? "+" : "−"}
-                {formatValue(Math.abs(activeDelta), unit)})
-              </span>
+          <defs>
+            <linearGradient id={`${ids}-fill`} x1="0" x2="0" y1="0" y2="1">
+              <stop style={{ stopColor: accent, stopOpacity: 0.34 }} />
+              <stop offset="1" style={{ stopColor: accent, stopOpacity: 0 }} />
+            </linearGradient>
+            <radialGradient id={`${ids}-light`}>
+              <stop
+                offset=".25"
+                style={{ stopColor: accent, stopOpacity: 0.5 }}
+              />
+              <stop offset="1" style={{ stopColor: accent, stopOpacity: 0 }} />
+            </radialGradient>
+          </defs>
+
+          {axis.ticks.map((tick) => {
+            const at =
+              BOTTOM -
+              ((tick - axis.lo) * (BOTTOM - TOP)) / (axis.hi - axis.lo || 1);
+            return (
+              <g key={tick}>
+                <path
+                  d={`M${LEFT} ${at}H${width}`}
+                  className="stroke-border"
+                  strokeDasharray="2 5"
+                />
+                <text
+                  x={LEFT - 14}
+                  y={at + 4}
+                  textAnchor="end"
+                  fontSize="12"
+                  className="fill-muted-foreground font-figure tabular-nums"
+                >
+                  {tick >= 1000 ? abbreviateK(tick) : String(tick)}
+                </text>
+              </g>
+            );
+          })}
+
+          <path
+            data-chart-area=""
+            d={`${line}L${points[last][0]} ${BOTTOM + 6}L${points[0][0]} ${BOTTOM + 6}Z`}
+            fill={`url(#${ids}-fill)`}
+          />
+          <path
+            data-chart-line=""
+            d={line}
+            style={{ stroke: accent }}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <g data-chart-dots="">
+            {data.length <= DOTS_MAX &&
+              points.map(([cx, cy], i) =>
+                i === bestAt ? null : (
+                  <circle
+                    key={data[i].id}
+                    cx={cx}
+                    cy={cy}
+                    r={3.2}
+                    style={{ fill: accent }}
+                  />
+                )
+              )}
+          </g>
+
+          <g data-chart-fade="">
+            {
+              <path
+                d={`M0 ${TOP - 8}V${BOTTOM + 10}`}
+                className={cn("stroke-foreground", settle)}
+                style={{ transform: `translateX(${lineX}px)` }}
+                strokeWidth={1.5}
+                strokeDasharray="3 4"
+                opacity={0.7}
+              />
+            }
+            <circle
+              r={26}
+              fill={`url(#${ids}-light)`}
+              className={cn(glide)}
+              style={{ transform: `translate(${x}px, ${y}px)` }}
+            />
+            {/* Gold means a best across Tropos (DS3). The ring is the page's
+                own colour, which lifts the point off its line. */}
+            {best && (
+              <circle
+                data-best-point=""
+                cx={points[bestAt][0]}
+                cy={points[bestAt][1]}
+                r={6}
+                className="fill-achievement stroke-background"
+                strokeWidth={2}
+              />
             )}
-            {active.isPR && (
-              <span className="rounded-full bg-achievement/15 px-1.5 py-0.5 text-xs font-semibold text-achievement-strong">
-                Best
-              </span>
-            )}
-          </span>
-        </div>
-      )}
+            <circle
+              data-chosen-point={data[on].id}
+              r={9}
+              className={cn(
+                "stroke-foreground",
+                on === bestAt && "fill-achievement",
+                glide
+              )}
+              style={{
+                transform: `translate(${x}px, ${y}px)`,
+                ...(on !== bestAt && { fill: accent }),
+              }}
+              strokeWidth={3}
+            />
+          </g>
 
-      <ResponsiveContainer width="100%" height={200}>
-        {/* `accessibilityLayer={false}`, because the wrapper above has
-            already done this properly: it declares the graphic atomic
-            with `role="img"` and gives it the full text alternative —
-            session count, range, latest value, best.
-
-            Recharts 3 defaults the layer to TRUE, which puts
-            `tabIndex="0"` and `role="application"` on the <svg> INSIDE
-            that `role="img"`. A focusable application region inside an
-            element the author declared to be a single image is the same
-            shape as a tab stop inside `aria-hidden`: the reader is
-            invited into a subtree that is not supposed to be entered,
-            and once there its own navigation keys stop working. The
-            sentence above is the accessible version of this chart; a
-            second, unnamed way in is not an improvement. */}
-        <LineChart
-          accessibilityLayer={false}
-          data={data}
-          margin={{ top: CHART_TOP_ROOM, right: 12, bottom: 5, left: 0 }}
-        >
-          <XAxis
-            dataKey="date"
-            tick={CHART_AXIS_TICK}
-            tickFormatter={tickFormatter}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis {...CHART_Y_AXIS_PROPS} width={40} domain={["auto", "auto"]} />
-          <Tooltip
-            cursor={{ stroke: "hsl(var(--border))", strokeWidth: 1 }}
-            content={(props) => {
-              // Suppress floating Recharts tooltip while touch-scrubbing so
-              // the pinned header readout stays clean and thumb-free.
-              if (active || !props.active || !props.payload?.length)
-                return null;
-              const point = props.payload[0].payload as ExerciseProgressPoint;
-              const label = formatDayMonthYear(
-                new Date(point.date + "T12:00:00")
-              );
-              // Container style comes from the shared token so this
-              // chart's tooltip matches the other analytics charts — it
-              // had drifted into a fourth bespoke treatment (bordered,
-              // shadowed, different padding).
-              return (
-                <div style={CHART_TOOLTIP_STYLE}>
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>
-                    {label}
-                  </div>
-                  <div className="font-mono tabular-nums font-semibold text-foreground">
-                    {formatValue(point.value, unit)}
-                    {point.isPR && (
-                      <span className="ml-1.5 text-xs font-bold text-achievement-strong">
-                        Best
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            }}
-          />
-          <Line
-            type="monotone"
-            dataKey="value"
-            stroke={accent}
-            strokeWidth={2.5}
-            dot={DotFn}
-            activeDot={{ r: 5 }}
-            isAnimationActive={false}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-
-      {active && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-7 bottom-7 w-[1.5px] -translate-x-1/2 opacity-75"
-          style={{
-            left: `calc(${PLOT_LEFT_PX}px + (100% - ${PLOT_LEFT_PX + PLOT_RIGHT_PX}px) * ${scrubFraction})`,
-            background: accent,
-          }}
+          {/* The first and last dates stand; the chosen one is a pill, and
+              an end it covers steps aside. */}
+          {[0, last].map((i) => (
+            <text
+              key={i}
+              x={i === 0 ? LEFT - 6 : width - 2}
+              y={205}
+              textAnchor={i === 0 ? "start" : "end"}
+              fontSize="13"
+              className="fill-muted-foreground motion-safe:transition-opacity"
+              opacity={
+                Math.abs(pillX - points[i][0]) < pillWidth / 2 + 46 ? 0 : 1
+              }
+            >
+              {dayText(data[i].date)}
+            </text>
+          ))}
+          <g
+            className={cn(settle)}
+            style={{ transform: `translateX(${pillX}px)` }}
+            data-testid="chosen-date"
+          >
+            <rect
+              x={-pillWidth / 2}
+              y={187}
+              width={pillWidth}
+              height={25}
+              rx={12.5}
+              className="fill-foreground"
+            />
+            <text
+              y={204}
+              textAnchor="middle"
+              fontSize="13"
+              fontWeight="700"
+              className="fill-background"
+            >
+              {picked}
+            </text>
+          </g>
+        </svg>
+      </div>
+      {/* The same choice for a screen reader and a keyboard: a slider with a
+          stop a session. */}
+      {
+        <RangeInput
+          className="sr-only w-px"
+          aria-label="Session"
+          min={0}
+          max={last}
+          step={1}
+          value={on}
+          aria-valuetext={`${formatDayMonth(day(data[on].date))}, ${formatValue(data[on].value, unit, true)}${on === bestAt ? ", best" : ""}`}
+          onChange={(e) => onChoose(Number(e.target.value))}
         />
-      )}
+      }
     </div>
   );
 }

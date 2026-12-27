@@ -1,8 +1,10 @@
 import { DURATION_BASE, EASE_DRAWER } from "@/lib/motion";
 import {
+  keptSwapStarts,
   rebasedPrescription,
   sessionExercise,
   sessionPrescription,
+  toSessionProgression,
   type SessionPrescription,
 } from "@/features/program/sessionCompletion";
 import type { CompletedSessionData } from "@/features/program/useProgram";
@@ -29,12 +31,15 @@ import {
   type LiftFinishEvent,
 } from "@/lib/liftFinish";
 import { holdSessionsInFlight } from "@/lib/sessionsInFlightHold";
-import { formatClock, formatDayMonthYear } from "@/utils/formatters";
+import { formatDayMonthYear } from "@/utils/formatters";
 import {
   showsRpeByDefault,
   toExperience,
 } from "@/features/program/experienceModel";
-import type { ProgramExercise } from "@/features/program/programTypes";
+import type {
+  ProgramExercise,
+  ProgramState,
+} from "@/features/program/programTypes";
 import { cn } from "@/lib/utils";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { liftDayLine } from "@/lib/liftDayLabel";
@@ -107,7 +112,6 @@ import RestAnnouncer, {
 import SetTypeChip from "@/components/workout/SetTypeChip";
 import { sessionRecords } from "@/features/program/sessionRecords";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Dialog } from "@/components/ui/Dialog";
 import { m, AnimatePresence } from "framer-motion";
 import { fetchSavedWorkouts } from "@/lib/savedWorkouts";
 import {
@@ -123,6 +127,7 @@ import { swappedForToday } from "@/features/program/sessionSwap";
 import { followedWeight } from "@/features/program/sessionSets";
 import { loadContextFrom } from "@/features/program/startingLoads";
 import type { SwapToKeep } from "@/components/workout/KeepSwapSheet";
+import type { LoadedBar } from "@/components/workout/PlateCalculatorSheet";
 import {
   buildInitialSetLogs,
   toCompletionSetLogs,
@@ -205,6 +210,7 @@ import {
   computeDraftIdentity,
   createWorkoutCompletionId,
   draftLayout,
+  removeWorkoutDraft,
 } from "@/hooks/useWorkoutDraft";
 import { logger } from "@/lib/logger";
 import { useScrollEdges } from "@/hooks/useScrollEdges";
@@ -240,19 +246,25 @@ import {
   type EarlierSessions,
 } from "@/lib/firstSession";
 import type { LiftMomentFacts, PostMoment } from "@/lib/postMoments";
+import { keepReward, rewardIn, type LastReward } from "@/lib/lastReward";
+import { sessionLeadIndex } from "@/lib/formArtCutouts";
 import GuideHint from "@/components/guide/GuideHint";
 import { firstSetBody } from "@/lib/firstGuide";
 import { nothingToLoad } from "@/lib/homeHero";
 import { liftUnitLabel, loadIn, loadToKg, type LiftUnit } from "@/lib/liftLoad";
 import { sessionWork, workFigure } from "@/lib/liftFigures";
 import {
-  formatKitLoad,
   formatTargetLoad,
   kitLoadIn,
   kitLoadToKg,
   loadGridFor,
   targetLoadKg,
 } from "@/features/program/loadSteps";
+import { nextSetLoad } from "@/features/program/setLoad";
+import ResumeWorkoutSheet, {
+  OtherWorkoutSheet,
+} from "@/components/workout/ResumeWorkoutSheet";
+import { otherUnfinished, unfinishedWorkout } from "@/lib/unfinishedWorkout";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useLiftLiveActivity } from "@/hooks/useLiftLiveActivity";
 import { useWatchLiftCompanion } from "@/hooks/useWatchLiftCompanion";
@@ -401,27 +413,6 @@ function targetLoad(
   return bodyweight ? " · Bodyweight" : "";
 }
 
-/** A set as the rest band names what comes next, in the lifter's unit:
- *  "15 kg × 10", "+10 kg × 8" on a bodyweight lift with load added,
- *  "12 reps" with no load, "30 s" for a hold. */
-function nextSetLoad(
-  set: { weight: number; reps: number; noReps?: boolean },
-  exercise: Pick<ProgramExercise, "exerciseId" | "repUnit">,
-  unit: LiftUnit
-): string {
-  // An emptied field is no count yet; a 0 typed is one (H5).
-  if (set.reps === 0 && !set.noReps) return "";
-  const count =
-    exercise.repUnit === "seconds"
-      ? `${set.reps} s`
-      : set.weight > 0
-        ? `${set.reps}`
-        : `${set.reps} ${set.reps === 1 ? "rep" : "reps"}`;
-  if (set.weight <= 0) return count;
-  const added = isBodyweightExerciseId(exercise.exerciseId) ? "+" : "";
-  return `${added}${formatKitLoad(set.weight, unit, exercise.exerciseId)} × ${count}`;
-}
-
 /** What a set's weight is checked against before it logs (Lift16): today's
  *  plan, or a heavier weight already said yes to for this lift today, so
  *  the second set at a confirmed weight doesn't ask again. */
@@ -490,6 +481,8 @@ interface Props {
   sessionMinutes?: number;
   /** Whether the plan uses fractional small plates (1.25 kg / 2.5 lb barbell steps). */
   smallPlates?: boolean;
+  /** How the plan steps a lift, for what a kept swap would start at. */
+  plan?: Pick<ProgramState, "settings" | "currentPhase">;
   progressionBaseline?: ProgramExercise[];
   /** Every lift of the plan, each in its slot: a lift starts from the last
    *  session that ran its slot (`lastSetsBySlot`). Train passes it; a saved
@@ -519,6 +512,9 @@ interface Props {
   /** Opened from a Resume tap (the In progress strip): a draft found for
    *  this session carries on without asking "Resume workout?" again. */
   resumeDraft?: boolean;
+  /** Opens another workout left unfinished, at its own address. Without it
+   *  the session does not ask about one. */
+  onResumeOther?: (target: string) => void;
   /** Optional prefilled exercises (e.g. Repeat workout from WorkoutDetail)
    *  used only when no draft exists yet, keeping the caller's draft identity
    *  stable so resuming from SessionsInFlight continues the session cleanly. */
@@ -541,6 +537,7 @@ export default function WorkoutSession({
   deloadWeek = false,
   sessionMinutes,
   smallPlates = false,
+  plan,
   progressionBaseline,
   planLifts,
   programmeContext,
@@ -552,6 +549,7 @@ export default function WorkoutSession({
   hardRunBefore,
   weekOffers,
   resumeDraft = false,
+  onResumeOther,
   initialExercises,
   initialDayName,
   completionExtras,
@@ -685,6 +683,12 @@ export default function WorkoutSession({
   }, [firstSessionUid, source]);
   const [showResumePrompt, setShowResumePrompt] = useState(
     initialDraft !== null && !initialDraft.completionPending && !resumeDraft
+  );
+  /* Another workout with sets done, asked about before this one starts. */
+  const [other, setOther] = useState(() =>
+    initialDraft || resumeDraft || !onResumeOther
+      ? null
+      : otherUnfinished(user?.uid, draftIdentity)
   );
   const resumeCursor = initialDraft
     ? nextIncompleteSet(initialDraft.setLogs, initialDraft.currentExIndex)
@@ -858,6 +862,10 @@ export default function WorkoutSession({
   const [volumeBest, setVolumeBest] = useState<VolumeBestMap>({});
   const firedVolumePRs = useRef<Set<string>>(new Set());
   const [showPlates, setShowPlates] = useState(false);
+  /* The plates each lift was last loaded with, where the plate sheet did it:
+     nothing else says which plates made a weight. By the lift, so a swap
+     starts unknown, and only while the workout is open. */
+  const [loadedBars, setLoadedBars] = useState<Record<string, LoadedBar>>({});
   const [sessionCounts, setSessionCounts] = useState<Record<string, number>>(
     {}
   );
@@ -1143,6 +1151,7 @@ export default function WorkoutSession({
       const stored = saveDraft({
         dayIndex,
         dayName: day.dayName,
+        ...(dayLabel ? { dayLabel } : {}),
         setLogs,
         exerciseNotes,
         elapsedSeconds: elapsedSecondsSince(sessionStartedAt),
@@ -1183,6 +1192,7 @@ export default function WorkoutSession({
     currentExIndex,
     dayIndex,
     day.dayName,
+    dayLabel,
     saveDraft,
     prescription,
     initialDay.exercises.length,
@@ -1225,8 +1235,6 @@ export default function WorkoutSession({
       flushPendingDraft();
     };
   }, [flushPendingDraft]);
-
-  const formatElapsed = formatClock;
 
   /* Leaving keeps a workout that has a draft, and Home and Train offer it
      back with Resume, so every way out says so, once, and a close does not
@@ -1468,6 +1476,18 @@ export default function WorkoutSession({
   }, [currentExercise, plateWeightKg, isBarbell, liftUnit, smallPlates]);
 
   const currentSets = setLogs[currentExIndex] ?? [];
+  const barKey = currentExercise?.exerciseId || currentExercise?.name || "";
+  /* Known only if the set just done was done at that load: a weight changed
+     by hand since is other plates. */
+  const lastDone = currentSets
+    .slice(0, currentSetIndex)
+    .filter((set) => set.completed)
+    .at(-1);
+  const lastBar =
+    lastDone &&
+    Math.abs((loadedBars[barKey]?.weightKg ?? -1) - lastDone.weight) < 0.01
+      ? loadedBars[barKey]
+      : undefined;
   // Warm-ups are optional, so the session's progress counts the sets that
   // count, as the saved workout does.
   const countedInSession = countedSets(setLogs.flat());
@@ -2627,23 +2647,47 @@ export default function WorkoutSession({
     setCurrentSetIndex(first >= 0 ? first : 0);
   };
 
-  /** The swaps Finish asks about: those not decided yet with a set done. */
+  /** The swaps Finish asks about: those not decided yet with a set done, in
+   *  a workout of the plan. A saved routine is no part of it, so the answer
+   *  went nowhere there; its own finish asks whether to update the routine. */
   const swapsToAsk = (finishing: SessionPrescription) =>
     (finishing.swaps ?? []).filter(
       (swap) =>
+        source === "programme" &&
         swap.keep === undefined &&
         (setLogs[swap.index] ?? []).some(
           (set) => set.completed && set.type !== "warmup"
         )
     );
 
-  /** Finish's one answer about today's swaps, then the save. */
-  const decideSwaps = async (keep: boolean) => {
+  /** Where each swap would start in the plan, for the question. It never
+   *  costs the save: left out if it can't be worked out. */
+  const swapStarts = (finishing: SessionPrescription) => {
+    try {
+      const progression = toSessionProgression({
+        completionId: completionIdRef.current,
+        date: sessionDay,
+        prescription: finishing,
+        setLogs: toCompletionSetLogs(setLogs),
+        sessionVariant,
+        ...(hardRunBefore?.(originalStartedAt) ? { afterHardRun: true } : {}),
+      });
+      if (plan && progression) return keptSwapStarts(plan, progression);
+    } catch (err) {
+      logger.warn("[WorkoutSession] swap's start not worked out", err);
+    }
+    return new Map<number, ProgramExercise>();
+  };
+
+  /** Finish's answer about today's swaps, each its own, then the save. */
+  const decideSwaps = async (kept: readonly number[]) => {
     const asked = new Set(swapsToAsk(prescription).map((swap) => swap.index));
     const decided: SessionPrescription = {
       ...prescription,
       swaps: (prescription.swaps ?? []).map((swap) =>
-        asked.has(swap.index) ? { ...swap, keep } : swap
+        asked.has(swap.index)
+          ? { ...swap, keep: kept.includes(swap.index) }
+          : swap
       ),
     };
     setPrescription(decided);
@@ -2692,6 +2736,42 @@ export default function WorkoutSession({
     };
   };
 
+  /** The first or best this workout's finish screen celebrates, for Home to
+   *  say once more tomorrow; null for a routine one. */
+  const rewardNote = (
+    moments: readonly PostMoment[] | null | undefined,
+    firstLift: boolean
+  ): Omit<LastReward, "id"> | null => {
+    const rewarded = rewardIn(moments, firstLift);
+    if (!rewarded) return null;
+    const { first, best } = rewarded;
+    const pr = !first && best?.kind === "pr" ? best : null;
+    const done = day.exercises.filter((_, exIdx) =>
+      (setLogs[exIdx] ?? []).some((s) => s.completed && s.type !== "warmup")
+    );
+    const before = pr
+      ? [...prResults.entries()].find(
+          ([key, result]) =>
+            result.kind === "best" &&
+            key.slice(0, key.lastIndexOf(":")) === pr.exercise &&
+            result.weight === pr.weightKg &&
+            result.reps === pr.reps
+        )?.[1].bestBeforeSession
+      : null;
+    return {
+      sport: "lift",
+      day: sessionDay,
+      ...rewarded,
+      exerciseId: pr
+        ? day.exercises.find((ex) => ex.name === pr.exercise)?.exerciseId
+        : done[sessionLeadIndex(done)]?.exerciseId,
+      setBefore: before ? { weightKg: before.weight, reps: before.reps } : null,
+      kg: sessionWork(setLogs, day.exercises).volumeKg,
+      sets: setLogs.flat().filter((s) => s.completed && s.type !== "warmup")
+        .length,
+    };
+  };
+
   const handleFinish = async (decided?: SessionPrescription) => {
     // Nothing to save, or a save already running or done.
     if (!liftFinishView(finishRef.current).canSave) return;
@@ -2699,12 +2779,22 @@ export default function WorkoutSession({
     // Asked once, before the save: whether to keep today's swaps.
     const asks = swapsToAsk(finishing);
     if (asks.length > 0) {
+      const starts = swapStarts(finishing);
+      const named = (ex: ProgramExercise | undefined) => ({
+        exerciseId: ex?.exerciseId ?? "",
+        name: ex?.name ?? "",
+      });
       setKeepQuestion({
         open: true,
-        swaps: asks.map((swap) => ({
-          today: day.exercises[swap.index]?.name ?? "",
-          planned: plannedAt(swap.index)?.name ?? "",
-        })),
+        swaps: asks.map(({ index }) => {
+          const start = starts.get(index);
+          return {
+            index,
+            today: named(day.exercises[index]),
+            planned: named(plannedAt(index)),
+            startsAt: start ? nextSetLoad(start, start, liftUnit) : "",
+          };
+        }),
       });
       return;
     }
@@ -2718,6 +2808,7 @@ export default function WorkoutSession({
       const recoveryStored = saveDraft({
         dayIndex,
         dayName: day.dayName,
+        ...(dayLabel ? { dayLabel } : {}),
         setLogs,
         exerciseNotes,
         elapsedSeconds: sessionDurationMinutes * 60,
@@ -2766,8 +2857,15 @@ export default function WorkoutSession({
       if (completionUid && auth.currentUser?.uid !== completionUid) return;
       // The workout is saved: the landing, as the finish screen comes up.
       haptic("finish");
+      const firstLift = isFirstOfSport(earlierSessionRef.current, "lift");
       setFinishMoments(receipt.moments ?? null);
-      setFinishFirstOfSport(isFirstOfSport(earlierSessionRef.current, "lift"));
+      setFinishFirstOfSport(firstLift);
+      if (completionUid)
+        keepReward(
+          completionUid,
+          receipt.workoutId,
+          rewardNote(receipt.moments, firstLift)
+        );
       const queuedReceipt =
         receipt.syncStatus === "queued" ? receipt.sync : null;
       const acknowledge = () => {
@@ -2854,6 +2952,15 @@ export default function WorkoutSession({
       // it) is not left running: it waits for a retry.
       if (finishRef.current.kind === "saving") sendFinish({ type: "failed" });
     }
+  };
+
+  /** This workout starts with another one left as it is, or deleted: its
+   *  clock is from now, not from when the question came up. */
+  const startOverOther = () => {
+    const now = Date.now();
+    setSessionStartedAt(now);
+    setOriginalStartedAt(now);
+    setOther(null);
   };
 
   const handleStartFresh = () => {
@@ -3005,11 +3112,9 @@ export default function WorkoutSession({
         />
         <KeepSwapSheet
           open={keepQuestion.open}
+          dayName={dayLabel ?? liftDayLine(sessionName)}
           swaps={keepQuestion.swaps}
-          onDecide={decideSwaps}
-          onClose={() =>
-            setKeepQuestion((question) => ({ ...question, open: false }))
-          }
+          onDecide={(kept) => void decideSwaps(kept)}
         />
         {/* The 50th or 100th session, or a year of Tropos, full screen
             over the saved finish (App1 Q58). */}
@@ -3034,13 +3139,6 @@ export default function WorkoutSession({
       </Suspense>
     );
   }
-
-  const draftCompletedSets = initialDraft
-    ? initialDraft.setLogs.reduce(
-        (sum, exSets) => sum + exSets.filter((s) => s.completed).length,
-        0
-      )
-    : 0;
 
   // The guide's first-set hint (FV1): an account's first workout, before
   // any set is done, while nothing sits over the rows.
@@ -3095,6 +3193,7 @@ export default function WorkoutSession({
             menuFor === null &&
             !showFormGuide &&
             !showResumePrompt &&
+            !other &&
             !editingSet &&
             (!rest || setHelpRequest > 0)
           }
@@ -3136,53 +3235,34 @@ export default function WorkoutSession({
           />
         )}
         {showResumePrompt && initialDraft && (
-          <Dialog
-            open
+          <ResumeWorkoutSheet
+            workout={{
+              ...unfinishedWorkout(initialDraft),
+              name: dayLabel ?? liftDayLine(sessionName),
+            }}
+            unit={liftUnit}
+            onResume={() => setShowResumePrompt(false)}
+            onDiscard={handleStartFresh}
             onClose={onClose}
-            title="Resume workout?"
-            description="You left this workout in progress earlier."
-            size="md"
-            position="bottom"
-            overlayClassName="z-[60]"
-            className="z-[60] max-h-[calc(100dvh-2rem)] overflow-y-auto"
-          >
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>
-                <span className="font-mono tabular-nums">
-                  {draftCompletedSets}
-                </span>{" "}
-                sets logged
-              </span>
-              <span>·</span>
-              <span>
-                <span className="font-mono tabular-nums">
-                  {formatElapsed(initialDraft.elapsedSeconds)}
-                </span>{" "}
-                elapsed
-              </span>
-            </div>
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-              <Button
-                className="flex-1"
-                onClick={() => {
-                  haptic("light");
-                  setShowResumePrompt(false);
-                }}
-              >
-                Resume
-              </Button>
-              <Button
-                variant="secondary"
-                className="flex-1"
-                onClick={() => {
-                  haptic("medium");
-                  handleStartFresh();
-                }}
-              >
-                Start fresh
-              </Button>
-            </div>
-          </Dialog>
+          />
+        )}
+        {other && user && onResumeOther && (
+          <OtherWorkoutSheet
+            uid={user.uid}
+            workout={other}
+            unit={liftUnit}
+            starting={
+              dayLabel ??
+              (source === "free" ? "a new workout" : liftDayLine(sessionName))
+            }
+            onResume={() => onResumeOther(other.resumeTarget)}
+            onStart={startOverOther}
+            onDiscard={() => {
+              removeWorkoutDraft(user.uid, other.draft.identity);
+              startOverOther();
+            }}
+            onClose={onClose}
+          />
         )}
 
         {/* Top Bar — the day named as Train names it ("Pull B"), with Finish
@@ -4605,6 +4685,10 @@ export default function WorkoutSession({
                 warmups={currentSets
                   .filter((set) => set.type === "warmup")
                   .map(({ weight, reps }) => ({ weight, reps }))}
+                lastBar={lastBar}
+                onLoaded={(bar) =>
+                  setLoadedBars((bars) => ({ ...bars, [barKey]: bar }))
+                }
                 onApplyWeight={
                   focusOpen
                     ? (nextWeightKg) =>

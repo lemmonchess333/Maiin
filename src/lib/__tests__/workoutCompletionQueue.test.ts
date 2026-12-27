@@ -6,7 +6,7 @@ import {
   workoutCompletionDayIdentity,
   flushQueue,
   getQueueLength,
-  getFailedWorkoutCompletionCount,
+  unsyncedCounts,
 } from "../offlineQueue";
 import {
   resetFirestore,
@@ -199,7 +199,7 @@ describe("durable workout completion replay", () => {
     await reconnect();
     await expect(first).resolves.toBe("failed");
     expect(getQueueLength("user-a")).toBe(1);
-    expect(getFailedWorkoutCompletionCount("user-a")).toBe(1);
+    expect(unsyncedCounts("user-a").refused).toBe(1);
     online.mockReturnValue(false);
     const retry = queueWorkoutCompletion(db, "user-a", "routine-one", {
       ...workout(),

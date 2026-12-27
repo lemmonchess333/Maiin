@@ -114,7 +114,7 @@ function openPortion(calories: number) {
     // A row is named by what it shows, then what a tap does.
     name: new RegExp(`^Oats\\b.* ${calories} kcal\\b.*, edit$`),
   });
-  fireEvent.keyDown(row, { key: "Enter" });
+  fireEvent.click(row);
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -174,9 +174,7 @@ describe("serving preview and saved portion", () => {
         <Food />
       </MemoryRouter>
     );
-    fireEvent.keyDown(screen.getByRole("button", { name: /^Rice .*, edit$/ }), {
-      key: "Enter",
-    });
+    fireEvent.click(screen.getByRole("button", { name: /^Rice .*, edit$/ }));
     fireEvent.change(await screen.findByLabelText("Grams"), {
       target: { value: "150" },
     });

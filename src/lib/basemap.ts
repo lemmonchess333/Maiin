@@ -27,6 +27,7 @@ import {
 } from "maplibre-gl";
 // The credit's placement and dark styling, loaded with the maps.
 import "./basemapCredit.css";
+import { BASEMAP_CREDIT } from "./basemapCreditText";
 import { THEME } from "./theme";
 
 export const BASEMAP_ORIGIN = "https://tiles.openfreemap.org";
@@ -135,15 +136,6 @@ export function addBasemapCredit(
     map.off("click", fold);
   };
 }
-
-/**
- * The credit as the live map's control shows it: the basemap's TileJSON
- * attribution (`tiles.openfreemap.org/planet`) as text. The run card's map
- * image carries it in its corner (`burnBasemapCredit`), where no control
- * can.
- */
-export const BASEMAP_CREDIT =
-  "OpenFreeMap © OpenMapTiles Data from OpenStreetMap";
 
 /** HTML attribution as the text the control shows. */
 function creditText(html: string): string {

@@ -14,6 +14,7 @@ import {
   within,
 } from "@testing-library/react";
 import SessionHero, { PhotoHeroFrame } from "../SessionHero";
+import { DAYLIGHT, HOME_PHOTOS } from "@/lib/homePhotos";
 
 afterEach(cleanup);
 
@@ -41,6 +42,52 @@ describe("the photograph", () => {
     expect(container.querySelector("[data-hero-pending]")).not.toBeNull();
     expect(container.querySelector("img")).toBeNull();
     expect(read(container)).toBe("");
+  });
+});
+
+/* The light theme's bright pictures (§14bd). */
+describe("a photograph with a daylight partner", () => {
+  const root = document.documentElement;
+  const [easy] = HOME_PHOTOS.easy;
+  const hero = (photo: string) =>
+    render(<SessionHero sport="run" title="Easy run" photo={photo} />)
+      .container;
+  afterEach(() => {
+    root.classList.remove("dark");
+  });
+
+  it("gives way to it in the light theme, with dark words and a dark clock", () => {
+    const container = hero(easy);
+    expect(container.querySelector("img")).toHaveAttribute(
+      "src",
+      DAYLIGHT[easy].src
+    );
+    expect(container.querySelector(".photo-hero__words")).not.toHaveClass(
+      "dark"
+    );
+    expect(root).toHaveAttribute("data-cover-tone", "light");
+    cleanup();
+    expect(root).not.toHaveAttribute("data-cover-tone");
+  });
+
+  it("keeps its own look in the dark theme", () => {
+    root.classList.add("dark");
+    const container = hero(easy);
+    expect(container.querySelector("img")).toHaveAttribute("src", easy);
+    expect(container.querySelector(".photo-hero__words")).toHaveClass(
+      "dark",
+      "on-photo"
+    );
+    expect(root).not.toHaveAttribute("data-cover-tone");
+  });
+
+  it("is not asked of a photograph without one, or of a card", () => {
+    const [push] = HOME_PHOTOS.push;
+    expect(hero(push).querySelector("img")).toHaveAttribute("src", push);
+    expect(root).not.toHaveAttribute("data-cover-tone");
+    cleanup();
+    const { container } = render(<PhotoHeroFrame card photo={easy} />);
+    expect(container.querySelector("img")).toHaveAttribute("src", easy);
   });
 });
 
@@ -144,11 +191,15 @@ describe("the words", () => {
     expect(onOpen).toHaveBeenCalledOnce();
   });
 
-  it("is a small card with no photograph for a day's second session", () => {
+  it("is a small card with a small picture for a day's second session", () => {
     const { container } = render(
       <SessionHero sport="run" variant="compact" title="Easy 30" photo="/a" />
     );
-    expect(container.querySelector("img, .photo-hero")).toBeNull();
+    expect(container.querySelector(".photo-hero")).toBeNull();
+    const img = container.querySelector("img")!;
+    expect(img).toHaveAttribute("src", "/a");
+    expect(img).toHaveAttribute("alt", "");
+    expect(img).toHaveClass("size-[52px]");
     expect(read(container)).toContain("Also today");
   });
 });
@@ -176,7 +227,9 @@ describe("words on a photograph are dark-theme words in both themes", () => {
   });
 
   it("the words carry both classes", () => {
-    const { container } = render(<SessionHero sport="lift" title="Pull A" />);
+    const { container } = render(
+      <SessionHero sport="lift" title="Push A" photo={HOME_PHOTOS.push[0]} />
+    );
     expect(container.querySelector(".photo-hero__words")).toHaveClass(
       "dark",
       "on-photo"
@@ -204,6 +257,8 @@ describe("with Reduce Motion on, the photograph is in its place at once", () => 
       body,
     }));
 
+  /* A selector less what only narrows it (`:not()`, a variant, a session's
+     sport): the still rule names the element, and holds every form of it. */
   it("moves nothing that usePhotoCover's measurements place", () => {
     const placed = new Set(
       rules(css("src/styles/components.css"))
@@ -211,7 +266,12 @@ describe("with Reduce Motion on, the photograph is in its place at once", () => 
           /:[^;]*var\(--cover-(top|left|right|words)\b/.test(body)
         )
         .flatMap(({ parts }) => parts)
-        .map((part) => part.replace(/^:root|:not\([^)]*\)|--short|--card/g, ""))
+        .map((part) =>
+          part.replace(
+            /^:root|:not\([^)]*\)|\[data-[^\]]*\]|--short|--card/g,
+            ""
+          )
+        )
     );
     expect(placed).toContain(".photo-hero::after");
     expect(placed).toContain(".photo-hero__photo::before");

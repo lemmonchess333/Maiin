@@ -48,7 +48,12 @@ describe("InteractiveMedalStage", () => {
   it("passes static children straight through when disabled (pre-reveal or Reduce Motion)", () => {
     supportsWebGLMock.mockReturnValue(true);
     render(
-      <InteractiveMedalStage enabled={false} width={120} height={120} spec={SPEC}>
+      <InteractiveMedalStage
+        enabled={false}
+        width={120}
+        height={120}
+        spec={SPEC}
+      >
         <div data-testid="static-badge">Static Badge</div>
       </InteractiveMedalStage>
     );
@@ -72,7 +77,13 @@ describe("InteractiveMedalStage", () => {
   it("mounts lazy 3D Medal3DCanvas on WebGL devices and falls back cleanly if context fails", async () => {
     supportsWebGLMock.mockReturnValue(true);
     render(
-      <InteractiveMedalStage enabled preload width={120} height={120} spec={SPEC}>
+      <InteractiveMedalStage
+        enabled
+        preload
+        width={120}
+        height={120}
+        spec={SPEC}
+      >
         <div data-testid="static-badge">Static Badge</div>
       </InteractiveMedalStage>
     );

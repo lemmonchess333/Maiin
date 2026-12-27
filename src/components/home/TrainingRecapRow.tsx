@@ -5,6 +5,8 @@ import { useAuth } from "@/lib/auth";
 import RevealBoundary from "@/components/RevealBoundary";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { PRESS_CARD } from "@/components/ui/buttonClasses";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
+import { parseLocalDate } from "@/lib/dateHelpers";
 import { haptic } from "@/lib/haptic";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { startDayKey } from "@/lib/startDay";
@@ -27,16 +29,18 @@ const TrainingRecapStory = lazyRetry(
 export default function TrainingRecapRow() {
   const { user, profile } = useAuth();
   const uid = user?.uid ?? null;
-  const [now] = useState(() => new Date());
+  // The day it is, not the one Home was opened on: Home stays mounted.
+  const todayKey = useLocalDateKey();
   const [open, setOpen] = useState<RecapPeriod | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const shown = useCallback(() => {
     if (uid && open) rememberRecapSeen(uid, open.key);
   }, [uid, open]);
   if (!uid) return null;
-  const offered = recapsOffered(now, startDayKey(profile?.createdAt)).filter(
-    (period) => open?.key !== period.key && !recapSeen(uid, period.key)
-  );
+  const offered = recapsOffered(
+    parseLocalDate(todayKey),
+    startDayKey(profile?.createdAt)
+  ).filter((period) => open?.key !== period.key && !recapSeen(uid, period.key));
 
   return (
     <>

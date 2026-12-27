@@ -2,7 +2,10 @@ import { Button } from "@/components/ui/Button";
 import { withPlannedRest } from "@/lib/intervalRest";
 import { localDateString } from "@/lib/dateHelpers";
 import { Check, ChevronRight, Lock, Play } from "lucide-react";
+import EasierLink from "@/components/home/EasierLink";
 import HeroActions from "@/components/home/HeroActions";
+import HeroInProgress from "@/components/home/HeroInProgress";
+import { inProgressMeta } from "@/lib/sessionStanding";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { track as trackPaywall } from "@/lib/paywallAnalytics";
@@ -104,6 +107,7 @@ export default function RunCTACard({
   freeLine = null,
   variant = "hero",
   readiness = null,
+  offerEasier = false,
 }: {
   todayRun: ScheduledRunDay | null;
   /** A long run that finishes at race pace says so in its name
@@ -141,6 +145,9 @@ export default function RunCTACard({
     easierSummary?: string;
     connectBody?: (() => Promise<void>) | null;
   } | null;
+  /** The morning after a missed day: the easy run is offered under the
+   *  name of a hard one, in place of its line (`EasierLink`). */
+  offerEasier?: boolean;
   /** `compact`: the second session of a day with two, under the hero. */
   variant?: "hero" | "compact";
 }) {
@@ -227,110 +234,127 @@ export default function RunCTACard({
     });
     navigate(startTarget);
   };
+  const easierTarget = readiness?.easierTarget;
+  const startEasier = easierTarget
+    ? function () {
+        unlockSpeech();
+        trackHomeEvent("home_card_tapped", {
+          card: "today_run",
+          action: "start",
+        });
+        navigate(easierTarget);
+      }
+    : null;
+  const easierFirst =
+    offerEasier &&
+    !!startEasier &&
+    startable &&
+    !inProgress &&
+    !locked &&
+    variant === "hero";
 
-  const action =
-    startable && inProgress ? (
-      <InProgressStrip
-        session={inProgress}
-        onCard
-        raised={variant === "hero"}
-        onResume={function () {
-          trackHomeEvent("home_card_tapped", {
-            card: "today_run",
-            action: inProgress.reviewPending ? "review" : "resume",
-          });
-          navigate(inProgress.resumeTarget);
-        }}
-      />
-    ) : startable && locked ? (
-      <div
+  const resume = function () {
+    if (!inProgress) return;
+    trackHomeEvent("home_card_tapped", {
+      card: "today_run",
+      action: inProgress.reviewPending ? "review" : "resume",
+    });
+    navigate(inProgress.resumeTarget);
+  };
+  const underWay = startable && variant === "hero" ? inProgress : null;
+
+  const action = underWay ? (
+    <HeroInProgress session={underWay} onResume={resume} />
+  ) : startable && inProgress ? (
+    <InProgressStrip
+      session={inProgress}
+      onCard
+      raised={false}
+      onResume={resume}
+    />
+  ) : startable && locked ? (
+    <div
+      className={
+        variant === "hero" ? "space-y-2" : "flex flex-wrap items-center gap-2"
+      }
+    >
+      <Button
+        variant={variant === "hero" ? "neutral" : "sport-tinted"}
         className={
-          variant === "hero" ? "space-y-2" : "flex flex-wrap items-center gap-2"
+          variant === "hero"
+            ? "pointer-events-auto w-full text-base"
+            : "pointer-events-auto shrink-0"
         }
+        onClick={start}
       >
-        <Button
-          variant={variant === "hero" ? "neutral" : "sport-tinted"}
-          className={
-            variant === "hero"
-              ? "pointer-events-auto w-full text-base"
-              : "pointer-events-auto shrink-0"
-          }
-          onClick={start}
-        >
-          <Play className="size-4 fill-current" aria-hidden="true" />
-          Free run
-        </Button>
-        <ProButton hero={variant === "hero"} navigate={navigate} />
-      </div>
-    ) : startable ? (
-      variant === "hero" ? (
-        <div className="space-y-3">
-          {readiness && (
-            <ReadinessStrip
-              readiness={readiness.today.readiness}
-              feel={readiness.today.feel}
-              onFeel={readiness.today.setFeel}
-              easierSummary={readiness.easierSummary}
-              onConnectBody={readiness.connectBody ?? null}
-              onEasier={
-                readiness.easierTarget
-                  ? function () {
-                      unlockSpeech();
-                      trackHomeEvent("home_card_tapped", {
-                        card: "today_run",
-                        action: "start",
-                      });
-                      navigate(readiness.easierTarget!);
-                    }
-                  : null
-              }
-            />
-          )}
-          {/* The screen's one full-width filled button is neutral (DS4,
-              DESIGN_GUIDE §14i): the running colour stays on the data. */}
-          <HeroActions openLabel={openLabel} onOpen={openDay}>
-            <Button
-              variant="neutral"
-              className="pointer-events-auto w-full min-w-0 text-base"
-              onClick={start}
-            >
-              <Play className="size-4 fill-current" aria-hidden="true" />
-              Start run
-            </Button>
-          </HeroActions>
-        </div>
-      ) : (
-        /* The compact card under the hero keeps the screen to one filled
-           button (DESIGN_GUIDE §14m rule 21): coral, but tinted. */
-        <Button
-          variant="sport-tinted"
-          className="pointer-events-auto shrink-0"
-          onClick={start}
-        >
-          <Play className="size-4 fill-current" aria-hidden="true" />
-          Start run
-        </Button>
-      )
-    ) : (
-      <p
-        className={
-          isCompleted
-            ? "pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent"
-            : "pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground"
-        }
-      >
-        {isCompleted && (
-          <Check className="size-4 shrink-0" aria-hidden="true" />
-        )}
-        <span>{statusLabel}</span>
-        {isCompleted && (
-          <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground"
-            aria-hidden="true"
+        <Play className="size-4 fill-current" aria-hidden="true" />
+        Free run
+      </Button>
+      <ProButton hero={variant === "hero"} navigate={navigate} />
+    </div>
+  ) : startable ? (
+    variant === "hero" ? (
+      <div className="space-y-3">
+        {easierFirst && (
+          <EasierLink
+            summary={readiness?.easierSummary}
+            onEasier={startEasier}
           />
         )}
-      </p>
-    );
+        {readiness && (
+          <ReadinessStrip
+            readiness={readiness.today.readiness}
+            feel={readiness.today.feel}
+            onFeel={readiness.today.setFeel}
+            easierSummary={readiness.easierSummary}
+            onConnectBody={readiness.connectBody ?? null}
+            onEasier={easierFirst ? null : startEasier}
+          />
+        )}
+        {/* The screen's one full-width filled button is neutral (DS4,
+              DESIGN_GUIDE §14i): the running colour stays on the data. */}
+        <HeroActions openLabel={openLabel} onOpen={openDay}>
+          <Button
+            variant="neutral"
+            className="pointer-events-auto w-full min-w-0 text-base"
+            onClick={start}
+          >
+            <Play className="size-4 fill-current" aria-hidden="true" />
+            Start run
+          </Button>
+        </HeroActions>
+      </div>
+    ) : (
+      /* The compact card under the hero keeps the screen to one filled
+           button (DESIGN_GUIDE §14m rule 21): coral, but tinted. */
+      <Button
+        variant="sport-tinted"
+        aria-label="Start run"
+        className="pointer-events-auto shrink-0"
+        onClick={start}
+      >
+        <Play className="size-4 fill-current" aria-hidden="true" />
+        Start
+      </Button>
+    )
+  ) : (
+    <p
+      className={
+        isCompleted
+          ? "pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent"
+          : "pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground"
+      }
+    >
+      {isCompleted && <Check className="size-4 shrink-0" aria-hidden="true" />}
+      <span>{statusLabel}</span>
+      {isCompleted && (
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+      )}
+    </p>
+  );
 
   return (
     <SessionHero
@@ -338,7 +362,7 @@ export default function RunCTACard({
       variant={variant}
       title={other ?? (saysRepeats ? runHeroTitle(tmpl, runLabel) : runLabel)}
       repeats={saysRepeats ? runHeroRepeats(tmpl) : null}
-      meta={meta}
+      meta={underWay ? inProgressMeta(underWay) : meta}
       /* The compact card draws no line, so a locked run says why here. */
       description={
         locked && !other && variant === "compact"
@@ -346,7 +370,7 @@ export default function RunCTACard({
           : undefined
       }
       photo={runPhoto(tmpl?.type, day)}
-      line={line}
+      line={underWay || easierFirst ? null : line}
       action={action}
       preview={{
         label: openLabel,

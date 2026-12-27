@@ -160,7 +160,7 @@ export const FEATURES: Feature[] = [
   },
   {
     id: "sign-in-form",
-    title: "Sign-in form",
+    title: "Sign-in form, and Forgot password over it",
     needs: "signed-out",
     sources: ["src/pages/Login.tsx", "src/components/auth/**"],
     route: "*",
@@ -175,10 +175,18 @@ export const FEATURES: Feature[] = [
       { see: { css: "#login-password" } },
       { see: { css: 'button[type="submit"]' } },
       { absent: { role: "button", name: /create account/i } },
+      { absent: { css: '[role="alert"]' } },
+      /* With no address typed it asks for one, on a screen of its own over
+         the form; nothing is sent. */
+      { click: { role: "button", name: "Forgot password?" } },
+      { see: { role: "heading", name: "Reset your password", level: 1 } },
+      { see: { css: "#reset-email" } },
     ],
     expected:
-      "The drawn lifter facing the reader, the email and password fields, " +
-      "and a Sign in button; no error text before anything is typed.",
+      "The drawn lifter facing the reader, the email and password fields " +
+      "and a Sign in button, with no error text before anything is typed. " +
+      "Then Forgot password’s own screen: Reset your password, one email " +
+      "field with the cursor in it, and Send reset link at the foot.",
   },
   {
     /* Get started opened a sign-up form until A6 (#3487, 2026-11-22): it
@@ -248,6 +256,9 @@ export const FEATURES: Feature[] = [
       "src/lib/todaySession.ts",
       "src/lib/homeHero.ts",
       "src/components/WeekPulse*.tsx",
+      "src/features/streaks/StreakScreen.tsx",
+      "src/features/streaks/streakCalendar.ts",
+      "src/components/ui/OverlayScreen.tsx",
     ],
     route: "/",
     /* seed-e2e-user.ts makes every day but tomorrow a lift day, and no
@@ -261,6 +272,11 @@ export const FEATURES: Feature[] = [
       { dismiss: true },
       { see: { role: "group", name: "Today’s training", exact: true } },
       { see: { role: "button", name: WORKOUT.start, exact: true } },
+      // The flame opens the streak's page, over Home, and it closes.
+      { click: { role: "button", name: /-day streak, show the days$/ } },
+      { see: { role: "dialog", name: "Your streak" } },
+      { see: { role: "button", name: /, today(, logged|, rest day)?$/ } },
+      { click: { role: "button", name: "Close", exact: true } },
       { see: { role: "heading", name: HOME.heading, level: 1 } },
     ],
     expected:
@@ -551,6 +567,7 @@ export const FEATURES: Feature[] = [
       "src/components/progress/**",
       "src/lib/progressStory.ts",
       "src/lib/progressStoryWords.ts",
+      "src/lib/progressStoryMemory.ts",
       "src/lib/historyFigures.ts",
       "src/lib/analytics.ts",
       "src/components/muscles/**",
@@ -562,8 +579,9 @@ export const FEATURES: Feature[] = [
       { goto: "history" },
       { see: { role: "heading", name: "Progress", level: 1 } },
       { see: { css: "[data-story]" }, timeoutMs: 30_000 },
+      { see: { css: '[data-read="ok"]:has-text("Lifting")' } },
+      { see: { css: '[data-read="ok"]:has-text("Food")' } },
       { see: { role: "heading", name: "Performance" } },
-      { see: { role: "heading", name: "Go deeper" } },
       { click: { role: "button", name: "Fitness and form" } },
       {
         see: {
@@ -572,9 +590,9 @@ export const FEATURES: Feature[] = [
       },
     ],
     expected:
-      "Progress's overview opening on one sentence about the person that " +
-      "the rows under it back up, with a picture of their own sessions, " +
-      "then the last 7 days, the range pills and its figures, past their " +
+      "Progress's overview opening on one sentence about the person over " +
+      "a picture of their own sessions, the four rows into its pages, the " +
+      "numbers the sentence rests on, then the last 7 days, the range pills and its figures, past their " +
       "skeletons; and Fitness and form opening in place under Performance.",
   },
   {
@@ -664,7 +682,13 @@ export const FEATURES: Feature[] = [
     id: "exercise-history",
     title: "An exercise's history (Bench Press)",
     needs: "signed-in",
-    sources: ["src/pages/ExerciseHistory.tsx", "src/lib/prTracking.ts"],
+    sources: [
+      "src/pages/ExerciseHistory.tsx",
+      "src/components/analytics/ExerciseProgressChart.tsx",
+      "src/lib/lineDrawing.ts",
+      "src/lib/setResult.ts",
+      "src/lib/prTracking.ts",
+    ],
     route: "/history/exercise/:name",
     /* The h1 is the URL's own name, so it draws on any name; the two
        cards below draw only from saved sessions (ExerciseHistory.tsx:
@@ -679,11 +703,17 @@ export const FEATURES: Feature[] = [
         see: { role: "heading", name: "Recent sessions", exact: true },
         timeoutMs: 30_000,
       },
-      { see: { text: /^4 × [\d.]+ kg × 8$/ } },
+      { see: { text: /^4\s?sets · [\d.]+\s?kg\s?×\s?8$/ } },
+      /* A tap on the middle of the line chooses the session there, and it
+         stays chosen: the way back to the latest is offered. */
+      { click: { css: '[data-testid="exercise-progress-scrub-surface"]' } },
+      { see: { role: "button", name: "Latest", exact: true } },
     ],
     expected:
-      "Bench Press's estimated max, its chart and recent sessions, one line " +
-      "each (4 × 60 kg × 8), with a gold Best on the one that stands.",
+      "Bench Press's estimated max on the session tapped in the middle of " +
+      "its line, that point ringed and lit with its date in a pill, the " +
+      "row under it naming the same day, and recent sessions, one line " +
+      "each (4 sets · 60 kg × 8), with a gold Best on the one that stands.",
   },
   {
     id: "form-guide",
@@ -791,7 +821,7 @@ export const FEATURES: Feature[] = [
   /* ── Social ─────────────────────────────────────────────────── */
   {
     id: "social-together",
-    title: "Social: Together",
+    title: "Social: Together, and the inbox over it",
     needs: "signed-in",
     sources: [
       "src/pages/Social.tsx",
@@ -799,6 +829,11 @@ export const FEATURES: Feature[] = [
       "src/features/challenges/**",
       "src/features/goalSpace/**",
       "src/lib/fillingUp.ts",
+      "src/hooks/useNotifications.ts",
+      "src/hooks/useFollowRequests.ts",
+      "src/hooks/useInboxDetails.ts",
+      "src/lib/inbox*.ts",
+      "src/lib/notificationTarget.ts",
     ],
     route: "/social",
     steps: [
@@ -806,9 +841,15 @@ export const FEATURES: Feature[] = [
       { see: { role: "heading", name: "Social", level: 1 } },
       { see: { role: "region", name: "Together" }, timeoutMs: 30_000 },
       { see: { role: "link", name: /^Weekly league\b/ } },
+      { click: { role: "button", name: /^Notifications/ } },
+      { see: { role: "button", name: "Notification settings" } },
+      /* The seeded account has no news and nobody waiting. */
+      { see: { text: "Nothing new yet" } },
     ],
     expected:
-      "Together: the Circles, this week's challenges, and Discover with one " +
+      "Together under its inbox: Notifications, a gear and a close button, " +
+      "and Nothing new yet, with what will come here. The screenshots before " +
+      "it show the Circles, this week's challenges, and Discover with one " +
       "quiet row for the weekly league at its end, past their skeletons.",
   },
   {
@@ -848,6 +889,10 @@ export const FEATURES: Feature[] = [
     needs: "signed-in",
     sources: [
       "src/pages/UserProfile.tsx",
+      "src/components/social/SharedTraining.tsx",
+      "src/components/social/TrainingGrid.tsx",
+      "src/lib/sharedWeeks.ts",
+      "src/hooks/useUserProfileData.ts",
       "src/pages/settings/SettingsProfile.tsx",
       "src/features/streaks/BadgeShelf.tsx",
     ],
@@ -858,10 +903,12 @@ export const FEATURES: Feature[] = [
       { url: /\/user\// },
       /* The seeded account's public name (`seed-e2e-user.ts`). */
       { see: { role: "heading", name: /^E2E Test/, level: 1 } },
+      { see: { role: "heading", name: "Shared training", level: 2 } },
     ],
     expected:
-      "The profile others see: name and photo, the follow counts, the " +
-      "week's sessions, badges, medals and posts.",
+      "The profile others see: name and photo with the ring in the colours " +
+      "of what they share, the follow counts, twelve weeks of shared " +
+      "training with this week open under them, badges, medals and posts.",
   },
   {
     id: "activity-post",
@@ -980,7 +1027,7 @@ export const FEATURES: Feature[] = [
     "nutrition",
     "Nutrition",
     ["src/pages/settings/SettingsNutrition.tsx", "src/lib/tdee.ts"],
-    "Calorie and macro targets, adaptive TDEE, and the way into My foods & recipes."
+    "Calorie and macro targets, adaptive TDEE, and the way into My foods and recipes."
   ),
   {
     id: "settings-sections",
@@ -1000,33 +1047,43 @@ export const FEATURES: Feature[] = [
       "src/pages/settings/SettingsSupportLegal.tsx",
       "src/pages/settings/SettingsCoachVoice.tsx",
       "src/pages/settings/SettingsUnitsAppearance.tsx",
+      "src/lib/zonePreview.ts",
     ],
     route: "/settings/profile",
-    steps: (
-      [
-        ["profile", "Profile"],
-        ["account", "Account"],
-        ["notifications", "Notifications"],
-        ["coach-voice", "Coach voice"],
-        ["units-appearance", "Units & appearance"],
-        ["privacy", "Social & privacy"],
-        ["widgets", "Widgets"],
-        ["hidden-posts", "Hidden posts"],
-        ["health", "Apple Health"],
-        ["shoes", "Shoes"],
-        ["pantry", "My foods & recipes"],
-        ["recently-deleted-meals", "Recently deleted meals"],
-        ["support-legal", "Support & legal"],
-      ] as const
-    ).flatMap(([path, title]): Step[] => [
-      { goto: `settings/${path}` },
-      { see: { role: "heading", name: title, level: 1, exact: true } },
-    ]),
+    steps: [
+      ...(
+        [
+          ["profile", "Profile"],
+          ["account", "Account"],
+          ["notifications", "Notifications"],
+          ["coach-voice", "Coach voice"],
+          ["units-appearance", "Units & appearance"],
+          ["privacy", "Social & privacy"],
+          ["widgets", "Widgets"],
+          ["hidden-posts", "Hidden posts"],
+          ["health", "Apple Health"],
+          ["shoes", "Shoes"],
+          ["pantry", "My foods and recipes"],
+          ["recently-deleted-meals", "Recently deleted meals"],
+          ["support-legal", "Support & legal"],
+        ] as const
+      ).flatMap(([path, title]): Step[] => [
+        { goto: `settings/${path}` },
+        { see: { role: "heading", name: title, level: 1, exact: true } },
+      ]),
+      /* Opened and left: nothing is saved without Save. */
+      { goto: "settings/privacy" },
+      { click: { role: "button", name: "Add a zone" } },
+      { see: { label: "Map. Drag it to place the zone." } },
+      { see: { role: "button", name: "Save 500 m zone" } },
+    ],
     expected:
       "Each section opens on its own heading, with no error card: Profile, " +
       "Account, Notifications, Coach voice, Units & appearance, " +
-      "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, My foods & recipes, Recently deleted " +
-      "meals, Support & legal.",
+      "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, My foods and recipes, Recently deleted " +
+      "meals, Support & legal. Then adding a privacy zone: a map with the " +
+      "zone still in the middle, its name, four sizes and Save, or that " +
+      "the phone could not be placed.",
   },
   {
     id: "weekly-review",
@@ -1036,11 +1093,19 @@ export const FEATURES: Feature[] = [
     route: "/review",
     steps: [
       { goto: "review" },
-      { see: { role: "heading", name: "Your week", exact: true } },
+      // The week by its name, or "Your week" with no training in it.
+      {
+        see: {
+          role: "heading",
+          name: /^(Week \w+|(Last|Your|Your first) week)$/,
+        },
+      },
+      { see: { role: "button", name: "Looks good" } },
     ],
     expected:
-      "Last week's recap, card by card, ending where the week ahead is " +
-      "agreed.",
+      "Last week's recap, page by page: its name, its numbers and its " +
+      "sessions on a photograph, the muscles its lifts worked, and the " +
+      "week ahead, where it is agreed.",
   },
   {
     id: "upgrade",

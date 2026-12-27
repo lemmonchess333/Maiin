@@ -233,3 +233,50 @@ export function nearestPlatesInKit(
   }
   return { ...floor, delta: floorDelta, roundedUp: false };
 }
+
+/** What to put on and take off one side to get from one load to another. */
+export interface PlateChange {
+  add: PlateCount[];
+  remove: PlateCount[];
+}
+
+/** The plates that differ between two sides, heaviest first. Both have to
+ *  be on one bar, in one unit: the caller knows that, the plates do not. */
+export function plateChange(
+  from: readonly PlateCount[],
+  to: readonly PlateCount[]
+): PlateChange {
+  const counts = new Map<number, number>();
+  for (const { plate, count } of to)
+    counts.set(plate, (counts.get(plate) ?? 0) + count);
+  for (const { plate, count } of from)
+    counts.set(plate, (counts.get(plate) ?? 0) - count);
+  const change: PlateChange = { add: [], remove: [] };
+  for (const [plate, count] of [...counts].sort(([a], [b]) => b - a)) {
+    if (count > 0) change.add.push({ plate, count });
+    if (count < 0) change.remove.push({ plate, count: -count });
+  }
+  return change;
+}
+
+/** "2 × 20 and 2.5": the plates, as the chips on the bar say them. */
+function platesSaid(plates: readonly PlateCount[]): string {
+  const each = plates.map(({ plate, count }) =>
+    count > 1 ? `${count} × ${plate}` : String(plate)
+  );
+  return each.length > 1
+    ? `${each.slice(0, -1).join(", ")} and ${each.at(-1)}`
+    : (each[0] ?? "");
+}
+
+/** The change in words: "Add 2.5 kg each side", "Swap 5 for 10 kg each side". */
+export function plateChangeText(
+  { add, remove }: PlateChange,
+  label: string
+): string {
+  if (add.length === 0 && remove.length === 0) return "Same plates";
+  if (remove.length === 0) return `Add ${platesSaid(add)} ${label} each side`;
+  if (add.length === 0)
+    return `Take ${platesSaid(remove)} ${label} off each side`;
+  return `Swap ${platesSaid(remove)} for ${platesSaid(add)} ${label} each side`;
+}

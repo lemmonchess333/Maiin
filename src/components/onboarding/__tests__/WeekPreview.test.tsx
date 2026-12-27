@@ -84,6 +84,33 @@ describe("WeekPreview — the week's grid", () => {
   });
 });
 
+/* §14az: the draft's days are capsules in their session's colour. */
+describe("WeekPreview — the draft's days", () => {
+  const day = (name: string) => screen.getByRole("button", { name });
+
+  it("fills a training day with its sport's colour, and leaves rest quiet", () => {
+    render(<WeekPreview schedule={schedule} draft />);
+    expect(day("Mon: lift")).toHaveClass("bg-lifting-fill", "text-white");
+    expect(day("Tue: run")).toHaveClass("bg-running-fill", "text-white");
+    expect(day("Thu: rest")).toHaveClass("bg-muted", "text-muted-foreground");
+  });
+
+  it("splits a day with both between the two", () => {
+    render(<WeekPreview schedule={[{ day: 1, type: "both" }]} draft />);
+    const both = day("Mon: lift and run");
+    expect(both.className).toContain("--lifting-fill");
+    expect(both.className).toContain("--running-fill");
+    expect(both.querySelectorAll("svg")).toHaveLength(2);
+  });
+
+  it("rings the day that is open, over its colour and not in place of it", () => {
+    render(<WeekPreview schedule={schedule} draft />);
+    fireEvent.click(day("Tue: run"));
+    expect(day("Tue: run")).toHaveAttribute("aria-pressed", "true");
+    expect(day("Tue: run")).toHaveClass("ring-2", "bg-running-fill");
+  });
+});
+
 describe("WeekPreview — a session's lifts", () => {
   it("shows a climbing lift's range and a fixed lift's target (Lift4 (3))", () => {
     const lift = (o: Partial<ProgramExercise>) =>

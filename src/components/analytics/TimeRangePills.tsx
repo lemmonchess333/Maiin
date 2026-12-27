@@ -32,6 +32,8 @@ export default function TimeRangePills({
       /* The 36pt track every History control row takes (§14m rule 18),
          each option still 44pt to tap. */
       size="sm"
+      /* Over the screen's own figure, so not the brightest thing on it. */
+      pill="quiet"
       options={options.map((opt) => ({
         value: opt,
         label: <RangeLabel range={opt} locked={locked.includes(opt)} />,

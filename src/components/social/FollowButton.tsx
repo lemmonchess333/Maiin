@@ -120,14 +120,18 @@ export default function FollowButton({
               : "Follow user"
       }
       aria-busy={showSpinner}
+      data-engaged={engaged || undefined}
       className={cn(
         "inline-flex items-center justify-center h-11 w-24 rounded-xl text-xs font-medium",
         PRESS_BUTTON,
         disabled || refused
           ? /* Cannot be pressed: the plain plate every other button turns to. */
             "bg-foreground/8 text-muted-foreground active:scale-100"
-          : engaged
-            ? "bg-muted text-foreground border border-transparent dark:border-border dark:text-muted-foreground"
+          : engaged || !settled
+            ? /* Quiet while it is read too: a page that opens on a solid
+                 Follow and turns to Following looks like something was
+                 undone. */
+              "bg-muted text-foreground border border-transparent dark:border-border dark:text-muted-foreground"
             : /* Neutral (DS4 call 1): Follow is a generic action, and
                  purple means lifting and the brand. */
               "bg-foreground text-background",
@@ -140,7 +144,7 @@ export default function FollowButton({
         // Spinner takes it: "current" before, "muted" after.
         <Spinner
           size="xs"
-          variant={engaged ? "muted" : "current"}
+          variant={engaged || !settled ? "muted" : "current"}
           label={
             following ? "Unfollowing" : requested ? "Cancelling" : "Following"
           }

@@ -94,6 +94,12 @@ vi.mock("@/components/program/ExercisePicker", () => ({
       >
         Pick Dumbbell Bench Press
       </button>
+      <button
+        type="button"
+        onClick={() => props.onSelect({ id: "pec-deck", name: "Pec Deck" })}
+      >
+        Pick Pec Deck
+      </button>
     </div>
   ),
 }));
@@ -134,7 +140,11 @@ const lift = (over: Partial<ProgramExercise>) =>
 
 /** The session, its bench planned at `benchKg`: where a plan that follows
  *  what was lifted stands after last time's sets. */
-function openSession(benchKg = 15, unit: LiftUnit = "kg") {
+function openSession(
+  benchKg = 15,
+  unit: LiftUnit = "kg",
+  over: Partial<ComponentProps<typeof WorkoutSession>> = {}
+) {
   const complete = vi.fn<CompleteDay>(async () => receipt());
   render(
     <LiftUnitContext value={unit}>
@@ -164,6 +174,11 @@ function openSession(benchKg = 15, unit: LiftUnit = "kg") {
         dayIndex={0}
         onCompleteDay={complete}
         onClose={vi.fn()}
+        plan={{
+          settings: { autoProgression: true, smallPlates: false },
+          currentPhase: "progression",
+        }}
+        {...over}
       />
     </LiftUnitContext>
   );
@@ -189,10 +204,11 @@ const inHand = () =>
     .join()} · ${
     screen.queryByRole("button", { name: WORKOUT.logSet })?.textContent
   }`;
-/** Every set the current exercise has left. */
-function completeCurrent() {
+/** Every set left, the next exercise's too: the last set moves on. */
+function completeCurrent(ready: () => void = () => {}) {
   for (;;) {
     if (outstandingChips().length === 0) return;
+    ready();
     const before = inHand();
     fireEvent.click(logButton());
     // A set the validator refuses stays in hand: fail rather than spin.
@@ -257,42 +273,53 @@ describe("Skip", () => {
 });
 
 describe("Swap for today", () => {
-  async function swapBench() {
-    await menu("Bench Press");
+  async function swapBench(from = "Bench Press", to = "Dumbbell Bench Press") {
+    if (from !== "Bench Press")
+      fireEvent.click(screen.getByRole("button", { name: from }));
+    await menu(from);
     fireEvent.click(screen.getByRole("button", { name: /^Swap for today/ }));
     const pick = await screen.findByRole("button", {
-      name: "Pick Dumbbell Bench Press",
+      name: `Pick ${to}`,
     });
     // One exercise, named by the action: the picker's add-many mode read
     // "1 exercise selected — Add to workout" and swapped once per tick.
     expect(
-      screen.getByRole("dialog", { name: "Swap Bench Press for today" })
+      screen.getByRole("dialog", { name: `Swap ${from} for today` })
     ).toHaveAttribute("data-pick-action", "Swap for today");
     fireEvent.click(pick);
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(heading()).toBe("Dumbbell Bench Press");
+    expect(heading()).toBe(to);
   }
 
-  async function finish(complete: ReturnType<typeof openSession>) {
+  /** Every set done, and Save pressed. */
+  async function save() {
     // This profile has no bodyweight to seed the swapped-in lift from, so
     // it starts with no weight, and a loaded lift needs one to be logged.
-    for (const field of screen.getAllByRole("spinbutton", {
-      name: /weight$/,
-    }) as HTMLInputElement[]) {
-      if (!field.value && !field.disabled)
-        fireEvent.change(field, { target: { value: "20" } });
-    }
-    completeCurrent();
-    completeCurrent();
+    completeCurrent(() => {
+      for (const field of screen.getAllByRole("spinbutton", {
+        name: /weight$/,
+      }) as HTMLInputElement[]) {
+        if (!field.value && !field.disabled)
+          fireEvent.change(field, { target: { value: "20" } });
+      }
+    });
     fireEvent.click(
       await screen.findByRole("button", { name: "Save workout" })
     );
-    // Finish asks before it saves.
-    expect(complete).not.toHaveBeenCalled();
-    expect(
-      await screen.findAllByText("Keep Dumbbell Bench Press in your plan?")
-    ).not.toHaveLength(0);
   }
+
+  /** The question, by its title: Finish asks before it saves. */
+  async function finish(
+    complete: ReturnType<typeof openSession>,
+    title = "Keep Dumbbell Bench Press in Push?"
+  ) {
+    await save();
+    const question = await screen.findByRole("dialog", { name: title });
+    expect(complete).not.toHaveBeenCalled();
+    return within(question);
+  }
+  const swapsSaved = (complete: ReturnType<typeof openSession>) =>
+    complete.mock.calls[0][1].prescription!.swaps;
 
   it("keeps the plan's lift when the answer is just for today", async () => {
     const complete = openSession();
@@ -320,6 +347,109 @@ describe("Swap for today", () => {
     expect(complete.mock.calls[0][1].prescription!.swaps).toEqual([
       { index: 0, keep: true },
     ]);
+  });
+
+  /* Closing it left a finished workout unsaved behind the sheet. */
+  it.each([
+    [
+      "the close button",
+      () => fireEvent.click(screen.getByRole("button", { name: /^Close/ })),
+    ],
+    [
+      "Escape",
+      () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }),
+    ],
+  ])("saves the workout when it is closed with %s", async (_, close) => {
+    const complete = openSession();
+    await swapBench();
+    await finish(complete);
+    close();
+    await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    expect(swapsSaved(complete)).toEqual([{ index: 0, keep: false }]);
+    expect(complete.mock.calls[0][1].setLogs[0]).toHaveLength(2);
+  });
+
+  it("says where the swap would start in the plan", async () => {
+    const complete = openSession();
+    await swapBench();
+    const question = await finish(complete);
+    expect(question.getByText(/^Starts at/)).toHaveTextContent(
+      /^Starts at 2\d(\.5)? kg × \d+$/
+    );
+  });
+
+  /* A line that can't be worked out must not cost the save. */
+  it("asks without the start when the plan isn't known", async () => {
+    const complete = openSession(15, "kg", { plan: undefined });
+    await swapBench();
+    const question = await finish(complete);
+    expect(question.queryByText(/^Starts at/)).toBeNull();
+    fireEvent.click(question.getByRole("button", { name: "Just for today" }));
+    await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+  });
+
+  describe("two swaps", () => {
+    const TITLE = "Which swaps stay in Push?";
+    async function askBoth() {
+      const complete = openSession();
+      await swapBench();
+      await swapBench("Cable Fly", "Pec Deck");
+      return { complete, question: await finish(complete, TITLE) };
+    }
+    const boxes = (question: ReturnType<typeof within>) =>
+      question.getAllByRole("checkbox");
+
+    it("opens with both ticked, and keeps both", async () => {
+      const { complete, question } = await askBoth();
+      for (const box of boxes(question)) expect(box).toBeChecked();
+      fireEvent.click(
+        question.getByRole("button", { name: "Keep both swaps" })
+      );
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(swapsSaved(complete)).toEqual([
+        { index: 0, keep: true },
+        { index: 1, keep: true },
+      ]);
+    });
+
+    it("gives each its own answer", async () => {
+      const { complete, question } = await askBoth();
+      fireEvent.click(boxes(question)[0]);
+      expect(question.getByText("Today only")).toBeInTheDocument();
+      fireEvent.click(question.getByRole("button", { name: "Keep 1 swap" }));
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(swapsSaved(complete)).toEqual([
+        { index: 0, keep: false },
+        { index: 1, keep: true },
+      ]);
+    });
+
+    it("reads Keep original plan with none ticked, and asks once", async () => {
+      const { complete, question } = await askBoth();
+      for (const box of boxes(question)) fireEvent.click(box);
+      // Hidden with its room kept, so the sheet doesn't jump.
+      expect(
+        question.getByRole("button", { name: "Just for today" })
+      ).toHaveClass("invisible");
+      fireEvent.click(
+        question.getByRole("button", { name: "Keep original plan" })
+      );
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(swapsSaved(complete)).toEqual([
+        { index: 0, keep: false },
+        { index: 1, keep: false },
+      ]);
+    });
+  });
+
+  /* The answer went nowhere there: a routine's finish has its own question,
+     Update saved routine. */
+  it("isn't asked about in a saved routine", async () => {
+    const complete = openSession(15, "kg", { draftScope: "routine:legs" });
+    await swapBench();
+    await save();
+    await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    expect(screen.queryByText(/in Push\?$/)).toBeNull();
   });
 
   it("goes back to the planned exercise from the same menu", async () => {

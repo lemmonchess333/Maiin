@@ -7,6 +7,9 @@
  *
  * With `to` it is a link, so the address is real; without, a button. It is
  * the page's ink; `quiet` is grey, for a named way back over a page title.
+ * `round` stands it on a disc of its own, 44px, above a page's large title
+ * (owner, 26 December 2026, DESIGN_DECISIONS §14ba): the title says where
+ * you are, so the way back is only the mark.
  */
 import type { MouseEventHandler } from "react";
 import { ChevronLeft } from "lucide-react";
@@ -24,6 +27,8 @@ export interface BackButtonProps {
   replace?: boolean;
   onClick?: MouseEventHandler<HTMLElement>;
   quiet?: boolean;
+  /** On its own round plate, with no word: over a large title. */
+  round?: boolean;
   /** While something is being saved: seen, and not to be pressed. A button
    *  only; a link has no such state. */
   disabled?: boolean;
@@ -37,7 +42,13 @@ export interface BackButtonProps {
    the line lost them from its end. */
 const CLASSES = [
   "-ml-[12px] inline-flex min-h-[44px] min-w-[44px] max-w-[calc(100%+12px)] shrink-0 items-center pl-[4.5px]",
-  "rounded-xl select-none",
+  "rounded-xl",
+].join(" ");
+/* The disc's own edge is on the margin, so nothing reaches past it. */
+const ROUND =
+  "inline-flex size-[44px] shrink-0 items-center justify-center rounded-full bg-card chip-edge";
+const SHARED = [
+  "select-none",
   PRESS_ROUND,
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 ].join(" ");
@@ -50,6 +61,7 @@ function BackButton({
   replace,
   onClick,
   quiet = false,
+  round = false,
   disabled = false,
   className,
 }: BackButtonProps) {
@@ -57,15 +69,19 @@ function BackButton({
      Progress" finds it. */
   const name = ariaLabel ?? (label ? `Back to ${label}` : "Back");
   const classes = cn(
-    CLASSES,
-    label && "pr-2 text-sm font-semibold",
+    SHARED,
+    round ? ROUND : CLASSES,
+    label && !round && "pr-2 text-sm font-semibold",
     quiet ? "text-muted-foreground hover:text-foreground" : "text-foreground",
     className
   );
   const face = (
     <>
-      <ChevronLeft className="size-[20px] shrink-0" aria-hidden="true" />
-      {label && <span className="min-w-0">{label}</span>}
+      <ChevronLeft
+        className={cn("shrink-0", round ? "size-[22px]" : "size-[20px]")}
+        aria-hidden="true"
+      />
+      {label && !round && <span className="min-w-0">{label}</span>}
     </>
   );
 

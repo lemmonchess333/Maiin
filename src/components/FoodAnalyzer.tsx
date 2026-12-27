@@ -51,7 +51,7 @@ import FoodCameraModal, {
 } from "./FoodCameraModal";
 import PortionAmountField from "./nutrition/PortionAmountField";
 import PortionFigures from "./nutrition/PortionFigures";
-import PortionLeftLine from "./nutrition/PortionLeftLine";
+import AfterLogging from "./nutrition/AfterLogging";
 import type { DayBudget } from "@/lib/portionLeft";
 import { parseAmount, type AmountUnit } from "@/lib/mealPortion";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -1440,7 +1440,7 @@ export default function FoodAnalyzer({
                     />
                   }
                 />
-                <PortionLeftLine
+                <AfterLogging
                   day={day}
                   portion={{
                     calories: displayTotals.calories,

@@ -100,7 +100,7 @@ its test: add the row with the route, and remove it with the page.
 | `Routine.tsx`                          | `/routine/:routineId`              | Saved-routine workout runner (reuses `WorkoutSession`)                                      |
 | `EmptyWorkout.tsx`                     | `/empty-workout`                   | A lift with no plan day, built with Add exercise (Mob1); saves, moves no plan               |
 | `WorkoutDetail.tsx`                    | `/workout/:workoutId`              | Saved lift session detail; the delete action lives here (ADR-0012)                          |
-| `Run.tsx`                              | `/run`                             | Active GPS run tracking (full-screen, no nav)                                               |
+| `Run.tsx`                              | `/run`                             | Active GPS run tracking (full-screen, no nav); Finding GPS is on its map (§14bc)            |
 | `Circuit.tsx`                          | `/circuit`                         | Circuit mode (Circ1): pick a built-in circuit, run it on the clock, save it                 |
 | `RunSummary.tsx`                       | `/run-summary`                     | Post-run stats and map; a run just done opens on its flight (`FinishFlight`)                |
 | `RunDetail.tsx`                        | `/run/:runId`                      | Historical run detail view                                                                  |
@@ -108,7 +108,7 @@ its test: add the row with the route, and remove it with the page.
 | `Social.tsx`                           | `/social`                          | Social feed, Circles/Spaces, leaderboards                                                   |
 | `Space.tsx`                            | `/space/:spaceId`                  | Community Space — hero, join/leave, post list + composer                                    |
 | `SpacePost.tsx`                        | `/space/:spaceId/post/:postId`     | One Space post with its props and comments (the tray's Space post rows)                     |
-| `UserProfile.tsx`                      | `/user/:uid`                       | A person's profile: the week's sessions, badges and medals (yours: all), posts              |
+| `UserProfile.tsx`                      | `/user/:uid`                       | A person's profile: twelve weeks of shared training, badges and medals (yours: all), posts  |
 | `FollowList.tsx`                       | `/followers`, `/following`         | Your own followers and following, from your profile's counts; Remove follower               |
 | `League.tsx`                           | `/league`                          | The weekly league: what a league is and Join, then your group's standings, zones, countdown |
 | `Segment.tsx`                          | `/segment/:segmentId`              | A segment: its line, your best and your efforts, the board of who you follow                |
@@ -123,11 +123,11 @@ its test: add the row with the route, and remove it with the page.
 | `settings/SettingsNutrition.tsx`       | `/settings/nutrition`              | Nutrition section — targets, adaptive TDEE, the way into Your pantry                        |
 | `settings/SettingsPantry.tsx`          | `/settings/pantry`                 | Your pantry — edit or remove the saved foods Food offers again (F2d)                        |
 | `settings/SettingsRecentlyDeleted.tsx` | `/settings/recently-deleted-meals` | Deleted meals, restorable until removed for good 30 days on (F5c, `mealPurge`)              |
-| `settings/SettingsHealth.tsx`          | `/settings/health`                 | HealthKit steps — discovery and reconnection (ADR-0007)                                     |
+| `settings/SettingsHealth.tsx`          | `/settings/health`                 | What Tropos reads from Health, and writes there; what is waiting (ADR-0007, §14ba)          |
 | `settings/SettingsWidgets.tsx`         | `/settings/widgets`                | Widgets — the three drawn from Home's last figures, and how to add one                      |
 | `settings/SettingsShoes.tsx`           | `/settings/shoes`                  | Running shoes                                                                               |
 | `settings/SettingsNotifications.tsx`   | `/settings/notifications`          | One switch and time per reminder, badges, and a switch per activity (S3)                    |
-| `settings/SettingsPrivacy.tsx`         | `/settings/privacy`                | Privacy — visibility, blocked users, hidden posts, privacy zones                            |
+| `settings/SettingsPrivacy.tsx`         | `/settings/privacy`                | Privacy — visibility, blocked users, hidden posts, privacy zones placed on a map (§14bc)    |
 | `settings/SettingsHiddenPosts.tsx`     | `/settings/hidden-posts`           | Hidden posts — the posts hidden from your feed, each with Unhide (App1 Q38)                 |
 | `settings/SettingsCoachVoice.tsx`      | `/settings/coach-voice`            | Who the coach is, and whether they speak on runs and in workouts                            |
 | `settings/SettingsUnitsAppearance.tsx` | `/settings/units-appearance`       | Units and theme                                                                             |
@@ -303,7 +303,7 @@ its `exercises` stay empty (Circ1 (B)). v1 runs timed intervals only.
 `useGPS`, `useRunTimer`, `useRunningStats`, `useSavedRuns` (runs on `useSavedSessions`, the one live engine for saved runs and workouts; `savedSessionsReaderGuard.test.ts` keeps their readers the only ones), `useSessionPlayer`, `usePrivacyZones`, `useAudioCues`, `useWakeLock`
 
 **Social:**
-`useSocialFeed`, `useDiscoverFeed`, `useNotifications` (the tray, and the Social tab's dot: its unread, cleared when the tray is opened), `useBlockedUsers`, `useFollowState` (one follow record shared by every Follow control), `useUserProfileData`, `usePulse` (today's sessions across Tropos, live)
+`useSocialFeed`, `useDiscoverFeed`, `useNotifications` (the inbox, and the Social tab's dot: its unread, cleared when the inbox is opened), `useInboxDetails` (what each of its rows is about, read from the post), `useBlockedUsers`, `useFollowState` (one follow record shared by every Follow control), `useUserProfileData`, `usePulse` (today's sessions across Tropos, live)
 
 **Performance & Analytics:**
 `usePerformance`, `useFirstWeek` (Progress before the first session: Home's week, read once)
@@ -353,11 +353,20 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   session, which runs up behind the header and the status bar: the facts,
   the session's name, one line against last time, one neutral Start; a
   day's second session is a compact card under it. `homePhotos.ts` picks
-  the photograph, `usePhotoCover.ts` measures how far it runs, and the
-  words are `homeHero.ts`'s) → the week card: WeekSessions over WeekStrip's
-  seven segments, then WeekSummary
+  the photograph and, in the light theme, its daylight partner,
+  `usePhotoCover.ts` measures how far it runs, and the words are
+  `homeHero.ts`'s; a workout under way takes the hero whole,
+  `HeroInProgress.tsx`) → the week card: "This week" and its count
+  (WeekSessions) over WeekStrip's seven segments, then WeekSummary
   (what the count is made of, and the days with food logged) beside
-  WeeklyReviewEntry (a link while a review waits) → DayPeekCard (the
+  WeeklyReviewEntry (a link while a review waits). On a day with something
+  to say about the person the card opens with one line of it instead,
+  HomeMomentRow, and the summary steps aside: a streak that missed
+  yesterday, last week on a Monday until its review is opened, yesterday's
+  first or best. `homeMoment.ts` picks it and words it, `useHomeMoment.ts`
+  decides whether the card waits for it, and a first or a best is the
+  finish screen's own note (`lastReward.ts`), never worked out on Home
+  (§14be) → DayPeekCard (the
   tapped day) →
   StarterDoneCard (the starter goal reached: Done, and what comes next
   offered once: Build to 5K, Keep fit or a 5K) →

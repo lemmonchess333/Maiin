@@ -30,7 +30,7 @@ export default function TrainingForChip({ spaceId }: { spaceId: string }) {
   const weeksOut = wholeWeeksBetween(today, event.dateKey);
 
   /* The words and the weeks are one run of text, so the chip wraps as a
-     line of text does: "23 wks" stays on the line with the race's name or
+     line of text does: "23 weeks" stays on the line with the race's name or
      moves under it whole, and the dot stays with the name. As flex items of their own, the name wrapped
      inside its box and the weeks stood beside it as a narrow column. The
      corner is rounded-2xl, not full: still a pill on one line, where it is
@@ -41,18 +41,18 @@ export default function TrainingForChip({ spaceId }: { spaceId: string }) {
       to={`/space/${def.id}`}
       onClick={() => haptic("light")}
       className={cn(
-        "relative inline-flex max-w-full items-center gap-1.5 min-h-[28px] px-2.5 py-1 rounded-2xl bg-running/10 text-running-strong text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2",
+        "relative inline-flex max-w-full items-center gap-1.5 min-h-[32px] px-3 py-1 rounded-2xl bg-running/10 text-running-strong text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5",
         PRESS_BUTTON
       )}
     >
-      <RaceIcon className="size-3.5 shrink-0" aria-hidden />
+      <RaceIcon className="size-4 shrink-0" aria-hidden />
       <span className="min-w-0 break-words">
         Training for {def.name}
         {"\u00A0· "}
         <span className="whitespace-nowrap font-medium">
           {weeksOut === 0
             ? "race week"
-            : `${weeksOut} wk${weeksOut === 1 ? "" : "s"}`}
+            : `${weeksOut} ${weeksOut === 1 ? "week" : "weeks"}`}
         </span>
       </span>
     </Link>

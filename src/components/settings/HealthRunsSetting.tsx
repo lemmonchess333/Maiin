@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 import { loadHealthRunSteps, useHealthRuns } from "@/hooks/useHealthRuns";
@@ -21,6 +22,9 @@ import { toast } from "@/lib/toast";
  * permission, adds the runs of the last month and keeps adding; turning
  * it off stops that and leaves the runs already added. It is also the
  * only way back after "No thanks", which the app never asks about again.
+ *
+ * The rule for leagues and challenges stands under the group
+ * (`settingsRule`), where it is read before the switch is turned.
  *
  * On the web there is no Health to read: the switch is off and says where
  * it works, and "See a sample" puts the sample back on Home.
@@ -71,8 +75,18 @@ export default function HealthRunsSetting() {
 
   return (
     <SettingsRow
-      label={COPY.settingsLabel}
-      description={COPY.settingsBody}
+      icon={RunIcon}
+      tone="running"
+      label={COPY.settingsName}
+      description={
+        !native
+          ? COPY.settingsWeb
+          : !here
+            ? COPY.settingsNotHere
+            : on
+              ? COPY.settingsOn
+              : COPY.settingsOff
+      }
       trailing={
         <Toggle
           checked={on}
@@ -82,11 +96,6 @@ export default function HealthRunsSetting() {
         />
       }
     >
-      {!here && (
-        <span className="mt-1 block text-xs font-medium text-foreground">
-          {native ? COPY.settingsNotHere : COPY.settingsWeb}
-        </span>
-      )}
       {uid && runs.sample && (
         <Button
           variant="ghost"

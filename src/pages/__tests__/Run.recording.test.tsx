@@ -850,7 +850,7 @@ describe("GPS acquisition recovery", () => {
       await skipCountdown();
       expect(h.timerStart).not.toHaveBeenCalled();
       expect(screen.queryByRole("button", { name: "Finish" })).toBeNull();
-      const manual = screen.getByRole("button", { name: "Track without GPS" });
+      const manual = screen.getByRole("button", { name: /^Track without GPS/ });
       act(() => vi.advanceTimersByTime(3000));
       expect(h.timerStart).not.toHaveBeenCalled();
       fireEvent.click(manual);
@@ -868,11 +868,11 @@ describe("GPS acquisition recovery", () => {
     });
     await skipCountdown();
     expect(
-      screen.queryByRole("button", { name: "Track without GPS" })
+      screen.queryByRole("button", { name: /^Track without GPS/ })
     ).toBeNull();
     act(() => vi.advanceTimersByTime(15000));
     expect(
-      screen.getByRole("button", { name: "Track without GPS" })
+      screen.getByRole("button", { name: /^Track without GPS/ })
     ).toBeInTheDocument();
     expect(h.timerStart).not.toHaveBeenCalled();
   });
@@ -1812,7 +1812,7 @@ describe("interrupted manual distance entry", () => {
     h.gps.error = "Permission denied";
     view.rerender(tree());
     // The page's GPS failure action starts a fresh manual entry.
-    fireEvent.click(screen.getByRole("button", { name: "Track without GPS" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Track without GPS/ }));
     expect(
       screen.getByRole("textbox", { name: "Distance covered" })
     ).toHaveValue("");
@@ -1902,7 +1902,7 @@ describe("manual structured coaching through the real player", () => {
       fireEvent.click(screen.getByRole("button", { name: "More options" }));
     });
     if (treadmill) {
-      fireEvent.click(screen.getByRole("switch", { name: "On a treadmill" }));
+      fireEvent.click(screen.getByRole("switch", { name: /^On a treadmill/ }));
     }
     fireEvent.click(
       screen.getByRole("button", {
@@ -1983,7 +1983,7 @@ describe("manual structured coaching through the real player", () => {
     h.gps.error = "Permission denied";
     h.gps.permissionState = "denied";
     await startIntervals(false);
-    fireEvent.click(screen.getByRole("button", { name: "Track without GPS" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Track without GPS/ }));
     expect(screen.getByText("Hard · Rep 1 of 5")).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Mark distance step complete" })

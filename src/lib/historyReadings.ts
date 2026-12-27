@@ -139,8 +139,8 @@ function amountText(n: number): string {
 
 /**
  * One exercise's progression chart, first point in the range against the
- * latest: "Up 15 kg since 19 Aug." It sits under the chart's own label and
- * metric switch, which name what is measured.
+ * one the page is showing: "Up 15 kg since 19 Aug". It sits under that
+ * session's own figure, whose label names what is measured.
  */
 export function exerciseProgressReading(
   points: readonly { date: string; value: number }[],
@@ -153,10 +153,10 @@ export function exerciseProgressReading(
   const last = points[points.length - 1];
   const since = dayText(first.date, today);
   const amount = amountText(Math.abs(last.value - first.value));
-  if (Number(amount.replace("k", "")) === 0) return `Level with ${since}.`;
+  if (Number(amount.replace("k", "")) === 0) return `The same as ${since}`;
   return `${last.value > first.value ? "Up" : "Down"} ${keepTogether(
     `${amount} ${unit}`
-  )} since ${since}.`;
+  )} since ${since}`;
 }
 
 /**

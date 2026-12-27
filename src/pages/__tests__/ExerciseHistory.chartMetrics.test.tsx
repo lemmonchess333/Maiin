@@ -38,9 +38,21 @@ vi.mock("framer-motion", () => {
     useReducedMotion: () => false,
   };
 });
+/* The chart as what it is given, with a button a session standing in for a
+   finger on the line. */
 vi.mock("@/components/analytics/ExerciseProgressChart", () => ({
-  default: (props: unknown) => (
-    <output data-testid="exercise-chart">{JSON.stringify(props)}</output>
+  default: (props: {
+    data: { id: string }[];
+    onChoose: (index: number) => void;
+  }) => (
+    <>
+      <output data-testid="exercise-chart">{JSON.stringify(props)}</output>
+      {props.data.map((point, i) => (
+        <button key={point.id} onClick={() => props.onChoose(i)}>
+          {`point ${point.id}`}
+        </button>
+      ))}
+    </>
   ),
 }));
 
@@ -231,7 +243,7 @@ describe("exercise chart metric records", () => {
     // 90 kg three days ago, 82.5 kg yesterday; the 120-day-old session
     // is outside the 3-month range.
     expect(screen.getByTestId("chart-reading").textContent).toMatch(
-      /^Down 7\.5\skg since \d{1,2}\s\w{3,4}\.$/
+      /^Down 7\.5\skg since \d{1,2}\s\w{3,4}$/
     );
   });
 
@@ -281,5 +293,92 @@ describe("exercise chart metric records", () => {
       expect.arrayContaining([95, 90, 85, 80, 75, 70, 65, 60])
     );
     expect(loads.every((load) => load % 2.5 === 0)).toBe(true);
+  });
+});
+
+/* The figure, the line under it and the row under the chart are always the
+   lit session's, and it stays lit once the finger lifts (owner, 26 December
+   2026, §14bb). */
+describe("the session the page is showing", () => {
+  const pick = (id: string) =>
+    fireEvent.click(screen.getByRole("button", { name: `point ${id}` }));
+  const figureText = () => screen.getByTestId("exercise-figure").textContent;
+  const under = () => screen.getByTestId("chosen-session");
+
+  it("is the latest until another is chosen, and offers no way back to it", async () => {
+    await open();
+    select("Max weight");
+    expect(under()).toHaveAttribute("href", "/workout/latest");
+    expect(chart().chosen).toBe(2);
+    expect(screen.queryByRole("button", { name: "Latest" })).toBeNull();
+  });
+
+  it("carries the choice to the figure, its line and the workout it opens", async () => {
+    await open();
+    select("Max weight");
+    pick("volume");
+    expect(figureText()).toMatch(/^95\skg$/);
+    expect(screen.getByTestId("chart-reading").textContent).toMatch(
+      /^Up 5\skg since /
+    );
+    // Four sets over two entries of the lift, said once.
+    expect(under()).toHaveAttribute("href", "/workout/volume");
+    expect(under()).toHaveTextContent("4 sets · 95 kg × 2");
+    fireEvent.click(screen.getByRole("button", { name: "Latest" }));
+    expect(figureText()).toMatch(/^82\.5\skg$/);
+    expect(screen.queryByRole("button", { name: "Latest" })).toBeNull();
+  });
+
+  it("keeps the choice when what is measured changes", async () => {
+    await open();
+    pick("reps");
+    select("Volume");
+    expect(chart().chosen).toBe(0);
+    expect(under()).toHaveAttribute("href", "/workout/reps");
+    // The first in the range has nothing before it to be set beside.
+    expect(screen.queryByTestId("chart-reading")).toBeNull();
+    expect(screen.getByText("The first in this range")).toBeInTheDocument();
+  });
+
+  it("goes back to the latest when the range no longer holds it", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    pick("old");
+    expect(under()).toHaveAttribute("href", "/workout/old");
+    fireEvent.click(screen.getByRole("radio", { name: "1M" }));
+    expect(under()).toHaveAttribute("href", "/workout/latest");
+    expect(screen.queryByRole("button", { name: "Latest" })).toBeNull();
+  });
+
+  it("says Best beside the figure on the session that holds it", async () => {
+    await open();
+    select("Volume");
+    const best = () =>
+      screen.getByTestId("exercise-figure").parentElement!.textContent;
+    expect(best()).toMatch(/Best$/);
+    pick("reps");
+    expect(best()).not.toMatch(/Best/);
+  });
+
+  it("tells one session apart from another on the same day", async () => {
+    h.workouts = [session("morning", 2, 60, 8), session("evening", 2, 70, 8)];
+    (h.workouts[1] as { createdAt: Date }).createdAt = new Date(
+      (h.workouts[0] as { createdAt: Date }).createdAt.getTime() + 36e5
+    );
+    await open();
+    pick("morning");
+    expect(under()).toHaveAttribute("href", "/workout/morning");
+  });
+
+  it("starts the line from one session, and calls it no best", async () => {
+    h.workouts = [session("one", 3, 60, 7)];
+    await open();
+    expect(
+      screen.getByText("One session so far. Your next one starts the line.")
+    ).toBeInTheDocument();
+    expect(under()).toHaveAttribute("href", "/workout/one");
+    expect(
+      screen.getByTestId("exercise-figure").parentElement
+    ).not.toHaveTextContent("Best");
   });
 });

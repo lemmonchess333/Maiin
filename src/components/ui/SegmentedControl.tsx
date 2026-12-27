@@ -8,19 +8,24 @@
  * all; others hand-rolled `role="radio"` inconsistently). See
  * docs/adr/0003-ui-primitives-contract.md.
  *
- * Visual: the iOS "track" look as iOS draws it in dark mode — a
- * `bg-muted` track, the selected segment a filled pill under a white
- * label with no outline, unselected segments plain muted-foreground text.
+ * Visual: a round grey track with one solid pill in it, the theme's ink
+ * with the page's colour on it (white on dark, near-black on light), and
+ * the other labels in the secondary grey (owner, 26 December 2026,
+ * DESIGN_DECISIONS §14ba; it was a grey plate on dark and a white one on
+ * light). `pill="quiet"` is the same pill in a soft wash of ink, for a
+ * second track on a page whose first is already solid (a chart's range
+ * under a page's tabs).
  * This is the ONE segmented-control language across the app (Social
  * tabs/sub-tabs/sort, Analytics section tabs + time range, plus the
  * programme/run pickers).
  *
  * The fill carries the selected state, so it is held to WCAG 1.4.11's
  * 3:1 against the track it sits in, and its label to 4.5:1 on it
- * (controlBoundaries.test.ts measures both themes). The fill is
- * `--segment-selected` on every control, the Lift/Run switch included:
- * one selected state everywhere, neutral (DS10 call 1). The sport is in
- * the option's icon and word.
+ * (controlBoundaries.test.ts measures both themes). It is
+ * `--segment-thumb` on every track, the Lift/Run switch included: one
+ * selected state everywhere, neutral (DS10 call 1). The sport is in the
+ * option's icon and word. A quiet pill is told by its label too, which
+ * is in the text colour where the others are grey.
  * `emphasis="tabs"` is the second level of a page's navigation, under a
  * track control that already picks the page's part (Social's Feed, then
  * its Following / Spaces / Explore): text tabs on a hairline, the selected
@@ -86,15 +91,17 @@ export interface SegmentedControlProps<T extends string | number> {
    *  `fill-wrap` = the equal-width row, wrapping onto more rows rather
    *  than cutting a label short. */
   layout?: "fill" | "wrap" | "fill-wrap";
-  /** `sm` draws the track 36pt tall with a 32pt selected pill, as §14m
-   *  rule 18 asks of a control row under a title (32-40pt), while each
+  /** `sm` draws the track 42pt tall with a 36pt selected pill, while each
    *  option keeps its 44pt hit area: the button stays 44 tall and the
    *  track and pill are drawn inside it. Track emphasis, fill layout only
-   *  (Train's Lift/Run switch); anything else draws the `md` track.
+   *  (a page's tabs, a settings row); anything else draws the `md` track.
    *  Its parts are equal until a label would be cut, then the longer
    *  label takes what it needs, and a row too short for all of them
    *  (large text on a narrow phone) wraps. */
   size?: "md" | "sm";
+  /** `quiet` for a second track on one page: its pill is a soft wash, so
+   *  the page keeps one solid one. */
+  pill?: "solid" | "quiet";
   /** Disable the whole group (e.g. a write in progress). */
   disabled?: boolean;
   className?: string;
@@ -105,7 +112,7 @@ export interface SegmentedControlProps<T extends string | number> {
 // out, so the press would snap. The default list eases it with the
 // colours, at DESIGN_GUIDE §8's 150ms curve.
 const OPTION_BASE = [
-  "relative min-h-[44px] rounded-lg text-sm",
+  "relative min-h-[44px] rounded-full text-sm",
   "active:scale-[0.97] motion-safe:transition",
   "disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
@@ -120,10 +127,16 @@ function SegmentedControl<T extends string | number>({
   emphasis = "track",
   layout = "fill",
   size = "md",
+  pill = "solid",
   disabled = false,
   className,
   ref,
 }: SegmentedControlProps<T>) {
+  /** The pill's fill, and the picked label's colour on it. */
+  const thumb =
+    pill === "quiet" ? "bg-segment-thumb-quiet" : "bg-segment-thumb";
+  const thumbText =
+    pill === "quiet" ? "text-foreground" : "text-segment-thumb-foreground";
   const slim = size === "sm" && emphasis === "track" && layout === "fill";
   const scrubbable =
     !disabled &&
@@ -370,14 +383,16 @@ function SegmentedControl<T extends string | number>({
           : layout === "wrap"
             ? "flex-wrap gap-1.5"
             : slim
-              ? /* The track is the group's own backdrop, inset 4px top
-                   and bottom of the 44pt row: 36pt, 16pt corners, so
-                   the 14pt pill 2px inside it is concentric. In px, and
-                   the row grows with a pill that larger text makes taller,
-                   so the pill stays inside it at every size. */
-                "relative isolate flex-wrap gap-[2px] px-[2px] before:absolute before:inset-x-0 before:inset-y-[4px] before:-z-10 before:rounded-xl before:bg-track dark:before:bg-muted before:content-['']"
+              ? /* The track is the group's own backdrop, inset 1px top
+                   and bottom of the 44pt row: 42pt, with the pill 3px
+                   inside it. Its corner is the card's 22px, which is a full
+                   round at one row and still one shape when larger text
+                   wraps it onto two. In px, and the row grows with a pill
+                   that larger text makes taller, so the pill stays inside
+                   it at every size. */
+                "relative isolate flex-wrap gap-[2px] px-[3px] before:absolute before:inset-x-0 before:inset-y-[1px] before:-z-10 before:rounded-2xl before:bg-track dark:before:bg-muted before:content-['']"
               : cn(
-                  "relative isolate gap-1 p-1 rounded-xl bg-track dark:bg-muted",
+                  "relative isolate gap-1 rounded-[26px] bg-track p-1 dark:bg-muted",
                   layout === "fill-wrap" && "flex-wrap"
                 ),
         className
@@ -406,18 +421,8 @@ function SegmentedControl<T extends string | number>({
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
               OPTION_BASE,
-              /* In light the picked label is bold and the rest are not: a
-                 white plate on a light track is a quiet mark on its own,
-                 so the choice is told twice. Dark's plate is not quiet. */
-              selected
-                ? "font-bold dark:font-semibold"
-                : "font-medium dark:font-semibold",
-              slim && "flex-1 min-w-fit rounded-[14px] py-[6px]",
-              // The md track's corner is 16px and its inset 4px.
-              !slim &&
-                emphasis !== "tabs" &&
-                layout !== "wrap" &&
-                "rounded-[12px]",
+              "font-semibold",
+              slim && "flex-1 min-w-fit py-[4px]",
               emphasis === "tabs"
                 ? "flex-1 min-w-max rounded-none px-[8px]"
                 : slim
@@ -447,16 +452,12 @@ function SegmentedControl<T extends string | number>({
                   : "text-muted-foreground hover:text-foreground"
                 : slim
                   ? selected
-                    ? "text-segment-thumb-foreground"
+                    ? thumbText
                     : "text-muted-foreground"
                   : selected
                     ? layout === "wrap"
                       ? "bg-segment-selected text-segment-selected-foreground segment-chip-surface"
-                      : cn(
-                          "text-segment-thumb-foreground",
-                          !animateSlide &&
-                            "bg-segment-thumb segment-pill-surface"
-                        )
+                      : cn(thumbText, !animateSlide && thumb)
                     : // Unselected: transparent on the shared track (fill), or
                       // a pill of its own when wrapped (no track behind).
                       layout === "wrap"
@@ -465,15 +466,13 @@ function SegmentedControl<T extends string | number>({
             )}
           >
             {slim ? (
-              /* The pill: 32pt, its fill the selected state as on the
+              /* The pill: 36pt, its fill the selected state as on the
                  md track. Its inset is px, so larger text
                  leaves the words the room. */
               <span
                 className={cn(
-                  "relative flex min-h-[32px] w-full min-w-0 items-center justify-center rounded-[14px] px-[2px]",
-                  selected &&
-                    !animateSlide &&
-                    "bg-segment-thumb segment-pill-surface"
+                  "relative flex min-h-[36px] w-full min-w-0 items-center justify-center rounded-full px-[4px]",
+                  selected && !animateSlide && thumb
                 )}
               >
                 {selected && animateSlide && MotionSpan && (
@@ -482,7 +481,7 @@ function SegmentedControl<T extends string | number>({
                     animate={{ x: 0, y: 0 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
-                    className="absolute inset-0 z-0 rounded-[14px] bg-segment-thumb segment-pill-surface"
+                    className={cn("absolute inset-0 z-0 rounded-full", thumb)}
                   />
                 )}
                 <span className="relative z-10 block min-w-0 max-w-full truncate">
@@ -497,7 +496,7 @@ function SegmentedControl<T extends string | number>({
                     animate={{ x: 0, y: 0 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
-                    className="absolute inset-0 z-0 rounded-[12px] bg-segment-thumb segment-pill-surface"
+                    className={cn("absolute inset-0 z-0 rounded-full", thumb)}
                   />
                 )}
                 <span

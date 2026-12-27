@@ -47,8 +47,14 @@ export function TiltMedallion({
   const updateFromPointer = (e: PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
-    const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
+    const nx = Math.max(
+      -1,
+      Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1)
+    );
+    const ny = Math.max(
+      -1,
+      Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1)
+    );
     setTilt({
       rotateX: -ny * MAX_TILT_DEG,
       rotateY: nx * MAX_TILT_DEG,
@@ -85,9 +91,7 @@ export function TiltMedallion({
       <m.div
         animate={{ rotateX: tilt.rotateX, rotateY: tilt.rotateY }}
         transition={
-          tilt.active
-            ? { duration: 0.06, ease: EASE_OUT }
-            : SPRING_SNAP
+          tilt.active ? { duration: 0.06, ease: EASE_OUT } : SPRING_SNAP
         }
         style={{ transformStyle: "preserve-3d" }}
         className="relative"

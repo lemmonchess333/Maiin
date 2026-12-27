@@ -10,7 +10,11 @@ const mocks = vi.hoisted(() => ({
   importFullBackupJson: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  navigate: vi.fn(),
 }));
+
+vi.mock("react-router-dom", () => ({ useNavigate: () => mocks.navigate }));
+vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 vi.mock("@/lib/gpxImport", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/gpxImport")>();
@@ -83,20 +87,14 @@ beforeEach(() => {
 describe("DataImportSection", () => {
   it("renders GPX/TCX run, lifting CSV, weight CSV, nutrition CSV, and backup JSON import actions", () => {
     render(<DataImportSection user={USER} />);
+    expect(screen.getByRole("button", { name: /^Runs/ })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /import gpx or tcx run/i })
+      screen.getByRole("button", { name: /^Workouts/ })
     ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Weight/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Food/ })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /import lifting csv/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /import weight csv/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /import nutrition csv/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /import backup json/i })
+      screen.getByRole("button", { name: /^Tropos backup/ })
     ).toBeInTheDocument();
   });
 
@@ -213,12 +211,19 @@ describe("DataImportSection", () => {
     fireEvent.change(input, { target: { files } });
 
     await waitFor(() => expect(mocks.importRunFile).toHaveBeenCalledTimes(3));
-    await waitFor(() =>
-      expect(mocks.toastSuccess).toHaveBeenCalledWith("Imported 3 runs")
-    );
+    expect(await screen.findByText("of 3 files imported")).toBeInTheDocument();
+    expect(
+      await screen.findByText("They’re in your history now.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/skipped/)).toBeNull();
+    expect(
+      await screen.findByRole("button", { name: "Import more" })
+    ).toBeInTheDocument();
+    // The sheet says it, so no toast says it again.
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
   });
 
-  it("skips invalid or oversized files in a multi-file batch and reports the summary", async () => {
+  it("names each file that was left out, and why", async () => {
     mocks.importRunFile
       .mockResolvedValueOnce({
         runId: "gpx-1",
@@ -229,7 +234,10 @@ describe("DataImportSection", () => {
         hasHeartRate: false,
       })
       .mockRejectedValueOnce(
-        new GpxImportError("GPX_INVALID_XML", "Invalid GPX")
+        new GpxImportError(
+          "GPX_NOT_A_RUN",
+          "This file is a bike ride. Only runs can be imported."
+        )
       )
       .mockResolvedValueOnce({
         runId: "gpx-2",
@@ -261,14 +269,109 @@ describe("DataImportSection", () => {
     });
 
     await waitFor(() => expect(mocks.importRunFile).toHaveBeenCalledTimes(3));
+    expect(await screen.findByText("2 files skipped")).toBeInTheDocument();
+    expect(screen.getByText("bad.gpx")).toBeInTheDocument();
+    expect(
+      screen.getByText("This file is a bike ride. Only runs can be imported.")
+    ).toBeInTheDocument();
+    expect(screen.getByText("huge.gpx")).toBeInTheDocument();
+    expect(
+      screen.getByText("This file is too large to import.")
+    ).toBeInTheDocument();
+    // A bike ride is still a bike ride the second time.
+    expect(screen.queryByRole("button", { name: /again/ })).toBeNull();
+
+    // The history opens on the days the runs were run, not on the last 30.
+    fireEvent.click(
+      await screen.findByRole("button", { name: "See your runs" })
+    );
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      "/history/sessions?from=2026-10-12&to=2026-10-13&sport=runs"
+    );
+  });
+
+  it("tries again only the files whose reason can pass", async () => {
+    const run = (date: string) => ({
+      runId: date,
+      name: "Run",
+      distance: 5000,
+      duration: 1500,
+      date,
+      hasHeartRate: false,
+    });
+    mocks.importRunFile
+      .mockResolvedValueOnce(run("2026-10-12"))
+      .mockRejectedValueOnce(
+        new GpxImportError("GPX_PRIVACY_ZONES_UNAVAILABLE", "x")
+      )
+      .mockRejectedValueOnce(
+        new GpxImportError(
+          "GPX_ALREADY_SAVED",
+          "This run is already in your history."
+        )
+      )
+      .mockResolvedValueOnce(run("2026-10-14"));
+    const { container } = render(<DataImportSection user={USER} />);
+    fireEvent.change(
+      container.querySelector('input[data-import-kind="gpx"]')!,
+      {
+        target: {
+          files: ["one", "two", "three"].map(
+            (name) => new File([name], `${name}.gpx`)
+          ),
+        },
+      }
+    );
+    expect(await screen.findByText("2 files skipped")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Couldn’t check your privacy zones. Check your connection."
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Try 1 file again" })
+    );
+    expect(await screen.findByText("1 file skipped")).toBeInTheDocument();
+    expect(mocks.importRunFile).toHaveBeenCalledTimes(4);
+    expect(mocks.importRunFile.mock.calls[3][1]).toBe("two");
+    // The run that was there already is not a failure, and is not retried.
+    expect(
+      screen.getByText("This run is already in your history.")
+    ).toBeInTheDocument();
+  });
+
+  it("says how it went in a toast when the sheet was put away first", async () => {
+    let finish = (_: unknown) => {};
+    mocks.importRunFile
+      .mockRejectedValueOnce(
+        new GpxImportError("GPX_NO_TIMESTAMPS", "No timestamps.")
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+      );
+    const { container } = render(<DataImportSection user={USER} />);
+    fireEvent.change(
+      container.querySelector('input[data-import-kind="gpx"]')!,
+      {
+        target: {
+          files: [new File(["a"], "a.gpx"), new File(["b"], "b.gpx")],
+        },
+      }
+    );
+    await waitFor(() => expect(mocks.importRunFile).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("button", { name: "Close sheet" }));
+    finish({ date: "2026-10-12" });
     await waitFor(() =>
       expect(mocks.toastSuccess).toHaveBeenCalledWith(
-        "Imported 2 runs (2 skipped)"
+        "Imported 1 run (1 skipped)",
+        { action: expect.objectContaining({ label: "Details" }) }
       )
     );
   });
 
-  it("shows an error toast when every file in a multi-file run batch fails", async () => {
+  it("says nothing was added when every file was turned away", async () => {
     mocks.importRunFile.mockRejectedValue(
       new GpxImportError("GPX_INVALID_XML", "Invalid GPX")
     );
@@ -287,11 +390,11 @@ describe("DataImportSection", () => {
       },
     });
 
-    await waitFor(() =>
-      expect(mocks.toastError).toHaveBeenCalledWith(
-        "Couldn’t import any of these run files."
-      )
-    );
+    expect(await screen.findByText("Nothing was added.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "See your runs" })).toBeNull();
+    expect(
+      await screen.findByRole("button", { name: "Choose other files" })
+    ).toBeInTheDocument();
   });
 
   it("imports a selected lifting CSV file and reports workout count", async () => {

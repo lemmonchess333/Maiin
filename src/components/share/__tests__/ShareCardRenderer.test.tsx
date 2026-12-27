@@ -553,3 +553,104 @@ describe("ShareCardRenderer — an anniversary (App1 Q58)", () => {
     expect(container.querySelector("[data-share-mark]")).not.toBeNull();
   });
 });
+
+describe("ShareCardRenderer — the weekly print (§14bf)", () => {
+  const WEEK = [
+    { day: 0, sport: "lift" as const, minutes: 52 },
+    { day: 4, sport: "lift" as const, minutes: 49 },
+    { day: 4, sport: "run" as const, minutes: 33 },
+  ];
+  const print: ShareCardRenderData = {
+    ...base,
+    template: "recap",
+    recapTitle: "My week",
+    sessionsCount: 3,
+    distanceKm: 5.2,
+    totalVolumeKg: 9400,
+    week: WEEK,
+  };
+  const draw = (over: Partial<ShareCardRenderData> = {}, offscreen = false) =>
+    render(
+      <ShareCardRenderer data={{ ...print, ...over }} offscreen={offscreen} />
+    ).container;
+  const title = () => document.querySelector("[data-print-title]");
+
+  it("draws a peak for each session, its minutes, and the week's figures", () => {
+    const text = draw().textContent ?? "";
+    expect(title()).toHaveTextContent("A doubleon Friday");
+    for (const said of ["52", "49", "33", "3Sessions", "5.2 km", "9.4 t"])
+      expect(text).toContain(said);
+    expect(
+      screen.getByRole("img", {
+        name: "Monday, 52-minute lift. Friday, 49-minute lift. Friday, 33-minute run.",
+      })
+    ).toBeInTheDocument();
+  });
+
+  /* html-to-image copies the DOM, where a shape looked up by its id may
+     not be found, and the picture would come out without its lines. */
+  it("uses nothing that is found by an id", () => {
+    for (const background of ["brand", "colour", "transparent"] as const) {
+      const html = draw({ background }).innerHTML;
+      expect(html).not.toMatch(/url\(#|<mask|<filter|<linearGradient/);
+      cleanup();
+    }
+  });
+
+  it("hides the minutes, and a hidden count from the title too", () => {
+    const text = draw({ hiddenStats: new Set(["minutes"]) }).textContent ?? "";
+    expect(text).not.toContain("52");
+    expect(title()).toHaveTextContent("A double");
+    cleanup();
+
+    const plain = [WEEK[0], WEEK[2]];
+    draw({ week: plain, sessionsCount: 2 });
+    expect(title()).toHaveTextContent("Twosessions");
+    cleanup();
+    draw({
+      week: plain,
+      sessionsCount: 2,
+      hiddenStats: new Set(["sessions"]),
+    });
+    expect(title()).toHaveTextContent("My week");
+    expect(title()?.textContent).not.toMatch(/two/i);
+  });
+
+  /* The owner, on the first pictures: "What do these mean?" A friend sees
+     the picture alone. */
+  it("says what its colours and its figures are", () => {
+    const key = () => document.querySelector("[data-print-key]")?.textContent;
+    draw();
+    expect(key()).toBe("LiftsRunsin minutes");
+    cleanup();
+    draw({ hiddenStats: new Set(["minutes"]) });
+    expect(key()).toBe("LiftsRuns");
+    cleanup();
+    draw({ week: [WEEK[0]] });
+    expect(key()).toBe("Liftsin minutes");
+    cleanup();
+    draw({ week: [{ ...WEEK[0], minutes: null }] });
+    expect(key()).toBe("Lifts");
+  });
+
+  it("leaves out a sport the week had none of", () => {
+    const text =
+      draw({ week: [WEEK[0]], sessionsCount: 1, distanceKm: 0 }).textContent ??
+      "";
+    expect(text).toContain("1Session");
+    expect(text).toContain("Lifted");
+    expect(text).not.toMatch(/Run/);
+  });
+
+  it("rises on screen, and is still in the picture that is taken", () => {
+    expect(draw().querySelector(".ds-print-field")).not.toBeNull();
+    cleanup();
+    expect(draw({}, true).querySelector(".ds-print-field")).toBeNull();
+  });
+
+  it("keeps a month's and a year's recap as figures", () => {
+    const text = draw({ week: undefined, recapTitle: "My December" });
+    expect(title()).toBeNull();
+    expect(text.textContent).toContain("My December");
+  });
+});

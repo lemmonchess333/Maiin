@@ -57,8 +57,9 @@ describe("--primary is the text colour, in both themes", () => {
 });
 
 describe("one selected state everywhere", () => {
-  it("the segmented control fills a selected option grey, whatever its sport", () => {
+  it("the segmented control fills a selected option with ink, whatever its sport", () => {
     const src = read("src/components/ui/SegmentedControl.tsx");
+    expect(src).toContain("bg-segment-thumb");
     expect(src).toContain("bg-segment-selected");
     expect(src).not.toMatch(/bg-(lifting|running)(-fill)?\b/);
     expect(src).not.toMatch(/\btone\??:/);
@@ -124,11 +125,20 @@ describe("purple text is lifting's, not the chrome's", () => {
      a lift’s own word, label or icon (a lift’s card, a set’s chip, a done
      set in the workout’s chip row, the
      lift plan's headings, the recap's kg lifted, a lift's bar in Progress's
-     first week, "stronger" in the story Progress opens with). A link or a text button written in it would
-     raise the number, and the author has to look at the site and give it
-     `text-foreground` instead. The developer labs under pages/dev are not
-     the app: production builds leave them out. */
-  it("text-lifting-strong is used on at most 42 lines of the app", () => {
+     first week, "stronger" in the story Progress opens with, the disc a
+     lifting row's icon stands on and the load in Units' example, both the
+     owner's of 26 December 2026; and theirs too, the Pro pill, the marks
+     and links of the two lilac-lit pages, `LIT_PAGE_INK`, and on the third,
+     Your streak, its flame and the chosen day's word, §14bb; the set a
+     half-done lift goes back to and a lift's mark in Food's log, §14bd; and
+     §14be's four, the unlit streak's flame, a lift's or a week's label on
+     Home, and in the week's review a lift's day and the muscles worked;
+     and on Your week a lift day and the week's number of lifts, §14bg, in
+     place of the old week editor's one). A link or a text button written in it would raise the number, and the
+     author has to look at the site and give it `text-foreground` instead.
+     The developer labs under pages/dev are not the app: production builds
+     leave them out. */
+  it("text-lifting-strong is used on at most 54 lines of the app", () => {
     const n = globSync("src/**/*.{ts,tsx}")
       .filter(
         (f) =>
@@ -141,6 +151,6 @@ describe("purple text is lifting's, not the chrome's", () => {
           sum + (read(f).match(/\btext-lifting-strong\b/g) ?? []).length,
         0
       );
-    expect(n).toBeLessThanOrEqual(42);
+    expect(n).toBeLessThanOrEqual(54);
   });
 });

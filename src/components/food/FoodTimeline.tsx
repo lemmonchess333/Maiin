@@ -1,16 +1,15 @@
 import { AnimatePresence } from "framer-motion";
 import { ChevronRight } from "lucide-react";
-import ExerciseThumb from "@/components/program/ExerciseThumb";
 import {
   KettlebellIcon,
   LiftIcon,
   RunIcon,
 } from "@/components/icons/TroposIcons";
 import MetaLine from "@/components/ui/MetaLine";
-import SectionLabel from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useId, useMemo, useRef } from "react";
 import FoodRow, { type FoodRowGroup } from "./FoodRow";
+import { ROW_LINE, ROW_PAD, ROW_PICTURE } from "./logRow";
 import { MEAL_LABELS } from "./mealConstants";
 import { mealSlotFor, mealLoggedAt } from "@/lib/mealSlots";
 import { emptyDiaryLine, foodArtUrl } from "@/lib/foodArt";
@@ -25,6 +24,7 @@ import {
 } from "@/lib/foodTimelineSessions";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { distanceLabel } from "@/lib/runLabels";
+import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import {
   CALORIE_UNIT,
@@ -33,25 +33,25 @@ import {
 } from "@/utils/formatNutrition";
 
 /**
- * The Food diary feed — a single chronological timeline (newest first),
- * Cal-AI-style. Replaces the four fixed slot sections (FoodMealSection /
- * Food6d): the slot is now row METADATA — auto-derived by `mealSlotFor`,
- * shown in each row's caption ("Breakfast · 08:12") and editable
- * through the row's edit sheet (the existing move-slot path with its
- * "Moved X to Y" toast). Slot targeting for NEW logs lives on in the
- * composer pills; this surface is purely the record of the day.
+ * The day's log: one chronological timeline (newest first) under its own
+ * heading and the day's calories, standing on the page (owner, 26 December
+ * 2026, DESIGN_DECISIONS §14bd). It was a card with a caption that counted
+ * its items; the count is still read out. A run or a workout is a quieter
+ * row in the same list.
+ *
+ * The slot is row METADATA — auto-derived by `mealSlotFor`, shown in each
+ * row's caption ("Breakfast · 08:12") and editable through the row's edit
+ * sheet (the existing move-slot path with its "Moved X to Y" toast). It
+ * replaced four fixed slot sections (Food6d).
  *
  * Identical portions within one slot collapse to a "×N" row. A shared
  * name alone does not make two portions interchangeable: the edit sheet
  * repeats or removes a whole recorded portion, so different nutrition or
  * item quantities stay separately editable instead of becoming an average.
  *
- * Mixed feed (Food8): AI-scanned meals keep their capture and show it;
- * text, barcode and manual logs have none. Pol1 made the photo a 52 px
- * thumbnail at the start of its row, in place of Food8's 176 px photo
- * card, and on a day with any photo every other row carries its slot's
- * tile in the same column, so the names line up. A day without photos
- * keeps the compact rows. Every shape shares FoodRow's swipe and tap.
+ * Every row carries a picture: an AI-scanned meal its own photo, and the
+ * rest our drawing of what their name says (DS4). Every meal's row shares
+ * FoodRow's buttons, swipe and tap.
  *
  * Food9 moved that persistence off Firebase Storage and onto the device
  * (`foodPhotoStore.ts`), so the photo source is resolved ASYNCHRONOUSLY by
@@ -59,8 +59,7 @@ import {
  * before Food9 stored on the server are deleted, and their `photoUrl` is
  * not drawn (owner, 2026-11-21; `parseMealDoc` no longer reads it). A
  * photo the retention sweep has since dropped simply resolves to nothing
- * and the row renders in its ordinary compact form, the shape most rows
- * already have, so the degrade needs no design.
+ * and the row shows its drawing.
  */
 
 /* Render-perf telemetry, throttled to once per day per user — the
@@ -129,12 +128,17 @@ interface FoodTimelineProps {
   /** The day on screen is today: an empty diary says where today's meals
    *  will show rather than that a past day had none. */
   isToday?: boolean;
+  /** What the log is headed: "Today’s log", "Friday’s log". */
+  heading?: string;
 }
 
-/* The line between rows starts where the words do: 12px of margin, the 48px
-   picture and the 12px after it. */
-const SESSION_ROW = "row-divider [--row-start:72px]";
-
+/**
+ * A run or a workout among the day's meals (owner, 26 December 2026,
+ * DESIGN_DECISIONS §14bd): the same row, a step quieter, with its sport's
+ * mark on a tint of its colour, so the food reads first. A lift was its
+ * first exercise's drawing, which among pictures of food looked like one
+ * more thing eaten.
+ */
 function TrainingSessionRow({
   session,
   fuelCue,
@@ -165,37 +169,28 @@ function TrainingSessionRow({
   if (session.loggedAtMs > 0) {
     statsParts.push(formatTimeOfDay(new Date(session.loggedAtMs)));
   }
-
-  /* The food rows' own picture: 48px on the same grey tile, at the same x.
-     A lift is its first exercise's drawing, as Train draws it. */
-  const tile = "size-12 shrink-0 rounded-lg bg-muted";
-  const picture =
-    !isRun && session.leadExerciseId ? (
-      <ExerciseThumb exerciseId={session.leadExerciseId} className={tile} />
-    ) : (
-      <span
-        aria-hidden="true"
-        className={`${tile} flex items-center justify-center`}
-      >
-        {isRun ? (
-          <RunIcon className="size-6 text-running" />
-        ) : session.circuit ? (
-          <KettlebellIcon className="size-6 text-lifting" />
-        ) : (
-          <LiftIcon className="size-6 text-lifting" />
-        )}
-      </span>
-    );
+  const Mark = isRun ? RunIcon : session.circuit ? KettlebellIcon : LiftIcon;
 
   const content = (
     <div className="flex w-full items-center gap-3 text-left">
       {/* Where a food row's picture goes above its name, so does this one:
           beside it, "Tempo run" was left 64px at double text. */}
       <div className="@container min-w-0 flex-1">
-        <div className="flex items-center gap-3 @max-[9em]:flex-col @max-[9em]:items-start @max-[9em]:gap-2">
-          {picture}
+        <div className="flex items-center gap-3.5 @max-[9em]:flex-col @max-[9em]:items-start @max-[9em]:gap-2">
+          <span
+            aria-hidden="true"
+            className={cn(
+              ROW_PICTURE,
+              "flex items-center justify-center",
+              isRun
+                ? "bg-running/13 text-running-strong"
+                : "bg-lifting/13 text-lifting-strong"
+            )}
+          >
+            <Mark className="size-[24px]" />
+          </span>
           <div className="max-w-full min-w-0 flex-1">
-            <p className="line-clamp-2 text-sm font-medium break-words text-foreground">
+            <p className="line-clamp-2 text-base leading-snug font-medium break-words text-foreground/85">
               {session.title}
             </p>
             <MetaLine size="xs" items={statsParts} />
@@ -208,7 +203,7 @@ function TrainingSessionRow({
       {onOpen && (
         <ChevronRight
           aria-hidden="true"
-          className="size-4 shrink-0 text-muted-foreground"
+          className="size-[20px] shrink-0 text-muted-foreground"
         />
       )}
     </div>
@@ -216,7 +211,7 @@ function TrainingSessionRow({
 
   if (onOpen) {
     return (
-      <div data-training-timeline-row={session.kind} className={SESSION_ROW}>
+      <div data-training-timeline-row={session.kind} className={ROW_LINE}>
         <Button
           variant="ghost"
           fullWidth
@@ -225,7 +220,10 @@ function TrainingSessionRow({
             onOpen(session);
           }}
           aria-label={`${session.title}, view session`}
-          className="h-auto justify-start rounded-none px-3 py-2.5 font-normal"
+          className={cn(
+            ROW_PAD,
+            "h-auto justify-start rounded-none font-normal"
+          )}
         >
           {content}
         </Button>
@@ -236,7 +234,7 @@ function TrainingSessionRow({
   return (
     <div
       data-training-timeline-row={session.kind}
-      className={`${SESSION_ROW} px-3 py-2.5`}
+      className={cn(ROW_LINE, ROW_PAD)}
     >
       {content}
     </div>
@@ -254,6 +252,7 @@ function FoodTimeline({
   onEdit,
   onRepeat,
   isToday = true,
+  heading = "Today’s log",
 }: FoodTimelineProps) {
   // A serving step must copy/remove an equivalent recorded portion.
   // Include its contents in the stable key so adding/removing another
@@ -328,6 +327,7 @@ function FoodTimeline({
     [entries]
   );
   const localPhotoUrls = useFoodPhotoUrls(photoCandidateIds);
+  const headingId = useId();
   /* The device's photo is the only one: a meal document names none. */
   const photoSrcOf = (group: (typeof entries)[number]) =>
     group.meals.map((meal) => localPhotoUrls[meal.id]).find(Boolean);
@@ -348,29 +348,23 @@ function FoodTimeline({
   });
 
   const emptyMealsNotice = (
-    <div data-food-diary-empty="" className="flex items-center gap-3 py-1">
+    <div data-food-diary-empty="" className="flex items-center gap-3.5 py-3">
       <img
         src={foodArtUrl("plate")}
         alt=""
         aria-hidden="true"
         decoding="async"
         draggable={false}
-        className="size-12 shrink-0 rounded-lg bg-muted object-contain p-0.5 opacity-60 grayscale"
+        className={cn(
+          ROW_PICTURE,
+          "bg-card object-contain p-0.5 opacity-60 grayscale"
+        )}
       />
       <p className="min-w-0 flex-1 text-sm text-muted-foreground">
         {emptyDiaryLine(isToday)}
       </p>
     </div>
   );
-
-  /* An empty day is a row, not the hexagon "nothing yet" block, which is
-     for no results and errors (DS4, DESIGN_GUIDE §0 rule 11): the plate a
-     meal without a name of its own is drawn with, greyed, and where the
-     day's meals will show. It sits on the page: a card would hold only a
-     sentence. */
-  if (entries.length === 0 && sessions.length === 0) {
-    return emptyMealsNotice;
-  }
 
   type TimelineNode =
     | { kind: "meal"; sortMs: number; group: (typeof entries)[number] }
@@ -389,45 +383,39 @@ function FoodTimeline({
     })),
   ].sort((a, b) => b.sortMs - a.sortMs);
 
-  const hasSessions = sessions.length > 0;
-  const sessionSummaryLabel = (() => {
-    if (!hasSessions) return null;
-    const lifts = sessions.filter((s) => s.kind === "lift").length;
-    const runs = sessions.filter((s) => s.kind === "run").length;
-    const parts: string[] = [];
-    if (lifts > 0) parts.push(`${lifts} ${lifts === 1 ? "lift" : "lifts"}`);
-    if (runs > 0) parts.push(`${runs} ${runs === 1 ? "run" : "runs"}`);
-    return parts.join(", ");
-  })();
+  /* How many things the day holds, for a reader: the eye has the list. */
+  const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+  const sports = sessions.map((s) => s.kind);
+  const lifts = sports.filter((kind) => kind === "lift").length;
+  const holds = [
+    entries.length > 0 && count(entries.length, "item"),
+    lifts > 0 && count(lifts, "lift"),
+    sports.length > lifts && count(sports.length - lifts, "run"),
+  ].filter(Boolean);
+  const eaten = entries.reduce((sum, group) => sum + group.totalCal, 0);
 
-  const card = (
-    /* No `layout` on the card: its rows fold their own height when one is
-       deleted, and the card's own tween stretched the rows inside it. */
-    <div
-      className="bg-card rounded-xl overflow-hidden surface-flat"
-      style={{ contain: "layout paint" }}
-    >
-      {/* Header caption — item count answers "did I log all five
-          things?" at a glance; totals stay the hero card's job. */}
-      <div className="px-3.5 pt-3.5 pb-2">
-        <SectionLabel>
-          {hasSessions ? "Day log" : "Food log"}
-          {entries.length > 0 && (
-            <>
-              {" · "}
-              {entries.length} {entries.length === 1 ? "item" : "items"}
-            </>
+  return (
+    <section aria-labelledby={headingId}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 id={headingId} className="text-h3 font-bold">
+          {heading}
+          {holds.length > 0 && (
+            <span className="sr-only">, {holds.join(", ")}</span>
           )}
-          {sessionSummaryLabel && (
-            <>
-              {" · "}
-              {sessionSummaryLabel}
-            </>
-          )}
-        </SectionLabel>
+        </h2>
+        {entries.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            <span className="font-mono tabular-nums font-semibold text-foreground">
+              {formatCalories(eaten)}
+            </span>{" "}
+            {CALORIE_UNIT}
+          </p>
+        )}
       </div>
 
-      <div>
+      {/* Out to the screen's edges, where the rows put the gutter back. No
+          `layout`: the rows fold their own height when one is deleted. */}
+      <div className="-mx-[16px]">
         {/* One presence for the list, so a deleted meal's row folds away
             and the rows below slide up into its place (Pol1). Not on the
             first paint: the day's rows are simply there. */}
@@ -542,19 +530,13 @@ function FoodTimeline({
           })}
         </AnimatePresence>
       </div>
-    </div>
+      {/* An empty day is a row, not the hexagon "nothing yet" block, which is
+          for no results and errors (DS4, DESIGN_GUIDE §0 rule 11): the plate
+          a meal without a name of its own is drawn with, greyed, and where
+          the day's meals will show. */}
+      {entries.length === 0 && emptyMealsNotice}
+    </section>
   );
-
-  if (entries.length === 0) {
-    return (
-      <div className="space-y-3">
-        {card}
-        {emptyMealsNotice}
-      </div>
-    );
-  }
-
-  return card;
 }
 
 /* Memoised: Food draws again on every letter typed in its box, and this

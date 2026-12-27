@@ -6,3 +6,9 @@
  *  line's end. */
 export const INLINE_LINK =
   "relative -mx-[8px] px-[8px] font-semibold link-inline hover:text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm";
+
+/** The marks and links of the two lilac-lit pages, checking the inbox and
+ *  the health agreement (owner, 26 December 2026, DESIGN_DECISIONS §14ba).
+ *  Everywhere else a link is the page's ink. In a sentence it keeps its
+ *  underline, so it is never told by its colour alone. */
+export const LIT_PAGE_INK = "text-lifting-strong";

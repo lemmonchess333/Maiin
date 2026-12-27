@@ -12,11 +12,15 @@
  * functions/lib/socialPush.js): a comment, a follow request, an invite
  * joined, a league result and a meet-up's reminder (Run27 call 10, under
  * Circles) also come to the phone when the account takes push, and props
- * once a day at 19:00, as the footer says.
+ * once a day at 19:00, as its row says. On a phone that will not let
+ * Tropos notify they all still show under the bell, so these switches stay
+ * bright and the heading says where they show.
  */
 import { useRef, useState } from "react";
+import { useNotificationPermission } from "@/hooks/useNotificationPermission";
 import { useAuth } from "@/lib/auth";
 import { Toggle } from "@/components/ui/Toggle";
+import HeldNote from "@/components/settings/HeldNote";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import {
   resolvedNotificationPreferences,
@@ -30,7 +34,11 @@ const ROWS: {
   label: string;
   description?: string;
 }[] = [
-  { category: "kudos", label: "Props" },
+  {
+    category: "kudos",
+    label: "Props",
+    description: "To your phone once a day, at 19:00",
+  },
   { category: "comments", label: "Comments" },
   {
     category: "follows",
@@ -66,6 +74,8 @@ const ROWS: {
 
 export default function ActivityNotificationsGroup() {
   const { profile, updateProfile } = useAuth();
+  const { permission } = useNotificationPermission();
+  const bellOnly = permission === "denied";
   /* What the switches show while a save is in flight. Cleared when the
      latest save settles: on success the profile holds the same map, on a
      failure the profile still holds the old one (and updateProfile says
@@ -98,7 +108,12 @@ export default function ActivityNotificationsGroup() {
   return (
     <SettingsGroup
       title="Activity"
-      footer="These show under the bell on Social. With notifications on, comments, follow requests, invites, league results and meet-up reminders also come to your phone, and props once a day at 19:00."
+      action={<HeldNote held={bellOnly}>Under the bell only</HeldNote>}
+      footer={
+        bellOnly
+          ? "These still show under the bell on Social."
+          : "These show under the bell on Social. With notifications on, comments, follow requests, invites, league results and meet-up reminders also come to your phone."
+      }
     >
       {ROWS.map((row) => (
         <SettingsRow

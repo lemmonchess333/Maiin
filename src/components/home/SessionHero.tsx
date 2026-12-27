@@ -11,10 +11,11 @@ import InlineNumerals from "@/components/ui/InlineNumerals";
 import MetaLine from "@/components/ui/MetaLine";
 import RunShapeBars from "@/components/home/RunShapeBars";
 import { cardClasses } from "@/components/ui/cardClasses";
+import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 import { usePhotoCover } from "@/hooks/usePhotoCover";
 import { cn } from "@/lib/utils";
 import type { HeroLine } from "@/lib/homeHero";
-import { CARD_CUT } from "@/lib/homePhotos";
+import { CARD_CUT, DAYLIGHT } from "@/lib/homePhotos";
 import "@/styles/archivo-cover.css";
 
 export type HeroSport = "lift" | "run" | "rest";
@@ -214,30 +215,43 @@ export function HeroTitle({
   title: name,
   as: Tag = "h2",
   shared = false,
+  oneLine = false,
 }: {
   title: string;
+  /** Kept on one line, sized to fill it: a name of two words over a face
+   *  (a week's, on its review). */
+  oneLine?: boolean;
   /** Something stands at the end of its line (`RunShapeBars`). */
   shared?: boolean;
   /** `h1` where the photograph's name is the page's own title (a Space). */
   as?: "h1" | "h2";
 }) {
-  /* A distance stays with its unit: a long run in miles broke after
+  /* A figure stays with its unit: a long run in miles broke after
      "12.4". */
-  const title = name.replace(/(\d) (km|mi)\b/g, "$1\u00a0$2");
-  const size = shared
-    ? Math.min(titleSize(title), title.length > 7 ? 46 : 58)
-    : titleSize(title);
+  const title = name.replace(/(\d) (km|mi|kg|lbs)\b/g, "$1\u00a0$2");
+  const size = oneLine
+    ? 64
+    : shared
+      ? Math.min(titleSize(title), title.length > 7 ? 46 : 58)
+      : titleSize(title);
   /* A day's letter stays with its name: at larger text "Push A" broke into
      "Push" and an "A" alone on the line under it. */
   const [, head = "", held = ""] = /^(.*?)(\S+ \S{1,2})$/.exec(title) ?? [];
-  const words = held ? [...head.trim().split(" "), held] : title.split(" ");
+  const words = oneLine
+    ? [title]
+    : held
+      ? [...head.trim().split(" "), held]
+      : title.split(" ");
   const longest = Math.max(
     ...words.map((w) => w.length + 0.3 * (w.match(/[mw]/gi)?.length ?? 0)),
     1
   );
   return (
     <Tag
-      className="photo-hero__title mt-1.5 text-foreground text-balance"
+      className={cn(
+        "photo-hero__title mt-1.5 text-foreground",
+        oneLine ? "whitespace-nowrap" : "text-balance"
+      )}
       style={
         {
           "--title-size": `${size / 16}rem`,
@@ -267,7 +281,12 @@ export function HeroTitle({
  *
  * With no `photo` it is the frame alone, which holds the hero's place
  * while the plan is read, so nothing under it moves when the session
- * lands.
+ * lands. In the light theme that is a plain grey plate, as Train's is.
+ *
+ * In the light theme a photograph with a daylight partner (`DAYLIGHT`) gives
+ * way to it, and everything on it turns dark with it: the words, the page's
+ * header and the phone's clock (`usePhotoCover`). A recap's page keeps the
+ * dark one, which its own header is shaded for (`.story-cap`).
  */
 /** Train's day card draws a run and a lift from two places, so a tap from
  *  one to the other puts up a new card. This is the photograph the card
@@ -277,10 +296,11 @@ let lastCardPhoto: string | null = null;
 const KEEP_LAST_MS = 400;
 
 export function PhotoHeroFrame({
-  photo,
+  photo: chosen,
   card = false,
   brief = false,
   short = false,
+  story = false,
   preview,
   children,
   ...rest
@@ -292,9 +312,20 @@ export function PhotoHeroFrame({
   /** The head of a page that is read under it (a Space), so its content
    *  starts on the first screen. */
   short?: boolean;
+  /** The head of a recap's page (`RecapStory`): from the top of the screen,
+   *  behind the story's own header, and as tall as what is under it
+   *  leaves. */
+  story?: boolean;
   preview?: ReactNode;
   children?: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
+  const dark = useIsDarkTheme();
+  const day =
+    chosen && !dark && !card && !short && !story
+      ? (DAYLIGHT[chosen] ?? null)
+      : null;
+  const photo = day?.src ?? chosen;
+  const bright = !!day || (!dark && !card && !chosen);
   const ref = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<string | null>(null);
@@ -318,15 +349,17 @@ export function PhotoHeroFrame({
       }, KEEP_LAST_MS);
     };
   }, [card, shown]);
-  usePhotoCover(ref, words, card);
+  usePhotoCover(ref, words, card || story, bright);
   /** A lift's photograph on its short card, slid to its own cut. */
   const cut = (src: string): { className?: string; style?: CSSProperties } =>
-    brief && src in CARD_CUT
-      ? {
-          className: "photo-hero__cut",
-          style: { "--card-cut": CARD_CUT[src] } as CSSProperties,
-        }
-      : {};
+    day?.src === src
+      ? { style: { objectPosition: day.at } }
+      : brief && src in CARD_CUT
+        ? {
+            className: "photo-hero__cut",
+            style: { "--card-cut": CARD_CUT[src] } as CSSProperties,
+          }
+        : {};
   return (
     <div
       ref={ref}
@@ -334,8 +367,10 @@ export function PhotoHeroFrame({
         "photo-hero",
         card && "photo-hero--card",
         brief && "photo-hero--brief",
-        short && "photo-hero--short"
+        short && "photo-hero--short",
+        story && "photo-hero--story"
       )}
+      data-daylight={bright ? "" : undefined}
       {...rest}
     >
       <div aria-hidden="true" className="photo-hero__photo">
@@ -375,7 +410,10 @@ export function PhotoHeroFrame({
       {preview}
       <div
         ref={words}
-        className="photo-hero__words dark on-photo pointer-events-none @container"
+        className={cn(
+          "photo-hero__words pointer-events-none @container",
+          !bright && "dark on-photo"
+        )}
       >
         {children}
       </div>
@@ -424,7 +462,7 @@ export default function SessionHero({
   /** A sentence under the title, where the day has no facts to list, or
    *  under the facts on the compact card. */
   description?: string;
-  /** The photograph behind the hero. */
+  /** The photograph behind the hero, or the compact card's small one. */
   photo?: string | null;
   line?: HeroLine | null;
   /** The action row: Start, Resume, or the day's status. */
@@ -469,8 +507,19 @@ export default function SessionHero({
         })}
       >
         {previewButton}
-        <div className="pointer-events-none relative z-10 flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
-          <div className="min-w-[min(9em,100%)] flex-1">
+        <div className="pointer-events-none relative z-10 flex flex-wrap items-center gap-x-3 gap-y-2 p-[10px]">
+          {photo && (
+            <img
+              src={photo}
+              alt=""
+              draggable={false}
+              decoding="async"
+              width={52}
+              height={52}
+              className="size-[52px] shrink-0 rounded-lg bg-muted object-cover object-[50%_28%]"
+            />
+          )}
+          <div className="min-w-[min(5.5em,100%)] flex-1">
             <p className={cn("text-xs font-semibold", STRONG[sport])}>
               Also today
             </p>

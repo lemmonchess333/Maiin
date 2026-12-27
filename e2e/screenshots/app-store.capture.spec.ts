@@ -870,7 +870,7 @@ for (const frameClass of FRAME_CLASSES) {
       // run straddles midnight after seeding, its empty state.
       await expect(
         page
-          .getByText(/^Food log\s+·\s+\d+ items?$/)
+          .getByRole("heading", { name: /^Today’s log, \d+ items?/ })
           .or(page.getByText("Meals you log today show here."))
       ).toBeVisible({ timeout: 20_000 });
       await expect(

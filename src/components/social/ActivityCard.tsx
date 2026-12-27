@@ -35,6 +35,7 @@ import {
 } from "../../lib/liftPost";
 import { circuitPostOf } from "../../lib/circuitPost";
 import { generatedDayType } from "@/lib/liftDayLabel";
+import { postTitle } from "@/lib/postTitle";
 import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
 import { formatKitLoad } from "@/features/program/loadSteps";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
@@ -266,15 +267,7 @@ function ActivityCard({
       : [];
   const canSaveRoutine = routineExercises.length > 0;
 
-  const rawTitle = (activity?.activityTitle ||
-    activity?.workoutName ||
-    activity?.runName) as string | undefined;
-  /* A programme lift posts under its day's stored name ("Pull — Lat
-     Focus"); the feed names it by its type ("Pull"), as the app does where
-     the week is not to hand (Lift19). */
-  const activityTitle = rawTitle
-    ? (generatedDayType(rawTitle) ?? rawTitle)
-    : undefined;
+  const activityTitle = postTitle(activity);
   const isRun = feedItem.type === "run";
   const isHybrid = !!(
     activity?.routePreview &&

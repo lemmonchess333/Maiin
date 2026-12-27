@@ -39,6 +39,23 @@ vi.mock("@/lib/connectedTrainingRelease", () => ({
   },
 }));
 vi.mock("@/lib/auth", () => ({ useUid: () => "u1" }));
+const pro = vi.hoisted(() => ({ isPro: true }));
+vi.mock("@/lib/subscription", () => ({
+  useSubscription: () => ({ isPro: pro.isPro }),
+}));
+const body = vi.hoisted(() => ({
+  asked: false,
+  connect: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("@/hooks/useBodySignals", () => ({
+  useBodySignalsAccess: (enabled: boolean) => ({
+    asked: body.asked,
+    canConnect: enabled && !body.asked,
+    connect: body.connect,
+  }),
+}));
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
 const health = vi.hoisted(() => ({
   available: true,
   authorization: "authorized",
@@ -74,10 +91,12 @@ const exports = vi.hoisted(() => ({
     runId: string;
     status: "pending" | "pending-delete" | "blocked";
   }>,
+  arrived: true,
   reconcile: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/healthWorkoutExport", () => ({
   pendingHealthWorkoutExports: () => exports.pending,
+  healthWorkoutsExported: () => exports.arrived,
   reconcilePendingHealthExports: (uid: string) => exports.reconcile(uid),
 }));
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
@@ -118,6 +137,10 @@ beforeEach(() => {
   release.enabled = true;
   platform.native = false;
   exports.pending = [];
+  exports.arrived = true;
+  exports.reconcile.mockResolvedValue(undefined);
+  pro.isPro = true;
+  body.asked = false;
   steps.value = {
     status: "ambiguous",
     steps: null,
@@ -147,8 +170,8 @@ beforeEach(() => {
 describe("HealthSection", () => {
   it("shows a placeholder while loading, not a 0 or an alert", () => {
     render(<HealthSection />);
-    expect(screen.getByRole("status")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("Steps")).toBeNull();
+    expect(screen.queryByText("None yet today")).toBeNull();
     expect(screen.queryByText("0")).toBeNull();
     expect(screen.queryByText("Not available here")).toBeNull();
   });
@@ -161,8 +184,8 @@ describe("HealthSection", () => {
       steps: 4200,
     };
     render(<HealthSection />);
-    expect(screen.getByText("Apple Health connected")).toBeInTheDocument();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByText("So far today")).toBeInTheDocument();
+    expect(screen.getByText((4200).toLocaleString())).toBeInTheDocument();
   });
 
   it.each([
@@ -222,7 +245,7 @@ describe("HealthSection", () => {
       true,
     ],
     [
-      "Ready",
+      "Ready for your next session",
       {
         available: true,
         paired: true,
@@ -270,9 +293,7 @@ describe("HealthSection", () => {
     // The web preview of a build with the gate on keeps both rows visible.
     health.available = false;
     render(<HealthSection />);
-    await screen.findByText(
-      "Apple Watch companion is available in the Tropos iPhone app."
-    );
+    await screen.findByText("It works in the Tropos iPhone app.");
     expect(
       screen.getByText("Steps, runs, Apple Watch, workout export")
     ).toBeInTheDocument();
@@ -303,14 +324,14 @@ describe("HealthSection", () => {
       steps: 4200,
     };
     render(<HealthSection />);
-    expect(screen.getByText("Apple Health connected")).toBeInTheDocument();
+    expect(screen.getByText("So far today")).toBeInTheDocument();
     expect(
       screen.getByText("Steps, and runs from Apple Health")
     ).toBeInTheDocument();
+    expect(screen.queryByText("To Apple Health")).toBeNull();
     expect(screen.getByTestId("health-runs-setting")).toBeInTheDocument();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByText("Apple Watch")).toBeNull();
-    expect(screen.queryByText("Save workouts")).toBeNull();
     expect(screen.queryByText(/in this version/)).toBeNull();
     expect(prefs.value.update).not.toHaveBeenCalled();
   });
@@ -319,7 +340,7 @@ describe("HealthSection", () => {
     release.enabled = false;
     prefs.value.failed = true;
     render(<HealthSection />);
-    expect(screen.getByText("Steps")).toBeInTheDocument();
+    expect(screen.getByText("From Apple Health")).toBeInTheDocument();
     expect(
       screen.queryByText("Couldn’t load your connected training choices.")
     ).toBeNull();
@@ -462,42 +483,162 @@ describe("HealthSection", () => {
     );
   });
 
-  it("shows a recoverable pending Health update on iPhone", async () => {
-    platform.native = true;
-    exports.pending = [{ runId: "r1", status: "pending" }];
-    render(<HealthSection />);
-    const pending = await screen.findByText("1 Apple Health update pending");
-    expect(pending).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(exports.reconcile).toHaveBeenCalledWith("u1"));
+  describe("what is waiting to reach Apple Health", () => {
+    const add = (runId: string) => ({ runId, status: "pending" as const });
+    const remove = (runId: string) => ({
+      runId,
+      status: "pending-delete" as const,
+    });
+    beforeEach(() => {
+      platform.native = true;
+      prefs.value.prefs.saveWorkoutsToHealth = true;
+    });
+
+    it("counts runs only when every one is a run to add", async () => {
+      health.authorization = "denied";
+      exports.pending = [add("r1"), add("r2")];
+      render(<HealthSection />);
+      expect(await screen.findByText("2 runs waiting")).toBeInTheDocument();
+      expect(screen.getByText("Both are saved in Tropos.")).toBeInTheDocument();
+      cleanup();
+      exports.pending = [add("r1"), remove("r2")];
+      render(<HealthSection />);
+      expect(await screen.findByText("2 changes pending")).toBeInTheDocument();
+      expect(
+        screen.getByText("1 run to add, 1 to remove.")
+      ).toBeInTheDocument();
+    });
+
+    it("gives the way through iPhone Settings only when access is the reason", async () => {
+      health.authorization = "denied";
+      exports.pending = [add("r1")];
+      render(<HealthSection />);
+      // Health is not in the same place on every iPhone, so it is searched for.
+      expect(
+        await screen.findByText(
+          /isn’t allowed to add them yet.*search for Health/
+        )
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Open iPhone Settings" })
+      ).toBeInTheDocument();
+      cleanup();
+      health.authorization = "authorized";
+      render(<HealthSection />);
+      expect(await screen.findByText("1 run waiting")).toBeInTheDocument();
+      expect(screen.getByText(/needs a connection/)).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Open iPhone Settings" })
+      ).toBeNull();
+    });
+
+    it("sends them by itself on the way back from Settings, and says they are there", async () => {
+      health.authorization = "denied";
+      exports.pending = [add("r1"), add("r2")];
+      render(<HealthSection />);
+      await screen.findByText("2 runs waiting");
+      document.dispatchEvent(new Event("visibilitychange"));
+      await waitFor(() =>
+        expect(screen.getByText("2 runs waiting")).toBeInTheDocument()
+      );
+      expect(exports.reconcile).not.toHaveBeenCalled();
+      health.authorization = "authorized";
+      exports.reconcile.mockImplementation(async () => {
+        exports.pending = [];
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(await screen.findByText("Both added")).toBeInTheDocument();
+      expect(exports.reconcile).toHaveBeenCalledExactlyOnceWith("u1");
+    });
+
+    it("never says a run was added when it stopped waiting some other way", async () => {
+      exports.pending = [add("r1")];
+      exports.arrived = false;
+      exports.reconcile.mockImplementation(async () => {
+        exports.pending = [];
+      });
+      render(<HealthSection />);
+      await screen.findByText("1 run waiting");
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(
+        await screen.findByText("Apple Health is up to date")
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Run added")).toBeNull();
+    });
+
+    it("keeps a cleanup in sight, and sends it, in a build without connected training", async () => {
+      release.enabled = false;
+      health.authorization = "unavailable";
+      exports.pending = [remove("r1")];
+      render(<HealthSection />);
+      expect(await screen.findByText("1 change pending")).toBeInTheDocument();
+      expect(
+        screen.getByText("1 run to remove from Apple Health.")
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("switch")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(exports.reconcile).toHaveBeenCalledWith("u1"));
+    });
+
+    it("says runs cannot be added while access is off, with none waiting yet", async () => {
+      health.authorization = "denied";
+      render(<HealthSection />);
+      expect(
+        await screen.findByText("Runs can’t be added yet")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("They stay saved in Tropos.")
+      ).toBeInTheDocument();
+      expect(screen.getByText("Waiting for permission")).toBeInTheDocument();
+      expect(
+        screen.getByRole("switch", { name: "Save workouts to Apple Health" })
+      ).toBeChecked();
+    });
   });
 
-  it("keeps native cleanup visible when new connected training is disabled", async () => {
-    release.enabled = false;
-    platform.native = true;
-    exports.pending = [{ runId: "r1", status: "pending-delete" }];
+  it("a day of no steps is where to look, never a refusal iOS does not report", () => {
+    steps.value = { ...steps.value, pending: false, status: "ambiguous" };
     render(<HealthSection />);
-    expect(
-      await screen.findByText("1 Apple Health update pending")
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("switch")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(exports.reconcile).toHaveBeenCalledWith("u1"));
+    expect(screen.getByText("None yet today")).toBeInTheDocument();
+    expect(screen.getByText("Expecting steps here?")).toBeInTheDocument();
+    expect(screen.getByText(/search for Health/)).toBeInTheDocument();
+    expect(screen.queryByText(/isn’t allowed|denied/)).toBeNull();
   });
 
-  it("shows revoked workout write access without claiming export succeeded", async () => {
-    prefs.value.prefs.saveWorkoutsToHealth = true;
-    health.authorization = "denied";
-    render(<HealthSection />);
-    expect(
-      await screen.findByText("Workout access needs attention")
-    ).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Runs remain saved in Tropos"
-    );
-    expect(
-      screen.getByRole("switch", { name: "Save workouts to Apple Health" })
-    ).toBeChecked();
+  describe("sleep and heart", () => {
+    beforeEach(() => {
+      platform.native = true;
+      release.enabled = false;
+      steps.value = {
+        ...steps.value,
+        pending: false,
+        status: "connected",
+        steps: 4200,
+      };
+    });
+
+    it("connects from here for Pro, and says it stays on the phone once it has", () => {
+      render(<HealthSection />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Connect sleep and heart" })
+      );
+      expect(body.connect).toHaveBeenCalledOnce();
+      cleanup();
+      body.asked = true;
+      render(<HealthSection />);
+      expect(
+        screen.getByText("For your readiness. Stays on this phone")
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Connect/ })).toBeNull();
+    });
+
+    it("opens Pro for an account without it", () => {
+      pro.isPro = false;
+      render(<HealthSection />);
+      fireEvent.click(screen.getByRole("button", { name: /^Sleep and heart/ }));
+      expect(navigate).toHaveBeenCalledWith("/upgrade?from=settings");
+      expect(body.connect).not.toHaveBeenCalled();
+    });
   });
 
   it("reconciles pending Health exports immediately after Allow access grants permission", async () => {

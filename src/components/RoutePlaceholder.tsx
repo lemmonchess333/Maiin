@@ -3,6 +3,7 @@ import { Bar, PageContentSkeleton } from "@/components/LoadingSkeleton";
 import { useAuth } from "@/lib/auth";
 import { noCountedSessionYet } from "@/lib/noCountedSession";
 import { rememberedTrainCard } from "@/lib/trainCardMemory";
+import { cn } from "@/lib/utils";
 
 /* The pages a tap pushes over a tab. They used to wait in the tab's own
    shape: a Settings section showed the Settings list with its photo, and an
@@ -43,15 +44,28 @@ function PlainCard({ children }: { children: ReactNode }) {
   );
 }
 
-/** Rows in a card: a name, its line, and the control at the end. */
-function Rows({ count, picture }: { count: number; picture?: boolean }) {
+/** Rows in a card: a name, its line, and the control at the end. `disc` is
+ *  a Settings row: its round icon, 68px tall. */
+function Rows({
+  count,
+  picture,
+  disc,
+}: {
+  count: number;
+  picture?: boolean;
+  disc?: boolean;
+}) {
   return (
     <div className="rounded-2xl bg-card px-[16px] surface-flat">
       {Array.from({ length: count }, (_, i) => (
         <div
           key={i}
-          className="row-divider flex items-center gap-[12px] py-[16px] [--row-end:0px]"
+          className={cn(
+            "row-divider flex items-center gap-[12px] [--row-end:0px]",
+            disc ? "h-[68px]" : "py-[16px]"
+          )}
         >
+          {disc && <Bar className="size-[40px] shrink-0 rounded-full" />}
           {picture && <Bar className="size-[44px] shrink-0 rounded-xl" />}
           <div className="min-w-0 flex-1 space-y-[8px]">
             <Bar className="h-[16px] w-3/5" />
@@ -80,13 +94,26 @@ function Figures({ count }: { count: number }) {
   );
 }
 
+/** One page of Settings: the round way back, the title, then groups of rows
+ *  24px apart, each 8px under its heading (`SettingsSection`). */
 const SettingsSection = () => (
-  <Page>
-    <BackAndTitle />
-    <Bar className="h-[18px] w-[90px]" />
-    <Rows count={4} />
-    <Rows count={2} />
-  </Page>
+  <div
+    role="status"
+    aria-label="Loading"
+    data-skeleton="pushed-page"
+    className="space-y-[24px]"
+  >
+    <Bar className="-mt-[4px] size-[44px] rounded-full" />
+    <Bar className="h-[40px] w-[190px]" />
+    <div className="space-y-[8px]">
+      <Bar className="h-[26px] w-[110px]" />
+      <Rows count={4} disc />
+    </div>
+    <div className="space-y-[8px]">
+      <Bar className="h-[26px] w-[140px]" />
+      <Rows count={3} disc />
+    </div>
+  </div>
 );
 
 const PlanPage = () => (
@@ -97,7 +124,7 @@ const PlanPage = () => (
         <Bar className="h-[14px] w-[80px]" />
         <Bar className="h-[24px] w-[110px]" />
         <Bar className="h-[14px] w-[150px]" />
-        <Bar className="h-[48px] w-full rounded-xl" />
+        <Bar className="h-[48px] w-full rounded-full" />
       </div>
     </PlainCard>
     <Bar className="h-[20px] w-[140px]" />
@@ -108,7 +135,7 @@ const PlanPage = () => (
 const SessionList = () => (
   <Page>
     <BackAndTitle line={false} />
-    <Bar className="h-[36px] w-full rounded-xl" />
+    <Bar className="h-[36px] w-full rounded-full" />
     <Rows count={7} picture />
   </Page>
 );
@@ -120,7 +147,7 @@ const ExercisePage = () => (
       <Bar className="size-[44px] rounded-full" />
       <Bar className="h-[28px] w-[170px]" />
     </div>
-    <Bar className="h-[44px] w-full rounded-xl" />
+    <Bar className="h-[44px] w-full rounded-full" />
     <Figures count={3} />
     <PlainCard>
       <Bar className="h-[100px] w-full" />
@@ -180,7 +207,7 @@ const SpacePage = () => (
     <Bar className="-mx-[16px] -mt-6 h-[390px] rounded-none sm:-mt-7 md:rounded-3xl" />
     <Bar className="h-[16px] w-3/5" />
     <Bar className="h-[20px] w-[130px]" />
-    <Bar className="h-[52px] w-full rounded-xl" />
+    <Bar className="h-[52px] w-full rounded-full" />
     <Rows count={2} picture />
   </Page>
 );
@@ -200,7 +227,7 @@ const PersonPage = () => (
             <Bar className="h-[16px] w-4/5" />
           </div>
         </div>
-        <Bar className="h-[44px] w-full rounded-xl" />
+        <Bar className="h-[44px] w-full rounded-full" />
       </div>
     </PlainCard>
     <PlainCard>

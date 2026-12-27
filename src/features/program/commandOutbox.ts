@@ -228,6 +228,13 @@ export function enqueueCommand(
   return write([...queue, { uid, command, queuedAt: Date.now() }]);
 }
 
+/** When each command waiting for this uid was made, oldest first. */
+export function queuedCommands(uid: string): { queuedAt: number }[] {
+  return read()
+    .filter((e) => e.uid === uid)
+    .map(({ queuedAt }) => ({ queuedAt }));
+}
+
 /** How many commands are waiting, for this uid or across all of them. */
 export function outboxLength(uid?: string): number {
   const queue = read();

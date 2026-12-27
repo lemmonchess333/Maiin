@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Share, Trophy } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -31,51 +31,34 @@ import { Spinner } from "@/components/ui/Spinner";
 import WeekAheadEnding from "@/components/review/WeekAheadEnding";
 import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
 import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
-import RecapHero from "@/components/review/RecapHero";
+import ReviewMuscles from "@/components/review/ReviewMuscles";
+import ReviewOpening from "@/components/review/ReviewOpening";
 import RecapLine, { RecapLines } from "@/components/review/RecapLine";
 import SlideFoot from "@/components/review/SlideFoot";
-import RecapWeek from "@/components/review/RecapWeek";
 import ProMonthCard from "@/components/review/ProMonthCard";
 import { useProMonthReport } from "@/hooks/useProReport";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
-import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import {
   bodyWeightRateUnit,
   formatWeightInUnit,
   resolveBodyWeightUnit,
 } from "@/lib/weightUnits";
-import {
-  formatLoad,
-  liftUnitLabel,
-  liftVolumeIn,
-  loadIn,
-} from "@/lib/liftLoad";
+import { formatLoad, liftUnitLabel, loadIn } from "@/lib/liftLoad";
+import { reviewPhoto } from "@/lib/reviewPhoto";
+import { reviewSessions, weekPrintSessions } from "@/lib/reviewWeek";
+import { buildSessionMuscleMap } from "@/lib/sessionMuscleMap";
+import { LAST_WEEK, type WeekName } from "@/lib/weekName";
 import { haptic } from "@/lib/haptic";
-
-/** How long the recap's counts take: the Food ring's count, not the
- *  counter's slower default, so they land before the eye moves on. */
-const COUNT_SECONDS = 0.6;
 
 function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
 }
 
-/** "2 of 3 lifts and 2 runs": the planned count only where a plan exists. */
-function sessionsCaption(training: NonNullable<Review["training"]>): string {
-  const parts: string[] = [];
-  const { lifts, runs } = training;
-  if (lifts) {
-    parts.push(
-      `${lifts.done}${lifts.planned !== null ? ` of ${lifts.planned}` : ""} ${plural(lifts.planned ?? lifts.done, "lift", "lifts")}`
-    );
-  }
-  if (runs) {
-    parts.push(
-      `${runs.count}${runs.planned !== null ? ` of ${runs.planned}` : ""} ${plural(runs.planned ?? runs.count, "run", "runs")}`
-    );
-  }
-  return parts.join(" and ");
+/** The week by its name. One with no number to go by is "Last week" on
+ *  Home, which the header over this title says already. */
+function reviewTitle(name: WeekName | undefined): string {
+  return !name || name.title === LAST_WEEK ? "Your week" : name.title;
 }
 
 function YourWeek({
@@ -83,32 +66,31 @@ function YourWeek({
   next,
   nextLabel,
   onOpenPhotos,
-  onShare,
+  opening,
 }: {
   review: Review;
   next: () => void;
   nextLabel: string;
   onOpenPhotos: (() => void) | null;
-  /** Share the week as a card. Null when there is no training to show. */
-  onShare: (() => void) | null;
+  /** The week's name, photograph, figures and sessions (`ReviewOpening`);
+   *  null for a week with no training, which opens on its title. */
+  opening: ReactNode;
 }) {
   const { profile } = useAuth();
   const unit = useDistanceUnit();
-  const liftUnit = useLiftUnit();
   const weightUnit = resolveBodyWeightUnit(profile?.preferredWeightUnit);
   const weightRateUnit = bodyWeightRateUnit(weightUnit);
   const { training, nutrition, body, headline, firstDays } = review;
-  const pictured = !!training && training.days.length === 7;
-  const trained =
-    training && (training.lifts || training.runs) ? training : null;
-  const sessions = (training?.lifts?.done ?? 0) + (training?.runs?.count ?? 0);
   const daysReviewed = firstDays?.count ?? 7;
   const bodyInWords = !!body && (body.hidden || body.deltaKg === null);
+  /* Of several runs: of one, it is the distance above. */
+  const longestKm =
+    training?.runs && training.runs.count > 1 ? training.runs.longestKm : null;
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex items-start justify-between gap-3">
-        {/* The week the account began is reviewed from that day: "Your
-            first 3 days", and food out of those days, not seven. */}
+      {/* The week the account began is reviewed from that day: "Your first
+          3 days", and food out of those days, not seven. */}
+      {opening ?? (
         <h2 className="text-h1 font-extrabold text-foreground">
           {firstDays
             ? firstDays.count === 1
@@ -116,86 +98,16 @@ function YourWeek({
               : `Your first ${firstDays.count} days`
             : "Your week"}
         </h2>
-        {/* The week as a share card. It was the "Build recap" card at the
-            top of the Social feed, which pushed every post down; the
-            recap is where a finished week is looked at. */}
-        {onShare && (
-          <IconButton
-            aria-label="Share your week"
-            icon={<Share />}
-            variant="ghost"
-            onClick={onShare}
-          />
-        )}
-      </div>
-      {/* The week's seven days lead the slide, above its counts (owner,
-          29 November 2026). */}
-      {pictured && (
-        <div className="mt-5">
-          <RecapWeek days={training.days} />
-        </div>
       )}
-      {/* One figure leads: the week's sessions, or its food days in a week
-          with no training. The rest are ruled rows, each figure beside its
-          unit. The session's three counts count up as the recap opens
-          (DS3), the moment the numbers are the news; plain text under
-          Reduce Motion, from the first paint. */}
-      {trained && (
-        <div className="mt-5">
-          <RecapHero
-            value={<AnimatedNumber value={sessions} duration={COUNT_SECONDS} />}
-            noun={plural(sessions, "session", "sessions")}
-          >
-            {sessionsCaption(trained)}
-            {/* Against the week before, on a week up or level only: a
-                week down says nothing (§14n rule 47, Streak1). */}
-            {trained.moreThanWeekBefore !== null && (
-              <span data-week-before>
-                {trained.moreThanWeekBefore === 0
-                  ? ", as many as the week before"
-                  : `, ${trained.moreThanWeekBefore} more than the week before`}
-              </span>
-            )}
-          </RecapHero>
-        </div>
-      )}
-      <div className="mt-3 pb-3">
+      <div className={opening ? "pt-2 pb-3" : "mt-3 pb-3"}>
         <RecapLines>
-          {training?.lifts && (
+          {longestKm !== null && (
             <RecapLine
-              name="Lifted"
-              job="lifting"
-              value={
-                <AnimatedNumber
-                  value={liftVolumeIn(training.lifts.tonnageKg, liftUnit)}
-                  duration={COUNT_SECONDS}
-                />
-              }
-              unit={liftUnitLabel(liftUnit)}
-            />
-          )}
-          {training?.runs && (
-            <RecapLine
-              name="Ran"
+              name="Longest run"
               job="running"
-              /* Stored KILOMETRES, shown in the reader's unit at every
-                 step of the count. */
-              value={
-                <AnimatedNumber
-                  value={training.runs.km}
-                  format={(km) => storedKmLabel(km, unit, false, 1)}
-                  duration={COUNT_SECONDS}
-                />
-              }
+              value={storedKmLabel(longestKm, unit, false, 1)}
               unit={distanceUnitLabel(unit)}
-            >
-              {training.runs.longestKm !== null && (
-                <p className="text-sm text-muted-foreground">
-                  Longest{" "}
-                  {storedKmLabel(training.runs.longestKm, unit, true, 1)}
-                </p>
-              )}
-            </RecapLine>
+            />
           )}
           {nutrition && (
             <RecapLine
@@ -445,10 +357,12 @@ function BestMoment({
 }
 
 /**
- * Weekly Review (Rev1) — the Monday recap, told as cards (DS3): the week
- * in numbers, its best moment when a new best was set, on a month's first
- * Monday what Pro did in the month before (App1 Q56, `ProMonthCard`), and
- * the week ahead, where next week is agreed (App1 Q36, `WeekAheadEnding`).
+ * Weekly Review (Rev1) — the Monday recap, told as cards (DS3): the week by
+ * its name on a photograph, with its numbers and its sessions
+ * (`ReviewOpening`), its best moment when a new best was set, the muscles
+ * its lifts worked (`ReviewMuscles`), on a month's first Monday what Pro
+ * did in the month before (App1 Q56, `ProMonthCard`), and the week ahead,
+ * where next week is agreed (App1 Q36, `WeekAheadEnding`).
  * All content rules live in weeklyReviewViewModel and proReport; this page
  * is layout only.
  */
@@ -456,7 +370,30 @@ export default function WeeklyReview() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const weekly = useWeeklyReview();
-  const { review, weekKey, failed, retry } = weekly;
+  const { review, week, weekKey, failed, retry } = weekly;
+  const sessions = useMemo(
+    () => (week ? reviewSessions(week.workouts, week.runs) : []),
+    [week]
+  );
+  const print = useMemo(
+    () =>
+      week
+        ? weekPrintSessions(
+            weekKey,
+            week.workouts,
+            week.runs,
+            week.markedRunDays
+          )
+        : [],
+    [week, weekKey]
+  );
+  const muscles = useMemo(
+    () =>
+      week
+        ? buildSessionMuscleMap(week.workouts.flatMap((w) => w.exercises)).rows
+        : [],
+    [week]
+  );
   /* Read with the week, so the cards are whole when they first show: a
      card arriving later would move the one the person is reading. */
   const proMonth = useProMonthReport(weekKey);
@@ -585,9 +522,13 @@ export default function WeeklyReview() {
       : [];
     /* What the card before the week ahead's button names. */
     const toAhead = pro ? `Pro in ${pro.month.name}` : "The week ahead";
+    const training = review.training;
+    const worked = !!training?.lifts && muscles.length > 0;
+    const toMuscles = worked ? "What you worked" : toAhead;
     const ahead: RecapSlide = {
       key: "ahead",
       label: "The week ahead",
+      photo: true,
       render: () => (
         <WeekAheadEnding
           reviewedWeekKey={weekKey}
@@ -626,20 +567,40 @@ export default function WeeklyReview() {
         {
           key: "week",
           label: "Your week",
+          photo: !!training,
+          /* The week as a share card. It was the "Build recap" card at the
+             top of the Social feed, which pushed every post down; the recap
+             is where a finished week is looked at. */
+          action: training ? (
+            <IconButton
+              aria-label="Share your week"
+              icon={<Share />}
+              variant="secondary"
+              onClick={() => {
+                haptic("light");
+                setShareOpen(true);
+              }}
+            />
+          ) : undefined,
           render: (next) => (
             <YourWeek
               review={review}
               next={next}
-              nextLabel={best ? "Your best moment" : toAhead}
+              nextLabel={best ? "Your best moment" : toMuscles}
               onOpenPhotos={user ? () => navigate("/history?view=body") : null}
-              onShare={
-                review.training &&
-                (review.training.lifts || review.training.runs)
-                  ? () => {
-                      haptic("light");
-                      setShareOpen(true);
-                    }
-                  : null
+              opening={
+                training ? (
+                  <ReviewOpening
+                    title={reviewTitle(week?.name)}
+                    photo={reviewPhoto(weekKey, {
+                      lifts: training.lifts?.done ?? 0,
+                      runs: training.runs?.count ?? 0,
+                    })}
+                    training={training}
+                    firstDays={review.firstDays}
+                    sessions={sessions}
+                  />
+                ) : null
               }
             />
           ),
@@ -652,9 +613,27 @@ export default function WeeklyReview() {
                 render: (next: () => void) => (
                   <BestMoment
                     best={best}
-                    count={review.training?.prsHit ?? 1}
+                    count={training?.prsHit ?? 1}
                     next={next}
-                    nextLabel={toAhead}
+                    nextLabel={toMuscles}
+                  />
+                ),
+              },
+            ]
+          : []),
+        ...(worked
+          ? [
+              {
+                key: "muscles",
+                label: "What you worked",
+                render: (next: () => void) => (
+                  <ReviewMuscles
+                    rows={muscles}
+                    foot={
+                      <Button variant="neutral" fullWidth onClick={next}>
+                        {toAhead}
+                      </Button>
+                    }
                   />
                 ),
               },
@@ -697,6 +676,8 @@ export default function WeeklyReview() {
               (training.lifts?.done ?? 0) + (training.runs?.count ?? 0),
             distanceKm: training.runs?.km ?? 0,
             totalVolumeKg: training.lifts?.tonnageKg ?? 0,
+            recapTitle: "My week",
+            week: print,
           }}
         />
       )}

@@ -46,7 +46,7 @@ interface CalorieRingProps {
    * can be tapped, with 25 precision inner dial ticks.
    *
    * "compact" is the same 270° gauge at the size Home's food card draws
-   * it (104px, 5 quarter ticks): one gauge, so both screens show the same
+   * it (112px, 5 quarter ticks): one gauge, so both screens show the same
    * object.
    */
   size?: "hero" | "compact";
@@ -257,7 +257,7 @@ export default function CalorieRing({
         "relative aspect-square block rounded-full active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         hero
           ? "@container w-[264px] max-w-full mx-auto"
-          : "@container w-[104px] max-w-full shrink-0"
+          : "@container w-[112px] max-w-full shrink-0"
       )}
     >
       <svg

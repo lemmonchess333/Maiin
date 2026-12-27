@@ -460,7 +460,7 @@ export default function SettingsPantry() {
 
   return (
     <SettingsSection
-      title="My foods & recipes"
+      title="My foods and recipes"
       subtitle="Custom foods, recipes, and foods you’ve logged"
       backTo="/settings/nutrition"
       backLabel="Nutrition"

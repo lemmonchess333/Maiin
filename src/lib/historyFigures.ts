@@ -13,6 +13,7 @@
 import {
   addLocalDays,
   localDateString,
+  localWeekKey,
   parseLocalDate,
   rollingWindowStart,
 } from "./dateHelpers";
@@ -183,6 +184,42 @@ export function liftFigures(
       newSinceKey: range.newSinceKey,
     }),
   };
+}
+
+/** The weeks Progress's Lifting row draws its shape over. */
+export const WEEKLY_SETS_WEEKS = 8;
+
+/**
+ * Working sets in each of the last full weeks, oldest first: the shape of
+ * the row that says how many muscles are on target. The week under way is
+ * left out, since a Tuesday's total always looks like a drop, and so are
+ * weeks from before the first session.
+ */
+export function weeklySetCounts(
+  workouts: readonly RangeWorkout[],
+  todayKey: string
+): number[] {
+  const thisWeek = localWeekKey(parseLocalDate(todayKey));
+  const byWeek = new Map<string, number>();
+  let first: string | null = null;
+  for (const w of workouts) {
+    if (w.date > todayKey) continue;
+    const week = localWeekKey(parseLocalDate(w.date));
+    if (first === null || week < first) first = week;
+    const sets = (w.exercises ?? []).reduce(
+      (sum, ex) => sum + workingSetCount(ex),
+      0
+    );
+    byWeek.set(week, (byWeek.get(week) ?? 0) + sets);
+  }
+  const out: number[] = [];
+  for (let ago = WEEKLY_SETS_WEEKS; ago > 0; ago -= 1) {
+    const week = localDateString(
+      addLocalDays(parseLocalDate(thisWeek), -7 * ago)
+    );
+    if (first !== null && week >= first) out.push(byWeek.get(week) ?? 0);
+  }
+  return out;
 }
 
 export interface LiftingPageFigures {
@@ -414,6 +451,8 @@ export interface RunRecordRow {
   value: string;
   /** "13 Sept": the day the run belongs to. */
   date: string;
+  /** The same day as a key ("2026-09-13"), to put rows in order by. */
+  dayKey?: string;
   /** A record set in the last week that is also a personal best. */
   isNew: boolean;
   /** The run that holds the record, which the row opens. */
@@ -476,6 +515,7 @@ function recordRows<R extends RecordRun>(
     runEvidenceDate(run) >= newSinceKey &&
     (!allTime || isAllTimeRecord(allTime, kind, run));
   const day = (run: R) => formatDayMonth(parseLocalDate(runEvidenceDate(run)));
+  const heldBy = (run: R) => ({ runId: run.id, dayKey: runEvidenceDate(run) });
   const { bestPace, bestSustainedPace, longest } = records;
 
   /* Neither pace row is a race result, and the labels do not claim one:
@@ -491,7 +531,7 @@ function recordRows<R extends RecordRun>(
         : "--",
       date: bestPace ? day(bestPace) : "",
       isNew: bestPace ? isNew(bestPace, "bestPace") : false,
-      ...(bestPace ? { runId: bestPace.id } : {}),
+      ...(bestPace ? heldBy(bestPace) : {}),
     },
   ];
   /* Only when a different run holds it (`selectRunRecords`): a short blast
@@ -502,7 +542,7 @@ function recordRows<R extends RecordRun>(
       value: `${paceMinSec(bestSustainedPace.avgPace, unit)} ${paceUnitLabel(unit)}`,
       date: day(bestSustainedPace),
       isNew: isNew(bestSustainedPace, "bestSustainedPace"),
-      runId: bestSustainedPace.id,
+      ...heldBy(bestSustainedPace),
     });
   }
   /* The fastest 1K, 5K and 10K (App1 Q15): the times a finish screen
@@ -520,7 +560,7 @@ function recordRows<R extends RecordRun>(
           allTimeEfforts.some(
             (held) => held.meters === effort.meters && held.run === effort.run
           )),
-      runId: effort.run.id,
+      ...heldBy(effort.run),
     });
     const runnersUp = topThreeFrom
       ? rankedEfforts(topThreeFrom, effort.meters)
@@ -542,7 +582,7 @@ function recordRows<R extends RecordRun>(
       value: longest ? distanceLabel(longest.distance, unit) : "--",
       date: longest ? day(longest) : "",
       isNew: longest ? isNew(longest, "longest") : false,
-      ...(longest ? { runId: longest.id } : {}),
+      ...(longest ? heldBy(longest) : {}),
     });
   }
   return rows;

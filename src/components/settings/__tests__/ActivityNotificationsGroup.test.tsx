@@ -28,6 +28,13 @@ const auth = vi.hoisted(() => ({
   updateProfile: vi.fn(),
 }));
 
+const phone = vi.hoisted(() => ({ permission: "granted" }));
+vi.mock("@/hooks/useNotificationPermission", () => ({
+  useNotificationPermission: () => ({
+    permission: phone.permission,
+    refresh: vi.fn(),
+  }),
+}));
 vi.mock("@/lib/auth", () => ({ useAuth: () => auth }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
@@ -53,6 +60,7 @@ function shown() {
 }
 
 beforeEach(() => {
+  phone.permission = "granted";
   auth.profile = { uid: "u1" };
   auth.updateProfile = vi.fn(
     async (patch: { notificationPreferences: NotificationPreferences }) => {
@@ -176,12 +184,30 @@ describe("ActivityNotificationsGroup", () => {
     render(<ActivityNotificationsGroup />);
     expect(
       screen.getByText(
-        "These show under the bell on Social. With notifications on, comments, follow requests, invites, league results and meet-up reminders also come to your phone, and props once a day at 19:00."
+        "These show under the bell on Social. With notifications on, comments, follow requests, invites, league results and meet-up reminders also come to your phone."
       )
     ).toBeInTheDocument();
+    expect(
+      screen.getByText("To your phone once a day, at 19:00")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Under the bell only")).toBeNull();
     // The Circles switch names the meet-up notices it carries.
     expect(
       screen.getByText("Meet-ups, backing, milestones, new members")
     ).toBeInTheDocument();
+  });
+
+  /* The switches still work there: what they turn off is the notification
+     itself, under the bell too. */
+  it("says they are under the bell only while the phone lets nothing through", () => {
+    phone.permission = "denied";
+    render(<ActivityNotificationsGroup />);
+    expect(screen.getByText("Under the bell only")).toBeInTheDocument();
+    expect(
+      screen.getByText("These still show under the bell on Social.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/also come to your phone/)).toBeNull();
+    for (const toggle of screen.getAllByRole("switch"))
+      expect(toggle).toBeEnabled();
   });
 });

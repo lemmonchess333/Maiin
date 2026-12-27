@@ -258,6 +258,7 @@ vi.mock("../programCommandClient", () => ({
 vi.mock("@/lib/socialApi", () => ({ postActivity: vi.fn() }));
 vi.mock("@/lib/shareComposer", () => ({
   compose: vi.fn(),
+  composeSettled: vi.fn(),
   enqueueShare: vi.fn(),
   showQueuedToast: vi.fn(),
 }));

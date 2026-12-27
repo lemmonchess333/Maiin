@@ -223,7 +223,6 @@ export function DayOneWeek({
               lifts: week.lifts,
               runs: week.runs,
               foodDays: null,
-              foodDayTotal: 7,
             }}
             runner={week.runner}
             standalone

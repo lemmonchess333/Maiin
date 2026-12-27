@@ -93,9 +93,7 @@ describe("Home compact tiles share one numeral tier", () => {
        font-medium` instead of using `SectionLabel` — one of the last
        survivors of the ~60 variants that primitive consolidated. Same
        peer-tile mismatch as the numeral tier, one line further up the
-       card. DS3 (2026-09-27) made the caption register sentence case, so
-       what both must share now is the caption tier's classes, with no
-       capitals on either. */
+       card. Both are the names of cards, so both read as one (§14bd). */
     const { container: water } = render(
       <WaterCard compact ml={0} targetMl={2000} onLog={vi.fn()} />
     );
@@ -122,9 +120,9 @@ describe("Home compact tiles share one numeral tier", () => {
     ] as const) {
       const label = labelOf(root, text);
       expect(label, `"${text}" is not the canonical label`).toHaveClass(
-        "text-xs",
-        "font-medium",
-        "text-muted-foreground"
+        "text-sm",
+        "font-semibold",
+        "text-foreground"
       );
       expect(label).not.toHaveClass("uppercase");
     }
@@ -146,20 +144,13 @@ describe("Home compact tiles share one numeral tier", () => {
     expect(unit).not.toHaveClass("text-2xl");
   });
 
-  it("water's third row is a meta line like weight's, and its only control is in the label row", () => {
+  it("water's one control is in its label row, named by what it adds", () => {
     /* The other half of the peer contract, one axis over from the
-       numeral tier. Weight spends its third row on `lastWeightDate`;
-       water's third row held two controls through four passes — two
-       rings, a label beside them, one full-width stepper — and read wrong
-       from a device every time, because two 44px targets cannot share a
-       151px row with anything.
-
-       Owner call: one plus, no minus. So the two tiles now have the SAME
-       three rows — icon and label, the figure, a meta line — and water's
-       one control is a disc at the end of its label row, not on row 3.
-       Two components, so no per-file check could see the peer
-       relationship. A day with water: on an empty day the meta line
-       holds its place unseen, as the size buttons name the amounts. */
+       numeral tier. Water's third row held two controls through four
+       passes and read wrong from a device every time, because two 44px
+       targets cannot share a 151px row with anything. Owner's calls: one
+       control, no minus (then), and it says its amount rather than a line
+       under the figure saying it (26 December 2026, §14bd). */
     const { container: water } = render(
       <WaterCard
         compact
@@ -169,42 +160,13 @@ describe("Home compact tiles share one numeral tier", () => {
         onLog={vi.fn()}
       />
     );
-    const { container: weight } = render(
-      <WeightTile
-        lastWeight="70.0"
-        weightUnit="kg"
-        onLogWeight={vi.fn()}
-        lastWeightDate="2 days ago"
-      />
-    );
-
-    // Positive anchor: the peer still has its meta row, so the water
-    // assertions below are about a real third row and not an empty tile.
-    const weightMeta = Array.from(weight.querySelectorAll(".text-micro")).find(
-      (el) => el.textContent?.trim() === "2 days ago"
-    );
-    expect(weightMeta, "weight tile lost its meta row").toBeTruthy();
-
-    const waterMeta = Array.from(water.querySelectorAll(".text-micro")).find(
-      (el) => el.textContent?.trim() === "Tap + for 250 ml"
-    ) as HTMLElement;
-    expect(waterMeta, "water tile has no meta line").toBeTruthy();
-    expect(waterMeta).toHaveClass("mt-1");
-    // No control shares the meta line: nothing interactive sits beside it.
-    expect(waterMeta.parentElement?.querySelector("button")).toBeNull();
-
     const add = water.querySelector(
       'button[aria-label^="Add 250"]'
     ) as HTMLElement;
-    expect(add, "the plus is the tile's one control").toBeTruthy();
+    expect(add).toHaveTextContent("250 ml");
     expect(water.querySelector('button[aria-label^="Remove"]')).toBeNull();
-    // In the label row (top-3 aligns it with the icon tile), not row 3.
-    // Under 8.4em of tile (larger text) it moves to the tile's empty foot.
-    expect(add).toHaveClass(
-      "absolute",
-      "top-3",
-      "right-3",
-      "@max-[8.4em]:bottom-3"
-    );
+    expect(water.textContent).not.toContain("Tap +");
+    // At larger text it moves to the tile's empty foot.
+    expect(add).toHaveClass("absolute", "top-2", "@max-[7.8em]:bottom-3");
   });
 });

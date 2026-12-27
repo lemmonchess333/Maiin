@@ -12,7 +12,19 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { EXERCISES } from "@/lib/exercises";
 import { epley1RMExact } from "@/lib/analytics";
-import { formatDayMonth, joinFacts } from "@/utils/formatters";
+import {
+  formatDayMonth,
+  formatDayMonthYear,
+  formatShortWeekdayDayMonth,
+  joinFacts,
+  keepTogether,
+} from "@/utils/formatters";
+import { cn } from "@/lib/utils";
+import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
+import { categoryFigureUri } from "@/lib/muscleFigureSvg";
+import { workoutTitle } from "@/lib/workoutLabels";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { createdAtMs } from "@/lib/activityFeedItem";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn, wholeLoadIn } from "@/lib/liftLoad";
@@ -43,7 +55,6 @@ import { isTimedExerciseId } from "@/features/program/repUnits";
 import { bestSetsByReps } from "@/lib/repBuckets";
 import { ONE_CARD_RADIUS } from "@/components/ui/cardClasses";
 import { exerciseProgressReading } from "@/lib/historyReadings";
-import ChartReading from "@/components/analytics/ChartReading";
 import { hasLiftBoard } from "@/lib/liftBoardLifts";
 
 const ExerciseProgressChart = lazyRetry(
@@ -72,6 +83,8 @@ type Metric = "1RM" | "Max Weight" | "Volume";
 interface SessionSummary {
   /** The saved workout this session is part of: its row opens it. */
   workoutId: string;
+  /** What that workout is called: "Push". */
+  title: string;
   date: string;
   loggedAtMs: number;
   sets: { reps: number; weightKg: number }[];
@@ -127,6 +140,10 @@ export default function ExerciseHistory() {
   const { isPro } = useSubscription();
   const [metric, setMetric] = useState<Metric>("1RM");
   const [showLoads, setShowLoads] = useState(false);
+  /* The session the page is showing, by its workout's id: a day can hold
+     two. Null is the latest there is, so a session logged a moment ago is
+     what it opens on. */
+  const [chosenId, setChosenId] = useState<string | null>(null);
   // Top-level tab: "progress" (chart + sessions), "form" (muscle
   // diagrams + instructions) or, on a barbell lift, "board" (the heaviest
   // set of each person you follow, Run30 call 3). Default depends on entry
@@ -211,6 +228,7 @@ export default function ExerciseHistory() {
       }
       out.push({
         workoutId: w.id,
+        title: workoutTitle(w),
         date: w.date,
         loggedAtMs: createdAtMs(w.createdAt),
         sets,
@@ -332,6 +350,7 @@ export default function ExerciseHistory() {
   const chartData = useMemo(
     () =>
       filteredSessions.map((s) => ({
+        id: s.workoutId,
         date: s.date,
         value: valueOf(s, displayMetric),
         isPR: s.workoutId === bestSessionId,
@@ -339,16 +358,24 @@ export default function ExerciseHistory() {
     [filteredSessions, displayMetric, bestSessionId, valueOf]
   );
 
-  /* The chart's first point in the range against its latest, under the
-     latest's own figure: "99 kg", "Up 15 kg since 19 Aug." */
-  const progressText = exerciseProgressReading(
-    chartData,
-    chartUnit,
-    parseLocalDate(todayKey)
-  );
-  const progressReading = progressText
-    ? { text: progressText, waiting: false }
-    : null;
+  /* The session the page is showing: the one chosen on the line, while the
+     range holds it, or else the latest. */
+  const chosenAt = chosenId
+    ? filteredSessions.findIndex((s) => s.workoutId === chosenId)
+    : -1;
+  const shownAt = chosenAt >= 0 ? chosenAt : filteredSessions.length - 1;
+  const shown = filteredSessions[shownAt] ?? allSessions.at(-1);
+  const isLatest = shown?.workoutId === allSessions.at(-1)?.workoutId;
+  /* The range's first session against the one shown, under its figure:
+     "99 kg", "Up 15 kg since 19 Aug". */
+  const progressText =
+    shownAt > 0
+      ? exerciseProgressReading(
+          [chartData[0], chartData[shownAt]],
+          chartUnit,
+          parseLocalDate(todayKey)
+        )
+      : null;
 
   const goBack = useCallback(() => {
     haptic("light");
@@ -378,7 +405,6 @@ export default function ExerciseHistory() {
 
   const hasNoSessions = allSessions.length === 0;
   const hasOnlyOneSession = allSessions.length === 1;
-  const latest = allSessions.at(-1);
   const unitOf = (of: Metric) =>
     isTimed ? "s" : isBodyweight && of !== "Volume" ? "reps" : unitLabel;
   const figure = (of: Metric, value: number) => (
@@ -390,12 +416,49 @@ export default function ExerciseHistory() {
     </>
   );
 
+  /* A session's day, with its year once that is not this one. */
+  const dayOf = (key: string, weekday = false) => {
+    const day = parseLocalDate(key);
+    if (key.slice(0, 4) !== todayKey.slice(0, 4))
+      return formatDayMonthYear(day);
+    return weekday ? formatShortWeekdayDayMonth(day) : formatDayMonth(day);
+  };
+  const shownSets =
+    shown?.topSet &&
+    sessionSetsLine(shown.sets, shown.topSet, isTimed, liftUnit, exercise?.id);
+  const cutout = getFormArtCutout(exercise?.id ?? decodedName);
+  const muscles = cutout ? null : categoryFigureUri(exercise?.category ?? "");
+
   return (
     <PageShell
       /* Two lines rather than a cut one: a third of the catalogue's names
          do not fit beside a button and a drawing at 393px. */
       title={<span className="block text-balance">{decodedName}</span>}
-      eyebrow={<BackButton onClick={goBack} />}
+      eyebrow={
+        <span className="mb-2 block">
+          <BackButton round onClick={goBack} />
+        </span>
+      }
+      /* The movement itself, on the page with no tile behind it, level with
+         its name. Decorative: the name says it. */
+      actions={
+        cutout ? (
+          <img
+            src={formArtCutoutUrl(cutout)}
+            alt=""
+            draggable={false}
+            decoding="async"
+            className="exercise-drawing mt-4 h-[96px] w-[126px] object-contain object-right"
+          />
+        ) : muscles ? (
+          <img
+            src={muscles}
+            alt=""
+            draggable={false}
+            className="mt-4 h-[96px] w-auto"
+          />
+        ) : undefined
+      }
       subtitle={
         exercise
           ? joinFacts([exercise.category, exercise.equipment.toLowerCase()])
@@ -422,14 +485,16 @@ export default function ExerciseHistory() {
       />
 
       {waiting ? (
-        /* The figure, its line and the chart, in their own places. */
+        /* The figure, its line, the chart and the session under it, in
+           their own places. */
         <div className="space-y-4" role="status" aria-label="Loading">
           <div className="space-y-2">
             <div className="h-[18px] w-32 rounded bg-muted motion-safe:animate-pulse" />
             <div className="h-[48px] w-40 rounded-xl bg-muted motion-safe:animate-pulse" />
             <div className="h-[24px] w-48 rounded bg-muted motion-safe:animate-pulse" />
           </div>
-          <div className="h-[200px] rounded-2xl bg-muted motion-safe:animate-pulse" />
+          <div className="h-[212px] rounded-2xl bg-muted motion-safe:animate-pulse" />
+          <div className="h-[62px] rounded-2xl bg-muted motion-safe:animate-pulse" />
         </div>
       ) : unread ? (
         <ErrorState
@@ -473,45 +538,125 @@ export default function ExerciseHistory() {
               has done since the start of the range, and the line it drew.
               On the page itself, with no card. */}
           <section aria-label="Progress" className="space-y-3">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">
-                {metricLabel}
-                {latest && `, ${formatDayMonth(parseLocalDate(latest.date))}`}
-              </p>
-              <p
-                className="mt-1 text-display font-extrabold font-figure text-foreground"
-                data-testid="exercise-figure"
-              >
-                {(latest ? valueOf(latest, displayMetric) : 0).toLocaleString()}
-                {/* The space is the unit's size, not the figure's. */}
-                <span className="font-sans text-h3 font-semibold text-muted-foreground">
-                  {" "}
-                  {chartUnit}
-                </span>
-              </p>
-              <ChartReading
-                line={progressReading}
-                className="mt-1 text-base text-lifting-strong"
-              />
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-min flex-1">
+                <p className="text-sm font-medium text-muted-foreground">
+                  {metricLabel}
+                  {shown && `, ${dayOf(shown.date)}`}
+                </p>
+                <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span
+                    className="text-display font-extrabold font-figure tabular-nums text-foreground"
+                    data-testid="exercise-figure"
+                  >
+                    {/* Rolls from one session to the next. A new measure is
+                        a new figure, so it starts afresh. */}
+                    <RollingNumber
+                      key={displayMetric}
+                      value={shown ? valueOf(shown, displayMetric) : 0}
+                    />
+                    {/* The space is the unit's size, not the figure's. */}
+                    <span className="font-sans text-h3 font-semibold text-muted-foreground">
+                      {" "}
+                      {chartUnit}
+                    </span>
+                  </span>
+                  {shown?.workoutId === bestSessionId && !hasOnlyOneSession && (
+                    <span className="rounded-full bg-achievement/15 px-2.5 py-1 text-sm font-semibold text-achievement-strong">
+                      Best
+                    </span>
+                  )}
+                </p>
+                {progressText ? (
+                  <p
+                    data-testid="chart-reading"
+                    className="mt-1 text-base font-semibold text-lifting-strong text-pretty"
+                  >
+                    {progressText}
+                  </p>
+                ) : (
+                  /* Nothing before it to set it beside. */
+                  filteredSessions.length > 0 && (
+                    <p className="mt-1 text-sm text-muted-foreground text-pretty">
+                      {hasOnlyOneSession
+                        ? "One session so far. Your next one starts the line."
+                        : filteredSessions.length === 1
+                          ? "The only session in this range"
+                          : "The first in this range"}
+                    </p>
+                  )
+                )}
+              </div>
+              {/* The way back, only once an older session is chosen. */}
+              {!isLatest && chosenAt >= 0 && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    haptic("light");
+                    setChosenId(null);
+                  }}
+                >
+                  Latest
+                </Button>
+              )}
             </div>
 
-            {hasOnlyOneSession ? (
-              <p className="py-4 text-sm text-muted-foreground">
-                Log more sessions to see progression
-              </p>
-            ) : (
-              <Suspense
-                fallback={
-                  <div className="h-[200px] bg-muted rounded-2xl motion-safe:animate-pulse" />
+            <Suspense
+              fallback={
+                <div className="h-[212px] bg-muted rounded-2xl motion-safe:animate-pulse" />
+              }
+            >
+              <ExerciseProgressChart
+                data={chartData}
+                accent={dataColour("lifting")}
+                metricLabel={metricLabel}
+                unit={chartUnit}
+                chosen={shownAt}
+                onChoose={(i) =>
+                  setChosenId(
+                    i === filteredSessions.length - 1
+                      ? null
+                      : filteredSessions[i].workoutId
+                  )
                 }
+              />
+            </Suspense>
+
+            {/* ── The session itself, which opens as it was saved. It
+                follows the line, so what it says and where it goes are
+                always the point that is lit. */}
+            {shown && (
+              <Link
+                to={`/workout/${encodeURIComponent(shown.workoutId)}`}
+                onClick={() => haptic("light")}
+                data-testid="chosen-session"
+                className={cn(
+                  "flex min-h-[62px] items-center gap-3 rounded-2xl bg-card px-[16px] py-2.5 surface-flat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  PRESS_CARD
+                )}
               >
-                <ExerciseProgressChart
-                  data={chartData}
-                  accent={dataColour("lifting")}
-                  metricLabel={metricLabel}
-                  unit={chartUnit}
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
+                  <span className="min-w-min flex-1">
+                    <span className="block text-base font-semibold text-foreground break-words">
+                      {shown.title}
+                    </span>
+                    <span className="block text-sm text-muted-foreground">
+                      {keepTogether(dayOf(shown.date, true))}
+                    </span>
+                  </span>
+                  {shownSets && (
+                    <span className="text-base font-bold text-foreground">
+                      <span aria-hidden="true">{shownSets.shown}</span>
+                      <span className="sr-only">{shownSets.spoken}</span>
+                    </span>
+                  )}
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-[16px] shrink-0 text-muted-foreground"
                 />
-              </Suspense>
+              </Link>
             )}
 
             {/* ── The all-time bests, which are also the chart's switch.
@@ -553,6 +698,7 @@ export default function ExerciseHistory() {
             <SegmentedControl
               ariaLabel="Chart time range"
               size="sm"
+              pill="quiet"
               value={timeRange}
               onChange={(value) => {
                 haptic("light");
@@ -666,7 +812,10 @@ export default function ExerciseHistory() {
           )}
 
           {/* ── Recent sessions list ────────────────────────────────── */}
-          <div className="@container rounded-2xl bg-card overflow-hidden surface-flat">
+          <section
+            aria-label="Recent sessions"
+            className="@container rounded-2xl bg-card overflow-hidden surface-flat"
+          >
             <SectionHeading
               size="compact"
               className="px-[16px] pt-4 pb-1"
@@ -756,7 +905,7 @@ export default function ExerciseHistory() {
                   })}
               </div>
             )}
-          </div>
+          </section>
         </>
       )}
     </PageShell>

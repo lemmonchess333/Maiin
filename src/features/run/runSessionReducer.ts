@@ -26,7 +26,7 @@
  *                  screen says "Finding GPS" until a fix within
  *                  GPS_START_ACCURACY_M arrives (Run25 call 2,
  *                  src/lib/gpsStart.ts). Leaves for 'active' on that
- *                  fix, on Start anyway, or on a switch to manual
+ *                  fix, on Start now, or on a switch to manual
  *                  distance; back to 'waiting' on Cancel.
  *   'active'     — run in progress (timer running, GPS streaming).
  *   'paused'     — user-paused (timer halted, GPS stopped on outdoor).
@@ -69,7 +69,7 @@ export type RunSessionAction =
   /* The first fix within GPS_START_ACCURACY_M landed, and the clock
      starts on it. Acquiring → active. */
   | { type: "GPS_ACQUIRED" }
-  /* Start anyway on the "Finding GPS" screen: the clock starts at the
+  /* Start now on the "Finding GPS" screen: the clock starts at the
      tap, and distance counts from the first fix the reading gate
      passes. Acquiring → active. */
   | { type: "START_ANYWAY" }

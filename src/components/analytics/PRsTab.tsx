@@ -1,6 +1,6 @@
 import ShowAll from "@/components/ui/ShowAll";
 import { useMemo, useState } from "react";
-import { formatLoad, liftUnitLabel } from "@/lib/liftLoad";
+import { formatLoad, liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { Button } from "@/components/ui/Button";
 import {
@@ -24,6 +24,8 @@ import PRCard, {
   NewRecordChip,
   type RunnerUp,
 } from "@/components/analytics/PRCard";
+import NewestBest from "@/components/analytics/NewestBest";
+import { liftBestPhoto, runBestPhoto } from "@/lib/homePhotos";
 import { samePRSet, runningPRKey, liftPRKey } from "@/lib/prSetIdentity";
 
 const LIFT_PR_DEFAULT_LIMIT = 8;
@@ -112,6 +114,8 @@ interface RunningPR {
   label: string;
   value: string;
   date: string;
+  /** The same day as a key, to find the newest by. */
+  dayKey?: string;
   isNew?: boolean;
   /** The run that holds this record, when one does. Absent on a bucket
    *  with nothing in it, where the row renders a "--" placeholder. */
@@ -146,6 +150,32 @@ interface PRsTabProps {
   hasAnyLifetimeRun: boolean;
   loading?: boolean;
   sportMode?: "run" | "lift" | "both";
+}
+
+/** A lift's record as one figure: "180 kg × 12", "+20 kg × 5" with weight
+ *  added to a bodyweight exercise, and "12 reps" with none. */
+function liftFigure(pr: LiftPR, liftUnit: LiftUnit): string {
+  if (!(pr.weight > 0)) return `${pr.reps} ${pr.reps === 1 ? "rep" : "reps"}`;
+  const added = findCatalogueExercise(pr.name)?.equipment === "Bodyweight";
+  return `${added ? "+" : ""}${formatLoad(pr.weight, liftUnit)} × ${pr.reps}`;
+}
+
+/** How much a running best says: a time over a distance, the longest
+ *  distance yet, then an average pace. One good run can set all three. */
+const says = (pr: RunningPR) =>
+  pr.label.startsWith("Fastest") ? 2 : pr.label.startsWith("Longest") ? 1 : 0;
+
+/** The newest running best still marked New, outdoors or in. Rows come
+ *  shortest distance first, so of one run's times it is the longest's. */
+function newestRunBest(running: RunningPRBuckets): RunningPR | undefined {
+  return [...running.lifetime, ...running.indoor]
+    .filter((pr) => pr.isNew && pr.runId && pr.dayKey)
+    .reduce<RunningPR | undefined>((best, pr) => {
+      if (!best) return pr;
+      const later =
+        pr.dayKey!.localeCompare(best.dayKey!) || says(pr) - says(best);
+      return later >= 0 ? pr : best;
+    }, undefined);
 }
 
 function LiftPRRow({ pr }: { pr: LiftPR }) {
@@ -424,6 +454,7 @@ export default function PRsTab({
   loading = false,
   sportMode = "both",
 }: PRsTabProps) {
+  const liftUnit = useLiftUnit();
   const [chosen, setChosen] = useState<BestsSport | null>(null);
   /* Newest first: what a person comes back to see is the one they just
      set, and its New stands at the top rather than nine rows down. */
@@ -493,6 +524,8 @@ export default function PRsTab({
   const first: BestsSport = sportMode === "run" ? "run" : "lift";
   const sport: BestsSport = both ? (chosen ?? first) : lifting ? "lift" : "run";
   const waiting = sport === "run" ? !hasAnyLifetimeRun : !hasAnyLifetimeWorkout;
+  const newLift = newestFirst.find((pr) => pr.isNew);
+  const newRun = newestRunBest(runningPRs);
 
   return (
     <section aria-label="Bests" className="space-y-3 mt-4">
@@ -508,6 +541,15 @@ export default function PRsTab({
       {waiting && <BestsSkeleton cards={1} />}
       {sport === "run" && hasAnyLifetimeRun && (
         <section aria-label="Running bests" className="space-y-3">
+          {newRun && (
+            <NewestBest
+              to={`/run/${newRun.runId}`}
+              photo={runBestPhoto(says(newRun) === 1 ? "distance" : "speed")}
+              date={newRun.date}
+              figure={newRun.value}
+              name={newRun.label}
+            />
+          )}
           <PRCard
             title="Running bests"
             subtitle={
@@ -536,6 +578,18 @@ export default function PRsTab({
 
       {sport === "lift" && hasAnyLifetimeWorkout && (
         <section aria-label="Lifting bests" className="space-y-3">
+          {newLift && (
+            <NewestBest
+              to={`/history/exercise/${encodeURIComponent(newLift.name)}`}
+              photo={liftBestPhoto({
+                name: newLift.name,
+                category: findCatalogueExercise(newLift.name)?.category,
+              })}
+              date={formatDayMonth(parseLocalDate(newLift.date))}
+              figure={liftFigure(newLift, liftUnit)}
+              name={newLift.name}
+            />
+          )}
           <LiftPRList
             prs={newestFirst}
             title="Lifting bests"
