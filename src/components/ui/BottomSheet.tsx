@@ -43,6 +43,10 @@ interface BottomSheetProps {
    *  announce it as the dialog's name. Pass `null` only if your
    *  body content includes its own labelled-by heading. */
   title: string | null;
+  /** Drawn in the header in place of the title, which stays its name: a
+   *  figure that has scrolled out of sight. No taller than the 44px close
+   *  button, so the header does not move as the two trade places. */
+  heading?: ReactNode;
   /** Optional description rendered via Drawer.Description (wired
    *  to aria-describedby by vaul). */
   description?: string;
@@ -104,6 +108,7 @@ export function BottomSheet({
   open,
   onOpenChange,
   title,
+  heading,
   description,
   actions,
   maxHeight = "max-h-[85vh]",
@@ -230,10 +235,22 @@ export function BottomSheet({
                    title's longest word has no room beside them (large text
                    on a narrow phone). `items-end` is the top here. */
                 <div className="flex flex-wrap-reverse items-end gap-x-[8px] px-[16px] pb-2">
-                  <div className="min-w-0 max-w-full grow basis-[min-content] pt-2">
-                    <Drawer.Title className="text-h3 font-bold text-foreground break-words hyphens-auto">
+                  <div
+                    className={cn(
+                      "min-w-0 max-w-full grow basis-[min-content]",
+                      !heading && "pt-2"
+                    )}
+                  >
+                    <Drawer.Title
+                      className={
+                        heading
+                          ? "sr-only"
+                          : "text-h3 font-bold text-foreground break-words hyphens-auto"
+                      }
+                    >
                       {title}
                     </Drawer.Title>
+                    {heading}
                     {description ? (
                       <Drawer.Description className="text-xs text-muted-foreground mt-1">
                         {description}

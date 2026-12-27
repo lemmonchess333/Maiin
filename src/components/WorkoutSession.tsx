@@ -122,6 +122,7 @@ import { swappedForToday } from "@/features/program/sessionSwap";
 import { followedWeight } from "@/features/program/sessionSets";
 import { loadContextFrom } from "@/features/program/startingLoads";
 import type { SwapToKeep } from "@/components/workout/KeepSwapSheet";
+import type { LoadedBar } from "@/components/workout/PlateCalculatorSheet";
 import {
   buildInitialSetLogs,
   toCompletionSetLogs,
@@ -851,6 +852,10 @@ export default function WorkoutSession({
   const [volumeBest, setVolumeBest] = useState<VolumeBestMap>({});
   const firedVolumePRs = useRef<Set<string>>(new Set());
   const [showPlates, setShowPlates] = useState(false);
+  /* The plates each lift was last loaded with, where the plate sheet did it:
+     nothing else says which plates made a weight. By the lift, so a swap
+     starts unknown, and only while the workout is open. */
+  const [loadedBars, setLoadedBars] = useState<Record<string, LoadedBar>>({});
   const [sessionCounts, setSessionCounts] = useState<Record<string, number>>(
     {}
   );
@@ -1461,6 +1466,18 @@ export default function WorkoutSession({
   }, [currentExercise, plateWeightKg, isBarbell, liftUnit, smallPlates]);
 
   const currentSets = setLogs[currentExIndex] ?? [];
+  const barKey = currentExercise?.exerciseId || currentExercise?.name || "";
+  /* Known only if the set just done was done at that load: a weight changed
+     by hand since is other plates. */
+  const lastDone = currentSets
+    .slice(0, currentSetIndex)
+    .filter((set) => set.completed)
+    .at(-1);
+  const lastBar =
+    lastDone &&
+    Math.abs((loadedBars[barKey]?.weightKg ?? -1) - lastDone.weight) < 0.01
+      ? loadedBars[barKey]
+      : undefined;
   // Warm-ups are optional, so the session's progress counts the sets that
   // count, as the saved workout does.
   const countedInSession = countedSets(setLogs.flat());
@@ -4583,6 +4600,10 @@ export default function WorkoutSession({
                 warmups={currentSets
                   .filter((set) => set.type === "warmup")
                   .map(({ weight, reps }) => ({ weight, reps }))}
+                lastBar={lastBar}
+                onLoaded={(bar) =>
+                  setLoadedBars((bars) => ({ ...bars, [barKey]: bar }))
+                }
                 onApplyWeight={
                   focusOpen
                     ? (nextWeightKg) =>

@@ -2842,6 +2842,59 @@ describe("the plate sheet's warm-ups are the session's", () => {
   });
 });
 
+/* "Add 2.5 kg each side" is true only of plates that were on the bar, and a
+   weight does not say which made it. So the sheet is told of them only when
+   it loaded them, and the set after was done at that load (§14bd). */
+describe("the plate sheet is told of the last set's plates only when known", () => {
+  type Sheet = {
+    lastBar?: { weightKg: number };
+    onLoaded?: (bar: unknown) => void;
+    onClose?: () => void;
+  };
+  /** The first warm-up's load, the bar alone. */
+  const barAlone = { weightKg: 20, unit: "kg", bar: 20, perSide: [] };
+  const openSheet = async (): Promise<Sheet> => {
+    plateSheet.props = null;
+    fireEvent.click(screen.getByRole("button", { name: "Plate calculator" }));
+    await vi.waitFor(() => expect(plateSheet.props).not.toBeNull());
+    return plateSheet.props as unknown as Sheet;
+  };
+  const start = () =>
+    openSession(writer(), vi.fn(), {
+      exerciseId: "bench-press",
+      name: "Bench Press",
+      weight: 100,
+      reps: 8,
+      sets: 3,
+    });
+
+  it("hands them back for the set after", async () => {
+    start();
+    const sheet = await openSheet();
+    expect(sheet.lastBar).toBeUndefined();
+    act(() => {
+      sheet.onLoaded?.(barAlone);
+      sheet.onClose?.();
+    });
+    // On the bar, but no set done with it yet.
+    expect((await openSheet()).lastBar).toBeUndefined();
+    act(() => (plateSheet.props as unknown as Sheet).onClose?.());
+    logOutstandingSet(0);
+    expect((await openSheet()).lastBar).toEqual(barAlone);
+  });
+
+  it("keeps quiet when the set was done at another weight", async () => {
+    start();
+    const sheet = await openSheet();
+    act(() => {
+      sheet.onLoaded?.({ ...barAlone, weightKg: 30 });
+      sheet.onClose?.();
+    });
+    logOutstandingSet(0);
+    expect((await openSheet()).lastBar).toBeUndefined();
+  });
+});
+
 describe("the plan's lines sit where they are used", () => {
   /* What to do is under the exercise's name, once; what to load is under
      the set table, between its last row of buttons and the note. */

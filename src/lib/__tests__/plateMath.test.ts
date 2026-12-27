@@ -7,6 +7,8 @@ import {
   addPlatePerSide,
   removePlatePerSide,
   barbellTotalFromPlates,
+  plateChange,
+  plateChangeText,
   DEFAULT_BAR_KG,
   LIGHT_BAR_KG,
   LIGHT_BAR_LB,
@@ -180,5 +182,43 @@ describe("reverse plate builder helpers", () => {
       { plate: 2.5, count: 1 },
     ]);
     expect(barbellTotalFromPlates(20, stack)).toBe(65);
+  });
+});
+
+describe("plateChange", () => {
+  const side = (...plates: [number, number][]) =>
+    plates.map(([plate, count]) => ({ plate, count }));
+  const said = (from: ReturnType<typeof side>, to: ReturnType<typeof side>) =>
+    plateChangeText(plateChange(from, to), "kg");
+
+  it("names what goes on and comes off one side, heaviest first", () => {
+    expect(plateChange(side([25, 1], [5, 1]), side([25, 2], [10, 1]))).toEqual({
+      add: side([25, 1], [10, 1]),
+      remove: side([5, 1]),
+    });
+  });
+
+  it.each([
+    [side([25, 1]), side([25, 1], [2.5, 1]), "Add 2.5 kg each side"],
+    [side(), side([20, 2], [2.5, 1]), "Add 2 × 20 and 2.5 kg each side"],
+    [side([20, 1], [5, 1]), side([20, 1]), "Take 5 kg off each side"],
+    [side([20, 1]), side([25, 1]), "Swap 20 for 25 kg each side"],
+    [side([20, 1]), side([20, 1]), "Same plates"],
+  ])("says the change in words", (from, to, words) => {
+    expect(said(from, to)).toBe(words);
+  });
+
+  /* The change is for the lifter's hands: done to the first side, it has to
+     make the second. */
+  it("makes one side into the other, whatever is on them", () => {
+    const from = side([25, 3], [10, 1], [1.25, 2]);
+    const to = side([20, 2], [10, 1], [2.5, 1]);
+    const { add, remove } = plateChange(from, to);
+    let now: { plate: number; count: number }[] = from;
+    for (const { plate, count } of remove)
+      for (let i = 0; i < count; i++) now = removePlatePerSide(now, plate);
+    for (const { plate, count } of add)
+      for (let i = 0; i < count; i++) now = addPlatePerSide(now, plate);
+    expect(now).toEqual(to);
   });
 });

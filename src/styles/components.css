@@ -2405,3 +2405,115 @@ html.launching [data-brand-mark] {
     inset: -76px;
   }
 }
+
+/* ─── LOAD THE BAR ──────────────────────────────────────────────
+   A bar and its plates, drawn as they are in a gym (owner, 26 December 2026,
+   DESIGN_DECISIONS §14bd). The paints are the colours competition plates are
+   painted, so they are not the app's and do not change with the theme, bar
+   the white and grey ones, which have to stand off a white card. */
+[data-plate-paint="red"] {
+  --plate: #d9505f;
+  --plate-ink: #ffffff;
+}
+[data-plate-paint="blue"] {
+  --plate: #5b86ee;
+  --plate-ink: #ffffff;
+}
+[data-plate-paint="yellow"] {
+  --plate: #e2b04a;
+  --plate-ink: #111111;
+}
+[data-plate-paint="green"] {
+  --plate: #4fb286;
+  --plate-ink: #ffffff;
+}
+[data-plate-paint="white"] {
+  --plate: #f4f4f8;
+  --plate-ink: #111111;
+  --plate-edge: #7f7f8c;
+}
+[data-plate-paint="grey"] {
+  --plate: #74747f;
+  --plate-ink: #ffffff;
+}
+.dark [data-plate-paint="white"] {
+  --plate: #dcdce4;
+  --plate-edge: rgb(0 0 0 / 0.35);
+}
+.dark [data-plate-paint="grey"] {
+  --plate: #8e8e99;
+}
+.plate-body {
+  fill: var(--plate);
+  stroke: var(--plate-edge, rgb(0 0 0 / 0.35));
+  stroke-width: 1;
+}
+.plate-number {
+  fill: var(--plate-ink);
+}
+.barbell .steel-1 {
+  stop-color: #6f6f7a;
+}
+.barbell .steel-2 {
+  stop-color: #f3f3f7;
+}
+.barbell .steel-3 {
+  stop-color: #c4c4cd;
+}
+.barbell .steel-4 {
+  stop-color: #7b7b86;
+}
+.barbell .steel-5 {
+  stop-color: #5d5d67;
+}
+.bar-edge {
+  stroke: rgb(0 0 0 / 0.4);
+  stroke-width: 0.5;
+}
+.bar-grip {
+  stroke: #33333b;
+  stroke-width: 0.7;
+  opacity: 0.3;
+}
+/* A plate to add: its colour as a ring, and a tint of it under the finger. */
+.plate-ring,
+.plate-ring:hover {
+  border: 4px solid var(--plate);
+  background-color: hsl(var(--card));
+  /* In px, as the ring is: "1.25" stays inside it at any text size. */
+  font-size: 15px;
+}
+:root:not(.dark) [data-plate-paint="white"].plate-ring {
+  border-color: #d9d9e1;
+  box-shadow:
+    0 0 0 1px var(--plate-edge),
+    inset 0 0 0 1px var(--plate-edge);
+}
+.plate-ring:active:active {
+  scale: 0.95;
+  background-color: color-mix(in srgb, var(--plate) 34%, hsl(var(--card)));
+}
+.plate-dot {
+  background-color: var(--plate);
+}
+:root:not(.dark) [data-plate-paint="white"].plate-dot {
+  box-shadow: inset 0 0 0 1.5px var(--plate-edge);
+}
+.bar-total {
+  font-size: calc(1rem + 43px);
+  line-height: 1;
+}
+/* A short phone keeps the plates to add on its first screen. */
+@media (max-height: 740px) {
+  .bar-total {
+    font-size: calc(1rem + 29px);
+  }
+  .barbell {
+    max-width: 268px;
+  }
+}
+@media (max-height: 740px) and (max-width: 374px) {
+  .barbell {
+    max-width: 236px;
+  }
+}
