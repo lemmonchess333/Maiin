@@ -808,7 +808,7 @@ describe("Train — ill on a lifting day", () => {
       await openIll("/program?day=0", kind);
       fireEvent.click(screen.getByRole("button", { name: "More options" }));
       // The menu is open: its other row is there.
-      await screen.findByRole("dialog", { name: "This week" });
+      await screen.findByRole("dialog", { name: "Plan options" });
       return screen.queryByText("Take a lighter week");
     };
     expect(await lighter(null)).toBeInTheDocument();
