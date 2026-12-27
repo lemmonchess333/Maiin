@@ -17,6 +17,7 @@ import MacroColumn, {
 import { cardClasses } from "@/components/ui/cardClasses";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { recoveryFoodPath } from "@/lib/recoveryFood";
+import { handOffRing } from "@/lib/ringHandoff";
 
 /**
  * Home's food card: the Food page's calorie ring and macro tiles, side by
@@ -135,7 +136,15 @@ export default function TodayEnergy({
             identity is a fill colour and reads 2.77:1 as text here. */}
         <Link
           to={foodLogHref}
-          onClick={() => haptic()}
+          onClick={(e) => {
+            haptic();
+            handOffRing(
+              e.currentTarget
+                .closest("section")
+                ?.querySelector("[data-calorie-wheel]"),
+              { consumed: logged, target: tCal }
+            );
+          }}
           className={buttonClasses({
             variant: "nutrition-tinted",
             className: "rounded-full px-3.5 gap-1.5",

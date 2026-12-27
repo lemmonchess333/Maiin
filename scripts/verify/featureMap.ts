@@ -1027,7 +1027,7 @@ export const FEATURES: Feature[] = [
     "nutrition",
     "Nutrition",
     ["src/pages/settings/SettingsNutrition.tsx", "src/lib/tdee.ts"],
-    "Calorie and macro targets, adaptive TDEE, and the way into My foods & recipes."
+    "Calorie and macro targets, adaptive TDEE, and the way into My foods and recipes."
   ),
   {
     id: "settings-sections",
@@ -1063,7 +1063,7 @@ export const FEATURES: Feature[] = [
           ["hidden-posts", "Hidden posts"],
           ["health", "Apple Health"],
           ["shoes", "Shoes"],
-          ["pantry", "My foods & recipes"],
+          ["pantry", "My foods and recipes"],
           ["recently-deleted-meals", "Recently deleted meals"],
           ["support-legal", "Support & legal"],
         ] as const
@@ -1080,7 +1080,7 @@ export const FEATURES: Feature[] = [
     expected:
       "Each section opens on its own heading, with no error card: Profile, " +
       "Account, Notifications, Coach voice, Units & appearance, " +
-      "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, My foods & recipes, Recently deleted " +
+      "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, My foods and recipes, Recently deleted " +
       "meals, Support & legal. Then adding a privacy zone: a map with the " +
       "zone still in the middle, its name, four sizes and Save, or that " +
       "the phone could not be placed.",

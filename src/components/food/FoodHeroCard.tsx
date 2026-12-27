@@ -1,5 +1,5 @@
 import { formatDayMonthYear } from "@/utils/formatters";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { readString, writeString } from "@/lib/localStore";
 import {
   useCalorieRingMode,
@@ -24,6 +24,8 @@ import { LOG_MOMENT_MS, WHEEL_GROW_MS } from "./logMoment";
 import { macroInfeasibilityMessage } from "@/lib/macroInfeasibility";
 import { beforeStart, startDayKey } from "@/lib/startDay";
 import { parseLocalDate } from "@/lib/dateHelpers";
+import { growFromHome } from "@/lib/ringHandoff";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 interface DailyTotals {
   calories: number;
@@ -113,6 +115,30 @@ function FoodHeroCard({
   if (!holdWheel && wheelCalories !== dailyTotals.calories) {
     setWheelCalories(dailyTotals.calories);
   }
+
+  /* Home's wheel growing into this one, as the page opens from "Log food".
+     An effect of its own reveal: the tab stays mounted behind the others,
+     and React runs this again each time it comes back. Measured in the next
+     frame, once the page has its scroll position, and before it is painted. */
+  const heroRef = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+  const wheelFigures = useRef({ consumed: 0, target: 0 });
+  useLayoutEffect(() => {
+    wheelFigures.current = {
+      consumed: dailyTotals.calories,
+      target: dailyTargets.finalTarget,
+    };
+  });
+  useLayoutEffect(() => {
+    if (!isToday || reduce) return;
+    const frame = requestAnimationFrame(() =>
+      growFromHome(
+        heroRef.current?.querySelector<HTMLElement>("[data-calorie-wheel]"),
+        wheelFigures.current
+      )
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [isToday, reduce]);
 
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -264,7 +290,11 @@ function FoodHeroCard({
       {/* `data-hero` is the screen scorer's mark (`npm run score:screens`),
           as on Home's session hero. Nothing is drawn behind the wheel
           (DESIGN_GUIDE §14o): its arc is the colour. */}
-      <div data-hero="" className="relative flex flex-col items-center">
+      <div
+        ref={heroRef}
+        data-hero=""
+        className="relative flex flex-col items-center"
+      >
         {/* Top left: the goal-hit caption, for the two seconds after the
             day's last goal is met. */}
         <div className="absolute left-0 top-0 max-w-[40%]">
@@ -340,7 +370,7 @@ function FoodHeroCard({
             under it says why the grams move. Home's food card says the
             same line (`TodayEnergy`). */}
         {isToday && !beforeJoined && dailyTargets.fuelLabel && (
-          <p className="relative z-10 -mt-5 px-2 text-center text-xs font-medium text-nutrition-strong">
+          <p className="relative z-10 -mt-[21px] px-2 text-center text-xs font-medium text-nutrition-strong">
             {dailyTargets.fuelLabel}
           </p>
         )}
@@ -348,7 +378,9 @@ function FoodHeroCard({
         {/* Food6 a2: the drill-down, nestled cleanly into the 270° gauge's
             open bottom doorway (reclaiming ~36px so the composer and diary
             sit higher above the fold) while staying in normal DOM flow with
-            its own 44px touch target, clear of the ring toggle. */}
+            its own 44px touch target, clear of the ring toggle. The lift is
+            in px, as the gauge is: in rem it doubled at double text, and put
+            the word over the target's figure. */}
         {onTapDrillDown && !beforeJoined && (
           <button
             type="button"
@@ -357,7 +389,7 @@ function FoodHeroCard({
               onTapDrillDown();
             }}
             className={`relative z-10 flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-foreground hover:bg-muted/60 active:scale-95 transition ${
-              isToday && dailyTargets.fuelLabel ? "mt-0" : "-mt-9"
+              isToday && dailyTargets.fuelLabel ? "mt-0" : "-mt-[38px]"
             }`}
           >
             {/* Named "Details", the word on it, then what it opens, unseen

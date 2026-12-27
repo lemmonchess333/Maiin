@@ -1,5 +1,5 @@
 import { useEffect, useRef, type Ref, type RefObject } from "react";
-import { Camera, Mic, MicOff, PenLine, SendHorizontal } from "lucide-react";
+import { Camera, Mic, MicOff, PenLine, SendHorizontal, X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
@@ -57,6 +57,7 @@ interface FoodComposerCardProps {
   // ── Suggestions dropdown ──────────────────────────────────────
   showSuggestions: boolean;
   suggestions: FoodSuggestion[];
+  suggestionsFill?: boolean;
   offResults: OFFResult[];
   /** F2d PR 4: "My foods" matches at the top of the dropdown.
    *  Gate-OFF substring search across the user's full favourites
@@ -73,7 +74,7 @@ interface FoodComposerCardProps {
   onSelectSuggestion: (s: FoodSuggestion) => void;
   onSelectOff: (food: OFFResult) => void;
   onSelectPantry: (p: PantrySuggestion) => void;
-  onEditPantryPortion?: (p: PantrySuggestion) => void;
+  onEditPantryPortion: (p: PantrySuggestion) => void;
   onOpenMyFoods?: () => void;
   // ── Scan + voice + manual log ─────────────────────────────────
   scanUsage: ScanUsageSnapshot;
@@ -130,6 +131,7 @@ function FoodComposerCard({
   inputRef,
   showSuggestions,
   suggestions,
+  suggestionsFill,
   offResults,
   pantryResults,
   quickAdd = null,
@@ -286,25 +288,40 @@ function FoodComposerCard({
               className={cn(
                 "relative z-[1] block min-h-[48px] max-h-40 min-w-0 flex-1 field-sizing-content resize-none border-0 bg-transparent py-[14px] text-sm text-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap",
                 typing ? "pl-3" : "pl-0.5",
-                showSendButton ? "pr-11" : "pr-1"
+                showSendButton ? "pr-11 min-[360px]:pr-[84px]" : "pr-1"
               )}
               /* The global rule for a plain text box draws a focus ring
                  on it; this one's focus ring is painted on the outer
                  multi-control wrapper via `has-[textarea:focus-visible]`. */
               style={{ outline: "none", boxShadow: "none" }}
             />
-            {/* Send is there only while there is text to send. It sits
+            {/* Clear and Send are there only while there is text. They sit
                 at the end of the text, before the voice/camera controls, so
                 the camera never moves under a thumb. */}
             {showSendButton && (
               <div
                 className={cn(
-                  "absolute top-1/2 z-[2] flex -translate-y-1/2 items-center",
+                  "absolute top-1/2 z-[2] flex -translate-y-1/2 items-center gap-2",
                   showVoiceButton && (!typing || voiceListening)
                     ? "right-[98px]"
                     : "right-[54px]"
                 )}
               >
+                {/* Clear, where there is width for it: under 360 px the
+                    words need the room more. */}
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    haptic("light");
+                    setNlInput("");
+                    inputRef.current?.focus();
+                  }}
+                  aria-label="Clear"
+                  className="p-[6px] relative before:absolute before:-inset-[6px] before:content-[''] rounded-lg text-muted-foreground transition active:scale-90 max-[359px]:hidden"
+                >
+                  <X className="size-[20px]" />
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -388,6 +405,7 @@ function FoodComposerCard({
           <FoodSuggestionsDropdown
             ref={suggestionsRef}
             suggestions={suggestions}
+            suggestionsFill={suggestionsFill}
             offResults={offResults}
             pantryResults={pantryResults}
             quickAdd={quickAdd}

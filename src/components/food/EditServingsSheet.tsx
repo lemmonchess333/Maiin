@@ -30,7 +30,7 @@ import {
 } from "@/lib/mealPortion";
 import type { MealItem } from "@/hooks/useMeals";
 import IconButton from "@/components/ui/IconButton";
-import PortionLeftLine from "@/components/nutrition/PortionLeftLine";
+import AfterLogging from "@/components/nutrition/AfterLogging";
 import type { DayBudget } from "@/lib/portionLeft";
 
 interface ServingSource {
@@ -829,8 +829,9 @@ function EditServingsSheet({
             </span>
           )}
           {!hasInvalidMacro && (
-            <PortionLeftLine
-              className="mt-1"
+            <AfterLogging
+              editing
+              className="mt-2"
               day={day}
               portion={{ calories: previewCal, protein: previewPro }}
             />

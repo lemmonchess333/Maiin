@@ -119,7 +119,7 @@ describe("MyFoodsSheet", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("renders a calm empty state when the user has no custom foods or recipes yet", () => {
+  it("with nothing saved, says what it is for and how to start, and lists nothing", () => {
     render(
       <MyFoodsSheet
         open
@@ -134,8 +134,12 @@ describe("MyFoodsSheet", () => {
     );
 
     expect(
-      screen.getByText("No saved foods or recipes yet")
+      screen.getByText("Save a food or recipe once, then log it in one tap.")
     ).toBeInTheDocument();
+    for (const name of ["New food", "New recipe"])
+      expect(screen.getByRole("button", { name })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^Log / })).toBeNull();
+    expect(screen.queryByText(/No saved foods/)).toBeNull();
   });
 
   it("shows the Grocery list trigger with unchecked item count when wired", () => {

@@ -247,14 +247,14 @@ export function finishSuggestions(
 }
 
 /** The line on Food that opens the list. */
-export const FINISH_LINK = "What fits the rest of today";
+export const FINISH_LINK = "What fits today?";
 /** The list's title. */
 export const FINISH_TITLE = "What fits";
 /** Under the list: where the foods came from. */
 export const FINISH_SOURCE = "From foods you’ve logged before.";
 
-/** The row's second line: how many foods the list holds, and whose. The
- *  wheel above the row already says what is left, so the row does not. */
+/** Read out after the row's words: how many foods the list holds, and
+ *  whose. The wheel above the row already says what is left. */
 export function finishCountText(count: number): string {
   return count === 1
     ? "1 food you’ve logged before"

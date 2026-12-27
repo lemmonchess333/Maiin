@@ -391,14 +391,14 @@ describe("Food — the Quick add list follows the meal the clock says", () => {
     api.openingMeal = "breakfast";
     renderFood();
     fireEvent.focus(screen.getByLabelText("What did you eat"));
-    fireEvent.click(screen.getAllByRole("button", { name: /^Food \d/ })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Log Food \d/ })[0]);
     await waitFor(() => expect(api.createMealEntry).toHaveBeenCalledTimes(1));
     expect(api.createMealEntry.mock.calls[0][1]).toMatchObject({
       meal: "breakfast",
     });
     clockMovesTo("dinner");
     fireEvent.focus(screen.getByLabelText("What did you eat"));
-    fireEvent.click(screen.getAllByRole("button", { name: /^Food \d/ })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Log Food \d/ })[0]);
     await waitFor(() => expect(api.createMealEntry).toHaveBeenCalledTimes(2));
     expect(api.createMealEntry.mock.calls[1][1]).toMatchObject({
       meal: "dinner",
@@ -451,7 +451,7 @@ function dish(): Meal {
 }
 
 function openRow(name: RegExp) {
-  fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("button", { name }));
 }
 
 describe("Food — water for the day on screen", () => {
@@ -469,7 +469,9 @@ describe("Food — water for the day on screen", () => {
     expect(
       await screen.findByRole("heading", { name: "Water" })
     ).toBeInTheDocument();
-    expect(screen.getByText(/ml logged/)).toHaveTextContent("750 ml logged");
+    expect(screen.getByRole("button", { name: /^Water\b/ })).toHaveTextContent(
+      "750 ml logged"
+    );
     expect(api.waterDates.at(-1)).toBe(yesterday);
   });
 });

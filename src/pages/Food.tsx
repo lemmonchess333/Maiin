@@ -128,6 +128,7 @@ import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useVoiceFoodInput } from "@/hooks/useVoiceFoodInput";
 import { useWidgetFoodSection } from "@/hooks/useHomeWidgetSections";
 import FoodHeroCard from "@/components/food/FoodHeroCard";
+import { useRingHandedOff } from "@/lib/ringHandoff";
 import FoodMacroRow from "@/components/food/FoodMacroRow";
 import MetabolismCard from "@/components/food/MetabolismCard";
 import MyFoodsRow from "@/components/food/MyFoodsRow";
@@ -136,7 +137,7 @@ import RaceCutOffer from "@/components/food/RaceCutOfferCard";
 import { StepActivityOffer } from "@/components/food/StepActivityOfferCard";
 import FoodLogFlight from "@/components/food/FoodLogFlight";
 import { useFoodLogFlight } from "@/hooks/useFoodLogFlight";
-import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
+import { foodArtKindFor, foodArtUrl, logHeading } from "@/lib/foodArt";
 import FoodTimeline from "@/components/food/FoodTimeline";
 import FoodDateBar from "@/components/food/FoodDateBar";
 import FoodTargetsLink from "@/components/food/FoodTargetsLink";
@@ -171,6 +172,7 @@ import type {
   PantrySuggestion,
   QuickAddSection,
   OffFailure,
+  OFFResult,
 } from "@/components/food/FoodSuggestionsDropdown";
 import {
   MEAL_LABELS,
@@ -220,24 +222,6 @@ const NL_EXAMPLE_PROMPTS = [
 // so the extracted child components (FoodComposerCard,
 // FoodSuggestionsDropdown) share the same identity without prop-
 // drilling.
-
-interface OFFResult {
-  name: string;
-  brand: string;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  fiber?: number;
-  sugar?: number;
-  sodium?: number;
-  micros?: import("@/hooks/useMeals").MealMicros;
-  servingSize: string;
-  /** F2: signal from the OFF mapper. See the OFFResult export in
-   *  FoodSuggestionsDropdown.tsx for the contract — the two type
-   *  defs stay aligned. */
-  unitConfidence?: "high" | "low";
-}
 
 export default function Food() {
   const uid = useUid();
@@ -694,8 +678,10 @@ export default function Food() {
   /* The hero draws in when Food opens. A day switch remounts it (the
      `key` below, which also resets its log haptic and celebration
      guards), and from then on it arrives at the day's figures rather
-     than counting up from zero on every tap of the week strip. */
+     than counting up from zero on every tap of the week strip. Nor does it
+     draw in while Home's wheel grows into it (`ringHandoff.ts`). */
   const [heroDrawIn, setHeroDrawIn] = useState(true);
+  const heroArriving = useRingHandedOff();
   if (prevDate !== selectedDate) {
     setDateDir(selectedDate > prevDate ? 1 : -1);
     setPrevDate(selectedDate);
@@ -1118,9 +1104,24 @@ export default function Food() {
     };
   }, [offFailedEmpty, retryOffSearch]);
 
+  /* "2 eggs, toa" is a meal half written, so a match finishes its words. A
+     food typed alone was a search, and its match opens how much, as an
+     online one does (owner, 26 December 2026, DESIGN_DECISIONS §14bd): it
+     used to fill the box and wait for Send. */
+  const suggestionsFill = applyFoodSuggestionToInput(nlInput, "x") !== "x";
   const handleSuggestionSelect = (suggestion: FoodSuggestion) => {
-    setNlInput(applyFoodSuggestionToInput(nlInput, suggestion.name));
-    setSuggestionsActive(false);
+    if (suggestionsFill) {
+      setNlInput(applyFoodSuggestionToInput(nlInput, suggestion.name));
+      setSuggestionsActive(false);
+      return;
+    }
+    const { serving, ...figures } = suggestion;
+    handleOFFSelect({
+      ...figures,
+      brand: "",
+      servingSize: serving,
+      known: true,
+    });
   };
 
   const handleOFFSelect = (food: OFFResult) => {
@@ -1201,7 +1202,7 @@ export default function Food() {
       void addFavourite({ ...food, source: "search" });
       setOffDrawerFood(null);
       notifyMealsLogged(uid, [added.id], `Logged ${food.name}`, {
-        path: "barcode",
+        path: food.known ? "typeahead" : "barcode",
       });
       // No success toast — the food appears in the meal list and the
       // macro tiles animate, which is the confirmation. See ToastProvider
@@ -2564,7 +2565,7 @@ export default function Food() {
         >
           <FoodHeroCard
             key={`wheel-${selectedDate}`}
-            drawIn={heroDrawIn}
+            drawIn={heroDrawIn && !heroArriving}
             holdWheel={logFlight.holdWheel}
             selectedDate={selectedDate}
             isToday={isToday}
@@ -2587,7 +2588,7 @@ export default function Food() {
           ) && (
             <FoodMacroRow
               key={`macros-${selectedDate}`}
-              drawIn={heroDrawIn}
+              drawIn={heroDrawIn && !heroArriving}
               dailyTargets={dailyTargets}
               dailyTotals={dailyTotals}
             />
@@ -2767,6 +2768,7 @@ export default function Food() {
           inputRef={inputRef}
           showSuggestions={showSuggestions || showQuickAdd}
           suggestions={suggestions}
+          suggestionsFill={suggestionsFill}
           offResults={offResults}
           pantryResults={pantrySuggestions}
           quickAdd={quickAddSection}
@@ -2871,6 +2873,20 @@ export default function Food() {
             </Button>
           </div>
         </Card>
+      )}
+      {/* What fits the rest of today, where "Your usual" stands when there
+          is one (owner, 26 December 2026, DESIGN_DECISIONS §14bd). */}
+      {finishLeft && (
+        <FinishDayRow
+          count={finishFoods.length}
+          foods={finishFoods.map((s) => s.food.name)}
+          onOpen={() => {
+            trackFoodEvent("food_fits_opened", {
+              itemCount: finishFoods.length,
+            });
+            setFinishOpen(true);
+          }}
+        />
       )}
       {finishOpen && finishLeft && (
         <Suspense fallback={null}>
@@ -3024,6 +3040,7 @@ export default function Food() {
             onEdit={setEditingGroup}
             onRepeat={repeatDiaryRow}
             isToday={isToday}
+            heading={logHeading(selectedDate, todayStr)}
           />
         </div>
 
@@ -3037,7 +3054,7 @@ export default function Food() {
               loading={copyingPreviousDay}
               onClick={() => void handleCopyPreviousDay()}
             >
-              <span>
+              <span className="text-balance">
                 {isToday
                   ? "Copy yesterday’s meals"
                   : "Copy the day before’s meals"}{" "}
@@ -3051,21 +3068,9 @@ export default function Food() {
             </Button>
           )}
 
-        {/* What comes and goes is under the diary, so the day's meals start
-            on the first screen and nothing arriving late moves them
+        {/* What asks something is under the log, so the day's meals start on
+            the first screen and a question arriving late moves none of them
             (§14ay). */}
-        {finishLeft && (
-          <FinishDayRow
-            count={finishFoods.length}
-            foods={finishFoods.map((s) => s.food.name)}
-            onOpen={() => {
-              trackFoodEvent("food_fits_opened", {
-                itemCount: finishFoods.length,
-              });
-              setFinishOpen(true);
-            }}
-          />
-        )}
         {/* A plan that now holds more or less training than the target counts
             offers the target that fits it (G1), for every account. With
             nothing to ask, someone losing weight through a race build whose
