@@ -169,6 +169,18 @@ const props = {
       })
   ),
 };
+/** Start fresh deletes the kept sets, so it is asked twice; a second tap in
+ *  the first moment does nothing. */
+function startFresh() {
+  fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+  const read = performance.now() + 1000;
+  const clock = vi.spyOn(performance, "now").mockReturnValue(read);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete and start fresh" })
+  );
+  clock.mockRestore();
+}
+
 async function open(
   overrides: Partial<ComponentProps<typeof WorkoutSession>> = {}
 ) {
@@ -494,7 +506,7 @@ describe("every way out of a kept workout says so, once", () => {
     await waitFor(() => expect(keptSaid()).toEqual([KEPT]));
     h.message.mockClear();
     await openLeaving();
-    fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+    startFresh();
     expect(draft()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close workout" }));
     await settle();
@@ -733,7 +745,7 @@ it("keeps entered values after undoing the last completion, and Start fresh stil
   );
   resumed.unmount();
   await open();
-  fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+  startFresh();
   expect(draft()).toBeNull();
   expect(setField("Set 1", "weight")).toHaveValue(null);
   expect(setField("Set 1", "weight")).toHaveAttribute("placeholder", "0");
@@ -745,6 +757,55 @@ it("keeps entered values after undoing the last completion, and Start fresh stil
     target: { value: "7" },
   });
   await waitFor(() => expect(draft()?.setLogs[0][0].reps).toBe(7));
+});
+
+/* Owner, 26 December 2026: one tap on Start fresh, beside Resume, deleted a
+   whole workout. It asks first, and every way out of the question keeps it. */
+it("asks before Start fresh deletes anything, and keeps the workout unless told twice", async () => {
+  const session = await open();
+  await doFirstSet();
+  session.unmount();
+  await open();
+  const ask = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+
+  ask();
+  expect(
+    screen.getByRole("alertdialog", { name: "Delete this workout?" })
+  ).toHaveTextContent(
+    "The set you logged will be deleted. This can’t be undone."
+  );
+  expect(draft()?.setLogs[0][0].completed).toBe(true);
+  // The answer that keeps it is the one a stray Enter gives.
+  expect(screen.getByRole("button", { name: "Keep workout" })).toHaveFocus();
+
+  fireEvent.click(screen.getByRole("button", { name: "Keep workout" }));
+  expect(
+    screen.getByRole("dialog", { name: "Resume workout?" })
+  ).toBeInTheDocument();
+  expect(draft()?.setLogs[0][0].completed).toBe(true);
+
+  ask();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(
+    screen.getByRole("dialog", { name: "Resume workout?" })
+  ).toBeInTheDocument();
+  expect(draft()?.setLogs[0][0].completed).toBe(true);
+
+  // A quick double tap: the red button stands where Start fresh was.
+  ask();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete and start fresh" })
+  );
+  expect(
+    screen.getByRole("alertdialog", { name: "Delete this workout?" })
+  ).toBeInTheDocument();
+  expect(draft()?.setLogs[0][0].completed).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Keep workout" }));
+
+  startFresh();
+  expect(draft()).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "Resume workout?" })).toBeNull();
 });
 
 /* A routine's workout under way. Home's and Train's strip offers it from
@@ -1020,7 +1081,7 @@ describe("a lift kept before the week rolled on untrained", () => {
     await keptOnSunday();
     const session = trainSession(readDoc(planPath) as unknown as ProgramState);
     await open(session);
-    fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+    startFresh();
     await saveEverySet();
     const done = vi.mocked(session.onCompleteDay!).mock.calls[0][1];
     expect(done.programmeContext?.liftWeekKey).toBe(thisWeek);
@@ -1086,7 +1147,7 @@ it("started afresh, keeps no best from the draft it set aside", async () => {
   await waitFor(() =>
     expect(screen.getAllByText("Best").length).toBeGreaterThan(0)
   );
-  fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+  startFresh();
   for (const set of [1, 2]) {
     fireEvent.change(setField(`Set ${set}`, "weight"), {
       target: { value: "50" },
