@@ -1,0 +1,104 @@
+name: Check the Food row against the Pro demo
+on:
+  push:
+    branches: ["codex/release-testflight"]
+permissions:
+  contents: read
+jobs:
+  compare-food:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - run: npm ci
+      - name: Get Playwright version
+        id: playwright-version
+        run: |
+          PW_VERSION=$(node -e "console.log(require('./node_modules/@playwright/test/package.json').version)")
+          echo "version=$PW_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+      - name: Install Chromium for Playwright
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        # A stalled apt mirror hangs apt-get with no error. The script bounds
+        # each attempt, tries three times, and clears dpkg's lock between
+        # attempts; this limit covers its worst case.
+        timeout-minutes: 13
+        run: bash scripts/ci/install-playwright-chromium.sh install 200
+      - name: Install Chromium deps only (cache hit path)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        # Bounded and retried for the same reason as the step above.
+        timeout-minutes: 10
+        run: bash scripts/ci/install-playwright-chromium.sh install-deps 140
+
+      - name: Render both sample rows
+        env:
+          VITE_USE_EMULATORS: "true"
+          VITE_FIREBASE_API_KEY: emulator-dummy-key
+          VITE_FIREBASE_AUTH_DOMAIN: demo-tropos.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: demo-tropos
+          VITE_FIREBASE_STORAGE_BUCKET: demo-tropos.appspot.com
+          VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
+          VITE_FIREBASE_APP_ID: "1:000000000000:web:0000000000000000000000"
+        run: |
+          cat > proof.html <<'HTML'
+          <!doctype html><html><body><div id="root"></div><script type="module" src="/proof.tsx"></script></body></html>
+          HTML
+          cat > proof.tsx <<'TSX'
+          import React from 'react';
+          import { createRoot } from "react-dom/client";
+          import "./src/styles/barlow.css";
+          import "./src/index.css";
+          import ScanDemo from "./src/components/paywall/ScanDemo";
+          import FoodRow from "./src/components/food/FoodRow";
+          import MotionMaxRoot from "./src/components/MotionMaxRoot";
+          const group = {id: "test", foodName: "Greek yogurt", count: 1, totalCal: 180, totalPro:17, totalCarb:12, totalFat:7, items:[{name:"Greek yogurt"}]};
+          const noop = () => {};
+          createRoot(document.getElementById("root")!).render(<MotionMaxRoot>
+            <div style={{width:390}} id="both" className="bg-background text-foreground">
+              <div className="px-4 text-xs">Food</div>
+              <FoodRow group={group} isOpen={false} onOpenChange={noop} onDelete={noop} onEdit={noop} onRepeat={noop} subLabel="Snacks · 16:24" />
+              <div className="px-4 text-xs">Pro demo</div>
+              <div style={{paddingInline:16}} id="copy"></div>
+            </div>
+            <div style={{width:390}} id="demo"><ScanDemo tabBar="iphone" /></div>
+          </MotionMaxRoot>);
+          TSX
+          ./node_modules/.bin/vite --host 127.0.0.1 --port 5181 --base / --strictPort > /tmp/proof-vite.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" || true' EXIT
+          curl -sf --retry-connrefused --retry 6 --retry-delay 2 http://127.0.0.1:5181/proof.html > /dev/null
+          node --input-type=module <<'NODE'
+          import { chromium } from "@playwright/test";
+          const browser=await chromium.launch();
+          try {
+          const p=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce", locale:"en-GB"});
+          p.on("pageerror", e=>console.log("Render error", e.message.slice(0,210)));
+          await p.goto("http://127.0.0.1:5181/proof.html");
+          const row=p.locator("#demo [data-demo-log-row]").filter({hasText:"Greek yogurt"});
+          await row.waitFor({state:"attached",timeout:50000});
+          await row.evaluate(e=>document.querySelector("#copy").append(e.cloneNode(true)));
+          await p.evaluate(async()=>{await document.fonts.ready; await Promise.all(Array.from(document.querySelectorAll("#both img")).map(i=>i.decode()))});
+          for (const dark of [false,true]) {
+          await p.evaluate(d=>document.documentElement.classList.toggle('dark',d),dark);
+          await p.waitForTimeout(400);
+          const png = await p.locator("#both").screenshot({animations:"disabled"});
+          for(const chunk of png.toString('base64').match(/.{1,6500}/g))console.log('ROW'+Number(dark)+' '+chunk);
+          }
+          }finally{await browser.close()}
+          NODE
+      - name: Calculate the matching manifest in this checkout only
+        if: always()
+        run: |
+          npm run pin:pro-demo
+          git diff -- scripts/paywall/demoLooks.manifest.json
+          ./node_modules/.bin/vitest run scripts/paywall/demoLooks.test.ts
