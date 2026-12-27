@@ -13,16 +13,20 @@ import { restoreRealTimers } from "@/test/fakeTimers";
 const wasDark = document.documentElement.classList.contains("dark");
 const realMatchMedia = window.matchMedia;
 function reduceMotion(on: boolean) {
+  const changes = new EventTarget();
   window.matchMedia = ((query: string) => ({
     matches: on && query.includes("prefers-reduced-motion"),
     media: query,
     onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener: changes.addEventListener.bind(changes),
+    removeEventListener: changes.removeEventListener.bind(changes),
     addListener: () => {},
     removeListener: () => {},
     dispatchEvent: () => false,
   })) as typeof window.matchMedia;
+  return (matches: boolean) => {
+    changes.dispatchEvent(Object.assign(new Event("change"), { matches }));
+  };
 }
 
 const images = (container: HTMLElement) =>
@@ -59,6 +63,7 @@ describe("WelcomePhotos", () => {
   it.each([false, true])(
     "falls back once on first image failure with reduced motion %s",
     (reduce) => {
+      document.documentElement.classList.remove("dark");
       reduceMotion(reduce);
       const { container } = render(<WelcomePhotos />);
       fireEvent.error(images(container)[0]);
@@ -122,6 +127,49 @@ describe("WelcomePhotos", () => {
     const { container } = render(<WelcomePhotos />);
     fireEvent.load(images(container)[0]);
     act(() => vi.advanceTimersByTime(WELCOME_PHOTO_HOLD_MS * 3));
+    expect(images(container)).toHaveLength(1);
+    expect(shown(container)).toBe(0);
+  });
+
+  it("uses only the five strip photos on the website", () => {
+    document.documentElement.classList.remove("dark");
+    const { container } = render(<WelcomePhotos website />);
+    fireEvent.load(images(container)[0]);
+    expect(images(container).map((img) => img.getAttribute("src"))).toEqual(
+      WELCOME_PHOTOS.map((photo) => photo.src)
+    );
+  });
+
+  it("does not retry a failed night crew later in the fallback", () => {
+    document.documentElement.classList.add("dark");
+    const { container } = render(<WelcomePhotos />);
+    const [crew] = images(container);
+    fireEvent.error(crew);
+    fireEvent.load(images(container)[0]);
+    expect(images(container)).toHaveLength(WELCOME_PHOTOS.length - 1);
+    expect(images(container).map((img) => img.src)).not.toContain(crew.src);
+  });
+
+  it("skips a failed image and keeps waiting for a slow one", () => {
+    const { container } = render(<WelcomePhotos />);
+    fireEvent.load(images(container)[0]);
+    fireEvent.error(images(container)[1]);
+    fireEvent.load(images(container)[3]);
+    act(() => vi.advanceTimersByTime(WELCOME_PHOTO_HOLD_MS));
+    expect(shown(container)).toBe(0);
+    fireEvent.load(images(container)[2]);
+    act(() => vi.advanceTimersByTime(WELCOME_PHOTO_HOLD_MS));
+    expect(shown(container)).toBe(2);
+  });
+
+  it("shows the first picture when Reduce Motion changes mid-cycle", () => {
+    const change = reduceMotion(false);
+    const { container } = render(<WelcomePhotos />);
+    fireEvent.load(images(container)[0]);
+    fireEvent.load(images(container)[1]);
+    act(() => vi.advanceTimersByTime(WELCOME_PHOTO_HOLD_MS));
+    expect(shown(container)).toBe(1);
+    act(() => change(true));
     expect(images(container)).toHaveLength(1);
     expect(shown(container)).toBe(0);
   });

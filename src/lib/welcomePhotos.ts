@@ -8,17 +8,21 @@ import friends from "@/assets/home/daylight/run-street-crew.webp";
 
 const studio = { src: sprint, focus: "50% 15%" };
 const gym = { src: squat, focus: "50% 40%" };
-const street = { src: crew, focus: "50% 100%" };
+const street = { src: crew, focus: "50% 45%" };
+const night = { src: crew, focus: "50% var(--welcome-crew-y, 45%)" };
 const press = { src: overhead, focus: "50% 35%" };
 const bridge = { src: underpass, focus: "50% 25%" };
 const daylight = { src: friends, focus: "26% 50%" };
 
-/** The website strip and the fallback keep the original five. */
+/** The wide website strip keeps the original five. */
 export const WELCOME_PHOTOS = [studio, gym, street, press, bridge] as const;
 
-const darkPhotos = [street, press, bridge, gym, studio] as const;
+const darkPhotos = [night, press, bridge, gym, studio] as const;
 const lightPhotos = [daylight, gym, bridge, press, studio] as const;
-export function welcomeSequence(dark: boolean) {
+const nightFallback = WELCOME_PHOTOS.filter((shot) => shot.src !== crew);
+
+export function welcomeSequence(dark: boolean, groupOpening: boolean) {
+  if (!groupOpening) return dark ? nightFallback : WELCOME_PHOTOS;
   return dark ? darkPhotos : lightPhotos;
 }
 

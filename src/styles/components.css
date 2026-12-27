@@ -805,13 +805,19 @@ select.ds-input:focus {
   opacity: 0;
   transition: opacity 1200ms ease-in-out;
 }
+/* On a narrow portrait, move the night crew above the headline. */
+@media (max-aspect-ratio: 3/5) {
+  .welcome-photos {
+    --welcome-crew-y: 100%;
+  }
+}
 /* The wider Home frame has more sky. Keep the smiles above the welcome
    headline, leaving the top left clear for the wordmark. */
 .welcome-photo[data-friends] {
   transform: scale(1.08);
   transform-origin: 50% 100%;
 }
-@media (max-height: 680px) {
+@media (max-height: 680px) and (max-aspect-ratio: 3/5) {
   .welcome-photo[data-friends] {
     transform: scale(1.2);
   }
