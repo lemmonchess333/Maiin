@@ -39,7 +39,16 @@ for (const { id, dimensions, cardWidth } of [
         name: `${id} form guide`,
         exact: true,
       });
+      const clip = guide.getByTestId("form-clip");
+      // A pause holds a lift's clip where it is, and only one that comes before
+      // the clip has loaded leaves the first drawing up. So let it start, then
+      // go back to the first position, which shows its drawing.
+      if (FORM_MOTION[id])
+        await expect(clip).toHaveAttribute("aria-hidden", "false");
       await guide.getByRole("button", { name: "Pause", exact: true }).click();
+      await guide
+        .getByRole("slider", { name: `${id} rep position`, exact: true })
+        .press("Home");
       if (theme === "light")
         await page
           .getByRole("button", { name: "Light theme", exact: true })
@@ -122,7 +131,6 @@ for (const { id, dimensions, cardWidth } of [
       await guide.getByRole("button", { name: "Play", exact: true }).click();
       if (FORM_MOTION[id]) {
         // A lift with a clip plays the clip in place of its drawings.
-        const clip = guide.getByTestId("form-clip");
         const video = clip.locator("video");
         const time = () =>
           video.evaluate((node) => (node as HTMLVideoElement).currentTime);
