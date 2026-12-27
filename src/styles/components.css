@@ -2517,3 +2517,16 @@ html.launching [data-brand-mark] {
     max-width: 236px;
   }
 }
+
+/* A swap that stays in the plan: a thin lilac edge and a soft lilac fill
+   (owner, 26 December 2026, DESIGN_DECISIONS §14bd). */
+.swap-kept {
+  background-image: linear-gradient(
+    hsl(var(--lifting) / 0.1),
+    hsl(var(--lifting) / 0.1)
+  );
+  box-shadow: inset 0 0 0 1.5px hsl(var(--lifting) / 0.9);
+}
+.swap-kept-ink {
+  color: hsl(var(--lifting-strong));
+}

@@ -1,8 +1,10 @@
 import { DURATION_BASE, EASE_DRAWER } from "@/lib/motion";
 import {
+  keptSwapStarts,
   rebasedPrescription,
   sessionExercise,
   sessionPrescription,
+  toSessionProgression,
   type SessionPrescription,
 } from "@/features/program/sessionCompletion";
 import type { CompletedSessionData } from "@/features/program/useProgram";
@@ -34,7 +36,10 @@ import {
   showsRpeByDefault,
   toExperience,
 } from "@/features/program/experienceModel";
-import type { ProgramExercise } from "@/features/program/programTypes";
+import type {
+  ProgramExercise,
+  ProgramState,
+} from "@/features/program/programTypes";
 import { cn } from "@/lib/utils";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { liftDayLine } from "@/lib/liftDayLabel";
@@ -474,6 +479,8 @@ interface Props {
   sessionMinutes?: number;
   /** Whether the plan uses fractional small plates (1.25 kg / 2.5 lb barbell steps). */
   smallPlates?: boolean;
+  /** How the plan steps a lift, for what a kept swap would start at. */
+  plan?: Pick<ProgramState, "settings" | "currentPhase">;
   progressionBaseline?: ProgramExercise[];
   /** Every lift of the plan, each in its slot: a lift starts from the last
    *  session that ran its slot (`lastSetsBySlot`). Train passes it; a saved
@@ -528,6 +535,7 @@ export default function WorkoutSession({
   deloadWeek = false,
   sessionMinutes,
   smallPlates = false,
+  plan,
   progressionBaseline,
   planLifts,
   programmeContext,
@@ -2637,23 +2645,47 @@ export default function WorkoutSession({
     setCurrentSetIndex(first >= 0 ? first : 0);
   };
 
-  /** The swaps Finish asks about: those not decided yet with a set done. */
+  /** The swaps Finish asks about: those not decided yet with a set done, in
+   *  a workout of the plan. A saved routine is no part of it, so the answer
+   *  went nowhere there; its own finish asks whether to update the routine. */
   const swapsToAsk = (finishing: SessionPrescription) =>
     (finishing.swaps ?? []).filter(
       (swap) =>
+        source === "programme" &&
         swap.keep === undefined &&
         (setLogs[swap.index] ?? []).some(
           (set) => set.completed && set.type !== "warmup"
         )
     );
 
-  /** Finish's one answer about today's swaps, then the save. */
-  const decideSwaps = async (keep: boolean) => {
+  /** Where each swap would start in the plan, for the question. It never
+   *  costs the save: left out if it can't be worked out. */
+  const swapStarts = (finishing: SessionPrescription) => {
+    try {
+      const progression = toSessionProgression({
+        completionId: completionIdRef.current,
+        date: sessionDay,
+        prescription: finishing,
+        setLogs: toCompletionSetLogs(setLogs),
+        sessionVariant,
+        ...(hardRunBefore?.(originalStartedAt) ? { afterHardRun: true } : {}),
+      });
+      if (plan && progression) return keptSwapStarts(plan, progression);
+    } catch (err) {
+      logger.warn("[WorkoutSession] swap's start not worked out", err);
+    }
+    return new Map<number, ProgramExercise>();
+  };
+
+  /** Finish's answer about today's swaps, each its own, then the save. */
+  const decideSwaps = async (kept: readonly number[]) => {
     const asked = new Set(swapsToAsk(prescription).map((swap) => swap.index));
     const decided: SessionPrescription = {
       ...prescription,
       swaps: (prescription.swaps ?? []).map((swap) =>
-        asked.has(swap.index) ? { ...swap, keep } : swap
+        asked.has(swap.index)
+          ? { ...swap, keep: kept.includes(swap.index) }
+          : swap
       ),
     };
     setPrescription(decided);
@@ -2709,12 +2741,22 @@ export default function WorkoutSession({
     // Asked once, before the save: whether to keep today's swaps.
     const asks = swapsToAsk(finishing);
     if (asks.length > 0) {
+      const starts = swapStarts(finishing);
+      const named = (ex: ProgramExercise | undefined) => ({
+        exerciseId: ex?.exerciseId ?? "",
+        name: ex?.name ?? "",
+      });
       setKeepQuestion({
         open: true,
-        swaps: asks.map((swap) => ({
-          today: day.exercises[swap.index]?.name ?? "",
-          planned: plannedAt(swap.index)?.name ?? "",
-        })),
+        swaps: asks.map(({ index }) => {
+          const start = starts.get(index);
+          return {
+            index,
+            today: named(day.exercises[index]),
+            planned: named(plannedAt(index)),
+            startsAt: start ? nextSetLoad(start, start, liftUnit) : "",
+          };
+        }),
       });
       return;
     }
@@ -3025,11 +3067,9 @@ export default function WorkoutSession({
         />
         <KeepSwapSheet
           open={keepQuestion.open}
+          dayName={dayLabel ?? liftDayLine(sessionName)}
           swaps={keepQuestion.swaps}
-          onDecide={decideSwaps}
-          onClose={() =>
-            setKeepQuestion((question) => ({ ...question, open: false }))
-          }
+          onDecide={(kept) => void decideSwaps(kept)}
         />
         {/* The 50th or 100th session, or a year of Tropos, full screen
             over the saved finish (App1 Q58). */}

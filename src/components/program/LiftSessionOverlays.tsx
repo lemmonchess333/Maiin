@@ -127,6 +127,7 @@ export default function LiftSessionOverlays({
                 deloadWeek={programState.currentPhase === "deload"}
                 sessionMinutes={programState.sessionMinutes}
                 smallPlates={programState.settings?.smallPlates === true}
+                plan={programState}
                 day={
                   plan ? { ...storedDay, exercises: plan.exercises } : baseDay
                 }
