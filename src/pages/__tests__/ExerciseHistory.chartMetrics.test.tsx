@@ -325,7 +325,9 @@ describe("the session the page is showing", () => {
     expect(under()).toHaveAttribute("href", "/workout/volume");
     expect(under()).toHaveTextContent("4 sets · 95 kg × 2");
     fireEvent.click(screen.getByRole("button", { name: "Latest" }));
-    expect(figureText()).toMatch(/^82\.5\skg$/);
+    expect(screen.getByTestId("exercise-figure")).toHaveTextContent(
+      new RegExp(`^${groupTextRe(82.5)} kg$`)
+    );
     expect(screen.queryByRole("button", { name: "Latest" })).toBeNull();
   });
 

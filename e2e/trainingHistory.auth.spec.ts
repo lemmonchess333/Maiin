@@ -347,7 +347,11 @@ test("browses lifts and runs, filters an older period and restores the expanded 
     const leftAt = await rowTop();
     const olderUrl = page.url();
     await olderLink.click();
-    await expect(page.getByText("Bench Press", { exact: true })).toBeVisible();
+    // The hidden Progress tab can also say Bench Press in Then and now.
+    // Check the exercise heading on the opened session.
+    await expect(
+      page.getByRole("heading", { name: "Bench Press", exact: true })
+    ).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await capture("older-lift-detail-dark");
     await page.goBack();

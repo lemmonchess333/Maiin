@@ -157,7 +157,10 @@ describe("ZoneEditor", () => {
     open();
     await screen.findByTestId("map");
     expect(onMap().at).toEqual({ lat: 52, lon: -1 });
-    expect(screen.getByText("Finding where you are…")).toBeInTheDocument();
+    // The map mounts before its first position reaches the editor.
+    expect(
+      await screen.findByText("Finding where you are…")
+    ).toBeInTheDocument();
     act(() => onMap().onDrag());
     await act(async () =>
       answer({

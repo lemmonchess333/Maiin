@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import CommentSheet from "@/components/social/CommentSheet";
+import { clearThread } from "@/lib/commentDrafts";
 import { OBJECTIONABLE_COMMENT_MESSAGE } from "@/lib/profanityFilter";
 
 vi.mock("@/lib/auth", () => ({
@@ -97,7 +98,13 @@ vi.mock("@/lib/socialApi", () => ({
 
 import { toast } from "@/lib/toast";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  // A draft survives closing the sheet within one visit. Each test is a
+  // separate visit, including tests that deliberately leave a failed send.
+  for (const id of ["post-1", "reply-post", "deleted-parent"])
+    clearThread(JSON.stringify(["me", id]));
+});
 beforeEach(() => {
   H.reads = [];
   vi.clearAllMocks();
