@@ -60,14 +60,11 @@ DESIGN_DECISIONS §14bd). Train's card keeps the dark set in both themes.
 - **Never a dark one brightened.** A filter turns the shade grey and the
   person flat. A session with no partner keeps its dark photograph whole.
 - **Have one:** the easy run and the pull day, both from the welcome's set.
-- **Still to find:** push, legs, full body, intervals, tempo, the long run,
-  a race and rest.
-- **Four of those are already licensed** and need only a new 5:7 cut from
-  the full-size original, downloaded again through the Unsplash API: the
-  grey-studio sprint for intervals (`QtngT7qLmvA`), the track stride for
-  tempo (`d5tY1I9pKMY`), the two on the mountain path for the long run
-  (`BGaF_WiyoKI`), and the six laughing under a blue sky for rest
-  (`xhly9sl7XV8`). Never the files here: they are cut too tight or too
-  small. The welcome's own cut of the sprint was tried on Home on 27
-  December 2026, and the date and the streak ran over her face; cut the
-  original at its full width, which sets her further back.
+- **Chosen, waiting for their files:** one bright partner for each of the
+  nineteen, picked on 26 December 2026 after the owner approved the look
+  and left the choice to us. They were seen only as small previews. The
+  full-size files need Unsplash's download endpoint, which was down that
+  week; then each gets its mark check, its cut and its record here.
+- **Do not reuse the welcome's cut of the sprint** (`welcome-1-sprint.webp`)
+  for intervals: tried on 27 December 2026, and the date and the streak ran
+  over her face.
