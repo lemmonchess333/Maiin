@@ -16,7 +16,7 @@ import { WORKOUT } from "../../src/test/journeyScreens";
 // Each capture starts its own copy of the seeded plan. Saving the first
 // session can otherwise leave no workout to film on the last day of a week.
 const test = base.extend<{ lifter: typeof TEST_USER }>({
-  lifter: async ({ browserName }, use) => {
+  lifter: async ({ browserName }, runCapture) => {
     if (!emulatorActive) throw new Error("A lifter needs the local emulators");
     const app = initializeApp(
       { projectId: "demo-tropos" },
@@ -38,7 +38,7 @@ const test = base.extend<{ lifter: typeof TEST_USER }>({
       });
       try {
         await users.doc(uid).set({ ...profile, uid, email });
-        await use({ email, password });
+        await runCapture({ email, password });
       } finally {
         await db.recursiveDelete(users.doc(uid));
         await auth.deleteUser(uid);
