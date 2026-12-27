@@ -3113,6 +3113,7 @@ export default function WorkoutSession({
                 cancelLabel="Keep workout"
                 confirmLabel="Delete and start fresh"
                 destructive
+                underFinger
                 onCancel={() => setAskStartFresh(false)}
                 onConfirm={() => {
                   setAskStartFresh(false);

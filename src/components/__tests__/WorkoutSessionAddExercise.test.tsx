@@ -141,12 +141,16 @@ const lift = (over: Partial<ProgramExercise>) =>
     ...over,
   }) as ProgramExercise;
 
-/** Start fresh deletes the kept sets, so it is asked twice. */
+/** Start fresh deletes the kept sets, so it is asked twice; a second tap in
+ *  the first moment does nothing. */
 function startFresh() {
   fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+  const read = performance.now() + 1000;
+  const clock = vi.spyOn(performance, "now").mockReturnValue(read);
   fireEvent.click(
     screen.getByRole("button", { name: "Delete and start fresh" })
   );
+  clock.mockRestore();
 }
 
 function openSession(exercises?: ProgramExercise[]) {

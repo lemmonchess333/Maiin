@@ -169,12 +169,16 @@ const props = {
       })
   ),
 };
-/** Start fresh deletes the kept sets, so it is asked twice. */
+/** Start fresh deletes the kept sets, so it is asked twice; a second tap in
+ *  the first moment does nothing. */
 function startFresh() {
   fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+  const read = performance.now() + 1000;
+  const clock = vi.spyOn(performance, "now").mockReturnValue(read);
   fireEvent.click(
     screen.getByRole("button", { name: "Delete and start fresh" })
   );
+  clock.mockRestore();
 }
 
 async function open(
@@ -787,6 +791,17 @@ it("asks before Start fresh deletes anything, and keeps the workout unless told 
     screen.getByRole("dialog", { name: "Resume workout?" })
   ).toBeInTheDocument();
   expect(draft()?.setLogs[0][0].completed).toBe(true);
+
+  // A quick double tap: the red button stands where Start fresh was.
+  ask();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete and start fresh" })
+  );
+  expect(
+    screen.getByRole("alertdialog", { name: "Delete this workout?" })
+  ).toBeInTheDocument();
+  expect(draft()?.setLogs[0][0].completed).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Keep workout" }));
 
   startFresh();
   expect(draft()).toBeNull();
