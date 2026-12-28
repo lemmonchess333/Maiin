@@ -252,6 +252,53 @@ describe("training plan workspace", () => {
     expect(result.days[5].activities[0].title).toBe("Extra lift");
   });
 
+  it("says which run to keep: the long run, while others are still to do (D4)", () => {
+    const long = runDay({
+      id: "long",
+      date: "2026-11-01",
+      dayIndex: 0,
+      templateId: "long_12k",
+      type: "long",
+    });
+    const metas = (
+      over: Partial<Parameters<typeof buildTrainingPlanWorkspace>[0]>
+    ) =>
+      build(over).days.flatMap((day) =>
+        day.activities.filter((a) => a.runDay).map((a) => a.meta)
+      );
+    const kept = metas({
+      programState: programme({ runDays: [runDay(), long] }),
+    });
+    expect(kept.filter((meta) => meta.endsWith("· Keep this one"))).toEqual([
+      kept.at(-1),
+    ]);
+    // The one run left has no other to be kept over.
+    const alone = metas({
+      todayKey: "2026-10-31",
+      programState: programme({ runDays: [runDay(), long] }),
+    });
+    expect(alone.join()).not.toContain("Keep");
+    // Race week keeps the race.
+    const race = runDay({
+      id: "race",
+      date: "2026-11-01",
+      dayIndex: 0,
+      templateId: "10k_race",
+      type: "race",
+    });
+    expect(
+      metas({
+        programState: programme({
+          runDays: [
+            runDay(),
+            { ...long, date: "2026-10-30", dayIndex: 5 },
+            race,
+          ],
+        }),
+      }).join()
+    ).not.toContain("Keep");
+  });
+
   it("shows a moved run only on its instance date, leaving its old date empty", () => {
     const moved = runDay({
       date: "2026-10-31",

@@ -12,7 +12,19 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 
-import { ACTION_PERSONAS } from "@/test/sim/actionPersonas";
+import { addLocalDays, localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import {
+  ACTION_PERSONAS,
+  HALF_CROWDED_WEEKS,
+  HALF_LONG_RUN_ON_MONDAY,
+  HALF_MISSES_SUNDAYS,
+  HALF_SKIPS_AT_RANDOM,
+  ILL_SIX_WEEKS_SILENT,
+  ILL_SIX_WEEKS_TOLD,
+  LADDER_50K,
+  SILENT_KNEE_HALF,
+  SORE_KNEE_HALF,
+} from "@/test/sim/actionPersonas";
 import { coachingFindings } from "@/test/sim/liftCoaching";
 import {
   describeFailure,
@@ -132,6 +144,27 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
     "volume-jump",
   ],
   "half-moves-long-run": ["spike", "volume-jump"],
+  /* D4: the week that takes Sunday's long run on its Monday holds two, by
+     the person's choice, and the check reads the long run on both its days,
+     a week's plan being noted on its Sunday. */
+  "half-long-run-on-monday": ["back-to-back", "spike", "volume-jump"],
+  /* D1: the plan's own, with or without the crowded weeks. The check reads
+     what the plan held, so the cut moves neither. */
+  "half-crowded-weeks": ["spike", "volume-jump"],
+  /* D2: the same plan's own spike. The jump is the week it is better: the
+     third sore week has a day between its runs, so three of them, and all
+     five are back, easy, in less than the first sore week held. */
+  "sore-knee-half": ["spike", "volume-jump"],
+  /* The 50K plan's own three (`trail-50k`), and the taper's two: with a
+     mending foot its weeks are the run and walk, which is under half the
+     plan's and has no long run. */
+  "ladder-50k": [
+    "long-share",
+    "spike",
+    "taper-cut",
+    "taper-long",
+    "volume-jump",
+  ],
 };
 
 const seasons = new Map<string, Season>();
@@ -201,3 +234,191 @@ describe.each(ACTION_PERSONAS.map((p) => [p.persona.name, p] as const))(
     );
   }
 );
+
+const median = (values: number[]) =>
+  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const finish = (all: Season[]) =>
+  median(all.flatMap((s) => s.runs.flatMap((r) => r.raceTimeS ?? [])));
+const injured = (all: Season[]) =>
+  all.filter((s) => s.runs.some((r) => r.done.injury)).length;
+
+/**
+ * D4: Sunday's long run on the Monday after, against the same four Sundays
+ * missed. The week it lands in gives up its hard session and a rung of its
+ * own long run, and the taper takes none, so the race is no faster for it: a
+ * median 1:49:08 against 1:49:04 over 30 seasons, with an injury in 3
+ * against 6. What must hold is that it costs little and adds no injury.
+ */
+describe("Sunday's long run on Monday, or missed", () => {
+  const SEEDS = Array.from({ length: 14 }, (_, i) => i + 1);
+  it(
+    "costs under 1% and adds no injury, and the week it left is not called behind",
+    () => {
+      const run = (persona: LiftPersona) =>
+        SEEDS.map((seed) => simulateLiftSeason(persona, { weeks: 20, seed }));
+      const monday = run(HALF_LONG_RUN_ON_MONDAY);
+      const missed = run(HALF_MISSES_SUNDAYS);
+      expect(finish(monday)).toBeLessThanOrEqual(1.01 * finish(missed));
+      expect(injured(monday)).toBeLessThanOrEqual(injured(missed));
+      // Every carry the app offered, the server took.
+      const events = monday.flatMap((s) => s.events);
+      const broken = monday.flatMap((s) => s.failures.map((f) => f.rule));
+      expect(broken).not.toContain("refused");
+      expect(events.some((e) => e.includes("long run on tomorrow"))).toBe(true);
+      expect(events.some((e) => e.includes("long run on Monday"))).toBe(true);
+      // Two runs of the three done, and the third put on Monday.
+      for (const s of monday)
+        for (const e of s.events.filter((x) => x.includes("on tomorrow"))) {
+          const weekStart = localWeekKey(parseLocalDate(e.slice(0, 10)));
+          const week = s.runWeeks.find((w) => w.weekStart === weekStart)!;
+          expect(week.planned.some((p) => p.includes("long"))).toBe(false);
+          if (week.counted * 2 >= week.planned.length)
+            expect(
+              s.events.some((x) =>
+                x.includes(`flagged the week of ${weekStart}`)
+              )
+            ).toBe(false);
+        }
+    },
+    TIMEOUT * 2
+  );
+});
+
+/**
+ * D1: which runs the crowded week keeps. The same runner has the same four
+ * weeks that only two runs fit in, once told to the app and once skipping
+ * any three. Over the seeds, the race is no slower for having said so (a
+ * median 1:46:29 against 1:47:07 when this was written), no more seasons
+ * hold an injury, and the Monday check says nothing about a week whose two
+ * runs were done, told or skipped (D3: a run skipped by hand is not missed).
+ */
+describe("a crowded week, told to the app or skipped at random", () => {
+  const SEEDS = Array.from({ length: 7 }, (_, i) => i + 1);
+  const seasonsOf = (persona: LiftPersona) =>
+    SEEDS.map((seed) => simulateLiftSeason(persona, { weeks: 20, seed }));
+  /** Crowded weeks with the two runs that fit both done, which the Monday
+   *  check called falling behind. */
+  const flagged = (seasons: Season[]) =>
+    seasons.flatMap((s) =>
+      HALF_CROWDED_WEEKS.actions!.crowdedWeeks!.weeks.filter((week) => {
+        const { weekStart } = s.runWeeks[week - 1];
+        const next = localWeekKey(addLocalDays(parseLocalDate(weekStart), 7));
+        return (
+          s.runs.filter((r) => r.date >= weekStart && r.date < next).length >=
+            2 &&
+          s.events.some((e) =>
+            e.includes(`flagged the week of ${weekStart} as fallen behind`)
+          )
+        );
+      })
+    ).length;
+
+  it(
+    "is no slower and no riskier, and is never called falling behind",
+    () => {
+      const told = seasonsOf(HALF_CROWDED_WEEKS);
+      const random = seasonsOf(HALF_SKIPS_AT_RANDOM);
+      expect(finish(told)).toBeLessThanOrEqual(finish(random));
+      expect(injured(told)).toBeLessThanOrEqual(injured(random));
+      expect(flagged(told)).toBe(0);
+      expect(flagged(random)).toBe(0);
+    },
+    TIMEOUT * 2
+  );
+});
+
+/**
+ * D2: the same seasons with something said, and with nothing. What must
+ * hold for every seed is about the plan: nothing hard while it is sore, no
+ * run while ill, and no longer a long run on the way back than the plan had
+ * for someone who said nothing. The race and the injuries are the price of
+ * it, over the seeds.
+ */
+describe("something hurts, or ill, told to the app or kept quiet", () => {
+  const SEEDS = Array.from({ length: 5 }, (_, i) => i + 1);
+  const seasonsOf = (persona: LiftPersona, weeks: number) =>
+    SEEDS.map((seed) => simulateLiftSeason(persona, { weeks, seed }));
+
+  it(
+    "a sore knee: less and easier while it lasts, and no longer long run on the way back",
+    () => {
+      const told = seasonsOf(SORE_KNEE_HALF, 20);
+      const quiet = seasonsOf(SILENT_KNEE_HALF, 20);
+      told.forEach((season, i) => {
+        for (const week of [7, 8, 9]) {
+          const mine = season.runWeeks[week - 1];
+          const theirs = quiet[i].runWeeks[week - 1];
+          expect(mine.quality, `week ${week}`).toBe(0);
+          expect(mine.plannedMinutes).toBeLessThanOrEqual(
+            theirs.plannedMinutes
+          );
+          expect(mine.longKm).toBeLessThanOrEqual(theirs.longKm);
+        }
+        // Better in week 10: an easy week, then one with a hard session.
+        expect(season.runWeeks[9].quality).toBe(0);
+        expect(season.runWeeks[10].quality).toBeLessThanOrEqual(1);
+        for (const week of [10, 11, 12])
+          expect(season.runWeeks[week - 1].longKm).toBeLessThanOrEqual(
+            quiet[i].runWeeks[week - 1].longKm
+          );
+      });
+      expect(injured(told)).toBeLessThanOrEqual(injured(quiet));
+      // Five eased weeks cost the race a little, never 2%.
+      expect(finish(told) / finish(quiet)).toBeLessThan(1.02);
+    },
+    TIMEOUT * 2
+  );
+
+  it(
+    "six weeks ill: nothing planned, nothing called falling behind, and the race no slower",
+    () => {
+      const told = seasonsOf(ILL_SIX_WEEKS_TOLD, 20);
+      const quiet = seasonsOf(ILL_SIX_WEEKS_SILENT, 20);
+      told.forEach((season) => {
+        for (const week of [6, 7, 8, 9, 10, 11])
+          expect(season.runWeeks[week - 1].planned, `week ${week}`).toEqual([]);
+        expect(season.runWeeks[11].quality).toBe(0);
+        const off = season.runWeeks.slice(5, 12).map((w) => w.weekStart);
+        expect(
+          season.events.filter((e) =>
+            off.some((w) => e.includes(`flagged the week of ${w}`))
+          )
+        ).toEqual([]);
+      });
+      expect(injured(told)).toBeLessThanOrEqual(injured(quiet));
+      expect(finish(told) / finish(quiet)).toBeLessThan(1.01);
+    },
+    TIMEOUT * 2
+  );
+
+  it(
+    "the run and walk through race day: the race goes, and the plan goes on without it",
+    () => {
+      const seen: { date: string; race: string; ladder: boolean }[] = [];
+      const { events, failures } = simulateLiftSeason(LADDER_50K, {
+        weeks: 26,
+        seed: SEED,
+        observeHome: ({ date, state, profile }) =>
+          seen.push({
+            date,
+            race: [
+              profile.runMode === "race_prep" && profile.raceGoal?.distance,
+              state.runPlan?.raceGoal?.distance,
+            ].join(" and "),
+            ladder: state.runPlan?.pause?.kind === "ladder",
+          }),
+      });
+      const letGo = events.filter((e) => e.includes("was let go"));
+      expect(letGo).toHaveLength(1);
+      const day = letGo[0].slice(0, 10);
+      expect(seen.find((d) => d.date === day)?.ladder).toBe(true);
+      const after = seen.filter((d) => d.date >= day);
+      expect(after.length).toBeGreaterThan(30);
+      expect(new Set(after.map((d) => d.race))).toEqual(
+        new Set(["false and "])
+      );
+      expect(failures.map((f) => f.rule)).toEqual([]);
+    },
+    TIMEOUT
+  );
+});

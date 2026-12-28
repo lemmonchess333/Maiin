@@ -6,7 +6,7 @@ import DayActionContent, {
   type DayActionContentProps,
 } from "./DayActionContent";
 
-interface DayActionSheetProps extends Omit<
+export interface DayActionSheetProps extends Omit<
   DayActionContentProps,
   "dateKey" | "showClose"
 > {

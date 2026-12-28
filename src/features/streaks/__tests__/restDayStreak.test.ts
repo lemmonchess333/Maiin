@@ -19,15 +19,12 @@ import {
   localDateString,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import {
-  keptThroughAfter,
-  plannedRestDays,
-  type StreakPlan,
-} from "../restDays";
+import { keptThroughAfter, quietDays, type StreakPlan } from "../restDays";
 import {
   computeStreakSpan,
   computeStreakState,
   streakAcross,
+  type StreakAnchor,
 } from "../useStreaks";
 
 type Day = "rest" | "lift" | "run" | "both";
@@ -53,13 +50,15 @@ const at = (key: string) => {
   d.setHours(12);
   return d;
 };
-const restDaysOn = (plan: StreakPlan, today: string) =>
-  plannedRestDays(
+const quietOn = (plan: StreakPlan, today: string) =>
+  quietDays(
     plan,
     localDateString(addLocalDays(parseLocalDate(today), -90)),
     today,
     today
   );
+const restDaysOn = (plan: StreakPlan, today: string) =>
+  quietOn(plan, today).rest;
 const streakOn = (plan: StreakPlan, logged: string[], today: string) =>
   computeStreakState(new Set(logged), null, at(today), restDaysOn(plan, today));
 
@@ -282,6 +281,153 @@ describe("a runner with a race taper", () => {
     // forgiven, the second ends the streak by race morning.
     const pattern: StreakPlan = { ...RACER, programState: null };
     expect(streakOn(pattern, RUNS, "2026-11-15").live.streak).toBe(0);
+  });
+});
+
+describe("days ill or hurt (D2): the streak stands still", () => {
+  const dayAfter = (key: string, n: number) =>
+    localDateString(addLocalDays(parseLocalDate(key), n));
+  const RUNNER = week("run", "rest", "run", "rest", "run", "rest", "rest");
+
+  /** The app opened every day from `from` for `days` days: each visit reads
+   *  90 days back and stores the pair the next one starts from. */
+  function visits(
+    schedule: ReturnType<typeof week>,
+    logged: readonly string[],
+    from: string,
+    days: number,
+    pause: { kind: "ill" | "stopped"; since: string; until?: string }
+  ) {
+    let stored: StreakAnchor | null = null;
+    return Array.from({ length: days }, (_, n) => {
+      const today = dayAfter(from, n);
+      const { kind, since, until } = pause;
+      const over = until !== undefined && today >= until;
+      const plan: StreakPlan = {
+        profile: { weekSchedule: schedule },
+        startKey: "2026-01-01",
+        programState: (today < since
+          ? null
+          : over
+            ? {
+                runDays: [],
+                runsOff: [
+                  {
+                    from: since,
+                    until,
+                    ...(kind === "ill" && { lifts: true }),
+                  },
+                ],
+              }
+            : {
+                runDays: [],
+                runPlan: { pause: { kind, since, askedWeek: since } },
+              }) as unknown as ProgramState,
+      };
+      const { rest, held } = quietOn(plan, today);
+      const window = dayAfter(today, -90);
+      const state = computeStreakState(
+        new Set(logged.filter((d) => d <= today && d >= window)),
+        stored,
+        at(today),
+        rest,
+        held
+      );
+      stored = state.anchor ?? stored;
+      return { today, streak: state.live.streak, stored, live: state.live };
+    });
+  }
+
+  it("one log and 40 ill days is a streak of 1", () => {
+    for (const [schedule, kind] of [
+      [THREE_DAY_LIFTER.profile!.weekSchedule!, "ill"],
+      [RUNNER, "ill"],
+      [RUNNER, "stopped"],
+    ] as const) {
+      const days = visits(
+        schedule as ReturnType<typeof week>,
+        ["2026-10-05"],
+        "2026-10-05",
+        41,
+        { kind, since: "2026-10-05" }
+      );
+      expect(new Set(days.map((d) => d.streak))).toEqual(new Set([1]));
+      expect(days.at(-1)!.live.heldDates).toHaveLength(40);
+    }
+  });
+
+  it("five logs in a year reach no 30-day badge", () => {
+    const from = "2026-01-05";
+    const logs = [0, 89, 178, 267, 356].map((n) => dayAfter(from, n));
+    const days = visits(
+      THREE_DAY_LIFTER.profile!.weekSchedule as ReturnType<typeof week>,
+      logs,
+      from,
+      366,
+      { kind: "ill", since: from }
+    );
+    // What the server awards from: the count shown and the stored pair.
+    expect(
+      Math.max(...days.map((d) => Math.max(d.streak, d.stored?.streak ?? 0)))
+    ).toBe(5);
+  });
+
+  it("stays where it was through an illness, and the first log after adds one", () => {
+    // Lifts Monday, Wednesday, Friday from 5 October; ill from Saturday 24,
+    // better on Monday 9 November and back to it that day.
+    const lifts = [
+      ...["05", "07", "09", "12", "14", "16", "19", "21", "23"].map(
+        (d) => `2026-10-${d}`
+      ),
+      "2026-11-09",
+    ];
+    const days = visits(
+      THREE_DAY_LIFTER.profile!.weekSchedule as ReturnType<typeof week>,
+      lifts,
+      "2026-10-05",
+      36,
+      { kind: "ill", since: "2026-10-24", until: "2026-11-09" }
+    );
+    const on = (key: string) => days.find((d) => d.today === key)!.streak;
+    expect(on("2026-10-23")).toBe(19);
+    expect(on("2026-10-24")).toBe(19);
+    expect(on("2026-11-08")).toBe(19);
+    expect(on("2026-11-09")).toBe(20);
+  });
+
+  it("counts a day logged while ill", () => {
+    const days = visits(
+      RUNNER,
+      ["2026-10-06", "2026-10-07", "2026-10-10"],
+      "2026-10-06",
+      8,
+      { kind: "ill", since: "2026-10-07" }
+    );
+    expect(days.map((d) => d.streak)).toEqual([1, 2, 2, 2, 3, 3, 3, 3]);
+  });
+
+  it("still ends where the plan's lifts are missed, with only the runs off", () => {
+    const both = week("run", "lift", "run", "lift", "run", "lift", "rest");
+    const days = visits(both, ["2026-10-05"], "2026-10-05", 10, {
+      kind: "stopped",
+      since: "2026-10-05",
+    });
+    // Tuesday's run is held. Wednesday's lift is the one day forgiven, and
+    // Friday's ends it.
+    expect(days.map((d) => d.streak)).toEqual([1, 1, 1, 2, 2, 0, 0, 0, 0, 0]);
+  });
+
+  it("a log deleted from the last day leaves the days before it as they were", () => {
+    // 20 days ending Friday 23, held over the weekend, Monday 26 logged.
+    const held = new Set(["2026-10-24", "2026-10-25"]);
+    const state = computeStreakState(
+      new Set(["2026-10-23"]),
+      { streak: 21, lastActiveDate: "2026-10-26" },
+      at("2026-10-26"),
+      undefined,
+      held
+    );
+    expect(state.live.streak).toBe(20);
   });
 });
 

@@ -1,6 +1,8 @@
+import { FIRST_HARD_BACK_LINE } from "@/lib/returnRunWhy";
 import { useState, type ReactNode } from "react";
 import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
 import type { RacePaceWork } from "@/lib/racePace";
+import type { EasyRunAdvice } from "@/lib/runPaces";
 import RunAbout from "./RunAbout";
 import RecoveryCuePreview from "./RecoveryCuePreview";
 import type { CoachVoice } from "@/lib/coachVoice";
@@ -47,6 +49,8 @@ interface RunLaunchCardProps {
   /** C1: the first long run of a person whose pace isn't known yet, by time
    *  (`isTimedLongRun`). */
   timedForNow?: boolean;
+  /** What easy running asks of this runner (`easyRunAdvice`). */
+  easyAdvice?: EasyRunAdvice;
   /** Resolved prefill — carries the pace/distance/interval target to display. */
   prefill: Partial<RunConfig>;
   /** Programme context (phase / week) — null for structured-today non-race. */
@@ -103,6 +107,7 @@ export default function RunLaunchCard({
   workout,
   racePace = null,
   timedForNow = false,
+  easyAdvice,
   prefill,
   strip,
   isExtra,
@@ -132,7 +137,11 @@ export default function RunLaunchCard({
   const handlePlaceChange = onPlaceChange ?? setLocalPlace;
 
   const name = runSessionName(workout, racePace, unit);
-  const about = runSessionAbout(workout, { racePace, timedForNow });
+  const about = runSessionAbout(workout, {
+    racePace,
+    timedForNow,
+    easyAdvice,
+  });
 
   const target = prefill.target;
   // Primary metric shown next to the name: distance or a timed target.
@@ -231,6 +240,7 @@ export default function RunLaunchCard({
                 With no pace to prescribe (Run20 (1)) it is how a quality
                 session is held; a second effort line beside it said the same
                 thing twice. */}
+            {prefill.byFeel && `${FIRST_HARD_BACK_LINE} `}
             {about.feel}
             {workout.config.strides &&
               ` ${workout.estimatedDuration} min in all, strides included.`}

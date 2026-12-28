@@ -42,6 +42,7 @@ import {
 } from "@/lib/setupSave";
 import {
   HEALTH_CONSENT_COPY,
+  HEALTH_DATA_CONSENT_VERSION,
   HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY,
 } from "@/lib/healthConsent";
 import { loadWordFilter } from "@/lib/wordFilter";
@@ -117,7 +118,7 @@ const review: OnboardingDraft = {
   bodyAnswered: true,
   displayName: "Robin",
   trainingActivity: "lifting",
-  healthConsentVersion: 1,
+  healthConsentVersion: HEALTH_DATA_CONSENT_VERSION,
 };
 
 function Route() {
@@ -286,7 +287,7 @@ describe("the agreement, on answers picked up cold", () => {
       screen.getByRole("button", { name: SETUP.saveNext })
     ).toBeInTheDocument();
     expect(loadSignedOutDraft(ONBOARDING_MAX_STEP)?.healthConsentVersion).toBe(
-      1
+      HEALTH_DATA_CONSENT_VERSION
     );
   });
 
@@ -471,7 +472,9 @@ describe("once the account exists", () => {
         weightKg: 64,
         birthYear: 1994,
       });
-      expect(payload.healthDataConsent).toEqual({ version: 1 });
+      expect(payload.healthDataConsent).toEqual({
+        version: HEALTH_DATA_CONSENT_VERSION,
+      });
       // The review's email answer came across the sign-in.
       expect(payload.emailOptIn).toBe(true);
       await waitFor(() =>

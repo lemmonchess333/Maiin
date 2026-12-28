@@ -74,6 +74,11 @@ const EXPECTED_WRITERS: ReadonlyArray<{
     why: "lift-side rollover catch-up (D1) — same advanceWeek closure",
   },
   {
+    owner: "useEffect",
+    category: "week-engine",
+    why: "the week after a race again, once its run is saved late: `weekAsRaceSaid` lays it by advanceWeek's own helpers, from the runs the phone has read",
+  },
+  {
     owner: "advanceToNextWeek",
     category: "week-engine",
     why: "the manual button for the same engine",
@@ -107,6 +112,26 @@ const EXPECTED_WRITERS: ReadonlyArray<{
     owner: "realignRacePlan",
     category: "whole-plan",
     why: "regenerateRacePlan (the run scheduler) — §8.6 re-triaged it here after finding it writes only programState",
+  },
+  {
+    owner: "changeRunPause",
+    category: "whole-plan",
+    why: "something hurts, or ill, and better again (D2): `changedPause` lays the weeks out again through the run scheduler and the return's rules, as realignRacePlan does, from the runs the phone has read",
+  },
+  {
+    owner: "setRaceEasy",
+    category: "deliberate",
+    why: "the race the person said they will run easy (D3): one field and the fell-behind prompt it answers, in one save. The server decides nothing from either, so a command would mirror a rule that is not there",
+  },
+  {
+    owner: "repeatRunWeek",
+    category: "deliberate",
+    why: "do this week again (E2): one week key on the run-walk ladder, read by the rollover, which is the phone's. The server decides nothing from it",
+  },
+  {
+    owner: "returnToStage",
+    category: "whole-plan",
+    why: "a few stages back or where they left off after three weeks away (E2): the week is laid again from today through the run scheduler, as changeRunPause does",
   },
 ];
 
@@ -160,10 +185,15 @@ describe("programme document writers outside the command boundary", () => {
   });
 
   it("matches ADR-0011's reasoning for all but one, which is marked", () => {
-    /* Eight are covered by the ADR's reasoning: the six it enumerates,
-       a return's own rebuild (A1), which is realignRacePlan's, and easing
+    /* Eleven are covered by the ADR's reasoning: the six it enumerates,
+       a return's own rebuild (A1), a pause (D2) and the stage
+       picked up at (E2), which are realignRacePlan's, easing
        back after a break, which its 2026-10-06 update adds for
-       the same reason. Two deliberate compatibility writers (legacy reorder and beginner prescription repair). One genuinely outside the
+       the same reason, and a race's run saved late, whose week is
+       advanceWeek's own. Four deliberate ones: two compatibility writers
+       (legacy reorder and beginner prescription repair), the race to be run
+       easy (D3) and the week to repeat (E2), whose rows say why they need
+       no command. One genuinely outside the
        account.
 
        Pinning the SHAPE of that gap rather than hiding it means the next
@@ -172,8 +202,8 @@ describe("programme document writers outside the command boundary", () => {
        to work out for themselves. */
     const byCategory = (c: string) =>
       EXPECTED_WRITERS.filter((w) => w.category === c).length;
-    expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(8);
-    expect(byCategory("deliberate")).toBe(2);
+    expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(11);
+    expect(byCategory("deliberate")).toBe(4);
     expect(byCategory("unaccounted")).toBe(1);
   });
 

@@ -34,13 +34,23 @@ describe("pickUpDaysOff", () => {
     expect(pickUpDaysOff(logged, null, now, new Set(["2027-01-07"]))).toEqual({
       restDates: ["2027-01-07"],
       bridgedDates: [],
+      heldDates: [],
+    });
+  });
+
+  it("keeps the days it stood still for being ill or hurt (D2)", () => {
+    const held = new Set(["2027-01-07"]);
+    expect(pickUpDaysOff(logged, null, now, undefined, held)).toEqual({
+      restDates: [],
+      bridgedDates: [],
+      heldDates: ["2027-01-07"],
     });
   });
 
   it("has none where there were none", () => {
     expect(
       pickUpDaysOff(new Set(["2027-01-08", "2027-01-09"]), null, now)
-    ).toEqual({ restDates: [], bridgedDates: [] });
+    ).toEqual({ restDates: [], bridgedDates: [], heldDates: [] });
   });
 });
 

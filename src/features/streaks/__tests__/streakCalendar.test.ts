@@ -107,7 +107,12 @@ describe("earliestStreakMonth", () => {
 describe("streakDatesLine", () => {
   const line = (
     streak: number,
-    over: { todayKept?: boolean; off?: string[]; todayKey?: string } = {}
+    over: {
+      todayKept?: boolean;
+      off?: string[];
+      held?: string[];
+      todayKey?: string;
+    } = {}
   ) =>
     streakDatesLine({
       streak,
@@ -135,6 +140,16 @@ describe("streakDatesLine", () => {
   it("reassures about yesterday, after the fact and for that day alone", () => {
     expect(line(12, { off: ["2026-10-26"] })).toBe("Yesterday was covered");
     expect(line(12, { off: ["2026-10-20"] })).toBe("16–27 October");
+  });
+
+  it("reaches back over the days it stood still, which are not in its count (D2)", () => {
+    const held = ["2026-10-20", "2026-10-21"];
+    expect(line(10, { held })).toBe("16–27 October");
+    expect(line(1, { held: ["2026-10-26"] })).toBe("26–27 October");
+    // Today too: the span shown ends yesterday.
+    expect(
+      line(9, { todayKept: false, held: ["2026-10-26", "2026-10-27"] })
+    ).toBe("Since 17 October");
   });
 
   it("has nothing to say with no streak", () => {

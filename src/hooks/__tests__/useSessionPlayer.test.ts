@@ -344,6 +344,10 @@ describe("useSessionPlayer under StrictMode", () => {
       seconds: 138,
       meters: 900,
     });
+    // F3: the ground those metres were run on, for the hills in them.
+    const ranges = result.current.workRanges(2000);
+    expect(ranges).toHaveLength(2);
+    expect(ranges.reduce((sum, [from, to]) => sum + to - from, 0)).toBe(900);
     const complete = result.current.state;
     act(() => {
       result.current.start();

@@ -34,7 +34,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import ProgrammeRunSection from "../ProgrammeRunSection";
 import {
   addLocalDays,
@@ -42,6 +42,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import type { LongRunOffer } from "@/features/program/carriedRun";
 import type { UserProfile } from "@/lib/auth";
 import { DistanceUnitContext } from "@/hooks/useDistanceUnit";
 import { generateSchedule } from "@/lib/scheduleUtils";
@@ -126,9 +127,15 @@ let mockClaimMap = new Map<
     legacyCompleted: boolean;
   }
 >();
+let mockMondayLift: string | null = null;
+vi.mock("@/features/program/useMondayLiftLine", () => ({
+  useMondayLiftLine: () => mockMondayLift,
+}));
+let mockLongRunOffer: LongRunOffer | null = null;
 vi.mock("@/hooks/useClaimMapForProgram", () => ({
   useClaimMapForProgram: () => ({
     claimMap: mockClaimMap,
+    longRunOffer: mockLongRunOffer,
     unclaimedByDate: new Map(),
     today: "2026-05-12",
     loading: false,
@@ -171,6 +178,8 @@ vi.mock("@/hooks/useRunningStats", () => ({
 // read as done.
 beforeEach(() => {
   mockClaimMap = new Map();
+  mockLongRunOffer = null;
+  mockMondayLift = null;
   mockRecentRuns = [];
   mockWeeklyData = [];
   mockRunsLoading = false;
@@ -182,7 +191,7 @@ const toastMock = vi.fn();
 const toastSuccessMock = vi.fn();
 // The adjust sheet as it is, with the props Train hands it kept.
 const adjustSheet = vi.hoisted(() => ({
-  props: [] as { newRunnerUntil?: string | null }[],
+  props: [] as { open?: boolean; newRunnerUntil?: string | null }[],
 }));
 vi.mock("../AdjustWeekSheet", async (importOriginal) => {
   const real = await importOriginal<typeof import("../AdjustWeekSheet")>();
@@ -257,6 +266,15 @@ function commonProps() {
     overrideRunDay: vi.fn(),
     // RUN-EASE-01: the easier week is one command now, not N per-day
     // overrides. Resolves to how many runs the server actually changed.
+    applyCrowdedWeek: vi.fn(async () => ({ status: "applied" as const })),
+    revertCrowdedWeek: vi.fn(async () => ({ status: "applied" as const })),
+    carryRunToMonday: vi.fn(async () => APPLIED),
+    undoCarriedRun: vi.fn(async () => APPLIED),
+    changeRunPause: vi.fn(async () => ({
+      status: "applied" as const,
+      saved: "eased" as const,
+    })),
+    repeatRunWeek: vi.fn(async () => ({ status: "applied" as const })),
     applyEaseWeek: vi.fn(async () => 0),
     revertEaseWeek: vi.fn(async () => ({ ok: true })),
     // PR-J Q2 chunk B2: completeRunDay deleted; replaced by
@@ -277,9 +295,10 @@ function commonProps() {
     realignRacePlan: vi.fn(async (): Promise<RealignOutcome> => ({
       status: "applied",
       timing: "compressible",
-      totalWeeks: 4,
+      weeksLeft: 4,
     })),
     dismissFellBehindPrompt: vi.fn(async () => APPLIED),
+    setRaceEasy: vi.fn(async () => APPLIED),
     // R23: the race plan's weeks ahead are built with today's layoff
     // reading, as the rollover builds next week.
     recentLayoff: "none" as LayoffClass,
@@ -849,6 +868,30 @@ describe("ProgrammeRunSection — the race plan's free week (Q85, Run27 (18))", 
     );
   }
 
+  it("offers Sunday's long run on Monday, but not on a plan waiting on Pro (D4)", () => {
+    mockLongRunOffer = {
+      run: makeRunDay({ id: "long", templateId: "long_12k", type: "long" }),
+      when: "today",
+      comesOut: makeRunDay(),
+      lighter: [],
+      alreadyRun: false,
+    };
+    // What the day's lift does beside it, where the plan lifts that day.
+    mockMondayLift = "Monday’s lift stays: Full Body A, which works your legs.";
+    const name = "Do Sunday’s long run today";
+    const open = renderPlan("10k", 1);
+    expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    expect(
+      screen.getByText(new RegExp(mockMondayLift.replace(".", "\\.")))
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/still to do\. Monday’s easy run comes out\./)
+    ).toBeInTheDocument();
+    open.unmount();
+    renderPlan("marathon", 1);
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
   it("an ultra plan offers Pro at week 2 exactly as a marathon does, and a 10K doesn't", () => {
     for (const distance of ["marathon", "50k", "50mi", "100k"]) {
       const week1 = renderPlan(distance, 0);
@@ -1133,6 +1176,61 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
     // a run-walk with no zone reads its time alone.
     expect(metaLine()).toMatch(/^29 min\b/);
     expect(metaLine()).not.toMatch(/\/km/);
+  });
+
+  it("F3: the first hard session back from three weeks off shows no pace, and says why", () => {
+    const profile = makeProfile({
+      runFitness: {
+        benchmark: { distanceM: 5000, timeS: 25 * 60 },
+        vdot: 38.3,
+        source: "manual",
+        updatedAt: "2026-09-01T00:00:00.000Z",
+        pendingConfirmation: false,
+      },
+    } as Partial<UserProfile>);
+    const tempo = makeRunDay({
+      id: "runday_tempo",
+      templateId: "tempo_20",
+      type: "tempo",
+      status: "planned",
+      date: TODAY_KEY,
+      dayIndex: TODAY_DOW,
+    });
+    const card = (daysOff: number | null) => {
+      const state = makeProgramState([tempo]);
+      if (daysOff)
+        state.runPlan!.comingBack = {
+          lastRun: "2020-01-01",
+          back: "2020-02-01",
+          daysOff,
+          before: {
+            longestKm: 14,
+            longestMinutes: 80,
+            otherMinutes: 90,
+            ranHard: true,
+            backToBack: false,
+          },
+        };
+      return (
+        <ProgrammeRunSection
+          {...commonProps()}
+          profile={profile}
+          programState={state}
+        />
+      );
+    };
+    const steady = renderWith(card(null));
+    expect(document.body.textContent).toMatch(/\d:\d\d.*\/km/);
+    steady.unmount();
+    renderWith(card(31));
+    const metaLine = Array.from(document.querySelectorAll("p"))
+      .map((el) => el.textContent ?? "")
+      .find((text) => /^Due today · /.test(text));
+    expect(metaLine).toBeDefined();
+    expect(metaLine).not.toMatch(/\/km/);
+    expect(document.body.textContent).toContain(
+      "Your first harder run since your break."
+    );
   });
 
   // Run24 (4): no pace on a time trial; the run is how it is found.
@@ -2170,7 +2268,8 @@ describe("ProgrammeRunSection — Run9 phase-3 fell-behind realign slot", () => 
   function fellBehindState() {
     return makeProgramState([makeRunDay()], {
       pendingFellBehindPrompt: {
-        weekKey: "2026-05-10",
+        // The week the check graded: the one just ended (D3).
+        weekKey: localWeekKey(addLocalDays(new Date(), -7)),
         completedRatio: 0.25,
         realRunCount: 1,
         weeklyTarget: 4,
@@ -2186,6 +2285,17 @@ describe("ProgrammeRunSection — Run9 phase-3 fell-behind realign slot", () => 
     expect(
       screen.getByRole("button", { name: /My race moved/i })
     ).toBeInTheDocument();
+  });
+
+  it("D3: draws nothing for a flag three weeks old", () => {
+    const old = fellBehindState();
+    old.pendingFellBehindPrompt!.weekKey = localWeekKey(
+      addLocalDays(new Date(), -21)
+    );
+    renderSection(commonProps(), old);
+    expect(
+      screen.queryByText("Last week didn’t go to plan")
+    ).not.toBeInTheDocument();
   });
 
   it("clicking Realign calls realignRacePlan", async () => {
@@ -2215,7 +2325,7 @@ describe("ProgrammeRunSection — Run9 phase-3 fell-behind realign slot", () => 
     await realignWith({
       status: "applied",
       timing: "compressible",
-      totalWeeks: 4,
+      weeksLeft: 4,
     });
     expect(toastSuccessMock).toHaveBeenCalledTimes(1);
   });
@@ -2835,6 +2945,9 @@ describe("ProgrammeRunSection — the starter goal (Run9)", () => {
     calories: 200,
     activityType: "easy",
     completedAt: new Date(parseLocalDate(day).getTime() + 12 * 3600 * 1000),
+    day,
+    templateId: "run_nonstop_30",
+    ranAll: "all",
   });
 
   beforeEach(() => {
@@ -2849,7 +2962,11 @@ describe("ProgrammeRunSection — the starter goal (Run9)", () => {
     expect(
       screen.getByText("Stage 2 of 9 · 8 stages to go")
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Adjust this week/i)).not.toBeInTheDocument();
+    // Adjust this week is on every plan's card since D2: something can hurt
+    // on a first run plan too.
+    expect(
+      screen.getByRole("button", { name: "Adjust this week" })
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Race day/i)).not.toBeInTheDocument();
     expect(screen.queryByText("Done")).not.toBeInTheDocument();
   });
@@ -2865,6 +2982,62 @@ describe("ProgrammeRunSection — the starter goal (Run9)", () => {
       screen.getByRole("button", { name: "Train for a 5K" })
     ).toBeInTheDocument();
     expect(screen.getByText("You’ve done it.")).toBeInTheDocument();
+  });
+
+  it("offers the week again after two hard runs or one stopped early (E2)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(
+      parseLocalDate(dayOfThisWeek(4)).getTime() + 12 * 3600 * 1000
+    );
+    const hard = (n: number) => ({
+      ...runOn(dayOfThisWeek(n)),
+      templateId: "run_walk_2",
+      relativeEffort: "harder",
+    });
+    const props = { ...commonProps(), profile: starterProfile() };
+    mockRecentRuns = [hard(0), hard(2)] as never;
+    const { unmount } = renderSection(props, starterState(2));
+    const offer = { name: /Repeat this week\?/ };
+    fireEvent.click(screen.getByRole("button", offer));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Repeat this week" })
+    );
+    await waitFor(() => expect(props.repeatRunWeek).toHaveBeenCalledWith(true));
+    unmount();
+    // Closed, the goal's own card keeps it.
+    const closed = renderSection(props, starterState(2));
+    fireEvent.click(screen.getByRole("button", offer));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Not this week" })
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("Repeat this week?")).toBeNull()
+    );
+    expect(
+      await screen.findByRole("button", { name: "Repeat this week" })
+    ).toBeInTheDocument();
+    closed.unmount();
+    // Asked for: said, with the way back, and not offered again.
+    const asked = starterState(2);
+    asked.runPlan!.repeatWeek = thisWeek;
+    localStorage.clear();
+    const said = renderSection(props, asked);
+    expect(
+      screen.getByText("Next week is this stage again.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Repeat this week?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Move on instead" }));
+    await waitFor(() =>
+      expect(props.repeatRunWeek).toHaveBeenLastCalledWith(false)
+    );
+    said.unmount();
+    mockRecentRuns = [{ ...runOn(dayOfThisWeek(1)), ranAll: "short" }] as never;
+    renderSection(props, starterState(2));
+    fireEvent.click(screen.getByRole("button", offer));
+    expect(
+      await screen.findByText(/You stopped a run early this week/)
+    ).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("still says Done once the rollover has finished the goal", () => {
@@ -3153,5 +3326,190 @@ describe("the ease-week nudge on every plan with runs (Eng1 call 17)", () => {
     expect(card).not.toHaveClass("rounded-2xl");
     // Secondary button rather than a second competing neutral filled primary CTA
     expect(startBtn.className).toMatch(/--quiet-fill|border/);
+  });
+});
+
+describe("ProgrammeRunSection — something hurts, or ill (D2)", () => {
+  beforeEachReset();
+  const paused = (kind: "sore" | "stopped") =>
+    makeProgramState(kind === "sore" ? [makeRunDay()] : [], {
+      runPlan: {
+        mode: "race_prep",
+        raceGoal: { distance: "10k", targetDate: "2099-04-18" },
+        totalWeeks: 12,
+        currentWeek: 0,
+        // Said this week: three weeks in, the sheet asks more than how it is.
+        pause: {
+          kind,
+          since: localWeekKey(new Date()),
+          askedWeek: localWeekKey(new Date()),
+        },
+      },
+      pendingFellBehindPrompt: {
+        weekKey: localWeekKey(addLocalDays(new Date(), -7)),
+        completedRatio: 0.25,
+        realRunCount: 1,
+        weeklyTarget: 4,
+      },
+    });
+
+  it("says what the plan is doing, asks for no missed run back, and opens the question", () => {
+    const props = commonProps();
+    renderSection(props, paused("stopped"));
+    expect(screen.getByText("Your runs are off")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Realign my plan/i })
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "How is it?" }));
+    fireEvent.click(screen.getByRole("button", { name: "Better" }));
+    expect(props.changeRunPause).toHaveBeenCalledWith({ kind: "better" });
+  });
+
+  it("shows no race-day plan and no taper while the runs are off", () => {
+    const near = (kind: "sore" | "stopped") => {
+      const state = paused(kind);
+      const raceGoal = {
+        distance: "10k" as const,
+        targetDate: localDateString(addLocalDays(new Date(), 4)),
+        targetTimeS: 3000,
+      };
+      state.runPlan!.raceGoal = raceGoal;
+      state.runPlan!.currentWeek = 11;
+      const props = commonProps();
+      const { container, unmount } = renderSection(
+        {
+          ...props,
+          profile: { ...props.profile, runMode: "race_prep", raceGoal },
+        },
+        state
+      );
+      const text = container.textContent ?? "";
+      unmount();
+      return text;
+    };
+    expect(near("sore")).toMatch(/Race-day plan.*Splits/);
+    const off = near("stopped");
+    expect(off).not.toMatch(/Taper week|First week back/);
+    expect(off).not.toMatch(/Race-day plan|Splits/);
+  });
+
+  it("opens the question from Home's link, and drops it from the address once closed", async () => {
+    const props = commonProps();
+    let search = "";
+    const Where = () => {
+      search = useLocation().search;
+      return null;
+    };
+    render(
+      <MemoryRouter initialEntries={["/program?tab=run&adjust=1"]}>
+        <ProgrammeRunSection {...props} programState={paused("sore")} />
+        <Where />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Better" }));
+    await waitFor(() => expect(search).toBe("?tab=run"));
+    expect(adjustSheet.props.at(-1)?.open).toBe(false);
+  });
+});
+
+/** D3: the run plan's own places for the race's questions, which Home's
+ *  sheet asks too. Who is asked is nearRace.test.ts and
+ *  plannedDaysOffer.test.ts's. */
+describe("ProgrammeRunSection — a race near, and Plan for three? (D3)", () => {
+  beforeEachReset();
+  const TODAY = new Date();
+  const day = (n: number) => localDateString(addLocalDays(TODAY, n));
+  const lastMonday = parseLocalDate(localWeekKey(TODAY));
+  const wday = (n: number) => localDateString(addLocalDays(lastMonday, n));
+
+  function racing(inDays: number, over: Partial<ProgramState> = {}) {
+    const raceGoal = { distance: "half" as const, targetDate: day(inDays) };
+    return {
+      props: {
+        ...commonProps(),
+        profile: makeProfile({
+          runMode: "race_prep",
+          raceGoal,
+          weeklyRunDaysTarget: 5,
+        } as Partial<UserProfile>),
+      },
+      state: makeProgramState([], {
+        runPlan: {
+          mode: "race_prep",
+          raceGoal,
+          totalWeeks: 12,
+          currentWeek: 10,
+        },
+        ...over,
+      }),
+    };
+  }
+
+  it("asks about the race of someone back from two weeks off, and saves it easy", async () => {
+    const { props, state } = racing(12);
+    renderSection(
+      {
+        ...props,
+        recentRuns: [16, 18, 20].map((n) => ({
+          date: day(-n),
+          distance: 8000,
+          duration: 2880,
+        })),
+      } as unknown as ReturnType<typeof commonProps>,
+      state
+    );
+    expect(screen.getByText("Your race is in 12 days")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Decide about the race" })
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "No" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Run it easy" }));
+    await waitFor(() => expect(props.setRaceEasy).toHaveBeenCalledWith(true));
+  });
+
+  it("shows an easy race in place of the race-day plan, with the way back", async () => {
+    const { props, state } = racing(12, { easyRaceOn: day(12) });
+    renderSection(props, state);
+    expect(screen.queryByText(/Goal A|A goal/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Race it/ }));
+    await waitFor(() => expect(props.setRaceEasy).toHaveBeenCalledWith(false));
+  });
+
+  it("offers fewer run days once, and opens the plan on them", () => {
+    window.localStorage.clear();
+    const done = [3, 2, 2, 2];
+    const { props, state } = racing(70, {
+      runWeekHistory: done.map((_, i) => ({
+        weekKey: wday(-28 + 7 * i),
+        runDays: [0, 1, 2, 3, 4].map((d) =>
+          makeRunDay({ id: `${i}-${d}`, date: wday(-28 + 7 * i + d) })
+        ),
+        manualCompletions: {},
+      })),
+    } as Partial<ProgramState>);
+    renderSection(
+      {
+        ...props,
+        recentRuns: done.flatMap((count, i) =>
+          Array.from({ length: count }, (_, r) => ({
+            date: wday(-28 + 7 * i + r),
+            distance: 6000,
+            duration: 2100,
+          }))
+        ),
+      } as unknown as ReturnType<typeof commonProps>,
+      state
+    );
+    expect(
+      screen.getByText("You’ve been running two or three times a week")
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Plan for three" }));
+    expect(navigateMock).toHaveBeenCalledWith(
+      "/settings/run-plan?runDays=3",
+      expect.anything()
+    );
+    expect(
+      screen.queryByRole("button", { name: "Plan for three" })
+    ).not.toBeInTheDocument();
   });
 });

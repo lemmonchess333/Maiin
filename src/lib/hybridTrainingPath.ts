@@ -16,8 +16,13 @@ import type {
   PlanShapeOutline,
   PlanShapeWeek,
 } from "@/features/program/planShapeLayout";
-import type { ScheduledRunDay } from "@/features/program/programTypes";
+import {
+  HARD_RUN_TYPES,
+  type ScheduledRunDay,
+} from "@/features/program/programTypes";
 import { parseLocalDate, weekPosition } from "@/lib/dateHelpers";
+import { getScheduledRunStatus, isNotThisWeek } from "@/lib/scheduledRunStatus";
+import { runTypeOnTheDay } from "@/lib/runSpacing";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type {
   WorkspaceActivity,
@@ -25,13 +30,11 @@ import type {
 } from "@/lib/trainingPlanWorkspace";
 import { formatShortWeekday } from "@/utils/formatters";
 
-const HARD_RUN_TYPES = new Set(["tempo", "intervals", "long", "race"]);
-
 /** Relative visual weight (0..1) of a planned/completed activity for the
  *  7-day choreography capsules. */
 function activityWeight(activity: WorkspaceActivity): number {
   if (activity.kind === "lift") return 0.68;
-  const t = activity.runDay?.type;
+  const t = activity.runDay && runTypeOnTheDay(activity.runDay);
   if (t === "race" || t === "long") return 1;
   if (t === "tempo" || t === "intervals") return 0.76;
   return 0.46;
@@ -39,7 +42,9 @@ function activityWeight(activity: WorkspaceActivity): number {
 
 function isHardRunActivity(activity: WorkspaceActivity): boolean {
   if (activity.kind !== "run") return false;
-  return Boolean(activity.runDay && HARD_RUN_TYPES.has(activity.runDay.type));
+  return (
+    !!activity.runDay && HARD_RUN_TYPES.has(runTypeOnTheDay(activity.runDay))
+  );
 }
 
 export interface WeekRhythmDay {
@@ -147,6 +152,10 @@ export function weekRoleNote(
   return "Progressive strength week inside your 4-week cycle.";
 }
 
+/** A run taken out of a crowded week is not on its day any more (D1). */
+const inTheWeek = (activity: WorkspaceActivity) =>
+  activity.completed || !activity.runDay || !isNotThisWeek(activity.runDay);
+
 /**
  * Builds the 7-day Mon–Sun hybrid choreography strip model and a calm 1-line
  * spacing insight directly from `buildTrainingPlanWorkspace`'s days.
@@ -157,7 +166,7 @@ export function buildWeekRhythm(
   const raw = days.map((day) => {
     const active = day.beforeStart
       ? []
-      : day.activities.filter((a) => !a.notDone);
+      : day.activities.filter((a) => !a.notDone && inTheWeek(a));
     const lifts = active.filter((a) => a.kind === "lift");
     const runs = active.filter((a) => a.kind === "run");
     const liftLoad = lifts.reduce((sum, a) => sum + activityWeight(a), 0);
@@ -219,7 +228,11 @@ export function buildWeekRhythm(
   // a lift and a run on one Tuesday read as "separate days", and its own
   // day as a recovery day.
   const kindsOn = (day: WorkspaceDay) =>
-    new Set(day.beforeStart ? [] : day.activities.map((a) => a.kind));
+    new Set(
+      day.beforeStart
+        ? []
+        : day.activities.filter(inTheWeek).map((activity) => activity.kind)
+    );
   const spacingInsight = computeSpacingInsight(
     rhythmDays,
     hasAnyLift,
@@ -257,7 +270,7 @@ function computeSpacingInsight(
     if (days[i].hasHardRun && days[i + 1].hasHardRun) {
       return {
         tone: "warn",
-        text: `Demanding runs sit back to back (${days[i].shortLabel} and ${days[i + 1].shortLabel}). Moving one leaves fresher legs.`,
+        text: `Demanding runs are on days in a row (${days[i].shortLabel} and ${days[i + 1].shortLabel}). Moving one leaves fresher legs.`,
       };
     }
   }
@@ -370,6 +383,18 @@ export function buildMoveRunPreview(
   const otherRunDays = new Set(
     allRuns.filter((r) => r.id !== source?.id).map((r) => r.dayIndex)
   );
+  // D4: a run on the day it moves to takes the day it leaves.
+  if (
+    source &&
+    targetDayIndex !== null &&
+    allRuns.some(
+      (r) =>
+        r.id !== source.id &&
+        r.dayIndex === targetDayIndex &&
+        getScheduledRunStatus(r) === "planned"
+    )
+  )
+    otherRunDays.add(source.dayIndex);
   const effectiveTarget = targetDayIndex ?? source?.dayIndex ?? null;
 
   return ordered

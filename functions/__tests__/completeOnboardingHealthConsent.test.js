@@ -108,7 +108,10 @@ describe("completeOnboarding and the health-data agreement", () => {
         request({
           profileData: {
             ...request().profileData,
-            healthDataConsent: { version: 1, at: "2020-01-01T00:00:00Z" },
+            healthDataConsent: {
+              version: healthConsent.HEALTH_DATA_CONSENT_VERSION,
+              at: "2020-01-01T00:00:00Z",
+            },
           },
         }),
         actor
@@ -120,9 +123,16 @@ describe("completeOnboarding and the health-data agreement", () => {
   it.each([
     ["no agreement", undefined],
     ["an empty one", {}],
-    ["an older wording", { version: 0 }],
-    ["a wording this server does not know", { version: 2 }],
-    ["a version as text", { version: "1" }],
+    // What a build from before illness was named sends.
+    ["an older wording", { version: 1 }],
+    [
+      "a wording this server does not know",
+      { version: healthConsent.HEALTH_DATA_CONSENT_VERSION + 1 },
+    ],
+    [
+      "a version as text",
+      { version: String(healthConsent.HEALTH_DATA_CONSENT_VERSION) },
+    ],
     ["a bare yes", true],
   ])("refuses setup with %s, and saves nothing", async (_case, consent) => {
     await expect(

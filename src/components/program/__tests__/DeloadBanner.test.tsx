@@ -531,7 +531,7 @@ describe("DeloadBanner, a run plan's first week back (A2)", () => {
     expect(
       screen.getByRole("region", { name: "First week back" })
     ).toHaveTextContent(
-      "Every run is easy this week, and the plan builds again from here."
+      "No hard sessions this week, and the plan builds again from here."
     );
   });
 

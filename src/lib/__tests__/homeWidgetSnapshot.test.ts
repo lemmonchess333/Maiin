@@ -207,6 +207,20 @@ describe("the Today widget's day", () => {
     });
   });
 
+  it("a run taken out of a crowded week is not called skipped (D1)", () => {
+    const today = runToday();
+    const runDay = {
+      ...today.run!.runDay!,
+      status: "skipped" as const,
+      skipReason: "crowded" as const,
+    };
+    expect(
+      widgetToday(
+        input({ session: { ...today, run: { ...today.run!, runDay } } })
+      ).kicker
+    ).toBe("Not this week");
+  });
+
   it("a day with two: the one still to do leads, with how many are done", () => {
     const both = session({
       type: "both",

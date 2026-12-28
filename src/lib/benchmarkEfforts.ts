@@ -51,6 +51,8 @@
 import { startWeatherSlowdown, type RunStartWeather } from "./heatAdjustment";
 import {
   breaksBetween,
+  LAYOFF_DETRAINED_DAYS,
+  lastBreak,
   soonAfterBreak,
 } from "@/features/program/layoffDetection";
 import { localDateString, localWeekKey, parseLocalDate } from "./dateHelpers";
@@ -225,6 +227,30 @@ function runDay(run: EffortRun): string | null {
     Number.isFinite(run.completedAt.getTime())
     ? localDateString(run.completedAt)
     : null;
+}
+
+/**
+ * F3: the efforts since a runner came back from three weeks off or more
+ * (`LAYOFF_DETRAINED_DAYS`), or all of them with no such break among `runs`.
+ * What they ran before it says nothing about the paces to train at now, and
+ * a good one from then stood for three months in the way of the slower paces
+ * the runs since ask for.
+ */
+export function effortsSinceBreak(
+  runs: readonly EffortRun[],
+  efforts: readonly BenchmarkEffort[]
+): BenchmarkEffort[] {
+  const days = runs
+    .filter(isVolumeEligible)
+    .flatMap((run) => runDay(run) ?? []);
+  const latest = days.reduce((max, day) => (day > max ? day : max), "");
+  const back = lastBreak(days, latest, LAYOFF_DETRAINED_DAYS)?.backDay;
+  return efforts.filter(
+    (effort) =>
+      !back ||
+      (effort.completedAt instanceof Date &&
+        localDateString(effort.completedAt) >= back)
+  );
 }
 
 /** The efforts among `runs`, in their order. One run too soon after a

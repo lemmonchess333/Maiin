@@ -45,7 +45,10 @@ import {
   finalisePlanMetadata,
   type RunPlanMetadata,
   type RunPlanPrefill,
+  runTemplateIdOf,
 } from "@/lib/runPlanMetadata";
+import { asksRanAll } from "@/features/program/ranAllOfIt";
+import type { RanAll } from "@/types/run";
 import { parseSavedRun, type SavedRun } from "@/lib/savedRuns";
 import type { PaceVerdict } from "@/lib/paceVerdict";
 import { plannedRunVerdict, workPaceSeconds } from "@/lib/plannedRunVerdict";
@@ -142,6 +145,9 @@ export interface RunHabits {
   acceptsDerived?: boolean;
   /** Running with no plan: the weekdays (0 = Sunday) and minutes. */
   freeRuns?: readonly { day: number; minutes: number }[];
+  /** What they say to "Did you run all of it?" after a run-walk session:
+   *  "Yes" unless named. */
+  ranAll?: RanAll;
 }
 
 /** One run, as done and as the app took it. */
@@ -403,7 +409,8 @@ function finishedRun(
   prefill: RunPlanPrefill,
   planMetadata: RunPlanMetadata,
   verdict: PaceVerdict | null,
-  workPortion: FinishedRun["workPortion"]
+  workPortion: FinishedRun["workPortion"],
+  ranAll: RanAll
 ): FinishedRun {
   return {
     points: [],
@@ -429,6 +436,7 @@ function finishedRun(
     intervalData: prefill.intervals,
     notes: "",
     relativeEffort: null,
+    ...(asksRanAll(runTemplateIdOf(planMetadata), false) ? { ranAll } : {}),
     paceVerdictTone: verdict?.tone ?? null,
     isInvalid: false,
     invalidReason: null,
@@ -726,7 +734,14 @@ export class RunSide {
       unit: "km",
     });
     const doc = runDocument(
-      finishedRun(done, prefill, planMetadata, verdict, workPortion),
+      finishedRun(
+        done,
+        prefill,
+        planMetadata,
+        verdict,
+        workPortion,
+        this.habits.ranAll ?? "all"
+      ),
       new Date()
     );
     const id = `run-${this.name}-${date}-${String(++this.count)}`;

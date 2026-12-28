@@ -1,4 +1,5 @@
 import type {
+  ScheduledRunDay,
   DayRole,
   Experience,
   GoalProfile,
@@ -98,15 +99,18 @@ import {
 import { nextUpIndex } from "./nextUpCursor";
 import {
   layAfterRace,
+  raceNotRun,
   raceRunBefore,
-  raceRunStands,
-  raceWeekWithoutRace,
+  raceSaidSince,
+  raceStands,
+  raceUnrunInto,
   stepsBackIn,
   legFreeAfter,
   liftDatesOf,
   withLightLegs,
   withPlacesBack,
 } from "./afterRace";
+import { opensAroundCarried, withLiftsAroundCarried } from "./carriedLifts";
 import { deloadIsThisWeeks, easeIsThisWeeks } from "./reductionWeek";
 import { buildsNoPullDay, type PullUps } from "./programLabels";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
@@ -3530,7 +3534,7 @@ function keepRefitCuts(
 }
 
 export function advanceWeek(
-  state: ProgramState,
+  left: ProgramState,
   experience?: Experience,
   /**
    * D1: local week key the rolled-into week belongs to. Stamped onto
@@ -3570,8 +3574,19 @@ export function advanceWeek(
      *  (`plannedQualityRunDays` on the run days the rollover just built),
      *  so the reorder weighs the quality runs that week holds. */
     qualityRunDays?: readonly number[];
+    /** The week's runs, where Sunday's long run is done on its Monday: its
+     *  lifts are ordered around it (`carriedLifts.ts`). */
+    carriedRunDays?: readonly ScheduledRunDay[];
+    /** The saved runs, null or absent when they weren't read: whether the
+     *  race of the week left was run (`raceNotRun`). */
+    recentRuns?: readonly { date?: string }[] | null;
   } = {}
 ): ProgramState {
+  /* The race judged as its week was left, where a run of it was saved after
+     (`raceSaidSince`): the week after it was due, so its own next is too. */
+  const said = raceSaidSince(left, options.recentRuns);
+  const { raceWeek: _said, raceRun: _run, raceUnrun: _unrun, ...own } = left;
+  const state: ProgramState = said ? { ...own, ...said } : left;
   /* Did the week being rolled OUT of actually happen?
      `liftWeekKey` tracks where the user is in TIME; `weekNumber` tracks where
      they are in the TRAINING BLOCK. Those are different things, and conflating
@@ -3600,25 +3615,24 @@ export function advanceWeek(
      weeks later (Lift4 (9), and the lifting handoff's lighter-week
      precedence table). An untrained one holds the number, as any week
      does. Without a calendar cycle, or with a race plan placing the
-     lighter weeks, the number carries on. */
-  const raced = nextWeekKey ? raceRunBefore(state, nextWeekKey) : null;
-  // A race skipped, or moved to a later date, leaves nothing to recover from:
-  // the plan is back the week after race week, or goes on to the race's new
-  // date. Race week was the lighter week, so it ends a cycle as one taken
-  // from Train does.
-  const noRace =
-    !!nextWeekKey &&
-    state.raceWeek === "race" &&
-    raceWeekWithoutRace(state, nextWeekKey);
+     lighter weeks, the number carries on. The final weeks of a race that
+     was not run, or was moved to a later date (`raceNotRun`), have no week
+     after it: the plan is back, or goes on to the race's new date. They were
+     lighter weeks too, so they count the same way. */
+  const runs = options.recentRuns;
+  const isRaceNotRun = raceNotRun(state, runs);
+  const raced = nextWeekKey ? raceRunBefore(state, nextWeekKey, runs) : null;
   const raceWeek = raceLiftWeek(
     nextRaceWeek,
-    noRace ? undefined : state.raceWeek,
+    isRaceNotRun ? undefined : state.raceWeek,
     raced !== null
   );
   const takenLighter =
     weekWasTrained &&
     state.currentPhase === "deload" &&
-    (deloadIsThisWeeks(state) || noRace) &&
+    // A week after a race that the race's late run made one (or a race not
+    // run after all) didn't end the cycle as it was entered.
+    (isRaceNotRun || deloadIsThisWeeks(state) || state.raceWeek === "after") &&
     !nextRaceWeek &&
     lighterWeeksScheduled(experience, state.workouts.length);
   const cycleEnd =
@@ -3743,7 +3757,8 @@ export function advanceWeek(
      two or three weeks after the first this week is its taper or its race
      week, whose fewer sets stay. One a week after it leaves no week after,
      so its race week takes the step. */
-  const lastRace = raceRunStands(state) ?? raced;
+  const lastRace =
+    raceStands(state, state.raceRun, runs) ?? raceStands(state, raced, runs);
   const legsBack =
     (state.raceWeek === "after" && stepsBackIn(lastRace?.distance)) ||
     (state.raceWeek === "race" &&
@@ -3797,6 +3812,8 @@ export function advanceWeek(
   if (upNext > 0) {
     workouts = [...workouts.slice(upNext), ...workouts.slice(0, upNext)];
   }
+  // Said on the Sunday, before the week's runs are known to order it by.
+  const besideCarried = workouts[opensAroundCarried(workouts)];
   /* Pgm9 STATUS (owner): the rollover's reorder, with two fixes. Where
      the week has a lift on the eve of the long run or of a real quality
      run, a rotated week is ordered as setup orders one, its opening
@@ -3844,6 +3861,7 @@ export function advanceWeek(
       : legsBack && raceWeek !== "race"
         ? lastRace
         : null;
+  const raceUnrun = raceUnrunInto(state, isRaceNotRun);
   if (raceWeek === "after" && nextWeekKey) {
     workouts = layAfterRace(
       workouts,
@@ -3852,6 +3870,19 @@ export function advanceWeek(
       state.settings?.smallPlates === true,
       state.settings?.loadUnit ?? "kg"
     );
+  }
+
+  if (options.carriedRunDays && nextWeekKey && raceWeek !== "after") {
+    workouts = withLiftsAroundCarried(
+      {
+        workouts,
+        runDays: [...options.carriedRunDays],
+        ...(raceWeek ? { raceWeek } : {}),
+      },
+      nextWeekKey,
+      schedule ?? [],
+      workouts.indexOf(besideCarried)
+    ).workouts;
   }
 
   // The retired keys a stored plan may carry (App1 Q24: the fatigue
@@ -3868,6 +3899,7 @@ export function advanceWeek(
     easingBack: _easing,
     raceWeek: _lastRaceWeek,
     raceRun: _lastRaceRun,
+    raceUnrun: _lastRaceUnrun,
     deloadSnapshot: _lighterWeek,
     easeSnapshot,
     ...kept
@@ -3888,6 +3920,7 @@ export function advanceWeek(
           ? { raceWeek: "build" as const }
           : {}),
     ...(raceRun ? { raceRun } : {}),
+    ...(raceUnrun ? { raceUnrun } : {}),
     weekNumber: nextWeek,
     // Both of these key off the RESOLVED flag, not the raw prescription.
     // Keying the phase off `prescription.deload` would label a week "deload"

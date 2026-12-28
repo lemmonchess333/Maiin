@@ -46,6 +46,17 @@ const PROGRAM_STATE_KEYS = new Set([
   "nextWorkoutOverride",
   "manualCompletions",
   "pendingFellBehindPrompt",
+  // D3: the race the person said they will run easy, by its date. The app
+  // alone writes it, and no function reads it.
+  "easyRaceOn",
+  // D2: the stretches the plan held no runs, for the streak's rest days, and
+  // the run weekdays of the weeks gone by it gave no run on. The app
+  // writes both, and the server `runsOff` where it ends a plan that holds a
+  // pause (runsOff.js). The league reads `runsOff`, and the pause itself, only to
+  // keep a week's planned sessions from falling (`weekLostRuns`,
+  // leagues.js); nothing it writes says why.
+  "runsOff",
+  "restedRunDays",
   "primaryGoal",
   // Lift4 (5): the session length the plan was fitted to. Listed before
   // the client writes it, for the reason trainingBlock's entry gives.
@@ -92,6 +103,9 @@ const PROGRAM_STATE_KEYS = new Set([
   // The race just run, kept through the week after it by the client's
   // rollover and plan saves (`afterRace.ts`), and listed for the same reason.
   "raceRun",
+  // Its opposite: the race the plan left as not run, until the week after it
+  // is over (`raceSaidSince`).
+  "raceUnrun",
   // P6 soft delete: the single-slot stash the `restoreExercise` undo reads.
   // Unlisted, `removeExercise` would write a key the sanitiser drops — and
   // `applyProgramCommand` REJECTS on any dropped key, so every removal would

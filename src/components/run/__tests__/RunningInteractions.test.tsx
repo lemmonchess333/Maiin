@@ -31,6 +31,7 @@ function at(index: number, phaseElapsed: number): SessionPlayer {
     skip: vi.fn(),
     workPortion: () => null,
     lapSplits: () => [],
+    workRanges: () => [],
   };
 }
 

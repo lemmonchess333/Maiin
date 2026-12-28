@@ -137,6 +137,9 @@ export interface RunConfig {
    * any other day, and when the weather could not be read.
    */
   hotDay?: boolean;
+  /** F3: the first hard session back from three weeks off (`firstHardBack`),
+   *  set with no pace: the run shows no band, and its pace is not judged. */
+  byFeel?: boolean;
   /**
    * Eng3 call 4: the air temperature and dew point the run started in
    * (`runStartWeather`), so a time trial run on a hot day sets first paces
@@ -490,6 +493,7 @@ export function heatSwapConfig(config: RunConfig, minutes: number): RunConfig {
     intervals: _intervals,
     segments: _segments,
     guidedWorkout: _guided,
+    byFeel: _byFeel,
     ...rest
   } = withoutCoachedRun(config);
   return {

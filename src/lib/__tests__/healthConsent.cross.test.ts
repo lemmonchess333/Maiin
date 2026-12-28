@@ -40,13 +40,13 @@ describe("health-data agreement: the app and the server agree", () => {
       {},
       true,
       "1",
-      { version: 1, at: stamped },
+      { version: HEALTH_DATA_CONSENT_VERSION, at: stamped },
       // A write made offline: the device holds the server's time as null.
-      { version: 1, at: null },
-      { version: 2, at: stamped },
-      { version: 0, at: stamped },
-      { version: "1", at: stamped },
-      { version: 1.5, at: stamped },
+      { version: HEALTH_DATA_CONSENT_VERSION, at: null },
+      { version: HEALTH_DATA_CONSENT_VERSION + 1, at: stamped },
+      { version: HEALTH_DATA_CONSENT_VERSION - 1, at: stamped },
+      { version: String(HEALTH_DATA_CONSENT_VERSION), at: stamped },
+      { version: HEALTH_DATA_CONSENT_VERSION + 0.5, at: stamped },
       { at: stamped },
     ];
     const verdicts = stored.map((value) => ({

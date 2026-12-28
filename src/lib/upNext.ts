@@ -8,6 +8,7 @@ import { liftPhoto, runPhoto } from "@/lib/homePhotos";
 import type { LayoutSession, WeekLayout } from "@/lib/layOutWeek";
 import { plannedSessionName, templateOfRunDay } from "@/lib/plannedSessionName";
 import { plannedRunDose } from "@/lib/runDose";
+import { liftsWait } from "@/lib/runPause";
 import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { muscleGroupsOf, plannedRestContext } from "@/lib/todaySession";
@@ -38,7 +39,8 @@ const TO_DO: readonly LayoutSession["state"][] = [
  * The next sessions of the week under way, in order, from the week as Home
  * and Train lay it out (`layOutWeek`): a lift done this morning is not next,
  * and a lift whose day passed is on the day it moved to. A session with no
- * day left this week is not listed: there is no day to say.
+ * day left this week is not listed: there is no day to say. Someone ill has
+ * no lift next either: theirs wait with the runs (D2, `liftsWait`).
  */
 export function upNext({
   week,
@@ -51,10 +53,16 @@ export function upNext({
   programState: ProgramState | null;
   count?: number;
 }): UpNextSession[] {
+  const waits = liftsWait(programState?.runPlan?.pause);
   return week.days
     .flatMap(({ date, sessions }) =>
       sessions
-        .filter((session) => session.plan && TO_DO.includes(session.state))
+        .filter(
+          (session) =>
+            session.plan &&
+            TO_DO.includes(session.state) &&
+            !(waits && session.sport === "lift")
+        )
         .map((session) => ({ day: date, session }))
     )
     .slice(0, count)

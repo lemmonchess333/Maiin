@@ -23,6 +23,7 @@ export default function RestDayCard({
   tomorrow = null,
   navigate,
   todayKey,
+  runsOff = false,
 }: {
   /** Tomorrow's session, when there is one: its name and where it opens. */
   tomorrow?: {
@@ -34,6 +35,9 @@ export default function RestDayCard({
   navigate?: (path: string) => void;
   /** Local "yyyy-MM-dd": which of the rest day's photographs it is. */
   todayKey: string;
+  /** Something hurts, or the person is ill, and the plan has taken the runs
+   *  off (D2): the card suggests nothing to do. */
+  runsOff?: boolean;
 }) {
   const upcomingDay = tomorrow?.dateKey
     ? formatShortWeekdayDayMonth(parseLocalDate(tomorrow.dateKey))
@@ -44,7 +48,9 @@ export default function RestDayCard({
     <SessionHero
       sport="rest"
       title="Rest day"
-      description={tomorrow ? undefined : "A walk or some mobility helps."}
+      description={
+        tomorrow || runsOff ? undefined : "A walk or some mobility helps."
+      }
       photo={restPhoto(todayKey)}
       line={
         tomorrow

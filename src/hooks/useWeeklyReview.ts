@@ -69,6 +69,7 @@ import { logger } from "@/lib/logger";
 import { readString, remove, scopedKey, writeString } from "@/lib/localStore";
 import { startDayKey } from "@/lib/startDay";
 import {
+  missedOnlySkippedRuns,
   runDaysMarkedDone,
   trainingWeek,
   type TrainingWeekInput,
@@ -721,6 +722,14 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           },
           prevPi,
           week: { lifts: reviewed.lifts, runs: reviewed.runs },
+          runsSkipped: missedOnlySkippedRuns({
+            weekKey,
+            profile,
+            programState: planState,
+            workouts: weekWorkoutDocs,
+            runs: savedRuns,
+            now: new Date(),
+          }),
           weekBefore: {
             weekKey: beforeKey,
             sessions: weekBefore.lifts.done + weekBefore.runs.done,

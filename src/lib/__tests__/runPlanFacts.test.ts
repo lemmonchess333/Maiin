@@ -7,6 +7,7 @@
  * Dates are this week's, from the clock, so the suite reads the same in
  * any time zone and on any day.
  */
+import { ranAllOn } from "@/test/ladderRuns";
 import { describe, expect, it } from "vitest";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import {
@@ -304,8 +305,8 @@ describe("runPlanFinished — the run that finished its plan", () => {
       counts: true,
       ...starter,
       programState: starter.programState as never,
-      earlierRunDays,
-      runDay,
+      earlierRuns: earlierRunDays && ranAllOn(...earlierRunDays),
+      run: ranAllOn(runDay)[0],
       ...over,
     });
 
@@ -315,8 +316,8 @@ describe("runPlanFinished — the run that finished its plan", () => {
         goalRace: true,
         profile: null,
         programState: null,
-        earlierRunDays: null,
-        runDay: day(5),
+        earlierRuns: null,
+        run: ranAllOn(day(5))[0],
         counts: true,
       })
     ).toBe(true);

@@ -161,6 +161,9 @@ export interface WeeklyReviewData {
    * and the finish screens count them.
    */
   week: Pick<TrainingWeek, "lifts" | "runs">;
+  /** Every run the reviewed week missed was skipped
+   *  (`missedOnlySkippedRuns`, D3). Absent reads as not. */
+  runsSkipped?: boolean;
   /** The week before: its Monday, by the review's own week arithmetic
    *  (the data layer's), and the sessions it counted (`trainingWeek`,
    *  lifts and runs done). Null when it could not be read. */
@@ -318,6 +321,9 @@ export function verdictFor(args: {
   /** The week missed too much of its plan to be told to ease off
    *  (`easeOffFits`, false). Absent reads as not. */
   planMissed?: boolean;
+  /** Every run the week missed is one the person skipped
+   *  (`missedOnlySkippedRuns`, D3). Absent reads as not. */
+  runsSkipped?: boolean;
 }): string {
   const {
     delta,
@@ -325,7 +331,13 @@ export function verdictFor(args: {
     deloadRecommended,
     trainedMore = false,
     planMissed = false,
+    runsSkipped = false,
   } = args;
+  /* D3: skipping a run is a choice, and the plan took it as one: Monday's
+     check asks nothing about it, and neither does this. */
+  if (runsSkipped && !trainedMore && !deloadRecommended) {
+    return "A quieter week. The plan has moved on.";
+  }
   /* "2 of 6 lifts" over "a good week to ease off" said two things about
      one week (audit, 23 December 2026). More than the usual week is still
      said, since it is true and it is theirs. */
@@ -452,6 +464,7 @@ export function buildWeeklyReview(data: WeeklyReviewData): WeeklyReview | null {
             deloadRecommended: data.perf.deloadRecommended,
             trainedMore: data.perf.trainedMore === true,
             planMissed: data.perf.planMissed === true,
+            runsSkipped: data.runsSkipped === true,
           }),
     };
   }

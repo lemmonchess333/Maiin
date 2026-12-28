@@ -1,10 +1,14 @@
 /**
  * What a person can say, do and change around a race, and the lifts they get
- * for it, day by day as the app and the server open the plan:
+ * for it, day by day as the app and the server open the plan. Two batches
+ * each had a rule for "was this race run?" and for what a reset keeps, and
+ * agreed on most of it. One rule now answers every row here
+ * (`raceVerdict`, `withKeptOnReset`):
  *
- * - the week after is a light one exactly when the race was run, or nobody
- *   had said otherwise by its Monday, and stays so to its end, whatever is
- *   built again in it;
+ * - the legs are light in the week after exactly when the race was run, or
+ *   nobody said otherwise;
+ * - it stays so to its end, whatever is built again in it, unless the answer
+ *   changes;
  * - every leg lift is back at its own weight in the weeks promised;
  * - nothing the person did or skipped comes back to do.
  */
@@ -30,13 +34,10 @@ import { climbingLoadFor, lastLoadFor } from "../carriedLoads";
 import { loadsTheLegs } from "../easierToday";
 import { planWeightOf } from "../fullLoad";
 import { lastSetsByExercise } from "../lastSets";
+import { weekAsRaceSaid } from "../lateRace";
 import type { DatedRun } from "../layoffDetection";
 import { loadGridFor } from "../loadSteps";
-import {
-  buildPlan,
-  weekStartedOver,
-  type PlanBuilderInput,
-} from "../planBuilder";
+import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { workoutDayPrecondition } from "../programCommandPrecondition";
 import { generateProgram, resetToBaseSets } from "../programEngine";
 import type {
@@ -45,11 +46,13 @@ import type {
   ScheduledRunDay,
 } from "../programTypes";
 import { raceRestSkips } from "../raceRest";
+import { withKeptOnReset } from "../resetKeeps";
+import { changedPause } from "../runPauseChange";
 import { applySessionProgression } from "../sessionCompletion";
 import { swappedForToday } from "../sessionSwap";
 import { replacementLoads, standInLoads } from "../standInLoads";
 import { weightAfterExerciseSwap } from "../startingLoads";
-import { rollLiftWeeks, rollRunWeeks } from "../weekRollover";
+import { RACE_LET_GO, rollLiftWeeks, rollRunWeeks } from "../weekRollover";
 
 const { decideReconciliationActions, decideRecoveryEntry } = createRequire(
   import.meta.url
@@ -82,12 +85,24 @@ const RACE_DAYS = ["Saturday", "Sunday"] as const;
 const SAID = [
   "nothing",
   "not running it",
+  "run it easy",
+  "hurts",
+  "hurts, easy running is fine",
+  "ill",
+  "run and walk steps",
   "race moved",
   "race skipped in settings",
+  "hurts, said on race day",
   "not running it, said two days after",
 ] as const;
 /** The race's run: saved that day, on the Tuesday after, or never. */
 const RAN = ["saved in time", "saved late", "never saved"] as const;
+/** What the run is: one the server matches to the race, as long but taken for
+ *  some other run that day, or well short of it, which the server takes for no
+ *  race. A run that day is a race run to the plan, whichever it is
+ *  (`raceVerdict`): someone who stopped short of the finish needs the light
+ *  week too. */
+const RUNS = ["the race", "not matched", "well short of it"] as const;
 const CHANGES = [
   "nothing",
   "reset",
@@ -105,34 +120,27 @@ interface Life {
   change: (typeof CHANGES)[number];
   /** Days from race week's Monday to the change. */
   changedOn: number;
-  /** Whether the run is as long as the race, so the server takes it for the
-   *  race. A shorter one says nothing of it. */
-  matched: boolean;
+  run: (typeof RUNS)[number];
   /** A session of the week after skipped by hand on the Monday. */
   skips: boolean;
 }
 
+/** Whether that is a race not run, in words. */
+const saidNotRun = ({ said }: Life) =>
+  [
+    "not running it",
+    "hurts",
+    "ill",
+    "run and walk steps",
+    "race moved",
+    "race skipped in settings",
+    "not running it, said two days after",
+  ].includes(said);
 /** Taken off the plan, so a run that day is only a run. */
 const isOffThePlan = ({ said }: Life) =>
   said === "race moved" || said === "race skipped in settings";
 const wasRun = (life: Life) =>
-  life.ran !== "never saved" && life.matched && !isOffThePlan(life);
-/** Whether the plan has it as not run on the Monday after. */
-const isNotRunByMonday = (life: Life) =>
-  isOffThePlan(life) ||
-  (life.said === "not running it" &&
-    !(wasRun(life) && life.ran === "saved in time"));
-
-const runSavedOn = ({ ran }: Life, race: string) =>
-  ran === "saved in time"
-    ? race
-    : ran === "saved late"
-      ? plus(race, race < plus(RACE_WEEK, 6) ? 3 : 2)
-      : null;
-const isRunSavedBy = (life: Life, race: string, day: string) => {
-  const on = runSavedOn(life, race);
-  return on !== null && on <= day;
-};
+  life.ran !== "never saved" && !isOffThePlan(life);
 
 const NOTHING_YET = new Map<string, ReturnType<typeof setUp>>();
 
@@ -247,6 +255,17 @@ function live(life: Life) {
       raceGoal: input.raceGoal,
     } as UserProfile;
   };
+  const pause = (
+    today: string,
+    kind: "stopped" | "sore" | "ill" | "ladder"
+  ) => {
+    state = changedPause(
+      state,
+      profile,
+      { kind: "pause", pause: kind },
+      { today, recentLayoff: "none", recentRuns: runs }
+    )!;
+  };
   const markRace = (status: ScheduledRunDay["status"]) => {
     // Logged, the race has left the week for the recovery's runs.
     if (life.ran === "never saved")
@@ -259,10 +278,19 @@ function live(life: Life) {
     };
   };
 
+  /** Monday, two weeks before race week, for what is said that early. */
+  const EARLY = plus(RACE_WEEK, -7);
   const WEDNESDAY = plus(RACE_WEEK, 2);
   const sayOn = (today: string) => {
+    if (today === EARLY) {
+      if (life.said === "hurts") pause(today, "stopped");
+      if (life.said === "ill") pause(today, "ill");
+      if (life.said === "run and walk steps") pause(today, "ladder");
+      if (life.said === "hurts, easy running is fine") pause(today, "sore");
+    }
     if (today === WEDNESDAY) {
       if (life.said === "not running it") markRace("skipped");
+      if (life.said === "run it easy") state = { ...state, easyRaceOn: race };
       if (life.said === "race moved")
         save(today, {
           raceGoal: {
@@ -273,6 +301,8 @@ function live(life: Life) {
       if (life.said === "race skipped in settings")
         save(today, { runMode: "freeform", raceGoal: undefined });
     }
+    if (today === race && life.said === "hurts, said on race day")
+      pause(today, "stopped");
     if (
       today === plus(race, 2) &&
       life.said === "not running it, said two days after"
@@ -283,14 +313,25 @@ function live(life: Life) {
   const theRun = {
     date: race,
     distance:
-      (life.distance === "half" ? 21_300 : 42_400) * (life.matched ? 1 : 0.4),
+      (life.distance === "half" ? 21_300 : 42_400) *
+      (life.run === "well short of it" ? 0.4 : 1),
     duration: 14_400,
-    status: "completed",
-    actualTemplateId: `${life.distance}_race`,
-    templateId: `${life.distance}_race`,
+    ...(life.run !== "not matched"
+      ? {
+          status: "completed",
+          actualTemplateId: `${life.distance}_race`,
+          templateId: `${life.distance}_race`,
+        }
+      : {}),
   } as unknown as DatedRun;
   const runOn = (today: string) => {
-    if (today === runSavedOn(life, race)) {
+    const savedOn =
+      life.ran === "saved in time"
+        ? race
+        : life.ran === "saved late"
+          ? plus(race, race < plus(RACE_WEEK, 6) ? 3 : 2)
+          : null;
+    if (today === savedOn) {
       runs = [...runs, theRun];
       const { write, payload } = decideRecoveryEntry(profile, state, theRun);
       if (write) state = { ...state, ...payload };
@@ -305,11 +346,17 @@ function live(life: Life) {
     if (profilePayload) profile = { ...profile, ...profilePayload };
   };
 
-  /** The plan as the app opens it: the rollovers, the days a race rests. */
+  /** The plan as the app opens it: the rollovers, a race's answer since. */
   const open = (today: string) => {
     const week = localWeekKey(parseLocalDate(today));
-    state = rollRunWeeks(state, profile, today, "none", runs).state;
-    state = rollLiftWeeks(state, profile, week).state;
+    const rolled = rollRunWeeks(state, profile, today, "none", runs);
+    state = rolled.state;
+    // A race the rollover lets go leaves the profile in the same write.
+    if (rolled.isRaceLetGo) profile = { ...profile, ...RACE_LET_GO };
+    state = rollLiftWeeks(state, profile, week, runs).state;
+    state = weekAsRaceSaid(state, runs, today, schedule()) ?? state;
+    // The same day again writes nothing.
+    expect(weekAsRaceSaid(state, runs, today, schedule())).toBeNull();
     expect(state.liftWeekKey).toBe(week);
     for (const index of raceRestSkips(state, today)) skip(index);
   };
@@ -364,7 +411,7 @@ function live(life: Life) {
     });
   };
   const reset = (today: string) => {
-    const { workouts: built, splitType } = generateProgram(
+    const { workouts, splitType } = generateProgram(
       3,
       resetToBaseSets(state.workouts),
       "general",
@@ -379,15 +426,18 @@ function live(life: Life) {
         climbingLoadFor(ex, reps, state.workouts) ??
         lastLoadFor(ex, reps, lastSetsByExercise(saved))
     );
-    const { raceWeek: _week, raceRun: _run, ...rest } = state;
-    state = {
-      ...rest,
-      ...weekStartedOver(state, built, schedule(), today),
-      splitType,
-      weekNumber: 1,
-      weekHistory: [],
-      liftWeekKey: localWeekKey(parseLocalDate(today)),
-    };
+    const {
+      raceWeek: _week,
+      raceRun: _run,
+      raceUnrun: _unrun,
+      easyRaceOn: _easy,
+      ...rest
+    } = state;
+    state = withKeptOnReset(
+      state,
+      { ...rest, currentPhase: "base", splitType, weekNumber: 1, workouts },
+      { today, schedule: schedule(), recentRuns: runs }
+    );
   };
   const changeOn = (today: string) => {
     if (today !== plus(RACE_WEEK, life.changedOn)) return;
@@ -496,7 +546,7 @@ function check(life: Life) {
   // The week after, day by day.
   let before = { done: 0, skipped: 0 };
   let light = 0;
-  const isLight = !isNotRunByMonday(life);
+  let heavyBeforeTheRunWasSaved = false;
   const lastFree = plus(lived.race, legFreeDays(life.distance));
   lived.days(AFTER, plus(AFTER, 6), (today, when) => {
     const state = lived.state();
@@ -521,20 +571,19 @@ function check(life: Life) {
     before = now;
     if (when === "end") return;
 
+    const isRunKnown =
+      life.ran === "saved in time" ||
+      today >= plus(lived.race, life.raceDay === "Saturday" ? 3 : 2);
+    const isSaidYet =
+      life.said !== "not running it, said two days after" ||
+      today > plus(lived.race, 1);
+    const isLight =
+      (wasRun(life) && isRunKnown) || !(saidNotRun(life) && isSaidYet);
     expect(state.raceWeek === "after", `${said} on ${today}`).toBe(isLight);
     expect(state.currentPhase === "deload", `${said} on ${today}`).toBe(
       isLight
     );
-    // Said by hand to be not run, a week built again since has the weights of
-    // any other lighter week: a heavy lift is a step down in one.
-    const saidOn = plus(lived.race, 2);
-    const changedOn = plus(RACE_WEEK, life.changedOn);
-    const isGivenBack =
-      life.said === "not running it, said two days after" &&
-      (life.change === "reset" || life.change.startsWith("a lift day")) &&
-      changedOn >= saidOn &&
-      changedOn <= today &&
-      !(wasRun(life) && isRunSavedBy(life, lived.race, changedOn));
+    if (!isLight && wasRun(life)) heavyBeforeTheRunWasSaved = true;
     // The day after a save in Settings is read with the days it built.
     const toDo = legsOf(state).filter(
       ({ day }) => !day.completed && !day.skipped
@@ -547,10 +596,6 @@ function check(life: Life) {
     );
     for (const { ex, index } of toDo) {
       const name = `${said} on ${today}: ${at(ex)}`;
-      if (isGivenBack) {
-        expect(ex.weight, name).toBeGreaterThan(planWeightOf(ex) * 0.95);
-        continue;
-      }
       if (!isLight) {
         expect(ex.weight, name).toBeGreaterThanOrEqual(stillOwn(ex.exerciseId));
         expect(ex.sets, name).toBeGreaterThanOrEqual(ex.baseSets ?? 0);
@@ -571,31 +616,34 @@ function check(life: Life) {
   // of what is left a session from the second week on after a marathon.
   // Where nobody said anything and the server found no run, the second week is
   // the plan's own.
-  const isBackSlowly = life.distance === "marathon" && wasRun(life) && isLight;
+  const isBackSlowly = life.distance === "marathon" && wasRun(life);
   const second = plus(AFTER, 7);
-  lived.days(second, plus(second, 6), (today) =>
+  const isOwn = (when: string) => {
+    for (const { ex } of legsOf(lived.state()))
+      expect(ex.weight, `${said}, ${when}: ${at(ex)}`).toBeGreaterThanOrEqual(
+        stillOwn(ex.exerciseId)
+      );
+  };
+  lived.days(second, plus(second, 6), (today, when) => {
     expect(lived.state().raceWeek, `${said} on ${today}`).toBe(
       isBackSlowly ? "back" : undefined
-    )
-  );
+    );
+    if (today === second && when === "opened" && !isBackSlowly)
+      isOwn("the second Monday");
+  });
   // Three sessions for the heaviest here, one lighter week among them, or two
   // where a reset has started the count of weeks again.
   const weeks = isBackSlowly ? (life.change === "reset" ? 6 : 5) : 1;
   if (weeks > 1) lived.days(plus(second, 7), plus(second, weeks * 7 - 1));
-  const end = legsOf(lived.state());
-  for (const { ex } of end)
-    expect(
-      ex.weight,
-      `${said}, ${weeks} weeks on: ${at(ex)}`
-    ).toBeGreaterThanOrEqual(stillOwn(ex.exerciseId));
-  expect(end.length).toBeGreaterThan(2);
-  return { light };
+  isOwn(`${weeks} weeks on`);
+  expect(legsOf(lived.state()).length).toBeGreaterThan(2);
+  return { light, heavyBeforeTheRunWasSaved };
 }
 
 const plain = {
   change: "nothing",
   changedOn: 0,
-  matched: true,
+  run: "the race",
   skips: false,
 } as const;
 
@@ -605,11 +653,16 @@ describe("the lifts around a race", () => {
       "on a %s, whatever is said and saved",
       (raceDay) => {
         let light = 0;
+        let late = 0;
         for (const said of SAID)
-          for (const ran of RAN)
-            light += check({ distance, raceDay, said, ran, ...plain }).light;
+          for (const ran of RAN) {
+            const seen = check({ distance, raceDay, said, ran, ...plain });
+            light += seen.light;
+            late += seen.heavyBeforeTheRunWasSaved ? 1 : 0;
+          }
         // Not vacuous.
-        expect(light).toBeGreaterThan(10);
+        expect(light).toBeGreaterThan(20);
+        expect(late).toBeGreaterThan(3);
       },
       60_000
     );
@@ -626,15 +679,15 @@ describe("the lifts around a race", () => {
           ran: fc.constantFrom(...RAN),
           change: fc.constantFrom(...CHANGES),
           changedOn: fc.integer({ min: 0, max: 19 }),
-          matched: fc.boolean(),
+          run: fc.constantFrom(...RUNS),
           skips: fc.boolean(),
         }),
         (life: Life) => {
           check(life);
-          seen.add(life.change).add(life.said);
+          seen.add(life.change).add(life.said).add(life.run);
         }
       )
     );
-    expect(seen.size).toBeGreaterThan(CHANGES.length + SAID.length - 4);
+    expect(seen.size).toBeGreaterThan(CHANGES.length + SAID.length - 2);
   }, 60_000);
 });

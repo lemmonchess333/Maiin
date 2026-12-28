@@ -44,6 +44,9 @@ export function homeProgramSnapshot(
     needsMaintenance:
       sessionPending ||
       repaired !== programState ||
+      // A race left as not run: a run of it saved late lays its week again
+      // (`weekAsRaceSaid`), and only the engine reads the runs.
+      !!programState.raceUnrun ||
       !sameStoredValue(raw, programState),
     sessionPending,
   };

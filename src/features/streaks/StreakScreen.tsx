@@ -51,10 +51,12 @@ const NAMES: Partial<Record<StreakDayState, string>> = {
   logged: "Logged",
   rest: "Rest day",
   off: "Day off",
+  held: "Ill or hurt",
 };
 
 /** A day's mark in the flame's purple: filled for logged, a solid ring for
- *  the plan's rest, a dashed one for a day off that was covered. */
+ *  the plan's rest, a dashed one for a day off that was covered. A day held
+ *  for being ill or hurt is dashed in grey: it is not in the count. */
 function Mark({
   state,
   className,
@@ -78,9 +80,11 @@ function Mark({
           cx="20"
           cy="20"
           r="18.6"
-          className="stroke-lifting"
+          className={
+            state === "held" ? "stroke-muted-foreground" : "stroke-lifting"
+          }
           strokeWidth={state === "rest" ? 2.4 : 2.6}
-          strokeDasharray={state === "off" ? "4.3 4.1" : undefined}
+          strokeDasharray={state === "rest" ? undefined : "4.3 4.1"}
         />
       )}
     </svg>
@@ -123,7 +127,9 @@ function Logged({ log }: { log: StreakDayLog }) {
  * the way to the badges with how close the next one is.
  *
  * Three marks, three things: a day logged, the plan's rest day, a day off
- * covered by the one in any seven. A tap on a day says which, and what was
+ * covered by the one in any seven. A fourth shows only on a streak that
+ * holds one: a day off for being ill or hurt, which it stood still over
+ * (D2). A tap on a day says which, and what was
  * logged on it, only as far as the streak itself knows; the paragraph of
  * rules went, since each day says its own part. Streak1's register holds:
  * no freezes, shields or tokens, and nothing about a streak at risk. The
@@ -145,6 +151,7 @@ export default function StreakScreen({
     activeDates,
     bridgedDates: liveBridged,
     restDates: liveRest,
+    heldDates: liveHeld,
     loggedOn,
     pickUp,
     pickUpOff,
@@ -157,6 +164,7 @@ export default function StreakScreen({
   const shown = pickUp?.was ?? currentStreak;
   const bridgedDates = pickUpOff?.bridgedDates ?? liveBridged;
   const restDates = pickUpOff?.restDates ?? liveRest;
+  const heldDates = pickUpOff?.heldDates ?? liveHeld;
   const known = !loading && !loadFailed;
   const titleId = useId();
   // Closed, it leaves the way it came (Home's `AnimatePresence`).
@@ -181,7 +189,11 @@ export default function StreakScreen({
   const month = streakMonth(
     new Date(current.getFullYear(), current.getMonth() - shownBack, 1),
     known ? activeDates : new Set(),
-    { rest: known ? restDates : [], off: known ? bridgedDates : [] },
+    {
+      rest: known ? restDates : [],
+      off: known ? bridgedDates : [],
+      held: known ? heldDates : [],
+    },
     todayKey,
     // Until the streak is read, or when it couldn't be, no day is known.
     known ? streakReadFrom(todayKey, STREAK_WINDOW_DAYS) : todayKey
@@ -226,6 +238,7 @@ export default function StreakScreen({
     streak: currentStreak,
     todayKept,
     off: bridgedDates,
+    held: heldDates,
     todayKey,
   });
   const longest =
@@ -235,7 +248,7 @@ export default function StreakScreen({
         ? `Longest ${standing.longest} ${standing.longest === 1 ? "day" : "days"}`
         : null;
   const words = chosen && dayWords(chosen, currentStreak, pickUp?.will ?? null);
-  const marks = (["logged", "rest", "off"] as const).filter((state) =>
+  const marks = (["logged", "rest", "off", "held"] as const).filter((state) =>
     month.days.some((day) => day.state === state)
   );
   const cell = (day: StreakCalendarDay) => {

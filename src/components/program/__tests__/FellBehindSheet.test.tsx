@@ -25,12 +25,33 @@ vi.mock("@/features/program/raceWeeksAhead", async (importOriginal) => ({
   >()),
   raceLongRunReach: () => reachStub.value,
 }));
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+/* Whether a rebuild changes the week is `rebuildPreview.test.ts`'s, on the
+   real engine; here, what the sheet does with the answer. */
+const rebuildStub = vi.hoisted(() => ({ changes: true }));
+vi.mock("@/features/program/rebuildPreview", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/program/rebuildPreview")
+  >()),
+  rebuildChangesWeek: () => rebuildStub.changes,
+}));
+import {
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import type { ComponentProps } from "react";
 import FellBehindSheet from "../FellBehindSheet";
 import type { RaceLongRunReach } from "@/features/program/runPlanTiming";
 import type { UserProfile } from "@/lib/auth";
-import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
+import type { ProgramState } from "@/features/program/programTypes";
 import {
   APPLIED,
   type ProgramOutcome,
@@ -81,6 +102,7 @@ function setup({
 
 describe("FellBehindSheet", () => {
   beforeEach(() => {
+    rebuildStub.changes = true;
     vi.useRealTimers();
   });
 
@@ -602,5 +624,343 @@ describe("sport-coding — the return sheets are two colours, not one", () => {
        preference. If this ever stops being a running surface, the rule
        above stops applying and this test should be the one that says so. */
     expect(read("../FellBehindSheet.tsx")).toMatch(/text-running/);
+  });
+});
+
+/** D3: a button that gives the same week back is not offered. */
+describe("FellBehindSheet — a rebuild that would change nothing", () => {
+  beforeEach(() => {
+    rebuildStub.changes = false;
+    reachStub.value = null;
+  });
+  const reach = {
+    profile: {
+      uid: "u",
+      runMode: "race_prep",
+      raceGoal: { distance: "half", targetDate: "2026-12-20" },
+    } as unknown as UserProfile,
+    programState: null,
+    recentRuns: [],
+    today: "2026-09-14",
+  };
+
+  it("offers a lighter week in the realign's place after a missed one", async () => {
+    const { onRaceMoved } = setup({ recentLayoff: "none", raceReach: reach });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Make this week easier" })
+    );
+    await waitFor(() =>
+      expect(onRaceMoved).toHaveBeenCalledWith("/program?tab=run&adjust=1")
+    );
+  });
+
+  it.each(["none", "detrained"] as const)(
+    "has no Realign or Rebuild, and says why (%s)",
+    (recentLayoff) => {
+      setup({ recentLayoff, raceReach: reach });
+      expect(
+        screen.queryByRole("button", { name: /Rebuild|Realign/i })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByText(
+          recentLayoff === "detrained"
+            ? "Your plan already starts from where you are."
+            : "This week’s runs stay as planned. If that’s too much, you can make the week easier."
+        )
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /My race moved/i })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Not now/i })
+      ).toBeInTheDocument();
+    }
+  );
+
+  it("keeps the button, and says nothing of it, where the week changes", () => {
+    rebuildStub.changes = true;
+    setup({ recentLayoff: "detrained", raceReach: reach });
+    expect(
+      screen.getByRole("button", { name: /Rebuild my plan/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/already starts from/)).not.toBeInTheDocument();
+  });
+});
+
+/** D3: back from a break with no build week left, the sheet is about the
+ *  race. Who is asked is `nearRace.test.ts`'s. */
+describe("FellBehindSheet — a race with no week left to build in", () => {
+  const TODAY = "2026-09-14";
+  const day = (n: number) =>
+    localDateString(addLocalDays(parseLocalDate(TODAY), n));
+
+  function setupNear(
+    inDays: number,
+    distance = "half",
+    pause?: "ill" | "stopped" | "sore" | "cold"
+  ) {
+    const raceGoal = { distance, targetDate: day(inDays) };
+    const props = {
+      onClose: vi.fn(),
+      dismissFellBehindPrompt: vi.fn(async () => APPLIED),
+      realignRacePlan: vi.fn(async () => {}),
+      onRaceMoved: vi.fn(),
+      onRunEasy: vi.fn(async () => {}),
+    };
+    render(
+      <FellBehindSheet
+        open
+        prompt={basePrompt()}
+        raceModeActive
+        recentLayoff="gap"
+        raceReach={{
+          profile: { runMode: "race_prep", raceGoal } as unknown as UserProfile,
+          programState: {
+            runPlan: {
+              mode: "race_prep",
+              raceGoal,
+              ...(pause && {
+                pause: { kind: pause, since: day(-16), askedWeek: day(-7) },
+              }),
+            },
+          } as unknown as ProgramState,
+          recentRuns: [16, 18, 20].map((n) => ({
+            date: day(-n),
+            distance: 8000,
+            duration: 2880,
+          })),
+          today: TODAY,
+        }}
+        {...props}
+      />
+    );
+    return props;
+  }
+  const tap = async (name: string) =>
+    fireEvent.click(await screen.findByRole("button", { name }));
+  const names = () =>
+    screen.getAllByRole("button").map((b) => b.textContent?.trim());
+  const RACE_CHOICES = [
+    "Run it easy",
+    "Move my race",
+    "Skip this race",
+    "Not now",
+  ];
+
+  it.each([
+    [5, "10k"],
+    [12, "half"],
+    [20, "marathon"],
+  ])(
+    "asks about illness first, then offers three ways, %i days out",
+    async (inDays, distance) => {
+      setupNear(inDays, distance);
+      expect(screen.getByText("Have you been ill?")).toBeInTheDocument();
+      expect(names()).toEqual(["No", "Yes", "Not now"]);
+      await tap("No");
+      expect(await screen.findByText("Your race")).toBeInTheDocument();
+      expect(
+        screen.getAllByText(new RegExp(`Your race is in ${inDays} days`)).length
+      ).toBeGreaterThan(0);
+      expect(names()).toEqual(RACE_CHOICES);
+      expect(screen.queryByText(/Realign|Rebuild|1 of 4 runs/)).toBeNull();
+    }
+  );
+
+  it("offers a build week's runner the usual sheet", () => {
+    setupNear(34);
+    expect(screen.queryByText("Have you been ill?")).toBeNull();
+    expect(screen.getByText(/1 of 4 runs/)).toBeInTheDocument();
+  });
+
+  it("says not to race after a fever or chest symptoms in the last 7 days", async () => {
+    const { onRunEasy, onRaceMoved } = setupNear(12);
+    await tap("Yes");
+    expect(
+      await screen.findByText("Any fever or chest symptoms in the last 7 days?")
+    ).toBeInTheDocument();
+    await tap("Yes");
+    expect(await screen.findByText("Don’t race this one")).toBeInTheDocument();
+    expect(
+      screen.getByText("Ask your doctor before you run hard again.")
+    ).toBeInTheDocument();
+    // The plan's runs are still on: the way to say so to the plan is here.
+    expect(names()).toEqual([
+      "Move my race",
+      "Skip this race",
+      "Take my runs off",
+      "Not now",
+    ]);
+    expect(onRunEasy).not.toHaveBeenCalled();
+    await tap("Take my runs off");
+    await waitFor(() =>
+      expect(onRaceMoved).toHaveBeenCalledWith("/program?tab=run&adjust=ill")
+    );
+  });
+
+  it("puts moving the race first for someone it still hurts, and asks a cold about the fever", async () => {
+    setupNear(12, "half", "sore");
+    expect(screen.getByText(/It still hurts to run/)).toBeInTheDocument();
+    expect(names()).toEqual([
+      "Move my race",
+      "Run it easy",
+      "Skip this race",
+      "Not now",
+    ]);
+    cleanup();
+    setupNear(5, "10k", "cold");
+    expect(screen.getByText(/Any fever or chest symptoms/)).toBeInTheDocument();
+    await tap("No");
+    expect(
+      await screen.findByText("You’ve said you have a cold.")
+    ).toBeInTheDocument();
+  });
+
+  it("offers the three ways to someone who was ill without either", async () => {
+    setupNear(12);
+    await tap("Yes");
+    await screen.findByText(/Any fever or chest symptoms/);
+    await tap("No");
+    await waitFor(() => expect(names()).toEqual(RACE_CHOICES));
+  });
+
+  it("asks someone who has said they are ill neither question", () => {
+    setupNear(12, "half", "ill");
+    expect(screen.getByText("Don’t race this one")).toBeInTheDocument();
+    expect(names()).toEqual(["Move my race", "Skip this race", "Not now"]);
+  });
+
+  it("offers no easy race to someone it hurts to run", () => {
+    setupNear(12, "half", "stopped");
+    expect(names()).toEqual(["Move my race", "Skip this race", "Not now"]);
+  });
+
+  it("Run it easy saves it, and stays open when it didn’t land", async () => {
+    const props = setupNear(12);
+    props.onRunEasy.mockRejectedValueOnce(new Error("offline"));
+    await tap("No");
+    await tap("Run it easy");
+    await waitFor(() => expect(props.onRunEasy).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Run it easy" })
+      ).not.toBeDisabled()
+    );
+    expect(props.onClose).not.toHaveBeenCalled();
+    await tap("Run it easy");
+    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+  });
+
+  it("Move and Skip each open the run plan their own way", async () => {
+    const props = setupNear(12);
+    await tap("No");
+    await tap("Move my race");
+    expect(props.onRaceMoved).toHaveBeenLastCalledWith("/settings/run-plan");
+    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    await tap("Skip this race");
+    await waitFor(() =>
+      expect(props.onRaceMoved).toHaveBeenLastCalledWith(
+        "/settings/run-plan?goal=keep_fit"
+      )
+    );
+  });
+
+  it("sends no word of an illness to analytics", () => {
+    const src = readFileSync(
+      "src/components/program/NearRaceSheet.tsx",
+      "utf8"
+    );
+    const reports = [...src.matchAll(/report\("(\w+)"\)/g)].map((m) => m[1]);
+    expect(new Set(reports)).toEqual(
+      new Set(["easy_race", "shift", "skip_race", "skip", "dismissed"])
+    );
+  });
+});
+
+/** D3: "Plan for three?" in place of a fourth short week's realign. */
+describe("FellBehindSheet — three short weeks of four", () => {
+  const TODAY = "2026-09-14";
+  const day = (n: number) =>
+    localDateString(addLocalDays(parseLocalDate(TODAY), n));
+  beforeEach(() => {
+    localStorage.clear();
+    rebuildStub.changes = true;
+  });
+
+  function setupShortWeeks() {
+    const done = [3, 2, 2, 2];
+    const raceGoal = { distance: "half", targetDate: day(70) };
+    const props = {
+      onClose: vi.fn(),
+      dismissFellBehindPrompt: vi.fn(async () => APPLIED),
+      realignRacePlan: vi.fn(async () => {}),
+      onRaceMoved: vi.fn(),
+      onRunEasy: vi.fn(async () => {}),
+    };
+    return {
+      props,
+      ...render(
+        <FellBehindSheet
+          open
+          prompt={{ ...basePrompt(), realRunCount: 2, weeklyTarget: 5 }}
+          raceModeActive
+          recentLayoff="none"
+          raceReach={{
+            profile: {
+              runMode: "race_prep",
+              raceGoal,
+              weeklyRunDaysTarget: 5,
+            } as unknown as UserProfile,
+            programState: {
+              runPlan: { mode: "race_prep", raceGoal },
+              runWeekHistory: done.map((_, i) => ({
+                weekKey: day(-28 + 7 * i),
+                runDays: [0, 1, 2, 3, 4].map((d) => ({
+                  id: `${i}-${d}`,
+                  date: day(-28 + 7 * i + d),
+                })),
+              })),
+            } as unknown as ProgramState,
+            recentRuns: done.flatMap((count, i) =>
+              Array.from({ length: count }, (_, r) => ({
+                date: day(-28 + 7 * i + r),
+                distance: 6000,
+                duration: 2100,
+              }))
+            ),
+            today: TODAY,
+          }}
+          {...props}
+        />
+      ),
+    };
+  }
+
+  it("asks whether to plan for what they run, and opens the plan on it", async () => {
+    const { props } = setupShortWeeks();
+    expect(
+      screen.getByText(
+        "You’ve been running two or three times a week. Plan for three? Your plan has five runs a week."
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Plan for three" }));
+    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    expect(props.onRaceMoved).toHaveBeenCalledWith(
+      "/settings/run-plan?runDays=3"
+    );
+  });
+
+  it("asks once a block", async () => {
+    const first = setupShortWeeks();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    await waitFor(() => expect(first.props.onClose).toHaveBeenCalled());
+    first.unmount();
+    setupShortWeeks();
+    expect(
+      screen.queryByRole("button", { name: "Plan for three" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Realign my plan/ })
+    ).toBeInTheDocument();
   });
 });

@@ -180,6 +180,20 @@ describe("the plan's rest days keep the streak (App1 Q32)", () => {
     ).toBe(false);
   });
 
+  it("ill for three weeks: held, and neither nudge asks for a log (D2)", () => {
+    // Lifted Sunday 10 May and ill from the 11th; the app last opened then.
+    const input = base({
+      currentStreak: 12,
+      anchorStreak: 12,
+      anchorDate: "2026-05-10",
+      keptThrough: "2026-08-08",
+    });
+    expect(keptToday(input, NOW)).toBe(true);
+    // The count is the one it had: nothing on the server adds a held day.
+    expect(savableStreak(input, NOW)).toBe(12);
+    expect(shouldSendStreakNudge(input, NOW)).toBe(false);
+  });
+
   it("the training day after a rest weekend: kept through yesterday, so sent", () => {
     // Lifted Friday 29 May; Saturday and Sunday rested; Monday lifts.
     const input = base({

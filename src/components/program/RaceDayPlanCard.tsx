@@ -24,35 +24,50 @@ import {
   type RaceDistance,
 } from "@/lib/raceDayPlan";
 import { sessionFuelingLine } from "@/lib/fueling";
-import type { RunFitnessInput } from "@/lib/runPaces";
+import type { UserProfile } from "@/lib/auth";
+import { usePacedFromBeforeBreak } from "@/hooks/usePacedFromBeforeBreak";
 
+interface RaceDayPlanProps {
+  distance: RaceDistance;
+  targetTimeS?: number | null;
+  runFitness?: UserProfile["runFitness"];
+  recentWeeklyKm?: number | null;
+  /** The runner is just back from a break, so the running the times are read
+   *  from is from before it. */
+  beforeBreak?: boolean;
+}
+
+/** The phase gate. The card under it reads half a year of runs for a break
+ *  (F3), so it mounts only when it shows. */
 export default function RaceDayPlanCard({
+  currentWeek,
+  totalWeeks,
+  ...plan
+}: RaceDayPlanProps & {
+  currentWeek: number | null;
+  totalWeeks: number | null;
+}) {
+  return raceDayPlanVisible(currentWeek, totalWeeks, plan.distance) ? (
+    <RaceDayPlan {...plan} />
+  ) : null;
+}
+
+function RaceDayPlan({
   distance,
   targetTimeS,
   runFitness,
   recentWeeklyKm,
-  currentWeek,
-  totalWeeks,
   beforeBreak = false,
-}: {
-  distance: RaceDistance;
-  targetTimeS?: number | null;
-  runFitness?: RunFitnessInput | null;
-  recentWeeklyKm?: number | null;
-  currentWeek: number | null;
-  totalWeeks: number | null;
-  /** The runner is just back from a break, so the running the times are read
-   *  from is from before it. */
-  beforeBreak?: boolean;
-}) {
+}: RaceDayPlanProps) {
   const unit = useDistanceUnit();
-  if (!raceDayPlanVisible(currentWeek, totalWeeks, distance)) return null;
+  const afterBreak = usePacedFromBeforeBreak(runFitness);
   const vm = buildRaceDayPlan({
     distance,
     targetTimeS,
     runFitness,
     recentWeeklyKm,
     beforeBreak,
+    afterBreak,
   });
   if (!vm) return null;
 
@@ -91,11 +106,13 @@ export default function RaceDayPlanCard({
             >
               {g.tier}
             </span>
-            <span className="text-sm font-semibold font-mono tabular-nums text-foreground min-w-[72px]">
-              {g.label}
-            </span>
-            <span className="text-xs text-muted-foreground min-w-0 truncate">
-              {g.detail}
+            {/* Where a time comes from is the point of the row, so it wraps
+                under the time at a large text size and is never cut. */}
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+              <span className="text-sm font-semibold font-mono tabular-nums text-foreground min-w-[72px]">
+                {g.label}
+              </span>
+              <span className="text-xs text-muted-foreground">{g.detail}</span>
             </span>
           </div>
         ))}

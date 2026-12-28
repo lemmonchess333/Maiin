@@ -25,6 +25,8 @@ import {
   raceCheckDismissKey,
   raceLongRunCheck,
 } from "@/features/program/raceLongRunCheck";
+import { nearRaceAfterBreak } from "@/features/program/nearRace";
+import { useRebuildChanges } from "@/features/program/useRebuildChanges";
 import { lighterWeekAllowed } from "@/features/program/weekPrescription";
 import { usePerformanceWeeks } from "@/hooks/usePerformance";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
@@ -40,6 +42,7 @@ import {
   rollingWindowStart,
 } from "@/lib/dateHelpers";
 import type { DistanceUnit } from "@/lib/distanceUnits";
+import { currentFellBehindPrompt } from "@/lib/fellBehindPrompt";
 import { haptic } from "@/lib/haptic";
 import { restPhoto } from "@/lib/homePhotos";
 import { layOutWeek } from "@/lib/layOutWeek";
@@ -53,6 +56,7 @@ import {
   type WeekOfferKind,
 } from "@/lib/reviewWeekOffers";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
+import { NOT_THIS_WEEK } from "@/lib/scheduledRunStatus";
 import { SAVED_WORKOUTS } from "@/lib/savedWorkouts";
 import { toast } from "@/lib/toast";
 import { upNext, type UpNextSession } from "@/lib/upNext";
@@ -132,6 +136,8 @@ function weekCount(
 function DayRow({ day }: { day: WeekAheadDay }) {
   const date = parseLocalDate(day.dateKey);
   const quiet = day.past || day.beforeStart;
+  // A run taken out of a crowded week says so in its dose's place.
+  const runNote = day.run?.notThisWeek ? NOT_THIS_WEEK : day.run?.dose;
   return (
     <li className="row-divider flex min-h-11 items-start gap-3 py-2 [--row-start:calc(3.5*var(--text-sm)+0.75rem)] [--row-end:0px]">
       {/* In ems, so the column grows with larger text and "Today" stays
@@ -182,14 +188,22 @@ function DayRow({ day }: { day: WeekAheadDay }) {
               <p className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="size-2 shrink-0 rounded-full bg-running"
+                  className={cn(
+                    "size-2 shrink-0 rounded-full",
+                    day.run.notThisWeek ? "bg-muted-foreground" : "bg-running"
+                  )}
                 />
-                <span className="min-w-0">
+                <span
+                  className={cn(
+                    "min-w-0",
+                    day.run.notThisWeek && "text-muted-foreground"
+                  )}
+                >
                   {day.run.name}
-                  {day.run.dose && (
+                  {runNote && (
                     <span className="text-muted-foreground">
                       {"\u00A0· "}
-                      {day.run.dose}
+                      {runNote}
                     </span>
                   )}
                 </span>
@@ -210,7 +224,9 @@ function plannedCounts({ days, lifts, runs }: WeekAheadView): {
   /* A runner with no run plan has no count of runs, but the days still
      draw the ones they run: the figure counted the lifts alone over a list
      that held both. */
-  const drawn = days.filter((d) => d.run && !d.beforeStart).length;
+  const drawn = days.filter(
+    (d) => d.run && !d.run.notThisWeek && !d.beforeStart
+  ).length;
   return { lifts, runs: runs ?? (drawn > 0 ? drawn : null) };
 }
 
@@ -244,7 +260,7 @@ function WeekPlan({
    *  without its runs. */
   loading: boolean;
 }) {
-  const { days, liftOrder, planLine } = view;
+  const { days, liftOrder, planLine, runsOff } = view;
   const { lifts, runs } = plannedCounts(view);
   const count = weekCount(lifts, runs);
   if (loading) {
@@ -267,9 +283,21 @@ function WeekPlan({
           <LiftOrder order={liftOrder} />
         </div>
       ) : (
-        <p className="text-base text-muted-foreground">
-          Train when it suits you. Log it and it counts.
-        </p>
+        !runsOff && (
+          <p className="text-base text-muted-foreground">
+            Train when it suits you. Log it and it counts.
+          </p>
+        )
+      )}
+      {/* D2: why the week holds no runs, or nothing at all, in the plan's
+          own words for it. */}
+      {runsOff && (
+        <div className="space-y-1">
+          <p className="text-base font-semibold text-foreground">
+            {runsOff.title}
+          </p>
+          <p className="text-sm text-muted-foreground">{runsOff.body}</p>
+        </div>
       )}
       <DayList days={days} />
     </div>
@@ -402,9 +430,22 @@ function UpNext({
               {`${count.parts ?? `${count.value} ${count.noun}`} this week`}
             </InlineNumerals>
           ) : (
-            "Train when it suits you. Log it and it counts."
+            (view.runsOff?.title ??
+            "Train when it suits you. Log it and it counts.")
           )}
         </p>
+        {/* D2: why the week holds no runs, or nothing at all, in the plan's
+            own words for it. With lifts still planned the figure above is
+            theirs, so the title is said here too. */}
+        {view.runsOff && !program.loading && (
+          <p className="text-sm text-muted-foreground">
+            <InlineNumerals>
+              {planned
+                ? `${view.runsOff.title}. ${view.runsOff.body}`
+                : view.runsOff.body}
+            </InlineNumerals>
+          </p>
+        )}
         {view.planLine && !program.loading && (
           <p className="text-sm text-muted-foreground">
             <InlineNumerals>{view.planLine}</InlineNumerals>
@@ -491,7 +532,7 @@ function OfferCard({
      both sports. */
   const lead = offer.sport === "run" ? "sport-tinted" : "secondary";
   const taken = status === "done" || status === "undoing";
-  const accept = (
+  const accept = offer.acceptLabel && (
     <Button
       key="accept"
       variant={offer.routeFirst ? "ghost" : lead}
@@ -505,7 +546,7 @@ function OfferCard({
   const route = offer.route && (
     <Button
       key="route"
-      variant={offer.routeFirst ? lead : "ghost"}
+      variant={offer.routeFirst || !offer.acceptLabel ? lead : "ghost"}
       loading={status === "busy" && busyAction === "route"}
       disabled={locked || status === "busy"}
       onClick={onRoute}
@@ -638,7 +679,35 @@ function WeekAgreement({
     raceCheckDismissKey(raceCheck?.weekKey ?? null)
   );
   const raceModeActive = profile?.runMode === "race_prep" && !!profile.raceGoal;
-  const prompt = programState?.pendingFellBehindPrompt;
+  const prompt = currentFellBehindPrompt(programState, todayKey);
+  /* D3: a race with no week left to build in is asked about on Home and
+     Train, where the person is first asked whether they have been ill. A
+     realign changes nothing there, so the review offers none. */
+  const raceIsNext = useMemo(
+    () =>
+      nearRaceAfterBreak({
+        profile,
+        programState,
+        recentRuns: program.recentRuns,
+        today: todayKey,
+      }) !== null,
+    [profile, programState, program.recentRuns, todayKey]
+  );
+  const realignAsked =
+    raceModeActive &&
+    !raceIsNext &&
+    (prompt !== null || (raceCheck !== null && !raceCheckNotice.dismissed));
+  const realignChanges = useRebuildChanges(
+    realignAsked
+      ? {
+          profile,
+          programState,
+          recentLayoff: program.recentLayoff,
+          recentRuns: program.recentRuns,
+          today: todayKey,
+        }
+      : null
+  );
 
   /* New paces, as the run summary offers them (Run24 (4)). Read only for
      someone with paces to change. */
@@ -663,15 +732,19 @@ function WeekAgreement({
 
   const offers = reviewWeekOffers({
     fellBehind:
-      raceModeActive && prompt
+      raceModeActive && prompt && !raceIsNext && realignChanges !== null
         ? {
             realRunCount: prompt.realRunCount,
             weeklyTarget: prompt.weeklyTarget,
           }
         : null,
+    realignChanges: realignChanges !== false,
     recentLayoff: program.recentLayoff,
     raceCheck:
-      raceCheck && !raceCheckNotice.dismissed && profile?.raceGoal
+      raceCheck &&
+      !raceCheckNotice.dismissed &&
+      profile?.raceGoal &&
+      realignChanges !== null
         ? { ...raceCheck, distance: profile.raceGoal.distance }
         : null,
     lighterWeek:
@@ -738,7 +811,7 @@ function WeekAgreement({
             ? realignResultMessage({
                 timing: result.timing,
                 distance: profile.raceGoal.distance,
-                totalWeeks: result.totalWeeks,
+                weeksLeft: result.weeksLeft,
               })
             : "Plan realigned.";
           if (offer.kind === "race-check") raceCheckNotice.dismiss();

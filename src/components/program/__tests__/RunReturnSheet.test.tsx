@@ -6,7 +6,9 @@
  *      closes the sheet and starts nothing.
  *   2. It states the gap and nothing else: no missed-run count, no streak,
  *      no loss framing, for the person who has just come back.
- *   3. Each opening reports one answer, paired with the coordinator's
+ *   3. On a run-walk ladder it starts the plan's own session, and from three
+ *      weeks away asks first where to pick up (E2).
+ *   4. Each opening reports one answer, paired with the coordinator's
  *      `return_surface_shown` for the `run-return` surface.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -19,6 +21,13 @@ const unlockSpeech = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/speechUnlock", () => ({ unlockSpeech }));
 
 import RunReturnSheet from "../RunReturnSheet";
+import type { UserProfile } from "@/lib/auth";
+import type { ProgramState } from "@/features/program/programTypes";
+import {
+  APPLIED,
+  type ProgramOutcome,
+} from "@/features/program/programOutcome";
+import { starterRunPlan } from "@/features/program/starterWeek";
 
 /** A paragraph by its whole text: the sheet sets its numerals in their own
  *  font (`InlineNumerals`), so the words and the figure are separate nodes. */
@@ -89,6 +98,121 @@ describe("RunReturnSheet — what it offers", () => {
       .map((b) => b.textContent ?? "")
       .filter((t) => /easy run|not now/i.test(t));
     expect(labels).toEqual(["Start with an easy run", "Not now"]);
+  });
+});
+
+describe("RunReturnSheet — someone on a ladder of stages (E2)", () => {
+  const TODAY = "2026-10-08";
+  const WEEK = "2026-10-05";
+  const profile = { uid: "u", runMode: "starter" } as UserProfile;
+  const starterOn = (stage: number, leftOff?: number) =>
+    ({
+      runDays: [],
+      runPlan: starterRunPlan(stage, WEEK, "2026-09-07", { leftOff }),
+    }) as unknown as ProgramState;
+
+  function onLadder(
+    daysAway: number,
+    programState: ProgramState,
+    returnToStage = vi.fn(async () => APPLIED as ProgramOutcome),
+    planned?: { id: string; name: string; dose: string }
+  ) {
+    const onClose = vi.fn();
+    const onEasyRun = vi.fn();
+    const sheet = (state: ProgramState) => (
+      <RunReturnSheet
+        open
+        onClose={onClose}
+        onEasyRun={onEasyRun}
+        daysAway={daysAway}
+        profile={profile}
+        programState={state}
+        planned={planned}
+        todayKey={TODAY}
+        returnToStage={returnToStage}
+      />
+    );
+    const { rerender } = render(sheet(programState));
+    return {
+      onClose,
+      onEasyRun,
+      returnToStage,
+      planIs: (state: ProgramState) => rerender(sheet(state)),
+    };
+  }
+
+  it("picks up with the plan's own session after two weeks", async () => {
+    const { onEasyRun } = onLadder(16, starterOn(2));
+    expect(
+      paragraph("It’s been about 2 weeks since your last run")
+    ).toBeInTheDocument();
+    expect(paragraph(/^Pick up with Run-walk 2\. /)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start Run-walk 2" }));
+    await waitFor(() => expect(onEasyRun).toHaveBeenCalledWith("run_walk_2"));
+  });
+
+  it("offers no 20 minutes without a walk beside today's run-walk", () => {
+    onLadder(16, starterOn(2), undefined, {
+      id: "run_walk_2",
+      name: "Run-walk 2",
+      dose: "24 min",
+    });
+    expect(screen.queryByRole("button", { name: /Take it easy/ })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Start Run-walk 2" })
+    ).toBeInTheDocument();
+  });
+
+  it("asks where from after three, two stages back first, then offers the run", async () => {
+    const { returnToStage, onClose, onEasyRun, planIs } = onLadder(
+      24,
+      starterOn(5)
+    );
+    const back = screen.getByRole("button", { name: RUN_RETURN.stagesBack });
+    expect(back).toHaveTextContent("Run-walk 3");
+    expect(
+      screen.getByRole("button", { name: RUN_RETURN.leftOff })
+    ).toHaveTextContent("Run-walk 5");
+    fireEvent.click(back);
+    await waitFor(() => expect(returnToStage).toHaveBeenCalledWith("back", 24));
+    planIs(starterOn(3));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Start Run-walk 3" })
+    );
+    await waitFor(() => expect(onEasyRun).toHaveBeenCalledWith("run_walk_3"));
+    expect(track.mock.calls.map(([, p]) => p.choice)).toEqual(["stages_back"]);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("offers where they left off when the plan has already stepped back", async () => {
+    const { returnToStage } = onLadder(40, starterOn(4, 6));
+    expect(
+      screen.getByRole("button", { name: RUN_RETURN.stagesBack })
+    ).toHaveTextContent("Run-walk 4");
+    const leftOff = screen.getByRole("button", { name: RUN_RETURN.leftOff });
+    expect(leftOff).toHaveTextContent("Run-walk 6");
+    fireEvent.click(leftOff);
+    await waitFor(() =>
+      expect(returnToStage).toHaveBeenCalledWith("left-off", 40)
+    );
+  });
+
+  it("stays on the question when the stage couldn't be saved", async () => {
+    const refused = vi.fn(
+      async () => ({ status: "failed" }) as unknown as ProgramOutcome
+    );
+    const { onClose } = onLadder(24, starterOn(5), refused);
+    fireEvent.click(
+      screen.getByRole("button", { name: RUN_RETURN.stagesBack })
+    );
+    await waitFor(() => expect(refused).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: RUN_RETURN.leftOff })
+      ).toBeEnabled()
+    );
+    expect(track).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 

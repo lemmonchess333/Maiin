@@ -125,7 +125,14 @@ import {
 import { nextUpIndex } from "@/features/program/nextUpCursor";
 import { isLowerBodyDay } from "@/features/program/easierToday";
 import { isRaceRestDay } from "@/features/program/raceRest";
-import { afterRaceOrder, legFreeWindow } from "@/features/program/afterRace";
+import {
+  afterRaceOrder,
+  legFreeWindow,
+  openingOrder,
+  raceNotRun,
+} from "@/features/program/afterRace";
+import { opensAroundCarried } from "@/features/program/carriedLifts";
+import { awaitsRollover } from "@/features/program/carriedRun";
 import { legSets } from "@/features/program/legSets";
 import { isLongScheduledRun } from "./runSpacing";
 import { runModeWithPlan } from "@/features/program/programMaintenance";
@@ -887,7 +894,8 @@ export function manageLiftOn(day: LayoutDay | null): ResolvedLift {
  * (Home's "tomorrow"); the week itself is laid out when it comes. Tropos
  * heuristic: a race week's single session (`raceWeekSession`) is decided
  * at the rollover, so it is not foreseen here. The week after a race is
- * (`layAfterRace`): it is what "tomorrow" says on race day.
+ * (`layAfterRace`): it is what "tomorrow" says on race day, unless the race
+ * was not run (`raceNotRun`, by the runs saved in the week laid out).
  */
 export function liftsOpeningNextWeek(
   week: WeekLayout,
@@ -896,7 +904,7 @@ export function liftsOpeningNextWeek(
 ): { date: string; lift: LayoutLift }[] {
   const plan = programState?.workouts ?? [];
   if (plan.length === 0) return [];
-  const lead = week.stillToDo[0]?.index ?? 0;
+  const lead = week.stillToDo[0]?.index ?? -1;
   const isLiftDay = liftDayTest(profile);
   const startKey = startDayKey(profile?.createdAt);
   const nextWeek = weekDays(
@@ -907,9 +915,18 @@ export function liftsOpeningNextWeek(
       !beforeStart(d, startKey) &&
       !isRaceRestDay(programState?.runPlan, d)
   );
-  const rotated = plan.map((_, k) => (lead + k) % plan.length);
+  const rotated = openingOrder(
+    plan,
+    lead,
+    lead !== 0 || plan.some((day) => day.completed)
+  );
+  const saved = week.entries.flatMap((entry) =>
+    entry.sport === "run" && entry.savedRunId !== null
+      ? [{ date: entry.doneOn ?? entry.date }]
+      : []
+  );
   const order =
-    programState?.raceWeek === "race"
+    programState?.raceWeek === "race" && !raceNotRun(programState, saved)
       ? afterRaceOrder(
           rotated.map((i) => ({
             ...plan[i],
@@ -920,6 +937,17 @@ export function liftsOpeningNextWeek(
           legFreeWindow(programState)
         ).order.map((k) => rotated[k])
       : rotated;
+  // D4: Sunday's long run put on tomorrow has a lift with no leg work first,
+  // where there is one (`withLiftsAroundCarried`). The rollover settles the
+  // days after it.
+  if (
+    programState?.runDays?.some(
+      (run) => awaitsRollover(run) && run.date === nextWeek[0]
+    )
+  )
+    order.unshift(
+      ...order.splice(opensAroundCarried(order.map((i) => plan[i])), 1)
+    );
   return nextWeek.slice(0, plan.length).map((date, k) => {
     const index = order[k];
     return {

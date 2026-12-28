@@ -22,6 +22,7 @@ import {
 } from "@/features/program/runningStartDraft";
 import { isNonRaceGoal, type NonRaceGoal } from "@/lib/nonRaceGoal";
 import RunningBaselineSettings from "@/components/run/RunningBaselineSettings";
+import { usePacedFromBeforeBreak } from "@/hooks/usePacedFromBeforeBreak";
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { datedRuns } from "@/features/program/fetchRecentLayoff";
 import { LONGEST_RECENT_RUN_DAYS } from "@/features/program/layoffDetection";
@@ -76,6 +77,7 @@ import { rollingStartLine } from "@/features/program/rollingAfterRecovery";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatClock } from "@/utils/formatters";
 import { useSearchParams } from "react-router-dom";
+import { RUN_DAYS_PARAM } from "@/lib/plannedDaysOffer";
 import { Minus, Plus } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -423,9 +425,50 @@ function parseGoalDeepLink(
     : null;
 }
 
+/** One function for the life of the module, so it runs as the row mounts and
+ *  not on every draw. */
+const bringIntoView = (row: HTMLElement | null) =>
+  row?.scrollIntoView?.({ block: "center" });
+
+/** `?runDays=3` (`runDaysPath`): the number of run days to open on, or null. */
+function parseRunDaysLink(params: URLSearchParams): number | null {
+  const days = Number(params.get(RUN_DAYS_PARAM));
+  return Number.isInteger(days) && days >= MIN_RACE_RUN_DAYS && days <= 7
+    ? days
+    : null;
+}
+
 /** A weekly running goal as `?goal=weekly` first offers it: runs, three a
  *  week, the control's own first count for runs. */
 const WEEKLY_RUNS_GOAL: NonRaceGoal = { kind: "runs", target: 3 };
+
+/** How a goal time compares with the runner's fitness, mounted once there is
+ *  a time to compare: it reads half a year of runs for a break (F3). */
+function RaceTargetLine({
+  profile,
+  distance,
+  targetTimeS,
+  avgWeeklyKm,
+}: {
+  /** The profile being saved against, which holds the unit too. */
+  profile: UserProfile;
+  distance: Parameters<typeof raceTargetVerdict>[0]["distance"];
+  targetTimeS: number;
+  avgWeeklyKm: number | null;
+}) {
+  const afterBreak = usePacedFromBeforeBreak(profile.runFitness);
+  const verdict = raceTargetVerdict({
+    distance,
+    targetTimeS,
+    runFitness: profile.runFitness ?? null,
+    unit: resolveDistanceUnit(profile.preferredDistanceUnit),
+    avgWeeklyKm,
+    afterBreak,
+  });
+  return verdict ? (
+    <p className="text-xs text-muted-foreground">{verdict.line}</p>
+  ) : null;
+}
 
 export default function RunPlanSettings({
   recentLayoff = "none",
@@ -533,8 +576,14 @@ export default function RunPlanSettings({
     saved.runMode === "race_prep" || saved.runMode === "rolling"
       ? Math.min(MIN_RACE_RUN_DAYS, saved.weeklyRunDays)
       : MIN_RACE_RUN_DAYS;
+  /* D3: "Plan for three?" opens on that many run days, over an older
+     draft, as the goal links do. Nothing changes until it is saved. */
+  const [daysLink] = useState(() => parseRunDaysLink(searchParams));
   const [weeklyRunDays, setWeeklyRunDays] = useState<number>(() =>
-    Math.max(minRunDays, storedDraft?.weeklyRunDays ?? saved.weeklyRunDays)
+    Math.max(
+      minRunDays,
+      daysLink ?? storedDraft?.weeklyRunDays ?? saved.weeklyRunDays
+    )
   );
   /* A plan with no race date is the programme's alone (`rollingGoalOf`):
      the profile says free running. `useProgram` can hand the programme
@@ -565,7 +614,7 @@ export default function RunPlanSettings({
       ? {
           runMode: saved.runMode,
           rollingGoal: savedRollingGoal ?? rollingGoal,
-          weeklyRunDays: Math.max(minRunDays, saved.weeklyRunDays),
+          weeklyRunDays: Math.max(minRunDays, daysLink ?? saved.weeklyRunDays),
         }
       : { runMode, rollingGoal, weeklyRunDays };
     setOpened({
@@ -1585,35 +1634,23 @@ export default function RunPlanSettings({
                   Enter a time like {goalTimeExample(raceDistance)}.
                 </p>
               )}
-              {(() => {
-                const verdict = raceTargetVerdict({
-                  distance: raceDistance,
-                  targetTimeS: raceTimeParsed ?? undefined,
-                  runFitness: profile.runFitness ?? null,
-                  /* From the profile PROP rather than the auth hook: this
-                 component is handed the authoritative profile it saves
-                 against, and reading the unit from anywhere else could
-                 disagree with the one being edited. */
-                  unit: resolveDistanceUnit(profile.preferredDistanceUnit),
-                  avgWeeklyKm:
+              {raceTimeParsed && profile.runFitness ? (
+                <RaceTargetLine
+                  distance={raceDistance}
+                  targetTimeS={raceTimeParsed}
+                  profile={profile}
+                  avgWeeklyKm={
                     recentContext && recentContext.count > 0
                       ? recentContext.averageWeeklyKm
-                      : null,
-                });
-                if (!verdict) {
-                  return raceTimeParsed && !profile.runFitness ? (
-                    <p className="text-xs text-muted-foreground">
-                      Add your running fitness below to see how this goal
-                      compares with your recent running.
-                    </p>
-                  ) : null;
-                }
-                return (
-                  <p className="text-xs text-muted-foreground">
-                    {verdict.line}
-                  </p>
-                );
-              })()}
+                      : null
+                  }
+                />
+              ) : raceTimeParsed ? (
+                <p className="text-xs text-muted-foreground">
+                  Add your running fitness below to see how this goal compares
+                  with your recent running.
+                </p>
+              ) : null}
             </div>
           )}
 
@@ -1626,11 +1663,30 @@ export default function RunPlanSettings({
           {/* ── Run days per week (race prep and a plan with no race date;
           freeform has no schedule) ── */}
           {(runMode === "race_prep" || runMode === "rolling") && (
-            <div className="flex items-center justify-between gap-3">
+            <div
+              // The offer that opened this is about this row.
+              ref={daysLink === null ? undefined : bringIntoView}
+              className="flex items-center justify-between gap-3"
+            >
               <div className="min-w-0">
                 <SectionHeading size="compact">
                   Run days per week
                 </SectionHeading>
+                {daysLink !== null &&
+                  weeklyRunDays === daysLink &&
+                  weeklyRunDays !== saved.weeklyRunDays && (
+                    <p className="mt-1 text-xs font-medium text-foreground">
+                      Changed from{" "}
+                      <span className="font-mono tabular-nums">
+                        {saved.weeklyRunDays}
+                      </span>{" "}
+                      to{" "}
+                      <span className="font-mono tabular-nums">
+                        {weeklyRunDays}
+                      </span>
+                      . Save to use it.
+                    </p>
+                  )}
                 {liftDays + weeklyRunDays > 7 && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     <span className="font-mono tabular-nums">{liftDays}</span>{" "}

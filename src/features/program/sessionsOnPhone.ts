@@ -18,6 +18,8 @@ import {
   readStoredRunSummary,
   RUN_RESUME_MAX_AGE_MS,
 } from "@/lib/runResumeStorage";
+import { hasPendingProgrammeCompletion } from "@/lib/offlineQueue";
+import { isLiftSessionOpen } from "./openLiftSession";
 import type { ProgramState } from "./programTypes";
 import { countedSets } from "./setLabels";
 
@@ -76,4 +78,19 @@ export function planWeeksLiftOnPhone(
     if (!planned || planned.completed || planned.skipped) return false;
     return countedSets(draft.setLogs.flat()).some((set) => set.completed);
   });
+}
+
+/** Whether a lift of the plan's is open on this device, finished and still
+ *  waiting to sync, or partway through on this phone: the plan's order must
+ *  not move under it, or its finish finds another session in its place. */
+export function liftUnderWay(
+  uid: string | undefined,
+  programState: ProgramState
+): boolean {
+  return (
+    isLiftSessionOpen() ||
+    (!!uid &&
+      (hasPendingProgrammeCompletion(uid) ||
+        planWeeksLiftOnPhone(uid, programState)))
+  );
 }

@@ -16,10 +16,11 @@ const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
  * carried the day shows its count as stored.
  *
  * The day is the profile's `lastActiveDate`, which since App1 Q32 runs on
- * over the plan's rest days after the last logged day (`keptThrough` in
- * `useStreaks`), so it can be a day ahead: a lifter who lifted on Monday
- * and rests until Thursday shows their streak all week. Someone with no
- * plan has no rest days, and it is their last logged day.
+ * over the plan's rest days after the last logged day, so it can be a day
+ * ahead: a lifter who lifted on Monday and rests until Thursday shows their
+ * streak all week. Someone with no plan has no rest days, and it is their
+ * last logged day. Both numbers are worked out as if nobody had said they
+ * were ill or hurt (`computePublicStreak` in `useStreaks`).
  */
 export function publicStreakAsOf(
   currentStreak: unknown,

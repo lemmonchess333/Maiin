@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
+const { HEALTH_DATA_CONSENT_VERSION } = require("../lib/healthConsent");
 process.env.GCLOUD_PROJECT ||= "demo-tropos";
 
 const admin = require("../lib/adminSdk");
@@ -22,7 +23,7 @@ function request(platform) {
     ...(platform === undefined ? {} : { onboardingPlatform: platform }),
     profileData: setupProfile({ sex: "male", athleteType: "Runner" }),
     // Setup's agreement to store health details (Priv1 call 1).
-    healthDataConsent: { version: 1 },
+    healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
   };
 }
 

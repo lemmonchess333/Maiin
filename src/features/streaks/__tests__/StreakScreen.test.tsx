@@ -21,10 +21,15 @@ const h = vi.hoisted(() => ({
   loading: false,
   loadFailed: false,
   pickUp: null as { was: number; will: number } | null,
-  pickUpOff: null as { restDates: string[]; bridgedDates: string[] } | null,
+  pickUpOff: null as {
+    restDates: string[];
+    bridgedDates: string[];
+    heldDates: string[];
+  } | null,
   active: new Set<string>(),
   bridged: [] as string[],
   rested: [] as string[],
+  held: [] as string[],
   logs: {} as Record<
     string,
     { workouts: string[]; runs: string[]; meals: number }
@@ -45,6 +50,7 @@ vi.mock("../useStreaks", async (importOriginal) => ({
     activeDates: h.active,
     bridgedDates: h.bridged,
     restDates: h.rested,
+    heldDates: h.held,
     loggedOn: (day: string) =>
       h.logs[day] ?? { workouts: ["Push"], runs: [], meals: 0 },
     retryLoad: h.retryLoad,
@@ -87,6 +93,7 @@ beforeEach(() => {
   );
   h.bridged = ["2026-10-22"];
   h.rested = ["2026-10-25"];
+  h.held = [];
   h.logs = {};
   h.today = "2026-10-27";
   onClose.mockClear();
@@ -119,7 +126,11 @@ describe("Your streak", () => {
     h.streak = 0;
     h.pickUp = { was: 12, will: 14 };
     // The live span is empty that morning; the streak's own days off are not.
-    h.pickUpOff = { restDates: h.rested, bridgedDates: h.bridged };
+    h.pickUpOff = {
+      restDates: h.rested,
+      bridgedDates: h.bridged,
+      heldDates: [],
+    };
     h.rested = [];
     h.bridged = [];
     h.today = "2026-10-29";
@@ -170,6 +181,32 @@ describe("Your streak", () => {
     // Nobody without a plan is told of its rest days.
     h.rested = [];
     expect(within(open()).queryByText("Rest day")).toBeNull();
+  });
+
+  it("marks a day off for being ill or hurt apart, and keeps it out of the dates' count (D2)", () => {
+    h.streak = 9;
+    h.active = new Set(
+      Array.from({ length: 9 }, (_, i) => `2026-10-${16 + i}`)
+    );
+    h.bridged = [];
+    h.rested = [];
+    h.held = ["2026-10-27", "2026-10-26", "2026-10-25"];
+    const page = open();
+    // Nine days from the 16th, and the three it stood still over since.
+    expect(page).toHaveTextContent("Since 16 October");
+    expect(within(page).getAllByText("Ill or hurt").length).toBeGreaterThan(0);
+    const sunday = day("Sunday 25 October, ill or hurt");
+    expect(sunday.querySelector("[data-mark]")).toHaveAttribute(
+      "data-mark",
+      "held"
+    );
+    fireEvent.click(sunday);
+    expect(card()).toHaveTextContent(
+      "A day off for being ill or hurt doesn’t break your streak, or count towards it."
+    );
+    cleanup();
+    h.held = [];
+    expect(within(open()).queryByText("Ill or hurt")).toBeNull();
   });
 
   it("opens on today, and says what the tapped day was", () => {

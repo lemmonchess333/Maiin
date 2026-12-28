@@ -120,6 +120,37 @@ function computeRunMove(source, targetDayIndex, weekSchedule) {
   };
 }
 
+/** A run's row with a move laid on it. Rebuilt rather than spread with
+ *  undefined, so a snap-back to the origin DELETES the move markers:
+ *  Firestore rejects undefined, and a stale marker would read as "this run
+ *  was moved" forever. */
+function withMove(rd, patch) {
+  const { movedFromDate: _from, movedToDate: _to, ...rest } = rd;
+  const next = {
+    ...rest,
+    date: patch.date,
+    dayIndex: patch.dayIndex,
+    clashesWithLift: patch.clashesWithLift,
+  };
+  if (patch.movedFromDate) next.movedFromDate = patch.movedFromDate;
+  if (patch.movedToDate) next.movedToDate = patch.movedToDate;
+  return next;
+}
+
+/** Mirror of runReschedule.ts runDaysAfterMove: the week with a run moved,
+ *  and `swapWith` (D4) on the day it left. Null when either date can't be
+ *  resolved. */
+function runDaysAfterMove(runDays, source, targetDayIndex, weekSchedule, swapWith) {
+  const patch = computeRunMove(source, targetDayIndex, weekSchedule);
+  const back = swapWith
+    ? computeRunMove(swapWith, source.dayIndex, weekSchedule)
+    : null;
+  if (!patch || (swapWith && !back)) return null;
+  return runDays.map((rd) =>
+    rd === source ? withMove(rd, patch) : back && rd === swapWith ? withMove(rd, back) : rd
+  );
+}
+
 /** Reviewed source identity/prescription. Pinned against the TS helper. */
 function runMoveSourceSignature(source) {
   return JSON.stringify([
@@ -181,6 +212,7 @@ function runMoveSavedEvidenceRow(id, data, localDateForInstant) {
 module.exports = {
   HARD_RUN_TYPES,
   computeRunMove,
+  runDaysAfterMove,
   dateForDay,
   runOriginDate,
   runMoveSourceSignature,

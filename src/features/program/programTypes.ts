@@ -2,6 +2,7 @@
    PROGRAM ENGINE TYPES
 ================================ */
 
+import type { RanAll, RunningBefore } from "@/types/run";
 import type { LiftUnit } from "@/lib/liftLoad";
 import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
 import { catalogueName } from "@/lib/exerciseNames";
@@ -383,8 +384,10 @@ export interface WorkoutDay {
    */
   dayRole?: DayRole;
   /** Where the day was in the plan's order before the week after a race
-   *  moved it (`layAfterRace`). The next rollover puts it back and drops
-   *  this, so one race never leaves two leg days side by side for good. */
+   *  moved it (`layAfterRace`), or Sunday's long run done on that week's
+   *  Monday (`withLiftsAroundCarried`). The next rollover puts it back and
+   *  drops this, so one race never leaves two leg days side by side for
+   *  good. */
   placeBeforeRace?: number;
 }
 
@@ -450,8 +453,9 @@ export interface RunWeekSnapshot {
 }
 
 /** How many run weeks the plan keeps: the review's week and the one before
- *  it, which it counts beside it. */
-export const RUN_WEEKS_KEPT = 2;
+ *  it, which it counts beside it, and the four that "Plan for three?" reads
+ *  (D3, `plannedDaysOffer.ts`). */
+export const RUN_WEEKS_KEPT = 4;
 
 /**
  * PROGRAM-DELOAD-01: pre-deload stash written by the server
@@ -702,6 +706,14 @@ export interface ScheduledRunDay {
    *  `scheduledRunStatus.ts` per Q2 P27's derivation formula. */
   status?: ScheduledRunStatus | LegacyScheduledRunStatus;
 
+  /** Why a `skipped` run is off the week, when the person said so for the
+   *  week and not for the day (D1): "crowded", the runs they took out of a
+   *  crowded week. Such a run is "Not this week", never one they missed: it
+   *  leaves the week's planned count (`trainingWeek`) and the Monday check
+   *  (`functions/lib/fellBehindWeek.js`). Goes when the run is put back.
+   *  Read it through `isNotThisWeek`. */
+  skipReason?: "crowded";
+
   // PR-J Q1 P9: `linkedRunId` removed. The "navigation hook from
   // completed runDay → saved run" the field was reserved for is
   // deferred until needed; the link is recomputable at click time
@@ -715,6 +727,24 @@ export interface ScheduledRunDay {
    *  only when the user explicitly reschedules within a week. */
   movedFromDate?: string;
   movedToDate?: string;
+
+  /** D4: Sunday's long run, done on the Monday after instead
+   *  (`carriedRun.ts`). A run sits on the day the plan holds it on, so it is
+   *  planned and done in Monday's week, and last week no longer planned it.
+   *  Until the rollover its `weekKey` is still the week it came from. */
+  carried?: {
+    /** The day it was on, "yyyy-MM-dd": Sunday. */
+    from: string;
+    /** Monday's own run, which came out for it and goes back with Undo.
+     *  Absent when Monday had none, or the week isn't built yet. */
+    inPlaceOf?: ScheduledRunDay;
+    /** Last week's fell-behind flag as it stood before the run left that
+     *  week, for Undo. */
+    flag?: ProgramState["pendingFellBehindPrompt"];
+    /** The runs of Monday's week made lighter for it, as they were, for
+     *  Undo (`lighterAfterCarry`). */
+    lighter?: ScheduledRunDay[];
+  };
 
   /** Run9 phase-3 (Slice C): true when a HARD run (long / tempo / intervals /
    *  race) had to be placed on a "both" day (lift + run on the same day)
@@ -766,10 +796,10 @@ export interface RaceBlockInputs {
  * runner's run-walk ladder moves on done weeks in every plan, as the
  * starter goal's does (`nextStarterStage`): two running days at a stage
  * move it on, a week short of them repeats it, and the week that makes
- * three in a row with no run steps it back one. Kept on the plan
+ * three in a row with no run steps it back two. Kept on the plan
  * (`RaceBlockInputs.runWalk`, `RunPlan.runWalk` for a plan with no race
  * date), as the day the first weeks end, which a repeated week moves a week
- * later and a step back two.
+ * later and a step back three.
  */
 export interface RunWalkProgress {
   /** The day the run-walk weeks end, as the weeks done have moved it: the
@@ -780,25 +810,18 @@ export interface RunWalkProgress {
   stageStartedWeek: string;
   /** The first week not yet weighed, a week key: the weeks before it are. */
   weighedTo: string;
+  /** E2: the week the runner asked to do again, a week key: the week after
+   *  it holds the ladder's stage, or the build's minutes, and starts its
+   *  count afresh. Gone once it has. */
+  repeatWeek?: string;
+  /** E2: the stage a break stepped the ladder back from, 1 to its last,
+   *  until a run is done (`leftOffAfterWeek`). */
+  leftOff?: number;
 }
 
 /** The goals a plan with no race date can have (Run24 (3)); its specs and
  *  words are `rollingPlan.ts`'s. */
 export type RollingGoal = "build_5k" | "build_10k" | "faster_5k" | "keep_fit";
-
-/** What a person was running before a break, read from their runs. */
-export interface RunningBefore {
-  /** The longest run of the 30 days up to the break. */
-  longestKm: number;
-  longestMinutes: number;
-  /** The most one of the four weeks before it ran besides its longest run,
-   *  in minutes. */
-  otherMinutes: number;
-  /** They had run a tempo, intervals or a race. */
-  ranHard: boolean;
-  /** They had run a back-to-back weekend. */
-  backToBack: boolean;
-}
 
 /** A runner's return from a break, as their runs show it on a day. Kept on
  *  the plan its week was built for (`RunPlan.comingBack`) until the person
@@ -819,12 +842,93 @@ export interface ComingBack {
    *  day of a run. */
   isAway?: true;
   before: RunningBefore;
+  /** D1: the only runs planned in the gap are ones the person took out of a
+   *  crowded week. The week is laid the same and nothing calls it a week
+   *  back: they were never away (`returnSpokenOf`). */
+  crowdedOut?: true;
+  /** D2: the day the person said something hurt or they were ill, where the
+   *  return is from that (`comingBackFromPause`). Easy running since then
+   *  shows no gap, and holds no harder session. */
+  pausedFrom?: string;
+  /** D2: the longest run of a pause that ended on the run and walk ladder,
+   *  or was a week or more of easy running. The long run climbs from it:
+   *  `before` is from before the pause. */
+  climbsFrom?: { km: number; minutes: number };
+  /** D2: the day of the longest run before the pause. The climb from
+   *  `climbsFrom` may take the longer step within a month of it. */
+  longestOn?: string;
+  /** D2: the runs were off right up to `back`, or a week or more of short
+   *  ones: the first seven days are easy, and the first long run is short and
+   *  five days away or more (`returnWeek.ts`). */
+  startsLow?: true;
+  /** D2: from something that hurt: no strides until a harder session is due,
+   *  a flat one first, and hills weeks after it (`returnWeek.ts`). */
+  fromPain?: true;
+  /** D2: off the run and walk ladder: for this many weeks no two easy runs
+   *  are on days side by side, and then a day comes back each week. */
+  alternateWeeks?: number;
+  /** D2: the weeks ahead of a paused plan, laid as if it were better on
+   *  `back`, a day still to come. A preview's, never stored. */
+  expected?: true;
 }
 
 /** A planned run marked done by hand, with no saved run behind it. */
 export interface DoneRun {
   date: string;
   templateId: string;
+}
+
+/**
+ *   - `sore`     something hurts and easy running is fine: easy runs only,
+ *                and a shorter long run;
+ *   - `stopped`  it hurts to run: the runs are off;
+ *   - `ill`      an illness that reaches the whole body: the runs are off;
+ *   - `cold`     a cold and nothing more: easy runs at half the length;
+ *   - `ladder`   back after a bone injury someone is looking after: run and
+ *                walk on alternate days, the starter goal's stages.
+ */
+export type RunPauseKind = "sore" | "stopped" | "ill" | "cold" | "ladder";
+
+interface WeekBeforePause {
+  runDays: ScheduledRunDay[];
+  runPlan: RunPlan;
+  easeSnapshot?: ProgramState["easeSnapshot"];
+  /** The runs of a lighter week's own undo. */
+  deloadRunDays?: ScheduledRunDay[];
+}
+
+export interface RunPause {
+  kind: RunPauseKind;
+  /** The day it was said, "YYYY-MM-DD". */
+  since: string;
+  /** The day the first was said, where this one took another's place with no
+   *  "Better" between: no run since then was a hard one. */
+  from?: string;
+  /** The Monday of the week it was last asked about. */
+  askedWeek: string;
+  /** `sore`: the long run the plan gave last, its minutes at the person's
+   *  own pace: none is longer than it until it is better. */
+  long?: { km?: number; minutes?: number };
+  /** `sore`: the most minutes its weeks hold, and the most one of their runs
+   *  is: what they were running when it was said (`runningHeldAt`). */
+  most?: { week: number; run: number };
+  /** `sore` or `stopped`: whether someone is looking after a bone injury, once
+   *  asked. */
+  bone?: boolean;
+  /** The day the runs came off, where they were off before what stands now:
+   *  the weeks from then planned none (`runsOffInWeek`). */
+  offFrom?: string;
+  /** `ladder`: the stage, and the week it began. */
+  stage?: number;
+  stageStartedWeek?: string;
+  /** The week as it stood when the first was said, until that week is built
+   *  again: said by mistake and taken back the same day, it is put back
+   *  (`takenBack`, `runPauseChange.ts`). */
+  undo?: WeekBeforePause;
+  /** `ladder`: what they were running before the runs came off, which the
+   *  plan climbs back to after the last stage. The runs read by then are the
+   *  ladder's own. */
+  before?: RunningBefore;
 }
 
 export interface RunPlan {
@@ -850,6 +954,11 @@ export interface RunPlan {
   /** First week at this starter stage, retained while it repeats. Legacy
    * plans begin counting at their existing stageWeekKey, never signup age. */
   stageStartedWeek?: string;
+  /** A starter plan's `RunWalkProgress.repeatWeek` (E2). Kept through the
+   *  week it repeated in, which says so. */
+  repeatWeek?: string;
+  /** A starter plan's `RunWalkProgress.leftOff` (E2). */
+  leftOff?: number;
   /** Calendar anchor for an intentionally empty race-training week. */
   emptyRunWeekKey?: string;
   /** Eng1 call 14: a plan with no race date's run-walk ladder, as a race
@@ -950,9 +1059,16 @@ export interface RunPlan {
    *  who hasn't been away. */
   comingBack?: ComingBack;
   /** The runs of the last weeks marked done by hand (`doneByHand`), which a
-   *  return from a break counts as run: `runWeekHistory` keeps two weeks,
+   *  return from a break counts as run: `runWeekHistory` keeps four weeks,
    *  and a break is read over more. Absent for anyone who saves every run. */
   doneByHand?: DoneRun[];
+  /** D2: running is eased or off because the person said something hurts or
+   *  they're ill (Train's Adjust this week), until they say it is better.
+   *  A health detail: written only for an account that has agreed to them
+   *  being stored (`runPause.ts`, docs/data-model.md), and taken off by
+   *  "Better". The starting point and the block's inputs stay as they
+   *  were. */
+  pause?: RunPause;
   /** The day a race plan was made, "YYYY-MM-DD", carried by every rebuild
    *  of it and by a race moved to another date (`continuingRacePlan`). The
    *  weeks cannot say it: a moved race keeps their number and counts them
@@ -1028,7 +1144,18 @@ export interface ManualCompletion {
    *  map gives the planned run that run (`computeClaims`), and the week
    *  counts it once. Absent for a plain Mark as done. */
   savedRunId?: string;
+  /** "Did you run all of it?", asked as a run-walk or non-stop session is
+   *  marked done: the run-walk ladder counts a mark with "all"
+   *  (`countsForLadder`). Absent for every other session, and on a mark
+   *  that counts a saved run, which carries its own answer. */
+  ranAll?: RanAll;
 }
+
+/** What Mark as done says besides that the run was done: the saved run it
+ *  counts, or the answer to "Did you run all of it?". One or the other. */
+export type ManualMark =
+  | { savedRunId: string; ranAll?: undefined }
+  | { ranAll: RanAll; savedRunId?: undefined };
 
 /**
  * How hard a training block asks the user to go (Blk2).
@@ -1151,6 +1278,29 @@ export interface ProgramState {
     realRunCount: number;
     weeklyTarget: number;
   };
+
+  /**
+   * The race the person said they will run easy (D3, `easyRace.ts`), by its
+   * date. It says nothing once the race moves or another one is set, so
+   * nothing has to clear it. The owner's app alone writes it.
+   */
+  easyRaceOn?: string;
+  /**
+   * D2: the stretches the plan itself held no runs, oldest first, so their
+   * weeks are not read as missed once the runs are back (`runsOffInWeek`). `until` is
+   * the day they came back, or the day something else was said. `lifts` says the
+   * lifts waited with them, which only an illness makes them do. Written by
+   * `runPauseChange.ts`, and by whatever ends a plan with a pause on it
+   * (`keepingOffRecord`; functions/lib/runsOff.js).
+   */
+  runsOff?: { from: string; until: string; lifts?: true }[];
+  /**
+   * The run weekdays of the weeks gone by that the plan gave no run on,
+   * "YYYY-MM-DD", oldest first: rest days, whatever the layout says. The
+   * streak's (`restDays.ts`), and kept as far back as it reads. Written by
+   * the rollover (`restedRunDaysAfter`).
+   */
+  restedRunDays?: string[];
   /**
    * Lifting goal declared at onboarding. Added in W1a so the procedural
    * engine can scale rep ranges to the user's actual request on regen,
@@ -1269,11 +1419,25 @@ export interface ProgramState {
    * counted from (`legFreeWindow`), and which week still has its legs a step
    * back (`legsStillBack`). On the plan
    * itself because the run plan stops naming it as soon as the next race is
-   * saved, or the recovery is skipped. `noShow` is one nobody said anything
-   * of and the server found no run for, kept when the plan is built again
-   * without its day.
+   * saved, or the recovery is skipped. Never a race that was not run
+   * (`raceNotRun`). `saved` is a race known to be run by the run saved that
+   * day, where what was said (its day skipped, the runs off) says otherwise.
+   * `noShow` is one nobody said anything of and the server found no run for,
+   * kept when the plan is built again without its day.
    */
-  raceRun?: { distance: string; targetDate: string; noShow?: true };
+  raceRun?: {
+    distance: string;
+    targetDate: string;
+    saved?: true;
+    noShow?: true;
+  };
+
+  /**
+   * The race a plan left as not run (`raceNotRun`), until the week after it
+   * is over: a run of it saved late lays that week after all
+   * (`raceSaidSince`).
+   */
+  raceUnrun?: { distance: string; targetDate: string };
 
   /**
    * The last exercise removed through the command boundary, stashed verbatim

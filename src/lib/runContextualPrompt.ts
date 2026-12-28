@@ -13,7 +13,10 @@
  *   - ONE-AT-A-TIME actionable prompts share this single slot.
  *
  * Lock (f) + (k) PRECEDENCE for simultaneous actionable prompts:
- *   no-show  >  recovery-complete  >  fell-behind
+ *   no-show  >  recovery-complete  >  near-race  >  fell-behind  >  plan-days
+ * (D3 added two: a race with no build week left, for someone back from a
+ * break, which a realign can't help; and "Plan for three?", which waits for
+ * everything else.)
  * Round-2 fixed the round-1 ordering that buried an actionable fell-behind
  * under the (informational) compressed note — compressed is no longer in the
  * slot at all, so that inversion can't recur.
@@ -32,24 +35,32 @@ export type RunContextualPrompt =
   /** Recovery window elapsed (phase=recovery AND today >= recoveryEndDate),
    *  awaiting the user's exit action. */
   | "recovery-complete"
+  /** D3: back from a break with no week left to build in (`nearRace.ts`). */
+  | "near-race"
   /** `programState.pendingFellBehindPrompt` set by the weekly server check. */
-  | "fell-behind";
+  | "fell-behind"
+  /** D3: three short weeks in the last four (`plannedDaysOffer.ts`). */
+  | "plan-days";
 
 export interface RunContextualPromptInput {
   isNoShow: boolean;
   recoveryEnded: boolean;
   pendingFellBehind: boolean;
+  nearRace?: boolean;
+  plannedDays?: boolean;
 }
 
 /**
  * Returns the single highest-precedence actionable prompt, or `null` when the
- * slot is empty. Precedence: no-show > recovery-complete > fell-behind.
+ * slot is empty, by the precedence above.
  */
 export function resolveRunContextualPrompt(
   input: RunContextualPromptInput
 ): RunContextualPrompt | null {
   if (input.isNoShow) return "no-show";
   if (input.recoveryEnded) return "recovery-complete";
+  if (input.nearRace) return "near-race";
   if (input.pendingFellBehind) return "fell-behind";
+  if (input.plannedDays) return "plan-days";
   return null;
 }

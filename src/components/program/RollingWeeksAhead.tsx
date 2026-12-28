@@ -10,6 +10,7 @@
  *
  * Worked out when it is opened, as the race plan's is.
  */
+import { AHEAD_WHILE_PAUSED } from "@/lib/runPause";
 import { useMemo, useState } from "react";
 import PurposeDisclosure from "@/components/ui/PurposeDisclosure";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -27,6 +28,8 @@ import {
   ROLLING_WEEKS_SHOWN,
   type RollingOutline,
 } from "@/features/program/rollingWeeksAhead";
+import { ladderAhead } from "@/features/program/ladderAhead";
+import LadderWeeksAhead from "./LadderWeeksAhead";
 import WeekAheadRows from "./WeekAheadRows";
 
 interface RollingWeeksAheadProps {
@@ -97,11 +100,21 @@ function WeeksAheadList({
 
 export default function RollingWeeksAhead(props: RollingWeeksAheadProps) {
   const [open, setOpen] = useState(false);
+  const ladder = ladderAhead(
+    props.programState?.runPlan?.pause,
+    null,
+    props.today
+  );
+  if (ladder) return <LadderWeeksAhead ahead={ladder} />;
   if (!hasRollingWeeksAhead(props.profile, props.programState)) return null;
   return (
     <PurposeDisclosure label="The weeks ahead" onToggle={setOpen}>
       <p>
-        <InlineNumerals>{`The next ${ROLLING_WEEKS_SHOWN} weeks as the plan stands today. Each week is set when it starts, from what you’ve run.`}</InlineNumerals>
+        <InlineNumerals>
+          {props.programState?.runPlan?.pause
+            ? AHEAD_WHILE_PAUSED
+            : `The next ${ROLLING_WEEKS_SHOWN} weeks as the plan stands today. Each week is set when it starts, from what you’ve run.`}
+        </InlineNumerals>
       </p>
       {open && (
         <SectionErrorBoundary sectionName="rolling-weeks-ahead">
