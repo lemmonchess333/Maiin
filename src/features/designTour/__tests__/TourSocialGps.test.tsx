@@ -7,9 +7,15 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useLiftUnit } from "@/hooks/useLiftUnit";
 import TourGps from "../TourGps";
 import TourSocial from "../TourSocial";
 
+vi.mock("@/hooks/useDistanceUnit", () => ({
+  useDistanceUnit: vi.fn(() => "km"),
+}));
+vi.mock("@/hooks/useLiftUnit", () => ({ useLiftUnit: vi.fn(() => "kg") }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/firebase", () => ({}));
 vi.mock("@/lib/auth", () => ({}));
@@ -44,7 +50,7 @@ it("uses all twelve weeks of sample posts with changing counts and no live links
   expect(rows()).toHaveLength(5);
   expect(screen.getByRole("heading")).toHaveTextContent("14–20 December");
   expect(container.querySelector("dl")).toHaveTextContent("27.4");
-  expect(container.querySelector("dl")).toHaveTextContent(
+  expect(container.querySelector("dl")?.textContent).toContain(
     (9120).toLocaleString()
   );
   for (let i = 0; i < 10; i++) click("Week before");
@@ -53,6 +59,19 @@ it("uses all twelve weeks of sample posts with changing counts and no live links
   expect(screen.queryByRole("link")).toBeNull();
   click("Finish preview");
   expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("uses the same preferred units for the week's totals and its sessions", () => {
+  vi.mocked(useDistanceUnit).mockReturnValueOnce("mi");
+  vi.mocked(useLiftUnit).mockReturnValueOnce("lbs");
+  const { container } = render(<TourSocial onClose={vi.fn()} />);
+  const totals = container.querySelector("dl");
+  expect(totals).toHaveTextContent("mi run8.2");
+  expect(totals).toHaveTextContent("lb lifted");
+  const rows = screen.getByRole("list", { name: "Sessions" });
+  expect(rows).toHaveTextContent("3.9 mi");
+  expect(rows).toHaveTextContent(/\d lb/);
+  expect(rows).not.toHaveTextContent(/ km| kg/);
 });
 
 it("offers a local fallback at 15 seconds and can replay a captured fix", () => {

@@ -53,7 +53,7 @@ function Streets({ phase }: { phase: Phase }) {
       {phase !== "off" && phase !== "lost" && (
         <div className="absolute inset-0 grid place-items-center">
           <span
-            className="absolute size-36 rounded-full border border-running bg-running/20 motion-safe:transition-transform motion-safe:duration-500"
+            className="absolute size-36 rounded-full border border-running bg-running/15 motion-safe:transition-transform motion-safe:duration-500"
             style={{
               transform:
                 phase === "fix"

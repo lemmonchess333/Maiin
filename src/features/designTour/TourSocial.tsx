@@ -8,6 +8,11 @@ import RollingNumber from "@/components/ui/RollingNumber";
 import SportMark from "@/components/ui/SportMark";
 import { activityToFeedItem } from "@/lib/activityFeedItem";
 import { addLocalDays, parseLocalDate } from "@/lib/dateHelpers";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { distanceUnitLabel } from "@/lib/distanceUnits";
+import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
+import { distanceValue } from "@/lib/runLabels";
 import { haptic } from "@/lib/haptic";
 import {
   SHARED_WEEKS,
@@ -64,6 +69,10 @@ const weeks = sharedWeeks(posts, lastDay);
 export default function TourSocial({ onClose }: { onClose: () => void }) {
   const [selected, setSelected] = useState(weeks.length - 1);
   const week = weeks[selected];
+  const distanceUnit = useDistanceUnit();
+  const liftUnit = useLiftUnit();
+  const weight = (kg: number) => Math.round(liftVolumeIn(kg, liftUnit));
+  const distance = (m: number) => distanceValue(m, distanceUnit, 1);
   const step = (by: number) => {
     haptic("select");
     setSelected(selected + by);
@@ -124,14 +133,18 @@ export default function TourSocial({ onClose }: { onClose: () => void }) {
           {(
             [
               ["sessions", week.sessions.length],
-              ["km run", week.distanceM / 1000],
-              ["kg lifted", week.volumeKg],
+              [
+                `${distanceUnitLabel(distanceUnit)} run`,
+                week.distanceM,
+                distance(week.distanceM),
+              ],
+              [`${liftUnitLabel(liftUnit)} lifted`, weight(week.volumeKg)],
             ] as const
-          ).map(([unit, value]) => (
+          ).map(([unit, value, formatted]) => (
             <div key={unit} className="flex flex-col-reverse">
               <dt className="text-sm text-muted-foreground">{unit}</dt>
               <dd className="font-figure text-h3 font-bold tabular-nums">
-                <RollingNumber value={value} />
+                <RollingNumber value={value} formatted={formatted} />
               </dd>
             </div>
           ))}
@@ -151,8 +164,8 @@ export default function TourSocial({ onClose }: { onClose: () => void }) {
               </div>
               <span className="font-mono font-semibold tabular-nums">
                 {s.distanceM
-                  ? `${(s.distanceM / 1000).toLocaleString()} km`
-                  : `${s.volumeKg.toLocaleString()} kg`}
+                  ? `${distance(s.distanceM)} ${distanceUnitLabel(distanceUnit)}`
+                  : `${weight(s.volumeKg).toLocaleString()} ${liftUnitLabel(liftUnit)}`}
               </span>
             </li>
           ))}

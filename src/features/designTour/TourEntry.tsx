@@ -1,5 +1,6 @@
 import Button from "@/components/ui/Button";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazyRetry } from "@/lib/lazyRetry";
+import { Suspense, useEffect, useState } from "react";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { ChevronRight, GalleryHorizontalEnd } from "lucide-react";
 import { haptic } from "@/lib/haptic";
@@ -13,7 +14,7 @@ interface DistributionBridge {
   channel(): Promise<Channel>;
 }
 const distribution = registerPlugin<DistributionBridge>("TroposDistribution");
-const DesignTour = lazy(() => import("./DesignTour"));
+const DesignTour = lazyRetry(() => import("./DesignTour"));
 
 /** Only mounted by native Settings. Fail closed on older shells and offline
  * installs without a verifiable transaction. No profile or persistent switch. */

@@ -522,6 +522,7 @@ export default function SetupTour({ onClose }: { onClose: () => void }) {
           </Button>
         )}
         <Button
+          variant="neutral"
           className="flex-1"
           onClick={() => (step === 7 ? onClose() : jump(flow[index + 1]))}
         >
