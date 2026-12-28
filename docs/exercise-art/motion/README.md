@@ -159,6 +159,7 @@ the owner looks at each batch moving before the next one is paid for.
 | 4, 26 December 2026 | Barbell Row, Romanian Deadlift, Inverted Row, Skull Crushers, Decline Dumbbell Press, Pendlay Row, Lat Pulldown, Single-Arm Lat Pulldown, Meadows Row, Rack Pull, Face Pulls, Cable Fly, Smith Machine Bench, Decline Bench, JM Press, Dumbbell Curl, Hammer Curl, Incline Dumbbell Curl, Cable Curl, Bayesian Cable Curl, Reverse Barbell Curl, Rope Pushdown, Single-Arm Pushdown, Overhead Cable Extension, Front Raise, Dumbbell Shrugs, Barbell Shrug, Rear Delt Machine Fly (also Reverse Pec Deck), Goblet Box Squat, Hack Squat, Leg Extension, Hip Abduction, Hip Adduction, Standing Calf Raise (also Calf Raise), Seated Calf Raise, Pallof Press | 40, two redone, two refused  | $8.40 |
 | 5, 27 December 2026 | Push-Ups, Bodyweight Squat, Chin-Ups, Dips, Tricep Dips, Lunges, Leg Raise, Crunches, Ab Wheel, Bench Dips, Diamond Push-Ups, Weighted Push-Ups, Cable Crunch, Thrusters                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 16, two redone               | $3.36 |
 | 6, 27 December 2026 | Weighted Chest Dip, Decline Sit-Up, Bodyweight Lunge, Pike Push-Up, Handstand Push-Ups, Barbell Step-Ups, Rowing Machine, Cable Woodchopper, Pistol Squat, Single-Leg Calf Raise, Russian Twist, Ski Erg, Toe Touches, Sissy Squat, Nordic Hamstring Curl, Glute-Ham Raise, Lu Raise, Dragon Flag, Cable Glute Kickback                                                                                                                                                                                                                                                                                                                                      | 20, one redone               | $4.20 |
+| 7, 28 December 2026 | Mountain Climbers, Treadmill, Incline Treadmill Walk, Bike, StairMaster, Battle Ropes, Farmer's Carry, Dead Bug, Cuban Press, Clean and Press                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 24, two redone               | $5.04 |
 
 What batch 2's redone takes had wrong, none of it caught by the script's
 own check: two came back zoomed in a little, a skull crusher dipped before
@@ -204,6 +205,16 @@ in the video because they were in three drawings: both are
 twist's card showed the middle of the twist, which the video passes with the
 hands lower, so its card is the drawing the video starts from.
 
+Batch 7 is the lifts with more than two positions and the cardio, so its
+videos are joined from parts (`form-clip.ts` has the switches). A walk, a
+climb and the pedals do not go there and back: their round is one stretch of
+a clip whose first and last frames match, played two or three times. The
+Cuban press and the clean go up in three clips and come down the same way.
+Each part is cut to where it moves, or the figure stops dead at every join.
+The battle ropes' first takes began flat, and one rope broke. The
+dead bug's near hand was the other hand in one drawing, and is
+[right](../releases/2026-12-28-dead-bug-hand/README.md) now.
+
 A lift whose drawing must change first carries `blocked` with the reason,
 and `form-clips.py` refuses it. One does now: the reverse-grip cable
 pushdown, whose weight stack never moves. Every other machine and cable
@@ -226,8 +237,8 @@ its end. Look at every clip all the same: it cannot see a face or a third
 arm. One take of the 73 lifts that are not blocked is 175 clips, about
 9 minutes of video and $36.75; of all 118, 282 clips, 14 minutes and $59.22.
 
-**Sizes.** A video is 78 to 331 KB, 201 KB on average over the first 98:
-about 26 MB for the whole library. A flipbook is 646 KB on average, and one
+**Sizes.** A video is 78 to 376 KB, 207 KB on average over the first 108:
+about 27 MB for the whole library. A flipbook is 646 KB on average, and one
 as smooth as the video would be 1.2 to 2 MB and 60 MB in memory.
 
 The runner (`run-easy`) was made from one clip with its drawing as both the

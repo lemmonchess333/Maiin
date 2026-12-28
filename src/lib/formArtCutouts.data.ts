@@ -544,8 +544,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     keyed: true,
     source: "form-frames/dead-bug/2.webp",
     sourceSha256:
-      "0a34ccc03dc404817f4ecb1f77ffca1bd30d178d936944cb2533091bf366ead4",
-    sha256: "b7eb45f2f5b30d87cb21258b12d5a3098ae64cf05256d0a5f6661977ea80b5af",
+      "cfec5276dcf286cc17733a0eb76fbadc7c0464e0e443c6b41e59352485553bec",
+    sha256: "cb15b41a20160d91a5fb068c335080161834e5ce2e63769fb66cef4df0a6e9c1",
     floorX: 0.5,
     floorW: 0.97,
   },
