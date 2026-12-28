@@ -15,10 +15,14 @@ const subscribeToNothing = () => () => {};
  */
 export function useLandingContext(): LandingContext {
   const { pathname, search } = useLocation();
-  const inBrowser = useSyncExternalStore(
+  return useHydrated() ? landingContext(pathname, search) : NO_CONTEXT;
+}
+
+/** Keep the prerendered defaults until React takes over the page. */
+export function useHydrated() {
+  return useSyncExternalStore(
     subscribeToNothing,
     () => true,
     () => false
   );
-  return inBrowser ? landingContext(pathname, search) : NO_CONTEXT;
 }

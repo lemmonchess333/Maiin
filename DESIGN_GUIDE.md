@@ -565,6 +565,15 @@ reference at `/dev/ui`):
 
 ---
 
+### Public website
+
+On troposfit.com, use the app’s training photos and real app screens.
+Frame the athlete beside the words on wide screens and above them on a
+phone. Set marketing headings in Barlow and scale them with the column.
+Home can use a pale tint of the lifting purple on the closing words over
+the gym photo. Keep the App Store artwork intact. Photo and screen changes
+are visitor controlled. See [website design](docs/website/design.md).
+
 ## 8. Accessibility floors
 
 - **Touch targets:** >= 44 × 44 CSS px on every interactive control with clear

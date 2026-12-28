@@ -1,35 +1,76 @@
-import WelcomePhotos from "@/components/auth/WelcomePhotos";
-import { WELCOME_PHOTOS } from "@/lib/welcomePhotos";
+import { useState } from "react";
+import { ArrowDown, ChevronLeft, ChevronRight } from "lucide-react";
+import lift from "@/assets/plan/lift-get-stronger-cover.webp";
+import liftPortrait from "@/assets/home/home-legs-front-squat.webp";
+import run from "@/assets/home/home-run-intervals.webp";
+import crew from "@/assets/plan/plan-10k-cover.webp";
+import crewPortrait from "@/assets/home/home-run-street-crew.webp";
 
-/** A 1 x 1 clear GIF: what a phone fetches for the wide screen's strip,
- *  which it never shows. */
-const NOTHING =
-  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const PHOTOS = [
+  { src: lift, portrait: liftPortrait, name: "Front squat" },
+  { src: run, portrait: run, name: "Sprint start" },
+  { src: crew, portrait: crewPortrait, name: "Group run" },
+];
 
-/**
- * The welcome's photographs behind a `.home-hero` (DESIGN_GUIDE §14p): on
- * a phone the welcome's own layer, one photograph at a time fading to the
- * next; from 768px a still strip of them side by side, which only a wide
- * screen fetches (each is a <picture> whose fallback is a clear pixel).
- * Decorative: the words beside them say what Tropos is.
- */
-export default function HeroPhotos() {
+/** Keep the first frame in the prerendered page. The visitor sets the
+ * pace, and each size fetches only its own crop of each photograph. */
+export default function HeroPhotos({ still = false }: { still?: boolean }) {
+  const [current, setCurrent] = useState(0);
+  function step(delta: number) {
+    setCurrent((index) => (index + delta + PHOTOS.length) % PHOTOS.length);
+  }
   return (
     <>
-      <WelcomePhotos website />
-      <div className="home-hero-strip" aria-hidden="true">
-        {WELCOME_PHOTOS.map((photo) => (
-          <picture key={photo.src}>
-            <source media="(min-width: 768px)" srcSet={photo.src} />
-            <img
-              src={NOTHING}
-              alt=""
-              decoding="async"
-              style={{ objectPosition: photo.focus }}
-            />
-          </picture>
-        ))}
+      <div className="hero-photos" aria-hidden="true">
+        {(still ? PHOTOS.slice(0, 1) : PHOTOS).map(
+          ({ src, portrait }, index) => (
+            <picture key={src} data-visible={current === index}>
+              <source media="(max-width: 767px)" srcSet={portrait} />
+              <img
+                src={src}
+                alt=""
+                fetchPriority={index === 0 ? "high" : "low"}
+              />
+            </picture>
+          )
+        )}
       </div>
+      {!still && (
+        <div className="site-container hero-foot">
+          <a href="#explore" className="hero-explore">
+            <ArrowDown size={18} aria-hidden="true" />
+            Explore the app
+          </a>
+          <div
+            className="hero-controls"
+            role="group"
+            aria-label="Training photos"
+          >
+            <span role="status" className="sr-only">
+              {PHOTOS[current].name}, {current + 1} of {PHOTOS.length}
+            </span>
+            <span className="hero-steps" aria-hidden="true">
+              {PHOTOS.map(({ name }, index) => (
+                <span key={name} data-current={current === index} />
+              ))}
+            </span>
+            <button
+              type="button"
+              aria-label="Previous photo"
+              onClick={() => step(-1)}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="Next photo"
+              onClick={() => step(1)}
+            >
+              <ChevronRight aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import photo from "@/assets/home/home-legs-deadlift.webp";
 import AppScreen from "@/website/blocks/AppScreen";
 import ArtHero from "@/website/blocks/ArtHero";
 import Feature from "@/website/blocks/Feature";
@@ -31,9 +32,16 @@ export default function Lifting() {
         kicker="Lifting"
         kickerClass="text-lifting-strong"
         title="Strength sessions built around your week"
-        lede="2 to 6 sessions a week, split to suit your days: full body, upper and lower, or push, pull and legs. Starting weights come from your bodyweight and experience, in kg or lb."
-        art="/form-art/overhead-press.webp"
-        light="lifting"
+        lede="Choose 2 to 6 days a week for full body, upper and lower, or push, pull and legs. Tropos suggests starting weights in kg or lb based on your bodyweight and experience."
+        picture={
+          <img
+            src={photo}
+            alt="A lifter setting up for a deadlift."
+            width={1200}
+            height={1680}
+            fetchPriority="high"
+          />
+        }
       />
 
       <Feature

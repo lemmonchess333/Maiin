@@ -13,7 +13,7 @@ import qr from "@/website/art/app-store-qr.svg";
  */
 export default function GetTheApp({
   title = "Plan your first week in the app",
-  line = "Tropos is free to download on iPhone. Setup takes a few questions, and your plan is ready at the end of it.",
+  line = "Download Tropos free on iPhone. Choose a goal and your training days to get your first plan.",
   next,
   badge = false,
 }: {
@@ -25,7 +25,7 @@ export default function GetTheApp({
   return (
     <section className="site-section">
       <div className="site-container">
-        <div className="border-t border-border/60 pt-10 md:pt-14 grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
           <div>
             <h2 className="site-h2">{title}</h2>
             <p className="site-lede mt-3 text-muted-foreground max-w-[36rem]">

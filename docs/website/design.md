@@ -5,7 +5,7 @@ real things, and every page ending at the App Store. It replaces the single
 App Store page of App1 Q52 (#3375) with the pages below, on the same
 addresses, and keeps every address the app has handed out answering.
 
-The research behind it is `research.md` beside this file. The captures of
+The research behind it is `research.md` beside this file. The original captures of
 every page, at 393 px (a phone, 2x) and 1440 px (a laptop, 1x), are in
 `captures/`. Labels: **Tropos decision** marks a choice made here with the
 advisor, not set by a lock, a rule or the owner.
@@ -16,7 +16,7 @@ advisor, not set by a lock, a rule or the owner.
    together" is the welcome's own headline, so the site and the app open on
    the same words.
 2. **Show the app doing it.** Real app screens, the app's own drawings and the
-   welcome's photographs; no stock art beyond those, no drawn phones.
+   training photographs from the app. Use unframed screen captures.
 3. **Send everyone to the App Store.** Apple's badge in each page's hero, a
    "Get the app" button and a QR code at each page's foot, and "Get the app"
    in the header.
@@ -29,7 +29,7 @@ advisor, not set by a lock, a rule or the owner.
 
 | Address    | Page             | What it holds                                                                                                                                     |
 | ---------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`        | Home             | The welcome's photographs and promise with the badge; Home's session screen; the three sports; Social; Pro; the foot                              |
+| `/`        | Home             | Training photos and the App Store badge, interactive app previews, Social, Pro and the download links                                             |
 | `/lifting` | Lifting          | The plan, a session that starts from the last, short and sore-joint options with the drawn guides, the record of it all                           |
 | `/running` | Running          | Race plans from 5K to marathon and the next run, the run itself, sharing a run with its ends hidden                                               |
 | `/food`    | Food             | The target, logging by typing, search or barcode, photo logging with Pro and where the photo goes, water and weight                               |
@@ -46,7 +46,7 @@ advisor, not set by a lock, a rule or the owner.
 decision).** Each sport has more than a section's worth that is true and
 worth saying, each is a search a person makes on its own ("lifting plan app",
 "5K plan", "calorie target"), and Runna, Hevy and Strava give theirs pages.
-Home carries a card for each that opens its page.
+Home pairs a screen preview for each with a link to its page.
 
 **Food and Social share their addresses with the app's tabs.** `/food` and
 `/social` were the web app's Food and Social. On troposfit.com they are now
@@ -61,28 +61,17 @@ no web app on troposfit.com.
 
 ### Home
 
-- **Hero.** On a phone, the welcome itself: one photograph at a time, filling
-  the screen and fading to the next (`WelcomePhotos`, unchanged), the lockup
-  at the top and the words at the foot. From 768 px the photographs stand side
-  by side across the width (three, then all five from 1200 px), still and
-  full height: a 9:19.5 photograph stretched across a laptop would show a band
-  of someone's chest (Tropos decision). Kicker "For iPhone"; headline "Your
-  training and food, planned together"; "Tell Tropos your goal and the days
-  you can train. It plans your lifting and running week and works out a daily
-  calorie target to match."; the badge; "Free to download. Pro is optional."
-- **Know what today is for.** Home's session screen (Push A, its drawing, the
-  week) beside "Home opens on today's session: its name, the muscles it works,
-  about how long it takes and one button to start. Under it, your week so
-  far." and three lines: 2 to 6 lift sessions a week on the days you choose;
-  runs planned around your lifts, from easy to long; miss a lift and it waits
-  for your next lift day.
-- **Lifting, running and food in one plan.** Three cards, each the sport's
-  drawing in its own light with its kicker in the sport's colour (purple,
-  coral, orange) and one line, opening its page.
-- **Train with the people you know.** A weekly challenge's board beside three
-  lines on props, Circles, and challenges with a medal for each and a weekly
-  league, and a link to Social.
-- **Tropos Pro.** "What Pro adds", what stays free, and the first four lines
+- **Hero.** Keep the welcome headline and show one training photograph at a
+  time. Show the athlete to the right on a wide screen and above the words
+  on a phone. Visitors can switch photos in either direction. The photos
+  stay still until the visitor acts. Keep the App Store badge beside the
+  free and optional Pro information.
+- **Your week in Tropos.** “Explore the app” takes visitors to a choice of
+  Lifting, Running and Food. Each choice updates the app screen, description
+  and link to the matching product page. Lifting opens first.
+- **Train with friends.** Pair a group photograph and the weekly challenge
+  board with the sharing controls, Circles and league information.
+- **Tropos Pro.** "What Tropos Pro adds", what stays free, and the first four lines
   of the Pro list, linking to Pro.
 - **The foot.** "Plan your first week in the app", Get the app, and a QR code
   on a wide screen.
@@ -94,13 +83,10 @@ return ("Payment received. Pro is on for your account in the Tropos app.").
 
 ### Lifting, Running and Food
 
-Each opens on its hero: the kicker in the sport's colour, the headline, one or
-two sentences and the badge, beside the app's own drawing of the sport in one
-soft light of its colour (DESIGN_GUIDE §14o): the overhead press, which faces
-you (§14p), and the sprinting runner. Food's hero is its app screen in the
-orange light, because its drawings are 192 px squares that would blur at a
-hero's size. On a phone the picture comes first and gives up its lower part so
-the badge stays in the first screen.
+Each page opens with the sport name in its own colour, a headline, a
+short explanation and the App Store badge. Lifting and Running use the
+app’s training photography. Food shows the calorie and nutrient targets in
+the app. On a phone the picture comes first.
 
 Then three or four blocks, each a headline a person would say out loud, two
 sentences, a short list and one picture (an app screen or the app's
@@ -169,7 +155,7 @@ licence is Tropos's, not a publication's.
 
 ### The 404
 
-The welcome's photographs, "There's no page at this address", "The link may
+Home's first training photo, "There's no page at this address", "The link may
 be old or mistyped. Tropos is an iPhone app, and this site says what it
 does.", the six pages as pills and the badge. It is a real 404: Hosting
 serves it as `404.html` with a 404 status for any address that is neither a
@@ -186,26 +172,14 @@ with Reduce Motion on so the welcome's photographs hold still.
 
 ## The look
 
-- **Dark, as the signed-out app is** (§14p): the page `#0E0E11`, cards
-  `#17171B` with their lit edge (`card-shadow`, §14o), the app's tokens and its
-  two faces, Barlow for words and Archivo for the wordmark and the
-  few figures.
-- **The lockup** in the header and footer: the mark at 26 px in brand purple
-  beside "Tropos" in Archivo 800 (§14p, DS8 call 3).
-- **Type.** The app's scale on a phone: a page's headline at the hero size
-  (36 px), a section's at the h1 size (31 px), body text at 17 px. On a wide
-  screen 56, 40 and 19 px (Tropos decision: §0's 25 to 38 px is measured on
-  phone screens, and on a 1440 px page 36 px reads as small print).
-- **Colour on the sports, not on buttons.** Purple, coral and orange appear on
-  kickers, ticks, the lights behind drawings and the drawings themselves.
-  Every button is neutral (Get the app is white on dark, §14i), and no hue
-  means anything other than its sport.
-- **One light per hero**, behind the drawing or screen (§14o). No glass, no
-  neon, no gradient across hues.
-- **The column** is 72 rem wide at most, with the app's 16 px side margin on a
-  phone and 32 px from 768 px; sections are 64 px apart on a phone and 96 px
-  wide, with a hairline between them; cards have the app's 24 to 28 px
-  radius.
+- **Palette and type.** Use the signed-out app’s dark tokens and Barlow.
+  Match the header mark to the white name over a photo. Retain the purple
+  mark elsewhere. Use the sport colours on preview icons and product names.
+  The home headline picks up the lavender of the lifting photo. Buttons
+  stay neutral.
+- **Layout.** Align the header, content and footer to the same column, up
+  to 84 rem wide. Increase heading sizes with the available width. Keep
+  body copy at 17 px on phones and 19 px from 1024 px up.
 - **The header** sits on the page (over Home's photographs, in the stage's
   fixed light colours): the lockup, Lifting, Running, Food, Social and Pro,
   and Get the app. Below 768 px the pages fold into a menu, a `<details>`,

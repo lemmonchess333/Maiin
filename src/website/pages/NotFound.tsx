@@ -9,8 +9,8 @@ import SiteHeadline from "@/website/blocks/SiteHeadline";
 
 /**
  * The 404: an address that is neither a page of the website nor one the
- * app handed out (`websiteRoute`). It stands on the welcome's
- * photographs, as Home does. Hosting serves it as 404.html with a 404
+ * app handed out (`websiteRoute`). It stands on Home’s first
+ * training photograph. Hosting serves it as 404.html with a 404
  * status (scripts/website/prerender.ts writes it), and it asks search
  * engines not to keep it, in its HTML and when the browser moves to it.
  */
@@ -19,7 +19,7 @@ export default function NotFound() {
   return (
     <SiteLayout overPhoto>
       <section className="home-hero" aria-labelledby="not-found-title">
-        <HeroPhotos />
+        <HeroPhotos still />
         <div className="site-container home-hero-copy">
           <div className="max-w-[36rem] space-y-3">
             <p className="site-kicker text-stage-muted">Page not found</p>

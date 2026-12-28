@@ -31,8 +31,7 @@ export default function Social() {
         kicker="Social"
         kickerClass="text-lifting-strong"
         title="Train with the people you know"
-        lede="Share a session with the people who follow you. Give props, comment, and choose who sees each one."
-        light="lifting"
+        lede="Share workouts, give props and plan your next session together. You choose who sees each workout."
         picture={
           <img
             src={crew}
@@ -41,7 +40,6 @@ export default function Social() {
             height={2340}
             decoding="async"
             fetchPriority="high"
-            className="w-full max-w-[18rem] aspect-[3/4] object-cover rounded-[28px]"
             style={{ objectPosition: "50% 45%" }}
           />
         }

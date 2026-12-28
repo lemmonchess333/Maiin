@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Menu } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import BrandMark from "@/components/ui/BrandMark";
 import { APP_STORE_URL } from "@/lib/publicLinks";
 import { cn } from "@/lib/utils";
@@ -21,10 +21,31 @@ export default function SiteHeader({
   overPhoto?: boolean;
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
-  const { pathname } = useLocation();
+  const location = useLocation();
   useEffect(() => {
-    if (menu.current) menu.current.open = false;
-  }, [pathname]);
+    function closeOutside(event: Event) {
+      const details = menu.current;
+      if (details?.open && !event.composedPath().includes(details)) {
+        details.open = false;
+      }
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      const details = menu.current;
+      if (event.key !== "Escape" || !details?.open) return;
+      details.open = false;
+      details.querySelector("summary")?.focus();
+    }
+
+    document.addEventListener("click", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("click", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
 
   return (
     <header className="site-header" data-over-photo={overPhoto}>
@@ -46,19 +67,24 @@ export default function SiteHeader({
         <a
           href={APP_STORE_URL}
           className={cn(
-            "hidden md:inline-flex items-center min-h-[44px] px-4 rounded-xl text-sm font-semibold",
+            "hidden md:inline-flex items-center min-h-[44px] px-6 rounded-full text-base font-semibold",
             "bg-stage-foreground text-stage hover:opacity-90 transition-opacity",
             "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
           )}
         >
           Get the app
         </a>
-        <details ref={menu} className="site-menu md:hidden">
+        <details
+          key={location.key}
+          ref={menu}
+          className="site-menu group md:hidden"
+        >
           <summary
             aria-label="Menu"
             className="inline-flex items-center justify-center size-11 rounded-xl hover:bg-white/10 transition-colors"
           >
-            <Menu className="size-6" aria-hidden="true" />
+            <Menu className="size-6 group-open:hidden" aria-hidden="true" />
+            <X className="hidden size-6 group-open:block" aria-hidden="true" />
           </summary>
           <nav aria-label="Main" className="site-menu-panel">
             <ul>

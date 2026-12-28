@@ -1,3 +1,4 @@
+import photo from "@/assets/home/home-run-city-night.webp";
 import AppScreen from "@/website/blocks/AppScreen";
 import ArtHero from "@/website/blocks/ArtHero";
 import Feature from "@/website/blocks/Feature";
@@ -24,9 +25,16 @@ export default function Running() {
         kicker="Running"
         kickerClass="text-running-strong"
         title="From your first 5K to a marathon"
-        lede="Race plans built back from race day through base, build and taper, around the days you lift. Or runs with no race at all."
-        art="/form-art/run-fast.webp"
-        light="running"
+        lede="Choose a race and Tropos works back from the date, fitting runs around your lifting days. You can also run without a race in mind."
+        picture={
+          <img
+            src={photo}
+            alt="A runner training in the city at night."
+            width={1200}
+            height={1680}
+            fetchPriority="high"
+          />
+        }
       />
 
       <Feature

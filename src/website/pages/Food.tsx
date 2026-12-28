@@ -36,8 +36,7 @@ export default function Food() {
         kicker="Food"
         kickerClass="text-nutrition-strong"
         title="Eat for the plan you’re on"
-        lede="Tropos works out a daily calorie target from your weight, height, age and goal, with protein, carbs and fat."
-        light="nutrition"
+        lede="Get a daily calorie target based on your weight, height, age and goal. See how much protein, carbs and fat to aim for."
         picture={
           <AppScreen
             src={foodDay}
