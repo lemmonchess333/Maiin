@@ -78,7 +78,7 @@ final class TroposBridgeViewController: CAPBridgeViewController {
 final class DistributionPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "DistributionPlugin"
     let jsName = "TroposDistribution"
-    let pluginMethods = [
+    let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "channel", returnType: CAPPluginReturnPromise)
     ]
 
