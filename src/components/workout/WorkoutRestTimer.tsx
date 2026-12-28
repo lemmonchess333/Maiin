@@ -1,10 +1,10 @@
 import { useIsPresent } from "framer-motion";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import {
   elapsedSecondsSince,
   useElapsedSeconds,
 } from "@/hooks/useElapsedSeconds";
-import { adjustedRestTarget, restEnd, type RestNextSet } from "@/lib/liftRest";
+import { restEnd, type RestNextSet } from "@/lib/liftRest";
 import { haptic } from "@/lib/haptic";
 import {
   restNotificationDelaySeconds,
@@ -26,8 +26,8 @@ export interface RestCoach {
   say: (line: string) => void;
 }
 
-/** One mounted instance per rest. Timer ticks and extensions stay inside
- * this row; only starting/ending a rest updates the workout editor.
+/** One mounted instance per rest. Ticks stay inside this row. User and
+ * watch actions update the shared clock in the saved workout.
  *
  * A screen reader hears the rest begin ("Rest, 1:30") and end ("Rest
  * over"), and nothing in between: the countdown is plain text that ticks
@@ -41,12 +41,12 @@ export interface RestCoach {
  * plays the same line. */
 export default function WorkoutRestTimer({
   startedAt,
-  initialTarget,
+  initialTarget: target,
   onRestart,
   exerciseName,
   next,
   onStop,
-  onTargetChange,
+  onExtend,
   onAnnounce,
   coach,
   pausedAt,
@@ -70,8 +70,8 @@ export default function WorkoutRestTimer({
   /** The set the rest leads to, named under the countdown. */
   next?: RestNextSet;
   onStop: () => void;
-  onRestart?: (duration: number) => void;
-  onTargetChange?: (nextTarget: number) => void;
+  onRestart: (duration: number) => void;
+  onExtend: (deltaSeconds: number) => void;
   onAnnounce?: (words: string) => void;
   coach?: RestCoach;
 }) {
@@ -79,15 +79,10 @@ export default function WorkoutRestTimer({
   const elapsed = useElapsedSeconds(startedAt);
   const seconds =
     pausedAt === undefined ? elapsed : elapsedSecondsSince(startedAt, pausedAt);
-  const [target, setTarget] = useState(initialTarget);
-  const [syncedInitialTarget, setSyncedInitialTarget] = useState(initialTarget);
-  if (initialTarget !== syncedInitialTarget) {
-    setSyncedInitialTarget(initialTarget);
-    setTarget(initialTarget);
-  }
-  const chimeFired = useRef(false);
+  // A draft restored past its deadline already had its Lock Screen cue.
+  const chimeFired = useRef(seconds >= target);
   // Retain the last useful duration if subtracting 15 seconds ended the rest.
-  const repeatDuration = useRef(initialTarget);
+  const repeatDuration = useRef(target);
   useEffect(() => {
     if (target > seconds) repeatDuration.current = target;
   }, [target, seconds]);
@@ -202,31 +197,17 @@ export default function WorkoutRestTimer({
 
   const extend = (extra: number) => {
     unlockRestAudio();
-    const now = Date.now();
-    const elapsed = elapsedSecondsSince(startedAt, pausedAt ?? now);
-    // Re-arm an expired rest, without carrying its extension to the next.
-    if (extra > 0 && elapsed >= target) chimeFired.current = false;
-    const nextTarget = adjustedRestTarget(
-      { startedAt, target, pausedAt },
-      extra,
-      now
-    );
-    if (nextTarget - elapsed > 3) lastCountdownSec.current = null;
-    setTarget(nextTarget);
-    onTargetChange?.(nextTarget);
+    onExtend(extra);
   };
   return (
     <CompactRestTimer
       endsAt={restEnd({ startedAt, target })}
-      onRestart={
-        onRestart &&
-        (() => {
-          unlockRestAudio();
-          chimeFired.current = false;
-          lastCountdownSec.current = null;
-          onRestart(repeatDuration.current);
-        })
-      }
+      onRestart={(duration = repeatDuration.current) => {
+        unlockRestAudio();
+        chimeFired.current = false;
+        lastCountdownSec.current = null;
+        onRestart(duration);
+      }}
       title={title}
       saved={saved}
       onUndo={onUndo}

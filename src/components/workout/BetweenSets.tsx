@@ -126,7 +126,7 @@ type Props = ClockProps & {
   saved?: { name: string; load: string; exercise: string };
   onClose: () => void;
   onToggle?: () => void;
-  onRestart?: () => void;
+  onRestart?: (duration?: number) => void;
   onExtend: (seconds: number) => void;
   onStop: () => void;
   onUndo?: () => void;
@@ -267,8 +267,8 @@ function Dial({
           variant="secondary"
           aria-label="Add 15 seconds of rest"
           className="rest-step"
-          disabled={target >= 300}
-          onClick={() => adjust(Math.min(15, 300 - target))}
+          disabled={!ready && target >= 300}
+          onClick={() => adjust(ready ? 15 : Math.min(15, 300 - target))}
         >
           +15s
         </Button>
@@ -281,19 +281,21 @@ function Dial({
           className="rest-info flex flex-col justify-center gap-2"
         >
           <div className="flex flex-wrap justify-evenly">
-            {presets.map((value) => (
-              <Button
-                variant="ghost"
-                key={value}
-                className="px-2 font-mono tabular-nums"
-                onClick={() => {
-                  adjust(value - remaining);
-                  setOptions(false);
-                }}
-              >
-                {formatClock(value)}
-              </Button>
-            ))}
+            {onRestart &&
+              presets.map((value) => (
+                <Button
+                  variant="ghost"
+                  key={value}
+                  className="px-2 font-mono tabular-nums"
+                  onClick={() => {
+                    haptic("select");
+                    onRestart(value);
+                    setOptions(false);
+                  }}
+                >
+                  {formatClock(value)}
+                </Button>
+              ))}
           </div>
           <div className="flex flex-wrap justify-evenly gap-1">
             {onUndo && (

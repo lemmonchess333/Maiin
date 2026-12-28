@@ -38,7 +38,7 @@ export default function CompactRestTimer({
   onUndo?: () => void;
   onEdit?: () => void;
   expandOnStart?: boolean;
-  onRestart?: () => void;
+  onRestart?: (duration?: number) => void;
   seconds: number;
   target: number;
   next?: RestNextSet;

@@ -183,13 +183,15 @@ function RaceEventHeader({
   const shortDay = formatRaceEventDate(event);
   const entry = raceEntryLink(event, todayKey);
 
-  // Count down to the person's day when it is known. Keep the full
-  // race weekend on the ticket, even after choosing one of the days.
+  // The countdown and circle share one finish date. Before assignment,
+  // use the first day still ahead. The ticket keeps the full weekend.
   const goalDate = isYourRace && profile?.raceGoal?.targetDate;
-  const countdownDate =
-    goalDate && dates.includes(goalDate) ? goalDate : trainingDate || dates[0];
+  const targetDate =
+    goalDate && dates.includes(goalDate)
+      ? goalDate
+      : trainingDate || dates.find((date) => date >= todayKey) || event.dateKey;
   const daysToGo = Math.round(
-    (parseLocalDate(countdownDate).getTime() -
+    (parseLocalDate(targetDate).getTime() -
       parseLocalDate(todayKey).getTime()) /
       86_400_000
   );
@@ -203,6 +205,10 @@ function RaceEventHeader({
         {past ? (
           <p className="text-h3 font-bold text-foreground">
             Next date to be announced
+          </p>
+        ) : daysToGo < 0 ? (
+          <p className="text-h3 font-bold text-foreground">
+            Your race day has passed
           </p>
         ) : daysToGo > 0 ? (
           <p data-testid="race-days-to-go" className="text-foreground">
@@ -314,13 +320,13 @@ function RaceEventHeader({
               <ExternalLink className="size-4 shrink-0" aria-hidden />
             </a>
           )}
-          {!past && (
+          {targetDate >= todayKey && (
             <Button
               variant="secondary"
               onClick={() => {
                 haptic("light");
                 navigate(
-                  `/social?tab=together&circleCreate=race&circleTitle=${encodeURIComponent(name)}&circleDate=${encodeURIComponent(event.dateKey)}`
+                  `/social?tab=together&circleCreate=race&circleTitle=${encodeURIComponent(name)}&circleDate=${encodeURIComponent(targetDate)}`
                 );
               }}
             >

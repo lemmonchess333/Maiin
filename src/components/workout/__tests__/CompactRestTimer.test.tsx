@@ -167,7 +167,17 @@ describe("CompactRestTimer", () => {
   });
 
   it("opens presets from the expanded clock without closing the timer", () => {
-    const { onExtend } = row(10, 90); // 80 s left
+    const onExtend = vi.fn();
+    const onRestart = vi.fn();
+    render(
+      <CompactRestTimer
+        seconds={10}
+        target={90}
+        onExtend={onExtend}
+        onRestart={onRestart}
+        onStop={vi.fn()}
+      />
+    );
     const trigger = screen.getByRole("button", {
       name: /Rest time remaining 1:20/i,
     });
@@ -178,7 +188,8 @@ describe("CompactRestTimer", () => {
       screen.getByRole("button", { name: /Rest options and quick presets/ })
     );
     fireEvent.click(screen.getByRole("button", { name: "3:00" }));
-    expect(onExtend).toHaveBeenCalledWith(100); // 180 - 80
+    expect(onRestart).toHaveBeenCalledWith(180);
+    expect(onExtend).not.toHaveBeenCalled();
     expect(trigger).toHaveAttribute("aria-expanded", "true");
   });
 });

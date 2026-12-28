@@ -232,6 +232,64 @@ it("requires London's assigned day and sends that day to the training editor", a
   );
 });
 
+describe("race circle hand-off for a two-day race", () => {
+  function CircleDestination() {
+    const query = new URLSearchParams(useLocation().search);
+    return <output>{query.get("circleDate")}</output>;
+  }
+
+  function renderLondon(savedDay?: string) {
+    if (savedDay) {
+      h.raceGoal = {
+        distance: "marathon",
+        targetDate: savedDay,
+        eventSpaceId: "london-marathon",
+      };
+    }
+    render(
+      <MemoryRouter initialEntries={["/space/london-marathon"]}>
+        <Routes>
+          <Route path="/space/:spaceId" element={<Space />} />
+          <Route path="/social" element={<CircleDestination />} />
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  const create = { name: "Start a race circle" };
+
+  it.each([
+    ["chosen", "2027-04-24"],
+    ["chosen", "2027-04-25"],
+    ["saved", "2027-04-24"],
+    ["saved", "2027-04-25"],
+  ])("sends the %s day %s to the circle", async (source, day) => {
+    renderLondon(source === "saved" ? day : undefined);
+    const button = await screen.findByRole("button", create);
+    if (source === "chosen") {
+      fireEvent.change(screen.getByLabelText("Your assigned race day"), {
+        target: { value: day },
+      });
+    }
+    fireEvent.click(button);
+    expect(await screen.findByRole("status")).toHaveTextContent(day);
+  });
+
+  it("uses the remaining day for an unassigned runner on Sunday", async () => {
+    vi.setSystemTime(new Date(2027, 3, 25, 7));
+    renderLondon();
+    fireEvent.click(await screen.findByRole("button", create));
+    expect(await screen.findByRole("status")).toHaveTextContent("2027-04-25");
+  });
+
+  it("does not move Saturday's runner to Sunday after their own race", async () => {
+    vi.setSystemTime(new Date(2027, 3, 25, 7));
+    renderLondon("2027-04-24");
+    expect(await screen.findByText("Your race day has passed")).toBeVisible();
+    expect(screen.queryByRole("button", create)).not.toBeInTheDocument();
+  });
+});
+
 describe("Space page", () => {
   // Run26 (2): an ultra listed by its kilometres trains for the plan's
   // ultra nearest them, 100 km a 100K (was: no plan for any ultra).

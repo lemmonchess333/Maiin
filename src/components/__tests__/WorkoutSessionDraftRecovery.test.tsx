@@ -105,6 +105,7 @@ import {
 } from "@/features/program/programTypes";
 import { workoutCompletionDayIdentity } from "@/lib/workoutCompletion";
 import { addLocalDays, localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import { openLiftActivity } from "@/lib/liftActivityLink";
 import { listWorkoutDrafts } from "@/hooks/useWorkoutDraft";
 import { resumableWorkout, routineInProgress } from "@/lib/sessionsInFlight";
 import { sessionDayContext } from "@/features/program/sessionDay";
@@ -582,6 +583,60 @@ it("opened from Resume, carries on with the draft without asking", async () => {
     screen.getByRole("button", { name: "Edit completed set 1" })
   ).toBeInTheDocument();
 });
+
+it.each(["active", "paused", "expired"])(
+  "opens the right set on a cold Lock Screen tap with an %s rest",
+  async (state) => {
+    const session = await open();
+    fireEvent.click(logButton());
+    fireEvent.click(screen.getByRole("button", { name: "Start rest timer" }));
+    if (state === "paused") {
+      fireEvent.click(
+        screen.getByRole("button", { name: /Rest time remaining/ })
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Pause timer" }));
+    }
+    const saved = draft();
+    session.unmount();
+    localStorage.setItem(
+      "tropos.liftActivity:" + h.user.uid,
+      saved.completionId
+    );
+    const now = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(
+        saved.restStartedAt +
+          (state === "active" ? 500 : saved.restTarget * 1000 + 10_000)
+      );
+    try {
+      expect(await openLiftActivity(h.user.uid, () => true)).toBe(
+        "/routine/audit?resume=1"
+      );
+      await open({ resumeDraft: true });
+      if (state === "expired") {
+        expect(
+          screen.queryByRole("dialog", { name: "Between sets" })
+        ).toBeNull();
+        expect(
+          screen.getByRole("button", { name: /^Log set 2/ })
+        ).toBeInTheDocument();
+      } else {
+        const dial = within(
+          screen.getByRole("dialog", { name: "Between sets" })
+        );
+        expect(
+          dial.getByRole("button", {
+            name: state === "paused" ? "Resume timer" : "Pause timer",
+          })
+        ).toBeInTheDocument();
+      }
+      expect(draft().setLogs).toEqual(saved.setLogs);
+      expect(draft().restStartedAt).toBe(saved.restStartedAt);
+    } finally {
+      now.mockRestore();
+    }
+  }
+);
 
 it("recovers the paused dial and its logged set, even after the old deadline", async () => {
   const session = await open();
