@@ -41,7 +41,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import Tooltip from "@/components/ui/Tooltip";
 import ScanDemo from "@/components/paywall/ScanDemo";
 import BrandMark from "@/components/ui/BrandMark";
-import { FOOD_ART, type FoodArtKind } from "@/lib/foodArt.data";
+import { FOOD_ART_KINDS } from "@/lib/foodArt.data";
 import { foodArtUrl } from "@/lib/foodArt";
 import {
   DURATION_BASE,
@@ -74,7 +74,7 @@ const TEXT_SCALES = [
   { value: "2", label: "2x" },
 ] as const;
 
-const FOOD_KINDS = Object.keys(FOOD_ART) as FoodArtKind[];
+const FOOD_KINDS = FOOD_ART_KINDS;
 
 export default function DesignSystemLab() {
   const [dark, setDark] = useState(() =>
@@ -746,7 +746,7 @@ export default function DesignSystemLab() {
             Food art (natural-colour v2)
           </SectionHeading>
           <Card size="hero" tone="flat">
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
+            <div className="grid grid-cols-4 gap-3 sm:grid-cols-8">
               {FOOD_KINDS.map((kind) => (
                 <div
                   key={kind}
