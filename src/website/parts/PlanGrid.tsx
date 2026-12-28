@@ -160,7 +160,7 @@ export default function PlanGrid({
                   />
                   {week.km} km
                 </td>
-              </tr>{" "}
+              </tr>
               {detail && selected.week === week.week && (
                 <tr className="plan-detail">
                   <td colSpan={8}>{detail}</td>

@@ -1,9 +1,9 @@
 # troposfit.com: the website's design
 
-troposfit.com says what Tropos does by showing one week of it. Home is that
-week, Monday to Sunday, for one made-up runner whose plan, weights, paces and
-calories are what the app works out from a few answers. The other pages go
-further into one part each, and every page ends at the App Store.
+Tropos is an iPhone app for people who run, lift or do both. The website
+shows how a training week fits together and how much to eat alongside it.
+The homepage pairs the sprinter at the starting line with “Your runs.
+Your lifts. One plan.” The same single photo opens on a phone and a computer.
 
 It was rebuilt on 24 December 2026 in place of the dark eleven-page site of
 18 November (#3422). `research.md` beside this file is the research behind
@@ -12,11 +12,12 @@ set by a lock, a rule or the owner.
 
 ## What the site is for
 
-1. **Show the plan, not a description of it.** A visitor sees whole weeks,
-   whole race plans and working calculators before downloading anything.
-2. **Send everyone to the App Store.** Apple's badge once a page, a "Get the
-   app" button in the header and at the foot, and a QR code beside the foot's
-   button on a computer.
+1. **Show the plan.** The first action, “Try a sample week”, leads to the
+   planner. A visitor can try a race and a number of gym days, then explore
+   the full plan or the app’s lifting, running and food screens.
+2. **Be clear about availability.** Until release, show “Not on the App
+   Store yet” as plain text. Omit the badge, store links and QR code.
+   After release the publishing switch enables the store links.
 3. **Say only what is true of the app on `main`.** Each claim has its source
    in the table under "Where each claim comes from". Figures are printed by
    the app's own code, never typed.
@@ -25,13 +26,13 @@ set by a lock, a rule or the owner.
 
 | Address                                                              | What it is for                                                                                    |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `/`                                                                  | The week, a day at a time; what happens when it changes; free and Pro; a week closer to your own  |
+| `/`                                                                  | A sample week, app screens, Circles and the free and Pro comparison                               |
 | `/lifting`                                                           | Every set starts from the last one, the plates, the muscle map, short days, sore joints, circuits |
 | `/running`                                                           | One time sets every pace, the whole plan, a measured run, race day, segments, hidden ends         |
 | `/food`                                                              | The target, logging by typing, what fits the rest of the day, recipes, the weight trend           |
 | `/social`                                                            | Circles and meet-ups, segments, Spaces for races, challenges, the league, who sees what           |
 | `/pro`                                                               | What it costs, the six things that change, the free week day by day, free and Pro by line         |
-| `/race-plans`                                                        | All the plans side by side, and the races to aim for                                              |
+| `/race-plans`                                                        | All the plans side by side, the full sample week selector and races to aim for                    |
 | `/race-plans/first-5k`, `/5k`, `/10k`, `/half-marathon`, `/marathon` | One whole plan each: every week and session                                                       |
 | `/hybrid`                                                            | Lifting and running on one week, and what the research says                                       |
 | `/bring-your-history`                                                | Which files the app reads, from which apps, and how to take everything out                        |
@@ -49,9 +50,9 @@ sitemap and the checks all read.
 
 One runner, everywhere: 65 kg, 168 cm, 34, a full gym, about an hour a day,
 a last 10K of 55:00, two lifts and three runs, ten weeks to a 10K. The told
-week is **week 6 of 10**. A 10K plan is free to race day, which is what lets
-Home say "This whole week is free". `EXAMPLE_LINE` says on the page whose
-figures these are.
+week is **week 6 of 10**. The 10K plan is free to race day. Race plan
+pages show the example with two lifts. If a visitor selects a different
+number on Home, the link explains which example opens.
 
 `npm run website:plans` runs the app's own planner and season simulator and
 writes `src/website/data/` (the week, four race plans, sixteen planner weeks,
@@ -65,20 +66,20 @@ is one of them, and the runner has no name and no "she" on a page.
 
 ## The look
 
-- **Light for everyone, whatever the phone's theme**, with dark chapters: a
-  run on the road, a run on its map, the foot. A dark chapter is a section
-  with `class="dark site-dark"`, and every token inside takes its dark value.
+- **Dark purple throughout.** `website.html` sets the dark theme before
+  first paint. `src/website/styles/site.css` sets the website’s palette
+  for the page, raised sections, headings, controls and charts. The app
+  keeps its own theme settings. Link previews use the website’s palette.
 - **Two faces.** Barlow for every sentence. Archivo's wide italic names a
   thing and never a sentence: a day, a sport, a session, Pro. The big names
   are drawn outlines (`CoverWord`), so each fills its column at every width
   before any font has arrived, and a screen reader hears plain text.
-- **Type** at 1440 and 393 px: headline 88 and 48 px, section 56 and 36,
-  small heading 28 and 24, lede 20 and 18, body 17, small print 14.
-- **A sport's colour marks that sport.** Purple lifting, coral running,
-  orange food. Words in a colour use its `-strong` step. In a dark chapter
-  the big coral words and figures take `--site-word-run`, a brighter coral
-  than the app's dark one, which reads as dusty at that size. Buttons are
-  ink on light and white on dark.
+- **Type** at 1440 and 393 px. The home headline is 100 and 56 px, with
+  “One plan.” in lavender. Other pages use headings up to 88 and 48 px,
+  body text at 17 px and small print at 14 px.
+- **Sport colours.** Lifting is purple, running coral and food orange. Use
+  the `-strong` step for text and white for the primary action. The header
+  has a white lockup and the sport and plan links, including Social.
 - **One drawing for one figure.** A plan is `PlanGrid` (or its rows alone, on
   Pro), a plan's weeks are `PlanSkyline`, a muscle's week is `MuscleBars` and
   a pace is a band on `PaceLadder`'s line, wherever they are drawn and always
@@ -92,8 +93,13 @@ is one of them, and the runner has no name and no "she" on a page.
   sizes the site draws them (`scripts/website/sitePhotos.ts`). A photograph
   may carry its sport's tint over its empty side, and words over one are
   measured at their worst patch.
-- **The hero's days** open that day further down the page. The week told is
-  the 10K's, so with another race picked they open that race's plan page.
+- **Sample week.** The app’s printed planner supplies the seven days, including
+  both sessions on double days. Home offers four races with two, three or
+  four lifts. Race Plans also offers runs alone or lifts alone. Keep the
+  day addresses (`#monday` through `#sunday`) on the corresponding rows.
+- **Inside the app.** The three sport choices change the question, the real
+  capture and its link together. The Circles example uses a cropped meet-up
+  screen. Pro prices and the trial length come from the shared price table.
 - **The shared card** on Social is the app's own, drawn from the told Monday
   by `scripts/website/sharedCard.ts`; a test holds its words to the week.
 - **App screens** are captures of the real app on a made-up account that is
@@ -102,9 +108,8 @@ is one of them, and the runner has no name and no "she" on a page.
   **No phone is drawn**: Apple allows only the device images it supplies.
 - **Space:** a 1248 px column; sections 128 px apart on a computer, 96 on a
   tablet, 72 on a phone. Grounds part the sections, so no line does.
-- **Touch targets** are 44 px, with one exception: the seven days in Home's
-  header are 26 by 44 px on a phone (WCAG asks 24), and each day is also
-  reached by scrolling and from the hero.
+- **Touch targets** are at least 44 px for controls, including the choices
+  in the planner and the mobile menu.
 
 The site loads none of the app's `Button`, `Toggle` or `Drawer`: they bring
 haptics and native code a page has no use for. Its own controls
@@ -114,7 +119,7 @@ them in a browser on every page.
 ## Motion
 
 - A press or a choice answers in 150 to 240 ms.
-- A live part (the set logger, the food log, a pace) plays **once**, when
+- A live part (the set logger or a pace) plays **once**, when
   half of it is on screen, for at most 8 s, and then offers "Play again".
   One that lasts more than five seconds has a "Stop" in the same place
   while it plays (WCAG 2.2.2); `siteMotion.test.tsx` fails one without it.
@@ -217,8 +222,9 @@ build refuses to sell Pro. The HTML itself follows: the line for a browser
 without scripts, Safari's app banner and Pro's structured data name no
 listing (`scripts/website/beforeRelease.test.ts`). The banner that
 `publicPostPage` and `sharedCardPage` add is not switched: Safari draws none
-for an app it cannot find. A build made anywhere else is
-the site as it stands after release.
+for an app it cannot find. Standalone website builds default to the
+pre-release state and keep card sales off even with a token. An explicit
+empty value for `VITE_BEFORE_RELEASE` simulates the released site.
 
 ## Buying Pro on the website
 
@@ -262,8 +268,8 @@ who has paid loses the way to cancel. The steps, in order, are in
 opens every page as Hosting would serve it from 320 to 1440 px and fails on a
 console error, a page wider than the screen, words printed over words, a missing picture, a request to
 another host, content that jumps, anything axe finds, movement with Reduce
-Motion on, a page that is empty without a script, and a header, week or price
-card a keyboard cannot work.
+Motion on, a page that is empty without a script, and any failure to operate the menu, sample week, app screen selector
+or price card by keyboard.
 
 It also holds each page to a budget, gzipped: script 114 kB on Home, 101 on
 Pro, 140 on the two sign-in pages and 96 elsewhere (React and the router are
@@ -290,8 +296,8 @@ moved. The aim was a largest paint of 1.8 s; only Pro reached it here.
 Measure the live site before tuning further: Hosting serves over HTTP/2 from
 near the visitor, and the backlog has the row.
 
-Home is 16,700 px tall on a phone and 14,300 on a computer, longer than the
-11,000 and 11,600 the design aimed for. `check:site` says so as a warning.
+The measurements above predate the dark purple site. Use the current
+`check:site` report for page heights, transfer sizes and layout shifts.
 
 To look at a page, build it and open it in a browser at 1440, 768, 393 and
 320 px. No captures are kept in the repo: the last set was five weeks out of

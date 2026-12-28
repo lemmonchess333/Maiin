@@ -1,7 +1,6 @@
 /**
  * The website's colours read on the grounds it puts them on: text at 4.5:1,
- * a day's name and a control's mark at 3:1 (WCAG 2.2 AA), on the light
- * page, the white and lavender chapters and the dark ones.
+ * a cover word and a control's mark at 3:1 (WCAG 2.2 AA).
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -33,9 +32,7 @@ function declared(selector: string): Record<string, string> {
   return out;
 }
 
-const light = declared(":root");
-const lavender = { ...light, ...declared(".site-lavender") };
-const dark = { ...light, ...declared(".dark") };
+const dark = { ...declared(":root"), ...declared(".dark") };
 type Theme = Record<string, string>;
 
 /** A token's red, green and blue, 0 to 1, through `var()`. */
@@ -75,48 +72,49 @@ const WORDS = [
 ];
 
 describe("the website's text", () => {
-  it.each([
-    ["the page", light, "--background", [...TEXT, ...SPORTS]],
-    ["the white chapter", light, "--card", [...TEXT, ...SPORTS]],
-    ["Monday's lavender", lavender, "--site-lift-stage", [...TEXT, SPORTS[0]]],
-    ["the dark chapter", dark, "--background", [...TEXT, ...SPORTS]],
-    ["a card in the dark", dark, "--card", [...TEXT, ...SPORTS]],
-  ] as const)("reads on %s", (_, theme, ground, texts) => {
-    for (const text of texts)
-      expect(contrast(theme, text, ground), text).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it("has a day's name at 3:1 on every ground it stands on", () => {
-    for (const word of WORDS) {
-      for (const ground of ["--background", "--card"])
-        expect(
-          contrast(light, word, ground),
-          `${word} on ${ground}`
-        ).toBeGreaterThanOrEqual(3);
-      expect(contrast(dark, word, "--background"), word).toBeGreaterThanOrEqual(
-        3
-      );
-    }
-    expect(
-      contrast(light, "--site-word-lift", "--site-lift-stage")
-    ).toBeGreaterThanOrEqual(3);
-  });
-
-  it("draws a control's edge at 3:1", () => {
-    expect(contrast(light, "--control-edge", "--card")).toBeGreaterThanOrEqual(
-      3
+  it("starts in the dark theme with a matching browser colour", () => {
+    const template = readFileSync(
+      resolve(process.cwd(), "website.html"),
+      "utf8"
     );
+    expect(template).toMatch(/<html [^>]*class="dark"/);
+    const colour = rgb(dark, "--background")
+      .map((value) =>
+        Math.round(value * 255)
+          .toString(16)
+          .padStart(2, "0")
+      )
+      .join("");
+    expect(template).toContain(`<meta name="theme-color" content="#${colour}"`);
+  });
+
+  it.each([
+    "--background",
+    "--card",
+    "--site-lift-stage",
+    "--muted",
+    "--track-fill",
+  ])("reads on %s", (ground) => {
+    for (const text of [...TEXT, ...SPORTS])
+      expect(contrast(dark, text, ground), text).toBeGreaterThanOrEqual(4.5);
+    for (const word of WORDS)
+      expect(contrast(dark, word, ground), word).toBeGreaterThanOrEqual(3);
+    for (const edge of ["--control-edge", "--muted-foreground"])
+      expect(contrast(dark, edge, ground), edge).toBeGreaterThanOrEqual(3);
+  });
+
+  it("keeps the chosen label legible on a segmented control", () => {
     expect(
-      contrast(dark, "--muted-foreground", "--card")
+      contrast(dark, "--segment-thumb-foreground", "--segment-thumb")
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrast(dark, "--segment-thumb", "--track-fill")
     ).toBeGreaterThanOrEqual(3);
   });
 });
 
-describe("a dark chapter on the light page", () => {
-  it("works out every colour the utility classes read again", () => {
-    // `--color-foreground: hsl(var(--foreground))` was settled at the
-    // page's root, in light. The names the app's own nested dark sets
-    // (`.dark.on-photo`) are the ones a chapter has to.
+describe("nested dark sections", () => {
+  it("defines all the colour utilities used on a dark surface in the app", () => {
     const chapter = Object.keys(declared(".dark"));
     const app = Object.keys(declared(".dark.on-photo")).filter((name) =>
       name.startsWith("--color-")

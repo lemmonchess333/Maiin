@@ -891,9 +891,8 @@ describe("the website's page at each address", () => {
         "heading",
         {
           level: 1,
-          name: "Lifting, running and food, planned as one week",
+          name: "Your runs. Your lifts. One plan.",
         },
-        // Home is the longest page: its first look by role is a slow one.
         { timeout: 10_000 }
       )
     ).toBeInTheDocument();

@@ -1,3 +1,4 @@
+import { BEFORE_RELEASE } from "@/website/switches";
 import SiteMark from "@/website/chrome/SiteMark";
 import { APPLE_CREDIT } from "@/website/AppStoreBadge";
 import SiteLink from "@/website/chrome/SiteLink";
@@ -62,13 +63,15 @@ export default function SiteFooter({
     <footer className="dark site-dark site-foot">
       <div className="site-container">
         <div className="site-foot-top">
-          <div className="mb-10">
+          <div className="site-foot-brand">
             <p className="flex items-center gap-2.5">
               <SiteMark height={24} />
               <span className="ds-wordmark">Tropos</span>
             </p>
             <p className="mt-4 max-w-[17em] text-muted-foreground">
-              Lifting, running and food, planned as one week. An iPhone app.
+              {BEFORE_RELEASE
+                ? "Not on the App Store yet"
+                : "Lifting, running and food in one iPhone app."}
             </p>
           </div>
           <div className="site-foot-columns">
@@ -86,14 +89,17 @@ export default function SiteFooter({
             ))}
           </div>
         </div>
-        <div className="site-foot-end site-small mt-16 grid max-w-[62rem] gap-2 text-muted-foreground">
+        <div className="site-foot-end site-small text-muted-foreground">
           <p>© 2026 Tropos</p>
-          <p>{APPLE_CREDIT}</p>
-          <p>
-            {MODELS_LINE} Photographs from Unsplash
-            {PHOTO_CREDITS.length > 0 && ` by ${PHOTO_CREDITS.join(", ")}`}.
-          </p>
+          <details>
+            <summary>Photo credits</summary>
+            <p>
+              {MODELS_LINE} Photographs from Unsplash
+              {PHOTO_CREDITS.length > 0 && ` by ${PHOTO_CREDITS.join(", ")}`}.
+            </p>
+          </details>
           <MapCredit />
+          <p>{APPLE_CREDIT}</p>
         </div>
       </div>
     </footer>

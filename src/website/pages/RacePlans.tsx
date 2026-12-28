@@ -1,4 +1,6 @@
 import "./RacePlans.css";
+import "@/website/home/SampleWeek.css";
+import later from "@/website/parts/later";
 import { ArrowRight } from "lucide-react";
 import type { CSSProperties } from "react";
 import { FREE_TO_DOWNLOAD } from "@/website/downloadLines";
@@ -18,6 +20,11 @@ import { StageBar } from "@/website/running/StarterStages";
 import WhatIsFree from "@/website/running/WhatIsFree";
 import { sitePage, type SitePageKey } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
+
+const SampleWeek = later(
+  "try-a-plan",
+  () => import("@/website/home/SampleWeek")
+);
 
 const PLANS: readonly { key: PlanKey; page: SitePageKey }[] = [
   { key: "5k", page: "plan5k" },
@@ -120,6 +127,8 @@ export default function RacePlans() {
           </TwoTone>
         </div>
       </section>
+
+      <SampleWeek extended />
 
       <section
         aria-labelledby="races-title"

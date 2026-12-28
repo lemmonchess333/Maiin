@@ -1,4 +1,4 @@
-/* The header, Home's week strip and the foot (chrome/). See site.css. */
+/* The header, menu and foot (chrome/). See site.css. */
 
 @layer components {
   .site-skip {
@@ -18,9 +18,7 @@
   }
 
   /* ─── The header ───────────────────────────────────────────
-     On the page, or over a page's photograph (`data-ground="photo"`). It
-     scrolls away, but for Home's week, where it carries the days
-     (`data-week`) and stays. */
+     On the page, or over a page's photograph (`data-ground="photo"`). */
   .site-header {
     position: relative;
     z-index: 40;
@@ -31,32 +29,18 @@
     position: absolute;
     inset: 0 0 auto 0;
   }
-  .site-header[data-week] {
-    position: sticky;
-    top: 0;
-    background: hsl(var(--card) / 0.92);
-    animation: site-fade var(--site-press) var(--site-ease);
-  }
-  .site-header.dark[data-week] {
-    background: hsl(var(--background));
-  }
   .site-header:has(> .site-header-row > .site-menu[open]) {
     background: hsl(var(--background));
-  }
-  @keyframes site-fade {
-    from {
-      opacity: 0;
-    }
   }
   .site-header-row {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 64px;
+    min-height: 68px;
   }
   @media (min-width: 1200px) {
     .site-header-row {
-      min-height: 72px;
+      min-height: 100px;
     }
   }
   .site-header-row .site-button {
@@ -66,7 +50,7 @@
   .site-lockup {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-height: 44px;
     margin-right: auto;
   }
@@ -80,71 +64,52 @@
     min-height: 44px;
     padding-inline: 14px;
     border-radius: 14px;
-    font-size: 16px;
+    font-size: 17px;
+    font-weight: 600;
     white-space: nowrap;
     color: hsl(var(--muted-foreground));
     transition: color var(--site-press) var(--site-ease);
   }
-  .site-nav-link[aria-current] {
-    color: hsl(var(--foreground));
-    font-weight: 600;
-  }
   .site-header[data-ground="photo"] .site-nav-link {
     color: hsl(var(--foreground));
   }
+  .site-header .site-nav-link[aria-current] {
+    color: hsl(var(--lifting-strong));
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
   @media (hover: hover) {
-    .site-nav-link:hover {
-      color: hsl(var(--foreground));
+    .site-header .site-nav-link:hover {
+      color: hsl(var(--lifting-strong));
     }
   }
-  @media (min-width: 768px) {
-    .site-header-row {
-      gap: 16px;
-    }
+  @media (min-width: 960px) {
     .site-nav {
       display: flex;
+      margin-right: -14px;
     }
-    /* Not room for both until 1120px: the days take the links' place. */
-    .site-header[data-week] .site-nav {
-      display: none;
-    }
-  }
-  /* A tablet held upright: every name on one line, beside the menu. */
-  @media (min-width: 768px) and (max-width: 959px) {
-    .site-nav-link {
-      padding-inline: 8px;
+    .site-header-row:has(.site-button) .site-nav {
+      margin-right: 12px;
     }
   }
   @media (min-width: 1120px) {
-    .site-lockup {
-      margin-right: 24px;
-    }
-    .site-nav,
-    .site-header[data-week] .site-nav {
-      display: flex;
-      margin-right: auto;
-    }
     .site-menu {
       display: none;
     }
-  }
-  /* In the week a phone's header is the mark, the days and the button. */
-  @media (max-width: 767px) {
-    .site-header[data-week] :is(.site-lockup .ds-wordmark, .site-menu) {
-      display: none;
+    .site-nav {
+      gap: clamp(0px, 0.7vw, 10px);
     }
+    .site-nav-link {
+      font-size: 19px;
+    }
+    .site-lockup svg {
+      height: 32px;
+    }
+  }
+  @media (max-width: 767px) {
     .site-header .site-button--small {
       padding-inline: 14px;
       font-size: 15px;
-    }
-  }
-  @media (max-width: 359px) {
-    .site-header[data-week] .site-button--small {
-      display: none;
-    }
-    .site-header[data-week] .site-days {
-      flex: 1;
-      justify-content: space-between;
     }
   }
 
@@ -159,11 +124,6 @@
     list-style: none;
     cursor: pointer;
   }
-  /* Over a photograph its two lines need a ground of their own: street
-     lights run behind them on Running. */
-  .site-header[data-ground="photo"] .site-menu:not([open]) > summary {
-    background: hsl(var(--background) / 0.8);
-  }
   .site-menu > summary::-webkit-details-marker {
     display: none;
   }
@@ -172,16 +132,19 @@
     transform-origin: 12px 12px;
   }
   .site-menu[open] > summary path:first-child {
-    transform: translateY(4px) rotate(45deg);
+    transform: translateY(7px) rotate(45deg);
+  }
+  .site-menu[open] > summary path:nth-child(2) {
+    opacity: 0;
   }
   .site-menu[open] > summary path:last-child {
-    transform: translateY(-4px) rotate(-45deg);
+    transform: translateY(-7px) rotate(-45deg);
   }
   .site-menu-panel {
     position: absolute;
     inset: 100% 0 auto 0;
-    max-height: calc(100vh - 64px);
-    max-height: calc(100dvh - 64px);
+    max-height: calc(100vh - 68px - var(--safe-top));
+    max-height: calc(100dvh - 68px - var(--safe-top));
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-block: 8px 32px;
@@ -218,87 +181,24 @@
     color: hsl(var(--muted-foreground));
   }
 
-  /* ─── The week strip ───────────────────────────────────────
-     Seven links to Home's seven days, each a letter over a bar in its
-     sport's colour: an outline until that day has been reached. */
-  .site-days {
-    display: flex;
-    gap: 4px;
-  }
-  .site-days a {
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    gap: 5px;
-    width: 26px;
-    height: 44px;
-    border-radius: 10px;
-    font-size: 13px;
-    line-height: 1;
-    font-weight: 700;
-    color: hsl(var(--muted-foreground));
-  }
-  /* A day reached from the strip stands clear of it: its section's edge
-     is under the header, and its name a phone's margin below. */
-  @media (max-width: 767px) {
-    [data-day] {
-      scroll-margin-top: 16px;
-    }
-  }
-  .site-days span {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-  }
-  .site-days a[aria-current] span {
-    background: hsl(var(--foreground));
-    color: hsl(var(--background));
-  }
-  .site-days i {
-    width: 18px;
-    height: 5px;
-    border-radius: 3px;
-    box-shadow: inset 0 0 0 1px var(--day);
-  }
-  .site-days a[data-reached] i {
-    background: var(--day);
-  }
-  .site-days a[data-sport="lift"] {
-    --day: hsl(var(--lifting));
-  }
-  .site-days a[data-sport="run"] {
-    --day: hsl(var(--running));
-  }
-  .site-days a[data-sport="food"] {
-    --day: hsl(var(--nutrition));
-  }
-  .site-days a[data-sport="rest"] {
-    --day: hsl(var(--muted-foreground));
-  }
-  @media (min-width: 768px) {
-    .site-days {
-      gap: 2px;
-    }
-    .site-days a {
-      width: 44px;
-      font-size: 14px;
-    }
-    .site-days i {
-      width: 24px;
-    }
-  }
-
   /* ─── The foot ─────────────────────────────────────────────── */
   .site-foot {
-    padding-block: 64px 48px;
+    padding-block: 36px 28px;
+    border-top: 1px solid hsl(var(--border));
   }
-  /* After a dark last section the two are one ground. */
-  .site-dark + .site-foot,
-  main:has(> .site-dark:last-child) + .site-foot,
-  main:has(> :last-child > :last-child > .site-dark:last-child) + .site-foot {
-    padding-top: 16px;
+  .site-foot-brand {
+    margin-bottom: 24px;
+  }
+  .site-foot-end {
+    display: grid;
+    gap: 8px 20px;
+    margin-top: 32px;
+    align-items: center;
+  }
+  .site-foot-end summary {
+    cursor: pointer;
+    padding-block: 12px;
+    width: fit-content;
   }
   .site-foot-columns {
     display: grid;
@@ -330,7 +230,13 @@
   }
   @media (min-width: 768px) {
     .site-foot {
-      padding-block: 96px 56px;
+      padding-block: 52px 36px;
+    }
+    .site-foot-end {
+      grid-template-columns: auto 1fr;
+    }
+    .site-foot-end p:nth-last-child(-n + 2) {
+      grid-column: 1 / -1;
     }
     .site-foot-columns {
       grid-template-columns: repeat(4, 1fr);
@@ -343,4 +249,10 @@
       gap: 48px;
     }
   }
+}
+
+/* The app's wordmark is unlayered. Match the larger mark on the website. */
+.site-lockup .ds-wordmark {
+  font-size: clamp(26px, 2.4vw, 34px);
+  letter-spacing: -0.04em;
 }

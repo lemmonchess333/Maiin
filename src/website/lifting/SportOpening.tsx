@@ -7,12 +7,8 @@ import CoverWord, { type CoverTone } from "@/website/parts/CoverWord";
 import { SCREENS } from "@/website/screens";
 import type { ScreenName } from "@/website/screens/names";
 
-/** * How Lifting, Food and Social open, and Running over its photograph
- * (`RunHero`): the name across the column, then the page's promise with the
- * app's own screen under it, beside the picture. A visitor has read what it
- * is before the photograph has arrived. On a phone the picture follows the
- * words, edge to edge, and the screen stands over its foot.
- */
+/** Lifting, Food and Social open with a sport name, a headline, and a
+ * real app capture. The photograph comes first on a narrow screen. */
 export default function SportOpening({
   word,
   tone,

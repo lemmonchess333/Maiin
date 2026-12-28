@@ -1,5 +1,5 @@
 {
-  "about": "The website's photographs. scripts/website/sitePhotos.ts reads this and writes each one at its widths into this folder; a crop is a number here, so it can be reviewed. `source` is a file of the repo's, or an original kept outside it. The licence is Unsplash+ (https://unsplash.com/plus/license), registered through the API's download endpoint.",
+  "about": "The website's photographs. scripts/website/sitePhotos.ts reads this and writes each one at its widths into this folder; a crop is a number here, so it can be reviewed. `source` is a file of the repo's, or an original kept outside it. The licence is Unsplash+ (https://unsplash.com/plus/license). The daylight crew came from the subscriber site (src/assets/home/daylight/sources.json), the others through the API's download endpoint.",
   "photos": {
     "home-legs-back-squat": {
       "source": "src/assets/home/home-legs-back-squat.webp",
@@ -26,6 +26,15 @@
       "alt": "Three women running down a stone street.",
       "photographer": "A. C.",
       "sourceUrl": "https://unsplash.com/photos/three-women-running-workout-lfDpgAP5_Ao",
+      "licence": "Unsplash+ License"
+    },
+    "home-run-daylight-crew": {
+      "source": "src/assets/home/daylight/run-street-crew.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 48%",
+      "alt": "Friends running side by side outdoors, smiling at each other.",
+      "photographer": "Natalia Blauth",
+      "sourceUrl": "https://unsplash.com/photos/four-women-running-together-outdoors-on-a-path-wvlglDTJgXE",
       "licence": "Unsplash+ License"
     },
     "home-run-night-crew": {

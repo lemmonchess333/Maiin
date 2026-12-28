@@ -62,13 +62,13 @@ export const PAGE_DESCRIPTIONS: Readonly<Record<SitePageKey, string>> = {
 };
 
 const planPicture = (race: string) =>
-  `A column for each week of ${race} plan, its long run in a deeper colour, up to race week in black.`;
+  `A column for each week of ${race} plan, with the long run in coral and race week in white.`;
 
 /** What each preview picture shows beside its page's title, for someone who
  *  cannot see it (`scripts/website/renderOgImagesParts.ts` draws them). */
 export const PICTURE_WORDS: Readonly<Record<string, string>> = {
   "/og/home.jpg":
-    "A week of training as seven photographs, Monday to Sunday: two lifts, three runs and two rest days.",
+    "The words “Your runs. Your lifts. One plan.” beside a sprinter at the starting line.",
   "/og/lifting.jpg":
     "Two screens of the app: a barbell squat logged set by set, and a map of the muscles trained each week.",
   "/og/running.jpg":

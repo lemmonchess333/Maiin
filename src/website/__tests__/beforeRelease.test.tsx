@@ -18,19 +18,19 @@ async function pages(beforeRelease: string) {
   const [
     { default: Hybrid },
     { default: Press },
-    { default: AfterTheWeek },
+    { default: Home },
     { SharedLanding },
   ] = await Promise.all([
     import("@/website/pages/Hybrid"),
     import("@/website/pages/Press"),
-    import("@/website/home/AfterTheWeek"),
+    import("@/website/pages/Home"),
     import("@/components/share/SharedLanding"),
   ]);
   return render(
     <MemoryRouter>
       <Hybrid />
       <Press />
-      <AfterTheWeek />
+      <Home />
       <SharedLanding href={APP_STORE_URL} />
     </MemoryRouter>
   ).container;

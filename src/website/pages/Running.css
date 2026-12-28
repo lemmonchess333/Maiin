@@ -3,18 +3,23 @@
   /* ─── The first screen ─────────────────────────────────────── */
   .run-hero {
     position: relative;
+    display: flex;
+    flex-direction: column;
     isolation: isolate;
     overflow: hidden;
   }
   .run-hero-word {
-    padding-top: 84px;
-    margin-bottom: -7vw;
+    margin-bottom: 20px;
+  }
+  .run-hero-word > p {
+    max-width: clamp(168px, 54vw, 245px);
   }
   .run-hero-photo {
     z-index: -1;
-    height: 122vw;
+    order: -1;
+    height: max(428px, 122vw);
     max-height: 640px;
-    margin-bottom: -148px;
+    margin-bottom: -110px;
   }
   .run-hero-photo::before {
     content: "";
@@ -23,8 +28,8 @@
     z-index: 1;
     background: linear-gradient(
       hsl(var(--background)),
-      transparent 14% 52%,
-      hsl(var(--background) / 0.8) 78%,
+      transparent 22% 48%,
+      hsl(var(--background) / 0.86) 74%,
       hsl(var(--background)) 96%
     );
   }
@@ -241,6 +246,7 @@
     background: hsl(var(--foreground));
   }
   .doorstep-switch input:checked::after {
+    background: hsl(var(--background));
     translate: 22px 0;
   }
   .doorstep-switch input:focus-visible {
@@ -277,10 +283,11 @@
     .run-hero-photo {
       height: 620px;
       max-height: none;
-      margin-bottom: -210px;
+      margin-bottom: -156px;
     }
     .run-road {
       position: relative;
+      width: 100%;
       max-width: 1608px;
       margin-inline: auto;
       padding: 40px 24px 36px;
@@ -384,17 +391,18 @@
 
     /* The runner on the right, the words on the dark beside them. */
     .run-hero {
-      display: flex;
-      flex-direction: column;
       min-height: min(900px, 100svh);
     }
     .run-hero-word {
       margin-bottom: 0;
-      padding-top: 96px;
+      padding-top: clamp(128px, 18svh, 174px);
+    }
+    .run-hero-word > p {
+      max-width: 340px;
     }
     .run-hero-photo {
       position: absolute;
-      inset: clamp(150px, 17vw, 300px) 0 0 auto;
+      inset: 0 0 0 auto;
       width: min(58vw, 920px);
       height: auto;
       margin: 0;
@@ -409,15 +417,14 @@
         ),
         linear-gradient(
           hsl(var(--background)),
-          transparent 24% 58%,
+          transparent 22% 58%,
           hsl(var(--background) / 0.94) 92%
         );
     }
     .run-hero-words {
-      padding-top: 36px;
+      padding-top: 32px;
     }
     .run-road {
-      width: 100%;
       max-width: calc(var(--site-column) + 2 * var(--site-side));
       margin-top: auto;
       padding: 24px var(--site-side) 40px;

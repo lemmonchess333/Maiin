@@ -7,22 +7,18 @@ import SiteHeader from "@/website/chrome/SiteHeader";
  * and the foot.
  *
  * - `ground="photo"` lays the header over the page's first picture.
- * - `week` is Home's: between Monday and Sunday the header carries the
- *   days and stays on screen (`WeekStrip`).
  * - `variant="buying"` is the checkout's and the account's: nothing on
  *   the page leads away from it but the way back to Pro.
  */
 export default function SiteLayout({
   children,
   ground = "page",
-  week = false,
   variant = "site",
   email,
   ownMain = false,
 }: {
   children: ReactNode;
   ground?: "page" | "photo";
-  week?: boolean;
   variant?: "site" | "buying";
   /** Who is signed in, for the buying header. */
   email?: string | null;
@@ -36,7 +32,7 @@ export default function SiteLayout({
       <a href="#main" className="site-skip">
         Skip to the page
       </a>
-      <SiteHeader ground={ground} week={week} variant={variant} email={email} />
+      <SiteHeader ground={ground} variant={variant} email={email} />
       <Main id="main" tabIndex={-1} className="flex-1 outline-none">
         {children}
       </Main>

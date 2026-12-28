@@ -1,0 +1,295 @@
+@layer components {
+  .story-link {
+    justify-self: start;
+    font-size: clamp(17px, 1.5vw, 21px);
+    letter-spacing: -0.01em;
+    text-decoration-color: transparent;
+  }
+  .story-link svg {
+    width: 1.1em;
+  }
+  .story-label {
+    color: hsl(var(--lifting-strong));
+    font-size: clamp(16px, 1.5vw, 21px);
+    font-weight: 600;
+  }
+  :is(.app-stories, .story-circle, .story-pro) .site-lede {
+    font-size: clamp(17px, 4.5vw, 18px);
+    line-height: 1.36;
+    margin-top: 14px;
+  }
+
+  /* The three captures share a frame, so the controls stay put as
+     the example moves between lifting, running and food. */
+  .app-stories {
+    --sport-ink: var(--lifting-strong);
+    display: grid;
+    justify-content: center;
+    align-content: center;
+    grid-template-columns: minmax(0, 32rem);
+    padding-block: 20px;
+    background-image: radial-gradient(
+      ellipse at 50% 60%,
+      hsl(var(--site-lift-stage)),
+      transparent 60%
+    );
+  }
+  .app-stories[data-sport="running"] {
+    --sport-ink: var(--running-strong);
+  }
+  .app-stories[data-sport="food"] {
+    --sport-ink: var(--nutrition-strong);
+  }
+  .story-picker .site-segmented {
+    display: flex;
+    padding: 0;
+    gap: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .story-picker .site-segmented label {
+    flex: 1 1 0;
+    min-height: clamp(50px, 4.5vw, 64px);
+    padding-inline: 0;
+    color: hsl(var(--muted-foreground));
+    font-size: clamp(17px, 4.6vw, 19px);
+    font-weight: 600;
+    box-shadow: inset 0 -1px hsl(var(--control-edge) / 0.45);
+    transition: color var(--site-press) var(--site-ease);
+  }
+  .story-picker label:hover {
+    color: hsl(var(--foreground));
+  }
+  .story-picker .site-segmented label:has(:checked) {
+    color: hsl(var(--sport-ink));
+    font-weight: 600;
+    background: transparent;
+    box-shadow: inset 0 -3px currentColor;
+  }
+  .story-words {
+    margin-block: 18px 24px;
+  }
+  .story-words h2 {
+    font-size: clamp(26px, 8.2vw, 42px);
+    line-height: 1.1;
+  }
+  .story-words p {
+    max-width: 20em;
+    min-height: 4.08em;
+    text-wrap: balance;
+  }
+  .story-capture {
+    /* Leave room for the map attribution in every state. */
+    display: grid;
+    grid-template-rows: auto minmax(44px, auto);
+    text-align: center;
+  }
+  .story-capture p {
+    margin-top: 4px;
+  }
+  .app-stories .story-link {
+    color: hsl(var(--sport-ink));
+  }
+
+  .story-circle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 60px;
+  }
+  .story-circle .site-photo {
+    margin-inline: calc(-1 * var(--site-side));
+    height: clamp(360px, 108vw, 520px);
+  }
+  .story-circle .site-photo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      transparent 35%,
+      hsl(var(--background) / 0.63) 70%,
+      hsl(var(--background))
+    );
+  }
+  .story-invite {
+    position: relative;
+    width: 100%;
+    max-width: 32rem;
+    margin: -114px auto 0;
+  }
+  .story-invite .story-label {
+    color: hsl(var(--foreground));
+  }
+  .story-invite h2,
+  .story-pro h2 {
+    margin-top: 10px;
+    font-size: clamp(32px, 10vw, 46px);
+    line-height: 1.08;
+  }
+  .story-invite .site-lede {
+    max-width: 23em;
+  }
+  .story-invite .story-link {
+    margin-top: 30px;
+  }
+
+  .story-pro {
+    display: grid;
+    justify-content: center;
+    grid-template-columns: minmax(0, 32rem);
+    gap: 28px;
+    padding-block: 44px;
+  }
+  .story-pro li {
+    display: flex;
+    align-items: center;
+    gap: 0.65em;
+    padding-block: 12px;
+    font-size: clamp(16px, 4.2vw, 17px);
+    line-height: 1.4;
+  }
+  .story-pro li + li {
+    border-top: 1px solid hsl(var(--border));
+  }
+  .story-pro li svg {
+    width: 1.2em;
+    height: 1.2em;
+    color: hsl(var(--lifting-strong));
+    flex: none;
+  }
+  .story-cost {
+    font-size: clamp(18px, 5vw, 21px);
+    line-height: 1.3;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .story-pro .site-small {
+    text-wrap: balance;
+    letter-spacing: -0.014em;
+  }
+  .story-pro .story-link {
+    margin-top: 20px;
+    color: hsl(var(--lifting-strong));
+  }
+
+  @media (min-width: 768px) {
+    :is(.app-stories, .story-circle, .story-pro) .site-lede {
+      font-size: clamp(19px, 1.6vw, 23px);
+      margin-top: 24px;
+    }
+    .app-stories {
+      grid-template-columns: 44% 47.5%;
+      grid-template-rows: 1fr auto auto auto 1fr;
+      justify-content: space-between;
+      padding-block: clamp(48px, 5vw, 72px);
+      background-image: radial-gradient(
+        ellipse 42% 65% at 26% 50%,
+        hsl(var(--site-lift-stage)),
+        transparent
+      );
+    }
+    .story-picker {
+      grid-area: 2 / 2;
+      max-width: 490px;
+    }
+    .story-picker .site-segmented label {
+      font-size: clamp(18px, 1.5vw, 21px);
+    }
+    .story-words {
+      grid-area: 3 / 2;
+      margin-block: clamp(26px, 3.3vw, 48px) clamp(28px, 3.8vw, 56px);
+    }
+    .story-words h2 {
+      max-width: 6.2em;
+      font-size: clamp(44px, 5vw, 72px);
+      line-height: 0.99;
+    }
+    .story-words .site-lede {
+      font-size: clamp(19px, 1.75vw, 25px);
+      max-width: 18em;
+      margin-top: 1.8em;
+    }
+    .story-capture {
+      grid-area: 1 / 1 / -1 / 2;
+      margin-bottom: -44px;
+      align-self: center;
+    }
+    .app-stories .story-link {
+      grid-area: 4 / 2;
+      margin-bottom: min(4vw, 62px);
+    }
+
+    .story-circle {
+      align-items: center;
+      grid-template-columns: 45% 51%;
+      justify-content: space-between;
+      padding-block: clamp(56px, 7vw, 96px);
+    }
+    .story-circle .site-photo {
+      grid-area: 1 / 2;
+      aspect-ratio: 0.9;
+      width: 100%;
+      height: auto;
+      margin: 0;
+      border-radius: 28px;
+    }
+    .story-circle .site-photo::after {
+      display: none;
+    }
+    .story-invite {
+      margin: 0;
+      max-width: none;
+    }
+    .story-invite .story-label {
+      color: hsl(var(--lifting-strong));
+    }
+    .story-invite h2,
+    .story-pro h2 {
+      margin-top: 24px;
+      font-size: clamp(36px, 4.4vw, 64px);
+    }
+    .story-invite .story-link {
+      margin-top: clamp(16px, 4vw, 56px);
+    }
+
+    .story-pro {
+      grid-template-columns: 46% 46%;
+      justify-content: space-between;
+      padding-block: var(--site-gap);
+      row-gap: 48px;
+    }
+    .story-pro ul {
+      grid-area: 1 / 2 / 3;
+    }
+    .story-pro li {
+      font-size: clamp(17px, 1.46vw, 21px);
+      min-height: 3.45em;
+    }
+    .story-cost {
+      font-size: clamp(19px, 1.6vw, 23px);
+    }
+    .story-pro .site-small {
+      font-size: clamp(15px, 1.2vw, 17px);
+      line-height: 1.35;
+    }
+  }
+}
+
+/* AppScreen sets these defaults outside of Tailwind’s layers. */
+.story-capture .app-screen {
+  max-width: clamp(218px, 63vw, 310px);
+  border-radius: 16px;
+}
+.story-invite .app-screen {
+  margin: 34px 0 12px;
+  max-width: 430px;
+  border-radius: 19px;
+}
+@media (min-width: 768px) {
+  .story-capture .app-screen {
+    max-width: clamp(245px, 25vw, 350px);
+    border-radius: 24px;
+  }
+  .story-invite .app-screen {
+    margin-top: clamp(28px, 4vw, 56px);
+  }
+}

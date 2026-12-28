@@ -6,12 +6,11 @@ export default function SiteMark({ height }: { height: number }) {
   return (
     <svg
       viewBox={MARK_VIEWBOX}
-      height={height}
       aria-hidden="true"
       focusable="false"
       data-brand-mark=""
-      className="w-auto shrink-0 text-lifting"
-      style={{ height }}
+      className="w-auto shrink-0"
+      height={height}
     >
       <path d={MARK_BAR} fill="currentColor" />
       <path d={MARK_STEM} fill="currentColor" />

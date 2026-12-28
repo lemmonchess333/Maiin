@@ -58,23 +58,6 @@ const clock = (seconds: number) => {
   return h > 0 ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
 };
 
-/** Home: the told week, each day its photograph. */
-const HOME_PHOTOS: readonly [string, string][] = [
-  ["legs-back-squat", "50% 20%"],
-  ["run-tempo", "50% 20%"],
-  ["run-city-night", "50% 20%"],
-  ["rest-coffee", "50% 30%"],
-  ["push-dumbbell-press", "50% 30%"],
-  ["run-long-forest", "50% 20%"],
-  ["rest-laugh", "50% 20%"],
-];
-const weekOfPhotos = `<div class="days">${WEEK6.days
-  .map(({ sessions: [s] }, i) => {
-    const [name, at] = HOME_PHOTOS[i];
-    return `<div class="day ${SPORT[s.kind]}">${photo(name, at)}<b>${DAY[i]}</b><i>${s.short}</i></div>`;
-  })
-  .join("")}</div>`;
-
 /** Hybrid: the same week as bars, a minute a step, by sport. */
 const longest = Math.max(
   ...WEEK6.days.map((d) => d.sessions.reduce((sum, s) => sum + s.minutes, 0))
@@ -201,9 +184,9 @@ type Shown = readonly [name: ScreenName, from?: number];
 const screens = (first: Shown, second: Shown) =>
   `<div class="pair">${screen(first[0], "top:64px;left:0", first[1])}${screen(second[0], "top:150px;left:300px", second[1])}</div>`;
 
-/** Each page's part. Home's stands under its words, the rest beside them. */
+/** The homepage uses the same single photograph as its opening. */
 export const PARTS: Partial<Record<SitePageKey, string>> = {
-  home: weekOfPhotos,
+  home: photo("run-intervals", "50% 20%", 1200),
   lifting: screens(["set-log"], ["muscle-map", 0.068]),
   running: screens(["run-detail"], ["race-day", 0.177]),
   food: `<div class="pair">${screen("food-day", "top:64px;left:60px;width:436px", 0.03)}</div>`,

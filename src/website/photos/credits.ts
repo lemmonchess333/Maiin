@@ -12,5 +12,6 @@ export const PHOTO_CREDITS: readonly string[] = [
   "Daniel Neuhaus",
   "Getty Images",
   "Johannes Kopf",
+  "Natalia Blauth",
   "Stephanie Berbec",
 ];

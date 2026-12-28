@@ -195,6 +195,11 @@ function telemetryMeterPlugin(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: isCapacitor || isFirebaseHosting ? "/" : "/Maiin/",
   define: {
+    // The release workflow explicitly supplies "" once the listing is live.
+    // Unconfigured website builds should show the same pre-release site.
+    ...(isWebsite && process.env.VITE_BEFORE_RELEASE === undefined
+      ? { "import.meta.env.VITE_BEFORE_RELEASE": JSON.stringify("on") }
+      : {}),
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version || "1.1.0"),
     // The e2e build sells, as production does, so the specs see the paywall
     // with its prices and buttons: a build without the website's RevenueCat
