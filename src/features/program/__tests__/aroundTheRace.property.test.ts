@@ -9,7 +9,8 @@
  *   nobody said otherwise;
  * - it stays so to its end, whatever is built again in it, unless the answer
  *   changes;
- * - every leg lift is back at its own weight in the weeks promised;
+ * - every leg lift is back at its own weight in the weeks promised,
+ *   allowing for weeks where pain held the progression;
  * - nothing the person did or skipped comes back to do.
  */
 import { createRequire } from "node:module";
@@ -37,6 +38,7 @@ import { lastSetsByExercise } from "../lastSets";
 import { weekAsRaceSaid } from "../lateRace";
 import type { DatedRun } from "../layoffDetection";
 import { loadGridFor } from "../loadSteps";
+import { legWork } from "../painAdjustedLift";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { workoutDayPrecondition } from "../programCommandPrecondition";
 import { generateProgram, resetToBaseSets } from "../programEngine";
@@ -49,6 +51,7 @@ import { raceRestSkips } from "../raceRest";
 import { withKeptOnReset } from "../resetKeeps";
 import { changedPause } from "../runPauseChange";
 import { applySessionProgression } from "../sessionCompletion";
+import { sessionDayContext, sessionDayFor } from "../sessionDay";
 import { swappedForToday } from "../sessionSwap";
 import { replacementLoads, standInLoads } from "../standInLoads";
 import { weightAfterExerciseSwap } from "../startingLoads";
@@ -447,15 +450,21 @@ function live(life: Life) {
     if (life.change === "replace") replace();
   };
 
+  /** A pain-adjusted session freezes the leg progression. It cannot
+   *  count as a session climbing back from the race. */
+  const heldWeeks = new Set<string>();
   /** The day's session, every set of it. */
   const lift = (today: string) => {
     const week = localWeekKey(parseLocalDate(today));
     const index = nextUp();
     if (index < 0 || !liftDatesOf(week, schedule()).includes(today)) return;
-    const planned = state.workouts[index].exercises;
+    const day = state.workouts[index];
+    const planned = day.exercises;
+    const context = sessionDayContext(state, profile);
+    const offered = sessionDayFor(day, "full", context);
     const isSwapped =
       life.change === "swap for today" && today >= plus(RACE_WEEK, 7);
-    const exercises = planned.map((ex) =>
+    const exercises = offered.exercises.map((ex) =>
       isSwapped && today < plus(AFTER, 7) && ex.exerciseId === "squat"
         ? swappedForToday(ex, "leg-press", {
             lastSets: lastSetsByExercise(saved)
@@ -486,6 +495,16 @@ function live(life: Life) {
       prescription: { exercises, progressionBaseline: planned },
       setLogs,
     });
+    if (context.legCaution) {
+      for (const [slot, ex] of planned.entries()) {
+        if (!legWork(ex)) continue;
+        expect(offered.exercises[slot].weight).toBeLessThanOrEqual(ex.weight);
+        const after = next.workouts[index].exercises[slot];
+        expect(after.weight).toBe(ex.weight);
+        expect(planWeightOf(after)).toBe(planWeightOf(ex));
+        if (week > AFTER) heldWeeks.add(week);
+      }
+    }
     state = {
       ...next,
       workouts: next.workouts.map((day, i) =>
@@ -498,6 +517,23 @@ function live(life: Life) {
     race,
     state: () => state,
     schedule,
+    heldWeeks,
+    better(today: string) {
+      if (!sessionDayContext(state, profile).legCaution) return;
+      const next = changedPause(
+        state,
+        profile,
+        { kind: "better" },
+        {
+          today,
+          recentLayoff: "none",
+          recentRuns: runs,
+        }
+      );
+      if (!next) throw new Error(`Could not end the pause on ${today}`);
+      expect(next.runPlan?.pause).toBeUndefined();
+      state = next;
+    },
     skipNext: () => skip(nextUp()),
     /** Up to and including `last`, from the day after the last one lived. */
     days(
@@ -526,7 +562,7 @@ const dealtWith = (state: ProgramState) => ({
   skipped: state.workouts.filter((day) => day.skipped && !day.completed).length,
 });
 
-/** A life lived from two weeks out to eight after, and what holds in it. */
+/** A life lived from the start of the plan through its return after the race. */
 function check(life: Life) {
   const lived = live(life);
   const said = JSON.stringify(life);
@@ -635,7 +671,21 @@ function check(life: Life) {
   // where a reset has started the count of weeks again.
   const weeks = isBackSlowly ? (life.change === "reset" ? 6 : 5) : 1;
   if (weeks > 1) lived.days(plus(second, 7), plus(second, weeks * 7 - 1));
-  isOwn(`${weeks} weeks on`);
+  if (isBackSlowly && lived.heldWeeks.size > 0) {
+    // The race's original target must still be there, even when every
+    // session of the return was held. Once better, the same number of
+    // unrestricted weeks must get the actual working weights back too.
+    for (const { ex } of legsOf(lived.state()))
+      expect(
+        planWeightOf(ex),
+        `${said}, held: ${at(ex)}`
+      ).toBeGreaterThanOrEqual(stillOwn(ex.exerciseId));
+    const daysHeld = lived.heldWeeks.size * 7;
+    const end = plus(second, weeks * 7 - 1);
+    lived.better(end);
+    lived.days(plus(end, 1), plus(end, daysHeld));
+  }
+  isOwn(`${weeks} weeks of progression`);
   expect(legsOf(lived.state()).length).toBeGreaterThan(2);
   return { light, heavyBeforeTheRunWasSaved };
 }

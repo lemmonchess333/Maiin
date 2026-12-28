@@ -3871,14 +3871,14 @@ export function advanceWeek(
   const besideCarried = workouts[opensAroundCarried(workouts)];
   // Keep the opening lift the person still has to do. Even a finished
   // week can acquire a new clash as the running block introduces faster
-  // sessions. Only reconsider it against real runs and leave race-specific
-  // and carried-week placement to their own rules.
+  // sessions. Settle the ordinary order first, even when Sunday's run
+  // moves to Monday. The temporary carry below must start from the same
+  // order that Undo restores, including when Monday already has an upper day.
   const schedule = options.weekSchedule;
   const nextRuns = options.nextRunDays;
   if (
     schedule &&
     (upNext > 0 || nextRuns) &&
-    !options.carriedRunDays &&
     raceWeek === null &&
     !legsBack &&
     easingLeft <= 0

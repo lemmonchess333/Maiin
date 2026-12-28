@@ -335,19 +335,28 @@ describe("the leg lifts before a race", () => {
             }))
           ),
         });
-        const inPlan = (state: ProgramState) =>
-          state.workouts[at].exercises.find(
-            (ex) => ex.instanceId === slot.instanceId
-          )!;
-        expect(inPlan(changed).exerciseId).toBe(other);
-        expect(planWeightOf(inPlan(changed))).toBe(full);
+        // After rollover the hybrid scheduler can move the whole workout.
+        // Follow its original slot and verify the swap stayed in that workout.
+        const checkSwap = (state: ProgramState) => {
+          expect(slot.instanceId).toBeTruthy();
+          const matches = state.workouts.flatMap((day) =>
+            day.exercises
+              .filter((ex) => ex.instanceId === slot.instanceId)
+              .map((ex) => ({ day, ex }))
+          );
+          expect(matches).toHaveLength(1);
+          expect(matches[0].day.dayName).toBe(week.workouts[at].dayName);
+          expect(matches[0].ex.exerciseId).toBe(other);
+          expect(planWeightOf(matches[0].ex)).toBe(full);
+        };
+        checkSwap(changed);
         const home = advanceWeek(
           roll(changed, RACE_WEEK, 0),
           p.experience as never,
           AFTER,
           null
         );
-        expect(planWeightOf(inPlan(home))).toBe(full);
+        checkSwap(home);
         kept++;
       }),
       { numRuns: 60 }

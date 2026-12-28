@@ -1050,10 +1050,11 @@ function PrintTemplate({
             fontWeight: 900,
             fontStyle: "italic",
             fontStretch: "125%",
-            // Under 0.72 of its size a letter, so the longest line fits.
+            // At 125% width, Archivo's "on Wednesday" needs 0.76 em per
+            // letter, including the italic overhang, on the two-line print.
             fontSize: Math.min(
               (words.length > 1 ? 126 : 84) * scale,
-              size.width / (0.72 * longest)
+              size.width / ((words.length > 1 ? 0.78 : 0.72) * longest)
             ),
             lineHeight: 1,
             letterSpacing: "-0.02em",
