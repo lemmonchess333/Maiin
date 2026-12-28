@@ -5,7 +5,9 @@ import type { MouseEvent } from "react";
 type Cover = { src: string; rect: DOMRect; at: number };
 let pending: Cover | undefined;
 
-export function rememberRaceCover(event: MouseEvent<HTMLAnchorElement>) {
+export function rememberRaceCover(
+  event: MouseEvent<HTMLAnchorElement | HTMLButtonElement>
+) {
   pending = undefined;
   if (
     event.button !== 0 ||

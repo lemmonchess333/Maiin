@@ -91,51 +91,74 @@ function tileColumns(sessions: number): string {
 }
 
 /** One session of the week: who it was, when, and the way to its page. */
-function SessionTile({ session }: { session: ReviewSession }) {
+function SessionTile({
+  session,
+  onPreviewSession,
+}: {
+  session: ReviewSession;
+  onPreviewSession?: (session: ReviewSession) => void;
+}) {
   const lift = session.sport === "lift";
   const day = parseLocalDate(session.day);
-  return (
-    <li className="flex">
-      <Link
-        to={session.to}
-        onClick={() => haptic("light")}
+  const className = cn(
+    "flex min-w-0 flex-1 flex-col items-center rounded-xl bg-card px-1.5 pt-2 pb-2.5 text-center surface-flat",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+    PRESS_CARD
+  );
+  const content = (
+    <>
+      {" "}
+      <span
+        aria-hidden="true"
+        className="flex h-[76px] w-full items-end justify-center"
+      >
+        {session.art && (
+          <img
+            src={session.art}
+            alt=""
+            draggable={false}
+            decoding="async"
+            className="exercise-drawing max-h-[74px] w-auto max-w-full object-contain"
+          />
+        )}
+      </span>
+      <span
         className={cn(
-          "flex min-w-0 flex-1 flex-col items-center rounded-xl bg-card px-1.5 pt-2 pb-2.5 text-center surface-flat",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-          PRESS_CARD
+          "mt-1.5 text-xs font-semibold",
+          lift ? "text-lifting-strong" : "text-running-strong"
         )}
       >
-        <span
-          aria-hidden="true"
-          className="flex h-[76px] w-full items-end justify-center"
+        {formatShortWeekday(day)}
+      </span>{" "}
+      <span className="line-clamp-2 w-full text-sm font-semibold leading-tight text-foreground text-balance [overflow-wrap:anywhere]">
+        {/* "Easy run · Treadmill" broke with the dot at the start of a line. */}
+        {session.title.split(" · ").map((part) => (
+          <span key={part} className="block">
+            <InlineNumerals>{part}</InlineNumerals>
+          </span>
+        ))}
+      </span>
+    </>
+  );
+  return (
+    <li className="flex">
+      {onPreviewSession ? (
+        <button
+          type="button"
+          className={className}
+          onClick={() => onPreviewSession(session)}
         >
-          {session.art && (
-            <img
-              src={session.art}
-              alt=""
-              draggable={false}
-              decoding="async"
-              className="exercise-drawing max-h-[74px] w-auto max-w-full object-contain"
-            />
-          )}
-        </span>
-        <span
-          className={cn(
-            "mt-1.5 text-xs font-semibold",
-            lift ? "text-lifting-strong" : "text-running-strong"
-          )}
+          {content}
+        </button>
+      ) : (
+        <Link
+          to={session.to}
+          onClick={() => haptic("light")}
+          className={className}
         >
-          {formatShortWeekday(day)}
-        </span>{" "}
-        <span className="line-clamp-2 w-full text-sm font-semibold leading-tight text-foreground text-balance [overflow-wrap:anywhere]">
-          {/* "Easy run · Treadmill" broke with the dot at the start of a line. */}
-          {session.title.split(" · ").map((part) => (
-            <span key={part} className="block">
-              <InlineNumerals>{part}</InlineNumerals>
-            </span>
-          ))}
-        </span>
-      </Link>
+          {content}
+        </Link>
+      )}
     </li>
   );
 }
@@ -152,12 +175,14 @@ export default function ReviewOpening({
   training,
   firstDays,
   sessions,
+  onPreviewSession,
 }: {
   title: string;
   photo: string;
   training: Training;
   firstDays: WeeklyReview["firstDays"];
   sessions: readonly ReviewSession[];
+  onPreviewSession?: (session: ReviewSession) => void;
 }) {
   const unit = useDistanceUnit();
   const liftUnit = useLiftUnit();
@@ -237,7 +262,11 @@ export default function ReviewOpening({
           className={cn("mt-4 grid gap-2", tileColumns(sessions.length))}
         >
           {sessions.map((session) => (
-            <SessionTile key={session.key} session={session} />
+            <SessionTile
+              key={session.key}
+              session={session}
+              onPreviewSession={onPreviewSession}
+            />
           ))}
         </ul>
       )}

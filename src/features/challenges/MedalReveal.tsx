@@ -62,11 +62,14 @@ const MEDAL_H = Math.round((MEDAL_W * 4) / 3);
 export default function MedalReveal({
   medal,
   onShown,
+  preview = false,
   onDone,
 }: {
   medal: Medal;
   /** Called once the reveal has drawn, to record it as seen. */
   onShown?: () => void;
+  /** A sample award must never be shareable. */
+  preview?: boolean;
   onDone: () => void;
 }) {
   const liftUnit = useLiftUnit();
@@ -279,17 +282,19 @@ export default function MedalReveal({
               animate={{ opacity: revealed ? 1 : 0 }}
               transition={{ delay: reduce ? 0 : 0.6 }}
             >
-              <Button
-                variant="primary"
-                fullWidth
-                disabled={!revealed}
-                loading={sharing}
-                className="bg-stage-foreground text-stage hover:bg-stage-foreground/90"
-                leftIcon={<Share className="size-4" />}
-                onClick={() => void share()}
-              >
-                Share
-              </Button>
+              {!preview && (
+                <Button
+                  variant="primary"
+                  fullWidth
+                  disabled={!revealed}
+                  loading={sharing}
+                  className="bg-stage-foreground text-stage hover:bg-stage-foreground/90"
+                  leftIcon={<Share className="size-4" />}
+                  onClick={() => void share()}
+                >
+                  Share
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 fullWidth
@@ -304,12 +309,14 @@ export default function MedalReveal({
         </div>
       </div>
 
-      <MedalShareCard
-        ref={cardRef}
-        medal={medal}
-        liftUnit={liftUnit}
-        distanceUnit={distanceUnit}
-      />
+      {!preview && (
+        <MedalShareCard
+          ref={cardRef}
+          medal={medal}
+          liftUnit={liftUnit}
+          distanceUnit={distanceUnit}
+        />
+      )}
     </m.div>
   );
 }

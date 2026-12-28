@@ -1,4 +1,7 @@
 .breathing-guide {
+  /* Rotating ring corners can extend past a narrow viewport. The dial is
+     decorative, and should never introduce sideways scrolling. */
+  overflow-x: clip;
   background-color: hsl(var(--stage));
   background-size: cover;
   background-position: center;

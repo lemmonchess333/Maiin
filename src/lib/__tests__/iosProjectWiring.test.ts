@@ -934,6 +934,7 @@ describe("iOS project wiring — the app's own plugins", () => {
       "HomeWidgets",
       "MotionActivity",
       "TroposBarcodeScanner",
+      "TroposDistribution",
       "TroposHaptics",
       "TroposRunAudio",
       "TroposTabBar",
@@ -942,6 +943,7 @@ describe("iOS project wiring — the app's own plugins", () => {
     for (const { cls, jsName } of plugins) {
       expect(bridge).toContain(`bridge?.registerPluginInstance(${cls}())`);
       const callers = [
+        "src/features/designTour/TourEntry.tsx",
         "src/lib/heartRateSensorBridge.ts",
         "src/lib/homeWidgets.ts",
         "src/lib/nativeBarcodeScanner.ts",

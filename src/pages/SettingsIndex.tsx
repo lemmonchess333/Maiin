@@ -17,6 +17,8 @@
  * the Data & Storage section Set1 and Home2/Food6 put them in.
  */
 import {
+  lazy,
+  Suspense,
   useEffect,
   useState,
   type ComponentType,
@@ -73,6 +75,10 @@ import { liftUnitLabel, resolveLiftUnit } from "@/lib/liftLoad";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { joinFacts } from "@/utils/formatters";
 import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
+
+const TourEntry = import.meta.env.TROPOS_NATIVE_REVISION
+  ? lazy(() => import("@/features/designTour/TourEntry"))
+  : null;
 
 declare const __APP_VERSION__: string;
 
@@ -368,6 +374,12 @@ export default function SettingsIndex() {
           />
         </Link>
       </m.div>
+
+      {TourEntry && (
+        <Suspense fallback={null}>
+          <TourEntry revision={import.meta.env.TROPOS_NATIVE_REVISION} />
+        </Suspense>
+      )}
 
       {GROUPS.map((group) => (
         <m.div key={group.title} variants={pageItemVariant}>
