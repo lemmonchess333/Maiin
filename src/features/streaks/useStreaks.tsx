@@ -1834,6 +1834,17 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     const publicProfileRef = doc(db, "users", uid, "public", "profile");
 
     const batch = writeBatch(db);
+    // After a long break the walk has no new anchor. A more recent
+    // session or rest-day save may already be queued ahead of this one.
+    // Let Firestore keep that history in place instead of sending the
+    // last snapshot back over it. A legacy or newly split record still
+    // needs its first complete certificate.
+    const keepHistory =
+      !anchorToStore &&
+      storedAnchorStreak !== undefined &&
+      storedAnchorDate !== undefined &&
+      nextLongest === storedLongest &&
+      (!publicStreak || !!streakData.privateStreak);
     // Older clients use the flat anchor for shared milestones, and merge
     // writes retain omitted fields. Write even the empty public values.
     const certificate = publicStreak
@@ -1847,25 +1858,32 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
           publicStreak,
           privateStreak: {
             currentStreak,
-            longestStreak: nextLongest,
-            lastActiveDate,
-            anchorStreak: anchor.streak,
-            anchorDate: anchor.lastActiveDate,
-            keptThrough: keptThroughToStore ?? "",
+            ...(!keepHistory && {
+              longestStreak: nextLongest,
+              lastActiveDate,
+              anchorStreak: anchor.streak,
+              anchorDate: anchor.lastActiveDate,
+              keptThrough: keptThroughToStore ?? "",
+            }),
             // Rules distinguish this save from a legacy merge, which
             // would leave an earlier timestamp unchanged.
             writtenAt: serverTimestamp(),
           },
         }
-      : {
-          currentStreak,
-          longestStreak: nextLongest,
-          lastActiveDate,
-          ...(anchor.streak > 0
-            ? { anchorStreak: anchor.streak, anchorDate: anchor.lastActiveDate }
-            : {}),
-          ...(keptThroughToStore ? { keptThrough: keptThroughToStore } : {}),
-        };
+      : keepHistory
+        ? { currentStreak }
+        : {
+            currentStreak,
+            longestStreak: nextLongest,
+            lastActiveDate,
+            ...(anchor.streak > 0
+              ? {
+                  anchorStreak: anchor.streak,
+                  anchorDate: anchor.lastActiveDate,
+                }
+              : {}),
+            ...(keptThroughToStore ? { keptThrough: keptThroughToStore } : {}),
+          };
     batch.set(streaksRef, { ...certificate, totalActiveDays }, { merge: true });
     // Mirror onto the cross-user-readable public profile doc ONLY when the
     // user has opted in via Settings → Privacy → "Show streak on public
@@ -1930,6 +1948,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     storedAnchor,
     storedCurrent,
     storedLastActive,
+    storedLongest,
     storedAnchorStreak,
     storedAnchorDate,
     storedKeptThrough,

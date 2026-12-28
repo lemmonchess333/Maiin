@@ -106,6 +106,46 @@ async function settle() {
 
 describe("useStreaks — the plan's rest days keep the streak", () => {
   it.each([false, true])(
+    "a long break clears today's count without copying an older best over a queued save (private record %s)",
+    async (split) => {
+      h.profile = lifterOn(0, 2);
+      h.workouts = workouts([28, 32, 35, 39, 42, 46]);
+      const earlier = {
+        currentStreak: 15,
+        longestStreak: 15,
+        lastActiveDate: day(28),
+        anchorStreak: 15,
+        anchorDate: day(28),
+        keptThrough: day(27),
+      };
+      seedFirestore({
+        [STREAKS]: {
+          ...earlier,
+          ...(split ? { privateStreak: earlier } : {}),
+          totalActiveDays: 5,
+          badges: [],
+        },
+      });
+      const view = await settle();
+      expect(view.result.current.currentStreak).toBe(0);
+      const saves = writeLog().filter((w) => w.path === STREAKS);
+      expect(saves).toHaveLength(1);
+      const patch = saves[0].data as Record<string, unknown>;
+      expect(patch.totalActiveDays).toBe(6);
+      const owner = split ? patch.privateStreak : patch;
+      expect(owner).toMatchObject({ currentStreak: 0 });
+      for (const key of Object.keys(earlier)) {
+        if (key !== "currentStreak") expect(owner).not.toHaveProperty(key);
+      }
+      expect(readDoc(STREAKS)).toMatchObject(
+        split
+          ? { privateStreak: { ...earlier, currentStreak: 0 } }
+          : { ...earlier, currentStreak: 0 }
+      );
+    }
+  );
+
+  it.each([false, true])(
     "a return after weeks away does not send alternating saved rest forecasts back to Firestore (sharing %s)",
     async (showStreakOnProfile) => {
       h.profile = { ...lifterOn(0, 2), showStreakOnProfile };
