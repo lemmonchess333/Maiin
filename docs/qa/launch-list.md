@@ -26,8 +26,8 @@ headings it came from.
 
 **The count.** 127 backlog rows became 48 checks: 20 on the phone, 13 in
 consoles and 15 an agent can prove from this repo; phone check 21 was
-added on 1 December 2026, phone check 22 on 19 December and console check
-14 on 24 December and console check 15 on 25 December. All 15 agent checks were proven on 29 November
+added on 1 December 2026, phone check 22 on 19 December, console check 14
+on 24 December, 15 on 25 December and 16 on 28 December. All 15 agent checks were proven on 29 November
 and are ticked below with their evidence. 11 rows were obsolete and are
 ticked in the backlog with what replaced them. The other 824 rows are
 after-launch work.
@@ -155,6 +155,19 @@ submitting".
       troposfit.com shows Apple's badge, and pressing it opens the listing.
       Until then the site says the app isn't on the App Store yet.
       From: "Pro by card on the website".
+- [ ] **16. The domain renews itself.** Added 28 December 2026.
+      troposfit.com is registered with Cloudflare and runs out on
+      21 April 2027. If it lapses, the website, the app's emails and the
+      privacy page Apple needs all stop. In Cloudflare: Domain Registration, Manage
+      Domains, troposfit.com, turn on auto-renew; then Manage Account,
+      Billing, and check the saved card is in date. Passing: Cloudflare
+      says the domain renews automatically, on a card that is still valid
+      in April 2027. While you are there: `www.troposfit.com` has no DNS
+      record, so typing the www opens nothing. In Firebase, Hosting, add
+      `www.troposfit.com` as a custom domain that redirects to
+      `troposfit.com`, then add the record Firebase gives you in
+      Cloudflare's DNS page. Passing: the www address opens the site.
+      From: "The domain".
 
 ## On the phone
 

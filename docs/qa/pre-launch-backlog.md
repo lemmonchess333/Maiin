@@ -4004,6 +4004,14 @@ The marketing site on top of Q52's page (`docs/website/design.md`), rebuilt on 2
 - [ ] **A calculator on a phone.** `/tools/pace-calculator`: type a time. Passing: the number keyboard opens, the page does not zoom, and the paces change as you type.
 - [ ] **The app screens are current.** The site's screens are one made-up runner's app, taken on the rig on 24 December 2026 (`src/website/screens/README.md`, which has the commands). Take them again after a change to the plan, the drawings or a screen's layout, and run `npm run website:plans` first so the figures beside them agree.
 
+## The domain (28 December 2026)
+
+- [ ] Cloudflare: auto-renew is on for troposfit.com, which runs out on
+      21 April 2027, and the saved card is in date. On the launch list as
+      console check 16.
+- [ ] `www.troposfit.com` opens the site: a redirect in Firebase Hosting and
+      its record in Cloudflare. It had no DNS record on 28 December 2026.
+
 ## Pro by card on the website (24 December 2026)
 
 Nothing sells until the owner sets the switches (`docs/iap/revenuecat-setup.md`, Part W). The checkout, the account page and every state of them were driven in Chromium against the Auth emulator with a stand-in for the server's answer; no real sign-in, card or email has been through them. All of these before `REVENUECAT_WEB_PURCHASE_TOKEN` is set:
