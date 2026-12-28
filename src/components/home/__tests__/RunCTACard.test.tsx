@@ -341,9 +341,14 @@ describe("RunCTACard — an interval session's rest", () => {
     expect(
       screen.getByRole("heading", { name: "Easy 40 or 5K time trial" })
     ).toBeVisible();
+    expect(container).toHaveTextContent("40 min");
     rerender(card(true));
     expect(screen.getByRole("heading", { name: "Easy 40" })).toBeVisible();
-    expect(container).toHaveTextContent("40 min");
+    // Once recording starts the live clock replaces the planned duration.
+    expect(container).not.toHaveTextContent(/time trial|40 min/);
+    expect(container).toHaveTextContent("in progress");
+    expect(container).toHaveTextContent("0:09");
+    expect(screen.getByRole("button", { name: "Resume run" })).toBeVisible();
   });
 
   it("keeps its full name where the line says something else", () => {

@@ -8,6 +8,15 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Lifting and running share a plan.** Tropos looks for room between a heavy
+  leg session and a demanding run. Train offers a lighter option when space is
+  tight. You can keep the full workout.
+- **Recovery counts.** Planned rest days count towards your streak. A day on
+  illness hold protects it, and logging a meal that day still adds one day.
+  The reason for a pause stays private.
+- **An easier return to running.** Your first sessions back take account of
+  time away and recent races. You can review a gentler stage before you start.
+
 - **Saved workouts remain accessible.** History opens saved records, and changing
   accounts or workout routes clears the previous record and sharing state.
 

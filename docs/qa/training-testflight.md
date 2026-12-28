@@ -1,6 +1,8 @@
 # Training candidate for TestFlight
 
-The candidate combines the adaptive plan, running sessions and recovery work from #3945, #3946 and #3953 with the redesigned app. It includes no upload or production deployment.
+The 1.3.0 candidate combines the adaptive plan, running sessions and recovery work from #3945, #3946 and #3953 with the redesigned app. It includes no upload or production deployment.
+
+The release workflow reads the marketing version from `package.json`. A distinct version makes this candidate distinguishable from 1.2.0 in diagnostics and the minimum-version check. No minimum has been set by this change. Test `config/client.minSupportedVersion` in isolation with a signed-in 1.2.0 and 1.3.0 client. Wait until an update is available to everyone concerned before considering an upgrade requirement. The check runs at startup and can fail open on a network error. It cannot protect against an offline device syncing older changes.
 
 ## Release order
 

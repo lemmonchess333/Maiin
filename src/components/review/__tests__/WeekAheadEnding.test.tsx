@@ -274,7 +274,8 @@ describe("WeekAheadEnding — the week", () => {
       ],
     });
     renderEnding();
-    expect(screen.getByText("3 lifts and 1 run")).toBeTruthy();
+    expect(document.body).toHaveTextContent("3 lifts and 1 run this week");
+    showDays();
     const rows = within(
       screen.getByRole("list", { name: "Your week" })
     ).getAllByRole("listitem");
@@ -289,7 +290,13 @@ describe("WeekAheadEnding — the week", () => {
     } as unknown as Partial<ProgramState>);
     renderEnding();
     expect(screen.getByText("Rest until you’re better")).toBeTruthy();
+    expect(
+      screen.getByText(/your lifts are kept for when you’re back/)
+    ).toBeVisible();
     expect(screen.queryByText(/Train when it suits you/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Up next" })).toBeNull();
+    expect(screen.queryByText("Up next")).toBeNull();
+    showDays();
     const list = screen.getByRole("list", { name: "Your week" });
     expect(within(list).queryByText("Lift")).toBeNull();
     expect(within(list).getAllByText("Rest")).toHaveLength(7);
@@ -301,10 +308,26 @@ describe("WeekAheadEnding — the week", () => {
       runPlan: { pause: { kind: "stopped", since: WEEK, askedWeek: WEEK } },
     } as unknown as Partial<ProgramState>);
     renderEnding();
-    expect(
-      document.querySelector("[data-recap-hero]")?.textContent?.trim()
-    ).toBe("3 lifts");
+    expect(document.body).toHaveTextContent("3 lifts this week");
     expect(screen.getByText("Your runs are off")).toBeTruthy();
+    expect(
+      screen.getByText("Running comes back when you say so.")
+    ).toBeVisible();
+    showDays();
+    const days = within(screen.getByRole("list", { name: "Your week" }));
+    expect(days.getAllByText("Lift")).toHaveLength(3);
+    expect(days.getAllByText("Rest")).toHaveLength(4);
+  });
+
+  it("keeps a pause visible on the first review preview", () => {
+    state.programState = programme({
+      runDays: [],
+      runPlan: { pause: { kind: "ill", since: WEEK, askedWeek: WEEK } },
+    } as unknown as Partial<ProgramState>);
+    renderEnding(true);
+    expect(screen.getByText("Rest until you’re better")).toBeVisible();
+    expect(screen.queryByText(/Train when it suits you/)).toBeNull();
+    expect(screen.getAllByText("Rest")).toHaveLength(7);
   });
 
   it("waits for the plan rather than show a week without its runs", () => {

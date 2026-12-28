@@ -56,6 +56,7 @@ import {
   type WeekOfferKind,
 } from "@/lib/reviewWeekOffers";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
+import { liftsWait } from "@/lib/runPause";
 import { SAVED_WORKOUTS } from "@/lib/savedWorkouts";
 import { NOT_THIS_WEEK } from "@/lib/scheduledRunStatus";
 import { toast } from "@/lib/toast";
@@ -250,6 +251,20 @@ function DayList({ days }: { days: readonly WeekAheadDay[] }) {
   );
 }
 
+/** The reason stays visible even when the seven-day list is closed. */
+function PauseNotice({
+  reason,
+}: {
+  reason: NonNullable<WeekAheadView["runsOff"]>;
+}) {
+  return (
+    <div className="space-y-1">
+      <p className="text-base font-semibold text-foreground">{reason.title}</p>
+      <p className="text-sm text-muted-foreground">{reason.body}</p>
+    </div>
+  );
+}
+
 /** The week ahead's figure, its seven days and the lifts' order. */
 function WeekPlan({
   view,
@@ -291,14 +306,7 @@ function WeekPlan({
       )}
       {/* D2: why the week holds no runs, or nothing at all, in the plan's
           own words for it. */}
-      {runsOff && (
-        <div className="space-y-1">
-          <p className="text-base font-semibold text-foreground">
-            {runsOff.title}
-          </p>
-          <p className="text-sm text-muted-foreground">{runsOff.body}</p>
-        </div>
-      )}
+      {runsOff && <PauseNotice reason={runsOff} />}
       <DayList days={days} />
     </div>
   );
@@ -377,10 +385,14 @@ function UpNext({
   );
   const workouts = useSavedSessions(SAVED_WORKOUTS, user?.uid ?? null, window);
   const runs = useClaimMapForProgram(programState, todayKey);
-  const loading = program.loading || workouts.loading || runs.loading;
+  // An illness preserves the lift queue for later. The mere presence of
+  // unfinished sessions must not put them on the review as "Up next".
+  const resting = liftsWait(programState?.runPlan?.pause);
+  const loading =
+    program.loading || (!resting && (workouts.loading || runs.loading));
   const next = useMemo(
     () =>
-      loading
+      loading || resting
         ? []
         : upNext({
             week: layOutWeek({
@@ -397,6 +409,7 @@ function UpNext({
           }),
     [
       loading,
+      resting,
       view.weekKey,
       todayKey,
       profile,
@@ -422,23 +435,30 @@ function UpNext({
           </p>
         )}
         <HeroTitle title={named ? "Up next" : "The week ahead"} oneLine />
-        <p className="mt-2 text-base font-semibold text-foreground">
-          {program.loading ? (
-            "\u00A0"
-          ) : planned ? (
-            <InlineNumerals>
-              {`${count.parts ?? `${count.value} ${count.noun}`} this week`}
-            </InlineNumerals>
-          ) : (
-            "Train when it suits you. Log it and it counts."
-          )}
-        </p>
+        {(program.loading || planned || !view.runsOff) && (
+          <p className="mt-2 text-base font-semibold text-foreground">
+            {program.loading ? (
+              "\u00A0"
+            ) : planned ? (
+              <InlineNumerals>
+                {`${count.parts ?? `${count.value} ${count.noun}`} this week`}
+              </InlineNumerals>
+            ) : (
+              "Train when it suits you. Log it and it counts."
+            )}
+          </p>
+        )}
         {view.planLine && !program.loading && (
           <p className="text-sm text-muted-foreground">
             <InlineNumerals>{view.planLine}</InlineNumerals>
           </p>
         )}
       </PhotoHeroFrame>
+      {!program.loading && view.runsOff && (
+        <div className="mt-3 rounded-2xl bg-card p-4 surface-flat">
+          <PauseNotice reason={view.runsOff} />
+        </div>
+      )}
       {loading ? (
         <div
           role="status"
@@ -461,7 +481,7 @@ function UpNext({
           </ul>
         )
       )}
-      {!program.loading && planned && (
+      {!program.loading && (planned || view.runsOff) && (
         <div className="mt-1">
           <Button
             variant="ghost"
