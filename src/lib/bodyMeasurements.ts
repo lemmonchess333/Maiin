@@ -73,6 +73,20 @@ export function parseTape(
   return Object.keys(cm).length > 0 ? cm : null;
 }
 
+// The archive uses the same units and bounds as an on-device entry. Never
+// round-trip the revision, consent or anything else from a check-in document.
+export function readTapeValues(cm: unknown): TapeValues | null {
+  if (!cm || typeof cm !== "object" || Array.isArray(cm)) return null;
+  const values: TapeValues = {};
+  for (const site of sites) {
+    if (!Object.hasOwn(cm, site)) continue;
+    const n: unknown = (cm as Record<string, unknown>)[site];
+    if (!valid(n)) return null;
+    values[site] = n;
+  }
+  return Object.keys(values).length ? values : null;
+}
+
 function read(id: string, data: Record<string, unknown>): Measurement | null {
   const { date, revision, cm } = data;
   if (
@@ -81,20 +95,11 @@ function read(id: string, data: Record<string, unknown>): Measurement | null {
     !realDate(date) ||
     id !== key(date) ||
     typeof revision !== "string" ||
-    !revision ||
-    !cm ||
-    typeof cm !== "object" ||
-    !sites.some((s) => s in cm)
+    !revision
   )
     return null;
-  const values: TapeValues = {};
-  for (const s of sites) {
-    if (!(s in cm)) continue;
-    const n: unknown = (cm as Record<string, unknown>)[s];
-    if (!valid(n)) return null;
-    values[s] = n;
-  }
-  return { date, cm: values, revision };
+  const values = readTapeValues(cm);
+  return values ? { date, cm: values, revision } : null;
 }
 
 export async function readMeasurements(uid: string): Promise<Measurement[]> {

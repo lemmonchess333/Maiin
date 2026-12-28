@@ -199,6 +199,8 @@ describe("importFullBackupJson", () => {
       runs: 2,
       meals: 1,
       bodyweight: 2,
+      measurements: 0,
+      existingMeasurements: 0,
       totalItems: 6,
     });
     expect(mocks.commitBulkImportWrites).toHaveBeenCalledOnce();

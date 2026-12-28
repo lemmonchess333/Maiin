@@ -1,4 +1,5 @@
 import { collection, query, orderBy, getDocs } from "firebase/firestore";
+import { readMeasurements, type Measurement } from "@/lib/bodyMeasurements";
 import { isActiveMealDoc } from "@/lib/mealTotals";
 import { db } from "@/lib/firebase";
 import { fetchSavedWorkouts } from "@/lib/savedWorkouts";
@@ -157,6 +158,7 @@ export async function exportBodyweightCSV(uid: string): Promise<string> {
 
 export interface FullDataExport {
   schemaVersion: 1;
+  measurements?: Pick<Measurement, "date" | "cm">[];
   exportedAt: string;
   workouts: {
     date: string;
@@ -206,20 +208,28 @@ export interface FullDataExport {
  * `fetchSavedRuns`, `isActiveMealDoc`) so soft-deleted meals and discarded
  * invalid runs never leak into the archive.
  */
-export async function exportAllDataJSON(uid: string): Promise<string> {
-  const [rawWorkouts, rawRuns, mealsSnap, bwSnap] = await Promise.all([
-    fetchSavedWorkouts(uid, { all: true }),
-    fetchSavedRuns(uid, { all: true }),
-    getDocs(
-      query(collection(db, "users", uid, "meals"), orderBy("createdAt", "desc"))
-    ),
-    getDocs(
-      query(
-        collection(db, "users", uid, "bodyweightLogs"),
-        orderBy("date", "desc")
-      )
-    ),
-  ]);
+export async function exportAllDataJSON(
+  uid: string,
+  { includeMeasurements = false }: { includeMeasurements?: boolean } = {}
+): Promise<string> {
+  const [measurements, rawWorkouts, rawRuns, mealsSnap, bwSnap] =
+    await Promise.all([
+      includeMeasurements ? readMeasurements(uid) : undefined,
+      fetchSavedWorkouts(uid, { all: true }),
+      fetchSavedRuns(uid, { all: true }),
+      getDocs(
+        query(
+          collection(db, "users", uid, "meals"),
+          orderBy("createdAt", "desc")
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, "users", uid, "bodyweightLogs"),
+          orderBy("date", "desc")
+        )
+      ),
+    ]);
 
   type LegacyExercise = {
     exerciseName?: string;
@@ -302,6 +312,9 @@ export async function exportAllDataJSON(uid: string): Promise<string> {
   const payload: FullDataExport = {
     schemaVersion: 1,
     exportedAt: new Date().toISOString(),
+    ...(measurements && {
+      measurements: measurements.map(({ date, cm }) => ({ date, cm })),
+    }),
     workouts,
     runs,
     meals,
