@@ -16,7 +16,7 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
 import { formatClock } from "@/utils/formatters";
 import type { RestNextSet } from "@/lib/liftRest";
-import "./betweenSets.css";
+import "./restDial.css";
 
 const marks = Array.from({ length: 90 }, (_, i) => i);
 const presets = [60, 90, 120, 180];

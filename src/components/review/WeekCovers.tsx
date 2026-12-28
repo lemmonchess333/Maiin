@@ -4,7 +4,7 @@ import { parseLocalDate } from "@/lib/dateHelpers";
 import { EASE_MOVE_CSS } from "@/lib/motion";
 import { reviewStackFrame, type ReviewCover } from "@/lib/reviewCovers";
 import { formatShortWeekday } from "@/utils/formatters";
-import "./weekCovers.css";
+import "./weekCoverFan.css";
 
 const ANGLES = [-2, 11, -12];
 

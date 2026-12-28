@@ -1,5 +1,5 @@
 import firstLift from "@/assets/review/first-lift.svg";
-import "./firstLiftMedal.css";
+import "./firstLiftAward.css";
 
 /** Only the acknowledged finish plays the light across the enamel.
  * Yesterday’s Home reminder reuses the same engraving, at rest. */

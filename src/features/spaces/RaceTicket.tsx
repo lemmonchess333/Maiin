@@ -9,7 +9,7 @@ import { raceCoverOrigin, releaseRaceCover } from "./raceCover";
 import { formatRaceEventDate } from "./raceDates";
 import { raceDistanceLabel } from "./raceBrowse";
 import type { SpaceEventInfo } from "./spaceDefs";
-import "./raceTicket.css";
+import "./ticketEntrance.css";
 
 /** The date belongs to the event. Never infer a start time, entry,
  * assigned day or bib number from someone's training goal. */

@@ -17,9 +17,8 @@
  *   at 0:00.
  * - **Finished:** the card goes at once (Wid2 call 4, `endCard`).
  *
- * The drawing is the session's lead lift (`sessionLeadArt`), one pose of
- * the flipbook Home's hero plays (`liveActivityArt.ts`); a session whose
- * lead lift has none shows no drawing.
+ * The session’s lead lift supplies the artwork during the set. During rest
+ * the next exercise supplies it. Omit the pose if there is no match.
  *
  * The plugin draws a layout the app sends when a card starts, and a card's
  * later updates change its data only. A rest's countdown is part of the
@@ -108,7 +107,7 @@ const GLOW = mixHex(CARD_BG, LIFT, 0.22);
 /** The figure's size: "+12.5 kg × 10" is the longest a set says, and
  *  needs about 200 pt at 28 pt beside a drawing at its widest (Tropos
  *  heuristic, from typical digit widths; the backlog's device rows
- *  confirm it). A rest's countdown is short and takes the run's size. */
+ *  confirm it). The 23 pt countdown fits the rest dial. */
 const SET_FIGURE_PT = 28;
 
 /* A placeholder where the plugin's types want the value itself: it reads
