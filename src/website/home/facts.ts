@@ -1,4 +1,4 @@
-/** The week Home tells, read once: each chapter takes its own day. */
+/** The example week shared by the app captures, planner and sport pages. */
 import type { DayKey, PlanKey, SiteSession } from "@/website/data/types";
 import type { SitePageKey } from "@/website/sitePages";
 import { WEEK6 } from "@/website/data/week";

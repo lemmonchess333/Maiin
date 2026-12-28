@@ -2,18 +2,15 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import SiteMark from "@/website/chrome/SiteMark";
 import { APP_STORE_URL } from "@/lib/publicLinks";
-import { clsx } from "clsx";
 import SiteLink from "@/website/chrome/SiteLink";
-import WeekStrip from "@/website/chrome/WeekStrip";
 import { FOOT_COLUMNS } from "@/website/chrome/footPages";
-import { useWeekPlace } from "@/website/chrome/useWeekPlace";
 import { HEADER_PAGES } from "@/website/headerPages";
 import { SITE_PAGES, websiteRoute } from "@/website/sitePages";
 import { BEFORE_RELEASE } from "@/website/switches";
 
 const NAMED: ReadonlySet<string> = new Set(HEADER_PAGES.map((p) => p.to));
 
-/** What the menu adds to the header's five: the rest of the foot's first
+/** What the menu adds to the header’s six: the rest of the foot's first
  *  three columns. */
 const MORE = FOOT_COLUMNS.slice(0, 3)
   .flatMap((column) => column.links)
@@ -21,9 +18,7 @@ const MORE = FOOT_COLUMNS.slice(0, 3)
 
 /**
  * troposfit.com's header: the lockup (DS8 call 3, the mark beside the
- * name), the five pages a visitor came for and the way to the App Store.
- * It scrolls away with the page, but for Home's week (`week`), where it
- * carries the seven days and stays.
+ * name), the six main sections and, once released, the App Store.
  *
  * Below 1120px a menu holds every page. It is a <details>, so it opens
  * before any script has loaded, and closes on Escape, a press outside it
@@ -31,18 +26,15 @@ const MORE = FOOT_COLUMNS.slice(0, 3)
  */
 export default function SiteHeader({
   ground = "page",
-  week = false,
   variant = "site",
   email,
 }: {
   ground?: "page" | "photo";
-  week?: boolean;
   variant?: "site" | "buying";
   email?: string | null;
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const { pathname } = useLocation();
-  const place = useWeekPlace(week);
   const route = websiteRoute(pathname);
   const page =
     route.kind === "page"
@@ -112,14 +104,7 @@ export default function SiteHeader({
         : undefined;
 
   return (
-    <header
-      className={clsx(
-        "site-header",
-        (ground === "photo" || place?.dark) && "dark"
-      )}
-      data-ground={ground}
-      data-week={place ? "" : undefined}
-    >
+    <header className="site-header" data-ground={ground}>
       <div className="site-container site-header-row">
         {lockup}
         <nav aria-label="Main" className="site-nav">
@@ -134,7 +119,6 @@ export default function SiteHeader({
             </SiteLink>
           ))}
         </nav>
-        {place && <WeekStrip place={place} />}
         {!BEFORE_RELEASE && (
           <a href={APP_STORE_URL} className="site-button site-button--small">
             Get the app
@@ -152,8 +136,9 @@ export default function SiteHeader({
               strokeLinecap="round"
               aria-hidden="true"
             >
-              <path d="M4 8h16" />
-              <path d="M4 16h16" />
+              <path d="M3 5h18" />
+              <path d="M3 12h18" />
+              <path d="M3 19h18" />
             </svg>
           </summary>
           <nav aria-label="Every page" className="site-menu-panel">

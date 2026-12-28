@@ -1,9 +1,4 @@
-/**
- * Home's week, pressed: the log ticks and says what comes next, the race and
- * the number of lifts lay the week out again, a missed lift moves and a
- * lighter one shrinks. And what Home says of the recorded coaches is what
- * its two clips hold.
- */
+/** The example account behind the homepage and its lifting and food screens. */
 import { useRef } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -11,9 +6,10 @@ import { MemoryRouter } from "react-router-dom";
 import { MEAL_LABELS } from "@/components/food/mealConstants";
 import { FOOD_LOG } from "@/website/data/food";
 import { TYPED_EXAMPLES } from "@/website/data/foodPage";
-import Closer from "@/website/home/Closer";
+
 import { listed, NEXT_MONDAY, sessionOn } from "@/website/home/facts";
-import Friday from "@/website/home/Friday";
+
+import SampleWeek from "@/website/home/SampleWeek";
 import Home from "@/website/pages/Home";
 import SetLogger from "@/website/parts/SetLogger";
 import { useSetLog } from "@/website/parts/useSetLog";
@@ -21,16 +17,6 @@ import { useSetLog } from "@/website/parts/useSetLog";
 afterEach(cleanup);
 
 describe("Friday's food log", () => {
-  it("lists the latest meal first, as the app does", () => {
-    render(<Friday />, { wrapper: MemoryRouter });
-    const log = screen.getByText("Food log").closest(".site-card");
-    expect(
-      [...log!.querySelectorAll("li")].map(
-        (meal) => meal.textContent.match(/\d\d:\d\d/)?.[0]
-      )
-    ).toEqual(["19:31", "16:20", "13:13", "07:40"]);
-  });
-
   it("names a meal's slot as the app does", () => {
     const slots = Object.values(MEAL_LABELS);
     for (const meal of [...FOOD_LOG, ...TYPED_EXAMPLES])
@@ -86,70 +72,25 @@ describe("the set log", () => {
   });
 });
 
-describe("the week on Home", () => {
-  it("is laid out again for another race, each day then a link to that plan's page", async () => {
-    render(
-      <MemoryRouter>
-        <Home />
-      </MemoryRouter>
+describe("Home", () => {
+  it("puts one priority photo and the link to the planner before the sample", () => {
+    render(<Home />, { wrapper: MemoryRouter });
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title).toHaveAccessibleName("Your runs. Your lifts. One plan.");
+    const hero = title.closest("section")!;
+    const images = hero.querySelectorAll("img");
+    expect(images).toHaveLength(2); // Hero and post-release badge
+    expect(images[0].src).toContain("home-run-intervals");
+    expect(images[0]).toHaveAttribute("fetchpriority", "high");
+    const link = screen.getByRole("link", { name: "Try a sample week" });
+    expect(link).toHaveAttribute("href", "#sample-week");
+    expect(document.getElementById("sample-week")).toHaveAttribute(
+      "tabindex",
+      "-1"
     );
-    const [marathon] = screen.getAllByRole("radio", { name: "Marathon" });
-    expect(
-      screen.getByRole("link", { name: /^Tuesday, 3 × 2K/ })
-    ).toHaveAttribute("href", "#tuesday");
-    fireEvent.click(marathon);
-    expect(
-      await screen.findByRole(
-        "list",
-        { name: "Week 6 of a marathon plan" },
-        { timeout: 10_000 }
-      )
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /^Sunday, Long 16 km/ })
-    ).toHaveAttribute("href", "/race-plans/marathon");
-    // The page tells the 10K week alone, so nothing else leads into it.
-    const [strip] = screen.getAllByRole("list", {
-      name: "Week 6 of a marathon plan",
-    });
-    expect(strip.querySelectorAll('a[href^="#"]')).toHaveLength(0);
-    expect(
-      screen.getByText(/The first week of this plan is free/)
-    ).toBeInTheDocument();
-  });
-});
-
-describe("a week nearer yours", () => {
-  it("comes from the planner, with what it adds up to and its plan's page", async () => {
-    render(
-      <MemoryRouter>
-        <Closer />
-      </MemoryRouter>
-    );
-    expect(screen.getByText(/^Three runs and two lifts/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "Half" }));
-    fireEvent.click(screen.getByRole("radio", { name: "None" }));
-    expect(
-      await screen.findByText(/^Four runs, about/, undefined, {
-        timeout: 10_000,
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "The first week of your first longer plan is free. The rest is part of Pro."
-      )
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /See the whole half/ })
-    ).toHaveAttribute("href", "/race-plans/half-marathon");
-    // No race, and so no lifts either, would be an empty week: it has two.
-    fireEvent.click(screen.getByRole("radio", { name: "No race" }));
-    expect(await screen.findByText(/^Two lifts, about/)).toBeInTheDocument();
-    expect(screen.getByText("Free, every week of it.")).toBeInTheDocument();
-    expect(screen.queryByRole("radio", { name: "None" })).toBeNull();
-    expect(screen.getByRole("link", { name: /See lifting/ })).toHaveAttribute(
-      "href",
-      "/lifting"
+    fireEvent.click(screen.getByRole("radio", { name: "Food" }));
+    expect(screen.getByText(/Three meals logged/)).toHaveTextContent(
+      "830 calories left"
     );
   });
 });
@@ -162,4 +103,24 @@ it("says what the two coaches' clips say (home/voices/README.md)", () => {
 it("lists things as a person writes them", () => {
   expect(listed([12, 12, 12])).toBe("12, 12 and 12");
   expect(listed(["Quads"])).toBe("Quads");
+});
+
+it("can also show a running-only or a lifting-only week on Race Plans", () => {
+  render(<SampleWeek extended />, { wrapper: MemoryRouter });
+  fireEvent.click(screen.getByRole("radio", { name: "Half" }));
+  fireEvent.click(screen.getByRole("radio", { name: "None" }));
+  expect(
+    screen.getByText(/The first week of your first longer plan is free/)
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: /See the full half marathon/ })
+  ).toHaveAttribute("href", "/race-plans/half-marathon");
+  fireEvent.click(screen.getByRole("radio", { name: "No race" }));
+  expect(screen.getByText("Free, every week of it.")).toBeInTheDocument();
+  expect(screen.queryByRole("radio", { name: "None" })).toBeNull();
+  expect(screen.getByRole("radio", { name: "2" })).toBeChecked();
+  expect(screen.getByRole("link", { name: /See lifting/ })).toHaveAttribute(
+    "href",
+    "/lifting"
+  );
 });

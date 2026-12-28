@@ -1,6 +1,6 @@
 /**
  * The header and the foot: the menu closes when a visitor would expect it
- * to, Home's week puts the days in the header and nowhere else does, a
+ * to, the header identifies the current section, a
  * move to another page starts at its headline, and the buying pages lead
  * nowhere but back.
  */
@@ -14,7 +14,6 @@ import {
   vi,
 } from "vitest";
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -28,27 +27,6 @@ import SiteFooter from "@/website/chrome/SiteFooter";
 import SiteHeader from "@/website/chrome/SiteHeader";
 import { BUYING_LINKS, FOOT_COLUMNS } from "@/website/chrome/footPages";
 
-let cross: (day: string | null) => void;
-class FakeObserver {
-  callback: IntersectionObserverCallback;
-  watched: Element[] = [];
-  constructor(callback: IntersectionObserverCallback) {
-    this.callback = callback;
-    cross = (day) =>
-      callback(
-        this.watched.map((target) => ({
-          target,
-          isIntersecting: (target as HTMLElement).dataset.day === day,
-        })) as unknown as IntersectionObserverEntry[],
-        this as unknown as IntersectionObserver
-      );
-  }
-  observe(el: Element) {
-    this.watched.push(el);
-  }
-  disconnect() {}
-}
-
 beforeAll(async () => {
   await Promise.all([
     import("@/website/pages/Home"),
@@ -56,7 +34,13 @@ beforeAll(async () => {
   ]);
 }, 60_000);
 beforeEach(() => {
-  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    }
+  );
   window.scrollTo = vi.fn();
 });
 afterEach(() => {
@@ -144,50 +128,18 @@ describe("a move to another page", () => {
   }, 25_000);
 });
 
-describe("Home's week in the header", () => {
-  const days = () => screen.queryByRole("navigation", { name: /Days/ });
-
-  it("shows the days between Monday and Sunday, and says which one", async () => {
-    at("/");
-    await screen.findByRole("heading", { level: 1 });
-    expect(days()).toBeNull();
-    act(() => cross("wed"));
-    const strip = within(days() as HTMLElement);
-    const links = strip.getAllByRole("link");
-    expect(links.map((a) => a.getAttribute("href"))).toEqual([
-      "#monday",
-      "#tuesday",
-      "#wednesday",
-      "#thursday",
-      "#friday",
-      "#saturday",
-      "#sunday",
-    ]);
-    // Each leads to a day there is.
-    for (const link of links)
-      expect(
-        document.querySelector(link.getAttribute("href") ?? "")
-      ).not.toBeNull();
-    expect(strip.getByRole("link", { name: "Wednesday" })).toHaveAttribute(
-      "aria-current",
-      "location"
-    );
-    expect(links.map((a) => a.hasAttribute("data-reached"))).toEqual([
-      true,
-      true,
-      true,
-      false,
-      false,
-      false,
-      false,
-    ]);
-    // Over a dark day the header is dark.
-    act(() => cross("tue"));
-    expect(screen.getByRole("banner")).toHaveClass("dark");
-    act(() => cross(null));
-    expect(days()).toBeNull();
-    expect(screen.getByRole("banner")).not.toHaveClass("dark");
-  });
+it("offers Social in both menus and marks it as the current page", () => {
+  render(
+    <MemoryRouter initialEntries={["/social"]}>
+      <SiteHeader />
+    </MemoryRouter>
+  );
+  const social = screen.getAllByRole("link", { name: "Social" });
+  expect(social).toHaveLength(2);
+  for (const link of social) {
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(link).toHaveAttribute("href", "/social");
+  }
 });
 
 describe("the buying pages' header and foot", () => {

@@ -1,0 +1,205 @@
+@layer components {
+  .sample-week {
+    --site-column: 1224px;
+    --art-size: 42px;
+    display: grid;
+    grid-template-columns: minmax(0, 36rem);
+    justify-content: center;
+    align-content: center;
+    padding-block: 34px 40px;
+    min-height: 100svh;
+    line-height: 1.35;
+  }
+  .sample-choices {
+    font-size: 16px;
+  }
+  .sample-choices h2 {
+    margin-top: 12px;
+    font-size: clamp(27px, 8.6vw, 48px);
+    font-weight: 700;
+    letter-spacing: -0.039em;
+    line-height: 1.05;
+  }
+  .sample-choices h2 span {
+    display: inline-block;
+  }
+  .sample-intro {
+    margin-block: 14px 24px;
+    font-size: 17.5px;
+    letter-spacing: -0.005em;
+    text-wrap: balance;
+    color: hsl(var(--muted-foreground));
+  }
+  .sample-lifts {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 13px;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .sample-lifts fieldset {
+    width: 55%;
+  }
+  .sample-week .site-segmented {
+    display: flex;
+    padding: 4px;
+  }
+  .sample-week .site-segmented label {
+    flex: 1 1 0;
+    padding-inline: 2px;
+    font-size: clamp(14px, 4.1vw, 16px);
+    font-weight: 600;
+  }
+  .sample-choices > fieldset .site-segmented label {
+    min-width: min-content;
+    padding-inline: 0.625em;
+  }
+  /* The fifth choice takes the width of its label on narrow screens. */
+  .sample-week[data-extended] .sample-choices > fieldset label {
+    flex: 1 0 auto;
+    padding-inline: 0.25em;
+    min-width: 44px;
+    white-space: nowrap;
+  }
+  .sample-week[data-extended] h2 {
+    font-size: clamp(32px, 4.4vw, 58px);
+    line-height: 1.04;
+    text-wrap: balance;
+  }
+  .sample-week[data-extended] .sample-lifts {
+    flex-wrap: wrap;
+  }
+  .sample-week[data-extended] .sample-lifts > span {
+    flex-grow: 1;
+  }
+  .sample-week[data-extended] .sample-lifts fieldset {
+    flex: 1 0 max(55%, 196px);
+  }
+  .sample-plan {
+    margin-top: 32px;
+  }
+  .sample-totals {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid hsl(var(--border));
+    color: hsl(var(--muted-foreground));
+    font-size: 15px;
+  }
+  .sample-totals h3 {
+    color: hsl(var(--foreground));
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .sample-plan li {
+    display: grid;
+    grid-template-columns: 39px 1fr;
+    align-items: center;
+    border-bottom: 1px solid hsl(var(--border));
+  }
+  .sample-day {
+    color: hsl(var(--muted-foreground));
+    font-size: 15.5px;
+  }
+  .sample-session {
+    display: grid;
+    grid-template-columns: var(--art-size) 1fr auto;
+    align-items: center;
+    gap: clamp(6px, 3vw, 12px);
+    min-height: 51px;
+    font-size: 16px;
+    letter-spacing: -0.009em;
+  }
+  .sample-session img {
+    width: var(--art-size);
+    height: var(--art-size);
+    object-fit: contain;
+  }
+  .sample-time {
+    color: hsl(var(--muted-foreground));
+    font-size: 14.5px;
+    white-space: nowrap;
+  }
+  .sample-more {
+    align-self: start;
+    margin-top: 26px;
+  }
+  .sample-week .site-link {
+    letter-spacing: -0.01em;
+    text-decoration-color: transparent;
+  }
+
+  @media (min-width: 900px) {
+    .sample-week {
+      --art-size: clamp(50px, 4.6vw, 65px);
+      grid-template-columns: 38.5% 50%;
+      justify-content: space-between;
+      padding-block: clamp(64px, 8vw, 128px);
+    }
+    .sample-choices {
+      align-self: end;
+      font-size: clamp(18px, 1.6vw, 21px);
+    }
+    .sample-choices h2 {
+      margin-top: 24px;
+      font-size: clamp(52px, 5.5vw, 74px);
+      line-height: 0.98;
+    }
+    .sample-choices h2 span {
+      display: block;
+    }
+    .sample-intro {
+      margin-block: 30px 36px;
+      font-size: clamp(18px, 1.8vw, 23px);
+    }
+    .sample-week .site-segmented label {
+      min-height: 54px;
+      font-size: clamp(16px, 1.5vw, 19px);
+    }
+    .sample-lifts {
+      margin-top: 23px;
+      font-size: inherit;
+    }
+    .sample-plan {
+      grid-column: 2;
+      grid-row: 1 / 3;
+      align-self: center;
+      margin-top: 0;
+    }
+    .sample-totals {
+      padding-bottom: 18px;
+      font-size: clamp(16px, 1.5vw, 19px);
+    }
+    .sample-totals h3 {
+      font-size: clamp(21px, 2vw, 26px);
+    }
+    .sample-plan li {
+      grid-template-columns: clamp(48px, 5vw, 67px) 1fr;
+    }
+    .sample-day {
+      font-size: clamp(17px, 1.5vw, 20px);
+    }
+    .sample-session {
+      gap: clamp(15px, 2vw, 27px);
+      min-height: calc(var(--art-size) + 15px);
+      font-size: clamp(18px, 1.7vw, 22px);
+    }
+    .sample-time {
+      font-size: clamp(16px, 1.5vw, 18px);
+    }
+    .sample-more {
+      margin-top: 56px;
+    }
+    .sample-week[data-extended] .sample-more {
+      margin-top: 24px;
+    }
+    .sample-week .site-link {
+      font-size: clamp(18px, 1.6vw, 21px);
+    }
+  }
+}

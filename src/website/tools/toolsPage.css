@@ -37,7 +37,7 @@
   }
   .tools-tile:has(:focus-visible) {
     /* Drawn on the page's ground, whatever the tile's own. */
-    outline: 3px solid hsl(240 10% 4%);
+    outline: 3px solid hsl(var(--foreground));
     outline-offset: 3px;
   }
   .tools-tile h2 svg {
@@ -54,16 +54,13 @@
   }
   .tools-lavender {
     background: hsl(var(--site-lift-stage));
-    --muted-foreground: 245 10% 34%;
   }
   .tools-orange {
-    background: hsl(var(--nutrition-strong));
-    --muted-foreground: 0 0% 100%;
-    color: hsl(0 0% 100%);
+    background: hsl(var(--nutrition) / 0.12);
   }
   .tools-dark {
-    background: hsl(var(--background));
-    color: hsl(var(--foreground));
+    background: hsl(var(--card));
+    box-shadow: var(--ds-shadow-card);
   }
   .tools-drawn {
     display: flex;
@@ -90,6 +87,9 @@
   }
   [data-tool="toolPace"] .tools-figure {
     color: hsl(var(--running-strong));
+  }
+  [data-tool="toolCalories"] .tools-figure {
+    color: hsl(var(--nutrition-strong));
   }
   [data-tool="toolMax"] .tools-figure {
     color: hsl(var(--lifting-strong));
@@ -144,7 +144,7 @@
     min-width: max-content;
     padding: 16px 12px;
     border-radius: 14px;
-    background: hsl(0 0% 100%);
+    background: hsl(var(--background));
     color: hsl(var(--nutrition-strong));
   }
   .tools-macros dt {

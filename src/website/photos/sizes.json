@@ -27,6 +27,10 @@
     "ratio": 0.7143,
     "widths": [400, 600, 800, 1200]
   },
+  "home-run-daylight-crew": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
   "home-run-intervals": {
     "ratio": 0.7143,
     "widths": [400, 800, 1200]

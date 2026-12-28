@@ -1,14 +1,23 @@
-/* The first screen of Lifting, Food and Social. */
+/* The first screen of Lifting, Food and Social. The name sits above the
+   heading. On a phone the photograph fades into the name, on a wider
+   screen it stands beside the heading and the app. */
 @layer components {
   .sport-opening {
     display: grid;
-    gap: 28px;
-    padding-top: 12px;
+    gap: 24px;
+  }
+  .sport-opening-word,
+  .sport-opening-words {
+    z-index: 1;
+  }
+  .sport-opening-word {
+    max-width: clamp(168px, 54vw, 245px);
   }
   .sport-opening-picture {
-    height: 116vw;
-    max-height: 560px;
-    margin-inline: calc(var(--site-side) * -1);
+    position: relative;
+    order: -1;
+    height: clamp(344px, 102vw, 500px);
+    margin: 0 calc(var(--site-side) * -1) -90px;
   }
   .sport-opening-picture > * {
     display: block;
@@ -16,64 +25,67 @@
     height: 100%;
     object-fit: cover;
   }
-  /* A phone's screen stands over the foot of the picture. */
+  .sport-opening-picture::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      hsl(var(--background)),
+      transparent 18% 48%,
+      hsl(var(--background) / 0.88) 77%,
+      hsl(var(--background))
+    );
+  }
   .sport-opening-app {
-    position: relative;
     display: grid;
     gap: 12px;
     justify-items: center;
-    margin-top: min(-38vw, -148px);
     color: hsl(var(--muted-foreground));
-  }
-  .sport-opening-app .app-screen {
-    max-width: min(78vw, 320px);
+    width: min(78vw, 320px);
+    margin-inline: auto;
   }
   @media (min-width: 768px) {
     .sport-opening {
       grid-template-columns: 1fr 1fr;
       grid-template-rows: auto auto 1fr;
-      gap: 32px 40px;
+      gap: 28px 40px;
       padding-top: 28px;
     }
     .sport-opening-word {
-      grid-column: 1 / -1;
+      max-width: min(85%, 340px);
     }
     .sport-opening-picture {
-      grid-area: 2 / 2 / 4 / 3;
-      height: 100%;
+      grid-area: 1 / 2 / 4 / 3;
+      height: auto;
       min-height: 620px;
-      max-height: none;
       margin: 0;
+      overflow: hidden;
+      border-radius: 28px;
     }
     .sport-opening-picture > * {
       position: absolute;
       inset: 0;
-      border-radius: 28px;
     }
-    .sport-opening-picture {
-      position: relative;
+    .sport-opening-picture::after {
+      background: linear-gradient(
+        transparent 68%,
+        hsl(var(--background) / 0.55)
+      );
     }
     .sport-opening-app {
       align-self: end;
       justify-items: start;
-      margin: 0;
-    }
-    .sport-opening-app .app-screen {
-      margin: 0;
-      max-width: 300px;
+      margin-inline: 0;
+      width: min(100%, 280px);
     }
   }
   @media (min-width: 1200px) {
     .sport-opening {
       grid-template-columns: 5fr 7fr;
       gap: 32px 56px;
-      padding-top: 24px;
     }
-    .sport-opening-words {
-      padding-top: 8px;
-    }
-    .sport-opening-app .app-screen {
-      max-width: 340px;
+    .sport-opening-app {
+      width: 300px;
     }
   }
 }

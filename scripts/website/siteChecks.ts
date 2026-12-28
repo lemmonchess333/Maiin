@@ -21,14 +21,13 @@ const BUDGET = {
   /** The app's own style file, which the site shares: 25.7 since the app's
    *  new look of 27 December 2026, 24 before it. */
   sharedStyles: 26,
-  /** Home is seven chapters and the hero; the next largest is 7. */
+  /** Home includes the planner and app stories. */
   pageStyles: { "/": 9.5, other: 8 },
   fonts: 60,
   /** Before anything is scrolled. */
   pictures: { 393: 150, 1440: 320 } as Record<number, number>,
-  /** Home's on a phone: the app's own screen stands right under the week
-   *  (58 kB), near enough that a browser fetches it early. It is lazy and
-   *  at the lowest priority, so the headline and the hero go first. */
+  /** A phone may fetch the first screen of the app below the planner
+   *  while the hero is still visible. Only the photograph is high priority. */
   homePictures: 210,
   /** How far content may jump while a page arrives and is scrolled. */
   shift: 0.02,
@@ -324,48 +323,108 @@ export async function keyboardProblems(
   return problems;
 }
 
-/** Home's week: each day in turn is the one the header names, and a press
- *  on a day goes to it. */
+/** Reach the full week and all three examples from the first action by
+ *  keyboard. Check every distance and lift count, including the days that
+ *  move between weeks, and keep the session and link in sync. */
 export async function weekProblems(
   page: Page,
   origin: string
 ): Promise<string[]> {
   const problems: string[] = [];
   await page.goto(`${origin}/`, { waitUntil: "networkidle" });
-  const strip = page.locator(".site-days");
-  if (await strip.isVisible()) problems.push("the days show before Monday");
-  const ids = await page.$$eval("[data-day]", (els) => els.map((el) => el.id));
-  if (ids.length !== 7) return [`${ids.length} days, not 7`];
-  await page.evaluate(() =>
-    document.getElementById("monday")?.scrollIntoView({ behavior: "instant" })
-  );
-  await strip.waitFor({ timeout: 3000 });
-  for (const id of ids) {
-    await strip.locator(`a[href="#${id}"]`).click();
-    const reached = await page
-      .waitForFunction(
-        (day) => {
-          const now = document.querySelector(".site-days [aria-current]");
-          const top = document.getElementById(day)?.getBoundingClientRect().top;
-          return (
-            now?.getAttribute("href") === `#${day}` && Math.abs(top ?? 999) < 24
-          );
-        },
-        id,
-        { timeout: 4000 }
-      )
-      .then(() => true)
-      .catch(() => false);
-    if (!reached) problems.push(`the header does not reach ${id}`);
+  const week = page.locator("#sample-week");
+  const keys = page.keyboard;
+  await page.getByRole("link", { name: "Try a sample week" }).focus();
+  await keys.press("Enter");
+  if (!(await week.evaluate((el) => el === document.activeElement)))
+    problems.push("the first action did not focus the sample week");
+  const radio = async (label: string, value: string) => {
+    const selected = page
+      .getByRole("group", { name: label })
+      .getByRole("radio", { name: value, exact: true });
+    if (
+      !(await selected.isChecked()) ||
+      !(await selected.evaluate((el) => el === document.activeElement))
+    ) {
+      problems.push(`${label} did not move to ${value}`);
+    }
+  };
+  const rows = week.locator("ol li");
+  const days = [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+  ];
+  const checkDays = async () => {
+    const ids = await rows.evaluateAll((els) =>
+      els
+        .filter(
+          (el) =>
+            el.getBoundingClientRect().height > 0 &&
+            el.querySelector(".sample-session")
+        )
+        .map((el) => el.id)
+    );
+    if (ids.join() !== days.join())
+      problems.push("missing day or session in the sample week");
+  };
+  await keys.press("Tab");
+  await radio("Training for", "10K");
+  await checkDays();
+  for (const [name, slug] of [
+    ["Half", "half-marathon"],
+    ["Marathon", "marathon"],
+    ["5K", "5k"],
+    ["10K", "10k"],
+  ]) {
+    await keys.press("ArrowRight");
+    await radio("Training for", name);
+    await checkDays();
+    if (
+      (await week.getByRole("link").getAttribute("href")) !==
+      `/race-plans/${slug}`
+    )
+      problems.push(`the week does not lead to the ${name} plan`);
   }
-  await page.evaluate(() =>
-    window.scrollTo({
-      top: document.body.scrollHeight,
-      behavior: "instant",
-    })
-  );
-  await page.waitForTimeout(300);
-  if (await strip.isVisible()) problems.push("the days stay past Sunday");
+  await keys.press("Tab");
+  await radio("Lifts per week", "2");
+  for (const n of ["3", "4", "2"]) {
+    await keys.press("ArrowRight");
+    await radio("Lifts per week", n);
+    await checkDays();
+    if (
+      n === "3" &&
+      !(await week.locator("#sunday").innerText()).includes("Long run")
+    )
+      problems.push("the long run did not move to Sunday");
+  }
+  await keys.press("Tab");
+  if (
+    !(await week
+      .getByRole("link")
+      .evaluate((el) => el === document.activeElement))
+  )
+    problems.push("Tab did not reach the full plan");
+  await keys.press("Tab");
+  for (const sport of ["Lifting", "Running", "Food"]) {
+    if (sport !== "Lifting") await keys.press("ArrowRight");
+    await radio("In the app", sport);
+    const link = page.getByRole("link", {
+      name: `Explore ${sport.toLowerCase()}`,
+      exact: true,
+    });
+    if (
+      !(await link.isVisible()) ||
+      (await link.getAttribute("href")) !== `/${sport.toLowerCase()}`
+    )
+      problems.push(`no link to the ${sport} page`);
+    if (!(await page.locator(".story-capture img").isVisible()))
+      problems.push(`no app screen for ${sport}`);
+  }
   return problems;
 }
 

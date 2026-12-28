@@ -620,16 +620,6 @@ export function planFiles(seasons: Record<PlanKey, PrintedSeason>): Files {
       value: Object.fromEntries(KEYS.map((k) => [k, planFacts(k, seasons[k])])),
     },
   ]);
-  files["heroWeeks.ts"] = source(typesFrom("PlanKey", "PlannerWeek"), [
-    {
-      name: "HERO_WEEKS",
-      type: "Readonly<Record<PlanKey, PlannerWeek>>",
-      about: `Week ${String(TOLD_WEEK)} of each plan.`,
-      value: Object.fromEntries(
-        KEYS.map((k) => [k, plannerWeek(seasons[k].weeks[TOLD_WEEK - 1])])
-      ),
-    },
-  ]);
   return files;
 }
 

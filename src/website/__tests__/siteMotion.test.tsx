@@ -61,7 +61,7 @@ describe("the website's code", () => {
           }
         )
     );
-    expect(long.map(({ name }) => name)).toContain("home/Tuesday.tsx");
+    expect(long.map(({ name }) => name)).toContain("running/GhostRace.tsx");
     for (const { name, code } of long)
       expect(code, name).toContain("<PlayAgain");
   });

@@ -23,7 +23,7 @@ function textOf(html: string): string {
 }
 
 const HEADINGS: Record<string, string> = {
-  home: "Lifting, running and food, planned as one week",
+  home: "Your runs. Your lifts. One plan.",
   lifting: "A lifting plan that remembers your last set",
   running: "From your first 5K to your next marathon",
   food: "Eat for the plan you’re on",
@@ -83,10 +83,10 @@ describe("each page drawn at build time", () => {
     }
   });
 
-  it("Home tells one week in order, every session and figure in its HTML", async () => {
+  it("Home offers a complete sample week and real app screens without JavaScript", async () => {
     const html = await renderPage("/");
     expect(
-      [...html.matchAll(/<section id="([a-z]+day)"/g)].map(([, day]) => day)
+      [...html.matchAll(/id="([a-z]+day)"/g)].map(([, day]) => day)
     ).toEqual([
       "monday",
       "tuesday",
@@ -96,15 +96,23 @@ describe("each page drawn at build time", () => {
       "saturday",
       "sunday",
     ]);
-    // Seven cards under the headline, one to each of those days.
-    const [hero] = html.split('<section id="monday"');
-    expect(hero.match(/<a href="#[a-z]+day">/g)).toHaveLength(7);
-    // The live parts as they stand when they are done.
+    expect(html).toContain('href="#sample-week"');
+    expect(html).toContain('id="sample-week"');
+    expect(html).toContain('href="/race-plans/10k"');
+    expect(html).toContain("home-run-intervals");
+    expect(html).toContain("home-today");
+    expect(html).toContain("circle.webp");
     const text = textOf(html);
     for (const words of [
-      "All three done.",
-      "On pace from",
-      "Next week is ready",
+      "Two lifts. Three runs.",
+      "Week 6 of 10",
+      "Full Body A",
+      "3 × 2K at 10K pace",
+      "Easy run",
+      "Rest day",
+      "Full Body B",
+      "Long run · 10 km",
+      "£39.99 a year or £8.99 a month",
     ])
       expect(text).toContain(words);
   });

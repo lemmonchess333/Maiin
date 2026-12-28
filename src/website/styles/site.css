@@ -3,20 +3,18 @@
    The app's tokens, fonts and components come from src/index.css. These
    three files hold what a page wider than a phone needs, and belong to the
    site's frame: this one (tokens, column, type, buttons), `chrome.css`
-   (the header, the week strip, the foot) and `parts.css` (the shared
+   (the header, menu and foot) and `parts.css` (the shared
    parts). A page's own CSS lives beside it (`pages/Home.css`) and is
    imported by it, so it travels with that page alone.
 
    The rules (docs/website/design.md):
-   - The site is light for everyone, whatever the phone's theme, with dark
-     chapters: a run on the road, the flight, covers and the foot. A dark
-     chapter is a section with `class="dark site-dark"`; every token inside
-     it then takes its dark value.
+   - The website opens in its dark theme. The root and nested .dark
+     sections use the same palette, independent of the app's theme.
    - Barlow for every sentence. Archivo's italic names a thing: a day, a
      sport, a session, Pro (`CoverWord`, `.site-session`).
    - A sport's colour marks only that sport. Words in it use its `-strong`
-     step. Buttons are ink on light and white on dark.
-   - No glow. A picture may carry its sport's tint over its empty side.
+     step. Buttons use the page colour on white.
+   - A picture may carry its sport's tint over its empty side.
    - Grounds part the sections, so there is no line between two of them.
    - Motion says something: a press, a choice, one live part played once.
      Nothing loops, and no text fades in on scroll (`siteMotion.test.tsx`).
@@ -70,9 +68,6 @@ html:root body {
 }
 
 :root {
-  /* Monday's ground: the lavender a lift stands on. Ink on it is 14:1,
-     lifting's strong step 4.9:1 (`siteContrast.test.ts`). */
-  --site-lift-stage: 248 78% 91%; /* #DCD6FA */
   --site-ease: var(--ease-out);
   --site-press: 150ms;
   --site-swap: 240ms;
@@ -83,23 +78,35 @@ html:root body {
   --site-column: 1248px;
   --site-wide: 1560px;
   --site-gap: 72px;
-
-  /* A cover word's colours. Letters this large need 3:1, so running's
-     and food's take the brighter step on light. */
-  --site-word-lift: var(--lifting-strong);
-  --site-word-run: var(--running-fill);
-  --site-word-food: var(--nutrition);
-  --site-word-rest: 240 4% 52%;
 }
-.dark {
-  /* #FF7B96: as bright on the dark as the light page's coral is on it. */
-  --site-word-run: 348 100% 74%;
-  --site-word-rest: 240 4% 48%;
 
-  /* A dark chapter on a light page. The `--color-*` names the utility
-     classes read were worked out at the page's root, in its light theme,
-     so inside a chapter they are worked out again, all of them, as
-     `.dark.on-photo` does in the app (`siteContrast.test.ts`). */
+/* The class in website.html gives the very first paint, native controls
+   and every prerendered page the same dark purple theme. Override the
+   app's dark tokens here, keeping its darker sport fills under white. */
+.dark {
+  --background: 252 45% 8.6%;
+  --foreground: 240 25% 98.4%;
+  --card: 254 38% 11.4%;
+  --card-foreground: var(--foreground);
+  --muted: 254 30% 16.9%;
+  --muted-foreground: 254 19% 78.6%;
+  --track-fill: 253 27% 19.8%;
+  --border: 257 22% 25.1%;
+  --control-edge: 256 13% 60.2%;
+  --input-fill: var(--card);
+  --segment-thumb: var(--foreground);
+  --segment-thumb-foreground: var(--background);
+  --lifting-strong: 249 100% 82.9%;
+  --running-strong: 346 100% 76.9%;
+  --nutrition-strong: 23 100% 73.7%;
+  --site-lift-stage: 256 38% 23.9%;
+
+  --site-word-lift: var(--lifting-strong);
+  --site-word-run: var(--running-strong);
+  --site-word-food: var(--nutrition-strong);
+  --site-word-rest: var(--muted-foreground);
+
+  /* Keep utility classes in step with the app's nested .dark surfaces. */
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-card: hsl(var(--card));
@@ -149,10 +156,10 @@ html:root body {
   --color-achievement-strong: hsl(var(--achievement-strong));
   --color-achievement-bg: hsl(var(--achievement-bg));
 }
-/* The quiet grey, a step darker: the page's own is 4.3:1 on lavender. */
-.site-lavender {
-  --muted-foreground: 245 10% 34%;
-  --color-muted-foreground: hsl(var(--muted-foreground));
+@media (prefers-contrast: more) {
+  .dark {
+    --border: var(--control-edge);
+  }
 }
 @media (min-width: 768px) {
   :root {
@@ -201,7 +208,7 @@ html:has(#tropos-public-post) #root[data-page] {
   .site-section--join {
     padding-top: 0;
   }
-  /* Grounds: the page's grey is the default. */
+  /* The lighter section sits one step above the page. */
   .site-white {
     background: hsl(var(--card));
   }
@@ -231,14 +238,14 @@ html:has(#tropos-public-post) #root[data-page] {
     font-size: 40px;
     line-height: 42px;
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.039em;
     text-wrap: balance;
   }
   .site-h2 {
     font-size: 32px;
     line-height: 36px;
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.039em;
     text-wrap: balance;
   }
   .site-h3 {
@@ -375,7 +382,7 @@ html:has(#tropos-public-post) #root[data-page] {
   }
 
   /* ─── Buttons and links ────────────────────────────────────
-     One filled button: ink on light, white on dark, as the app's is. */
+     One filled button uses the app’s light thumb on the dark page. */
   .site-button {
     display: inline-flex;
     align-items: center;
@@ -383,7 +390,7 @@ html:has(#tropos-public-post) #root[data-page] {
     gap: 8px;
     min-height: 52px;
     padding: 10px 24px;
-    border-radius: 14px;
+    border-radius: 999px;
     background: hsl(var(--foreground));
     color: hsl(var(--background));
     font-size: 17px;
@@ -403,24 +410,15 @@ html:has(#tropos-public-post) #root[data-page] {
     font-size: 16px;
   }
   .site-button--quiet {
-    background: hsl(var(--card));
+    background: hsl(var(--muted));
     color: hsl(var(--foreground));
     box-shadow: var(--ds-shadow-flat);
   }
-  .dark .site-button--quiet {
-    background: hsl(var(--muted));
-  }
-  /* Where Apple's badge will stand, until the app is out. */
+  /* The release status is a line of text and has no button treatment. */
   .site-not-yet {
-    /* The badge's own clear space, since it stands in its place. */
-    margin-block: 12px;
-    padding: 10px 18px;
-    white-space: nowrap;
-    border-radius: 14px;
-    box-shadow: inset 0 0 0 1.5px hsl(var(--foreground) / 0.4);
-    font-size: 17px;
-    line-height: 28px;
-    font-weight: 600;
+    color: hsl(var(--muted-foreground));
+    font-size: 16px;
+    line-height: 24px;
   }
   /* A way on, in words: "Compare free and Pro". */
   .site-link {
@@ -440,9 +438,6 @@ html:has(#tropos-public-post) #root[data-page] {
       background: hsl(var(--foreground) / 0.85);
     }
     .site-button--quiet:hover {
-      background: hsl(var(--card) / 0.7);
-    }
-    .dark .site-button--quiet:hover {
       background: hsl(var(--muted) / 0.7);
     }
     .site-link:hover {

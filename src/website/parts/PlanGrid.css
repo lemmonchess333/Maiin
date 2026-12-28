@@ -1,8 +1,7 @@
 @layer components {
   /* ─── PlanGrid ─────────────────────────────────────────────
-     A session's colour says how hard its run is: easy is pale, faster work
-     is coral, the long run is deepest and the race is ink. Lifts stay pale,
-     so the running reads down the page. */
+     Easy runs are tinted, faster work is coral, long runs are brighter
+     and race day is white. Lifts keep their purple tint. */
   .plan-grid {
     margin-inline: -4px;
     padding: 14px 6px 12px;
@@ -82,7 +81,7 @@
   }
   .plan-cell[data-kind="long"] {
     background: hsl(var(--running-strong));
-    color: #fff;
+    color: hsl(var(--background));
   }
   .plan-cell[data-kind="race"] {
     background: hsl(var(--foreground));

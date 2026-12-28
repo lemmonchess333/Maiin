@@ -48,8 +48,9 @@ export type SitePageKey =
   | "proBuy"
   | "account";
 
-/** The header's five links. A page lights the one it belongs under. */
-export type SiteSection = "lifting" | "running" | "food" | "racePlans" | "pro";
+/** The header's six links. A page lights the one it belongs under. */
+export type SiteSection =
+  "lifting" | "running" | "food" | "social" | "racePlans" | "pro";
 
 export interface SitePage {
   key: SitePageKey;
@@ -109,6 +110,7 @@ const ROWS: readonly Row[] = [
   {
     key: "social",
     path: "/social",
+    section: "social",
     title: "Train together: Circles, Spaces and challenges · Tropos",
   },
   {

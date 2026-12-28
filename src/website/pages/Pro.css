@@ -10,6 +10,9 @@
     gap: 24px;
     padding-block: 12px var(--site-gap);
   }
+  .pro-opening-says h1 > span {
+    color: hsl(var(--lifting-strong));
+  }
   .pro-opening-photo {
     aspect-ratio: 5 / 4;
   }

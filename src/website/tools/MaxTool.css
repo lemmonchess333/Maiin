@@ -2,8 +2,6 @@
   .tool-max {
     border-radius: 28px;
     background: hsl(var(--site-lift-stage));
-    --muted-foreground: 245 10% 34%;
-    --track-fill: 246 82% 66% / 0.18;
   }
   .tool-max-top {
     display: grid;

@@ -21,6 +21,16 @@ two font families, and one clear hero per screen.
   default. To improve a pattern, update the system and this guide (plus its
   guard test) in the same change. Never introduce a one-off look on one screen.
 
+### Public website
+
+The marketing site uses its own dark purple palette across all routes and
+link previews. Keep white primary actions, the Barlow wordmark and headlines,
+and the app’s sport colours. Home uses one starting-line photo and links
+directly to a sample week. Show the real app captures at their native colours,
+including light screens on the dark page. The website’s overrides live in
+`src/website/styles/site.css`. See [the website guide](./docs/website/design.md)
+for the examples, release switches and performance limits.
+
 ---
 
 ## 1. Source of truth

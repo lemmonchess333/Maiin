@@ -42,8 +42,8 @@ export const WEB_SELLING =
  * Before the app is on the App Store, where its listing answers 404: the
  * badge, the QR code and every "Get the app" give way to a line that says
  * so. The publishing workflow sets it until the owner's `APP_RELEASED`
- * variable is `on` (deploy-hosting.yml); a build anywhere else is the site
- * as it stands after release.
+ * variable is `on` (deploy-hosting.yml). Standalone website builds
+ * default to pre-release as well (vite.config.ts).
  */
 export const BEFORE_RELEASE =
   read(() => import.meta.env.VITE_BEFORE_RELEASE, "VITE_BEFORE_RELEASE") ===
