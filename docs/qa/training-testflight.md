@@ -1,0 +1,28 @@
+# Training candidate for TestFlight
+
+The candidate combines the adaptive plan, running sessions and recovery work from #3945, #3946 and #3953 with the redesigned app. It includes no upload or production deployment.
+
+## Release order
+
+1. Run the unit, emulator and unsigned iOS simulator checks against the final commit. The simulator job builds the iPhone and Watch targets. Record the commit, job links and any outstanding findings.
+2. Use an isolated Firebase test environment for consent and rollover tests before connecting a new client to production. Test a new account, an existing v1 account, a v2 account, declining the agreement and a second device. Check the web app and iPhone together.
+3. Coordinate the rules, Functions, web client and iPhone rollout. The v2 client sends agreement version 2. The v1 backend rejects that write. Conversely the v2 backend rejects setup from build 38. An existing account must explicitly accept the new agreement before using the new health flow. Never convert old answers into v2 consent.
+4. Roll out all badge writers together. An old writer can publish a private streak milestone again. Check `onWorkoutCreated`, `onRunCreated`, `onMealWritten`, `onWaterLogWritten`, `onDailyNutritionWritten`, `onStreakWritten` and `onProgramStateWritten` against the same private streak and public profile.
+5. Keep older clients away from paused training plans until tested across a Monday rollover. An old client can read a shared plan without understanding held dates. Check that no old device overwrites those dates or resets the private streak.
+6. The standard iOS distribution workflow signs and uploads to TestFlight, and uses production credentials. Run it only for a reviewed revision after the compatible backend is available. Leave the connected training pilot disabled. Record the actual build number when Apple finishes processing it.
+
+## What the simulation checks
+
+The 34-week marathon scenario compares the number of heavy leg sessions on the day of a key run or one day either side. The integrated drafts had 23 conflicts. The new layout has 16, including zero on fast Wednesdays, down from eight. Eight of the remaining conflicts fall on Tuesdays and eight on Mondays after long runs. Check that Train offers a lighter session when both sports cannot be separated. The simulation is a scheduling check. Its modelled marathon time changed from 4:46:49 to 4:47:53 and does not predict a real person's race time.
+
+## What to test on a phone
+
+- **Hybrid week** — Put intervals on Wednesday and heavy legs on Thursday. Check the next lift on Home and Train. Repeat with the run skipped, a manually selected lift, a long Sunday run and a missed lift. Check which sessions actually move and that completed sessions stay put.
+- **Recovery** — On a mixed lifting day, report pain when running. Compare lower-body sets and loads in the preview and workout. Check a shorter workout, the saved log and the next session after recovery. A reduced session should leave the usual progression intact. Skip any painful movement.
+- **Race change** — After a completed marathon, book the next race immediately and again ten days later. Check both recovery weeks and the next two long runs. Moving a race should move the light leg sessions too.
+- **Streak** — Log a meal on a rest day, then leave a planned rest day blank. Check that each day counts once. Try a week with fewer planned runs. A run taken out of the plan should leave a rest day unless a lift remains. A session skipped without changing the plan follows the usual grace rule.
+- **Illness** — Pause training and cross a Monday. An unlogged day on hold protects the streak without growing it. A meal with food counts. Check the private calendar, Home, the widget and reminders. View the account from a second profile and check that no private reason or achievement from a private hold appears.
+- **Food** — Check a manual target, an existing weight-loss goal, a recovery week, recent hard training and a quiet step week. No reduction should apply automatically. Check this again with Health disconnected.
+- **Run and lift choices** — Return after a break on a starter plan. Try a gentler stage and confirm Start opens the right session. Make the same exercise swap three sessions running, then try keeping each option. Closing the question must still save the session.
+
+Use the existing release checklist in [iOS release](../ios-release.md) for signing, device entitlements and distribution.

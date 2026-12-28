@@ -4,7 +4,8 @@ import type { SessionsInFlight } from "@/hooks/useSessionsInFlight";
 import { useAuth } from "@/lib/auth";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { RESUME_PARAM } from "@/lib/resumeParam";
-import { liftsWait } from "@/lib/runPause";
+import { liftsWait, runsAreOff } from "@/lib/runPause";
+import type { ClaimState } from "@/lib/scheduledRunCompletion";
 import {
   resumableLift,
   resumableWorkout,
@@ -111,6 +112,7 @@ export function useLiftSession({
   viewingHistory,
   savedWorkouts = [],
   savedRuns = [],
+  runClaims,
 }: {
   programState: ProgramState | null;
   /** The saved lift sessions read for the screen (`useWorkouts`): a day a
@@ -118,6 +120,8 @@ export function useLiftSession({
   savedWorkouts?: ReadonlyArray<{ id: string; date: string }>;
   /** Same evidence as the calendar, without another query. */
   savedRuns?: readonly WeekRun[];
+  /** Present only when Train knows which scheduled runs are still due. */
+  runClaims?: Map<string, ClaimState>;
   /** The sessions under way on this phone (`useSessionsInFlight`), read
    *  again as a workout closes. */
   inFlight: SessionsInFlight & { refresh: () => void };
@@ -182,7 +186,11 @@ export function useLiftSession({
   const hardRunBefore = useHardRunBefore();
   const easierRecommendation = useEasierTodayRecommendation(
     programState?.workouts[expressChooserDay ?? todayIndex],
-    programState?.raceWeek
+    programState?.raceWeek,
+    runsAreOff(programState?.runPlan?.pause)
+      ? undefined
+      : programState?.runDays,
+    runClaims
   );
 
   const planLifts = useMemo(

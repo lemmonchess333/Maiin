@@ -19,7 +19,11 @@ import type {
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import { parseLocalDate, weekPosition } from "@/lib/dateHelpers";
 import { getScheduledRunStatus, isNotThisWeek } from "@/lib/scheduledRunStatus";
-import { isDemandingScheduledRun, isLongScheduledRun, runTypeOnTheDay } from "@/lib/runSpacing";
+import {
+  isDemandingScheduledRun,
+  isLongScheduledRun,
+  runTypeOnTheDay,
+} from "@/lib/runSpacing";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type {
   WorkspaceActivity,
@@ -40,7 +44,9 @@ function activityWeight(activity: WorkspaceActivity): number {
 function isHardRunActivity(activity: WorkspaceActivity): boolean {
   if (activity.kind !== "run") return false;
   return (
-    !!activity.runDay && (isDemandingScheduledRun(activity.runDay) || isLongScheduledRun(activity.runDay))
+    !!activity.runDay &&
+    (isDemandingScheduledRun(activity.runDay) ||
+      isLongScheduledRun(activity.runDay))
   );
 }
 
@@ -244,7 +250,9 @@ export function buildWeekRhythm(
         .length,
       separate: days.every((d) => kindsOn(d).size < 2),
       legs: raw.map((d) => d.legsToDo),
-      legsAfterRun: raw.some((d, i) => d.isToday && d.legsToDo && days[i].hardRunYesterday),
+      legsAfterRun: raw.some(
+        (d, i) => d.isToday && d.legsToDo && days[i].hardRunYesterday
+      ),
     }
   );
 
@@ -273,10 +281,11 @@ function computeSpacingInsight(
 
   // A real effort followed by leg work today comes before advice
   // about the rest of the week. A plan alone can't tell us it happened.
-  if (planned.legsAfterRun) return {
-    tone: "warn",
-    text: "You ran hard yesterday. You can take today’s leg workout easier.",
-  };
+  if (planned.legsAfterRun)
+    return {
+      tone: "warn",
+      text: "You ran hard yesterday. You can take today’s leg workout easier.",
+    };
 
   // Back-to-back demanding runs.
   for (let i = 0; i < days.length - 1; i++) {
@@ -293,11 +302,23 @@ function computeSpacingInsight(
   if (hasAnyLift && hasAnyRun) {
     for (const [i, day] of days.entries()) {
       if (!planned.legs[i]) continue;
-      if (day.hasHardRun) return {tone: "warn", text: `${day.shortLabel} has a hard run and a leg workout. Leave time to recover between them.`};
+      if (day.hasHardRun)
+        return {
+          tone: "warn",
+          text: `${day.shortLabel} has a hard run and a leg workout. Leave time to recover between them.`,
+        };
       const next = days[i + 1];
-      if (next?.hasHardRun && !next.runDone) return {tone: "warn", text: `${day.shortLabel} works your legs before ${next.shortLabel}’s hard run. Keep the lift lighter if you need to.`};
+      if (next?.hasHardRun && !next.runDone)
+        return {
+          tone: "warn",
+          text: `${day.shortLabel} works your legs before ${next.shortLabel}’s hard run. Keep the lift lighter if you need to.`,
+        };
       const previous = days[i - 1];
-      if (previous?.hasHardRun && !previous.runDone) return {tone: "warn", text: `${previous.shortLabel}’s hard run comes just before ${day.shortLabel}’s leg workout. Go lighter if you need to.`};
+      if (previous?.hasHardRun && !previous.runDone)
+        return {
+          tone: "warn",
+          text: `${previous.shortLabel}’s hard run comes just before ${day.shortLabel}’s leg workout. Go lighter if you need to.`,
+        };
     }
     const stackedHard = days.find((d) => d.hasLift && d.hasHardRun);
     if (stackedHard) {

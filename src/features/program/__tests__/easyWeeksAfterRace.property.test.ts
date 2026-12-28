@@ -295,6 +295,44 @@ describe("the two weeks after a marathon or longer, with the next race booked", 
     );
   });
 
+  it.each([
+    ["marathon", "half", 0],
+    ["50k", "half", 0],
+    ["50k", "marathon", 0],
+    ["marathon", "marathon", 6],
+    ["marathon", "marathon", 10],
+  ] as const)(
+    "keeps the fourth Sunday within one distance step after a %s, booking a %s %i days later",
+    (distance, next, bookedAfter) => {
+      const booking = book({
+        liftDays: 3,
+        runDays: 4,
+        experience: "intermediate",
+        distance,
+        raceDay: 6,
+        bookedAfter,
+        next,
+        apart: 56,
+        baseline: { longestRunMinutes: 150, weeklyMinutes: 320 },
+      });
+      const { booked, profile, race } = booking;
+      const weeks = weeksOf(booked.programState, profile, plus(race, 28));
+      const distanceOn = (offset: number) => {
+        const day = plus(race, offset);
+        const run = weeks
+          .find((w) => w.weekKey === localWeekKey(parseLocalDate(day)))
+          ?.runs.find((r) => typeOf(r) === "long");
+        const km = RUN_TEMPLATES.find((t) => t.id === run?.templateId)?.config
+          ?.targetDistanceKm;
+        expect(km, day).toBeGreaterThan(0);
+        return km!;
+      };
+      const third = distanceOn(21);
+      const fourth = distanceOn(28);
+      expect(fourth).toBeLessThanOrEqual(third + 2);
+    }
+  );
+
   it("climb one rung at a time, including the first month after a marathon", () => {
     // Five weeks after 100K the plan's own long run came back at 18 km, from
     // 10: its starting point counted as run through its first four weeks,

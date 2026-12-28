@@ -4,14 +4,22 @@ import type {
   WorkoutDay,
 } from "@/features/program/programTypes";
 import { nextUpIndex } from "@/features/program/nextUpCursor";
-import { isLowerBodyDay, raceHasWeekLighter } from "@/features/program/easierToday";
+import {
+  isLowerBodyDay,
+  raceHasWeekLighter,
+} from "@/features/program/easierToday";
 import { countedHardRun } from "./hybridGuidance";
 import type { UserProfile } from "./auth";
 import type { Workout } from "./savedWorkouts";
 import type { SavedRun } from "./savedRuns";
 import type { ClaimState } from "./scheduledRunCompletion";
 import { getCompletionKind } from "./scheduledRunCompletion";
-import { addLocalDays, localDateString, localWeekKey, parseLocalDate } from "./dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "./dateHelpers";
 import { getScheduledRunStatus, skippedRunLabel } from "./scheduledRunStatus";
 import { nameWithOffer } from "./offeredTrial";
 import { isLongScheduledRun } from "./runSpacing";
@@ -181,7 +189,9 @@ export function buildTrainingPlanWorkspace({
   );
 
   const yesterday = localDateString(addLocalDays(parseLocalDate(todayKey), -1));
-  const hardRunYesterday = runs.some((run) => run.day === yesterday && countedHardRun(run));
+  const hardRunYesterday = runs.some(
+    (run) => run.day === yesterday && countedHardRun(run)
+  );
   const days = resolved.map((day): WorkspaceDay => {
     const priorToAccount = beforeStart(day.dateKey, startKey);
     const isPast = day.dateKey < todayKey;
@@ -227,7 +237,8 @@ export function buildTrainingPlanWorkspace({
         id: `lift-day:${day.dateKey}`,
         kind: "lift",
         title: named ? weekNames[named.index] : "Lift day",
-        ...(named && !raceHasWeekLighter(programState?.raceWeek) &&
+        ...(named &&
+          !raceHasWeekLighter(programState?.raceWeek) &&
           isLowerBodyDay(named.workout) && { loadsLegs: true }),
         leadExercise: named
           ? leadExerciseOf(named.workout.exercises)
@@ -333,7 +344,8 @@ export function buildTrainingPlanWorkspace({
       dateKey: day.dateKey,
       dayIndex: day.dayIndex,
       isToday: day.dateKey === todayKey,
-      ...(day.dateKey === todayKey && hardRunYesterday && { hardRunYesterday: true }),
+      ...(day.dateKey === todayKey &&
+        hardRunYesterday && { hardRunYesterday: true }),
       beforeStart: priorToAccount,
       plannedLift,
       activities,

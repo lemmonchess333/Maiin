@@ -561,6 +561,14 @@ describe("Swap for today", () => {
       expect(swapsSaved(complete)).toEqual([{ index: 0, keep: true }]);
     });
 
+    it("closing a recurring swap saves today without permanently declining it", async () => {
+      const complete = await toFinish("three-close", [{}, {}]);
+      await screen.findByRole("button", { name: /^Keep my plan/ });
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(swapsSaved(complete)).toEqual([{ index: 0, keep: false }]);
+    });
+
     it("Keep my plan saves the session and is stored with it", async () => {
       const complete = await toFinish("three-b", [{}, {}]);
       fireEvent.click(

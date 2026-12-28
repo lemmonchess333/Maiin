@@ -2833,14 +2833,20 @@ export default function WorkoutSession({
    *  save. The question is the one on screen, kept from when it was asked:
    *  the saved sessions can arrive while it is open, and worked out again
    *  "Just for today" became "Keep my plan", for good. */
-  const decideSwaps = async (kept: readonly number[]) => {
+  const decideSwaps = async (kept: readonly number[], dismissed = false) => {
     const { asked } = keepQuestion;
     const decided = asked
       ? asked.question.indexes.reduce(
           (p, index) =>
             answerSwaps(
               p,
-              { ...asked.question, indexes: [index] },
+              {
+                ...asked.question,
+                // Only an explicit "Keep my plan" permanently declines a
+                // recurring swap. Closing saves today's choice on its own.
+                kind: dismissed ? "today" : asked.question.kind,
+                indexes: [index],
+              },
               kept.includes(index)
             ),
           asked.prescription
@@ -3275,7 +3281,7 @@ export default function WorkoutSession({
           open={keepQuestion.open}
           dayName={dayLabel ?? liftDayLine(sessionName)}
           swaps={keepQuestion.swaps}
-          onDecide={(kept) => void decideSwaps(kept)}
+          onDecide={(kept, dismissed) => void decideSwaps(kept, dismissed)}
           repeated={keepQuestion.asked?.question.kind === "plan"}
           onDay={
             keepQuestion.asked?.question.onThisDay ? day.dayName : undefined

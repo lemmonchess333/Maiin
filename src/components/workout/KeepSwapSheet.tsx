@@ -50,7 +50,7 @@ export default function KeepSwapSheet({
   onDay?: string;
   swaps: SwapToKeep[];
   /** The places of the swaps to keep; none keeps the plan as it was. */
-  onDecide: (kept: number[]) => void;
+  onDecide: (kept: number[], dismissed?: boolean) => void;
 }) {
   const [left, setLeft] = useState<readonly number[]>([]);
   const kept = swaps
@@ -72,7 +72,7 @@ export default function KeepSwapSheet({
     <BottomSheet
       open={open}
       onOpenChange={(next) => {
-        if (!next) onDecide([]);
+        if (!next) onDecide([], true);
       }}
       title={
         one

@@ -89,7 +89,13 @@ export interface HomeWidgetInput {
   freeRunner: boolean;
   raceGoal: { distance: string; targetDate: string } | null | undefined;
   distanceUnit: DistanceUnit;
-  streak: { days: number; best: number; loggedToday: boolean } | null;
+  streak: {
+    days: number;
+    /** The unlit flame's count after one missed day. Valid today only. */
+    pickUpDays?: number;
+    best: number;
+    loggedToday: boolean;
+  } | null;
   food: FoodFigures | null;
   water: WaterFigures | null;
 }
@@ -477,6 +483,7 @@ export function widgetWeek(input: HomeWidgetInput): WidgetWeek | null {
 
 export function homeWidgetSnapshot(input: HomeWidgetInput): HomeWidgetSnapshot {
   const { todayKey } = input;
+  const shown = whole(input.streak?.pickUpDays ?? input.streak?.days ?? 0);
   return {
     version: HOME_WIDGET_SNAPSHOT_VERSION,
     writtenAt: Math.round(input.nowMs),
@@ -491,8 +498,8 @@ export function homeWidgetSnapshot(input: HomeWidgetInput): HomeWidgetSnapshot {
     streak: input.streak
       ? {
           date: todayKey,
-          days: whole(input.streak.days),
-          best: Math.max(whole(input.streak.best), whole(input.streak.days)),
+          days: shown,
+          best: Math.max(whole(input.streak.best), shown),
           loggedToday: input.streak.loggedToday,
           nextDay: input.streak.loggedToday ? whole(input.streak.days) : null,
         }

@@ -341,16 +341,25 @@ function check(day: ObservedDay, tally: Tally): string[] {
       .filter((later) => (rank.get(later) ?? 0) < (rank.get(l.index!) ?? 0));
     if (jumped.length === 0) return;
     const legs = legSets(state.workouts[l.index!]);
-    const hardOnDay = state.runDays?.some((run) =>
-      run.date === l.date && (isDemandingScheduledRun(run) || isLongScheduledRun(run))
+    const hardOnDay = state.runDays?.some(
+      (run) =>
+        run.date === l.date &&
+        (isDemandingScheduledRun(run) || isLongScheduledRun(run))
     );
     if (
       typeof state.nextWorkoutOverride === "number" ||
       (state.raceWeek && state.raceWeek !== "build") ||
-      (!longRunEves.has(l.date!) && !hardOnDay &&
-        !(l.date === date && runs.some((run) =>
-          run.day === localDateString(addLocalDays(parseLocalDate(date), -1)) &&
-          countedHardRun(run)))) ||
+      (!longRunEves.has(l.date!) &&
+        !hardOnDay &&
+        !(
+          l.date === date &&
+          runs.some(
+            (run) =>
+              run.day ===
+                localDateString(addLocalDays(parseLocalDate(date), -1)) &&
+              countedHardRun(run)
+          )
+        )) ||
       jumped.some((j) => legSets(state.workouts[j]) <= legs)
     )
       fail(
@@ -520,14 +529,61 @@ function season(
   tally: Tally
 ): string[] {
   const failures: string[] = [];
+  // This six-lift, six-run plan used to offer a squat or deadlift
+  // on eight of the owner's fast Wednesdays, even with an upper day free.
+  const fastWednesdays: string[] = [];
+  const longSundays: string[] = [];
+  const legs = new Set<string>();
   simulateLiftSeason(persona, {
     weeks,
     seed,
     observeDay: (day) => {
       tally.days++;
       failures.push(...check(day, tally));
+      if (persona !== OWNER_MARATHON || day.moment !== "morning") return;
+      const run = day.state.runDays?.find((r) => r.date === day.date);
+      if (
+        run?.dayIndex === 3 &&
+        isDemandingScheduledRun(run) &&
+        (run.type === "tempo" || run.type === "intervals")
+      ) {
+        fastWednesdays.push(day.date);
+      }
+      if (run?.dayIndex === 0 && isLongScheduledRun(run))
+        longSundays.push(day.date);
+      const weekday = parseLocalDate(day.date).getDay();
+      const kind = day.profile.weekSchedule?.find(
+        (s) => s.day === weekday
+      )?.type;
+      if (kind !== "both" && kind !== "lift") return;
+      const i = nextPlanLiftIndex(
+        day.state,
+        day.profile,
+        day.date,
+        day.workouts,
+        day.runs
+      );
+      if (i >= 0 && legSets(day.state.workouts[i]) > 0) legs.add(day.date);
     },
   });
+  if (persona === OWNER_MARATHON) {
+    // This measures what is offered, even if the session gets missed.
+    // Before, 11 clashes around 15 fast Wednesdays, 12 around 17 Sunday
+    // long runs. Moving Wednesday's clash to Tuesday still counts.
+    const near = (dates: string[]) =>
+      dates.flatMap((date) =>
+        [-1, 0, 1]
+          .map((offset) =>
+            localDateString(addLocalDays(parseLocalDate(date), offset))
+          )
+          .filter((key) => legs.has(key))
+      );
+    expect(fastWednesdays.length).toBeGreaterThanOrEqual(14);
+    expect(longSundays.length).toBeGreaterThanOrEqual(17);
+    expect(fastWednesdays.filter((date) => legs.has(date))).toEqual([]);
+    expect(near(fastWednesdays).length).toBeLessThanOrEqual(8);
+    expect(near(longSundays).length).toBeLessThanOrEqual(8);
+  }
   tally.seasons++;
   tally.weeks += weeks;
   return failures.map((f) => `${persona.name} seed ${String(seed)} ${f}`);

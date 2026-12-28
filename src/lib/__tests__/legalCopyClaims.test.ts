@@ -1157,13 +1157,21 @@ describe("transfers, legal bases and complaints (UK GDPR Art. 13)", () => {
       "weight",
       "height",
       "injuries",
-      "steps",
       "the food you log",
       "the heart rate from your runs",
     ]) {
       expect(HEALTH_CONSENT_COPY.stored).toContain(named);
       expect(healthRow).toContain(named);
     }
+    // Steps still have a legal basis. The phone uses them locally.
+    expect(healthRow).toContain("steps");
+    expect(HEALTH_CONSENT_COPY.use).toContain(
+      "reads steps from Apple Health on your phone"
+    );
+    expect(HEALTH_CONSENT_COPY.stored).not.toMatch(/\bsteps?\b/i);
+    expect(PRIVACY_PROSE).toContain(
+      "The step count is not stored or sent to Tropos."
+    );
     // "Something hurts" and "I'm ill" (D2) store a health detail each.
     expect(HEALTH_CONSENT_COPY.stored).toMatch(
       /If you say you’re ill, it stores/

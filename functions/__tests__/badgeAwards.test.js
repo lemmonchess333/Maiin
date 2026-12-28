@@ -581,6 +581,158 @@ describe("awardForTargets", () => {
 });
 
 describe("awardForStreak", () => {
+  it("keeps a private milestone out of every public mirror until the public streak reaches it", async () => {
+    const prior = "2026-04-20T12:00:00.000Z";
+    const before = {
+      currentStreak: 29,
+      anchorStreak: 29,
+      anchorDate: "2026-05-09",
+      publicStreak: { streak: 29, date: "2026-05-09", longest: 29 },
+    };
+    const early = [
+      "first_step",
+      "three_day",
+      "week_warrior",
+      "two_week",
+      "first_5k",
+    ];
+    const after = {
+      currentStreak: 30,
+      anchorStreak: 30,
+      anchorDate: DAY,
+      publicStreak: { streak: 1, date: DAY, longest: 29 },
+      badges: early.map((id) => ({ id, earnedAt: prior })),
+    };
+    const priorMap = Object.fromEntries(early.map((id) => [id, prior]));
+    const db = memoryFirestore({
+      [STREAKS]: after,
+      [PUBLIC]: {
+        displayName: "Pat",
+        badgeSummary: {
+          earnedMap: { ...priorMap, month_master: "stale" },
+          count: 6,
+        },
+      },
+    });
+    await awards.awardForStreak(db, UID, before, after, { nowMs: NOW });
+    const privateDate = new Date(NOW).toISOString();
+    expect(entry(db, "month_master").earnedAt).toBe(privateDate);
+    expect(db.data.get(PUBLIC)).toEqual({
+      displayName: "Pat",
+      badgeSummary: { earnedMap: priorMap, count: 5 },
+    });
+    await awards.awardBadges(
+      db,
+      UID,
+      ["first_pr"],
+      { kind: "workout", id: "w1" },
+      { nowMs: NOW + 1 }
+    );
+    const summary = () => db.data.get(PUBLIC).badgeSummary;
+    expect(summary().earnedMap.month_master).toBeUndefined();
+    expect(summary().earnedMap.first_pr).toBe(new Date(NOW + 1).toISOString());
+
+    // Only the public certificate changes. This is not a second award.
+    const caughtUp = {
+      ...stored(db),
+      publicStreak: { streak: 30, date: "2026-06-18", longest: 30 },
+    };
+    db.data.set(STREAKS, caughtUp);
+    const later = Date.parse("2026-06-18T12:00:00Z");
+    expect(
+      await awards.awardForStreak(db, UID, after, caughtUp, { nowMs: later })
+    ).toEqual([]);
+    expect(summary().earnedMap.month_master).toBe(
+      new Date(later).toISOString()
+    );
+    expect(entry(db, "month_master").earnedAt).toBe(privateDate);
+    await awards.awardBadges(
+      db,
+      UID,
+      ["10k_club"],
+      { kind: "run", id: "r2" },
+      { nowMs: later + 1 }
+    );
+    expect(summary().earnedMap.month_master).toBe(
+      new Date(later).toISOString()
+    );
+    expect(summary().earnedMap.week_warrior).toBe(prior);
+    expect(summary().count).toBe(8);
+  });
+
+  it("does not touch the public document on a private-only milestone", async () => {
+    const date = new Date(NOW - 1).toISOString();
+    const after = {
+      currentStreak: 3,
+      anchorDate: DAY,
+      publicStreak: { streak: 1, date: DAY, longest: 2 },
+      badges: [{ id: "first_step", earnedAt: date }],
+    };
+    const db = memoryFirestore({
+      [STREAKS]: after,
+      [PUBLIC]: {
+        badgeSummary: { earnedMap: { first_step: date }, count: 1 },
+      },
+    });
+    expect(
+      await awards.awardForStreak(db, UID, { currentStreak: 2 }, after, {
+        nowMs: NOW,
+      })
+    ).toEqual(["three_day"]);
+    expect(earned(db)).toEqual(["first_step", "three_day"]);
+    expect(db.operations.map(([, path]) => path)).not.toContain(PUBLIC);
+  });
+
+  it("waits for fifteen visible badges before showing an award based on their count", async () => {
+    const ids = [
+      "first_step",
+      "three_day",
+      "week_warrior",
+      "two_week",
+      "month_master",
+      "first_pr",
+      "plate_club",
+      "two_plate",
+      "first_5k",
+      "10k_club",
+      "macro_master",
+      "hybrid_athlete",
+      "balanced",
+      "protein_pro",
+    ];
+    const db = memoryFirestore({
+      [STREAKS]: {
+        badges: ids.map((id) => ({
+          id,
+          earnedAt: new Date(NOW).toISOString(),
+        })),
+        publicStreak: { streak: 1, date: DAY, longest: 29 },
+      },
+    });
+    await awards.awardBadges(
+      db,
+      UID,
+      ["early_bird"],
+      { kind: "run", id: "r1" },
+      { nowMs: NOW }
+    );
+    const summary = () => db.data.get(PUBLIC).badgeSummary;
+    expect(earned(db)).toContain("ultimate_athlete");
+    expect(summary().earnedMap.ultimate_athlete).toBeUndefined();
+    expect(summary().count).toBe(14);
+    await awards.awardBadges(
+      db,
+      UID,
+      ["iron_runner"],
+      { kind: "run", id: "r2" },
+      { nowMs: NOW + 1 }
+    );
+    expect(summary().earnedMap.ultimate_athlete).toBe(
+      new Date(NOW + 1).toISOString()
+    );
+    expect(summary().count).toBe(16);
+  });
+
   it("a streak that grew to 7: every threshold it crossed, named by its day", async () => {
     const db = memoryFirestore();
     await awards.awardForStreak(

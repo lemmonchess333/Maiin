@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   HEALTH_CONSENT_COPY,
   HEALTH_CONSENT_DECLINED_COPY,
+  HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY,
   HEALTH_CONSENT_SETTINGS_COPY,
   HEALTH_DATA_CONSENT_VERSION,
   hasCurrentHealthConsent,
@@ -71,20 +72,37 @@ describe("healthConsentSettingsLine", () => {
 
 /* The list is what the person agrees to: a detail added later means a new
    version and everyone asked again, so it names everything Tropos stores
-   now. Steps come from Apple Health (useSteps.ts). */
+   now. Optional step counts are compared only on the phone. */
 describe("what the agreement names", () => {
   const STORED = [
     "weight",
     "height",
     "injuries",
-    "steps",
     "the food you log",
     "the heart rate from your runs",
   ];
 
-  it("lists every health detail Tropos stores, steps included", () => {
+  it("lists the health details Tropos stores", () => {
     for (const detail of STORED)
       expect(HEALTH_CONSENT_COPY.stored).toContain(detail);
+  });
+
+  it("separates optional on-device steps from the data Tropos stores", () => {
+    expect(HEALTH_CONSENT_COPY.stored).not.toMatch(/\bstep(s)?\b/i);
+    expect(HEALTH_CONSENT_COPY.use).toContain(
+      "If you allow it, Tropos reads steps from Apple Health on your phone to check your activity level."
+    );
+    expect(HEALTH_CONSENT_COPY.use).toContain(
+      "Tropos never saves your step count or sends it off your phone."
+    );
+    for (const declined of [
+      HEALTH_CONSENT_DECLINED_COPY,
+      HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY,
+    ]) {
+      expect(declined.body).toContain(
+        "Connecting steps from Apple Health is optional."
+      );
+    }
   });
 
   it("says what is stored when someone says they are ill, and what it does", () => {

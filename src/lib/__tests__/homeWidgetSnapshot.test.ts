@@ -532,6 +532,21 @@ describe("the snapshot", () => {
     ).toBeNull();
   });
 
+  it("shows the same recoverable three days as Home without counting tomorrow", () => {
+    const snapshot = homeWidgetSnapshot(
+      input({
+        streak: { days: 0, pickUpDays: 3, best: 3, loggedToday: false },
+      })
+    );
+    expect(snapshot.streak).toEqual({
+      date: WEDNESDAY,
+      days: 3,
+      best: 3,
+      loggedToday: false,
+      nextDay: null,
+    });
+  });
+
   it("writes whole numbers for food and water, and names the water step", () => {
     const snapshot = homeWidgetSnapshot(input());
     expect(snapshot.food?.eaten).toBe(1240);

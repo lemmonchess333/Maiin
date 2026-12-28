@@ -113,12 +113,13 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   "sick-six-weeks": ["spike", "volume-jump"],
   "new-runner-marathon": ["long-share", "spike", "volume-jump"],
   // The spaced week moves the holds: the squat's, which Eng1 call 9 brought,
-  // is gone here, and the trimmed hybrid's bench waits through its race build.
+  // is gone here. Spacing the lifts around actual hard days has also
+  // cleared the bench hold on hybrid-3-4-trim.
   "year-out-marathon": ["spike", "volume-jump"],
   /* C2: a marathon and the half after it, both on the ladder every race plan
      climbs. */
   "half-after-marathon": ["spike", "volume-jump"],
-  "hybrid-3-4-trim": ["lift:stall:bench-press", "spike", "volume-jump"],
+  "hybrid-3-4-trim": ["spike", "volume-jump"],
   "hybrid-3-4-no-trim": ["spike", "volume-jump"],
   /* B2: a step-back week gives up its faster run, so the week after it is
      over a quarter on it. */
@@ -170,10 +171,16 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      through the trimmed build, the taper and the weeks after the race,
      reads as one run of held weeks (`lift:stall:squat`).
      H3: the week after the race now opens on upper-body days and its squat
-     is at half weight, which breaks that run. */
+     is at half weight, which breaks that run.
+     With the new run spacing, the deadlift holds at 120 kg x 6 through
+     the trimmed build and taper. Only one set of each pair is at the
+     target load, so the programmed back-off does not justify an increase.
+     It climbs again after race recovery. Keep the detector and evidence
+     rules intact, and remove this key when the hold clears. */
   "owner-marathon": [
     "lift:acsm-coverage:posterior",
     "lift:acsm-coverage:quads",
+    "lift:stall:deadlift",
     "long-share",
     "spike",
     "volume-jump",

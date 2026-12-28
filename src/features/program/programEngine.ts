@@ -11,7 +11,11 @@ import type {
   WorkoutDay,
 } from "./programTypes";
 import type { LiftUnit } from "@/lib/liftLoad";
-import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
 import { countedHardRun } from "@/lib/hybridGuidance";
 import { isLongScheduledRun } from "@/lib/runSpacing";
 import type { RunRecord } from "@/lib/runStatsEligibility";
@@ -30,7 +34,8 @@ import {
   raceLiftWeek,
   type RaceBlockWeek,
 } from "./weekPrescription";
-import { loadsTheLegs } from "./easierToday";
+import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
+import { weeklyVolumeByMuscle } from "./volumeModel";
 import { easedBack, legBackIn, nextOnTheWayBack } from "./easedBack";
 import { effortCueFor } from "./effortCue";
 import { withCalfRaise, withoutCalfRaise } from "./calfRaise";
@@ -3878,24 +3883,36 @@ export function advanceWeek(
     !legsBack &&
     easingLeft <= 0
   ) {
-    const sunday = nextWeekKey &&
+    const sunday =
+      nextWeekKey &&
       localDateString(addLocalDays(parseLocalDate(nextWeekKey), -1));
-    const hardRunOnSunday = !!sunday && !!options.recentRuns?.some(
-      (run) => run.date === sunday && countedHardRun(run)
-    );
+    const hardRunOnSunday =
+      !!sunday &&
+      !!options.recentRuns?.some(
+        (run) => run.date === sunday && countedHardRun(run)
+      );
     // A rotation still protects the regular long-run slot in a build
     // that hasn't reached its first long run. A taken-out, swapped or
     // moved session never inherits that guess.
-    const longRunDays = nextRuns?.filter(isLongScheduledRun).map((run) => run.dayIndex);
-    const keepRegularSlot = upNext > 0 &&
-      sessionsBeforeLongRuns(schedule, workouts.length, options.backToBacks).length > 0 &&
-      !!nextRuns?.length && !longRunDays?.length &&
-      nextRuns.every((run) => !run.userOverride && run.status === "planned" && !run.movedFromDate);
+    const longRunDays = nextRuns
+      ?.filter(isLongScheduledRun)
+      .map((run) => run.dayIndex);
+    const keepRegularSlot =
+      upNext > 0 &&
+      sessionsBeforeLongRuns(schedule, workouts.length, options.backToBacks)
+        .length > 0 &&
+      !!nextRuns?.length &&
+      !longRunDays?.length &&
+      nextRuns.every(
+        (run) =>
+          !run.userOverride && run.status === "planned" && !run.movedFromDate
+      );
     workouts = orderForAdjacency(workouts, schedule, options.backToBacks, {
-      pinFirst: upNext >= 0,
-      rotationsOnly: upNext < 0,
+      pinFirst: upNext >= 0 || !nextRuns,
       onlyForRunClash: !keepRegularSlot,
-      qualityRunDays: nextRuns ? plannedQualityRunDays(nextRuns) : options.qualityRunDays,
+      qualityRunDays: nextRuns
+        ? plannedQualityRunDays(nextRuns)
+        : options.qualityRunDays,
       longRunDays: keepRegularSlot ? undefined : longRunDays,
       hardRunOnSunday,
     });
@@ -3904,7 +3921,8 @@ export function advanceWeek(
     workouts = raceWeekSession(
       workouts,
       state.settings?.smallPlates === true,
-      state.settings?.loadUnit ?? "kg"
+      state.settings?.loadUnit ?? "kg",
+      state.nextWorkoutOverride === undefined && !options.carriedRunDays
     );
   }
   // The week before race week, where the race falls early in it: light legs
@@ -4111,19 +4129,46 @@ export function withRaceLegTrim(
 }
 
 /**
- * Race week's lifting (Lift4 (10)): one short session, the first of the
- * week's days still to do (the week's first, from a rollover), with nothing
- * heavy for the legs; the other days still to do are skipped, and a day
- * done stays as it was. Its sets are already halved (`applyDeload`), and
+ * Race week's lifting (Lift4 (10)): one short session with nothing heavy
+ * for the legs. Keep the first pending session unless this is a new week
+ * with a lower-only opener and no explicit choice. The other pending days
+ * are skipped and a day done stays done. Sets are halved (`applyDeload`), and
  * each leg lift comes down to half its weight (`withLightLegs`).
  */
 export function raceWeekSession(
   workouts: WorkoutDay[],
   smallPlates: boolean,
-  unit: LiftUnit
+  unit: LiftUnit,
+  preferUpper = false
 ): WorkoutDay[] {
   const toDo = (day: WorkoutDay) => !day.completed && day.skipped !== true;
-  const session = workouts.findIndex(toDo);
+  let session = workouts.findIndex(toDo);
+  // A new race week has just one short lift. Prefer upper or mixed to
+  // lower-only, without changing the split order for the following week.
+  // A race added midweek and the person's "Make this next" keep their pick.
+  if (
+    preferUpper &&
+    session >= 0 &&
+    ["legs", "lower"].includes(workouts[session].dayType)
+  ) {
+    // Within the same group take the day covering the most of the
+    // major upper-body muscles. A tie keeps the first available day.
+    const groups = ["Chest", "Back", "Shoulders"];
+    let best = -1;
+    workouts.forEach((day, index) => {
+      if (!toDo(day) || !day.exercises.length) return;
+      const upper = !isLowerBodyDay(day);
+      if (!upper && day.dayType !== "full_body") return;
+      const coverage = weeklyVolumeByMuscle([day]).filter(
+        ({ muscle, sets }) => sets > 0 && groups.includes(muscle)
+      ).length;
+      const score = (upper ? groups.length + 1 : 0) + coverage;
+      if (score > best) {
+        best = score;
+        session = index;
+      }
+    });
+  }
   return workouts.map((day, index) =>
     index !== session
       ? toDo(day)

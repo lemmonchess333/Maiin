@@ -123,15 +123,29 @@ const build = (
 
 describe("training plan workspace", () => {
   it("explains an unavoidable leg session beside a hard run using the workout and saved effort", () => {
-    const lower = {...lift("Session B"), exercises:[{exerciseId:"squat",movementCategory:"knee_dominant",sets:3}] as WorkoutDay["exercises"]};
-    const legs = programme({workouts:[lift("Upper", true),lower,lift("Pull")]});
-    const line = (state:ProgramState, runs:SavedRun[]=[])=>buildWeekRhythm(build({programState:state,runs}).days).spacingInsight;
+    const lower = {
+      ...lift("Session B"),
+      exercises: [
+        { exerciseId: "squat", movementCategory: "knee_dominant", sets: 3 },
+      ] as WorkoutDay["exercises"],
+    };
+    const legs = programme({
+      workouts: [lift("Upper", true), lower, lift("Pull")],
+    });
+    const line = (state: ProgramState, runs: SavedRun[] = []) =>
+      buildWeekRhythm(build({ programState: state, runs }).days).spacingInsight;
     expect(line(legs)?.text).toMatch(/Wed.*legs.*Thu/);
-    const yesterday = savedRun({day:"2026-10-27",activityType:"tempo"});
+    const yesterday = savedRun({ day: "2026-10-27", activityType: "tempo" });
     expect(line(legs, [yesterday])?.text).toMatch(/ran hard yesterday/);
-    expect(line(legs, [{...yesterday,savedAnyway:true}])?.text).not.toMatch(/ran hard yesterday/);
-    expect(line({...legs, raceWeek:"taper"}, [yesterday])?.text).not.toMatch(/ran hard yesterday/);
-    expect(line({...legs,runDays:[runDay({userOverride:"easy_30"})]})?.tone).not.toBe("warn");
+    expect(line(legs, [{ ...yesterday, savedAnyway: true }])?.text).not.toMatch(
+      /ran hard yesterday/
+    );
+    expect(line({ ...legs, raceWeek: "taper" }, [yesterday])?.text).not.toMatch(
+      /ran hard yesterday/
+    );
+    expect(
+      line({ ...legs, runDays: [runDay({ userOverride: "easy_30" })] })?.tone
+    ).not.toBe("warn");
     expect(line(programme())?.tone).not.toBe("warn");
   });
 

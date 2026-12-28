@@ -410,7 +410,10 @@ function slideRules(
       if (!run.date || !inWeek.has(run.date)) continue;
       const long = isLongScheduledRun(run);
       if (long || isDemandingScheduledRun(run)) protectedDates.add(run.date);
-      if (long) protectedDates.add(localDateString(addLocalDays(parseLocalDate(run.date), -1)));
+      if (long)
+        protectedDates.add(
+          localDateString(addLocalDays(parseLocalDate(run.date), -1))
+        );
     }
   }
   return {

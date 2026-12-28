@@ -265,6 +265,7 @@ export default function Home() {
   const navigate = useNavigate();
   const {
     currentStreak: streak,
+    pickUp: streakPickUp,
     longestStreak,
     hasLoggedToday,
     loading: streakLoading,
@@ -1405,6 +1406,7 @@ export default function Home() {
                 ? null
                 : {
                     days: streak,
+                    pickUpDays: streakPickUp?.was,
                     best: longestStreak,
                     loggedToday: hasLoggedToday,
                   },
@@ -1450,6 +1452,7 @@ export default function Home() {
       widgetFreeRunner,
       streakLoadFailed,
       streak,
+      streakPickUp?.was,
       longestStreak,
       hasLoggedToday,
       mealsError,
@@ -1557,8 +1560,8 @@ export default function Home() {
             aria-label={
               streak > 0
                 ? `${streak}-day streak, show the days`
-                : homeMoment?.kind === "streak"
-                  ? `${homeMoment.was}-day streak, log today to keep it, show the days`
+                : streakPickUp
+                  ? `${streakPickUp.was}-day streak, log today to keep it, show the days`
                   : "Streak history and badges"
             }
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"

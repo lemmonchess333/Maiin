@@ -90,13 +90,17 @@ export const HEALTH_CONSENT_COPY = {
   title: "Your health details",
   storedHeading: "What Tropos stores",
   stored:
-    "Tropos stores your weight, height, injuries, steps, the food you log " +
-    "and the heart rate from your runs, and builds your plan and calorie " +
-    "target from them. If you say you’re ill, it stores whether it’s a cold " +
+    "Tropos stores your weight, height, injuries, the food you log and " +
+    "the heart rate from your runs to build your plan and calorie target. " +
+    "If you say you’re ill, it stores whether it’s a cold " +
     "or more, and the dates. That can change your plan, food targets, " +
     "reminders and streak. Other people aren’t shown it.",
   useHeading: "How it’s used",
-  use: "This is health data. Tropos uses it to run the app for you, never for ads.",
+  use:
+    "Tropos uses this health data to run the app for you, never for ads. " +
+    "If you allow it, Tropos reads steps from Apple Health on your phone " +
+    "to check your activity level. Tropos never saves your step count or " +
+    "sends it off your phone.",
   withdrawHeading: "How to withdraw",
   withdraw:
     "You can delete all of it at any time by deleting your account in " +
@@ -107,14 +111,18 @@ export const HEALTH_CONSENT_COPY = {
   policy: "Privacy Policy",
 } as const;
 
+const DECLINE_EXPLANATION =
+  "Tropos needs your agreement to use health details like your weight, " +
+  "height, injuries, food and runs for your plan and calorie target. " +
+  "Connecting steps from Apple Health is optional. ";
+
 /** What "Not now" opens: why Tropos cannot work without the details, and
  *  every way on from there. */
 export const HEALTH_CONSENT_DECLINED_COPY = {
   title: "Your plan needs these details",
   body:
-    "Tropos builds your plan and calorie target from your weight, height, " +
-    "injuries, steps, food and runs, so it can’t work without them. You " +
-    "can go back and agree, sign out, or delete your account.",
+    DECLINE_EXPLANATION +
+    "You can go back and agree, sign out, or delete your account.",
   back: "Go back",
   deleteAccount: "Delete my account",
   signOut: "Sign out",
@@ -124,10 +132,7 @@ export const HEALTH_CONSENT_DECLINED_COPY = {
  *  sign out of or delete, so the ways on are back to the agreement, or
  *  leaving setup, which forgets the answers given so far. */
 export const HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY = {
-  body:
-    "Tropos builds your plan and calorie target from your weight, height, " +
-    "injuries, steps, food and runs, so it can’t work without them. You " +
-    "can go back and agree, or leave setup.",
+  body: DECLINE_EXPLANATION + "You can go back and agree, or leave setup.",
   leave: "Leave setup",
 } as const;
 

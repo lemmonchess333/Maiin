@@ -562,18 +562,27 @@ export function orderForAdjacency(
     const eve = longs.has(next) ? 1 : quality.has(next) ? 0.5 : 0;
     // The coming Sunday tells us nothing about the last one. Only an
     // actual hard effort on the previous Sunday affects Monday.
-    const after = day === 1 ? options?.hardRunOnSunday : demanding((day + 6) % 7);
+    const after =
+      day === 1 ? options?.hardRunOnSunday : demanding((day + 6) % 7);
     return eve + (demanding(day) ? 1.5 : 0) + (after ? 0.5 : 0);
   });
   const nearRun = pressure.some(Boolean);
-  if (!nearRun && (options?.onlyForRunClash || (!adjacency.some(Boolean) && !wrapAdjacent)))
+  if (
+    !nearRun &&
+    (options?.onlyForRunClash || (!adjacency.some(Boolean) && !wrapAdjacent))
+  )
     return workouts;
 
   // Each session's leg sets and each pair's back-to-back cost, worked out
   // once: the search below scores up to 720 orders.
   const legsOf = workouts.map(legSets);
-  if (options?.onlyForRunClash &&
-      !pressure.some((weight, i) => weight > 0 && legsOf[i] > 0 && !(i === 0 && options.pinFirst)))
+  if (
+    options?.onlyForRunClash &&
+    !pressure.some(
+      (weight, i) =>
+        weight > 0 && legsOf[i] > 0 && !(i === 0 && options.pinFirst)
+    )
+  )
     return workouts;
   const seams = new Map<number, number>();
   const seam = (a: number, b: number) => {
@@ -587,7 +596,8 @@ export function orderForAdjacency(
   };
   const cost = (order: number[]) => {
     let total = 0;
-    for (let i = 0; i < pressure.length; i++) total += legsOf[order[i]] * pressure[i];
+    for (let i = 0; i < pressure.length; i++)
+      total += legsOf[order[i]] * pressure[i];
     for (let i = 0; i + 1 < order.length; i += 1) {
       if (!adjacency[i]) continue; // only back-to-back seams are penalised
       total += seam(order[i], order[i + 1]);
@@ -607,8 +617,13 @@ export function orderForAdjacency(
   const permute = (rest: number[], acc: number[]) => {
     if (rest.length === 0) {
       const c = cost(acc);
-      if (c < bestCost || (c === bestCost && best !== identity &&
-          options?.onlyForRunClash && displacement(acc) < displacement(best))) {
+      if (
+        c < bestCost ||
+        (c === bestCost &&
+          best !== identity &&
+          options?.onlyForRunClash &&
+          displacement(acc) < displacement(best))
+      ) {
         bestCost = c;
         best = acc;
       }

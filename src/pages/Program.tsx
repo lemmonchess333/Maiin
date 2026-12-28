@@ -286,6 +286,7 @@ function ProgramInner() {
     viewingHistory: viewingHistoryIndex !== null,
     savedWorkouts: recentWorkouts,
     savedRuns: claims.runs,
+    runClaims: claims.evidenceReady ? claims.claimMap : undefined,
   });
   const { todayIndex } = session;
 
