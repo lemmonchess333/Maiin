@@ -1131,7 +1131,10 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
   // Refs — track state across renders without triggering re-runs
   // What the last streak save wrote (its fields, as JSON), so a recompute
   // that changes nothing writes nothing.
-  const lastWrittenStreakRef = useRef<string | null>(null);
+  const lastWrittenStreakRef = useRef<{
+    signature: string;
+    mirror: string | null;
+  } | null>(null);
 
   // ── Subscribe to all 4 streams ─────────────────────────────────────────
 
@@ -1785,9 +1788,15 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       shownStreak.store.longest !== nextLongest
         ? shownStreak.store
         : null;
+    // A first opt-in, a changed public day or a changed public count
+    // still needs a mirror write even if the owner's streak stands still.
+    const mirror = showStreakOnProfile
+      ? JSON.stringify([uid, shownStreak.current, shownStreak.through])
+      : null;
     const next = {
       uid,
       currentStreak,
+      totalActiveDays,
       lastActiveDate,
       anchorStreak: anchor.streak,
       anchorDate: anchor.lastActiveDate,
@@ -1795,16 +1804,19 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       longestStreak: nextLongest,
       publicStreak,
       publicThrough: shownStreak.through,
-      showStreakOnProfile,
+      mirror,
     };
     const signature = JSON.stringify(next);
-    if (signature === lastWrittenStreakRef.current) return;
-    // Skip the first write when Firestore already holds all of it (avoids a
-    // pointless write on every fresh mount).
+    const previous = lastWrittenStreakRef.current;
+    if (signature === previous?.signature) return;
+    // Check every snapshot, including delayed local echoes. Two saves
+    // can cross at a week rollover. Echoing their different rest forecasts
+    // after a break sent them back to Firestore in an endless alternation.
+    // A stored best or forecast carried forward unchanged is not a new log.
     if (
-      lastWrittenStreakRef.current === null &&
-      !showStreakOnProfile &&
+      (!mirror || mirror === previous?.mirror) &&
       currentStreak === storedCurrent &&
+      totalActiveDays === streakData.totalActiveDays &&
       lastActiveDate === storedLastActive &&
       (anchor.streak <= 0 ||
         (anchor.streak === storedAnchorStreak &&
@@ -1814,7 +1826,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       Boolean(publicStreak) === Boolean(streakData.privateStreak) &&
       JSON.stringify(publicStreak) === JSON.stringify(storedPublic ?? null)
     ) {
-      lastWrittenStreakRef.current = signature;
+      lastWrittenStreakRef.current = { signature, mirror };
       return;
     }
 
@@ -1877,7 +1889,8 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     const loggedToday = activeDateSet.has(today);
     // Firestore echoes a pending serverTimestamp locally before the write
     // resolves, possibly for hours offline. Never enqueue it again.
-    lastWrittenStreakRef.current = signature;
+    const write = { signature, mirror };
+    lastWrittenStreakRef.current = write;
     batch
       .commit()
       .then(() => {
@@ -1898,7 +1911,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
         });
       })
       .catch((error) => {
-        if (lastWrittenStreakRef.current === signature)
+        if (lastWrittenStreakRef.current === write)
           lastWrittenStreakRef.current = null;
         logger.error("[Streaks] Save failed:", error);
       });
@@ -1923,6 +1936,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     totalActiveDays,
     activeDateSet,
     streakData.longestStreak,
+    streakData.totalActiveDays,
     planProfile?.showStreakOnProfile,
   ]);
 

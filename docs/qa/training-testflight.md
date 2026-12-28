@@ -13,9 +13,26 @@ The release workflow reads the marketing version from `package.json`. A distinct
 5. Update every device before using a pause. Old builds can still show the wrong session locally. In the test environment, pause on Sunday on 1.3.0, open the same account on 1.2.0 on Monday, and let it try to save. The rules must reject a plan update that drops the pause and a stale streak batch. Reconnect an offline device too. Verify the pause remains on 1.3.0 and that choosing Better there resumes training. Confirm the private streak survives, the public streak ignores the hold, and a meal on either device still saves.
 6. The standard iOS distribution workflow signs and uploads to TestFlight, and uses production credentials. Run it only for a reviewed revision after the compatible backend is available. Leave the connected training pilot disabled. Record the actual build number when Apple finishes processing it.
 
+## What to Test in TestFlight
+
+> Try a week with both lifting and running. Check what Train suggests when a hard run and a leg workout are close together. If you choose a lighter workout, check what saves and what you see next time.
+>
+> On a planned rest day, check your streak before and after logging food. The day should count once. If you take a break, check your plan when you return. Send feedback through TestFlight with what you tapped and what you expected. Leave out health details, routes and account information.
+
 ## What the simulation checks
 
 The 34-week marathon scenario compares the number of heavy leg sessions on the day of a key run or one day either side. The integrated drafts had 23 conflicts. The new layout has 16, including zero on fast Wednesdays, down from eight. Eight of the remaining conflicts fall on Tuesdays and eight on Mondays after long runs. Check that Train offers a lighter session when both sports cannot be separated. The simulation is a scheduling check. Its modelled marathon time changed from 4:46:49 to 4:47:53 and does not predict a real person's race time.
+
+## Agreement compatibility
+
+I checked the setup validator and ran two simulated clients against Firestore rules from main at `639dfb73` and the candidate at `48ec55ea`, keeping the same account through the rules change.
+
+| Setup or new agreement | Current server | Candidate server |
+| --- | --- | --- |
+| Version 1 client | Accepted | Refused |
+| Version 2 client | Refused | Accepted |
+
+The account kept its v1 answer through an ordinary profile edit. After explicit v2 acceptance, both readers recognised the new answer and the candidate rules rejected a stale v1 write. These checks used the emulator and local setup validators. A signed iPhone and the deployed callable still need checking together.
 
 ## What the database tests cover
 

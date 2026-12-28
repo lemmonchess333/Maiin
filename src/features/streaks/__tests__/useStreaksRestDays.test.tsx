@@ -10,10 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { Timestamp } from "firebase/firestore";
 import {
+  flushSnapshots,
   readDoc,
   resetFirestore,
   seedFirestore,
   setSnapshotMetadata,
+  writeLog,
 } from "@/test/firestoreHarness";
 import { restoreRealTimers } from "@/test/fakeTimers";
 import { savedWorkoutDoc } from "@/test/sessionFixtures";
@@ -103,6 +105,37 @@ async function settle() {
 }
 
 describe("useStreaks — the plan's rest days keep the streak", () => {
+  it.each([false, true])(
+    "a return after weeks away does not send alternating saved rest forecasts back to Firestore (sharing %s)",
+    async (showStreakOnProfile) => {
+      h.profile = { ...lifterOn(0, 2), showStreakOnProfile };
+      h.workouts = workouts([28, 32, 35, 39, 42, 46]);
+      const saved = (longestStreak: number, through: number) => ({
+        currentStreak: 0,
+        longestStreak,
+        lastActiveDate: day(28),
+        anchorStreak: 15,
+        anchorDate: day(28),
+        keptThrough: day(through),
+        totalActiveDays: 6,
+        badges: [],
+      });
+      seedFirestore({ [STREAKS]: saved(15, 27) });
+      const view = await settle();
+      const writes = () => writeLog().filter((w) => w.path === STREAKS).length;
+      const before = writes();
+      // Two local snapshots can be in flight when the week changes.
+      // Both already say zero. Neither owes a change to the streak.
+      for (const echo of [saved(18, 22), saved(15, 27), saved(18, 22)]) {
+        seedFirestore({ [STREAKS]: echo });
+        await flushSnapshots();
+        expect(view.result.current.currentStreak).toBe(0);
+        expect(view.result.current.longestStreak).toBe(echo.longestStreak);
+        expect(writes()).toBe(before);
+      }
+    }
+  );
+
   it("a lifter who logs only lifts keeps every day, and saves the day it is kept through", async () => {
     // Lifts today and three days ago, each week; logged for two weeks.
     h.profile = { ...lifterOn(0, 3), showStreakOnProfile: true };

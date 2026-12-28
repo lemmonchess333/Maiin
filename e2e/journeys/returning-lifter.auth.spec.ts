@@ -102,6 +102,9 @@ test("a light trainer, three weeks away, eases back in", async ({ page }) => {
     // Three weeks away; back on a Monday, 25 days after the last session.
     const back = plusDays(start, 6 * 7);
     await test.step("back after three weeks", async () => {
+      // We left Home open. Tapping its tab again after the clock moves
+      // can dismiss Welcome back or try to click behind the open sheet.
+      await expect(page.locator('[data-keep-alive-tab="/"]')).toBeVisible();
       const state = await advanceTo(page, account!, back);
       expect(
         state.weekNumber,
@@ -109,7 +112,6 @@ test("a light trainer, three weeks away, eases back in", async ({ page }) => {
       ).toBe(left.weekNumber + 1);
       expect(loads(state), "the plan is where it was left").toEqual(leftLoads);
 
-      await openTab(page, TABS.home);
       const sheet = page.getByRole("dialog", { name: WELCOME_BACK.sheet });
       await expect(sheet).toBeVisible();
       await expect(sheet).toContainText("It’s been about 4 weeks");
