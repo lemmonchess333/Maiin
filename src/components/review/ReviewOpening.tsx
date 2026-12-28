@@ -1,3 +1,4 @@
+import Button from "@/components/ui/Button";
 import WeekCovers from "@/components/review/WeekCovers";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -107,7 +108,6 @@ function SessionTile({
   );
   const content = (
     <>
-      {" "}
       <span
         aria-hidden="true"
         className="flex h-[76px] w-full items-end justify-center"
@@ -143,13 +143,13 @@ function SessionTile({
   return (
     <li className="flex">
       {onPreviewSession ? (
-        <button
-          type="button"
-          className={className}
+        <Button
+          variant="ghost"
+          className={cn("gap-0 font-normal", className)}
           onClick={() => onPreviewSession(session)}
         >
           {content}
-        </button>
+        </Button>
       ) : (
         <Link
           to={session.to}

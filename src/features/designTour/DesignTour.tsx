@@ -89,11 +89,12 @@ function BodySample() {
   const example = { Chest: 98, Waist: 81, Hips: 96 };
   return (
     <div className="space-y-6">
-      <div className="@container relative rounded-2xl bg-card p-3 surface-flat">
+      <div className="@container relative rounded-2xl bg-card p-4 surface-flat">
         <TapeFigure focus={site} />
         <div className="ml-[50%] grid gap-1 @max-[15rem]:ml-0">
           {sites.map((s) => (
-            <button
+            <Button
+              variant="ghost"
               key={s}
               type="button"
               aria-pressed={s === site}
@@ -101,20 +102,22 @@ function BodySample() {
                 setSite(s);
                 haptic("select");
               }}
-              className="min-h-11 rounded-xl px-3 py-2 text-left aria-pressed:bg-teal/10 aria-pressed:ring-1 aria-pressed:ring-teal"
+              className="min-h-11 flex-col items-start gap-0 rounded-xl px-3 py-2 text-left aria-pressed:bg-teal/10 aria-pressed:ring-1 aria-pressed:ring-teal"
             >
               <span className="block text-sm">{s}</span>
-              <span className="font-figure text-lg font-semibold">
-                {example[s]} cm
+              <span className="font-figure text-h3 font-bold tabular-nums">
+                {example[s]}{" "}
+                <span className="font-sans text-sm font-medium">cm</span>
               </span>
-            </button>
+            </Button>
           ))}
         </div>
       </div>
       <div className="rounded-2xl bg-card p-4 text-center surface-flat">
         <p className="text-sm text-muted-foreground">Sample weight</p>
-        <output className="font-figure text-3xl font-bold">
-          {kg.toFixed(1)} kg
+        <output className="font-figure text-3xl font-extrabold tabular-nums">
+          {kg.toFixed(1)}{" "}
+          <span className="font-sans text-sm font-medium">kg</span>
         </output>
         <WeightScaleDial
           value={kg}
@@ -136,7 +139,7 @@ function MissedDay() {
   );
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl bg-card p-5 text-center surface-flat">
+      <div className="rounded-2xl bg-card p-4 text-center surface-flat">
         <ShieldCheck
           className="mx-auto mb-4 size-12 text-lifting-strong"
           aria-hidden
@@ -163,6 +166,7 @@ function MissedDay() {
         </div>
       </div>
       <Button
+        variant="nutrition"
         fullWidth
         onClick={() => {
           setDone(!done);
@@ -234,7 +238,7 @@ export default function DesignTour({
             onClick={back}
           />
         )}
-        <h2 id={id} className="min-w-0 flex-1 px-2 text-lg font-bold">
+        <h2 id={id} className="min-w-0 flex-1 px-2 text-h3 font-bold">
           {selected?.[1] ?? "Design tour"}
         </h2>
         <IconButton
@@ -256,9 +260,10 @@ export default function DesignTour({
             <ul className="divide-y divide-border rounded-2xl bg-card px-3 surface-flat">
               {scenes.map(([key, title, hint, photo]) => (
                 <li key={key}>
-                  <button
+                  <Button
+                    variant="ghost"
                     type="button"
-                    className="flex w-full items-center gap-3 py-3 text-left pressable"
+                    className="flex w-full items-center gap-3 rounded-xl px-0 py-3 text-left font-normal"
                     onClick={(e) => {
                       if (key === "ticket") rememberRaceCover(e);
                       haptic("light");
@@ -282,7 +287,7 @@ export default function DesignTour({
                       className="size-4 text-muted-foreground"
                       aria-hidden
                     />
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

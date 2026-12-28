@@ -270,7 +270,7 @@ export default function SetupTour({ onClose }: { onClose: () => void }) {
                 })}
               />
               <span aria-hidden="true" className="setup-scrim -z-10" />
-              <div className="mt-auto space-y-1.5">
+              <div className="mt-auto space-y-2">
                 <h2 className="text-hero font-extrabold text-balance">
                   {reveal.title}
                 </h2>

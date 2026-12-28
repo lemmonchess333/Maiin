@@ -1,3 +1,4 @@
+import Button from "@/components/ui/Button";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { ChevronRight, GalleryHorizontalEnd } from "lucide-react";
@@ -36,14 +37,15 @@ export default function TourEntry({ revision }: { revision: string }) {
   if (!label) return null;
   return (
     <>
-      <button
+      <Button
+        variant="ghost"
         type="button"
         aria-haspopup="dialog"
         onClick={() => {
           haptic("light");
           setOpen(true);
         }}
-        className="flex min-h-11 w-full items-center gap-3 rounded-xl bg-card p-4 text-left surface-flat pressable"
+        className="flex min-h-11 w-full items-center gap-3 rounded-2xl bg-card p-4 text-left font-normal surface-flat"
       >
         <GalleryHorizontalEnd className="size-5 shrink-0" aria-hidden />
         <span className="flex-1 min-w-0">
@@ -54,7 +56,7 @@ export default function TourEntry({ revision }: { revision: string }) {
           className="size-4 shrink-0 text-muted-foreground"
           aria-hidden
         />
-      </button>
+      </Button>
       {open && (
         <Suspense fallback={<p role="status">Opening tour…</p>}>
           <DesignTour label={label} onClose={() => setOpen(false)} />
