@@ -45,7 +45,8 @@ that were the wrong hand, or had no thumb, were found by looking at every hand
 of every lift, and redrawn: [two](releases/2026-12-25-curl-and-row-hands/README.md) in the
 next batch of videos and [six](releases/2026-12-25-six-hands/README.md) elsewhere.
 The [handstand push-up's wall](releases/2026-12-27-handstand-wall/README.md) was
-made whole on 27 December, when its own video was made.
+made whole on 27 December, when its own video was made, and the dead bug's
+[near hand](releases/2026-12-28-dead-bug-hand/README.md) put right the day after.
 
 All **153 sets** are owner releases with findings
 ([records](releases/2026-12-24/README.md)): the owner agreed the drawings, and
