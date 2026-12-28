@@ -248,7 +248,7 @@ test("browses lifts and runs, filters an older period and restores the expanded 
     );
     await page
       .locator("#main-content")
-      .getByRole("link", { name: "Progress", exact: true })
+      .getByRole("link", { name: "Back to Progress", exact: true })
       .click();
     await expect(page).toHaveURL(/\/history\?range=3M$/);
     await expect(page.getByRole("radio", { name: "3M" })).toBeChecked();
@@ -347,7 +347,11 @@ test("browses lifts and runs, filters an older period and restores the expanded 
     const leftAt = await rowTop();
     const olderUrl = page.url();
     await olderLink.click();
-    await expect(page.getByText("Bench Press", { exact: true })).toBeVisible();
+    // The hidden Progress tab can also say Bench Press in Then and now.
+    // Check the exercise heading on the opened session.
+    await expect(
+      page.getByRole("heading", { name: "Bench Press", exact: true })
+    ).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await capture("older-lift-detail-dark");
     await page.goBack();

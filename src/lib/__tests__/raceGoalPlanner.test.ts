@@ -835,7 +835,7 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
       avgWeeklyKm: 22,
     });
     expect(lowVolume?.line).toMatch(
-      /At 22 km\/wk of recent volume, marathon durability typically points closer to /
+      /At 22 km a week lately, marathon durability typically points closer to /
     );
 
     const highVolume = raceTargetVerdict({

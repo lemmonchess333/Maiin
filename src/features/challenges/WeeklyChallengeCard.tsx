@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ChevronRight, Trophy } from "lucide-react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
+import { SECONDARY_ON_CARD_WHITE } from "@/components/ui/buttonClasses";
 import LeaderboardRow from "@/components/social/LeaderboardRow";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useRememberedHeight } from "@/hooks/useRememberedHeight";
@@ -163,7 +163,7 @@ export default function WeeklyChallengeCard({
     return (
       <div
         ref={measure}
-        className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border/40 surface-flat dark:border-transparent"
+        className="flex items-center gap-3 p-3 rounded-xl bg-card border border-transparent surface-flat"
       >
         <div
           className="size-8 rounded-lg flex items-center justify-center shrink-0"
@@ -217,7 +217,7 @@ export default function WeeklyChallengeCard({
     ? { variant: "neutral" as const, className: undefined }
     : {
         variant: "secondary" as const,
-        className: SECONDARY_ON_CARD_EDGE,
+        className: SECONDARY_ON_CARD_WHITE,
       };
 
   return (
@@ -306,6 +306,10 @@ export default function WeeklyChallengeCard({
             Join challenge
           </Button>
         ) : (
+          /* Leave drops under once the button would be narrower than its
+             words need: at double text and 320 px "progress" ran out of
+             the black. The button's sides are 12px, so beside Leave at
+             320 px "Start your next lift" is one line. */
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={busy}
@@ -315,7 +319,10 @@ export default function WeeklyChallengeCard({
               }}
               rightIcon={<ChevronRight size={16} />}
               {...actionStyle}
-              className={cn("min-w-0 flex-1", actionStyle.className)}
+              className={cn(
+                "min-w-0 flex-[1_1_11em] px-[12px]",
+                actionStyle.className
+              )}
             >
               {ctaLabel}
             </Button>

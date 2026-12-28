@@ -125,24 +125,30 @@ test.describe("Home training recovery", () => {
         await expect(
           page.getByRole("heading", { name: workouts[2].dayName, exact: true })
         ).toBeVisible();
+        // The usual week is one of Your plan's settings.
         await page
-          .getByRole("button", { name: "More options", exact: true })
+          .getByRole("link", { name: "Your plan", exact: true })
           .click();
-        await page.getByRole("button", { name: /Edit weekly layout/ }).click();
+        await page.getByRole("button", { name: "Usual weekly layout" }).click();
         const sheet = page.getByRole("dialog", {
-          name: "Edit weekly layout",
+          name: "Your week",
           exact: true,
         });
+        const sunday = async (type: "Run" | "Both") => {
+          await sheet.getByRole("button", { name: /^Sunday: / }).click();
+          await sheet.getByRole("radio", { name: type, exact: true }).click();
+        };
         await expect(sheet.getByRole("alert")).toContainText(
-          "up to six lifting days"
+          "up to six lift days"
         );
-        await sheet.getByRole("button", { name: /Sun: Lift/ }).click();
+        await sunday("Run");
         await expect(
-          sheet.getByRole("button", { name: "Apply changes" })
+          sheet.getByRole("button", { name: "Review changes" })
         ).toBeEnabled();
-        await sheet.getByRole("button", { name: /Sun: Run/ }).click();
+        await sunday("Both");
+        // Seven lifts again, as stored: no new lift plan, and no saving it.
         await expect(
-          sheet.getByRole("button", { name: "Apply changes" })
+          sheet.getByRole("button", { name: "Save changes" })
         ).toBeDisabled();
         await settleImages(page);
         await testInfo.attach(`layout-limit-${colorScheme}`, {
@@ -152,19 +158,19 @@ test.describe("Home training recovery", () => {
           }),
           contentType: "image/png",
         });
-        await sheet.getByRole("button", { name: /Sun: Both/ }).click();
-        await sheet.getByRole("button", { name: "Apply changes" }).click();
-        const confirmation = page.getByRole("alertdialog", {
-          name: "Restructure programme?",
+        await sunday("Run");
+        await sheet.getByRole("button", { name: "Review changes" }).click();
+        const review = page.getByRole("dialog", {
+          name: "Your new week",
+          exact: true,
         });
-        await expect(confirmation).toBeVisible();
-        await confirmation
-          .getByRole("button", { name: "Cancel", exact: true })
+        await expect(
+          review.getByRole("button", { name: "Save and rebuild" })
+        ).toBeEnabled();
+        await review
+          .getByRole("button", { name: "Keep current week", exact: true })
           .click();
-        await expect(confirmation).not.toBeVisible();
-        await sheet
-          .getByRole("button", { name: "Cancel", exact: true })
-          .click();
+        await expect(review).not.toBeVisible();
         const savedWorkouts = (await programmeRef.get()).data()!
           .workouts as WorkoutDay[];
         expect(

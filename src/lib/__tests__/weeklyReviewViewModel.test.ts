@@ -6,11 +6,8 @@ import {
   inWeek,
   verdictFor,
   buildWeekPulse,
-  recapDays,
-  RECAP_BAR_FLOOR,
   type WeeklyReviewData,
 } from "../weeklyReviewViewModel";
-import type { WeekDayTrained } from "../trainingWeek";
 
 /* Reviewed week: Monday 2026-06-22 .. Sunday 2026-06-28, keyed by its
    Monday as `localWeekKey` keys every week. */
@@ -729,62 +726,40 @@ describe("verdict words (house voice)", () => {
   });
 });
 
-/* The recap leads with the week's seven days (owner, 29 November 2026). */
-describe("the week's seven days", () => {
-  const day = (
-    n: number,
-    liftMinutes: number | null,
-    runMinutes: number | null
-  ): WeekDayTrained => ({
-    day: `2026-06-${22 + n}`,
-    liftMinutes,
-    runMinutes,
-    beforeStart: false,
-  });
+/* "2 of 6 sessions" under the week's first figure (owner, 26 December 2026),
+   only where what was done is a part of what the week planned. */
+describe("the week's planned sessions", () => {
+  const ofPlanned = (
+    lifts: { done: number; planned: number | null },
+    runs: { done: number; planned: number | null }
+  ) =>
+    buildWeeklyReview(
+      base({
+        workouts: [{ date: "2026-06-22", tonnageKg: 2000 }],
+        week: { lifts, runs: { ...runs, km: 5 } } as WeeklyReviewData["week"],
+      })
+    )?.training?.ofPlanned;
 
-  it("measures each bar against the week's longest day", () => {
-    const bars = recapDays([
-      day(0, 60, null),
-      day(1, null, 30),
-      day(2, 40, 40), // the longest day: both, one on the other
-      day(3, null, null),
-      day(4, 10, null), // short: drawn at the floor
-      day(5, null, 0), // marked done by hand: at the floor
-      day(6, null, 80),
-    ]);
-    expect(bars.map((b) => [b.lift, b.run])).toEqual([
-      [0.75, null],
-      [null, 0.375],
-      [0.5, 0.5],
-      [null, null],
-      [RECAP_BAR_FLOOR, null],
-      [null, RECAP_BAR_FLOOR],
-      [null, 1],
-    ]);
-  });
-
-  it("keeps a floored bar and its partner within the picture, in proportion", () => {
-    // The longest day: a short lift under a long run. The lift's floor
-    // would push the two past the picture's top.
-    const [both] = recapDays([day(0, 5, 95)]);
-    expect(both.lift! + both.run!).toBeCloseTo(1);
-    expect(both.lift! / both.run!).toBeCloseTo(RECAP_BAR_FLOOR / 0.95);
-  });
-
-  it("draws every bar full in a week whose sessions carry no time", () => {
-    const bars = recapDays([day(0, 0, null), day(1, null, 0)]);
-    expect(bars.map((b) => b.lift ?? b.run)).toEqual([1, 1]);
-  });
-
-  it("hands the page the days with the training", () => {
-    const days = [0, 1, 2, 3, 4, 5, 6].map((n) =>
-      day(n, n === 0 ? 45 : null, null)
+  it("counts lifts and runs together, a sport with none done included", () => {
+    expect(ofPlanned({ done: 1, planned: 3 }, { done: 0, planned: 3 })).toBe(6);
+    expect(ofPlanned({ done: 2, planned: 3 }, { done: 0, planned: null })).toBe(
+      3
     );
-    const r = buildWeeklyReview(
-      base({ workouts: [{ date: "2026-06-22", tonnageKg: 2000 }], days })
-    );
-    expect(r?.training?.days).toHaveLength(7);
-    expect(r?.training?.days[0]).toMatchObject({ lift: 1, run: null });
+  });
+
+  it("says nothing with no plan, a plan met, or a session beyond it", () => {
+    const none = { done: 0, planned: null };
+    expect(ofPlanned({ done: 1, planned: null }, none)).toBeNull();
+    expect(ofPlanned({ done: 3, planned: 3 }, none)).toBeNull();
+    // One lift more than planned and one run fewer: "3 of 4" would hide
+    // the lift that was extra.
+    expect(
+      ofPlanned({ done: 3, planned: 2 }, { done: 0, planned: 2 })
+    ).toBeNull();
+    // A run no plan asked for, beside a plan of lifts.
+    expect(
+      ofPlanned({ done: 1, planned: 3 }, { done: 1, planned: null })
+    ).toBeNull();
   });
 });
 

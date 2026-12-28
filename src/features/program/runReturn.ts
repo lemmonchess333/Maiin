@@ -37,9 +37,11 @@
 import type { UserProfile } from "@/lib/auth";
 import { easyRaceChosen } from "@/lib/easyRace";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { runsAreOff } from "@/lib/runPause";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { trainingKind, type TrainingKindProfile } from "@/lib/trainingKind";
-import type { ProgramState } from "./programTypes";
+import type { ProgramState, ScheduledRunDay } from "./programTypes";
 import { WELCOME_BACK_DAYS } from "./liftLayoff";
 import { raceIsNear } from "./nearRace";
 import { classifyLayoff, type SportAbsence } from "./layoffDetection";
@@ -67,6 +69,8 @@ export interface RunReturnAssessment {
   /** Whole days since the last run that counts; null with no such run, or
    *  while the runs are not yet known. */
   daysAway: number | null;
+  /** The latest eligible session, only when the history reader knows it. */
+  lastRunTemplateId?: string;
   /**
    * Dismissal identity for this absence: the day of the last run that
    * counts. A later absence has a later last run, so it asks again; a key
@@ -80,6 +84,29 @@ export interface RunReturnAssessment {
 /** The easy run the free runner's welcome back starts: Easy 20, the short
  *  easy run in the library, at conversational effort. */
 export const RETURN_RUN_TEMPLATE_ID = "easy_20";
+
+/** The easy run a return sheet starts: the first one left in the plan's
+ *  week, so the sheet and the plan say the same run, else the short one. */
+export function returnRunTemplateId(
+  runDays: readonly ScheduledRunDay[] | undefined,
+  todayKey: string
+): string {
+  const weekKey = localWeekKey(parseLocalDate(todayKey));
+  const next = (runDays ?? [])
+    .filter(
+      (run) =>
+        run.weekKey === weekKey &&
+        !!run.date &&
+        run.date >= todayKey &&
+        !run.completed &&
+        (run.status ?? "planned") === "planned"
+    )
+    .sort((a, b) => a.date!.localeCompare(b.date!))[0];
+  const template = RUN_TEMPLATES.find(
+    (t) => t.id === (next?.userOverride ?? next?.templateId)
+  );
+  return template?.type === "easy" ? template.id : RETURN_RUN_TEMPLATE_ID;
+}
 
 type RunningProfile = TrainingKindProfile &
   Partial<Pick<UserProfile, "raceGoal">>;

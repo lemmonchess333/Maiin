@@ -17,8 +17,8 @@ import type { DatedRun } from "../layoffDetection";
 import {
   canRepeatWeek,
   ladderPlace,
+  ladderRun,
   returnQuestion,
-  returnRun,
   sessionBefore,
   stoppedEarlyThisWeek,
   weekRepeats,
@@ -311,34 +311,18 @@ describe("coming back", () => {
     const today = day(week(2), 0);
     const plan = openedOn(today, starter, starterAt(2, W0));
     expect(returnQuestion(plan, starter, today, 18)).toBeNull();
-    expect(returnRun(plan, starter, today)).toEqual({
-      templateId: "run_walk_2",
-      planned: true,
-    });
-    // On a run day it is that day's run.
-    expect(returnRun(plan, starter, day(week(2), 1))).toMatchObject({
-      templateId: "run_walk_2",
-      scheduledRunId: plan.runDays![0].id,
-    });
+    expect(ladderRun(plan, starter, today)).toBe("run_walk_2");
   });
 
-  it("is the short easy run where the plan's next is long, hard or not there", () => {
-    const easy = { templateId: "easy_20", planned: false };
-    expect(returnRun(null, rolling, W0)).toEqual(easy);
-    expect(returnRun(state({ runDays: [] }), rolling, W0)).toEqual(easy);
-    const run = scheduleStarterWeek({
-      weekSchedule: SCHEDULE,
-      weekStart: W0,
-      stage: 1,
-    })[0];
-    for (const templateId of ["long_10k", "tempo_5k", "easy_30_strides"])
-      expect(
-        returnRun(
-          state({ runDays: [{ ...run, templateId }] }),
-          { ...rolling, runFrequency: "regular" } as UserProfile,
-          W0
-        )
-      ).toEqual(easy);
+  it("names no session off a ladder, where the short easy run is offered", () => {
+    expect(ladderRun(null, rolling, W0)).toBeNull();
+    expect(
+      ladderRun(
+        state({ runDays: [] }),
+        { ...rolling, runFrequency: "regular" } as UserProfile,
+        W0
+      )
+    ).toBeNull();
   });
 
   it("asks after three weeks, two back or where they left off, before the plan has stepped", () => {
@@ -400,7 +384,7 @@ describe("coming back", () => {
     const today = day(week(4), 2);
     const plan = openedOn(today, starter, starterAt(1, W0));
     expect(returnQuestion(plan, starter, today, 34)).toBeNull();
-    expect(returnRun(plan, starter, today).templateId).toBe("run_walk_1");
+    expect(ladderRun(plan, starter, today)).toBe("run_walk_1");
   });
 
   it("does the same for a new runner on a plan with no race date", () => {
@@ -435,7 +419,7 @@ describe("coming back", () => {
       reading(today, runs)
     )!;
     expect(stageOf(back)).toBe(3);
-    expect(returnRun(back, rolling, today).templateId).toBe("run_walk_3");
+    expect(ladderRun(back, rolling, today)).toBe("run_walk_3");
   });
 
   it("leaves a race plan to its own sheet", () => {

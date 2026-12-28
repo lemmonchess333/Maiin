@@ -29,9 +29,9 @@ describe("Button — base contract", () => {
     );
   });
 
-  it("applies the canonical rounded-xl shape", () => {
+  it("is a full round, as every agreed drawing has it (§14ba)", () => {
     render(<Button>Press</Button>);
-    expect(screen.getByRole("button").className).toContain("rounded-xl");
+    expect(screen.getByRole("button").className).toContain("rounded-full");
   });
 
   it("applies the focus-visible ring (mouse clicks don't draw the ring)", () => {
@@ -212,11 +212,17 @@ describe("Button — disabled state", () => {
     );
   });
 
-  it("applies the disabled visual class so opacity reduces", () => {
+  it("is a grey plate with grey words, unless it is only busy", () => {
     render(<Button disabled>Cannot</Button>);
-    expect(screen.getByRole("button").className).toContain(
-      "disabled:opacity-50"
+    const classes = screen.getByRole("button").className.split(" ");
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "disabled:not-aria-busy:bg-foreground/8",
+        "disabled:not-aria-busy:text-muted-foreground",
+      ])
     );
+    // Faded, the filled button came out as a picked chip's own grey.
+    expect(classes).not.toContain("disabled:opacity-50");
   });
 });
 
@@ -277,12 +283,12 @@ describe("IconButton — base contract", () => {
     expect(cls).toContain("size-[44px]");
   });
 
-  it("applies the same focus ring + press scale + rounded-xl as Button", () => {
+  it("applies the same focus ring + round as Button, and gives 5% under a finger", () => {
     render(<IconButton aria-label="X" icon={<svg />} />);
     const cls = screen.getByRole("button").className;
     expect(cls).toContain("focus-visible:ring-2");
-    expect(cls).toContain("active:scale-[0.97]");
-    expect(cls).toContain("rounded-xl");
+    expect(cls).toContain("active:scale-[0.95]");
+    expect(cls).toContain("rounded-full");
   });
 
   it("wraps the icon in an aria-hidden span (so SR reads aria-label only)", () => {

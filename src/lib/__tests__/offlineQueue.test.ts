@@ -6,9 +6,8 @@ import {
   queueDurableWrite,
   queueWorkoutCompletion,
   discardRefusedSaves,
-  getRefusedSaveCount,
+  unsyncedCounts,
   getQueueLength,
-  getFailedMealSaveCount,
   pendingDocumentWrites,
   flushQueue,
   safeSave,
@@ -447,7 +446,7 @@ describe("offlineQueue", () => {
       expect(pendingDocumentWrites(UID_A, meals).map((w) => w.id)).toEqual([
         "refused",
       ]);
-      expect(getFailedMealSaveCount(UID_A)).toBe(1);
+      expect(unsyncedCounts(UID_A).refused).toBe(1);
     });
 
     it("holds a later change to the same document behind it", async () => {
@@ -524,11 +523,11 @@ describe("offlineQueue", () => {
       await flushQueue(db, UID_A);
       vi.stubGlobal("navigator", { onLine: true });
       // Offline, nothing was tried: nothing is refused yet.
-      expect(getRefusedSaveCount(UID_A)).toBe(0);
+      expect(unsyncedCounts(UID_A).refused).toBe(0);
       expect(await discardRefusedSaves(UID_A)).toBe(0);
 
       await flushQueue(db, UID_A);
-      expect(getRefusedSaveCount(UID_A)).toBe(1);
+      expect(unsyncedCounts(UID_A).refused).toBe(1);
       expect(await discardRefusedSaves(UID_A)).toBe(1);
       expect(pendingDocumentWrites(UID_A, meals)).toEqual([]);
       expect(readDoc(`${meals}/waiting`)?.foodName).toBe("Eggs");
@@ -544,7 +543,7 @@ describe("offlineQueue", () => {
         exercises: [],
       });
       expect(await settled).toBe("failed");
-      expect(getRefusedSaveCount(UID_A)).toBe(1);
+      expect(unsyncedCounts(UID_A).refused).toBe(1);
 
       expect(await discardRefusedSaves(UID_A)).toBe(1);
       expect(getQueueLength(UID_A)).toBe(0);

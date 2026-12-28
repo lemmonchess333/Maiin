@@ -54,7 +54,7 @@ export default function GpxImportButton({
         onChange={handleFile}
       />
       <Button
-        variant="sport-tinted"
+        variant="secondary"
         className={className}
         onClick={() => inputRef.current?.click()}
       >

@@ -43,7 +43,8 @@ describe("ExercisePicker's rows", () => {
     const row = screen.getByRole("checkbox", { name: "Push-Ups" });
     fireEvent.click(row);
     expect(row).toHaveAttribute("aria-checked", "true");
-    expect(drawn.rows).toBe(1);
+    // Its own row's picture, and its picture in the tray.
+    expect(drawn.rows).toBe(2);
   });
 
   it("a row not drawn again acts for the plan on screen now", () => {

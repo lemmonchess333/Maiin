@@ -1,8 +1,8 @@
 import { useId, useState } from "react";
+import ShowAll from "@/components/ui/ShowAll";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Card from "@/components/ui/Card";
-import Button from "@/components/ui/Button";
 import Collapse from "@/components/ui/Collapse";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import Sparkline from "./Sparkline";
@@ -12,12 +12,11 @@ import { NewRecordChip } from "./PRCard";
 import { LIFT_PROGRESS_SHOWN, type LiftProgressRow } from "@/lib/liftProgress";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonth, keepTogether } from "@/utils/formatters";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import { T1_SPARKLINE_MIN_POINTS } from "@/lib/dataConfidence";
 import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { haptic } from "@/lib/haptic";
-import { cn } from "@/lib/utils";
 
 /* Each fact stays whole when the line wraps: "26 Aug", "17 sessions",
    "72.5 kg". */
@@ -29,12 +28,15 @@ const setText = (set: { weight: number; reps: number }, unit: LiftUnit) =>
 function statusLine(row: LiftProgressRow, unit: LiftUnit): string {
   if (row.holding) {
     const n = row.holding.sessionsSince;
-    return `No new best since ${day(row.holding.best.date)} · ${keepTogether(
+    // A comma, not a dot: the line wraps on a phone, and ended on the dot.
+    return `No new best since ${day(row.holding.best.date)}, ${keepTogether(
       `${n} ${n === 1 ? "session" : "sessions"}`
     )}`;
   }
-  const from = `${setText(row.first, unit)} on ${day(row.first.date)}`;
-  if (row.direction === "up") return `Up from ${from}`;
+  // Short enough for one line beside the drawing. The climb is in the line
+  // and the two numbers, so only the other two directions are said.
+  const from = `${setText(row.first, unit)}, ${day(row.first.date)}`;
+  if (row.direction === "up") return `From ${from}`;
   if (row.direction === "down") return `Down from ${from}`;
   return `Level with ${from}`;
 }
@@ -46,7 +48,7 @@ function statusLine(row: LiftProgressRow, unit: LiftUnit): string {
  * A lifter opens Analytics to ask whether their lifts are going up. The
  * page answered with a month's tonnage, which a heavier leg day moves more
  * than any bench press ever will. This answers per lift, in sets they
- * lifted: "82.5 kg × 6, up from 75 kg × 6 on 28 Aug". A lift that has
+ * lifted: "82.5 kg × 6, from 75 kg × 6, 28 Aug". A lift that has
  * stopped moving says so plainly, with how long and how many sessions,
  * because a stall is the most useful thing on the page and "Level" would
  * hide it. Gold marks a best set this week and nothing else.
@@ -81,44 +83,49 @@ export default function LiftProgressCard({
       <Link
         to={`/history/exercise/${encodeURIComponent(row.name)}`}
         onClick={() => haptic("light")}
-        className="flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2 active:bg-muted/40 motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex min-h-[56px] items-center gap-3 rounded-xl px-2 py-2 active:bg-muted/40 motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <ExerciseThumb
-          exerciseId={row.exerciseId || row.name}
-          size="sm"
-          className="@max-[16em]:hidden"
-        />
-        <div className="min-w-[min(100%,8em)] flex-1">
-          {/* The name wraps and the chip moves under it: truncated
+        {/* The words and the figures wrap inside this group; the chevron is
+            outside it, at the row's end. As the group's last item it
+            dropped to a line of its own at larger text. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          <ExerciseThumb
+            exerciseId={row.exerciseId || row.name}
+            size="sm"
+            className="@max-[16em]:hidden"
+          />
+          <div className="min-w-[min(100%,8em)] flex-1">
+            {/* The name wraps and the chip moves under it: truncated
               beside a "New best" chip, "Romanian Deadlift" read
               "Romanian D…" on a phone. */}
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="min-w-0 break-words text-sm font-semibold text-foreground">
-              {row.name}
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="min-w-0 break-words text-sm font-semibold text-foreground">
+                {row.name}
+              </span>
+              {row.newBest && <NewRecordChip label="New best" />}
+            </p>
+            <p
+              className="mt-0.5 text-xs text-muted-foreground"
+              data-testid="lift-status"
+            >
+              {statusLine(row, liftUnit)}
+            </p>
+          </div>
+          <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
+            <span className="text-sm font-bold font-mono tabular-nums text-foreground">
+              {setText(row.latest, liftUnit)}
             </span>
-            {row.newBest && <NewRecordChip label="New best" />}
-          </p>
-          <p
-            className="mt-0.5 text-xs text-muted-foreground"
-            data-testid="lift-status"
-          >
-            {statusLine(row, liftUnit)}
-          </p>
-        </div>
-        <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
-          <span className="text-sm font-bold font-mono tabular-nums text-foreground">
-            {setText(row.latest, liftUnit)}
-          </span>
-          {row.series.length >= T1_SPARKLINE_MIN_POINTS && (
-            <Sparkline
-              values={row.series}
-              color={THEME.lifting}
-              width={56}
-              height={16}
-              endDot
-              entranceId={`lift-progress-${row.exerciseId || row.name}`}
-            />
-          )}
+            {row.series.length >= T1_SPARKLINE_MIN_POINTS && (
+              <Sparkline
+                values={row.series}
+                color={dataColour("lifting")}
+                width={56}
+                height={16}
+                endDot
+                entranceId={`lift-progress-${row.exerciseId || row.name}`}
+              />
+            )}
+          </div>
         </div>
         <ChevronRight
           className="size-4 shrink-0 text-muted-foreground"
@@ -162,28 +169,16 @@ export default function LiftProgressCard({
         )}
       </div>
       {hidden > 0 && (
-        <Button
-          variant="ghost"
-          size="md"
-          fullWidth
-          aria-expanded={showAll}
-          aria-controls={moreId}
-          rightIcon={
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                "size-4 transition-transform duration-200 motion-reduce:transition-none",
-                showAll && "rotate-180"
-              )}
-            />
-          }
-          onClick={() => {
+        <ShowAll
+          open={showAll}
+          controls={moreId}
+          onToggle={() => {
             haptic("light");
             setShowAll((v) => !v);
           }}
-        >
-          {showAll ? "Show fewer" : `Show all ${rows.length} lifts`}
-        </Button>
+          count={rows.length}
+          noun="lifts"
+        />
       )}
     </Card>
   );

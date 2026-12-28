@@ -131,7 +131,8 @@ describe("ActivityPostComments", () => {
       "Me",
       "Great pace",
       "author",
-      undefined
+      undefined,
+      { clientId: expect.any(String) }
     );
     expect(onCountChange).toHaveBeenCalledWith(1);
   });

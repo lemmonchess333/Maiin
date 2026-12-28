@@ -32,8 +32,11 @@ function tell(over: Partial<StoryInput>, units: Partial<StoryUnits> = {}) {
     coloured: words.headline.filter((p) => p.sport).map((p) => p.text),
     evidence: plain(words.evidence),
     rows: words.rows.map((r) =>
-      plain(`${r.name} | ${r.detail} | ${r.from ? `${r.from} → ` : ""}${r.to}`)
+      plain(
+        `${r.name} | ${r.detail} | ${r.from ? `${r.from} → ` : ""}${r.to}${r.unit ? ` ${r.unit}` : ""}`
+      )
     ),
+    rowsTitle: words.rowsTitle,
     hrefs: words.rows.map((r) => r.href),
   };
 }
@@ -272,4 +275,75 @@ it("never sets the person beside anyone else", () => {
   ];
   for (const { headline, evidence } of all)
     expect(`${headline} ${evidence}`).not.toMatch(/%|people|average|others/i);
+});
+
+describe("told from one list, because the other didn't load", () => {
+  const easy = (from: number, to: number, pace: number) =>
+    daysOn(from, to, [1, 3, 5]).map((n) => ran(n, 6, pace));
+
+  it("says what the lifts are doing, and leaves the runs out of it", () => {
+    const { headline, coloured, evidence } = tell({
+      workouts: [
+        ...daysOn(83, 28, [1, 3, 5]).map((n) =>
+          lifted(n, [
+            ["Bench Press", 60, 8],
+            ["Barbell Row", 50, 8],
+          ])
+        ),
+        ...daysOn(27, 0, [1, 3, 5]).map((n) =>
+          lifted(n, [
+            ["Bench Press", 65, 8],
+            ["Barbell Row", 55, 8],
+          ])
+        ),
+      ],
+      missing: "runs",
+    });
+    expect(headline).toBe("You’re getting stronger this month");
+    expect(coloured).toEqual(["stronger"]);
+    expect(evidence).toBe("Both lifts went up in the last 4 weeks.");
+  });
+
+  it("says what the runs are doing, and leaves the lifts out of it", () => {
+    const { headline, coloured, evidence } = tell({
+      runs: [...easy(83, 28, 370), ...easy(27, 0, 358)],
+      missing: "workouts",
+    });
+    expect(headline).toBe("Your easy pace has improved");
+    expect(coloured).toEqual(["improved"]);
+    expect(evidence).toBe(
+      "12 easy runs in 4 weeks, against 12 in the 4 before."
+    );
+  });
+});
+
+describe("the heading over the rows", () => {
+  const lifts = (now: number) => [
+    ...daysOn(83, 28, [1, 3, 5]).map((n) =>
+      lifted(n, [
+        ["Bench Press", 60, 8],
+        ["Barbell Row", 50, 8],
+      ])
+    ),
+    ...daysOn(27, 0, [1, 3, 5]).map((n) =>
+      lifted(n, [
+        ["Bench Press", now, 8],
+        ["Barbell Row", now, 8],
+      ])
+    ),
+  ];
+
+  it("says What went up only over rows that did", () => {
+    expect(tell({ workouts: lifts(65) }).rowsTitle).toBe("What went up");
+    expect(tell({ workouts: lifts(45) }).rowsTitle).toBe("Then and now");
+  });
+
+  it("names where someone left off, and what a first week holds", () => {
+    expect(
+      tell({ workouts: [lifted(30, [["Bench Press", 60, 8]])] }).rowsTitle
+    ).toBe("Last time");
+    expect(
+      tell({ workouts: [lifted(1, [["Bench Press", 60, 8]])] }).rowsTitle
+    ).toBe("So far");
+  });
 });

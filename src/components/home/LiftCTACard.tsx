@@ -3,6 +3,7 @@ import { Check, ChevronRight, Play } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
+import { rememberLiftPhoto } from "@/lib/liftHeaderPhoto";
 import { liftPhoto } from "@/lib/homePhotos";
 import {
   cardSessionMinutes,
@@ -19,6 +20,10 @@ import {
 } from "@/lib/homeHero";
 import type { LiftUnit } from "@/lib/liftLoad";
 import InProgressStrip from "@/components/session/InProgressStrip";
+import EasierLink from "@/components/home/EasierLink";
+import HeroActions from "@/components/home/HeroActions";
+import HeroInProgress from "@/components/home/HeroInProgress";
+import { inProgressMeta } from "@/lib/sessionStanding";
 import SessionHero from "@/components/home/SessionHero";
 import ReadinessStrip from "@/components/home/ReadinessStrip";
 import type { SessionInProgress } from "@/lib/sessionsInFlight";
@@ -65,6 +70,7 @@ export default function LiftCTACard({
   unit = "kg",
   variant = "hero",
   readiness = null,
+  offerEasier = false,
   lastSetsOf,
 }: {
   nextWorkout: {
@@ -105,6 +111,9 @@ export default function LiftCTACard({
     easierTarget: string;
     easierSummary: string;
   } | null;
+  /** The morning after a missed day: the easier session is offered under
+   *  the name, in place of the line (`EasierLink`). */
+  offerEasier?: boolean;
   /** Last time's counted sets for each lift, as Train's "Last:" line
    *  reads them (`lastSetsBySlot` over the saved workouts). */
   lastSetsOf: LastSetsOf;
@@ -147,6 +156,7 @@ export default function LiftCTACard({
       : []),
   ];
 
+  const openLabel = `Open ${dayLabel ?? liftDayLine(nextWorkout.dayName)} in Train`;
   const openDay = function () {
     haptic();
     trackHomeEvent("home_card_tapped", {
@@ -161,101 +171,129 @@ export default function LiftCTACard({
       card: "today_workout",
       action: "start",
     });
+    if (variant === "hero") rememberLiftPhoto(nextWorkout.dayName);
     navigate(startTarget);
   };
+  const startEasier =
+    readiness &&
+    function () {
+      /* A plain "start": nothing variant- or reason-shaped enters
+         analytics (easierToday.ts, Privacy). */
+      trackHomeEvent("home_card_tapped", {
+        card: "today_workout",
+        action: "start",
+      });
+      if (variant === "hero") rememberLiftPhoto(nextWorkout.dayName);
+      navigate(readiness.easierTarget);
+    };
+  const easierFirst =
+    offerEasier &&
+    !!startEasier &&
+    state === "planned" &&
+    !inProgress &&
+    variant === "hero";
 
-  const action =
-    state === "planned" && inProgress ? (
-      <InProgressStrip
-        session={inProgress}
-        onCard
-        raised={variant === "hero"}
-        onResume={function () {
-          trackHomeEvent("home_card_tapped", {
-            card: "today_workout",
-            action: "resume",
-          });
-          navigate(inProgress.resumeTarget);
-        }}
-      />
-    ) : state === "planned" ? (
-      variant === "hero" ? (
-        <div className="space-y-3">
-          {readiness && (
-            <ReadinessStrip
-              readiness={readiness.today.readiness}
-              feel={readiness.today.feel}
-              onFeel={readiness.today.setFeel}
-              easierSummary={readiness.easierSummary}
-              onConnectBody={readiness.connectBody ?? null}
-              onEasier={function () {
-                /* A plain "start": nothing variant- or reason-shaped
-                   enters analytics (easierToday.ts, Privacy). */
-                trackHomeEvent("home_card_tapped", {
-                  card: "today_workout",
-                  action: "start",
-                });
-                navigate(readiness.easierTarget);
-              }}
-            />
-          )}
-          {/* The screen's one full-width filled button is neutral (DS4,
+  const resume = function () {
+    trackHomeEvent("home_card_tapped", {
+      card: "today_workout",
+      action: "resume",
+    });
+    if (inProgress) navigate(inProgress.resumeTarget);
+  };
+  /* The hero says where the workout stands in place of what to know
+     before it starts: its muscles, its minutes and last time's weight. */
+  const underWay =
+    state === "planned" && variant === "hero" ? inProgress : null;
+
+  const action = underWay ? (
+    <HeroInProgress session={underWay} unit={unit} onResume={resume} />
+  ) : state === "planned" && inProgress ? (
+    <InProgressStrip
+      session={inProgress}
+      onCard
+      raised={false}
+      onResume={resume}
+    />
+  ) : state === "planned" ? (
+    variant === "hero" ? (
+      <div className="space-y-3">
+        {easierFirst && (
+          <EasierLink
+            summary={readiness?.easierSummary}
+            onEasier={startEasier}
+          />
+        )}
+        {readiness && (
+          <ReadinessStrip
+            readiness={readiness.today.readiness}
+            feel={readiness.today.feel}
+            onFeel={readiness.today.setFeel}
+            easierSummary={readiness.easierSummary}
+            onConnectBody={readiness.connectBody ?? null}
+            onEasier={easierFirst ? null : startEasier}
+          />
+        )}
+        {/* The screen's one full-width filled button is neutral (DS4,
               DESIGN_GUIDE §14i): the lifting colour stays on the data. */}
+        <HeroActions openLabel={openLabel} onOpen={openDay}>
           <Button
             variant="neutral"
-            className="pointer-events-auto w-full text-base"
+            className="pointer-events-auto w-full min-w-0 text-base"
             onClick={start}
           >
             <Play className="size-4 fill-current" aria-hidden="true" />
             Start workout
           </Button>
-        </div>
-      ) : (
-        /* The compact card under the hero keeps the screen to one filled
-           button (DESIGN_GUIDE §14m rule 21): purple, but tinted. */
-        <Button
-          variant="lifting-tinted"
-          className="pointer-events-auto shrink-0"
-          onClick={start}
-        >
-          <Play className="size-4 fill-current" aria-hidden="true" />
-          Start workout
-        </Button>
-      )
+        </HeroActions>
+      </div>
     ) : (
-      // HOME-ACTION-01: a completed lift is not launchable —
-      // say what happened. The hero behind still opens the day.
-      <p className="pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent">
-        {state === "completed" && (
-          <Check className="size-4 shrink-0" aria-hidden="true" />
-        )}
-        <span>{statusLabel}</span>
-        {state === "completed" && (
-          <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-        )}
-      </p>
-    );
+      /* The compact card under the hero keeps the screen to one filled
+           button (DESIGN_GUIDE §14m rule 21): purple, but tinted. */
+      <Button
+        variant="lifting-tinted"
+        aria-label="Start workout"
+        className="pointer-events-auto shrink-0"
+        onClick={start}
+      >
+        <Play className="size-4 fill-current" aria-hidden="true" />
+        Start
+      </Button>
+    )
+  ) : (
+    // HOME-ACTION-01: a completed lift is not launchable —
+    // say what happened. The hero behind still opens the day.
+    <p className="pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent">
+      {state === "completed" && (
+        <Check className="size-4 shrink-0" aria-hidden="true" />
+      )}
+      <span>{statusLabel}</span>
+      {state === "completed" && (
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+      )}
+    </p>
+  );
 
   return (
     <SessionHero
       sport="lift"
       variant={variant}
-      category={category}
+      category={underWay ? null : category}
       title={title}
-      meta={meta}
+      meta={underWay ? inProgressMeta(underWay) : meta}
       photo={liftPhoto({
         dayType: nextWorkout.dayType,
         title,
         muscleGroups,
       })}
-      line={line}
+      line={underWay || easierFirst ? null : line}
       action={action}
       preview={{
-        label: `Open ${dayLabel ?? liftDayLine(nextWorkout.dayName)} in Train`,
+        label: openLabel,
         onOpen: openDay,
+        hasButton: state === "planned" && !inProgress && variant === "hero",
       }}
     />
   );

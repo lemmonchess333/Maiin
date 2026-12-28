@@ -103,9 +103,14 @@ describe("run move review", () => {
     } as ScheduledRunDay;
     const { onMove } = setup({ allRuns: [run, easy] });
     expect(
-      screen.getByText("Swap with Saturday’s easy run")
+      screen.getByRole("radio", { name: /Swap with Saturday’s easy run/ })
+    ).toBeEnabled();
+    fireEvent.click(screen.getByRole("radio", { name: /Sat 31 Oct/ }));
+    // Before the review as well as in it.
+    expect(
+      screen.getByText("Saturday’s easy run moves to Thu 29 Oct.")
     ).toBeInTheDocument();
-    chooseSaturday();
+    fireEvent.click(screen.getByRole("button", { name: "Review change" }));
     expect(
       screen.getByText("Saturday’s easy run moves to Thu 29 Oct.")
     ).toBeInTheDocument();
@@ -146,8 +151,8 @@ describe("run move review", () => {
       mondayLift: "Monday’s lift stays: Full Body A, which works your legs.",
     });
     const lift = "Monday’s lift stays: Full Body A, which works your legs.";
-    expect(screen.getByText(lift)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /Tomorrow, Mon 2 Nov/ }));
+    expect(screen.getByText(lift)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Review change" }));
     expect(
       screen.getByText(

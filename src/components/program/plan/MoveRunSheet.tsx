@@ -1,9 +1,17 @@
+import type { WorkspaceDay } from "@/lib/trainingPlanWorkspace";
+import { planUndo, type UndoRunMove } from "@/lib/runMoveUndo";
+import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
+import { m } from "framer-motion";
+import { EASE_MOVE } from "@/lib/motion";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { optionTile } from "@/components/ui/buttonClasses";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronLeft } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Banner } from "@/components/ui/Banner";
 import { Card } from "@/components/ui/Card";
+import { OptionMark } from "@/components/ui/OptionMark";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   addLocalDays,
@@ -11,7 +19,11 @@ import {
   parseLocalDate,
   weekPosition,
 } from "@/lib/dateHelpers";
-import { formatShortWeekdayDayMonth, formatWeekday } from "@/utils/formatters";
+import {
+  formatShortWeekday,
+  formatShortWeekdayDayMonth,
+  formatWeekday,
+} from "@/utils/formatters";
 import {
   resolveRunMoveOptions,
   swapsPlannedRun,
@@ -34,11 +46,18 @@ import type { DistanceUnit } from "@/lib/distanceUnits";
 import { buildMoveRunPreview } from "@/lib/hybridTrainingPath";
 import { cn } from "@/lib/utils";
 
+/** One run, or one day, to pick. Its radio is there for a keyboard and a
+ *  screen reader and is not drawn: the mark and the tile say what is
+ *  picked, as in every other list of options. */
+const OPTION_ROW =
+  "relative flex min-h-[44px] items-center gap-3 rounded-xl p-3 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary";
+
 interface Props {
   runs: ScheduledRunDay[];
   allRuns: ScheduledRunDay[];
   savedRuns: readonly SavedRun[];
   runDescriptions?: Record<string, string>;
+  days?: WorkspaceDay[];
   weekSchedule: ScheduleDay[];
   todayKey: string;
   /** The runner's unit: a long run's name carries its distance. */
@@ -65,7 +84,11 @@ interface Props {
     target: number,
     expected: RunMovePrecondition
   ) => Promise<ProgramOutcome>;
-  onResult: (outcome: ProgramOutcome, message: string) => void;
+  onResult: (
+    outcome: ProgramOutcome,
+    message: string,
+    undo?: UndoRunMove | null
+  ) => void;
 }
 
 /** Why a day is not offered. `goalDay` names the goal's last day: "Race
@@ -93,12 +116,10 @@ const TOMORROW = 7;
 const MONDAYS_RUN_OUT =
   "Monday’s own run comes out, and next week’s other runs are lighter.";
 
-/** A day a run can go to by changing places with the one on it (D4). */
-function swapCopy(option: RunMoveOption): string | null {
-  return swapsPlannedRun(option) && option.swapWith
-    ? `Swap with ${formatWeekday(parseLocalDate(option.date))}’s ${runCalled(option.swapWith)}`
-    : null;
-}
+const WARNING_COPY: Record<MoveWarning, string> = {
+  clashes_lift: "This demanding run will share a lifting day.",
+  beside_hard: "This demanding run will be beside another demanding run.",
+};
 const SWAP_WARNING_COPY: Record<MoveWarning, string> = {
   clashes_lift: "A demanding run will share a lifting day.",
   beside_hard: "Two demanding runs will be on days in a row.",
@@ -106,10 +127,12 @@ const SWAP_WARNING_COPY: Record<MoveWarning, string> = {
 const warningCopy = (option: RunMoveOption, warning: MoveWarning) =>
   (option.swapWith ? SWAP_WARNING_COPY : WARNING_COPY)[warning];
 
-const WARNING_COPY: Record<MoveWarning, string> = {
-  clashes_lift: "This demanding run will share a lifting day.",
-  beside_hard: "This demanding run will be beside another demanding run.",
-};
+/** The run on a day this one can change places with (D4), by name. */
+function swapped(option: RunMoveOption): string | null {
+  return swapsPlannedRun(option) && option.swapWith
+    ? `${formatWeekday(parseLocalDate(option.date))}’s ${runCalled(option.swapWith)}`
+    : null;
+}
 
 function dateLabel(key: string): string {
   return formatShortWeekdayDayMonth(parseLocalDate(key));
@@ -128,6 +151,7 @@ function plannedRunName(run: ScheduledRunDay, unit: DistanceUnit): string {
 export default function MoveRunSheet({
   runs,
   allRuns,
+  days,
   savedRuns,
   runDescriptions,
   weekSchedule,
@@ -146,6 +170,7 @@ export default function MoveRunSheet({
   onMove,
   onResult,
 }: Props) {
+  const still = useReducedMotion();
   const initial = runs.find((r) => r.id === initialRunId) ?? runs[0];
   const [selectedId, setSelectedId] = useState(initial?.id ?? "");
   const [expected, setExpected] = useState<RunMovePrecondition | null>(
@@ -212,7 +237,32 @@ export default function MoveRunSheet({
     () => buildMoveRunPreview(allRuns, weekSchedule, source, target),
     [allRuns, weekSchedule, source, target]
   );
-  const previewContext = `${selectedId}|${target}|${option?.date}|${warning}|${JSON.stringify(weekSchedule)}`;
+  function otherActivities(date: string) {
+    return (
+      days
+        ?.find((d) => d.dateKey === date)
+        ?.activities.filter(
+          (a) => !a.runDay?.id || a.runDay.id !== selectedId
+        ) ?? []
+    );
+  }
+  // A run it changes places with has left the day: `changes` says where to.
+  const companions = option?.date
+    ? otherActivities(option.date).filter(
+        (a) => !option.swapWith || a.runDay?.id !== option.swapWith.id
+      )
+    : [];
+  /** What else this move changes, said before the person agrees. */
+  const changes =
+    option && source?.date
+      ? option.dayIndex === TOMORROW
+        ? [mondayRuns ? MONDAYS_RUN_OUT : null, mondayLift]
+        : [
+            swapped(option) &&
+              `${swapped(option)} moves to ${dateLabel(source.date)}.`,
+          ]
+      : [];
+  const previewContext = `${selectedId}|${target}|${option?.date}|${warning}|${JSON.stringify([weekSchedule, companions.map((a) => [a.id, a.title, a.completed])])}`;
   const staleReview = review && reviewContext !== previewContext;
   const valid = !stale && !staleReview && !!option?.available;
   const changed = target !== null;
@@ -243,10 +293,30 @@ export default function MoveRunSheet({
           ? await onCarry(source.id)
           : await onMove(source.id, option.dayIndex, expected);
       if (result.status === "applied" || result.status === "queued") {
-        onResult(
-          result,
-          `${plannedRunName(source, unit)} moved to ${dateLabel(option.date)}`
-        );
+        const message =
+          plannedRunName(source, unit) + " moved to " + dateLabel(option.date);
+        // Sunday's long run is taken back from its own card on Monday.
+        if (
+          result.status === "applied" &&
+          days &&
+          option.dayIndex !== TOMORROW
+        ) {
+          onResult(
+            result,
+            message,
+            planUndo(
+              {
+                todayKey,
+                runs: allRuns,
+                logged: savedRuns,
+                layout: weekSchedule,
+              },
+              source.id,
+              option.dayIndex,
+              option.swapWith
+            )
+          );
+        } else onResult(result, message);
         onClose();
       } else {
         setError(
@@ -277,7 +347,7 @@ export default function MoveRunSheet({
         dismissible={!saving && !discard}
         maxHeight="max-h-[90dvh]"
       >
-        <div className="overflow-y-auto overscroll-contain p-4 space-y-4">
+        <div className="overflow-y-auto overscroll-contain px-[16px] py-4 space-y-4">
           <h2 ref={heading} tabIndex={-1} className="sr-only">
             {review
               ? "Review selected run change"
@@ -287,13 +357,14 @@ export default function MoveRunSheet({
             <>
               <Button
                 variant="ghost"
+                className="-ml-[16px]"
                 onClick={back}
                 disabled={saving}
-                leftIcon={<ArrowLeft className="size-4" />}
+                leftIcon={<ChevronLeft className="size-4" />}
               >
                 Edit destination
               </Button>
-              <h2 className="text-base font-bold">
+              <h2 className="text-base font-semibold">
                 {reviewSource
                   ? plannedRunName(reviewSource, unit)
                   : "Planned run"}
@@ -304,37 +375,32 @@ export default function MoveRunSheet({
                 </p>
               )}
               {source && option && (
-                <Card size="compact" tone="flat" className="space-y-3">
+                <Card
+                  size="compact"
+                  tone="flat"
+                  className="flex flex-wrap items-center gap-x-[16px] gap-y-2"
+                >
                   <div>
                     <p className="text-xs text-muted-foreground">From</p>
                     <p className="text-sm font-semibold">
                       {dateLabel(reviewSource?.date ?? source.date!)}
                     </p>
                   </div>
-                  <ArrowRight
-                    className="size-4 text-running-strong"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <p className="text-xs text-muted-foreground">To</p>
-                    <p className="text-sm font-semibold">
-                      {dateLabel(option.date)}
-                    </p>
+                  {/* The arrow goes with the day it points at, so at larger
+                      text they take the second line together. */}
+                  <div className="flex items-center gap-[16px]">
+                    <ArrowRight
+                      className="size-4 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <p className="text-xs text-muted-foreground">To</p>
+                      <p className="text-sm font-semibold">
+                        {dateLabel(option.date)}
+                      </p>
+                    </div>
                   </div>
                 </Card>
-              )}
-              {option && source?.date && swapCopy(option) && (
-                <p className="text-sm font-semibold">
-                  {formatWeekday(parseLocalDate(option.date))}’s{" "}
-                  {runCalled(option.swapWith!)} moves to{" "}
-                  {dateLabel(source.date)}.
-                </p>
-              )}
-              {option?.dayIndex === TOMORROW && mondayRuns && (
-                <p className="text-sm font-semibold">{MONDAYS_RUN_OUT}</p>
-              )}
-              {option?.dayIndex === TOMORROW && mondayLift && (
-                <p className="text-sm font-semibold">{mondayLift}</p>
               )}
               {option && warning && (
                 <div className="space-y-2">
@@ -348,7 +414,7 @@ export default function MoveRunSheet({
                       checked={acknowledged}
                       onChange={(e) => setAcknowledged(e.target.checked)}
                       disabled={saving}
-                      className="mt-1 size-5 shrink-0 accent-running-strong"
+                      className="size-5 shrink-0 accent-primary"
                     />
                     <span>Keep this destination</span>
                   </label>
@@ -363,15 +429,18 @@ export default function MoveRunSheet({
             </>
           ) : (
             <>
-              <fieldset className="space-y-2" disabled={saving}>
-                <legend className="text-base font-bold mb-2">
+              <fieldset className="min-w-0 space-y-2" disabled={saving}>
+                <legend className="mb-2 text-base font-semibold">
                   Planned run
                 </legend>
                 {runs.map((run) => (
                   <label
                     key={run.id}
                     aria-label={`${plannedRunName(run, unit)} on ${run.date ? dateLabel(run.date) : "unknown date"}`}
-                    className="flex min-h-[44px] items-center gap-3 rounded-xl border border-border p-3 text-sm"
+                    className={cn(
+                      OPTION_ROW,
+                      optionTile(selectedId === run.id, "sheet")
+                    )}
                   >
                     <input
                       type="radio"
@@ -391,8 +460,9 @@ export default function MoveRunSheet({
                         setAcknowledged(false);
                         setError("");
                       }}
-                      className="size-5 shrink-0 accent-running-strong"
+                      className="sr-only"
                     />
+                    <OptionMark picked={selectedId === run.id} />
                     <span>
                       <span className="block font-semibold">
                         {plannedRunName(run, unit)}
@@ -404,129 +474,189 @@ export default function MoveRunSheet({
                   </label>
                 ))}
               </fieldset>
-              {/* Live 7-day projected rhythm strip so the runner sees how the
-                  moved run fits around lifts and other runs before reviewing. */}
-              <div
-                aria-hidden="true"
-                data-testid="move-run-rhythm-preview"
-                className="rounded-xl border border-border/60 bg-muted/40 p-3 space-y-2"
+              <fieldset
+                className="min-w-0 space-y-2"
+                disabled={saving || stale}
               >
-                <div className="flex items-center justify-between gap-2 text-micro text-muted-foreground">
-                  <span className="font-semibold text-foreground">
-                    Week rhythm preview
-                  </span>
-                  <span>
-                    {option?.date
-                      ? warning
-                        ? "Check spacing"
-                        : "Clean spacing"
-                      : "Pick a day below"}
-                  </span>
-                </div>
-                <div className="grid grid-cols-7 gap-1">
-                  {rhythmPreview.map((slot) => (
-                    <div
-                      key={slot.dayIndex}
-                      className={cn(
-                        "flex flex-col items-center justify-center gap-1 rounded-lg border py-1.5",
-                        slot.isTarget
-                          ? warning
-                            ? "border-warning bg-warning-bg"
-                            : "border-running bg-running/12"
-                          : "border-border/50 bg-background/60"
-                      )}
-                    >
-                      <span
+                <legend className="mb-2 text-base font-semibold">
+                  Move to
+                </legend>
+                <div
+                  data-testid="move-run-rhythm-preview"
+                  className="flex gap-1 overflow-x-auto p-1"
+                >
+                  {options.map((candidate) => {
+                    const selected = target === candidate.dayIndex;
+                    const slot = rhythmPreview.find(
+                      (s) => s.dayIndex === candidate.dayIndex
+                    );
+                    const nextMonday = candidate.dayIndex === TOMORROW;
+                    const label = candidate.date
+                      ? (nextMonday ? "Tomorrow, " : "") +
+                        dateLabel(candidate.date)
+                      : "Date unavailable";
+                    const swap = swapped(candidate);
+                    const details = otherActivities(candidate.date).filter(
+                      (a) => !swap || a.runDay?.id !== candidate.swapWith?.id
+                    );
+                    const reason = candidate.blockReason
+                      ? blockCopy(candidate.blockReason, goalDay)
+                      : candidate.warning
+                        ? warningCopy(candidate, candidate.warning)
+                        : "";
+                    const hasLift = nextMonday
+                      ? mondayType === "lift" || mondayType === "both"
+                      : slot?.hasLift;
+                    const hasRun = nextMonday
+                      ? mondayRuns || selected
+                      : slot?.hasRun;
+                    return (
+                      <label
+                        key={candidate.dayIndex}
                         className={cn(
-                          "text-micro font-semibold leading-none",
-                          slot.isTarget
-                            ? "text-foreground"
-                            : "text-muted-foreground"
+                          "relative flex min-w-11 flex-1 flex-col items-center gap-2 rounded-full py-3 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary",
+                          candidate.available
+                            ? "bg-card"
+                            : "text-muted-foreground",
+                          selected && "bg-running/10"
                         )}
                       >
-                        {slot.shortLabel}
-                      </span>
-                      <span className="flex h-2.5 items-center justify-center gap-0.5">
-                        {slot.hasLift && (
-                          <span className="size-1.5 rounded-full bg-lifting" />
-                        )}
-                        {slot.hasRun && (
-                          <span
-                            className={cn(
-                              "size-1.5 rounded-full bg-running",
-                              slot.isTarget && "ring-2 ring-running/30"
-                            )}
+                        <input
+                          type="radio"
+                          className="sr-only"
+                          name="move-destination"
+                          checked={selected}
+                          disabled={!candidate.available}
+                          aria-label={[
+                            label,
+                            ...details.map((a) => a.title),
+                            swap && `Swap with ${swap}`,
+                            reason,
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
+                          onChange={() => {
+                            setTarget(candidate.dayIndex);
+                            setAcknowledged(false);
+                            setError("");
+                          }}
+                        />
+                        {selected && (
+                          <m.span
+                            layoutId="destination-day"
+                            transition={{
+                              duration: still ? 0 : 0.4,
+                              ease: EASE_MOVE,
+                            }}
+                            className="absolute inset-0 rounded-full border-2 border-foreground"
                           />
                         )}
-                        {!slot.hasLift && !slot.hasRun && (
-                          <span className="size-1 rounded-full bg-muted-foreground/30" />
-                        )}
-                      </span>
-                    </div>
-                  ))}
+                        <span>
+                          {nextMonday
+                            ? formatShortWeekday(parseLocalDate(candidate.date))
+                            : slot?.shortLabel}
+                        </span>
+                        <span className="font-mono font-bold tabular-nums">
+                          {candidate.date
+                            ? Number(candidate.date.slice(-2))
+                            : "–"}
+                        </span>
+                        <span
+                          className="flex h-3 items-center gap-1"
+                          aria-hidden="true"
+                        >
+                          {hasLift && (
+                            <span className="size-2 rotate-45 rounded-[2px] bg-lifting" />
+                          )}
+                          {hasRun && (
+                            <m.span
+                              layoutId={
+                                selected ||
+                                (target === null &&
+                                  source?.dayIndex === candidate.dayIndex)
+                                  ? "moving-run"
+                                  : undefined
+                              }
+                              transition={{
+                                duration: still ? 0 : 0.4,
+                                ease: EASE_MOVE,
+                              }}
+                              className="size-2 rounded-full bg-running"
+                            />
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
-              </div>
-              <fieldset className="space-y-2" disabled={saving || stale}>
-                <legend className="text-base font-bold mb-2">Move to</legend>
-                {options.map((candidate) => (
-                  <label
-                    key={candidate.dayIndex}
-                    className={cn(
-                      "flex min-h-[44px] items-center gap-3 rounded-xl border p-3 text-sm",
-                      target === candidate.dayIndex
-                        ? "border-running-strong bg-running/12"
-                        : "border-border"
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="move-destination"
-                      checked={target === candidate.dayIndex}
-                      disabled={!candidate.available}
-                      onChange={() => {
-                        setTarget(candidate.dayIndex);
-                        setAcknowledged(false);
-                        setError("");
-                      }}
-                      className="size-5 shrink-0 accent-running-strong"
-                    />
-                    <span>
-                      <span className="block font-semibold">
-                        {candidate.dayIndex === TOMORROW ? "Tomorrow, " : ""}
-                        {candidate.date
-                          ? dateLabel(candidate.date)
-                          : "Date unavailable"}
-                      </span>
-                      {swapCopy(candidate) && (
-                        <span className="block text-xs text-muted-foreground">
-                          {swapCopy(candidate)}
-                        </span>
-                      )}
-                      {candidate.dayIndex === TOMORROW && mondayRuns && (
-                        <span className="block text-xs text-muted-foreground">
-                          {MONDAYS_RUN_OUT}
-                        </span>
-                      )}
-                      {candidate.dayIndex === TOMORROW && mondayLift && (
-                        <span className="block text-xs text-muted-foreground">
-                          {mondayLift}
-                        </span>
-                      )}
-                      {candidate.blockReason && (
-                        <span className="block text-xs text-muted-foreground">
-                          {blockCopy(candidate.blockReason, goalDay)}
-                        </span>
-                      )}
-                      {candidate.warning && (
-                        <span className="block text-xs text-muted-foreground">
-                          {warningCopy(candidate, candidate.warning)}
-                        </span>
-                      )}
-                    </span>
-                  </label>
-                ))}
+                {options.map((o) =>
+                  o.blockReason &&
+                  o.blockReason !== "same" &&
+                  o.blockReason !== "past" ? (
+                    <p
+                      key={o.dayIndex}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {o.date ? dateLabel(o.date) + " · " : ""}
+                      <span>{blockCopy(o.blockReason, goalDay)}</span>
+                    </p>
+                  ) : null
+                )}
               </fieldset>
             </>
+          )}
+          {option?.date && source && (
+            <div
+              role="status"
+              className="space-y-3 rounded-2xl bg-card p-4 surface-flat"
+            >
+              <p className="text-sm font-semibold">
+                {review
+                  ? "On the new day"
+                  : (source.date ? dateLabel(source.date) + " → " : "") +
+                    dateLabel(option.date)}
+              </p>
+              <div className="flex items-center gap-2 text-sm">
+                <RunIcon className="size-5 text-running" />
+                {plannedRunName(reviewSource ?? source, unit)}
+              </div>
+              {companions.map((a) => (
+                <m.div
+                  key={a.id}
+                  initial={still ? false : { opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="flex items-center gap-2 text-sm"
+                >
+                  {a.kind === "lift" ? (
+                    <LiftIcon className="size-5 text-lifting" />
+                  ) : (
+                    <RunIcon className="size-5 text-running" />
+                  )}
+                  {a.title}
+                  {a.completed ? " · Done" : ""}
+                </m.div>
+              ))}
+              {!companions.length && option.dayIndex !== TOMORROW && (
+                <p className="text-xs text-muted-foreground">
+                  {rhythmPreview.find((s) => s.isTarget)?.hasLift
+                    ? "Also a lifting day"
+                    : "No other sessions that day"}
+                </p>
+              )}
+              {changes.map(
+                (line) =>
+                  line && (
+                    <p key={line} className="text-sm font-semibold">
+                      {line}
+                    </p>
+                  )
+              )}
+              {!review && warning && (
+                <p className="text-sm text-muted-foreground">
+                  {warningCopy(option, warning)}
+                </p>
+              )}
+            </div>
           )}
           {!saving && (stale || staleReview) && (
             <Banner

@@ -45,10 +45,11 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import Button from "@/components/ui/Button";
-import { usePhotoIsCard } from "@/hooks/usePhotoCover";
+import { useDaylightCover, usePhotoIsCard } from "@/hooks/usePhotoCover";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
 import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
+import { setSyncSlot } from "@/lib/syncSlot";
 import { cn } from "@/lib/utils";
 import { pageItemVariant, pageStaggerContainer } from "./pageMotion";
 
@@ -105,8 +106,9 @@ export interface PageShellProps extends RootProps {
    *  Food and Train show before their title. */
   banner?: ReactNode;
   /** The page opens on a photograph that runs up behind this header
-   *  (Home's hero, `PhotoHeroFrame`): the header is then dark in both
-   *  themes below 768 px, where the photograph is full width. */
+   *  (Home's hero, `PhotoHeroFrame`): below 768 px, where the photograph is
+   *  full width, the header is then dark in both themes, unless the
+   *  photograph is a daylight one. */
   overPhoto?: boolean;
   /** Optional compact pill rendered beside the title in the scrolled sticky
    *  header bar (e.g. Train's Resume / Start CTA while scrolling exercises). */
@@ -139,6 +141,7 @@ export default function PageShell({
   const [scrolledPastTitle, setScrolledPastTitle] = useState(false);
   const prefersReducedMotion = useReducedMotion();
   const photoIsCard = usePhotoIsCard();
+  const daylight = useDaylightCover();
 
   useEffect(() => {
     if (titleHidden || typeof IntersectionObserver === "undefined") return;
@@ -184,11 +187,10 @@ export default function PageShell({
     window.scrollTo({ top: 0 });
   };
 
-  const titleClass =
-    "text-h1 leading-tight tracking-tight font-extrabold text-foreground";
+  const titleClass = "text-h1 font-extrabold text-foreground";
 
   /* Under the title row, which is the actions' 44pt and so already
-     leaves room below the title's 39, the line needs no gap of its own. */
+     leaves room below the title's 36, the line needs no gap of its own. */
   const subtitleGap = subtitleBelow ? "mt-0" : "mt-1";
   const subtitleLine =
     subtitle === undefined ? null : subtitleAlternates?.length ? (
@@ -222,15 +224,13 @@ export default function PageShell({
                   key="compact-page-header"
                   data-testid="compact-page-header"
                   initial={
-                    prefersReducedMotion
-                      ? false
-                      : { opacity: 0, y: -10, scale: 0.94 }
+                    prefersReducedMotion ? false : { opacity: 0, y: -10 }
                   }
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  animate={{ opacity: 1, y: 0 }}
                   exit={
                     prefersReducedMotion
                       ? { opacity: 0 }
-                      : { opacity: 0, y: -8, scale: 0.96 }
+                      : { opacity: 0, y: -8 }
                   }
                   transition={
                     prefersReducedMotion
@@ -279,7 +279,13 @@ export default function PageShell({
       {banner}
       <m.header
         variants={pageItemVariant}
-        className={overPhoto && !photoIsCard ? "dark on-photo" : undefined}
+        className={
+          overPhoto && !photoIsCard
+            ? daylight
+              ? "on-daylight"
+              : "dark on-photo"
+            : undefined
+        }
       >
         {/* The title's column is never narrower than its longest word,
             and the row wraps: at large text, actions that no longer fit
@@ -300,13 +306,24 @@ export default function PageShell({
               </p>
             )}
             {lead !== undefined && <div>{lead}</div>}
-            <h1 ref={titleRef} className={titleHidden ? "sr-only" : titleClass}>
+            {/* The actions are 44px tall and a title's line 36, so beside
+                them the title stands in the same 44, on their centre line. */}
+            <h1
+              ref={titleRef}
+              className={
+                titleHidden
+                  ? "sr-only"
+                  : cn(titleClass, actions && "flex min-h-[44px] items-center")
+              }
+            >
               {title}
             </h1>
             {!subtitleBelow && subtitleLine}
           </div>
           {actions && (
-            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
+            /* A plain word that ends the row ends on the page's margin, as
+               the way back at the other end does; its padding hangs out. */
+            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 [&>.ghost-word:last-child]:-mr-[16px]">
               {actions}
             </div>
           )}
@@ -315,6 +332,11 @@ export default function PageShell({
         {subtitleBelow && subtitleLine}
         {summary && <div className="pt-1">{summary}</div>}
         {controls && !controlsAbove && <div className="pt-2">{controls}</div>}
+        {/* The shell's sync line, when there is one: on the picture, just
+            under whatever height this header turned out to be. The hero
+            gives up the room it takes (`--cover-top`), so the session's
+            words stay where they are when it comes. */}
+        {overPhoto && !photoIsCard && <div ref={setSyncSlot} />}
       </m.header>
       {children}
     </m.div>

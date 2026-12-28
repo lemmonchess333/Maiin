@@ -107,6 +107,25 @@ export function planPosition(
   return racePlanWeekLabel(race, "long");
 }
 
+/** The number `planPosition` shows: which week of the plan the day is in,
+ *  or null for a day it says nothing about. */
+export function planWeek(
+  state: ProgramState | null | undefined,
+  /** Local "yyyy-MM-dd". */
+  dayKey: string
+): number | null {
+  const block = state?.trainingBlock;
+  const week = block ? blockWeekOf(block, dayKey) : null;
+  if (week !== null) return week;
+  const runPlan = state?.runPlan;
+  const race = racePlanWeek({
+    raceGoal: runPlan?.raceGoal ?? null,
+    runPlan,
+    todayKey: dayKey,
+  });
+  return race?.of == null ? null : (race.week ?? null);
+}
+
 /**
  * The kicker beside the date. A new person's first session is named as
  * the first (the eyebrows the cards carried before DS4: a lift offered on
@@ -257,7 +276,35 @@ export function liftHeroLine(
   lastSetsOf: LastSetsOf
 ): HeroLine | null {
   const lead = heroLeadExercise(exercises);
-  if (!lead) return null;
+  return lead && liftLine(lead, exercises, unit, lastSetsOf).line;
+}
+
+/**
+ * What Train's lift card says under the day's name, right above the list of
+ * its exercises. The list's first row has the weight and last time, so the
+ * card says only what that row does not: a first session's step, and why
+ * the weight goes back up after a session the plan had lighter. Null on any
+ * other day. It is about the lift of that first row: the hero's, unless the
+ * person has moved another to the top.
+ */
+export function liftCardNote(
+  exercises: readonly HeroExercise[],
+  unit: LiftUnit,
+  lastSetsOf: LastSetsOf
+): string | null {
+  if (exercises.length === 0) return null;
+  const { line, note } = liftLine(exercises[0], exercises, unit, lastSetsOf);
+  return note ? line.detail : null;
+}
+
+/** One lift's line, and whether its detail is a step or a reason (`note`)
+ *  and not a comparison with last time. */
+function liftLine(
+  lead: HeroExercise,
+  exercises: readonly HeroExercise[],
+  unit: LiftUnit,
+  lastSetsOf: LastSetsOf
+): { line: HeroLine; note: boolean } {
   const last = lead.exerciseId
     ? lastTimeOf(
         lastSetsOf({
@@ -276,20 +323,26 @@ export function liftHeroLine(
       : `${lead.name} ${dose}`;
   if (!last || !finite(last.reps) || !(last.reps > 0) || reps === null) {
     if (weight > 0 && reps !== null)
-      return { title, detail: FIRST_WEIGHT_NOTE, mark: "lift" };
+      return {
+        line: { title, detail: FIRST_WEIGHT_NOTE, mark: "lift" },
+        note: true,
+      };
     const sets = exercises.reduce(
       (n, ex) => n + (finite(ex.sets) && ex.sets > 0 ? ex.sets : 0),
       0
     );
     return {
-      title: [
-        plural(exercises.length, "exercise", "exercises"),
-        ...(sets > 0 ? [plural(sets, "set", "sets")] : []),
-      ].join(" · "),
-      detail: nothingToPick(exercises)
-        ? FIRST_BODYWEIGHT_STEP
-        : FIRST_LIFT_STEP,
-      mark: "lift",
+      line: {
+        title: [
+          plural(exercises.length, "exercise", "exercises"),
+          ...(sets > 0 ? [plural(sets, "set", "sets")] : []),
+        ].join(" · "),
+        detail: nothingToPick(exercises)
+          ? FIRST_BODYWEIGHT_STEP
+          : FIRST_LIFT_STEP,
+        mark: "lift",
+      },
+      note: true,
     };
   }
   const lastWeight =
@@ -302,14 +355,23 @@ export function liftHeroLine(
     // is the person's own, and says so as any other does.
     const own = last.lighterThan;
     if (own && !own.climbing && diff > 0)
-      return { title, ...backTowards(weight, reps, own, unit) };
+      return {
+        line: { title, ...backTowards(weight, reps, own, unit) },
+        note: true,
+      };
     return {
-      title,
-      detail: `${formatLoad(Math.abs(diff), unit)} ${diff > 0 ? "more" : "less"} than last time`,
-      mark: diff > 0 ? "up" : "down",
+      line: {
+        title,
+        detail: `${formatLoad(Math.abs(diff), unit)} ${diff > 0 ? "more" : "less"} than last time`,
+        mark: diff > 0 ? "up" : "down",
+      },
+      note: false,
     };
   }
-  return { title, ...repsAgainst(reps, last.reps, timed) };
+  return {
+    line: { title, ...repsAgainst(reps, last.reps, timed) },
+    note: false,
+  };
 }
 
 /** Today's heavier weight after a session the plan had lighter, against the
@@ -418,6 +480,33 @@ function ownNumbers(
     };
   }
   return null;
+}
+
+/** A dose inside a run's name: "6×1K", "4×4 min", "8×200m", "10×60s". */
+const DOSE_IN_NAME = /\s*\b\d+×[\d.]+\s?(?:K|km|min|mi|m|s)?\b\s*/;
+
+/**
+ * An interval run's name on the hero, less the repeats its line states:
+ * "6×1K Intervals" over "6 × 1K" said it twice and took two lines, so it is
+ * "Intervals", and "4×1K at 10K pace" is "10K pace". Any other run keeps
+ * its name: its line does not count the repeats.
+ */
+export function runHeroTitle(
+  template: HeroRunTemplate | null | undefined,
+  name: string
+): string {
+  if (!runHeroRepeats(template)) return name;
+  const rest = name.replace(DOSE_IN_NAME, " ").trim().replace(/^at /, "");
+  return rest ? rest[0].toUpperCase() + rest.slice(1) : name;
+}
+
+/** An interval run's repeats, for the bars beside its name
+ *  (`RunShapeBars`); null for a run that is one effort. */
+export function runHeroRepeats(
+  template: HeroRunTemplate | null | undefined
+): number | null {
+  const reps = template?.config.intervals?.reps ?? 0;
+  return reps > 0 ? reps : null;
 }
 
 /**

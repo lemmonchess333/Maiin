@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Crown } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { SubscriptionTrial } from "@/lib/auth";
 import {
@@ -32,7 +32,7 @@ export default function TrialEndingStrip({
     "@container flex flex-wrap items-center gap-x-2.5 gap-y-1.5 px-3 py-2 min-h-[44px] rounded-xl w-full text-left bg-primary/8 hover:bg-primary/12 transition-colors";
   const body = (
     <>
-      <Sparkles
+      <Crown
         aria-hidden="true"
         className="size-4 text-primary shrink-0 @max-[16em]:hidden"
       />

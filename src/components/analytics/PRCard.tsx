@@ -2,6 +2,7 @@ import { Trophy, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import PlaceDisc from "@/components/run/PlaceDisc";
 import { placeLabel } from "@/lib/runPlacings";
+import SectionHeading from "@/components/ui/SectionHeading";
 import { haptic } from "@/lib/haptic";
 
 /**
@@ -59,10 +60,12 @@ export default function PRCard({ title, subtitle, prs }: PRCardProps) {
 
   return (
     <div className="rounded-2xl bg-card overflow-hidden surface-flat">
-      <div className="px-4 pt-4 pb-3 flex items-center gap-2 border-b border-border/30">
+      <div className="px-4 pt-4 pb-1 flex items-center gap-2">
         <Trophy className="size-4 text-achievement" />
         <div className="flex-1 min-w-0">
-          <h3 className="text-base font-bold text-foreground">{title}</h3>
+          <SectionHeading as="h3" size="compact">
+            {title}
+          </SectionHeading>
           {subtitle && (
             <p className="text-micro text-muted-foreground mt-0.5">
               {subtitle}
@@ -70,13 +73,13 @@ export default function PRCard({ title, subtitle, prs }: PRCardProps) {
           )}
         </div>
       </div>
-      <div className="divide-y divide-border/20">
+      <div>
         {prs.map((pr) => {
           const content = (
             <>
               <div className="flex items-center gap-2 min-w-0">
                 {pr.isNew && <NewRecordChip />}
-                <span className="text-xs text-muted-foreground truncate">
+                <span className="text-sm font-semibold text-foreground truncate">
                   {pr.label}
                 </span>
               </div>
@@ -99,7 +102,7 @@ export default function PRCard({ title, subtitle, prs }: PRCardProps) {
             </>
           );
           const rowClass =
-            "flex min-h-[44px] items-center justify-between px-4 py-3";
+            "row-divider [--row-start:16px] flex min-h-[44px] items-center justify-between px-4 py-3";
           /* Two explicit branches rather than one polymorphic element: a
              `Link` requires `to`, so a component variable that is
              sometimes a plain div cannot be typed without widening
@@ -122,7 +125,7 @@ export default function PRCard({ title, subtitle, prs }: PRCardProps) {
           );
           if (!pr.runnersUp?.length) return row;
           return (
-            <div key={pr.label}>
+            <div key={pr.label} className="row-divider [--row-start:16px]">
               {row}
               {pr.runnersUp.map((up) => (
                 <Link

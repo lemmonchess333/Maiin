@@ -206,9 +206,12 @@ test.describe("water total never travels backwards mid-tap", () => {
     await page.evaluate(() => {
       (window as unknown as { __water: number[] }).__water = [];
     });
+    // On the amount, as a person taps it: "+ 250 ml" reaches over the
+    // middle of the tile's own button.
     await page
       .getByRole("button", { name: /add water/i })
       .first()
+      .getByText(/^1\s*L\b/)
       .click();
     const rows = page.getByRole("button", { name: /^remove \d+ ml/i });
     await rows.first().waitFor({ state: "visible", timeout: 10_000 });

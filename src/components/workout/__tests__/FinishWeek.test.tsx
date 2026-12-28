@@ -93,7 +93,7 @@ describe("FinishWeek", () => {
     // The fill grows inside the track, with no glow (DS11 call 3).
     expect(arriving[0].firstElementChild).toHaveClass(
       "ds-segment-fill",
-      "bg-lifting"
+      "bg-week-lift"
     );
     expect(container.innerHTML).not.toMatch(/glow|box-shadow/);
   });
@@ -139,7 +139,7 @@ describe("FinishWeek", () => {
     const segments = [...container.querySelectorAll("[data-state]")];
     expect(segments).toHaveLength(7);
     expect(segments[0]).toHaveAttribute("data-state", "run-done");
-    expect(segments[0]).toHaveClass("bg-running");
+    expect(segments[0]).toHaveClass("bg-week-run");
     expect(segments[0]).not.toHaveAttribute("data-arriving");
   });
 

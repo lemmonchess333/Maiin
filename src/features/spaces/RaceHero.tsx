@@ -1,7 +1,9 @@
+import { RaceIcon } from "@/components/icons/TroposIcons";
 import { Link } from "react-router-dom";
-import { Flag } from "lucide-react";
+
 import { useAuth } from "@/lib/auth";
-import { THEME } from "@/lib/theme";
+import { dataColour, THEME } from "@/lib/theme";
+import { joinFacts } from "@/utils/formatters";
 import { localDateString } from "@/lib/dateHelpers";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -14,6 +16,9 @@ import {
   weeksToGoLine,
 } from "./planGroup";
 import { useRaceCohort } from "./useRaceCohort";
+import { useRememberedHeight } from "@/hooks/useRememberedHeight";
+import { PRESS_CARD, PRESS_PHOTO } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 /**
  * Together's hero while the person is training for a race (Soc16): the
@@ -34,17 +39,32 @@ import { useRaceCohort } from "./useRaceCohort";
 const SCRIM = `linear-gradient(to top, ${THEME.scrim} 0%, ${THEME.scrim} calc(100% - 2.5rem), transparent 100%)`;
 
 export default function RaceHero() {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const overrides = useRaceEventOverrides();
   const race = planGroupRace(profile?.raceGoal, overrides, localDateString());
   const cohort = useRaceCohort(race?.def.id ?? null);
+  /* The group's line is read after the card is drawn. On a 320 px phone the
+     words fill the banner, so the line grew it by its own height and moved
+     Circles down: the card waits at the height it had last time. */
+  const { measure, height } = useRememberedHeight(
+    race ? `race-hero:${race.def.id}` : null,
+    { keepFor: user?.uid }
+  );
   if (!race) return null;
   const photo = spaceEditorialImage(race.def.id);
   const group = cohort.loading ? null : planGroupHeroCardLine(cohort.count);
   return (
     <Link
+      ref={measure}
+      style={
+        cohort.loading && height !== null ? { minHeight: height } : undefined
+      }
       to={`/space/${race.def.id}`}
-      className={`relative flex min-h-[280px] flex-col justify-end overflow-hidden rounded-2xl card-shadow transition-transform active:scale-[0.99]${photo ? " bg-stage" : " bg-running/10"}`}
+      className={cn(
+        "relative flex min-h-[228px] flex-col justify-end overflow-hidden rounded-2xl card-shadow",
+        photo ? "bg-stage" : "bg-running/10",
+        photo ? PRESS_PHOTO : PRESS_CARD
+      )}
       data-testid="race-hero"
     >
       {photo ? (
@@ -56,11 +76,11 @@ export default function RaceHero() {
           decoding="async"
         />
       ) : (
-        <Flag
+        <RaceIcon
           size={160}
           className="absolute -right-6 -bottom-8"
           style={{
-            color: THEME.running,
+            color: dataColour("running"),
             opacity: 0.16,
             transform: "rotate(-10deg)",
           }}
@@ -78,17 +98,16 @@ export default function RaceHero() {
           Your race ·{" "}
           <InlineNumerals>{weeksToGoLine(race.weeksToGo)}</InlineNumerals>
         </SectionLabel>
-        <p className="text-hero font-extrabold leading-[1.05] tracking-tight break-words text-balance">
+        <p className="text-hero font-extrabold break-words text-balance">
           {race.def.name}
         </p>
         <p
           className={`text-sm font-medium ${photo ? "text-white/85" : "text-muted-foreground"}`}
         >
-          <span className="font-mono tabular-nums">
-            {formatRaceEventDate(race.event)}
-          </span>
-          {" · "}
-          {race.event.city} {race.event.countryFlag}
+          {joinFacts([
+            formatRaceEventDate(race.event),
+            `${race.event.city} ${race.event.countryFlag}`,
+          ])}
         </p>
         {group && (
           <p

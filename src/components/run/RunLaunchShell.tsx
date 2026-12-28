@@ -6,13 +6,16 @@
  * launch controls in a bottom thumb-zone sheet over `bg-background`.
  */
 import type { CSSProperties, ReactNode } from "react";
-import { ArrowLeft, Footprints, HelpCircle } from "lucide-react";
+import { ChevronLeft, HelpCircle } from "lucide-react";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
+import { BackButton } from "@/components/ui/BackButton";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import RunMapLazy from "./RunMapLazy";
+import MapDisc from "./MapDisc";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 import { haptic } from "@/lib/haptic";
+import { runPoseUrl } from "@/lib/runPoses";
 import { cn } from "@/lib/utils";
 import type { GPSPoint } from "@/lib/gps";
 
@@ -52,9 +55,14 @@ export default function RunLaunchShell({
   const showMap = isOutdoor && !gpsDenied;
   const showGpsSignal = showMap && Boolean(gpsSignal);
 
-  const floatingIconClass = showMap
-    ? "border border-border bg-card/85 text-foreground shadow-[var(--ds-shadow-pill)] backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-card"
-    : undefined;
+  const back = () => {
+    haptic("light");
+    onBack();
+  };
+  const help = () => {
+    haptic("light");
+    onHelp?.();
+  };
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-background text-foreground overflow-hidden">
@@ -78,25 +86,20 @@ export default function RunLaunchShell({
         )}
 
         {/* Top chrome: floats cleanly over the map or sits flat on bg-background */}
-        <header className="relative z-20 flex flex-col px-3 pt-2 pb-1.5 shrink-0 pointer-events-none">
-          <div className="flex items-center justify-between gap-2 pointer-events-auto">
-            <IconButton
-              aria-label="Back"
-              variant="ghost"
-              icon={<ArrowLeft className="size-5" />}
-              onClick={() => {
-                haptic("light");
-                onBack();
-              }}
-              className={floatingIconClass}
-            />
+        <header className="relative z-20 flex flex-col px-[16px] pt-2 pb-1.5 shrink-0 pointer-events-none">
+          <div className="flex items-center justify-between gap-[6px] pointer-events-auto">
+            {showMap ? (
+              <MapDisc aria-label="Back" icon={ChevronLeft} onClick={back} />
+            ) : (
+              <BackButton onClick={back} />
+            )}
 
             {onPlaceChange && (
               <div
                 className={cn(
                   "min-w-0 flex-1 max-w-[14rem] rounded-xl",
                   showMap &&
-                    "bg-background/85 px-1 shadow-[var(--ds-shadow-pill)] backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
+                    "bg-card px-[4px] shadow-[var(--ds-shadow-pill)] dark:bg-muted"
                 )}
               >
                 <SegmentedControl
@@ -115,16 +118,18 @@ export default function RunLaunchShell({
               </div>
             )}
 
-            {onHelp ? (
+            {onHelp && showMap ? (
+              <MapDisc
+                aria-label="How runs work"
+                icon={HelpCircle}
+                onClick={help}
+              />
+            ) : onHelp ? (
               <IconButton
                 aria-label="How runs work"
-                variant="ghost"
+                className="-mr-[12px]"
                 icon={<HelpCircle className="size-5" />}
-                onClick={() => {
-                  haptic("light");
-                  onHelp();
-                }}
-                className={floatingIconClass}
+                onClick={help}
               />
             ) : (
               <span className="size-11 shrink-0" aria-hidden="true" />
@@ -146,15 +151,21 @@ export default function RunLaunchShell({
             className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-4 text-center"
             data-testid="run-launch-treadmill"
           >
-            <div className="flex size-14 items-center justify-center rounded-2xl bg-running/12 text-running-strong">
-              <Footprints className="size-7" aria-hidden="true" />
-            </div>
-            <p className="mt-3 text-base font-bold tracking-tight text-foreground">
+            {/* Our runner, as on the distance cards, in place of an icon in
+                a tinted box: this is a run about to start, and the page had
+                nothing else to look at. */}
+            <img
+              src={runPoseUrl("run-easy")}
+              alt=""
+              className="h-[min(200px,26svh)] w-auto"
+              decoding="async"
+            />
+            <p className="mt-4 text-base font-semibold text-foreground">
               Indoor treadmill
             </p>
-            <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
-              GPS stays off to save battery. Timer and audio cues run live;
-              enter belt distance when you finish.
+            <p className="mt-1 max-w-xs text-sm text-muted-foreground text-balance">
+              GPS stays off to save battery. Timer and audio cues run live.
+              Enter the belt’s distance when you finish.
             </p>
           </div>
         )}
@@ -199,7 +210,7 @@ export default function RunLaunchShell({
             <div
               role="note"
               aria-label="Location access"
-              className="relative z-10 w-full max-w-xs rounded-2xl border border-border/50 bg-card p-4 text-left space-y-3 surface-flat dark:border-transparent"
+              className="relative z-10 w-full max-w-xs rounded-2xl border border-transparent bg-card p-4 text-left space-y-3 surface-flat"
             >
               <div className="flex items-center gap-2">
                 <span

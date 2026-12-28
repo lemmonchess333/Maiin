@@ -18,7 +18,7 @@
  * (with the health-details agreement, and its Not now) and the Pro page, and the same agreement as
  * an account set up before it meets it, before the app. The
  * sheets: the weight log,
- * the streak's days, Social's notifications and a run's share and
+ * the streak's days, Social's notifications and a run's share, options and
  * rename sheets,
  * with Food's two above.
  *
@@ -28,9 +28,14 @@
  * runner's welcome back on Home; a Circle's invite code live and expired,
  * in both sheets that show it; and the In progress strip on Home and on
  * Train, for a programme workout and for a saved routine's; and an empty
- * workout's review, with the sheets that say when it started and name it.
+ * workout's review, with the sheets that say when it started and name it,
+ * and the exercise picker that starts it, with a kit, a muscle and an
+ * exercise picked.
  * And circuit mode: its picker, a circuit at work and at rest, its end
  * question and its finish.
+ * And the everyday sheets (DESIGN_DECISIONS §14bd): water, My foods and how
+ * much, over Food; Load the bar, with its warm-up sets open; the question
+ * about a workout left half done; and the one about today's swaps.
  *
  * And the training plan's week and all sessions: the plan page, its week
  * reset (as opened, and after a week that felt like a bit much) with the
@@ -62,7 +67,7 @@ import { setTestUserTier } from "../helpers/testUserTier";
 import { emulatorActive } from "../helpers/emulator";
 import { SETUP, TRIAL_OFFER } from "../../src/test/journeyScreens";
 import { settleCommunity } from "../helpers/settleCommunity";
-import { brokenWords, layoutBreaks } from "../helpers/layoutBreaks";
+import { brokenWords, cutChoices, layoutBreaks } from "../helpers/layoutBreaks";
 import {
   openCircuit,
   runCircuitClock,
@@ -123,6 +128,7 @@ const SETTINGS_PAGES = [
   "run-plan",
   "nutrition",
   "pantry",
+  "widgets",
   "hidden-posts",
   "recently-deleted-meals",
   "health",
@@ -158,13 +164,16 @@ test.describe("large text", () => {
     });
   });
 
-  /** Measures the screen as it stands at each text size, then resets. */
+  /** Measures the screen as it stands at each text size, then resets.
+   *  `within` is the part to measure: a sheet, where the screen behind it
+   *  is measured on its own. */
   async function measure(
     page: Page,
     screen: string,
     width: number,
     found: string[],
-    more?: (page: Page) => Promise<string[]>
+    more?: (page: Page) => Promise<string[]>,
+    within = "body"
   ) {
     for (const scale of SCALES) {
       await page.evaluate((s) => {
@@ -182,7 +191,7 @@ test.describe("large text", () => {
           );
       });
       const breaks = [
-        ...(await layoutBreaks(page, "body *", "html", IGNORE)),
+        ...(await layoutBreaks(page, `${within} *`, "html", IGNORE)),
         ...(await brokenWords(page, IGNORE)),
         ...(more ? await more(page) : []),
       ];
@@ -210,6 +219,20 @@ test.describe("large text", () => {
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "";
     });
+  }
+
+  /** `measure`, and the words of the screen's switch at those sizes and at
+   *  the normal one, where a 320px phone cut "Leaderboard". */
+  async function measureWithSwitch(
+    page: Page,
+    screen: string,
+    width: number,
+    found: string[],
+    name: string
+  ) {
+    for (const cut of await cutChoices(page, name))
+      found.push(`${screen} ${width}px 100%: ${cut}`);
+    await measure(page, screen, width, found, (p) => cutChoices(p, name));
   }
 
   /** Waits for a screen's marker, then closes anything that opened over it. */
@@ -285,15 +308,15 @@ test.describe("large text", () => {
       await measure(page, "home", width, found);
 
       // The streak's days (Mob1 call 4): the seeded meals make a streak,
-      // so the flame opens its sheet.
+      // so the flame opens its page.
       await page
         .getByRole("button", { name: /-day streak, show the days$/ })
         .click();
       await page
-        .getByRole("dialog", { name: /-day streak$/ })
+        .getByRole("dialog", { name: "Your streak" })
         .waitFor({ state: "visible", timeout: 10_000 });
       await page.waitForTimeout(600);
-      await measure(page, "home-streak-sheet", width, found);
+      await measure(page, "home-streak", width, found);
       await page.keyboard.press("Escape");
 
       await page.goto("program");
@@ -449,6 +472,115 @@ test.describe("large text", () => {
       expect(found).toEqual([]);
     });
 
+    test(`the everyday sheets at ${width}px`, async ({ page }) => {
+      test.setTimeout(420_000);
+      await sizeTo(page, { width, height, touch });
+      await signInAsTestUser(page);
+      const found: string[] = [];
+      const sheet = page.getByRole("dialog");
+      const measureSheet = async (screen: string) => {
+        await sheet.last().waitFor({ state: "visible", timeout: 20_000 });
+        await page.waitForTimeout(900);
+        await measure(page, screen, width, found, undefined, "[role=dialog]");
+      };
+      const food = async () => {
+        await page.goto("food");
+        await ready(page, page.getByRole("button", { name: "Enter manually" }));
+      };
+
+      await food();
+      await page.getByRole("button", { name: /^Water/ }).click();
+      await measureSheet("food-water");
+      await food();
+      await page.getByRole("button", { name: /^My foods/ }).click();
+      await measureSheet("food-my-foods");
+      // A food the app knows, typed alone: its tap asks how much.
+      await food();
+      await page.getByLabel("What did you eat").fill("oatmeal");
+      await page
+        .getByRole("button", { name: /^Oatmeal.*Choose portion$/ })
+        .first()
+        .click();
+      await measureSheet("food-how-much");
+
+      /** Opens the first day of the plan, from `from`, that `has` one. */
+      const logSet = page.getByRole("button", { name: /^Log (set|warm-up)\b/ });
+      const openDay = async (from: number, has = logSet) => {
+        for (let day = from; day < 7; day++) {
+          await page.goto(`program?day=${day}&start=1`);
+          const open = await has
+            .first()
+            .waitFor({ state: "visible", timeout: 6_000 })
+            .then(() => true)
+            .catch(() => false);
+          if (open) return day;
+        }
+        throw new Error("no day of the plan opened");
+      };
+
+      const plates = page.getByRole("button", { name: "Plate calculator" });
+      const day = await openDay(0, plates);
+      const weight = page.getByRole("spinbutton", { name: /weight$/ }).first();
+      await weight.fill("82");
+      await weight.blur();
+      await plates.first().click();
+      await measureSheet("load-the-bar");
+      await page.getByRole("button", { name: /^Warm-up sets/ }).click();
+      await measureSheet("load-the-bar-warm-ups");
+      await page.keyboard.press("Escape");
+      await expect(sheet).toHaveCount(0);
+
+      /* Swap the first lift, then do every set: Finish asks whether the
+         swap stays. Nothing here is saved. */
+      await page
+        .getByRole("button", { name: /^More for / })
+        .first()
+        .click();
+      await page.getByRole("button", { name: /^Swap for today/ }).click();
+      await page
+        .getByRole("button", { name: /^Swap for today: / })
+        .first()
+        .click();
+      await expect(sheet).toHaveCount(0);
+
+      // One set in, starting a workout again asks about this one.
+      await logSet.first().click();
+      await page.waitForTimeout(600);
+      await page.goto(`program?day=${day}&start=1`);
+      await sheet
+        .getByRole("button", { name: "Resume workout", exact: true })
+        .waitFor({ timeout: 20_000 });
+      await measureSheet("resume-workout");
+      await sheet
+        .getByRole("button", { name: "Resume workout", exact: true })
+        .click();
+      await logSet.first().waitFor({ timeout: 20_000 });
+
+      const save = page.getByRole("button", { name: "Save workout" });
+      for (let i = 0; i < 60 && !(await save.isVisible()); i++) {
+        for (const field of await page
+          .getByRole("spinbutton", { name: /weight$/ })
+          .all())
+          if ((await field.isEnabled()) && !(await field.inputValue()))
+            await field.fill("16");
+        for (const name of ["End rest", "Skip rest", "Got it", "Log it anyway"])
+          await page
+            .getByRole("button", { name, exact: true })
+            .first()
+            .click({ timeout: 100 })
+            .catch(() => {});
+        await logSet
+          .first()
+          .click({ timeout: 1_000 })
+          .catch(() => {});
+        await page.waitForTimeout(150);
+      }
+      await save.click();
+      await measureSheet("which-swaps-stay");
+
+      expect(found).toEqual([]);
+    });
+
     test(`a workout and a run at ${width}px`, async ({ page }) => {
       test.setTimeout(300_000);
       await sizeTo(page, { width, height, touch });
@@ -480,7 +612,7 @@ test.describe("large text", () => {
 
       await page.goto("run");
       await page.waitForTimeout(2500);
-      await measure(page, "run-start", width, found);
+      await measureWithSwitch(page, "run-start", width, found, "Run location");
       const freeRun = page.getByRole("button", { name: /free run/i }).first();
       const launch = page
         .getByRole("button", { name: /^start( run)?$/i })
@@ -523,7 +655,7 @@ test.describe("large text", () => {
       await page.goto("/");
       await page
         .getByRole("heading", {
-          name: "Your training and food, planned together",
+          name: "Run. Lift. Or do both.",
         })
         .waitFor({ timeout: 20_000 });
       await measure(page, "welcome", width, found);
@@ -538,16 +670,19 @@ test.describe("large text", () => {
       await page
         .getByRole("radio", { name: "Run + strength", exact: true })
         .click();
-      await next();
       await measure(page, "setup-goal", width, found);
       await page.getByRole("radio", { name: /build muscle/i }).click();
       await next();
       await measure(page, "setup-days", width, found);
       await next();
       await page.getByRole("button", { name: /regular runner/i }).click();
-      // Where someone who runs already starts: the ongoing plan's card.
+      await measure(page, "setup-running-level", width, found);
+      // Where someone who runs already starts: the ongoing plan's screen.
+      await next();
       await measure(page, "setup-running-ongoing", width, found);
+      await page.getByRole("button", { name: "Back", exact: true }).click();
       await page.getByRole("radio", { name: /race plan/i }).click();
+      await next();
       await page.getByRole("radio", { name: /^full$/i }).click();
       // Run9: nothing is chosen for a new goal's event, and setup holds
       // until it is.
@@ -560,6 +695,8 @@ test.describe("large text", () => {
         .fill(
           new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10)
         );
+      // Everything the step can hold, its closed row open.
+      await page.locator("summary", { hasText: SETUP.fineTune }).click();
       // The widest a recent race's time gets: a marathon in 4:45:59.
       const recentRace = page.getByRole("region", { name: "Recent race" });
       await recentRace.getByRole("radio", { name: "Marathon" }).click();
@@ -594,6 +731,9 @@ test.describe("large text", () => {
       await page.getByRole("button", { name: "None", exact: true }).click();
       await next();
       await measure(page, "setup-about-you", width, found);
+      await page
+        .getByRole("textbox", { name: SETUP.name, exact: true })
+        .fill("Large text");
       await page.getByLabel("Weight (kg)", { exact: true }).fill("81.5");
       await page.getByLabel("Height (cm)", { exact: true }).fill("175");
       await page
@@ -605,9 +745,6 @@ test.describe("large text", () => {
       // Save your plan, where the account is made; the capture rig runs no
       // Functions, so the plan it then builds is refused, and the review
       // says so with Try again.
-      await page
-        .getByRole("textbox", { name: SETUP.name, exact: true })
-        .fill("Large text");
       await page
         .getByRole("button", { name: SETUP.saveNext, exact: true })
         .click();
@@ -670,6 +807,22 @@ test.describe("large text", () => {
       await page.waitForTimeout(800);
       await measure(page, "settings-pantry-food", width, found);
       await page.keyboard.press("Escape");
+      // Placing a private zone. The browser is not asked where it is, so
+      // the map stands on the account's last run, or the page says it has
+      // no place to show; Save is never tapped.
+      await page.goto("settings/privacy");
+      await page.getByRole("button", { name: "Add a zone" }).click();
+      await page
+        .getByRole("radiogroup", { name: "Hide everything within" })
+        .waitFor({ state: "visible", timeout: 20_000 });
+      await page.waitForTimeout(800);
+      await measureWithSwitch(
+        page,
+        "settings-privacy-zone",
+        width,
+        found,
+        "Hide everything within"
+      );
       expect(found).toEqual([]);
     });
 
@@ -684,6 +837,18 @@ test.describe("large text", () => {
       await ready(page, nav);
       await settleCommunity(page);
       await measure(page, "social-together", width, found);
+
+      // The inbox over it: its title and buttons, and nothing in it yet.
+      await page.getByRole("button", { name: /^Notifications/ }).click();
+      await page
+        .getByRole("dialog", { name: "Notifications" })
+        .waitFor({ state: "visible", timeout: 10_000 });
+      await page.waitForTimeout(800);
+      await measure(page, "social-inbox", width, found);
+      await page.keyboard.press("Escape");
+      await page
+        .getByRole("dialog", { name: "Notifications" })
+        .waitFor({ state: "hidden", timeout: 10_000 });
 
       // A challenge row, opened into its sheet.
       await page
@@ -710,7 +875,7 @@ test.describe("large text", () => {
       await ready(
         page,
         page
-          .getByText("Nothing from people you follow yet")
+          .getByText("Nobody you follow has posted yet")
           .or(page.getByText("You don’t follow anyone yet"))
           .or(
             page
@@ -797,9 +962,15 @@ test.describe("large text", () => {
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
 
-      // The same run's rename sheet.
-      await page.getByRole("button", { name: "Rename run" }).click();
+      // The same run's options, and the rename sheet they open.
+      await page.getByRole("button", { name: "More", exact: true }).click();
       await dialog.waitFor({ timeout: 10_000 });
+      await page.waitForTimeout(800);
+      await measure(page, "run-options-sheet", width, found);
+      await dialog.getByRole("button", { name: "Rename run" }).click();
+      await page
+        .getByRole("dialog", { name: "Rename run" })
+        .waitFor({ timeout: 10_000 });
       await page.waitForTimeout(800);
       await measure(page, "rename-run-sheet", width, found);
 
@@ -819,7 +990,7 @@ test.describe("large text", () => {
         await link.click();
         await page.waitForURL((url) => url.pathname.includes(href));
         await page.waitForTimeout(2000);
-        await measure(page, screen, width, found);
+        await measureWithSwitch(page, screen, width, found, "Exercise view");
       };
 
       await follow("history?view=lifting", "/history/exercise/", "exercise");
@@ -844,9 +1015,25 @@ test.describe("large text", () => {
       await page.goto("review");
       await ready(
         page,
-        page.getByRole("heading", { name: "Your week", exact: true })
+        page.getByRole("heading", {
+          name: /^(Week \w+|(Last|Your|Your first) week)$/,
+        })
       );
       await measure(page, "weekly-review", width, found);
+      // Its share sheet: the weekly print, with a switch for the minutes.
+      await page.getByRole("button", { name: "Share your week" }).click();
+      await page
+        .getByRole("button", { name: "Minutes" })
+        .waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(1_200);
+      await measure(
+        page,
+        "weekly-review-share",
+        width,
+        found,
+        undefined,
+        "[role=dialog]"
+      );
 
       // A meal's edit sheet, from yesterday's diary. seed:rich logs meals
       // on the five days up to the one it ran on, so yesterday has them
@@ -1036,21 +1223,22 @@ test.describe("large text", () => {
       await dialog.waitFor({ timeout: 10_000 });
       await page.waitForTimeout(800);
       await measure(page, "layout-sheet", width, found);
-      // One lifting day made a rest day (Lift, Run, Both, Rest), so the
-      // review has a change to say and the plan stays valid.
-      const liftDay = dialog.getByRole("button", { name: /: Lift\. / }).first();
-      const dayName = ((await liftDay.getAttribute("aria-label")) ?? "").split(
-        ":"
-      )[0];
-      const sameDay = dialog.getByRole("button", {
-        name: new RegExp(`^${dayName}: `),
-      });
-      for (let i = 0; i < 3; i++) await sameDay.click({ timeout: 10_000 });
+      // One lifting day made a rest day, so there is a change to review and
+      // the plan stays valid.
       await dialog
-        .getByRole("button", { name: "Review change" })
+        .getByRole("button", { name: /: Lift$/ })
+        .first()
         .click({ timeout: 10_000 });
       await dialog
-        .getByRole("heading", { name: "Review usual week" })
+        .getByRole("radio", { name: "Rest", exact: true })
+        .click({ timeout: 10_000 });
+      await page.waitForTimeout(500);
+      await measure(page, "layout-changed", width, found);
+      await dialog
+        .getByRole("button", { name: "Review changes" })
+        .click({ timeout: 10_000 });
+      await dialog
+        .getByRole("heading", { name: "Your new week" })
         .waitFor({ timeout: 10_000 });
       await page.waitForTimeout(800);
       await measure(page, "layout-review", width, found);
@@ -1292,7 +1480,20 @@ test.describe("large text", () => {
       await ready(page, strip(/ in progress$/));
       await measure(page, "train-in-progress-programme", width, found);
 
+      // The day's workout is still unfinished, so this one asks first.
       await page.goto("routine/rich-routine-push");
+      const other = page.getByRole("button", { name: "Start Push day" });
+      await other.waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(900);
+      await measure(
+        page,
+        "start-another",
+        width,
+        found,
+        undefined,
+        "[role=dialog]"
+      );
+      await other.click();
       await leaveAfterOneSet();
 
       await page.goto("");
@@ -1320,7 +1521,69 @@ test.describe("large text", () => {
         exact: true,
       });
       await ready(page, add);
+      await measure(page, "empty-workout", width, found, () =>
+        // Its suggestions' names keep room for their longest word, and the
+        // line between two rows starts where the names do.
+        page
+          .getByRole("button", { name: /^Add (?!exercise$)/ })
+          .evaluateAll((rows) =>
+            rows.flatMap((row) => {
+              const name = row.querySelector<HTMLElement>(".break-words")!;
+              name.style.overflowWrap = "normal";
+              const cut = name.scrollWidth - name.clientWidth;
+              name.style.overflowWrap = "";
+              const li = row.closest("li")!;
+              const line =
+                li.getBoundingClientRect().left +
+                parseFloat(getComputedStyle(li, "::after").left);
+              const off = Math.round(line - name.getBoundingClientRect().left);
+              return [
+                ...(cut > 1
+                  ? [`"${name.textContent}" breaks a word, ${cut}px short`]
+                  : []),
+                ...(li.nextElementSibling && Math.abs(off) > 1
+                  ? [`the line under "${name.textContent}" is ${off}px off`]
+                  : []),
+              ];
+            })
+          )
+      );
       await add.click();
+
+      // The exercise picker with a kit, a muscle and an exercise picked.
+      const picker = page.getByRole("dialog", { name: "Add exercise" });
+      await picker
+        .getByRole("combobox", { name: "Filter by equipment" })
+        .selectOption("Dumbbells");
+      const chest = picker.getByRole("button", { name: "Chest", exact: true });
+      await chest.click();
+      await picker.getByRole("checkbox").first().click();
+      await picker
+        .getByRole("button", { name: "Add 1 exercise", exact: true })
+        .waitFor({ timeout: 10_000 });
+      await page.waitForTimeout(600);
+      // It covers the whole screen, so what is under it is not on show.
+      const under = (visibility: string) =>
+        page.evaluate((v) => {
+          document.getElementById("root")!.style.visibility = v;
+        }, visibility);
+      await under("hidden");
+      await measure(page, "exercise-picker", width, found, async () => {
+        const cut = await chest.evaluate(
+          (chip) =>
+            chip.getBoundingClientRect().height -
+            chip.parentElement!.clientHeight
+        );
+        return cut > 1
+          ? [`the muscles' row cuts its chips by ${Math.round(cut)}px`]
+          : [];
+      });
+      await under("");
+      await picker.getByRole("button", { name: "Clear selection" }).click();
+      await picker
+        .getByRole("combobox", { name: "Filter by equipment" })
+        .selectOption("Any kit");
+
       await page
         .getByRole("textbox", { name: "Search exercises" })
         .fill("Push-Ups");

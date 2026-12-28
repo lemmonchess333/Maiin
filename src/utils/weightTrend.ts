@@ -1,3 +1,4 @@
+import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import {
   addLocalDays,
   localDateString,
@@ -175,11 +176,10 @@ export function projectGoalDate(args: {
   const eta = addLocalDays(measuredOn, Math.round(daysToGoal));
   if (eta < today) return null;
   const remainingDays = Math.round((eta.getTime() - today.getTime()) / DAY_MS);
-  const dateLabel = eta.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: eta.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-  });
+  const dateLabel =
+    eta.getFullYear() !== now.getFullYear()
+      ? formatDayMonthYear(eta)
+      : formatDayMonth(eta);
   return { date: dateLabel, weeks: Math.round(remainingDays / 7) };
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import TimedInterval from "./TimedInterval";
 import { Check } from "lucide-react";
 import { formatClock } from "@/utils/formatters";
 import type { SessionPlayer } from "@/hooks/useSessionPlayer";
@@ -74,12 +75,14 @@ function eyebrowLine(eyebrow: string): string {
 
 export default function IntervalStepShell({
   player,
+  timedEfforts = false,
   band,
   onSkip,
   manualDistance = false,
   paused = false,
 }: {
   player: SessionPlayer;
+  timedEfforts?: boolean;
   band?: [number, number];
   onSkip: () => void;
   /** Typed whole-run distance supplies no live segment odometer. */
@@ -113,7 +116,7 @@ export default function IntervalStepShell({
   if (isComplete) {
     return (
       <div className="text-center">
-        <p className="inline-flex items-center gap-1.5 text-lg font-bold text-white">
+        <p className="inline-flex items-center gap-1.5 text-h3 font-bold text-white">
           <Check
             className="size-5 shrink-0"
             style={{ color: THEME.success }}
@@ -131,6 +134,19 @@ export default function IntervalStepShell({
   }
 
   if (!current) return null;
+  // Only timed repeat sessions take the phase clock. A distance step,
+  // mixed prescription and treadmill keep their pace or belt controls.
+  if (timedEfforts && !manualDistance && current.target.kind === "duration") {
+    return (
+      <TimedInterval
+        player={player}
+        paused={!!paused}
+        eyebrow={eyebrowLine(stepEyebrow(current))}
+        headline={headlineFor(current, unit, band)}
+        onSkip={onSkip}
+      />
+    );
+  }
   const isDistanceBased = current.target.kind === "distance";
   const targetValue =
     current.target.kind === "distance"
@@ -194,7 +210,7 @@ export default function IntervalStepShell({
             </p>
           )}
           <p
-            className={`${manualDistance && isDistanceBased ? "text-lg" : "text-[length:clamp(24px,7.6vw,32px)]"} font-extrabold font-figure tabular-nums text-white shrink-0 leading-none`}
+            className={`${manualDistance && isDistanceBased ? "text-h3" : "text-[length:clamp(24px,7.6vw,32px)]"} font-extrabold font-figure tabular-nums text-white shrink-0 leading-none`}
           >
             {isDistanceBased
               ? (() => {
@@ -239,7 +255,7 @@ export default function IntervalStepShell({
         </div>
 
         {/* The prescription IS the headline — white for maximum contrast. */}
-        <p className="text-lg font-bold leading-tight text-white">
+        <p className="text-h3 font-bold text-white">
           {headlineFor(current, unit, band)}
         </p>
 

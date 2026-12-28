@@ -6,7 +6,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
-import ProgressStory from "../ProgressStory";
+import ProgressStory, { StoryRows } from "../ProgressStory";
 import { progressStory, type StoryInput } from "@/lib/progressStory";
 import {
   account,
@@ -29,20 +29,28 @@ const lifts = (now: Sets) => [
   ...daysOn(27, 0, THREE).map((n) => lifted(n, now)),
 ];
 
-function draw(over: Partial<StoryInput>) {
-  render(
+const UNITS = {
+  lift: "kg",
+  distance: "km",
+  bodyWeight: "kg",
+  todayKey: storyDay(0),
+} as const;
+
+function draw(
+  over: Partial<StoryInput>,
+  state: { waiting?: boolean; waitsAsBody?: boolean; arrived?: boolean } = {}
+) {
+  const story = state.waiting ? null : progressStory(account(over));
+  return render(
     <MemoryRouter>
       <ProgressStory
-        story={progressStory(account(over))!}
-        units={{
-          lift: "kg",
-          distance: "km",
-          bodyWeight: "kg",
-          todayKey: storyDay(0),
-        }}
+        story={story}
+        units={UNITS}
         week={{ status: "loading" }}
         sessionsLink={{ to: "/history/sessions", returnTo: "/history" }}
+        {...state}
       />
+      {story && <StoryRows story={story} units={UNITS} />}
     </MemoryRouter>
   );
 }
@@ -55,9 +63,11 @@ describe("ProgressStory", () => {
         ["Barbell Row", 55, 8],
       ]),
     });
-    const claim = screen.getByRole("heading", { level: 2 });
+    const [claim, rows] = screen.getAllByRole("heading", { level: 2 });
+    expect(rows).toHaveTextContent("What went up");
     expect(claim).toHaveTextContent("You’re stronger than a month ago");
-    expect(claim.className).toMatch(/\btext-hero\b/);
+    // As large as the page's own title, and the largest text under it.
+    expect(claim.className).toMatch(/\btext-h1\b/);
     expect(within(claim).getByText("stronger").className).toMatch(/lifting/);
     expect(
       screen.getByRole("img", {
@@ -101,5 +111,45 @@ describe("ProgressStory", () => {
         name: "Your last 12 runs by distance, the longest 14.0 km on 20 Dec",
       })
     ).toBeInTheDocument();
+  });
+
+  it("waits with the body unlit in its place, and says nothing it might take back", () => {
+    const { container } = draw({}, { waiting: true });
+    expect(screen.getByRole("status")).toHaveAccessibleName("Loading");
+    expect(screen.queryByRole("heading")).toBeNull();
+    const front = screen.getByTestId("story-body-waiting-front");
+    expect(front.querySelector('[data-tier]:not([data-tier=""])')).toBeNull();
+    // The light comes with the lit muscles, never before.
+    expect(container.querySelector(".story-light")).toBeNull();
+  });
+
+  it("waits on a plain stage for someone whose story is a chart", () => {
+    draw({}, { waiting: true, waitsAsBody: false });
+    expect(screen.queryByTestId("story-body-waiting-front")).toBeNull();
+  });
+
+  it("lights the body over the unlit one as it arrives", () => {
+    const up = {
+      workouts: lifts([
+        ["Bench Press", 65, 8],
+        ["Barbell Row", 55, 8],
+      ]),
+    };
+    const { container, unmount } = draw(up, { arrived: true });
+    expect(screen.getByTestId("story-body-waiting-front")).toBeInTheDocument();
+    expect(container.querySelector(".story-light.part-in")).not.toBeNull();
+    // A return to the page, already read, stands as it is.
+    unmount();
+    const back = draw(up);
+    expect(screen.queryByTestId("story-body-waiting-front")).toBeNull();
+    expect(back.container.querySelector(".part-in")).toBeNull();
+  });
+
+  it("claims nothing when there is nothing it can say", () => {
+    draw({});
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(
+      "Your training this month"
+    );
+    expect(screen.queryByRole("img")).toBeNull();
   });
 });

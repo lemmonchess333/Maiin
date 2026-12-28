@@ -33,7 +33,8 @@ export type SummaryMetric = "sessions" | "volume" | "distance";
 export interface SummaryFigure {
   /** Which bars this figure puts on the chart. */
   metric: SummaryMetric;
-  value: string;
+  /** Null when a list it is counted from didn't load. */
+  value: string | null;
   /** The words under the number: "sessions", "kg lifted", "km run". */
   unit: string;
   change: SummaryChange | null;
@@ -41,6 +42,14 @@ export interface SummaryFigure {
    *  (`rangeChangeReading`), shown while it is the chart's figure. */
   reading?: ChartReadingLine | null;
 }
+
+/** What didn't load, and the figures that need it. */
+const MISSING_LINE = {
+  runs: "Sessions and distance need your runs, which couldn’t load.",
+  workouts:
+    "Sessions and weight lifted need your workouts, which couldn’t load.",
+  both: "These need your workouts and runs, which couldn’t load.",
+} as const;
 
 /** Drawing units; the SVG scales to the card's width. */
 const CHART_W = 300;
@@ -91,6 +100,7 @@ export default function PeriodSummaryCard({
   granularity,
   plannedThisWeek,
   distanceUnit,
+  missing = null,
   sessionsLink,
 }: {
   title: string;
@@ -113,11 +123,20 @@ export default function PeriodSummaryCard({
   plannedThisWeek: number;
   /** The reader's distance unit, for the distance bars' description. */
   distanceUnit: DistanceUnit;
+  /** A list that didn't load: the figures that need it are dashes, never a
+   *  nought, and a line says why. */
+  missing?: "workouts" | "runs" | "both" | null;
   /** The saved-session list for this exact window, with a way back to Analytics. */
   sessionsLink?: { to: string; returnTo: string };
 }) {
   const liftUnit = useLiftUnit();
-  const [metric, setMetric] = useState<SummaryMetric>("sessions");
+  const [picked, setMetric] = useState<SummaryMetric>("sessions");
+  /* The chart draws a figure that loaded: the one picked, or else the
+     first there is. */
+  const known = figures.filter((f) => f.value !== null);
+  const metric = known.some((f) => f.metric === picked)
+    ? picked
+    : (known[0]?.metric ?? picked);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   /* The bars rise once a visit, after the Performance card's above them
      have begun (the mock's order). A range or a metric chosen afterwards
@@ -175,11 +194,13 @@ export default function PeriodSummaryCard({
     0,
     figures.findIndex((f) => f.metric === metric)
   );
-  const reading = figures[selectedIndex]?.reading ?? null;
+  const reading = known.length
+    ? (figures[selectedIndex]?.reading ?? null)
+    : null;
 
   function choose(index: number) {
     const figure = figures[index];
-    if (!figure) return;
+    if (!figure || figure.value === null) return;
     haptic("select");
     optionRefs.current[index]?.focus();
     setMetric(figure.metric);
@@ -187,8 +208,11 @@ export default function PeriodSummaryCard({
 
   /* The WAI-ARIA radio group, as SegmentedControl implements it: the
      arrows move the choice and the focus together, wrapping. */
-  function onKeyDown(event: KeyboardEvent, index: number) {
-    const last = figures.length - 1;
+  function onKeyDown(event: KeyboardEvent, from: number) {
+    /* Past a figure with nothing to draw. */
+    const open = figures.flatMap((f, i) => (f.value === null ? [] : [i]));
+    const index = open.indexOf(from);
+    const last = open.length - 1;
     const target =
       event.key === "ArrowRight" || event.key === "ArrowDown"
         ? index === last
@@ -205,7 +229,7 @@ export default function PeriodSummaryCard({
               : null;
     if (target === null) return;
     event.preventDefault();
-    choose(target);
+    choose(open[target]);
   }
 
   return (
@@ -228,27 +252,30 @@ export default function PeriodSummaryCard({
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
-              {comparedWith ? `Compared with ${comparedWith}` : sinceLabel}
+              {comparedWith && known.length > 0
+                ? `Compared with ${comparedWith}`
+                : sinceLabel}
             </p>
             {reading?.waiting && <ChartReading line={reading} />}
           </>
         )}
       </div>
 
-      {/* The figures are the chart's switch. Their backgrounds reach into
-          the card's padding, so the numbers still start on the title's
-          edge. */}
-      {/* Three across while 17em of card allows (a 320px phone at the
+      {/* The figures are the chart's switch: the one drawn stands on a bar
+          of ink. In light it was a grey box with a grey outline, and an
+          outline there means "type here". Their padding reaches into the
+          card's, so the numbers still start on the title's edge. */}
+      {/* Three across while 16em of card allows (a 320px phone at the
           designed size), one per row below that: at larger text "52.8k"
           was wider than a third of the card. */}
       <div className="@container -mx-2">
         <div
           role="radiogroup"
           aria-label="Show on the chart"
-          className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-1"
+          className="grid grid-cols-3 @max-[16em]:grid-cols-1 gap-1"
         >
           {figures.map((f, i) => {
-            const selected = i === selectedIndex;
+            const selected = i === selectedIndex && f.value !== null;
             return (
               <button
                 key={f.metric}
@@ -258,23 +285,46 @@ export default function PeriodSummaryCard({
                 type="button"
                 role="radio"
                 aria-checked={selected}
+                disabled={f.value === null}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => choose(i)}
                 onKeyDown={(event) => onKeyDown(event, i)}
                 className={cn(
-                  "min-w-0 rounded-lg px-2 py-2 text-left",
+                  // From the top, so the three figures stand on one line whether
+                  // or not each has a change under it.
+                  "relative flex min-w-0 flex-col justify-start rounded-lg px-2 py-2 text-left",
                   "active:scale-[0.97] motion-safe:transition-[background-color,scale]",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                  selected && "bg-muted ring-1 ring-inset ring-border"
+                  selected &&
+                    "dark:bg-muted dark:ring-1 dark:ring-inset dark:ring-border"
                 )}
               >
-                <span className="block text-h2 font-extrabold font-figure tabular-nums leading-tight text-foreground">
-                  {f.value}
+                {selected && (
+                  <span
+                    aria-hidden="true"
+                    data-picked-bar=""
+                    className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-foreground dark:hidden"
+                  />
+                )}
+                <span
+                  className={cn(
+                    "block text-h2 font-extrabold font-figure",
+                    f.value === null
+                      ? "text-muted-foreground"
+                      : "text-foreground"
+                  )}
+                >
+                  {f.value ?? (
+                    <>
+                      <span aria-hidden="true">–</span>
+                      <span className="sr-only">Not loaded:</span>
+                    </>
+                  )}
                 </span>
                 <span className="block text-sm text-muted-foreground truncate">
                   {f.unit}
                 </span>
-                {f.change && comparedWith && (
+                {f.value !== null && f.change && comparedWith && (
                   <span
                     className={cn(
                       "block text-xs font-semibold",
@@ -300,24 +350,33 @@ export default function PeriodSummaryCard({
                     lifting to compare, no figure has a change until the
                     read lands, and the row grew a line under the chart's
                     switch when it did. */}
-                {!f.change && f.reading?.pending && comparedWith && (
-                  <span
-                    aria-hidden="true"
-                    data-testid="change-pending"
-                    className="block text-xs font-semibold"
-                  >
-                    <SkeletonText className="font-mono tabular-nums">
-                      {`↑ ${f.value}`}
-                    </SkeletonText>
-                  </span>
-                )}
+                {f.value !== null &&
+                  !f.change &&
+                  f.reading?.pending &&
+                  comparedWith && (
+                    <span
+                      aria-hidden="true"
+                      data-testid="change-pending"
+                      className="block text-xs font-semibold"
+                    >
+                      <SkeletonText className="font-mono tabular-nums">
+                        {`↑ ${f.value}`}
+                      </SkeletonText>
+                    </span>
+                  )}
               </button>
             );
           })}
         </div>
       </div>
 
-      {bins.length > 0 && (
+      {missing && (
+        <p className="text-sm text-muted-foreground text-pretty">
+          {MISSING_LINE[missing]}
+        </p>
+      )}
+
+      {bins.length > 0 && known.length > 0 && (
         <div className="@container">
           <svg
             ref={entrance}
@@ -418,7 +477,7 @@ export default function PeriodSummaryCard({
                      larger text. Where they are narrower than the longest
                      word, the row below takes over. */
                   className={cn(
-                    "min-w-0 leading-tight",
+                    "min-w-0",
                     span.align === "left" && "text-left",
                     span.align === "center" && "text-center",
                     span.align === "right" && "text-right",
@@ -440,7 +499,7 @@ export default function PeriodSummaryCard({
               need more card before each is named (`binAxis`): six weeks,
               on a Monday, need more than five. Wide-first. */}
           <div
-            className={`mt-1 hidden ${axis.ends} justify-between gap-2 text-xs leading-tight text-muted-foreground`}
+            className={`mt-1 hidden ${axis.ends} justify-between gap-2 text-xs text-muted-foreground`}
             data-testid="axis-ends"
             aria-hidden="true"
           >

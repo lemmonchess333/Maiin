@@ -58,7 +58,7 @@ import {
 } from "@/lib/nlFoodParser";
 import type { ParsedFood, FoodSuggestion } from "@/lib/nlFoodParser";
 import { modelNumber, parseModelNumber, safeNum } from "@/lib/foodParseHelpers";
-import { BookOpen, Pencil, X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 const FoodAnalyzer = lazyRetry(() => import("@/components/FoodAnalyzer"));
 /* The sheets a tap opens load with the tap, not with the page: Food's
@@ -77,6 +77,9 @@ const loadEditServingsSheet = () =>
   import("@/components/food/EditServingsSheet");
 const loadFinishDaySheet = () => import("@/components/food/FinishDaySheet");
 const CopyEntrySheet = lazyRetry(loadCopyEntrySheet);
+const CopyMealSheet = lazyRetry(
+  () => import("@/components/food/CopyMealSheet")
+);
 const QuickMealPortionSheet = lazyRetry(loadQuickMealPortionSheet);
 const HeroDrillDownSheet = lazyRetry(loadHeroDrillDownSheet);
 const ServingSizeDrawer = lazyRetry(loadServingSizeDrawer);
@@ -128,10 +131,16 @@ import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useVoiceFoodInput } from "@/hooks/useVoiceFoodInput";
 import { useWidgetFoodSection } from "@/hooks/useHomeWidgetSections";
 import FoodHeroCard from "@/components/food/FoodHeroCard";
+import { useRingHandedOff } from "@/lib/ringHandoff";
 import FoodMacroRow from "@/components/food/FoodMacroRow";
+import MetabolismCard from "@/components/food/MetabolismCard";
+import MyFoodsRow from "@/components/food/MyFoodsRow";
+import PlanLevelOffer from "@/components/food/PlanLevelOfferCard";
+import RaceCutOffer from "@/components/food/RaceCutOfferCard";
+import { StepActivityOffer } from "@/components/food/StepActivityOfferCard";
 import FoodLogFlight from "@/components/food/FoodLogFlight";
 import { useFoodLogFlight } from "@/hooks/useFoodLogFlight";
-import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
+import { foodArtKindFor, foodArtUrl, logHeading } from "@/lib/foodArt";
 import FoodTimeline from "@/components/food/FoodTimeline";
 import FoodDateBar from "@/components/food/FoodDateBar";
 import FoodTargetsLink from "@/components/food/FoodTargetsLink";
@@ -166,6 +175,7 @@ import type {
   PantrySuggestion,
   QuickAddSection,
   OffFailure,
+  OFFResult,
 } from "@/components/food/FoodSuggestionsDropdown";
 import {
   MEAL_LABELS,
@@ -215,24 +225,6 @@ const NL_EXAMPLE_PROMPTS = [
 // so the extracted child components (FoodComposerCard,
 // FoodSuggestionsDropdown) share the same identity without prop-
 // drilling.
-
-interface OFFResult {
-  name: string;
-  brand: string;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  fiber?: number;
-  sugar?: number;
-  sodium?: number;
-  micros?: import("@/hooks/useMeals").MealMicros;
-  servingSize: string;
-  /** F2: signal from the OFF mapper. See the OFFResult export in
-   *  FoodSuggestionsDropdown.tsx for the contract — the two type
-   *  defs stay aligned. */
-  unitConfidence?: "high" | "low";
-}
 
 export default function Food() {
   const uid = useUid();
@@ -689,8 +681,10 @@ export default function Food() {
   /* The hero draws in when Food opens. A day switch remounts it (the
      `key` below, which also resets its log haptic and celebration
      guards), and from then on it arrives at the day's figures rather
-     than counting up from zero on every tap of the week strip. */
+     than counting up from zero on every tap of the week strip. Nor does it
+     draw in while Home's wheel grows into it (`ringHandoff.ts`). */
   const [heroDrawIn, setHeroDrawIn] = useState(true);
+  const heroArriving = useRingHandedOff();
   if (prevDate !== selectedDate) {
     setDateDir(selectedDate > prevDate ? 1 : -1);
     setPrevDate(selectedDate);
@@ -1113,9 +1107,24 @@ export default function Food() {
     };
   }, [offFailedEmpty, retryOffSearch]);
 
+  /* "2 eggs, toa" is a meal half written, so a match finishes its words. A
+     food typed alone was a search, and its match opens how much, as an
+     online one does (owner, 26 December 2026, DESIGN_DECISIONS §14bd): it
+     used to fill the box and wait for Send. */
+  const suggestionsFill = applyFoodSuggestionToInput(nlInput, "x") !== "x";
   const handleSuggestionSelect = (suggestion: FoodSuggestion) => {
-    setNlInput(applyFoodSuggestionToInput(nlInput, suggestion.name));
-    setSuggestionsActive(false);
+    if (suggestionsFill) {
+      setNlInput(applyFoodSuggestionToInput(nlInput, suggestion.name));
+      setSuggestionsActive(false);
+      return;
+    }
+    const { serving, ...figures } = suggestion;
+    handleOFFSelect({
+      ...figures,
+      brand: "",
+      servingSize: serving,
+      known: true,
+    });
   };
 
   const handleOFFSelect = (food: OFFResult) => {
@@ -1196,7 +1205,7 @@ export default function Food() {
       void addFavourite({ ...food, source: "search" });
       setOffDrawerFood(null);
       notifyMealsLogged(uid, [added.id], `Logged ${food.name}`, {
-        path: "barcode",
+        path: food.known ? "typeahead" : "barcode",
       });
       // No success toast — the food appears in the meal list and the
       // macro tiles animate, which is the confirmation. See ToastProvider
@@ -1485,6 +1494,10 @@ export default function Food() {
 
   /* A row's entries on their way to another day (the edit sheet's Copy to
      another day). */
+  const [copyMeal, setCopyMeal] = useState<{
+    date: string;
+    slot: MealKey;
+  } | null>(null);
   const [copyingEntries, setCopyingEntries] = useState<Meal[] | null>(null);
   const handleCopyEntry = async (
     date: string,
@@ -2516,7 +2529,7 @@ export default function Food() {
         actions={<FoodTargetsLink />}
         banner={<FoodOfflineBanner />}
       >
-        {mealsError ? readError : <FoodSkeleton />}
+        {mealsError ? readError : <FoodSkeleton header={false} />}
       </PageShell>
     );
   }
@@ -2553,13 +2566,13 @@ export default function Food() {
         <m.div
           data-testid="food-hero-swipe-zone"
           data-no-page-swipe
-          className="space-y-4 touch-pan-y"
+          className="food-day-card space-y-4 touch-pan-y"
           style={{ x: daySwipe.offsetX }}
           {...daySwipe.bindProps}
         >
           <FoodHeroCard
             key={`wheel-${selectedDate}`}
-            drawIn={heroDrawIn}
+            drawIn={heroDrawIn && !heroArriving}
             holdWheel={logFlight.holdWheel}
             selectedDate={selectedDate}
             isToday={isToday}
@@ -2582,7 +2595,7 @@ export default function Food() {
           ) && (
             <FoodMacroRow
               key={`macros-${selectedDate}`}
-              drawIn={heroDrawIn}
+              drawIn={heroDrawIn && !heroArriving}
               dailyTargets={dailyTargets}
               dailyTotals={dailyTotals}
             />
@@ -2762,6 +2775,7 @@ export default function Food() {
           inputRef={inputRef}
           showSuggestions={showSuggestions || showQuickAdd}
           suggestions={suggestions}
+          suggestionsFill={suggestionsFill}
           offResults={offResults}
           pantryResults={pantrySuggestions}
           quickAdd={quickAddSection}
@@ -2867,9 +2881,12 @@ export default function Food() {
           </div>
         </Card>
       )}
+      {/* What fits the rest of today, where "Your usual" stands when there
+          is one (owner, 26 December 2026, DESIGN_DECISIONS §14bd). */}
       {finishLeft && (
         <FinishDayRow
           count={finishFoods.length}
+          foods={finishFoods.map((s) => s.food.name)}
           onOpen={() => {
             trackFoodEvent("food_fits_opened", {
               itemCount: finishFoods.length,
@@ -2889,6 +2906,31 @@ export default function Food() {
               if (ok) trackFoodEvent("food_fits_logged");
               return ok;
             }}
+          />
+        </Suspense>
+      )}
+      {copyMeal && uid && (
+        <Suspense fallback={null}>
+          <CopyMealSheet
+            key={uid}
+            uid={uid}
+            slot={copyMeal.slot}
+            sourceDate={copyMeal.date}
+            sources={getMealsForDate(copyMeal.date).filter(
+              (m) =>
+                !pendingDeleteIds.has(m.id) && mealSlotFor(m) === copyMeal.slot
+            )}
+            today={todayStr}
+            minDate={minDateStr}
+            budgetFor={(date, accepted) => ({
+              eaten: sumMealTotals(
+                getMealsForDate(date).filter(
+                  (m) => !pendingDeleteIds.has(m.id) && !accepted.includes(m.id)
+                )
+              ).calories,
+              target: dayTargets.get(date)?.calories,
+            })}
+            onClose={() => setCopyMeal(null)}
           />
         </Suspense>
       )}
@@ -3006,7 +3048,7 @@ export default function Food() {
           mealSlotFor, shown in each row's caption, and moved via the
           row's edit sheet. Targeting a slot for NEW logs stays on the
           composer pills. */}
-      <m.div variants={pageItemVariant} className="space-y-3">
+      <m.div variants={pageItemVariant} className="space-y-4">
         {/* Keyed by day, as the hero above is: a new day is a new list,
             not the old day's rows folding away among the new ones, sliding
             in from the direction stepped on the date bar. */}
@@ -3030,6 +3072,7 @@ export default function Food() {
             onEdit={setEditingGroup}
             onRepeat={repeatDiaryRow}
             isToday={isToday}
+            heading={logHeading(selectedDate, todayStr)}
           />
         </div>
 
@@ -3040,10 +3083,12 @@ export default function Food() {
             <Button
               variant="secondary"
               fullWidth
+              /* Room round its two lines, where it takes two. */
+              className="py-2.5"
               loading={copyingPreviousDay}
               onClick={() => void handleCopyPreviousDay()}
             >
-              <span>
+              <span className="text-balance">
                 {isToday
                   ? "Copy yesterday’s meals"
                   : "Copy the day before’s meals"}{" "}
@@ -3057,6 +3102,24 @@ export default function Food() {
             </Button>
           )}
 
+        {/* What asks something is under the log, so the day's meals start on
+            the first screen and a question arriving late moves none of them
+            (§14ay). */}
+        {/* A plan that now holds more or less training than the target counts
+            offers the target that fits it (G1), for every account. With
+            nothing to ask, someone losing weight through a race build whose
+            running leaves little is offered a slower cut (G2), and then last
+            week's steps against the activity level the target assumes
+            (whole-app grill Q31): an offer of the level they fall in. The
+            steps' offer is the phone's only; never on the web. */}
+        {isToday && (
+          <PlanLevelOffer targets={dailyTargets}>
+            <RaceCutOffer targets={dailyTargets}>
+              <StepActivityOffer targets={dailyTargets} />
+            </RaceCutOffer>
+          </PlanLevelOffer>
+        )}
+
         {/* Water for the day on screen, past days included (Mob2, call
             2). Isolated: a failed water read costs this row, not the
             diary above it. */}
@@ -3067,25 +3130,16 @@ export default function Food() {
         </SectionErrorBoundary>
 
         {uid && (
-          <Button
-            variant="secondary"
-            fullWidth
-            onClick={() => {
+          <MyFoodsRow
+            count={keptFoodCount}
+            onOpen={() => {
               haptic("light");
               setMyFoodsOpen(true);
             }}
-          >
-            <BookOpen className="size-4" aria-hidden="true" />
-            <span>
-              My foods &amp; recipes
-              {keptFoodCount > 0 && (
-                <span className="ml-1.5 font-mono tabular-nums text-muted-foreground">
-                  ({keptFoodCount})
-                </span>
-              )}
-            </span>
-          </Button>
+          />
         )}
+
+        {isToday && <MetabolismCard targets={dailyTargets} />}
       </m.div>
 
       {/* The page's one Pro offer, under the diary (owner, 28 November
@@ -3325,6 +3379,13 @@ export default function Food() {
             }}
             onCancel={() => setEditingGroup(null)}
             onSave={applyServingsChange}
+            onCopyMeal={() => {
+              setCopyMeal({
+                date: selectedDate,
+                slot: mealSlotFor(editingGroup.meals[0]),
+              });
+              setEditingGroup(null);
+            }}
             onCopy={() => {
               setCopyingEntries(editingGroup.meals);
               setEditingGroup(null);

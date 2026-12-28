@@ -148,9 +148,7 @@ describe("on the web", () => {
     render(<HealthRunsSetting />);
     expect(flow.refresh).not.toHaveBeenCalled();
     expect(screen.getByRole("switch", { name: LABEL })).toBeDisabled();
-    expect(
-      screen.getByText("Apple Health is read in the Tropos iPhone app.")
-    ).toBeInTheDocument();
+    expect(screen.getByText("In the Tropos iPhone app")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "See a sample" }));
     expect(flow.replay).toHaveBeenCalledWith("ana");
   });

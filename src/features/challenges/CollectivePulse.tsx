@@ -4,8 +4,8 @@ import {
   distanceUnitLabel,
   spokenDistanceUnit,
 } from "@/lib/distanceUnits";
-import { ChevronRight, Footprints } from "lucide-react";
-import { THEME } from "@/lib/theme";
+import { ChevronRight } from "lucide-react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import type { Challenge } from "./useChallenges";
 import {
   COLLECTIVE_RUNNERS_MIN_VISIBLE,
@@ -13,6 +13,8 @@ import {
   collectiveTotal,
   showsCollectiveGoal,
 } from "./collectiveGoal";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 /**
  * SOC-P1e — the collective-kilometres pulse strip.
@@ -58,29 +60,20 @@ export default function CollectivePulse({
   const inner = (
     <>
       <div className="flex items-center gap-3">
-        <div
-          className="size-8 rounded-lg flex items-center justify-center shrink-0"
-          style={{ background: `${THEME.running}14` }}
-        >
-          <Footprints size={16} style={{ color: THEME.running }} />
+        <div className="size-[36px] rounded-xl bg-running/10 flex items-center justify-center shrink-0">
+          <RunIcon className="size-5 text-running-strong" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground leading-snug">
             {challenge.name}
           </p>
           <p className="text-xs text-muted-foreground leading-snug">
-            <span className="font-mono tabular-nums font-semibold text-foreground">
-              {totalText}
-            </span>{" "}
-            of <span className="font-mono tabular-nums">{targetText}</span>{" "}
-            {label}
+            <span className="font-semibold text-foreground">{totalText}</span>{" "}
+            of {targetText} {label}
             {runners >= COLLECTIVE_RUNNERS_MIN_VISIBLE && (
               <>
-                {" · "}
-                <span className="font-mono tabular-nums">
-                  {runners.toLocaleString()}
-                </span>{" "}
-                runners
+                {"\u00A0· "}
+                {runners.toLocaleString()} runners
               </>
             )}
           </p>
@@ -101,8 +94,8 @@ export default function CollectivePulse({
         aria-label={`Community total: ${totalText} of ${targetText} ${spokenDistanceUnit(unit, 2)}`}
       >
         <div
-          className="h-full rounded-full"
-          style={{ width: `${pct}%`, background: THEME.running }}
+          className="h-full rounded-full bg-running"
+          style={{ width: `${pct}%` }}
         />
       </div>
     </>
@@ -113,16 +106,15 @@ export default function CollectivePulse({
       <button
         type="button"
         onClick={onOpen}
-        className="w-full min-h-[44px] text-left p-3 rounded-xl bg-card border border-border/40 surface-flat dark:border-transparent active:scale-[0.99] transition-transform"
+        className={cn(
+          "w-full min-h-[44px] text-left p-3 rounded-xl bg-card surface-flat",
+          PRESS_CARD
+        )}
       >
         {inner}
       </button>
     );
   }
 
-  return (
-    <div className="p-3 rounded-xl bg-card border border-border/40 surface-flat dark:border-transparent">
-      {inner}
-    </div>
-  );
+  return <div className="p-3 rounded-xl bg-card surface-flat">{inner}</div>;
 }

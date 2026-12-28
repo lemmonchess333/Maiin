@@ -68,15 +68,18 @@ export default function VerifyEmailNotice({
   };
 
   return (
-    <div role="status" className="rounded-xl bg-muted/50 px-3.5 py-3 space-y-3">
+    <div
+      role="status"
+      className="rounded-xl bg-card p-3 surface-flat space-y-3"
+    >
       <p className="flex items-start gap-2 text-sm text-foreground">
         <MailWarning
-          className="size-4 shrink-0 mt-0.5 text-muted-foreground"
+          className="size-4 shrink-0 mt-0.5 text-warning-strong"
           aria-hidden="true"
         />
         <span>Verify your email to {action}. The link is in your inbox.</span>
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
           className="flex-1"
@@ -91,7 +94,7 @@ export default function VerifyEmailNotice({
           loading={checking}
           onClick={confirm}
         >
-          I have verified
+          I’ve verified
         </Button>
       </div>
     </div>

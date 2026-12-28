@@ -44,6 +44,7 @@ import {
 } from "@/lib/dateHelpers";
 import type { LongRunOffer } from "@/features/program/carriedRun";
 import type { UserProfile } from "@/lib/auth";
+import { DistanceUnitContext } from "@/hooks/useDistanceUnit";
 import { generateSchedule } from "@/lib/scheduleUtils";
 import { formatDayMonth } from "@/utils/formatters";
 import { withStartOnArrival } from "@/features/run/startOnArrival";
@@ -651,7 +652,7 @@ describe("ProgrammeRunSection — A1c 'Manage Run Plan' deeplink", () => {
     // machine text), human-readable target date, and the countdown.
     expect(screen.getByRole("heading", { name: "10K" })).toBeInTheDocument();
     expect(screen.getByText(/16 Jul 2099/)).toBeInTheDocument();
-    expect(screen.getByText(/days out/i)).toBeInTheDocument();
+    expect(screen.getByText(/days? to go/i)).toBeInTheDocument();
     // Edit affordance is the muted-gray text-link (navigation discipline),
     // not a coral fill.
     const editBtn = screen.getByRole("button", { name: /Edit run plan/i });
@@ -1401,10 +1402,41 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
       },
     } as Partial<UserProfile>);
     expect(metaLine()).toMatch(/^15 km · about 100 min\b/);
+    // Two facts, so the line breaks between them: as one unbreaking fact the
+    // minutes ran out of the card at twice the text size on a small phone.
+    const whole = Array.from(document.querySelectorAll(".whitespace-nowrap"));
+    const facts = whole.map((el) => el.textContent);
+    expect(facts).toContain("15 km");
+    expect(facts).toContain("about 100 min");
     confirmed.unmount();
     renderToday({});
     expect(metaLine()).toMatch(/^15 km\b/);
     expect(metaLine()).not.toMatch(/about \d+ min/);
+  });
+
+  it("gives today's long run in miles to a runner on miles", () => {
+    renderWith(
+      <DistanceUnitContext value="mi">
+        <ProgrammeRunSection
+          {...commonProps()}
+          profile={makeProfile({})}
+          programState={makeProgramState([
+            makeRunDay({
+              id: "runday_long",
+              templateId: "long_15k",
+              status: "planned",
+              date: TODAY_KEY,
+              dayIndex: TODAY_DOW,
+            }),
+          ])}
+        />
+      </DistanceUnitContext>
+    );
+    const line = Array.from(document.querySelectorAll("p"))
+      .map((el) => el.textContent ?? "")
+      .find((text) => text.startsWith("Due today"));
+    expect(line).toContain("9.3 mi");
+    expect(line).not.toContain("15 km");
   });
 
   it("Run21 (3): today's run card says what it is, how it should feel, why and what to do", () => {
@@ -2965,16 +2997,24 @@ describe("ProgrammeRunSection — the starter goal (Run9)", () => {
     const props = { ...commonProps(), profile: starterProfile() };
     mockRecentRuns = [hard(0), hard(2)] as never;
     const { unmount } = renderSection(props, starterState(2));
-    expect(screen.getByText("Repeat this week?")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Repeat this week" }));
+    const offer = { name: /Repeat this week\?/ };
+    fireEvent.click(screen.getByRole("button", offer));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Repeat this week" })
+    );
     await waitFor(() => expect(props.repeatRunWeek).toHaveBeenCalledWith(true));
     unmount();
     // Closed, the goal's own card keeps it.
     const closed = renderSection(props, starterState(2));
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText("Repeat this week?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", offer));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Not this week" })
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("Repeat this week?")).toBeNull()
+    );
     expect(
-      screen.getByRole("button", { name: "Repeat this week" })
+      await screen.findByRole("button", { name: "Repeat this week" })
     ).toBeInTheDocument();
     closed.unmount();
     // Asked for: said, with the way back, and not offered again.
@@ -2993,8 +3033,9 @@ describe("ProgrammeRunSection — the starter goal (Run9)", () => {
     said.unmount();
     mockRecentRuns = [{ ...runOn(dayOfThisWeek(1)), ranAll: "short" }] as never;
     renderSection(props, starterState(2));
+    fireEvent.click(screen.getByRole("button", offer));
     expect(
-      screen.getByText(/You stopped a run early this week/)
+      await screen.findByText(/You stopped a run early this week/)
     ).toBeInTheDocument();
     vi.useRealTimers();
   });
@@ -3236,7 +3277,10 @@ describe("the ease-week nudge on every plan with runs (Eng1 call 17)", () => {
       />
     );
     expect(screen.getByText("Take this week easier?")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Review easier week" }));
+    fireEvent.click(screen.getByText("Take this week easier?"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review easier week" })
+    );
     expect(await screen.findByText("Long 10K")).toBeInTheDocument();
     expect(screen.queryByText(/Your race date stays put/)).toBeNull();
   });
@@ -3281,7 +3325,7 @@ describe("the ease-week nudge on every plan with runs (Eng1 call 17)", () => {
     expect(card).toHaveClass("rounded-xl");
     expect(card).not.toHaveClass("rounded-2xl");
     // Secondary button rather than a second competing neutral filled primary CTA
-    expect(startBtn.className).toMatch(/bg-muted|border/);
+    expect(startBtn.className).toMatch(/--quiet-fill|border/);
   });
 });
 

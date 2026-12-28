@@ -48,9 +48,12 @@ vi.mock("@/hooks/useOnlineStatus", () => ({
 import ShareComposerSheet from "../ShareComposerSheet";
 import {
   compose,
+  composeSettled,
   resolveCompose,
   type ActivityPreview,
+  type PostRoute,
 } from "@/lib/shareComposer";
+import { restoreRealTimers } from "@/test/fakeTimers";
 import {
   finishShareStart,
   savedShareDefault,
@@ -74,9 +77,11 @@ function openSheet(uid = UID, preview = WORKOUT) {
   return promise;
 }
 
-function rememberBox(): HTMLInputElement {
-  return screen.getByRole("checkbox") as HTMLInputElement;
-}
+/** The answer's reach: "Every workout from now on". */
+const every = () =>
+  screen.getByRole("radio", { name: /^Every .* from now on$/ });
+const one = () => screen.getByRole("radio", { name: /^Just this / });
+const isEvery = () => every().getAttribute("aria-checked") === "true";
 
 /** The answers the sheet saved on the account, one call per save. */
 function saved(): ShareDefaults[] {
@@ -98,47 +103,41 @@ describe("ShareComposerSheet", () => {
   it("starts with a session-only choice and no audience default", () => {
     render(<ShareComposerSheet />);
     void openSheet();
-    expect(rememberBox().checked).toBe(false);
-    expect(screen.getByText(/Applies to this session only/)).toBeTruthy();
+    expect(isEvery()).toBe(false);
+    expect(screen.queryByText(/do this by themselves/)).toBeNull();
   });
 
   it("sharing once does not save a default for the next workout", async () => {
     render(<ShareComposerSheet />);
     const first = openSheet();
-    fireEvent.click(
-      screen.getByRole("button", { name: /share to followers/i })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Followers" }));
     await expect(first).resolves.toEqual({
       visibility: "followers",
       caption: "",
     });
     expect(saved()).toEqual([]);
     void openSheet();
-    expect(rememberBox().checked).toBe(false);
+    expect(isEvery()).toBe(false);
   });
 
   it("declining once does not suppress the next sharing choice", async () => {
     render(<ShareComposerSheet />);
     const first = openSheet();
-    fireEvent.click(
-      screen.getByRole("button", { name: /don’t share this one/i })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Don’t share" }));
     await expect(first).resolves.toBeNull();
     expect(saved()).toEqual([]);
     void openSheet();
-    expect(rememberBox()).toBeTruthy();
+    expect(one()).toHaveAttribute("aria-checked", "true");
   });
 
   it("remembers an audience on the account only after an explicit opt-in and choice", async () => {
     render(<ShareComposerSheet />);
     const first = openSheet();
-    fireEvent.click(rememberBox());
+    fireEvent.click(every());
     expect(
-      screen.getByText(/apply automatically to future workouts/)
+      screen.getByText(/^Your workouts will do this by themselves/)
     ).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: /share to followers/i })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Followers" }));
     await first;
     // Workouts only; runs keep whatever they had.
     expect(saved()).toEqual([{ workout: "followers" }]);
@@ -151,10 +150,8 @@ describe("ShareComposerSheet", () => {
   it("allows an explicit never-share default", async () => {
     render(<ShareComposerSheet />);
     const first = openSheet();
-    fireEvent.click(rememberBox());
-    fireEvent.click(
-      screen.getByRole("button", { name: /don’t share future workouts/i })
-    );
+    fireEvent.click(every());
+    fireEvent.click(screen.getByRole("button", { name: "Don’t share" }));
     await expect(first).resolves.toBeNull();
     expect(saved()).toEqual([{ workout: "never" }]);
     expect(
@@ -162,15 +159,15 @@ describe("ShareComposerSheet", () => {
     ).toEqual({ kind: "hold", reason: "never" });
   });
 
-  it("closing after ticking remember never saves a default", async () => {
+  it("closing after picking every workout never saves a default", async () => {
     render(<ShareComposerSheet />);
     const first = openSheet();
-    fireEvent.click(rememberBox());
+    fireEvent.click(every());
     fireEvent.keyDown(document, { key: "Escape" });
     await expect(first).resolves.toBeNull();
     expect(saved()).toEqual([]);
     void openSheet();
-    expect(rememberBox().checked).toBe(false);
+    expect(isEvery()).toBe(false);
   });
 
   it("saves run defaults independently after explicit opt-in", async () => {
@@ -180,12 +177,12 @@ describe("ShareComposerSheet", () => {
       type: "run",
       title: "Easy run",
     });
-    expect(rememberBox().checked).toBe(false);
-    fireEvent.click(rememberBox());
-    expect(screen.getByText(/apply automatically to future runs/)).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: /don’t share future runs/i })
-    );
+    expect(isEvery()).toBe(false);
+    fireEvent.click(every());
+    expect(
+      screen.getByText(/^Your runs will do this by themselves/)
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Don’t share" }));
     await expect(first).resolves.toBeNull();
     expect(saved()).toEqual([{ run: "never" }]);
   });
@@ -193,9 +190,9 @@ describe("ShareComposerSheet", () => {
   it("allows the user to change their mind about remembering", async () => {
     render(<ShareComposerSheet />);
     const first = openSheet();
-    fireEvent.click(rememberBox());
-    fireEvent.click(rememberBox());
-    fireEvent.click(screen.getByRole("button", { name: /make public/i }));
+    fireEvent.click(every());
+    fireEvent.click(one());
+    fireEvent.click(screen.getByRole("button", { name: "Everyone" }));
     await expect(first).resolves.toEqual({ visibility: "public", caption: "" });
     expect(saved()).toEqual([]);
   });
@@ -206,9 +203,97 @@ describe("ShareComposerSheet", () => {
     // or mutate share defaults on its behalf.
     render(<ShareComposerSheet />);
     const first = openSheet("someone-else");
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByText("Push Day")).toBeNull();
     await expect(first).resolves.toBeNull();
     expect(saved()).toEqual([]);
+  });
+});
+
+describe("ShareComposerSheet — the answer and its post", () => {
+  const dialog = () => screen.getByRole("dialog", { hidden: true });
+  const followers = () => screen.getByRole("button", { name: "Followers" });
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => restoreRealTimers());
+  const pass = (ms: number) => act(async () => vi.advanceTimersByTime(ms));
+
+  it("keeps the answer lit while the post goes out, ticks it once it is in, then goes", async () => {
+    render(<ShareComposerSheet />);
+    void openSheet();
+    await pass(0);
+    fireEvent.click(followers());
+    expect(followers()).toHaveAttribute("aria-busy", "true");
+    expect(dialog()).toHaveAttribute("data-state", "open");
+
+    act(() => composeSettled(true));
+    expect(followers()).not.toHaveAttribute("aria-busy");
+    expect(dialog()).toHaveAttribute("data-state", "open");
+    await pass(500);
+    expect(dialog()).toHaveAttribute("data-state", "closed");
+  });
+
+  it("goes at once when the post failed: the finish screen says so", async () => {
+    render(<ShareComposerSheet />);
+    void openSheet();
+    await pass(0);
+    fireEvent.click(followers());
+    act(() => composeSettled(false));
+    expect(dialog()).toHaveAttribute("data-state", "closed");
+  });
+
+  it("does not wait on a slow post", async () => {
+    render(<ShareComposerSheet />);
+    void openSheet();
+    await pass(0);
+    fireEvent.click(followers());
+    await pass(1600);
+    expect(dialog()).toHaveAttribute("data-state", "closed");
+  });
+});
+
+describe("ShareComposerSheet — what the post shows of the route", () => {
+  const point = (i: number) => ({ lat: 51.5 + i / 1000, lon: -0.1 });
+  const line = [point(0), point(1), point(2)];
+  const show = (hidden: PostRoute["hidden"], routePreview = line) => {
+    render(<ShareComposerSheet />);
+    void openSheet(UID, {
+      type: "run",
+      title: "Long run",
+      meta: ["13.50 km"],
+      route: { routePreview, mapLine: routePreview, hidden },
+    });
+  };
+
+  it.each([
+    [200, "Your first and last 200 m are hidden"],
+    // Rounded down: never says more is hidden than is.
+    [118.7, "Your first and last 110 m are hidden"],
+    [0, "Your whole route shows, start and finish too"],
+    ["all", "No map: your privacy settings couldn’t load"],
+  ] as const)(
+    "says it true to the settings and the run: %s",
+    (hidden, words) => {
+      show(hidden);
+      expect(
+        screen.getByText(
+          (_, el) => el?.tagName === "SPAN" && el.textContent === words
+        )
+      ).toBeInTheDocument();
+    }
+  );
+
+  it("draws the shared route, and nothing where none is shared", () => {
+    show(200);
+    expect(
+      screen.getByRole("img", { name: "The route your post shows" })
+    ).toBeTruthy();
+    act(() => resolveCompose(null));
+    cleanup();
+    show("all", []);
+    expect(
+      screen.queryByRole("img", { name: "The route your post shows" })
+    ).toBeNull();
   });
 });
 
@@ -294,12 +379,10 @@ describe("ShareComposerSheet — a restricted account (S4e)", () => {
     render(<ShareComposerSheet />);
     void openSheet();
     expect(screen.getByText("Your account is restricted")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Followers" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Everyone" })).toBeDisabled();
     expect(
-      screen.getByRole("button", { name: /share to followers/i })
-    ).toBeDisabled();
-    expect(screen.getByRole("button", { name: /make public/i })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: /don’t share this one/i })
+      screen.getByRole("button", { name: "Don’t share" })
     ).not.toBeDisabled();
   });
 });

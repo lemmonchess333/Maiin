@@ -37,6 +37,7 @@ export default function AnniversaryGate({
   startDay,
   runs,
   held = false,
+  onShowingChange,
 }: {
   uid: string;
   /** The saved session; null until it is saved. */
@@ -45,6 +46,9 @@ export default function AnniversaryGate({
   /** Every saved run, when the finish screen already holds them. */
   runs?: readonly SavedRun[] | null;
   held?: boolean;
+  /** Told as one comes up and as the last one goes, so the finish asks
+   *  nothing over it. */
+  onShowingChange?: (showing: boolean) => void;
 }) {
   const [due, setDue] = useState<DueAnniversary[]>([]);
 
@@ -69,6 +73,10 @@ export default function AnniversaryGate({
   }, [uid, session, startDay, runs]);
 
   const current = held ? null : (due[0] ?? null);
+  const showing = current !== null;
+  useEffect(() => {
+    onShowingChange?.(showing);
+  }, [showing, onShowingChange]);
 
   const shown = useCallback(() => {
     if (current) void markAnniversaryShown(uid, current.kind, current.day);

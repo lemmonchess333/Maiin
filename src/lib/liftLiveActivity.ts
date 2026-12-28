@@ -34,6 +34,8 @@
  * tab's title (`restOutside.ts`). The Settings switch turns it off
  * (`liveActivitySetting.ts`).
  */
+import { LIFT_ACTIVITY_LINK } from "@/lib/liftActivityLink";
+import { formatClock } from "@/utils/formatters";
 import { logger } from "@/lib/logger";
 import {
   endCard,
@@ -42,6 +44,7 @@ import {
 } from "@/lib/liveActivities";
 import {
   liveActivitiesOn,
+  hideLiftDetails,
   onLiveActivitiesSetting,
 } from "@/lib/liveActivitySetting";
 import {
@@ -86,6 +89,7 @@ type Phase = "set" | "rest" | "restOver" | "allDone";
 interface Rest {
   /** When it ends, ms. */
   endsAt: number;
+  pausedSeconds?: number;
 }
 
 type Hex = `#${string}`;
@@ -186,7 +190,7 @@ const line: LayoutElement = {
     { fontSize: 13 },
     { color: TEXT_MUTED },
     { monospacedDigit: true },
-    { lineLimit: 1 },
+    { lineLimit: 2 },
   ],
 };
 
@@ -401,12 +405,27 @@ function wanted(): {
 } | null {
   if (!session || !liveActivitiesOn()) return null;
   const phase = phaseNow();
+  const paused = phase === "rest" ? rest?.pausedSeconds : undefined;
+  const hidden = hideLiftDetails();
+  const art = hidden ? null : session.art;
+  const data = liftCardData(session, phase);
+  if (hidden) {
+    data.pose = "";
+    data.name = "Workout";
+    data.line = phase === "allDone" ? data.line : "Open Tropos for details";
+    if (phase === "set") data.figure = "Lifting";
+  }
+  if (paused !== undefined) {
+    data.kicker = "Rest paused";
+    data.figure = formatClock(paused);
+    data.fact = data.figure;
+  }
   // A rest over shows its words, not its countdown: the set's layout.
-  const timed = phase === "rest" ? rest : null;
+  const timed = phase === "rest" && paused === undefined ? rest : null;
   return {
-    layoutKey: `${session.art ?? ""}|${timed ? timed.endsAt : "set"}`,
-    data: liftCardData(session, phase),
-    art: session.art,
+    layoutKey: `${art ?? ""}|${timed ? timed.endsAt : "set"}`,
+    data,
+    art,
     rest: timed,
   };
 }
@@ -467,7 +486,7 @@ async function reconcile(): Promise<void> {
         systemActionForegroundColor: LIFT,
         keyLineTint: LIFT,
         // Tapping the card opens the app wherever it was.
-        widgetUrl: "tropos://workout",
+        widgetUrl: LIFT_ACTIVITY_LINK,
       },
     });
     shown = {
@@ -513,6 +532,7 @@ export function showLiftRest(next: Rest | null): Promise<void> {
   clearRest();
   if (next) {
     rest = next;
+    if (next.pausedSeconds !== undefined) return sync();
     // Asleep, a timer waits until the app wakes, and says so then.
     restOverTimer = setTimeout(
       () => {

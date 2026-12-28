@@ -28,15 +28,21 @@ import {
   writeSessionJson,
 } from "@/lib/sessionStore";
 import Button from "@/components/ui/Button";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import RacePlanProNote from "@/components/program/RacePlanProNote";
 import { IconButton } from "@/components/ui/IconButton";
-import RangeInput from "@/components/ui/RangeInput";
+import BackButton from "@/components/ui/BackButton";
+import DisclosureSummary from "@/components/ui/DisclosureSummary";
 import ChoiceRadioGroup, {
   type ChoiceRadioOption,
 } from "@/components/onboarding/ChoiceRadioGroup";
 import { resolvePlanRevealCover } from "@/lib/planPhotos";
+import SetupCover from "@/components/onboarding/SetupCover";
+import SetupTheme from "@/components/onboarding/SetupTheme";
+import { openingDay } from "@/lib/weekPreviewDay";
+import { useScrollerCover } from "@/hooks/useScrollerCover";
+import { useKeyboardInset } from "@/hooks/useKeyboardInset";
+import "@/components/onboarding/setup.css";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
@@ -47,6 +53,7 @@ import AccountFormLead, {
   type AccountFormMessage,
 } from "@/components/auth/AccountFormLead";
 import BodyInputs from "@/components/onboarding/BodyInputs";
+import { advanceAnswer } from "@/components/onboarding/advanceAnswer";
 import WeekPreview from "@/components/onboarding/WeekPreview";
 import FirstLiftPreview from "@/components/onboarding/FirstLiftPreview";
 import InjuryChangesList from "@/components/onboarding/InjuryChangesList";
@@ -88,6 +95,7 @@ import {
   saveSignedOutDraft,
   clearOnboardingDraft,
   HEALTH_CONSENT_STEP,
+  RUN_PLAN_STEP,
   SPORT_STEP,
   ONBOARDING_MAX_STEP,
   ONBOARDING_STEP_IDS,
@@ -144,7 +152,7 @@ import { lighterWeeksScheduled } from "@/features/program/weekPrescription";
 import RevealLifting from "@/components/onboarding/RevealLifting";
 import { finishTimeLabel } from "@/lib/runLabels";
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
-import { Check, ChevronRight, ArrowLeft, UserRound, X } from "lucide-react";
+import { Check, ChevronRight, UserRound, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import LiftWeekQuestion from "@/components/onboarding/LiftWeekQuestion";
 import LiftKitQuestion from "@/components/onboarding/LiftKitQuestion";
@@ -213,7 +221,7 @@ import { legTrimEffect } from "@/lib/legTrimEffect";
 import UsualDaysQuestion, {
   type UsualDays,
 } from "@/components/onboarding/UsualDaysQuestion";
-import { fewestDaysFor } from "@/lib/scheduleUtils";
+import { fewestDaysFor, liftIndexForDayOfWeek } from "@/lib/scheduleUtils";
 import {
   clearPendingInvite,
   pendingInviteUnchanged,
@@ -273,7 +281,24 @@ const CHAPTERS = [
    details (8, Priv1 call 1), then a lifter's limitations (4), then the
    numbers (5): every question about the person's body comes after it, so
    the limitations moved here from Your setup. */
-const CHAPTER_FOR_STEP = [0, 1, 2, 1, 3, 3, 4, 4, 3, 0];
+const CHAPTER_FOR_STEP = [0, 1, 2, 1, 3, 3, 4, 4, 3, 0, 1];
+/* Runs in a planned week. A row like the lift days', since both answer
+   "how many"; one was a row and the other a slider. */
+const RUN_DAY_OPTIONS = Array.from(
+  { length: 8 - MIN_RACE_RUN_DAYS },
+  (_, i) => {
+    const value = String(i + MIN_RACE_RUN_DAYS);
+    return { value, label: value };
+  }
+);
+/* The steps whose Continue waits for an answer and says which. The line
+   keeps its place once the answer lands, so the page above never jumps. */
+const STEPS_WITH_HINT: readonly number[] = [2, 3, 4, 5, RUN_PLAN_STEP];
+/** "weight and height", "name, weight and height". */
+const andList = (words: readonly string[]) =>
+  words.length < 2
+    ? words.join("")
+    : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 /* The age the calorie estimate shows before a year of birth is given; the
    plan is never made with it, since the step waits for the year. */
 const AGE_BEFORE_ANSWER = 30;
@@ -282,7 +307,7 @@ const STEP_META = [
     "What would you like to work towards?",
     "Choose the focus for your training plan.",
   ],
-  ["Find your starting rhythm", "Choose how often you lift, and for how long."],
+  ["How often?", "Choose how often you lift, and for how long."],
   [LIFT_KIT_QUESTION.title, LIFT_KIT_QUESTION.hint],
   [
     "How does running fit in?",
@@ -291,51 +316,42 @@ const STEP_META = [
   [LIFT_LIMITS_QUESTION.title, LIFT_LIMITS_QUESTION.hint],
   [
     "Start with your numbers",
-    "These set your nutrition targets and your initial loads.",
+    "Your name, then what sets your food targets and starting weights.",
   ],
   ["Review your plan", "Check your answers before creating your plan."],
   ["Your plan", "Your first week, built from your answers."],
   [HEALTH_CONSENT_COPY.title, HEALTH_CONSENT_COPY.stored],
   // DS12 call 2: the sport, setup's first question.
-  [
-    "How do you want to train?",
-    "Start with one or both. You can add the other any time.",
-  ],
+  ["How do you train?", "You can change this any time."],
+  // The plan chosen on the running step; a race says its own (`Your race`).
+  ["Your running plan", "What you want from it, and where you start from."],
 ];
-/* Each goal uses Tropos's drawn exercise / runner art beside its words,
-   keeping onboarding visually unified with Train without mismatched
-   stock photos. Support my running takes the running tone. */
+/* The goal pills retain descriptions for assistive technology. */
 const GOALS: ChoiceRadioOption<PrimaryGoal>[] = [
   {
     value: "hypertrophy",
     label: goalLabel("hypertrophy"),
     desc: "Higher reps, more volume",
-    art: { kind: "exercise", id: "db-curl" },
   },
   {
     value: "strength",
     label: goalLabel("strength"),
     desc: "Heavier lifts, lower reps",
-    art: { kind: "exercise", id: "squat" },
   },
   {
     value: "fat_loss",
     label: goalLabel("fat_loss"),
-    desc: "Keeps your muscle as you lose fat",
-    art: { kind: "exercise", id: "kettlebell-swing" },
+    desc: "Keeps muscle as you lose fat",
   },
   {
     value: "general",
     label: goalLabel("general"),
     desc: "Balanced training",
-    art: { kind: "exercise", id: "push-ups" },
   },
   {
     value: "running",
     label: goalLabel("running"),
-    desc: "Lifting that complements your runs",
-    art: { kind: "run", pose: "run-easy" },
-    tone: "running",
+    desc: "Lifting that suits your runs",
   },
 ];
 
@@ -348,21 +364,18 @@ const ACTIVITIES: ChoiceRadioOption<OnboardingActivity>[] = [
     label: "Run + strength",
     desc: "Lifts and runs in one week",
     art: { kind: "hybrid" },
-    tone: "neutral",
   },
   {
     value: "running",
     label: "Running first",
     desc: "Runs only. Add lifting any time",
     art: { kind: "run", pose: "run-easy" },
-    tone: "running",
   },
   {
     value: "lifting",
     label: "Strength first",
     desc: "Lifts only. Add runs any time",
     art: { kind: "exercise", id: "bench-press" },
-    tone: "lifting",
   },
 ];
 
@@ -430,7 +443,12 @@ export default function Onboarding() {
     () => onboardingActivity(draft)
   );
   const hasLifting = trainingActivity !== "running";
-  const flow = onboardingFlow(trainingActivity);
+  /* The flow the draft was saved in, for the step setup opens on; the flow
+     as the answers stand is `flow`, below them. */
+  const draftFlow = onboardingFlow(
+    trainingActivity,
+    draft?.runMode === "race_prep" || !!draft?.rollingGoal
+  );
   const storedStep =
     draft?.step === 6
       ? 7
@@ -456,11 +474,11 @@ export default function Onboarding() {
     () =>
       !!draft &&
       !hasCurrentHealthConsent({ version: draft.healthConsentVersion }) &&
-      flow.indexOf(storedStep) > flow.indexOf(HEALTH_CONSENT_STEP)
+      draftFlow.indexOf(storedStep) > draftFlow.indexOf(HEALTH_CONSENT_STEP)
   );
   const [step, setStep] = useState(() => {
     if (askConsentFirst) return HEALTH_CONSENT_STEP;
-    return resumeStepIn(flow, storedStep);
+    return resumeStepIn(draftFlow, storedStep);
   });
   /* Which way the last step change went: forward on Continue, back on Back
      and on an edit from the review. A step shown when setup opens (a fresh
@@ -488,7 +506,6 @@ export default function Onboarding() {
   /* Start my plan was pressed without a name it can publish: the field says
      why from then on, rather than greeting an empty box with an error. */
   const [nameAsked, setNameAsked] = useState(false);
-  const nameRef = useRef<HTMLInputElement>(null);
   /* Soc15: a friend's invite code, from a link opened on this device or
      typed on the last step. Used once the plan is made. */
   const [inviteCode, setInviteCode, inviteRevision] = useInviteCodeInput(
@@ -525,7 +542,9 @@ export default function Onboarding() {
   );
   /* Running first answers the goal (Support my running), since its flow
      asks no lifting goal; leaving Running first unasks it again. */
-  const goalFromSportRef = useRef(false);
+  const [liftGoalPreference, setLiftGoalPreference] = useState(
+    draft?.liftGoalPreference
+  );
   const [runningConfirmed, setRunConfirmed] = useState(
     draft?.runConfirmed ?? pastStep(3)
   );
@@ -557,7 +576,11 @@ export default function Onboarding() {
   );
   const [primaryGoal, setPrimaryGoal] = useState<
     OnboardingDraft["primaryGoal"]
-  >(draft?.primaryGoal ?? "hypertrophy");
+  >(
+    trainingActivity === "running"
+      ? "running"
+      : (draft?.primaryGoal ?? "hypertrophy")
+  );
   const [liftDaysPreference, setDaysPerWeek] = useState<
     Exclude<OnboardingDraft["daysPerWeek"], 0>
   >(draft?.liftDaysPreference ?? (draft?.daysPerWeek || 4));
@@ -624,6 +647,17 @@ export default function Onboarding() {
     trainingActivity === "running" || runFrequency === "new";
   const runMode =
     chosenRunMode === "starter" && !starterOffered ? "freeform" : chosenRunMode;
+  /** A race or an ongoing plan has a screen of its own after this one. */
+  const runPlanAhead =
+    runConfirmed &&
+    runFrequency !== "none" &&
+    (runMode === "race_prep" || runMode === "rolling");
+  const flow = onboardingFlow(trainingActivity, runPlanAhead);
+  // Read where a step is counted, not a reason to count it again.
+  const runPlanAheadRef = useRef(runPlanAhead);
+  useEffect(() => {
+    runPlanAheadRef.current = runPlanAhead;
+  });
   /** The run mode setup saves: a plan with no race date is free running's,
    *  with its goal beside it. */
   const draftRunMode = runMode === "rolling" ? "freeform" : runMode;
@@ -631,7 +665,7 @@ export default function Onboarding() {
   // The starter goal's runs a week, two or three, three unless asked for
   // two; apart from a race plan's, which starts at two (Pgm7 A7).
   const [starterRunDays, setStarterRunDays] = useState<number>(() =>
-    draft?.runMode === "starter"
+    draft?.runMode === "starter" || draft?.runDaysPicked
       ? Math.min(STARTER_MOST_RUNS_A_WEEK, Math.max(2, draft.weeklyRunDays))
       : STARTER_MOST_RUNS_A_WEEK
   );
@@ -640,7 +674,16 @@ export default function Onboarding() {
     Math.max(MIN_RACE_RUN_DAYS, draft?.weeklyRunDays ?? MIN_RACE_RUN_DAYS)
   );
   // The runs a week the plan is built on: the starter goal's own count.
+  const [runDaysPicked, setRunDaysPicked] = useState(
+    draft?.runDaysPicked ?? false
+  );
   const planRunDays = runMode === "starter" ? starterRunDays : weeklyRunDays;
+  function pickRunDays(value: string) {
+    const days = Number(value);
+    setRunDaysPicked(true);
+    setWeeklyRunDays(days);
+    setStarterRunDays(Math.min(STARTER_MOST_RUNS_A_WEEK, days));
+  }
   const [raceDistance, setRaceDistance] = useState<RaceDistance>(
     draft?.raceDistance ?? "10k"
   );
@@ -755,6 +798,7 @@ export default function Onboarding() {
       runMode: draftRunMode,
       rollingGoal: draftRollingGoal,
       weeklyRunDays: planRunDays,
+      runDaysPicked,
       raceDistance,
       raceTargetDate,
       raceEntry,
@@ -780,6 +824,7 @@ export default function Onboarding() {
       weightDisplayUnit,
       returnToReview,
       trainingActivity,
+      liftGoalPreference,
       liftDaysPreference,
       sessionMinutes,
       barbellAtHome,
@@ -808,6 +853,7 @@ export default function Onboarding() {
       draftRunMode,
       draftRollingGoal,
       planRunDays,
+      runDaysPicked,
       raceDistance,
       raceTargetDate,
       raceEntry,
@@ -834,6 +880,7 @@ export default function Onboarding() {
       weightDisplayUnit,
       returnToReview,
       trainingActivity,
+      liftGoalPreference,
       liftDaysPreference,
       sessionMinutes,
       barbellAtHome,
@@ -883,13 +930,45 @@ export default function Onboarding() {
     trackSetupStarted();
   }, []);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const nameWanted = useRef(false);
+  const [fineTuneOpen, setFineTuneOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const revealRef = useRef<HTMLDivElement>(null);
+  const keyboard = useKeyboardInset();
+  // WKWebView reports the keyboard after focus. Bring the active field
+  // back into view when the space above it changes, including a switch
+  // between the full keyboard and a number pad.
+  useEffect(() => {
+    const field = document.activeElement;
+    if (
+      keyboard &&
+      field instanceof HTMLInputElement &&
+      scrollRef.current?.contains(field)
+    ) {
+      // Allow the browser's own focus scroll to finish before centring it.
+      const frame = requestAnimationFrame(() => {
+        if (document.activeElement === field) {
+          field.scrollIntoView?.({ block: "center", behavior: "instant" });
+        }
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [keyboard]);
   useEffect(() => {
     trackLifecycle("onboarding_step_viewed", {
       step: STEP_IDS[step],
-      stepIndex: onboardingFlow(trainingActivity).indexOf(step),
+      stepIndex: onboardingFlow(
+        trainingActivity,
+        runPlanAheadRef.current
+      ).indexOf(step),
     });
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    // Sent back from the review for a name: the field is where to be.
+    if (nameWanted.current) {
+      nameWanted.current = false;
+      document.getElementById("onboarding-name")?.focus();
+      return;
+    }
     headingRef.current?.focus({ preventScroll: true });
   }, [step, trainingActivity]);
   /* Not now and Go back change the agreement's whole screen: it starts
@@ -1076,6 +1155,10 @@ export default function Onboarding() {
   const askedPullUps = asksPullUps(equipment, pullUpBar, experience)
     ? pullUps
     : undefined;
+  // Before a hybrid athlete has answered the running question, show the
+  // ongoing plan we would suggest. Nothing is saved as a running answer.
+  const suggestRuns =
+    step === 1 && trainingActivity === "both" && !runConfirmed;
   const plan = useMemo(
     () =>
       buildOnboardingPlan(
@@ -1088,7 +1171,7 @@ export default function Onboarding() {
           experience,
           runFrequency,
           runMode: draftRunMode,
-          rollingGoal: draftRollingGoal,
+          rollingGoal: suggestRuns ? rollingGoal : draftRollingGoal,
           weeklyRunDays: planRunDays,
           raceDistance,
           raceTargetDate,
@@ -1123,6 +1206,8 @@ export default function Onboarding() {
       runFrequency,
       draftRunMode,
       draftRollingGoal,
+      suggestRuns,
+      rollingGoal,
       planRunDays,
       raceDistance,
       raceTargetDate,
@@ -1241,8 +1326,9 @@ export default function Onboarding() {
       injuries,
     ]
   );
-  /* The name step is the last; the word filter loads from the first, and
-     until it has, the name waits (valid false, nothing to say). */
+  /* The name is asked first on the numbers step; the word filter loads from
+     setup's first screen, and until it has, the name waits (valid false,
+     nothing to say). */
   const wordFilter = useWordFilter();
   const displayNameValidation = validateDisplayName(displayName, wordFilter);
   const nameMessage =
@@ -1258,6 +1344,8 @@ export default function Onboarding() {
      (`rollingGoalForRace`) until a date is set, so a race picked with no
      date is a plan, said as one under the date field, and the step goes
      on. A date in the past still holds it. */
+  const asksRace =
+    runConfirmed && runFrequency !== "none" && runMode === "race_prep";
   const validRun =
     runConfirmed &&
     !(
@@ -1292,6 +1380,19 @@ export default function Onboarding() {
     fewestDays === 0 ||
     trainingDays === null ||
     trainingDays.length >= fewestDays;
+  /* Fine-tune's own line, in the order its questions stand. */
+  const asksLegTrim =
+    asksRace && hasLifting && legTrimCut > 0 && racePreview.status !== "empty";
+  const fineTune = [
+    asksRace && "climb",
+    asksLegTrim && "leg sessions",
+    askRecentRace && "a recent race",
+    runConfirmed && fewestDays > 0 && "your days",
+  ].filter((part): part is string => Boolean(part));
+  const fineTuneHolds =
+    (asksRace && raceClimbM === null) ||
+    Boolean(recentRace && "error" in recentRace) ||
+    !usualDaysHold;
   const answersValid =
     activityConfirmed &&
     goalConfirmed &&
@@ -1308,19 +1409,20 @@ export default function Onboarding() {
     goalConfirmed,
     usualDaysOnRunStep || usualDaysHold,
     equipmentConfirmed && experienceConfirmed,
-    validRun && (!usualDaysOnRunStep || usualDaysHold),
+    runPlanAhead || (validRun && (!usualDaysOnRunStep || usualDaysHold)),
     injuries.length > 0,
-    validBody,
+    validBody && displayNameValidation.valid,
     true,
     answersValid && displayNameValidation.valid,
     // The agreement's own button is the answer: I agree always goes on.
     true,
-    activityConfirmed,
+    activityConfirmed && goalConfirmed,
+    validRun && usualDaysHold,
   ];
-  /* The review's button stays live while only the name stands in the way:
-     the name sits under the plan, below the fold on a phone, and a button
-     that did nothing gave no clue where to look. Held only while the word
-     filter loads, when there is nothing yet to say about the name. */
+  /* The review's button stays live while only the name stands in the way
+     (a name the word filter has come to refuse, an answer kept from before
+     setup asked it here): it goes back to the question. Held only while the
+     word filter loads, when there is nothing yet to say about the name. */
   const nameLoading =
     !displayNameValidation.valid && displayNameValidation.problem === null;
   const buttonDisabled =
@@ -1407,13 +1509,17 @@ export default function Onboarding() {
           ? !healthConsentGiven
           : s === 1 && hasLifting
             ? !liftDaysConfirmed || !canAdvance[1]
-            : !canAdvance[s])
+            : // Edited from the review, the race or the goal is next: it
+              // was one screen with this one.
+              s === RUN_PLAN_STEP
+              ? step === 3 || !canAdvance[s]
+              : !canAdvance[s])
     ) ?? 7;
   const advance = () => {
     if (step === 7 && answersValid && !displayNameValidation.valid) {
       setNameAsked(true);
-      nameRef.current?.scrollIntoView({ block: "center" });
-      nameRef.current?.focus({ preventScroll: true });
+      nameWanted.current = true;
+      edit(5);
       return;
     }
     if (!canAdvance[step] || pending.current) return;
@@ -1480,8 +1586,6 @@ export default function Onboarding() {
       finishSetupSave();
       const profileData: Record<string, unknown> = {
         displayName: displayNameValidation.trimmed,
-        // Dark is the app default (see public/init.js + auth.tsx).
-        darkMode: true,
         weeklyWorkoutsTarget: daysPerWeek,
         weeklyMealsTarget: 10,
         weeklyRunsTarget: effectiveRunDays,
@@ -1849,6 +1953,19 @@ export default function Onboarding() {
       (template) =>
         template.id === (firstRun.userOverride || firstRun.templateId)
     );
+  /* The week card opens on a day and lists its session, so the first lift
+     or run it opens on is not said again under it. */
+  const openDay = openingDay(
+    plan.weekSchedule,
+    plan.programState.workouts,
+    plan.programState.runDays ?? []
+  );
+  const firstLiftOnOpenDay =
+    openDay !== null && liftIndexForDayOfWeek(plan.weekSchedule, openDay) === 0;
+  const firstRunOnOpenDay =
+    openDay !== null &&
+    !!firstRun?.date &&
+    parseLocalDate(firstRun.date).getDay() === openDay;
   /** The plan with no race date being saved, if any (Run24 (3)). */
   const savedRollingGoal =
     plan.programState.runPlan?.mode === "rolling"
@@ -1951,12 +2068,12 @@ export default function Onboarding() {
             <label
               key={field.key}
               className={cn(
-                "block space-y-1 text-sm",
+                "block space-y-2 text-sm",
                 // The longest run's two boxes share a row, under the week's.
                 field.key === "weeklyMinutes" && "col-span-full"
               )}
             >
-              <span className="text-muted-foreground">{field.label}</span>
+              <span className="block text-muted-foreground">{field.label}</span>
               <input
                 inputMode={field.key === "longestRunKm" ? "decimal" : "numeric"}
                 enterKeyHint={field.key === "longestRunKm" ? "done" : "next"}
@@ -2005,20 +2122,218 @@ export default function Onboarding() {
         )}
       </div>
     ) : null;
-  return (
-    <div
-      className="h-dvh flex flex-col bg-background text-foreground px-[16px] max-w-lg mx-auto"
-      style={{
-        paddingTop: "max(1rem, env(safe-area-inset-top))",
-        // The 16px gutter, clear of the iPhone Duo's side column (0 on a
-        // portrait iPhone).
-        paddingLeft: "calc(var(--safe-left) + 16px)",
-        paddingRight: "calc(var(--safe-right) + 16px)",
-        paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
-      }}
-    >
-      <header className="shrink-0 py-3 space-y-3">
-        <div className="flex justify-between items-center text-sm">
+  /* Save your plan keeps the review's photograph: the plan the person has
+     just read is what the account saves, so the screen that asks for the
+     account still shows it. */
+  const revealCover =
+    step === 7
+      ? resolvePlanRevealCover({
+          activity: trainingActivity,
+          primaryGoal,
+          runMode: effectiveRunMode,
+          rollingGoal: savedRollingGoal,
+          raceDistance,
+          raceSpacePhoto:
+            runMode === "race_prep" && raceEventSpaceId
+              ? spaceEditorialImage(raceEventSpaceId)
+              : null,
+        })
+      : null;
+  useScrollerCover(scrollRef, revealRef, revealCover !== null);
+  const goBack = saveView
+    ? closeSaveView
+    : () => {
+        setSaveError("");
+        setStepMove(-1);
+        const toReview = returnToReview && step !== RUN_PLAN_STEP;
+        setStep(toReview ? 7 : flow[Math.max(0, flow.indexOf(step) - 1)]);
+        if (toReview) setReturnToReview(false);
+      };
+  /* Not now's screen has its own ways on, and its first is Back. */
+  const canGoBack = saveView || (step !== flow[0] && !declinedHere);
+  /* Under whichever screen the runs are settled on: this one, or the race's
+     or the ongoing plan's own. */
+  const runPlanFoot = (
+    <>
+      {/* What the plan can be built without, behind one row, so the
+                  step asks for the race or the goal and stops. It opens
+                  itself while something in it holds Continue. */}
+      {fineTune.length > 0 && (
+        <details
+          className="group"
+          open={fineTuneOpen || fineTuneHolds}
+          onToggle={(event) => setFineTuneOpen(event.currentTarget.open)}
+        >
+          <DisclosureSummary className="text-base font-semibold">
+            Fine-tune
+            <span className="block text-sm font-normal text-muted-foreground">
+              {`Optional: ${fineTune.join(", ")}`}
+            </span>
+          </DisclosureSummary>
+          <div className="space-y-5 pt-2">
+            {asksRace && (
+              <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
+                <RaceClimbField
+                  id="setup-race-climb"
+                  distance={raceDistance}
+                  text={raceClimbText}
+                  onTextChange={setRaceClimbText}
+                  unit={climbUnit}
+                />
+                {/* Only where a yes changes something: a plan whose
+                          leg lifts have two sets each loses none, and a
+                          race with no date has no race plan to lighten
+                          them in (Eng1 call 18). On for everyone with a
+                          race (Eng1 call 4): the switch is there to turn
+                          it off. */}
+                {asksLegTrim && (
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 basis-40">
+                      <p className="text-sm text-foreground break-words">
+                        Lighten leg sessions while your runs build
+                      </p>
+                      <p className="text-xs text-muted-foreground break-words">
+                        {`${legTrimEffect(legTrimCut)}, from your plan’s build weeks until the two lighter weeks before your race.`}
+                      </p>
+                    </div>
+                    <Toggle
+                      checked={raceLegTrim ?? true}
+                      label="Lighten leg sessions while your runs build"
+                      onChange={() => setRaceLegTrim(!(raceLegTrim ?? true))}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+            {askRecentRace && (
+              <section
+                className="rounded-2xl bg-card surface-flat p-4 space-y-3"
+                aria-label="Recent race"
+              >
+                <h2 className="text-base font-semibold">Recent race</h2>
+                <SegmentedControl<
+                  NonNullable<OnboardingDraft["recentRaceDistance"]>
+                >
+                  ariaLabel="Recent race distance"
+                  layout="fill-wrap"
+                  value={recentRaceDistance}
+                  onChange={setRecentRaceDistance}
+                  options={[
+                    { value: "5k", label: "5K" },
+                    { value: "10k", label: "10K" },
+                    { value: "half", label: "Half" },
+                    { value: "marathon", label: "Marathon" },
+                  ]}
+                />
+                <p className="text-sm text-muted-foreground">
+                  Optional. A recent race or hard solo run sets your training
+                  paces. You can add one later in Settings.
+                </p>
+                {/* Each box holds its digits at any text size: the three wrap
+                    onto more rows before one is cut. */}
+                <div className="flex flex-wrap gap-3">
+                  {[
+                    ...(recentRaceTakesHours
+                      ? [
+                          {
+                            label: "Hours",
+                            unit: "h",
+                            value: recentRaceHours,
+                            set: setRecentRaceHours,
+                            digits: 1,
+                          },
+                        ]
+                      : []),
+                    {
+                      label: "Minutes",
+                      unit: "min",
+                      value: recentRaceMinutes,
+                      set: setRecentRaceMinutes,
+                      digits: 3,
+                    },
+                    {
+                      label: "Seconds",
+                      unit: "sec",
+                      value: recentRaceSeconds,
+                      set: setRecentRaceSeconds,
+                      digits: 2,
+                    },
+                  ].map((field) => (
+                    <label key={field.unit} className="min-w-[4.5rem] flex-1">
+                      <span className="sr-only">{field.label}</span>
+                      <input
+                        inputMode="numeric"
+                        className="ds-input w-full min-w-0 text-center text-h2 font-figure tabular-nums"
+                        value={field.value}
+                        aria-invalid={Boolean(
+                          recentRace && "error" in recentRace
+                        )}
+                        onChange={(event) =>
+                          field.set(
+                            event.target.value
+                              .replace(/\D/g, "")
+                              .slice(0, field.digits)
+                          )
+                        }
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="block text-center text-sm text-muted-foreground"
+                      >
+                        {field.unit}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {recentRace && "error" in recentRace && (
+                  <p role="alert" className="text-sm text-destructive-strong">
+                    {Number(recentRaceSeconds) > 59
+                      ? "Seconds go up to 59."
+                      : "That time doesn’t look right. Check it and try again."}
+                  </p>
+                )}
+              </section>
+            )}
+            {fewestDays > 0 && (
+              <UsualDaysQuestion
+                days={trainingDays}
+                onChange={setTrainingDays}
+                fewest={fewestDays}
+              />
+            )}
+          </div>
+        </details>
+      )}
+      {runConfirmed && (
+        <WeekPreview
+          schedule={plan.weekSchedule}
+          workouts={plan.programState.workouts}
+          runDays={plan.programState.runDays}
+          draft
+          freeRunning={freeRunning}
+          easyPaceSPerKm={longRunPace}
+          intervalPaceSPerKm={intervalPaceSPerKm}
+        />
+      )}
+    </>
+  );
+  const header = (
+    <header className="setup-header shrink-0 py-3 space-y-3">
+      {/* Back stands where iOS puts it and the way out opposite, with the
+          chapter's name between them; the bar under it says which of them
+          it is and how far through. The side columns are equal, so the
+          name is centred on the screen whichever of the two is drawn. */}
+      <div className="grid min-h-[44px] grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-[8px] text-sm">
+        <div>
+          {canGoBack && <BackButton onClick={goBack} disabled={saving} />}
+        </div>
+        {/* Not over the photograph, where it stood on the lifter's face and
+            the heading says where this is. */}
+        <span className="text-center text-muted-foreground">
+          {!revealCover && chapters[chapter]}
+        </span>
+        <div className="-mr-[12px] flex justify-self-end">
+          {!user && <SetupTheme photo={!!revealCover} />}
           {user ? (
             <IconButton
               aria-label="Account settings"
@@ -2034,89 +2349,149 @@ export default function Onboarding() {
               icon={<X aria-hidden="true" />}
             />
           )}
-          {/* The chapter's name; the bar under it says which of them it
-              is and how far through. */}
-          <span className="text-muted-foreground">{chapters[chapter]}</span>
         </div>
-        <ol className="flex gap-2" aria-label="Setup chapters">
-          {chapters.map((name, index) => (
-            <li
-              key={name}
-              aria-current={chapter === index ? "step" : undefined}
-              aria-label={`${name}${index < chapter ? ", completed" : ""}${
-                index === chapter && chapterPosition
-                  ? `, ${chapterPosition}`
-                  : ""
-              }`}
-              className="h-1 flex-1 overflow-hidden rounded-full bg-muted"
-            >
-              {/* A chapter reached fills from the left, the way setup
-                  reads, a step at a time; going back empties it the same
-                  way. */}
-              <span
-                data-chapter-fill=""
-                className="block h-full origin-left bg-primary transition-transform duration-[250ms] ease-out"
-                style={{
-                  transform: `scaleX(${
-                    index < chapter ? 1 : index === chapter ? chapterFill : 0
-                  })`,
-                }}
-              />
-            </li>
-          ))}
-        </ol>
-      </header>
+      </div>
+      <ol
+        className={revealCover ? "sr-only" : "flex gap-2"}
+        aria-label="Setup chapters"
+      >
+        {chapters.map((name, index) => (
+          <li
+            key={name}
+            aria-current={chapter === index ? "step" : undefined}
+            aria-label={`${name}${index < chapter ? ", completed" : ""}${
+              index === chapter && chapterPosition ? `, ${chapterPosition}` : ""
+            }`}
+            className="h-1 flex-1 overflow-hidden rounded-full bg-track dark:bg-muted"
+          >
+            {/* A chapter reached fills from the left, the way setup
+                reads, a step at a time; going back empties it the same
+                way. */}
+            <span
+              data-chapter-fill=""
+              className="block h-full origin-left bg-primary transition-transform duration-[250ms] ease-out"
+              style={{
+                transform: `scaleX(${
+                  index < chapter ? 1 : index === chapter ? chapterFill : 0
+                })`,
+              }}
+            />
+          </li>
+        ))}
+      </ol>
+    </header>
+  );
+  /* A friend's code and the weekly email: two asks that are not the plan's,
+     so they wait under the account form. Someone signed in with no plan has
+     no such form, and meets them at the foot of the review. */
+  const extras = (
+    <>
+      <InviteCodeField
+        value={inviteCode}
+        onChange={setInviteCode}
+        deliveryRevision={inviteRevision}
+        disabled={saving}
+      />
+      {askEmail && (
+        <div className="flex flex-wrap items-start gap-3 rounded-2xl bg-card surface-flat p-4">
+          <div className="min-w-0 flex-1 basis-40 space-y-1">
+            {/* At 200% text on a 320 px screen the switch drops
+                  under the words rather than squeezing them until a
+                  word breaks mid-way. */}
+            <p className="text-base font-semibold break-words">
+              {EMAIL_CONSENT_COPY.setupLabel}
+            </p>
+            <p className="text-sm text-muted-foreground break-words">
+              {EMAIL_CONSENT_COPY.setupDescription}
+            </p>
+          </div>
+          <Toggle
+            label={EMAIL_CONSENT_COPY.setupLabel}
+            checked={emailOptIn}
+            onChange={() => setEmailOptIn((on) => !on)}
+            disabled={saving}
+          />
+        </div>
+      )}
+    </>
+  );
+  return (
+    <div
+      className="setup-page h-dvh flex flex-col overflow-y-auto bg-background text-foreground px-[16px] max-w-lg mx-auto"
+      data-typing={keyboard > 0 || undefined}
+      style={{
+        // The reveal's photograph runs up behind the status bar, and holds
+        // this room itself.
+        paddingTop: revealCover
+          ? 0
+          : "max(var(--setup-inset), var(--safe-top))",
+        height: keyboard ? `calc(100dvh - ${keyboard}px)` : undefined,
+        // The 16px gutter, clear of the iPhone Duo's side column (0 on a
+        // portrait iPhone).
+        paddingLeft: "calc(var(--safe-left) + 16px)",
+        paddingRight: "calc(var(--safe-right) + 16px)",
+        paddingBottom: keyboard
+          ? "8px"
+          : "max(var(--setup-inset), var(--safe-bottom))",
+      }}
+    >
+      {!revealCover && header}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto min-h-0 pt-5 pb-12 space-y-6"
+        /* As wide as the screen, with the gutter inside it: a scroller cuts
+           at its edge, and one as wide as its cards shaved the side of a
+           card's shadow, a picked card's outline and a focus ring. */
+        className={cn(
+          "setup-scroll -mx-[16px] flex-1 overflow-y-auto scroll-py-[12px] px-[16px] pb-12 space-y-6",
+          !revealCover && "pt-5"
+        )}
       >
-        {(() => {
-          // Save your plan keeps the review's photograph: the plan the
-          // person has just read is what the account saves, so the screen
-          // that asks for the account still shows it.
-          const revealCover =
-            step === 7
-              ? resolvePlanRevealCover({
-                  activity: trainingActivity,
-                  primaryGoal,
-                  runMode: effectiveRunMode,
-                  rollingGoal: savedRollingGoal,
-                  raceDistance,
-                  raceSpacePhoto: raceEventSpaceId
-                    ? spaceEditorialImage(raceEventSpaceId)
-                    : null,
-                })
-              : null;
-          return (
+        {revealCover && <div aria-hidden="true" className="reveal-clock" />}
+        <div
+          key={`heading-${step}${declinedHere ? "-declined" : ""}${saveView ? "-save" : ""}`}
+          ref={revealRef}
+          className={
+            revealCover
+              ? cn("reveal-hero", saveView && "reveal-hero--short")
+              : stepEnters
+          }
+        >
+          <div
+            className={cn(
+              revealCover &&
+                "reveal-hero__stage dark on-photo bg-stage text-stage-foreground"
+            )}
+          >
+            {revealCover && (
+              <>
+                <SetupCover
+                  cover={revealCover}
+                  activity={trainingActivity}
+                  equipment={equipment}
+                  race={
+                    effectiveRunMode === "race_prep" ||
+                    (runMode === "race_prep" && !!raceEventSpaceId)
+                  }
+                />
+                <span aria-hidden="true" className="setup-scrim -z-10" />
+                {header}
+              </>
+            )}
             <div
-              key={`heading-${step}${declinedHere ? "-declined" : ""}${saveView ? "-save" : ""}`}
-              className={cn(
-                revealCover
-                  ? "relative isolate flex min-h-[172px] flex-col justify-end gap-1.5 overflow-hidden rounded-2xl bg-stage p-4 pt-12 text-stage-foreground surface-flat"
-                  : "space-y-3",
-                stepEnters
-              )}
+              className={revealCover ? "space-y-1.5" : "setup-prompt space-y-3"}
             >
-              {revealCover && (
-                <>
-                  <img
-                    src={revealCover.src}
-                    alt=""
-                    aria-hidden="true"
-                    decoding="async"
-                    draggable={false}
-                    className="absolute inset-0 -z-10 size-full object-cover"
-                    style={{ objectPosition: revealCover.focus ?? "center" }}
-                  />
-                  <span aria-hidden="true" className="photo-hero-scrim -z-10" />
-                </>
-              )}
               <h1
                 ref={headingRef}
                 tabIndex={-1}
                 className={cn(
-                  "text-h1 leading-tight tracking-tight font-extrabold focus:outline-none",
-                  revealCover && "text-stage-foreground"
+                  "font-extrabold focus:outline-none",
+                  revealCover
+                    ? "text-hero text-stage-foreground text-balance"
+                    : "text-h1",
+                  revealCover &&
+                    !saveView &&
+                    reveal.kind === "week" &&
+                    "photo-hero__title setup-heading"
                 )}
               >
                 {saveView
@@ -2125,7 +2500,9 @@ export default function Onboarding() {
                     ? HEALTH_CONSENT_DECLINED_COPY.title
                     : step === 7
                       ? reveal.title
-                      : STEP_META[step][0]}
+                      : step === RUN_PLAN_STEP && runMode === "race_prep"
+                        ? "Your race"
+                        : STEP_META[step][0]}
               </h1>
               {saveView ? (
                 /* The account form's message takes this line's place, so
@@ -2159,15 +2536,23 @@ export default function Onboarding() {
                       ? HEALTH_CONSENT_DECLINED_COPY.body
                       : HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY.body
                     : step === 5 && !hasLifting
-                      ? "Check these starting values. They help estimate your nutrition targets."
-                      : step === 7
-                        ? reveal.detail
-                        : STEP_META[step][1]}
+                      ? "Your name, then what sets your food targets."
+                      : step === 1 && trainingActivity === "both"
+                        ? "Choose your lifts and runs together."
+                        : step === 7
+                          ? reveal.kind === "week" &&
+                            trainingActivity === "both" &&
+                            !freeRunning
+                            ? `Run + strength · ${goalLabel(primaryGoal)}`
+                            : reveal.detail
+                          : step === RUN_PLAN_STEP && runMode === "race_prep"
+                            ? "How far, when, and where you start from."
+                            : STEP_META[step][1]}
                 </p>
               )}
             </div>
-          );
-        })()}
+          </div>
+        </div>
         {saveView && (
           <div key="save-your-plan" className={stepEnters}>
             <Suspense fallback={null}>
@@ -2188,6 +2573,7 @@ export default function Onboarding() {
                 onMessage={setSaveMessage}
               />
             </Suspense>
+            <div className="mt-6 space-y-5">{extras}</div>
           </div>
         )}
         <fieldset
@@ -2212,22 +2598,17 @@ export default function Onboarding() {
                     setRunFrequency("occasional");
                     setRunConfirmed(false);
                   }
-                  /* Running first asks no lifting goal, so it is Support
-                     my running; leaving it asks the goal again. */
+                  // Never apply a hidden lifting goal to a running-only plan.
+                  // Keep the explicit answer for a switch back, even after reload.
                   if (activity === "running") {
-                    if (!goalConfirmed) {
-                      setPrimaryGoal("running");
-                      setGoalConfirmed(true);
-                      goalFromSportRef.current = true;
-                    }
-                  } else if (
-                    goalFromSportRef.current ||
-                    (trainingActivity === "running" &&
-                      primaryGoal === "running")
-                  ) {
-                    setGoalConfirmed(false);
-                    setPrimaryGoal("hypertrophy");
-                    goalFromSportRef.current = false;
+                    setLiftGoalPreference(
+                      goalConfirmed ? primaryGoal : undefined
+                    );
+                    setPrimaryGoal("running");
+                    setGoalConfirmed(true);
+                  } else if (trainingActivity === "running") {
+                    setGoalConfirmed(liftGoalPreference !== undefined);
+                    setPrimaryGoal(liftGoalPreference ?? "hypertrophy");
                   }
                 }}
               />
@@ -2244,58 +2625,76 @@ export default function Onboarding() {
               />
             </div>
           )}
-          {step === 0 && (
+          {step === SPORT_STEP && activityConfirmed && hasLifting && (
             <div className="space-y-3">
+              <h2 className="text-base font-semibold">
+                What should lifting help with?
+              </h2>
               <ChoiceRadioGroup<PrimaryGoal>
+                pills
                 ariaLabel="Training goal"
-                tone="lifting"
                 options={GOALS}
                 value={goalConfirmed ? primaryGoal : null}
                 onChange={(goal) => {
                   setPrimaryGoal(goal);
                   setGoalConfirmed(true);
-                  goalFromSportRef.current = false;
+                  setLiftGoalPreference(goal);
                 }}
               />
             </div>
           )}
-          {step === 1 && (
+          {step === 1 && hasLifting && (
             <div className="space-y-5">
-              {hasLifting && (
-                <LiftWeekQuestion
-                  days={liftDaysPreference}
-                  onDaysChange={(next) => {
-                    setDaysPerWeek(next);
-                    setLiftDaysConfirmed(true);
-                  }}
-                  minutes={sessionMinutes}
-                  onMinutesChange={(next) => {
-                    setSessionMinutes(next);
-                    setLiftDaysConfirmed(true);
-                  }}
-                />
+              <WeekPreview
+                schedule={plan.weekSchedule}
+                workouts={plan.programState.workouts}
+                runDays={plan.programState.runDays}
+                draft
+                compact
+                freeRunning={freeRunning}
+                easyPaceSPerKm={longRunPace}
+                intervalPaceSPerKm={intervalPaceSPerKm}
+              />
+              <LiftWeekQuestion
+                labelled
+                days={liftDaysPreference}
+                onDaysChange={(next) => {
+                  setDaysPerWeek(next);
+                  setLiftDaysConfirmed(true);
+                }}
+                minutes={sessionMinutes}
+                onMinutesChange={(next) => {
+                  setSessionMinutes(next);
+                  setLiftDaysConfirmed(true);
+                }}
+              />
+              {trainingActivity === "both" && !freeRunning && (
+                <div className="space-y-2">
+                  <h2 className="text-base font-semibold">Runs per week</h2>
+                  <SegmentedControl
+                    ariaLabel="Runs per week"
+                    value={String(planRunDays)}
+                    options={RUN_DAY_OPTIONS.filter(
+                      ({ value }) =>
+                        Number(value) <=
+                        (runMode === "starter" || suggestRuns
+                          ? STARTER_MOST_RUNS_A_WEEK
+                          : 7)
+                    )}
+                    onChange={pickRunDays}
+                  />
+                  {suggestRuns && (
+                    <p className="text-sm text-muted-foreground">
+                      Next, choose a running plan or log runs as you go.
+                    </p>
+                  )}
+                </div>
               )}
-              <p className="text-sm text-muted-foreground">
-                {hasLifting
-                  ? "The draft below follows your choices."
-                  : "No lifts will be scheduled."}
-              </p>
-              {hasLifting && !usualDaysOnRunStep && (
+              {!usualDaysOnRunStep && (
                 <UsualDaysQuestion
                   days={trainingDays}
                   onChange={setTrainingDays}
                   fewest={fewestDays}
-                />
-              )}
-              {hasLifting && (
-                <WeekPreview
-                  schedule={plan.weekSchedule}
-                  workouts={plan.programState.workouts}
-                  runDays={plan.programState.runDays}
-                  draft
-                  freeRunning={freeRunning}
-                  easyPaceSPerKm={longRunPace}
-                  intervalPaceSPerKm={intervalPaceSPerKm}
                 />
               )}
             </div>
@@ -2329,19 +2728,24 @@ export default function Onboarding() {
                        plan: two at least (Pgm7 A7). Free running plans
                        none (Run9a), so its weekly target is 0 whichever
                        level is picked, pinned in Onboarding.test.tsx. */
-                    setWeeklyRunDays(
-                      level === "regular" ? 3 : MIN_RACE_RUN_DAYS
-                    );
+                    if (!runDaysPicked)
+                      setWeeklyRunDays(
+                        level === "regular" ? 3 : MIN_RACE_RUN_DAYS
+                      );
                   }}
                 />
               </div>
               {runConfirmed && runFrequency !== "none" && (
                 <div className="space-y-4">
+                  {/* One of these is always on, so they are one control
+                      under a label. As loose grey chips under the white
+                      cards above they read as controls left over. */}
+                  <p className="text-sm">Running plan</p>
                   <SegmentedControl<
                     "freeform" | "race_prep" | "starter" | "rolling"
                   >
                     ariaLabel="Running plan"
-                    layout="wrap"
+                    layout="fill-wrap"
                     value={runMode}
                     onChange={setRunMode}
                     options={[
@@ -2371,7 +2775,7 @@ export default function Onboarding() {
                         <SegmentedControl<"2" | "3">
                           ariaLabel="Runs per week"
                           value={starterRunDays <= 2 ? "2" : "3"}
-                          onChange={(next) => setStarterRunDays(Number(next))}
+                          onChange={pickRunDays}
                           options={[
                             { value: "2", label: "2" },
                             { value: "3", label: "3" },
@@ -2380,322 +2784,159 @@ export default function Onboarding() {
                       </div>
                     </div>
                   )}
-                  {runMode === "rolling" && (
-                    <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
-                      <p className="text-sm">
-                        A plan that keeps going, with no race date. Change it or
-                        add a race any time.
-                      </p>
-                      <RollingGoalPicker
-                        value={rollingGoal}
-                        onChange={setRollingGoal}
-                      />
-                      <label className="block text-sm">
-                        Runs per week ·{" "}
-                        <span className="font-mono tabular-nums">
-                          {weeklyRunDays}
-                        </span>
-                        <RangeInput
-                          className="min-h-11"
-                          aria-label="Runs per week"
-                          min={MIN_RACE_RUN_DAYS}
-                          max={7}
-                          step={1}
-                          value={weeklyRunDays}
-                          onChange={(event) =>
-                            setWeeklyRunDays(Number(event.target.value))
-                          }
-                        />
-                      </label>
-                      {runningNowFields}
-                    </div>
-                  )}
-                  {runMode === "race_prep" && (
-                    <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
-                      <label className="block text-sm">
-                        Runs per week ·{" "}
-                        <span className="font-mono tabular-nums">
-                          {weeklyRunDays}
-                        </span>
-                        <RangeInput
-                          className="min-h-11"
-                          aria-label="Runs per week"
-                          min={MIN_RACE_RUN_DAYS}
-                          max={7}
-                          step={1}
-                          value={weeklyRunDays}
-                          onChange={(event) =>
-                            setWeeklyRunDays(Number(event.target.value))
-                          }
-                        />
-                      </label>
-                      <SegmentedControl<RoadRaceDistance>
-                        ariaLabel="Race distance"
-                        value={
-                          isRoadDistance(raceDistance) ? raceDistance : null
-                        }
-                        onChange={(next) => {
-                          setRaceDistance(next);
-                          forgetPickedRace();
-                        }}
-                        options={[
-                          { value: "5k", label: "5K" },
-                          { value: "10k", label: "10K" },
-                          { value: "half", label: "Half" },
-                          { value: "marathon", label: "Full" },
-                        ]}
-                      />
-                      <UltraDistanceChoice
-                        distance={raceDistance}
-                        onChange={(next) => {
-                          setRaceDistance(next);
-                          forgetPickedRace();
-                        }}
-                      />
-                      <RacePlanProNote
-                        distance={raceDistance}
-                        isPro={onboardingIsPro}
-                        freeWeekUsed={profile?.racePlanFreeWeekUsed === true}
-                      />
-                      <div className="space-y-2">
-                        <p className="text-sm">Race or on your own</p>
-                        <SegmentedControl<RaceGoalEntry | "">
-                          ariaLabel="Race or on your own"
-                          layout="wrap"
-                          value={raceEntry ?? ""}
-                          onChange={(next) => {
-                            if (next === "") return;
-                            setRaceEntry(next);
-                            // A goal run on your own is no listed race's.
-                            if (next === "own") forgetPickedRace();
-                          }}
-                          options={RACE_GOAL_ENTRY_OPTIONS.map((o) => ({
-                            ...o,
-                          }))}
-                        />
-                      </div>
-                      {/* The races coming up, each on a card with its
+                </div>
+              )}
+              {!runPlanAhead && runPlanFoot}
+            </div>
+          )}
+          {step === RUN_PLAN_STEP && (
+            <div className="space-y-5">
+              {runMode === "rolling" && (
+                <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
+                  <p className="text-sm">
+                    A plan that keeps going, with no race date. Change it or add
+                    a race any time.
+                  </p>
+                  <RollingGoalPicker
+                    value={rollingGoal}
+                    onChange={setRollingGoal}
+                  />
+                  <div className="space-y-2">
+                    <p className="text-sm">Runs per week</p>
+                    <SegmentedControl<string>
+                      ariaLabel="Runs per week"
+                      value={String(weeklyRunDays)}
+                      onChange={pickRunDays}
+                      options={RUN_DAY_OPTIONS}
+                    />
+                  </div>
+                  {runningNowFields}
+                </div>
+              )}
+              {runMode === "race_prep" && (
+                <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
+                  <SegmentedControl<RoadRaceDistance>
+                    ariaLabel="Race distance"
+                    value={isRoadDistance(raceDistance) ? raceDistance : null}
+                    onChange={(next) => {
+                      setRaceDistance(next);
+                      forgetPickedRace();
+                    }}
+                    options={[
+                      { value: "5k", label: "5K" },
+                      { value: "10k", label: "10K" },
+                      { value: "half", label: "Half" },
+                      { value: "marathon", label: "Full" },
+                    ]}
+                  />
+                  <UltraDistanceChoice
+                    distance={raceDistance}
+                    onChange={(next) => {
+                      setRaceDistance(next);
+                      forgetPickedRace();
+                    }}
+                  />
+                  <RacePlanProNote
+                    distance={raceDistance}
+                    isPro={onboardingIsPro}
+                    freeWeekUsed={profile?.racePlanFreeWeekUsed === true}
+                  />
+                  <div className="space-y-2">
+                    <p className="text-sm">Race or on your own</p>
+                    <SegmentedControl<RaceGoalEntry | "">
+                      ariaLabel="Race or on your own"
+                      layout="wrap"
+                      value={raceEntry ?? ""}
+                      onChange={(next) => {
+                        if (next === "") return;
+                        setRaceEntry(next);
+                        // A goal run on your own is no listed race's.
+                        if (next === "own") forgetPickedRace();
+                      }}
+                      options={RACE_GOAL_ENTRY_OPTIONS.map((o) => ({
+                        ...o,
+                      }))}
+                    />
+                  </div>
+                  {/* The races coming up, each on a card with its
                           place, as Runna's setup offers them: choosing one
                           fills its distance and day. A race not listed is
                           entered by its date below. */}
-                      {raceEntry === "race" && (
-                        <Suspense fallback={null}>
-                          <SetupRacePicker
-                            distance={raceDistance}
-                            selectedId={raceEventSpaceId}
-                            selectedDate={raceTargetDate}
-                            minDate={currentDate}
-                            onPick={pickRace}
-                          />
-                        </Suspense>
-                      )}
-                      {raceRunDaysNote(raceDistance, weeklyRunDays) && (
-                        <p className="text-sm text-muted-foreground">
-                          {raceRunDaysNote(raceDistance, weeklyRunDays)}
-                        </p>
-                      )}
-                      <RaceClimbField
-                        id="setup-race-climb"
+                  {raceEntry === "race" && (
+                    <Suspense fallback={null}>
+                      <SetupRacePicker
                         distance={raceDistance}
-                        text={raceClimbText}
-                        onTextChange={setRaceClimbText}
-                        unit={climbUnit}
+                        selectedId={raceEventSpaceId}
+                        selectedDate={raceTargetDate}
+                        minDate={currentDate}
+                        onPick={pickRace}
                       />
-                      <label className="block text-sm space-y-2">
-                        <span>Race target date</span>
-                        <input
-                          type="date"
-                          className="ds-input min-h-11 w-full"
-                          min={currentDate}
-                          value={raceTargetDate}
-                          onChange={(event) => {
-                            setRaceTargetDate(event.target.value);
-                            forgetPickedRace();
-                          }}
-                          aria-invalid={racePreview.status === "invalid"}
-                        />
-                      </label>
-                      {runningNowFields}
-                      {racePreview.status === "empty" ? (
-                        <p className="text-sm text-muted-foreground">
-                          {undatedRaceLine(raceDistance)}
-                        </p>
-                      ) : (
-                        <div
-                          role={
-                            racePreview.status === "invalid"
-                              ? "alert"
-                              : "status"
-                          }
-                          className="space-y-1 text-sm"
-                        >
-                          <p className="font-semibold">
-                            {racePreview.statusTitle}
-                          </p>
-                          <p className="text-muted-foreground">
-                            {racePreview.statusDescription}
-                          </p>
-                        </div>
-                      )}
-                      {/* Pgm8 (R14c): a race too soon for a new runner's
-                          plan to build to. It never holds the step:
-                          Continue stays as it is. */}
-                      {racePreview.newRunnerNote && (
-                        <p className="text-sm text-muted-foreground">
-                          <InlineNumerals>
-                            {racePreview.newRunnerNote}
-                          </InlineNumerals>
-                        </p>
-                      )}
-                      {racePreview.doubleDays > 0 && (
-                        <p className="text-sm text-muted-foreground">
-                          Some days include a lift and a run.
-                        </p>
-                      )}
-                      {/* Only where a yes changes something: a plan whose
-                          leg lifts have two sets each loses none, and a
-                          race with no date has no race plan to lighten
-                          them in (Eng1 call 18). On for everyone with a
-                          race (Eng1 call 4): the switch is there to turn
-                          it off. */}
-                      {hasLifting &&
-                        legTrimCut > 0 &&
-                        racePreview.status !== "empty" && (
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="min-w-0 flex-1 basis-40">
-                              <p className="text-sm text-foreground break-words">
-                                Lighten leg sessions while your runs build
-                              </p>
-                              <p className="text-xs text-muted-foreground break-words">
-                                {`${legTrimEffect(legTrimCut)}, from your plan’s build weeks until the two lighter weeks before your race.`}
-                              </p>
-                            </div>
-                            <Toggle
-                              checked={raceLegTrim ?? true}
-                              label="Lighten leg sessions while your runs build"
-                              onChange={() =>
-                                setRaceLegTrim(!(raceLegTrim ?? true))
-                              }
-                            />
-                          </div>
-                        )}
+                    </Suspense>
+                  )}
+                  <label className="block text-sm space-y-2">
+                    <span className="block">Race target date</span>
+                    <input
+                      type="date"
+                      className="ds-input min-h-11 w-full"
+                      min={currentDate}
+                      value={raceTargetDate}
+                      onChange={(event) => {
+                        setRaceTargetDate(event.target.value);
+                        forgetPickedRace();
+                      }}
+                      aria-invalid={racePreview.status === "invalid"}
+                    />
+                  </label>
+                  <div className="space-y-2">
+                    <p className="text-sm">Runs per week</p>
+                    <SegmentedControl<string>
+                      ariaLabel="Runs per week"
+                      value={String(weeklyRunDays)}
+                      onChange={pickRunDays}
+                      options={RUN_DAY_OPTIONS}
+                    />
+                  </div>
+                  {raceRunDaysNote(raceDistance, weeklyRunDays) && (
+                    <p className="text-sm text-muted-foreground">
+                      {raceRunDaysNote(raceDistance, weeklyRunDays)}
+                    </p>
+                  )}
+                  {runningNowFields}
+                  {racePreview.status === "empty" ? (
+                    <p className="text-sm text-muted-foreground">
+                      {undatedRaceLine(raceDistance)}
+                    </p>
+                  ) : (
+                    <div
+                      role={
+                        racePreview.status === "invalid" ? "alert" : "status"
+                      }
+                      className="space-y-1 text-sm"
+                    >
+                      <p className="font-semibold">{racePreview.statusTitle}</p>
+                      <p className="text-muted-foreground">
+                        {racePreview.statusDescription}
+                      </p>
                     </div>
                   )}
-                  {askRecentRace && (
-                    <section
-                      className="rounded-2xl bg-card surface-flat p-4 space-y-3"
-                      aria-label="Recent race"
-                    >
-                      <h2 className="text-base font-semibold">Recent race</h2>
-                      <SegmentedControl<
-                        NonNullable<OnboardingDraft["recentRaceDistance"]>
-                      >
-                        ariaLabel="Recent race distance"
-                        layout="fill-wrap"
-                        value={recentRaceDistance}
-                        onChange={setRecentRaceDistance}
-                        options={[
-                          { value: "5k", label: "5K" },
-                          { value: "10k", label: "10K" },
-                          { value: "half", label: "Half" },
-                          { value: "marathon", label: "Marathon" },
-                        ]}
-                      />
-                      <p className="text-sm text-muted-foreground">
-                        Optional. A recent race or hard solo run sets your
-                        training paces. You can add one later in Settings.
-                      </p>
-                      {/* Each box holds its digits at any text size: the
-                          three wrap onto more rows before one is cut. */}
-                      <div className="flex flex-wrap gap-3">
-                        {[
-                          ...(recentRaceTakesHours
-                            ? [
-                                {
-                                  label: "Hours",
-                                  unit: "h",
-                                  value: recentRaceHours,
-                                  set: setRecentRaceHours,
-                                  digits: 1,
-                                },
-                              ]
-                            : []),
-                          {
-                            label: "Minutes",
-                            unit: "min",
-                            value: recentRaceMinutes,
-                            set: setRecentRaceMinutes,
-                            digits: 3,
-                          },
-                          {
-                            label: "Seconds",
-                            unit: "sec",
-                            value: recentRaceSeconds,
-                            set: setRecentRaceSeconds,
-                            digits: 2,
-                          },
-                        ].map((field) => (
-                          <label
-                            key={field.unit}
-                            className="min-w-[4.5rem] flex-1"
-                          >
-                            <span className="sr-only">{field.label}</span>
-                            <input
-                              inputMode="numeric"
-                              className="ds-input w-full min-w-0 text-center text-h2 font-figure tabular-nums"
-                              value={field.value}
-                              aria-invalid={Boolean(
-                                recentRace && "error" in recentRace
-                              )}
-                              onChange={(event) =>
-                                field.set(
-                                  event.target.value
-                                    .replace(/\D/g, "")
-                                    .slice(0, field.digits)
-                                )
-                              }
-                            />
-                            <span
-                              aria-hidden="true"
-                              className="block text-center text-sm text-muted-foreground"
-                            >
-                              {field.unit}
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                      {recentRace && "error" in recentRace && (
-                        <p
-                          role="alert"
-                          className="text-sm text-destructive-strong"
-                        >
-                          {Number(recentRaceSeconds) > 59
-                            ? "Seconds go up to 59."
-                            : "That time doesn’t look right. Check it and try again."}
-                        </p>
-                      )}
-                    </section>
+                  {/* Pgm8 (R14c): a race too soon for a new runner's
+                          plan to build to. It never holds the step:
+                          Continue stays as it is. */}
+                  {racePreview.newRunnerNote && (
+                    <p className="text-sm text-muted-foreground">
+                      <InlineNumerals>
+                        {racePreview.newRunnerNote}
+                      </InlineNumerals>
+                    </p>
+                  )}
+                  {racePreview.doubleDays > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      Some days include a lift and a run.
+                    </p>
                   )}
                 </div>
               )}
-              {runConfirmed && fewestDays > 0 && (
-                <UsualDaysQuestion
-                  days={trainingDays}
-                  onChange={setTrainingDays}
-                  fewest={fewestDays}
-                />
-              )}
-              {runConfirmed && (
-                <WeekPreview
-                  schedule={plan.weekSchedule}
-                  workouts={plan.programState.workouts}
-                  runDays={plan.programState.runDays}
-                  draft
-                  freeRunning={freeRunning}
-                  easyPaceSPerKm={longRunPace}
-                  intervalPaceSPerKm={intervalPaceSPerKm}
-                />
-              )}
+              {runPlanFoot}
             </div>
           )}
           {step === 2 && (
@@ -2741,10 +2982,10 @@ export default function Onboarding() {
                   the only place the app shows that switching to minimal
                   kit rebuilt your sessions, which is why the summary says
                   so rather than reading "Preview". */}
-              <details className="text-sm">
-                <summary className="min-h-11 py-3 cursor-pointer text-muted-foreground">
+              <details className="group text-sm">
+                <DisclosureSummary className="text-muted-foreground">
                   See the exercises this builds
-                </summary>
+                </DisclosureSummary>
                 <WeekPreview
                   schedule={plan.weekSchedule}
                   workouts={plan.programState.workouts}
@@ -2800,7 +3041,54 @@ export default function Onboarding() {
             </div>
           )}
           {step === 5 && (
-            <div className="space-y-6">
+            <div className="space-y-6" data-body-answers="">
+              <div className="space-y-2">
+                <label
+                  htmlFor="onboarding-name"
+                  className="block text-base font-semibold"
+                >
+                  What should we call you?
+                </label>
+                <input
+                  id="onboarding-name"
+                  autoComplete="nickname"
+                  autoCapitalize="words"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onKeyDown={advanceAnswer}
+                  enterKeyHint="next"
+                  className="ds-input w-full min-h-12"
+                  value={displayName}
+                  maxLength={DISPLAY_NAME_MAX}
+                  placeholder="A name or nickname"
+                  aria-required="true"
+                  aria-invalid={nameMessage !== null}
+                  aria-describedby={
+                    nameMessage
+                      ? "onboarding-name-note onboarding-name-error"
+                      : "onboarding-name-note"
+                  }
+                  onChange={(event) => {
+                    setNameTyped(true);
+                    setDisplayName(event.target.value);
+                  }}
+                />
+                <p
+                  id="onboarding-name-note"
+                  className="text-sm text-muted-foreground"
+                >
+                  Other people see this name on your profile.
+                </p>
+                {nameMessage && (
+                  <p
+                    id="onboarding-name-error"
+                    className="text-sm text-destructive-strong"
+                    role="alert"
+                  >
+                    {nameMessage}
+                  </p>
+                )}
+              </div>
               <BodyInputs
                 answered={bodyAnswered}
                 onAnsweredChange={setBodyAnswered}
@@ -2820,6 +3108,7 @@ export default function Onboarding() {
                 </h2>
                 <SegmentedControl<OnboardingDraft["gender"]>
                   ariaLabel="Sex (used for calories and first weights)"
+                  layout="fill-wrap"
                   value={gender}
                   onChange={setGender}
                   options={[
@@ -2842,6 +3131,9 @@ export default function Onboarding() {
                   type="text"
                   inputMode="numeric"
                   autoComplete="bday-year"
+                  aria-required="true"
+                  onKeyDown={advanceAnswer}
+                  enterKeyHint={goalWeightRequired ? "next" : "done"}
                   maxLength={4}
                   className="ds-input w-32 min-w-0 min-h-11 font-mono tabular-nums"
                   value={birthYearText}
@@ -2867,10 +3159,8 @@ export default function Onboarding() {
                   </p>
                 )}
               </div>
-              <details className="text-sm text-muted-foreground">
-                <summary className="min-h-11 py-3 cursor-pointer">
-                  Why these details?
-                </summary>
+              <details className="group text-sm text-muted-foreground">
+                <DisclosureSummary>Why these details?</DisclosureSummary>
                 <p>
                   Height, weight and your age estimate starting calories, and
                   your age sets your heart-rate zones. If you lift, your weight,
@@ -2903,6 +3193,9 @@ export default function Onboarding() {
                 <div className="flex items-center gap-2">
                   <input
                     id="onboarding-goal-weight"
+                    autoComplete="off"
+                    onKeyDown={advanceAnswer}
+                    enterKeyHint="done"
                     inputMode="decimal"
                     className="ds-input w-32 min-w-0 min-h-11 font-mono tabular-nums"
                     value={goalWeightText}
@@ -3007,6 +3300,7 @@ export default function Onboarding() {
                 </Suspense>
               )}
               <WeekPreview
+                onEdit={() => edit(hasLifting ? 1 : 3)}
                 schedule={plan.weekSchedule}
                 workouts={plan.programState.workouts}
                 runDays={plan.programState.runDays}
@@ -3014,47 +3308,50 @@ export default function Onboarding() {
                 easyPaceSPerKm={longRunPace}
                 intervalPaceSPerKm={intervalPaceSPerKm}
               />
-              {runningFirst ? (
-                <section
-                  className="rounded-2xl bg-card surface-flat p-4 space-y-3"
-                  aria-label="First run preview"
-                >
-                  <SectionLabel className="text-running-strong">
-                    {firstRunTemplate
-                      ? "Your first planned run"
-                      : effectiveRunMode === "race_prep"
-                        ? "Your race plan"
-                        : "Your running setup"}
-                  </SectionLabel>
-                  <h2 className="text-xl font-bold">
-                    {firstRunTemplate?.name ??
-                      (effectiveRunMode === "race_prep"
-                        ? `${racePreview.distanceLabel} plan`
-                        : savedRollingGoal
-                          ? ROLLING_GOAL_NAMES[savedRollingGoal]
-                          : "Just log runs")}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    <InlineNumerals>
-                      {firstRunTemplate
-                        ? `${runDoseLine(firstRunTemplate, longRunPace, intervalPaceSPerKm, climbUnit)} · ${firstRun?.date ? formatDayMonth(parseLocalDate(firstRun.date)) : ""}`
-                        : effectiveRunMode === "race_prep" || savedRollingGoal
-                          ? `${effectiveRunDays} runs per week · see your upcoming week in Train.`
-                          : "Choose your route and pace. No scheduled runs or weekly quota."}
-                    </InlineNumerals>
-                  </p>
-                  {firstRunTemplate && (
-                    <p className="text-sm text-muted-foreground">
-                      {firstRunTemplate.description}
-                    </p>
+              {runningFirst
+                ? !firstRunOnOpenDay && (
+                    <section
+                      className="rounded-2xl bg-card surface-flat p-4 space-y-3"
+                      aria-label="First run preview"
+                    >
+                      <SectionLabel className="text-running-strong">
+                        {firstRunTemplate
+                          ? "Your first planned run"
+                          : effectiveRunMode === "race_prep"
+                            ? "Your race plan"
+                            : "Your running setup"}
+                      </SectionLabel>
+                      <h2 className="text-xl font-bold">
+                        {firstRunTemplate?.name ??
+                          (effectiveRunMode === "race_prep"
+                            ? `${racePreview.distanceLabel} plan`
+                            : savedRollingGoal
+                              ? ROLLING_GOAL_NAMES[savedRollingGoal]
+                              : "Just log runs")}
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        <InlineNumerals>
+                          {firstRunTemplate
+                            ? `${runDoseLine(firstRunTemplate, longRunPace, intervalPaceSPerKm, climbUnit)} · ${firstRun?.date ? formatDayMonth(parseLocalDate(firstRun.date)) : ""}`
+                            : effectiveRunMode === "race_prep" ||
+                                savedRollingGoal
+                              ? `${effectiveRunDays} runs per week · see your upcoming week in Train.`
+                              : "Choose your route and pace. No scheduled runs or weekly quota."}
+                        </InlineNumerals>
+                      </p>
+                      {firstRunTemplate && (
+                        <p className="text-sm text-muted-foreground">
+                          {firstRunTemplate.description}
+                        </p>
+                      )}
+                    </section>
+                  )
+                : !firstLiftOnOpenDay && (
+                    <FirstLiftPreview
+                      workouts={plan.programState.workouts}
+                      meta={goalLabel(primaryGoal)}
+                    />
                   )}
-                </section>
-              ) : (
-                <FirstLiftPreview
-                  workouts={plan.programState.workouts}
-                  meta={goalLabel(primaryGoal)}
-                />
-              )}
               {hasLifting && (
                 <RevealLifting
                   lifts={revealLifts}
@@ -3093,13 +3390,15 @@ export default function Onboarding() {
 
               {validBody && <DailyTarget {...dailyTarget} />}
               <details
-                open={!answersValid || undefined}
-                className="rounded-2xl bg-card surface-flat px-4"
+                open={
+                  !answersValid || !displayNameValidation.valid || undefined
+                }
+                className="group rounded-2xl bg-card surface-flat px-4"
               >
-                <summary className="min-h-11 py-3 cursor-pointer text-base font-semibold">
+                <DisclosureSummary className="text-base font-semibold">
                   Your answers
-                </summary>
-                <div className="divide-y divide-border">
+                </DisclosureSummary>
+                <div>
                   {[
                     {
                       label: "Training",
@@ -3114,7 +3413,8 @@ export default function Onboarding() {
                       value: goalConfirmed
                         ? goalLabel(primaryGoal)
                         : "Choose your goal",
-                      target: 0,
+                      target: SPORT_STEP,
+                      liftOnly: true,
                       invalid: !goalConfirmed,
                     },
                     {
@@ -3151,6 +3451,12 @@ export default function Onboarding() {
                       invalid: injuries.length === 0,
                     },
                     {
+                      label: "Name",
+                      value: displayNameValidation.trimmed || "Add your name",
+                      target: 5,
+                      invalid: !displayNameValidation.valid && !nameLoading,
+                    },
+                    {
                       label: "About you",
                       value: `${weightDisplayUnit === "st" ? formatStonePounds(weightKg) : `${formatWeightInUnit(weightKg, weightUnit)} ${weightUnit === "lbs" ? "lb" : "kg"}`} · ${formatHeight(heightCm, heightUnit)} · ${birthYear !== null ? `born ${birthYear}` : "add your year of birth"}`,
                       target: 5,
@@ -3163,14 +3469,12 @@ export default function Onboarding() {
                     .filter(
                       (row) =>
                         hasLifting ||
-                        (row.target !== 0 &&
-                          row.target !== 2 &&
-                          row.target !== 4)
+                        (!row.liftOnly && row.target !== 2 && row.target !== 4)
                     )
                     .map((row) => (
                       <div
                         key={row.label}
-                        className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3"
+                        className="row-divider [--row-end:0px] flex flex-wrap items-center gap-x-3 gap-y-1 py-3"
                       >
                         {/* Edit drops under the answer when the two no
                             longer fit (larger text), rather than leaving a
@@ -3200,75 +3504,7 @@ export default function Onboarding() {
                     ))}
                 </div>
               </details>
-              <div className="space-y-2">
-                <label
-                  htmlFor="onboarding-name"
-                  className="text-base font-semibold"
-                >
-                  Your public display name
-                </label>
-                <input
-                  ref={nameRef}
-                  id="onboarding-name"
-                  className="ds-input w-full min-h-11"
-                  value={displayName}
-                  maxLength={DISPLAY_NAME_MAX}
-                  placeholder="A name or nickname"
-                  aria-required="true"
-                  aria-invalid={nameMessage !== null}
-                  aria-describedby={
-                    nameMessage
-                      ? "onboarding-name-note onboarding-name-error"
-                      : "onboarding-name-note"
-                  }
-                  onChange={(event) => {
-                    setNameTyped(true);
-                    setDisplayName(event.target.value);
-                  }}
-                />
-                <p
-                  id="onboarding-name-note"
-                  className="text-sm text-muted-foreground"
-                >
-                  Other people see this name on your profile.
-                </p>
-                {nameMessage && (
-                  <p
-                    id="onboarding-name-error"
-                    className="text-sm text-destructive-strong"
-                    role="alert"
-                  >
-                    {nameMessage}
-                  </p>
-                )}
-              </div>
-              <InviteCodeField
-                value={inviteCode}
-                onChange={setInviteCode}
-                deliveryRevision={inviteRevision}
-                disabled={saving}
-              />
-              {askEmail && (
-                <div className="flex flex-wrap items-start gap-3 rounded-2xl bg-card surface-flat p-4">
-                  <div className="min-w-0 flex-1 basis-40 space-y-1">
-                    {/* At 200% text on a 320 px screen the switch drops
-                        under the words rather than squeezing them until a
-                        word breaks mid-way. */}
-                    <p className="text-base font-semibold break-words">
-                      {EMAIL_CONSENT_COPY.setupLabel}
-                    </p>
-                    <p className="text-sm text-muted-foreground break-words">
-                      {EMAIL_CONSENT_COPY.setupDescription}
-                    </p>
-                  </div>
-                  <Toggle
-                    label={EMAIL_CONSENT_COPY.setupLabel}
-                    checked={emailOptIn}
-                    onChange={() => setEmailOptIn((on) => !on)}
-                    disabled={saving}
-                  />
-                </div>
-              )}
+              {user && extras}
               {/* The last thing read before Start my plan, for runners
                   too, who never see the limitation step's copy. */}
               <ExerciseWarning />
@@ -3289,207 +3525,188 @@ export default function Onboarding() {
           </p>
         )}
       </div>
-      {/* Under 15em of footer (larger text on the phone) Back and the main
-          button no longer fit side by side, and "Continue" is one word that
-          cannot wrap: the main button goes on top, Back under it, each the
-          full width. Wide-first. */}
-      {/* Not now's three ways on stand in for the footer: its Back and
-          I agree would be a fourth and fifth. */}
-      {saveView ? (
-        <footer className="shrink-0 border-t border-border pt-4">
-          <Button
-            variant="secondary"
-            fullWidth
-            leftIcon={<ArrowLeft className="size-4" />}
-            onClick={closeSaveView}
-          >
-            Back
-          </Button>
-        </footer>
-      ) : (
-        !declinedHere && (
-          <footer className="@container shrink-0 border-t border-border pt-4 space-y-2">
-            {buttonDisabled &&
-              (() => {
-                if (step === 1 && !usualDaysOnRunStep && !usualDaysHold) {
-                  return (
-                    <p className="text-xs text-muted-foreground">
-                      Pick at least {fewestDays} training{" "}
-                      {fewestDays === 1 ? "day" : "days"} to continue.
-                    </p>
-                  );
-                }
-                if (step === 2) {
-                  const missing: string[] = [];
-                  if (!equipmentConfirmed) missing.push("equipment");
-                  if (!experienceConfirmed) missing.push("experience");
-                  if (missing.length === 0) return null;
-                  return (
-                    <p className="text-xs text-muted-foreground">
-                      Choose your {missing.join(" and ")} to continue.
-                    </p>
-                  );
-                }
-                if (step === 3) {
-                  if (!runConfirmed) {
+      {/* Not now's three ways on stand in for the footer, and so do Save your
+          plan's ways in. */}
+      {!saveView && !declinedHere && (
+        <footer
+          className={cn(
+            "shrink-0 -mx-[16px] border-t border-border px-[16px] pt-3",
+            !keyboard && "space-y-2"
+          )}
+        >
+          {(STEPS_WITH_HINT.includes(step) ||
+            (step === 1 && !usualDaysOnRunStep)) && (
+            <div className={keyboard ? "sr-only" : "min-h-[1.125rem]"}>
+              {buttonDisabled &&
+                (() => {
+                  if (step === 1 && !usualDaysOnRunStep && !usualDaysHold) {
                     return (
                       <p className="text-xs text-muted-foreground">
-                        Choose how you want to run to continue.
+                        Pick at least {fewestDays} training{" "}
+                        {fewestDays === 1 ? "day" : "days"} to continue.
                       </p>
                     );
                   }
-                  const missing: string[] = [];
-                  if (
-                    runFrequency !== "none" &&
-                    runMode === "race_prep" &&
-                    raceEntry === undefined
-                  ) {
-                    missing.push("whether this is a race or on your own");
-                  }
-                  if (
-                    runFrequency !== "none" &&
-                    runMode === "race_prep" &&
-                    racePreview.status === "invalid"
-                  ) {
-                    missing.push("a future race date");
-                  }
-                  if (
-                    runFrequency !== "none" &&
-                    runMode === "race_prep" &&
-                    raceClimbM === null
-                  ) {
-                    missing.push("race elevation");
-                  }
-                  if (!runningStartValid) {
-                    missing.push(
-                      runningLongestKmOff
-                        ? "your longest run’s time and distance"
-                        : "your current weekly and longest run minutes"
+                  if (step === 2) {
+                    const missing: string[] = [];
+                    if (!equipmentConfirmed) missing.push("equipment");
+                    if (!experienceConfirmed) missing.push("experience");
+                    if (missing.length === 0) return null;
+                    return (
+                      <p className="text-xs text-muted-foreground">
+                        Choose your {missing.join(" and ")} to continue.
+                      </p>
                     );
                   }
-                  if (recentRace && "error" in recentRace) {
-                    missing.push("a valid recent race time");
-                  }
-                  if (usualDaysOnRunStep && !usualDaysHold) {
-                    missing.push(
-                      `at least ${fewestDays} training ${fewestDays === 1 ? "day" : "days"}`
+                  if (step === 3 || step === RUN_PLAN_STEP) {
+                    if (!runConfirmed) {
+                      return (
+                        <p className="text-xs text-muted-foreground">
+                          Choose how you want to run to continue.
+                        </p>
+                      );
+                    }
+                    // The race and the goal are asked on their own screen.
+                    if (step === 3 && runPlanAhead) return null;
+                    const missing: string[] = [];
+                    if (
+                      runFrequency !== "none" &&
+                      runMode === "race_prep" &&
+                      raceEntry === undefined
+                    ) {
+                      missing.push("whether this is a race or on your own");
+                    }
+                    if (
+                      runFrequency !== "none" &&
+                      runMode === "race_prep" &&
+                      racePreview.status === "invalid"
+                    ) {
+                      missing.push("a future race date");
+                    }
+                    if (
+                      runFrequency !== "none" &&
+                      runMode === "race_prep" &&
+                      raceClimbM === null
+                    ) {
+                      missing.push("race elevation");
+                    }
+                    if (!runningStartValid && !runningLongestKmOff) {
+                      missing.push(
+                        "your current weekly and longest run minutes"
+                      );
+                    }
+                    if (recentRace && "error" in recentRace) {
+                      missing.push("a valid recent race time");
+                    }
+                    if (usualDaysOnRunStep && !usualDaysHold) {
+                      missing.push(
+                        `at least ${fewestDays} training ${fewestDays === 1 ? "day" : "days"}`
+                      );
+                    }
+                    if (missing.length === 0) {
+                      // Both boxes are filled and do not agree: nothing is
+                      // missing, so the foot asks what the field asks.
+                      return runningLongestKmOff ? (
+                        <p className="text-xs text-muted-foreground">
+                          Check your longest run’s time and distance to
+                          continue.
+                        </p>
+                      ) : null;
+                    }
+                    return (
+                      <p className="text-xs text-muted-foreground">
+                        Complete {andList(missing)} to continue.
+                      </p>
                     );
                   }
-                  if (missing.length === 0) return null;
-                  return (
-                    <p className="text-xs text-muted-foreground">
-                      Complete {missing.join(", ")} to continue.
-                    </p>
-                  );
-                }
-                if (step === 4 && injuries.length === 0) {
-                  return (
-                    <p className="text-xs text-muted-foreground">
-                      Select any areas to work around, or choose None, to
-                      continue.
-                    </p>
-                  );
-                }
-                if (step === 5) {
-                  const missing: string[] = [];
-                  if (!bodyAnswered || !metricsValid)
-                    missing.push("weight and height");
-                  if (birthYear === null || birthYearIssue !== null)
-                    missing.push("year of birth");
-                  if (
-                    goalWeightMissing ||
-                    goalWeightInvalid ||
-                    goalWeightNotBelow
-                  )
-                    missing.push("goal weight");
-                  if (missing.length === 0) return null;
-                  return (
-                    <p className="text-xs text-muted-foreground">
-                      Enter your {missing.join(", ")} to continue.
-                    </p>
-                  );
-                }
-                return null;
-              })()}
-            {step === 7 && !user && (
-              <p className="text-sm text-muted-foreground">
-                Next, save your plan to an account.
-              </p>
-            )}
-            <div className="flex gap-3 @max-[15em]:flex-col-reverse">
-              {step !== flow[0] && (
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  className={SECONDARY_ON_CARD_EDGE}
-                  disabled={saving}
-                  leftIcon={<ArrowLeft className="size-4" />}
-                  onClick={() => {
-                    setSaveError("");
-                    setStepMove(-1);
-                    setStep(
-                      returnToReview
-                        ? 7
-                        : flow[Math.max(0, flow.indexOf(step) - 1)]
+                  if (step === 4 && injuries.length === 0) {
+                    return (
+                      <p className="text-xs text-muted-foreground">
+                        Select any areas to work around, or choose None, to
+                        continue.
+                      </p>
                     );
-                    setReturnToReview(false);
-                  }}
-                >
-                  Back
-                </Button>
-              )}
-              <Button
-                size="lg"
-                className="flex-1"
-                loading={saving}
-                disabled={buttonDisabled}
-                onClick={advance}
-                rightIcon={
-                  step === 7 && user ? (
-                    <Check className="size-4" />
-                  ) : (
-                    <ChevronRight className="size-4" />
-                  )
-                }
-              >
-                {saving
-                  ? "Creating your plan…"
-                  : step === 7
-                    ? saveError
-                      ? "Try again"
-                      : user
-                        ? "Start my plan"
-                        : // Signed out, Save your plan comes next, not
-                          // the plan itself.
-                          "Continue"
-                    : step === HEALTH_CONSENT_STEP
-                      ? HEALTH_CONSENT_COPY.agree
-                      : returnToReview && nextReturnStep === 7
-                        ? "Back to review"
-                        : "Continue"}
-              </Button>
+                  }
+                  if (step === 5) {
+                    const missing: string[] = [];
+                    if (!displayNameValidation.valid && !nameLoading)
+                      missing.push("name");
+                    if (!bodyAnswered || !metricsValid)
+                      missing.push("weight", "height");
+                    if (birthYear === null || birthYearIssue !== null)
+                      missing.push("year of birth");
+                    if (
+                      goalWeightMissing ||
+                      goalWeightInvalid ||
+                      goalWeightNotBelow
+                    )
+                      missing.push("goal weight");
+                    if (missing.length === 0) return null;
+                    return (
+                      <p className="text-xs text-muted-foreground">
+                        Set your {andList(missing)} to continue.
+                      </p>
+                    );
+                  }
+                  return null;
+                })()}
             </div>
-            {/* The agreement's no stands under its yes, at the foot, as on
+          )}
+          {step === 7 && !user && (
+            <p className="text-sm text-muted-foreground">
+              Next, choose how to sign in.
+            </p>
+          )}
+          <Button
+            size="lg"
+            fullWidth
+            loading={saving}
+            disabled={buttonDisabled}
+            onClick={advance}
+            rightIcon={
+              step === 7 && user ? (
+                <Check className="size-4" />
+              ) : (
+                <ChevronRight className="size-4" />
+              )
+            }
+          >
+            {saving
+              ? "Creating your plan…"
+              : step === 7
+                ? saveError
+                  ? "Try again"
+                  : user
+                    ? "Start my plan"
+                    : // Signed out, Save your plan comes next, not
+                      // the plan itself.
+                      "Save my plan"
+                : step === HEALTH_CONSENT_STEP
+                  ? HEALTH_CONSENT_COPY.agree
+                  : returnToReview && nextReturnStep === 7
+                    ? "Back to review"
+                    : "Continue"}
+          </Button>
+          {/* The agreement's no stands under its yes, at the foot, as on
                 the agreement's own screen (`HealthConsentGate`), and not
                 among the words above, where it belongs to neither them
                 nor the buttons (owner, 6 December 2026, DESIGN_GUIDE
                 §14w). No to a question already answered yes takes the
                 yes back: the plan is saved only with an agreement. */}
-            {step === HEALTH_CONSENT_STEP && (
-              <Button
-                variant="ghost"
-                fullWidth
-                disabled={saving}
-                onClick={() => {
-                  setHealthConsentVersion(undefined);
-                  setConsentDeclined(true);
-                }}
-              >
-                {HEALTH_CONSENT_COPY.decline}
-              </Button>
-            )}
-          </footer>
-        )
+          {step === HEALTH_CONSENT_STEP && (
+            <Button
+              variant="ghost"
+              fullWidth
+              disabled={saving}
+              onClick={() => {
+                setHealthConsentVersion(undefined);
+                setConsentDeclined(true);
+              }}
+            >
+              {HEALTH_CONSENT_COPY.decline}
+            </Button>
+          )}
+        </footer>
       )}
     </div>
   );

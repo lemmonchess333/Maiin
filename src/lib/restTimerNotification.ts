@@ -28,6 +28,7 @@
  * module is native-only by design; the web-visible path for the feature
  * is the ring + chime that already ship.
  */
+import { hideLiftDetails } from "@/lib/liveActivitySetting";
 import { isNativePlatform } from "@/lib/platform";
 import {
   scheduleNotification,
@@ -82,12 +83,16 @@ export async function scheduleRestEndNotification(
 ): Promise<boolean> {
   if (!isNativePlatform()) return false;
   if (!(await hasNotificationPermission())) return false;
+  const hide = hideLiftDetails();
   return scheduleNotification({
     id: REST_NOTIFICATION_ID,
     title: "Rest over",
-    body: exerciseName ? `Back to ${exerciseName}.` : "Time for your next set.",
+    body:
+      !hide && exerciseName
+        ? `Back to ${exerciseName}.`
+        : "Time for your next set.",
     scheduleAt: new Date(Date.now() + delaySeconds * 1000),
-    sound: sound ?? DEFAULT_SOUND,
+    sound: hide ? DEFAULT_SOUND : (sound ?? DEFAULT_SOUND),
   });
 }
 

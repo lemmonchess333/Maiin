@@ -8,7 +8,13 @@ import { resetFirestore } from "@/test/firestoreHarness";
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProgramExercise } from "@/features/program/programTypes";
 import type { ComponentProps } from "react";
@@ -228,6 +234,10 @@ describe("the lift's Live Activity", () => {
     openSession();
     completeCurrent();
     completeCurrent();
+    // The review is a lazy chunk. Let its real import resolve first.
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     await screen.findByRole("button", { name: "Save workout" });
     expect(lastCard()).toBeNull();
   });

@@ -237,7 +237,7 @@ describe("the circuit runner (Circ1 (10))", () => {
   it("counts in, then works and rests, move after move", async () => {
     await startTenMinute();
     expect(screen.getByText("Get ready")).toBeInTheDocument();
-    expect(heading()).toBe("Next: Bodyweight Squat");
+    expect(heading()).toBe("Bodyweight Squat");
     expect(timer()).toBe("0:10");
     expect(screen.getByText("Round 1 of 2 · Move 1 of 5")).toBeInTheDocument();
 
@@ -248,7 +248,7 @@ describe("the circuit runner (Circ1 (10))", () => {
 
     await seconds(40);
     expect(screen.getByText("Rest")).toBeInTheDocument();
-    expect(heading()).toBe("Next: Push-Ups");
+    expect(heading()).toBe("Push-Ups");
     expect(timer()).toBe("0:20");
     expect(screen.getByText("Round 1 of 2 · Move 2 of 5")).toBeInTheDocument();
 
@@ -285,7 +285,7 @@ describe("the circuit runner (Circ1 (10))", () => {
       fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     });
     await seconds(25);
-    expect(heading()).toBe("Next: Push-Ups");
+    expect(heading()).toBe("Push-Ups");
   });
 
   it("ends a step on time when it ended while the screen looked away", async () => {
@@ -304,7 +304,7 @@ describe("the circuit runner (Circ1 (10))", () => {
     // the rest all ended while nobody was following.
     await jump(74);
     expect(screen.getByText("Paused")).toBeInTheDocument();
-    expect(heading()).toBe("Next: Bodyweight Squat");
+    expect(heading()).toBe("Bodyweight Squat");
     expect(timer()).toBe("0:08");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Resume" }));

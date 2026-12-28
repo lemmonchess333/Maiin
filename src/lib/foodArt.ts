@@ -2,10 +2,28 @@
  * The Food diary's pictures (DS4, DESIGN_GUIDE §14m rule 25): every row
  * that stands for a meal carries one. A meal's own photo, read from the
  * device (Food9), comes first; this file picks our drawing for a meal
- * without one, from the names it was logged under, and words the diary's
- * empty day. Pure, so it is tested without rendering the diary.
+ * without one, from the names it was logged under, and words the log's
+ * heading and its empty day. Pure, so it is tested without rendering the diary.
  */
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
 import { FOOD_ART, type FoodArtKind } from "@/lib/foodArt.data";
+import { formatShortWeekdayDayMonth, formatWeekday } from "@/utils/formatters";
+
+/** What a day's log is headed: "Today’s log", "Friday’s log" within the
+ *  week behind today, and past that the date, since a weekday alone would
+ *  name another day. */
+export function logHeading(date: string, today: string): string {
+  if (date === today) return "Today’s log";
+  const day = parseLocalDate(date);
+  const weekAgo = localDateString(addLocalDays(parseLocalDate(today), -6));
+  return date >= weekAgo && date < today
+    ? `${formatWeekday(day)}’s log`
+    : `Log for ${formatShortWeekdayDayMonth(day)}`;
+}
 
 /** The diary's line on a day with nothing logged. Never "No … yet". */
 export function emptyDiaryLine(isToday: boolean): string {

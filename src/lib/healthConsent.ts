@@ -82,17 +82,22 @@ export function setupHealthConsent(): { version: number } {
 /**
  * The question, as setup's step and the gate ask it. Legal copy: the owner
  * approves a change to these words, and a change that alters what is
- * agreed to bumps HEALTH_DATA_CONSENT_VERSION.
+ * agreed to bumps HEALTH_DATA_CONSENT_VERSION. The three headings came
+ * later (owner, 26 December 2026): they name the sentences under them and
+ * change nothing that is agreed to, so the version stays.
  */
 export const HEALTH_CONSENT_COPY = {
   title: "Your health details",
+  storedHeading: "What Tropos stores",
   stored:
     "Tropos stores your weight, height, injuries, steps, the food you log " +
     "and the heart rate from your runs, and builds your plan and calorie " +
     "target from them. If you say you’re ill, it stores whether it’s a cold " +
     "or more, and the dates. That can change your plan, food targets, " +
     "reminders and streak. Other people aren’t shown it.",
+  useHeading: "How it’s used",
   use: "This is health data. Tropos uses it to run the app for you, never for ads.",
+  withdrawHeading: "How to withdraw",
   withdraw:
     "You can delete all of it at any time by deleting your account in " +
     "Settings › Account. That also withdraws this agreement.",

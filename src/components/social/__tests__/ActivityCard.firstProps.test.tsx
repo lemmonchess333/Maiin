@@ -62,11 +62,27 @@ function renderCard(feedItem: FeedItem) {
 
 const FIRST = "Be the first to give props";
 
-describe("ActivityCard — calm 1-tap props without guilt prompts or double-tap bursts", () => {
+describe("ActivityCard — calm 1-tap props without guilt prompts", () => {
   it("never shows the passive guilt prompt on zero-props cards", () => {
     renderCard(item("author", 0));
     expect(screen.queryByText(FIRST)).toBeNull();
-    expect(screen.queryByTestId("props-double-tap-burst")).toBeNull();
+  });
+
+  it("props are a raised hand, filled in the text colour once given", () => {
+    renderCard(item("author", 0));
+    const hand = () =>
+      screen
+        .getByRole("button", { name: /^(give props|props given)$/i })
+        .querySelector('[data-icon="PropsIcon"]')!;
+    expect(hand()).toHaveClass("text-muted-foreground");
+    expect(hand().querySelector('[fill="currentColor"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /give props/i }));
+    expect(hand()).toHaveClass("text-foreground");
+    expect(hand().querySelector('[fill="currentColor"]')).not.toBeNull();
+    // Gold is for a best, so the ring round it is ink too.
+    expect(document.querySelector("[data-props-halo]")).toHaveClass(
+      "border-foreground"
+    );
   });
 
   it("gives props cleanly with a single tap on the Props button", () => {
@@ -74,6 +90,5 @@ describe("ActivityCard — calm 1-tap props without guilt prompts or double-tap 
     const propsBtn = screen.getByRole("button", { name: /give props/i });
     fireEvent.click(propsBtn);
     expect(giveHighFiveMock).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId("props-double-tap-burst")).toBeNull();
   });
 });

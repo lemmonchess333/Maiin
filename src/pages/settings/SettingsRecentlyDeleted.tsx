@@ -13,8 +13,9 @@
  * lists every soft-deleted meal still stored, one whose 30 days are up
  * included, since until the job reaches it the meal can still be restored.
  */
+import { FoodIcon } from "@/components/icons/TroposIcons";
 import { useState } from "react";
-import { Trash2, RotateCcw, Utensils } from "lucide-react";
+import { Trash2, RotateCcw } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { type Meal } from "@/hooks/useMeals";
 import { restoreMealEntries, hardDeleteMealWithPhoto } from "@/lib/mealEntry";
@@ -24,6 +25,11 @@ import { useUid } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { haptic } from "@/lib/haptic";
 import SettingsSection from "@/components/settings/SettingsSection";
+import {
+  SettingsGroup,
+  SettingsItem,
+} from "@/components/settings/SettingsList";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -72,7 +78,7 @@ function TimeLeft({
   if (left.kind === "due") return <>goes soon</>;
   return (
     <>
-      <span className="font-mono tabular-nums">{left.days}</span>
+      {left.days}
       {left.days === 1 ? " day left" : " days left"}
     </>
   );
@@ -155,29 +161,27 @@ export default function SettingsRecentlyDeleted() {
         <Card tone="flat">
           <EmptyState
             compact
-            icon={Utensils}
+            icon={FoodIcon}
             headline="No recently deleted meals"
             sub={`Meals you delete stay here for ${DELETED_MEAL_RETENTION_DAYS} days so you can restore them.`}
           />
         </Card>
       ) : (
-        <ul aria-label="Recently deleted meals" className="space-y-2">
+        <SettingsGroup>
           {sorted.map((meal) => {
             const isPending = pendingId === meal.id;
             const deletedMs = deletedAtMs(meal);
             const relative = formatRelative(deletedMs);
             return (
-              <li key={meal.id} className="rounded-xl bg-card surface-flat p-3">
+              <SettingsItem key={meal.id}>
                 <div className="flex items-center gap-3">
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground truncate">
+                    <p className="text-base font-medium text-foreground truncate">
                       {meal.foodName || "Meal"}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      <span className="font-mono tabular-nums">
-                        {Math.round(meal.totalCalories)}
-                      </span>
-                      {" kcal · deleted "}
+                      {Math.round(meal.totalCalories)} {CALORIE_UNIT}
+                      {" · deleted "}
                       {relative}
                       {" · "}
                       <TimeLeft deletedAtMs={deletedMs} nowMs={nowMs} />
@@ -186,6 +190,7 @@ export default function SettingsRecentlyDeleted() {
                 </div>
                 <div className="grid gap-2 mt-2 sm:grid-cols-2">
                   <Button
+                    variant="secondary"
                     onClick={() => handleRestore(meal)}
                     disabled={pendingId !== null}
                     aria-busy={isPending || undefined}
@@ -209,10 +214,10 @@ export default function SettingsRecentlyDeleted() {
                     </span>
                   </Button>
                 </div>
-              </li>
+              </SettingsItem>
             );
           })}
-        </ul>
+        </SettingsGroup>
       )}
       <ConfirmDialog
         open={confirmingDelete !== null}

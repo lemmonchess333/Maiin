@@ -41,9 +41,10 @@ const CLEARS_STATUS_BAR = /--safe-top|safe-area-pt|safe-area-inset-top/;
 
 /** Each route App.tsx renders outside Layout, and the file that pads it. */
 const OUTSIDE_LAYOUT: Record<string, string> = {
-  "/privacy": "pages/PrivacyPolicy.tsx",
-  "/terms": "pages/TermsOfService.tsx",
-  "/support": "pages/Support.tsx",
+  // The three legal pages stand in one shell, whose bar pads itself.
+  "/privacy": "components/legal/LegalPage.tsx",
+  "/terms": "components/legal/LegalPage.tsx",
+  "/support": "components/legal/LegalPage.tsx",
   // Signed out, a shared post's public page; signed in, the same path is
   // ActivityPost inside Layout.
   "/activity/:activityId": "pages/PublicPost.tsx",
@@ -112,13 +113,22 @@ describe("full-screen layers clear the status bar", () => {
         const start = m.index ?? 0;
         const window = text.slice(Math.max(0, start - 200), start + 900);
         const line = text.slice(0, start).split("\n").length;
+        // The signed-out screens' own page, laid over the form (Forgot
+        // password): the shell pads every side, as the next check holds.
+        const authShell = /"ds-auth-shell\b/.test(window);
         layers.push({
           where: `${relative(src, file)}:${line}`,
-          clears: !opaque || CLEARS_STATUS_BAR.test(window),
-          sides: /--safe-left/.test(cls) && /--safe-right/.test(cls),
+          clears: !opaque || authShell || CLEARS_STATUS_BAR.test(window),
+          sides:
+            authShell || (/--safe-left/.test(cls) && /--safe-right/.test(cls)),
         });
       }
     }
+    const shell = read("styles/components.css").match(
+      /\n\.ds-auth-shell \{([^}]*)\}/
+    )![1];
+    for (const side of ["top", "right", "bottom", "left"])
+      expect(shell).toContain(`var(--safe-${side})`);
     // Anchor: a scan that found nothing would pass whatever the layers did.
     expect(layers.length).toBeGreaterThanOrEqual(6);
     expect(layers.filter((l) => !l.clears).map((l) => l.where)).toEqual([]);
@@ -204,5 +214,12 @@ describe("full-screen layers clear the status bar", () => {
     expect(read("components/run/RunMap.tsx")).toContain(
       "top-[var(--map-overlay-top,0.5rem)]"
     );
+  });
+
+  it("a saved run's map says it has no tiles below its row of buttons, not under Share", () => {
+    const page = read("pages/RunDetail.tsx");
+    const map = page.slice(page.indexOf("ref={mapContainerRef}"));
+    const box = map.slice(0, map.indexOf("<RunMap"));
+    expect(box).toContain('"--map-overlay-top": "68px"');
   });
 });

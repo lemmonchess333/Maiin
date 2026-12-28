@@ -17,10 +17,9 @@ test.describe("weekly layout confirmation on mobile", () => {
         content: ".firebase-emulator-warning { display: none !important; }",
       });
       await page.getByRole("link", { name: "Train", exact: true }).click();
-      await page
-        .getByRole("button", { name: "More options", exact: true })
-        .click();
-      await page.getByRole("button", { name: /Edit weekly layout/ }).click();
+      // The usual week is one of Your plan's settings.
+      await page.getByRole("link", { name: "Your plan", exact: true }).click();
+      await page.getByRole("button", { name: "Usual weekly layout" }).click();
       await page.evaluate(
         (dark) => document.documentElement.classList.toggle("dark", dark),
         colorScheme === "dark"
@@ -29,26 +28,29 @@ test.describe("weekly layout confirmation on mobile", () => {
         colorScheme === "dark" ? /dark/ : /^(?!.*dark)/
       );
       const sheet = page.getByRole("dialog", {
-        name: "Edit weekly layout",
+        name: "Your week",
         exact: true,
       });
-      const lift = sheet
-        .getByRole("button", { name: /: Lift\. Tap to change\./ })
-        .first();
+      const days = sheet.getByRole("group", { name: "Days of the week" });
+      const lift = days.getByRole("button", { name: /: Lift$/ }).first();
       const originalLabel = await lift.getAttribute("aria-label");
       expect(originalLabel).toBeTruthy();
-      const newLabel = originalLabel!.replace(": Lift.", ": Run.");
+      const newLabel = originalLabel!.replace(": Lift", ": Run");
       await lift.click();
+      await sheet.getByRole("radio", { name: "Run", exact: true }).click();
       await sheet
-        .getByRole("button", { name: "Apply changes", exact: true })
+        .getByRole("button", { name: "Review changes", exact: true })
         .click();
-      const confirmation = page.getByRole("alertdialog", {
-        name: "Restructure programme?",
+      const review = page.getByRole("dialog", {
+        name: "Your new week",
         exact: true,
       });
-      await expect(confirmation).toBeVisible();
+      await expect(review).toBeVisible();
       await expect(
-        confirmation.getByRole("button", { name: "Confirm", exact: true })
+        review.getByText("Rebuilding can’t be undone.")
+      ).toBeVisible();
+      await expect(
+        review.getByRole("button", { name: "Save and rebuild", exact: true })
       ).toBeEnabled();
       await settleImages(page);
       await testInfo.attach(`layout-confirmation-${colorScheme}`, {
@@ -58,21 +60,23 @@ test.describe("weekly layout confirmation on mobile", () => {
         }),
         contentType: "image/png",
       });
-      await confirmation
-        .getByRole("button", { name: "Cancel", exact: true })
+      await review
+        .getByRole("button", { name: "Back to your week", exact: true })
         .click();
-      await expect(confirmation).not.toBeVisible();
+      await expect(review).not.toBeVisible();
       await expect(
-        sheet.getByRole("button", { name: newLabel, exact: true })
+        days.getByRole("button", { name: newLabel, exact: true })
       ).toBeVisible();
-      await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(sheet).not.toBeVisible();
+      // The draft is asked about before it is dropped.
+      await sheet.getByRole("button", { name: "Close sheet" }).click();
       await page
-        .getByRole("button", { name: "More options", exact: true })
+        .getByRole("alertdialog", { name: "Discard your changes?" })
+        .getByRole("button", { name: "Discard changes", exact: true })
         .click();
-      await page.getByRole("button", { name: /Edit weekly layout/ }).click();
+      await expect(sheet).not.toBeVisible();
+      await page.getByRole("button", { name: "Usual weekly layout" }).click();
       await expect(
-        sheet.getByRole("button", { name: originalLabel!, exact: true })
+        days.getByRole("button", { name: originalLabel!, exact: true })
       ).toBeVisible();
     });
   }

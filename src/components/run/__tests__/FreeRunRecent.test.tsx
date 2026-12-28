@@ -108,8 +108,8 @@ describe("FreeRunRecent, while the runs are read", () => {
         words.currentNode.parentElement?.closest("[aria-hidden='true']")
       ).not.toBeNull();
     }
-    // One fill a line, and one over the three figures.
-    expect(container.querySelectorAll(".ds-skeleton").length).toBe(4);
+    // One fill a line, one over the three figures and one over the last run.
+    expect(container.querySelectorAll(".ds-skeleton").length).toBe(5);
   });
 
   it("leaves the week's figures out once the week has turned", () => {
@@ -122,7 +122,8 @@ describe("FreeRunRecent, while the runs are read", () => {
     expect(container.querySelector(".grid")).toBeNull();
     expect(shape(container)).toEqual([
       "p.text-sm font-semibold text-foreground",
-      "p.text-sm text-muted-foreground",
+      "p.text-xs font-medium text-muted-foreground",
+      "p.text-sm overflow-hidden text-muted-foreground leading-snug mt-1",
     ]);
   });
 
@@ -143,7 +144,8 @@ describe("FreeRunRecent, while the runs are read", () => {
     const { container } = render(<FreeRunRecent {...reading} />);
     expect(shape(container)).toEqual([
       "p.text-sm font-semibold text-foreground",
-      "p.text-sm text-muted-foreground",
+      "p.text-xs font-medium text-muted-foreground",
+      "p.text-sm overflow-hidden text-muted-foreground leading-snug mt-1",
     ]);
   });
 
@@ -176,7 +178,8 @@ describe("FreeRunRecent, while the runs are read", () => {
     const { container } = render(<FreeRunRecent {...reading} />);
     expect(shape(container)).toEqual([
       "p.text-sm font-semibold text-foreground",
-      "p.text-sm text-muted-foreground",
+      "p.text-xs font-medium text-muted-foreground",
+      "p.text-sm overflow-hidden text-muted-foreground leading-snug mt-1",
     ]);
   });
 });

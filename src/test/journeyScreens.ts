@@ -48,6 +48,9 @@ export const SETUP = {
    *  already. */
   weekMinutes: "Minutes a week",
   longestRun: "Longest run, min",
+  /** The running step's closed row: climb, leg sessions, a recent race and
+   *  the days. */
+  fineTune: "Fine-tune",
   legTrim: "Lighten leg sessions while your runs build",
   /** "What do you have?" beside a home gym, Minimal and no equipment. */
   pullUpBar: "A pull-up bar",
@@ -61,11 +64,11 @@ export const SETUP = {
   sex: "Sex (used for calories and first weights)",
   /** App1 (Q57): the year of birth that replaced the age range. */
   birthYear: "Year of birth",
-  name: "Your public display name",
+  name: "What should we call you?",
   start: "Start my plan",
   /** Signed out, the review's button: Save your plan comes next, where
    *  the account is made (A6). */
-  saveNext: "Continue",
+  saveNext: "Save my plan",
 } as const;
 
 /** Save your plan (A6), where setup makes the account once its questions
@@ -162,15 +165,15 @@ export const WORKOUT = {
  *  says where the run is done and leaves the type alone, Pgm8), the manual
  *  distance (`TreadmillMode`, labelled by `Run`) and the summary
  *  (`RunSummary`): the planned session's heading for a planned run done as
- *  planned, its Save, the off-plan prompt's "Mark scheduled run complete"
- *  a run of another type than the plan's is asked, and Done. */
+ *  planned, its Save, the "Yes, count it" a run of another type than the
+ *  plan's is asked (`RunCountSheet`), and Done. */
 export const RUN = {
   homeStart: "Start run",
   /** The question a first run asks (`CoachVoiceSheet`), and its button. */
   coachQuestion: "Who’s coaching you?",
   coachStart: "Start run",
-  /** A button on the GPS screen (`Run`). */
-  gpsTreadmill: "On a treadmill",
+  /** A row on the GPS screen (`FindingGps`), read out with its line. */
+  gpsTreadmill: /^On a treadmill/,
   customise: "Customise",
   /** The setup's run type, by the type's name ("Easy run"). */
   runType: (typeName: string) =>
@@ -184,7 +187,7 @@ export const RUN = {
   /** The summary's heading, by the planned session's name ("Easy 30"). */
   summary: (sessionName: string) => `${sessionName} done`,
   save: "Save run",
-  markPlannedDone: "Mark scheduled run complete",
+  markPlannedDone: "Yes, count it",
   done: "Done",
 } as const;
 

@@ -57,3 +57,26 @@ export function challengeHasMedal(
     (challenge.collectiveTarget ?? 0) <= 0 && rowMedalTier(challenge) !== null
   );
 }
+
+/** The three previews on an individual monthly mileage board. These
+ * are artwork inputs only. The server's participant row always decides
+ * which one, if any, this person holds. */
+export function mileageMedals(challenge: Challenge) {
+  if (challenge.type !== "monthly" || challenge.metric !== "total_km")
+    return null;
+  const preview = (tierAchieved: MedalTier) =>
+    medalFromChallenge(challenge, { tierAchieved });
+  const bronze = preview("bronze");
+  const silver = preview("silver");
+  const gold = preview("gold");
+  if (
+    !bronze ||
+    !silver ||
+    !gold ||
+    bronze.goal <= 0 ||
+    bronze.goal >= silver.goal ||
+    silver.goal >= gold.goal
+  )
+    return null;
+  return { bronze, silver, gold };
+}

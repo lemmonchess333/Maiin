@@ -18,15 +18,15 @@
  * check would push the cards under it down as a finger reached for them, and
  * one drawn before it asked people who had verified with the app closed.
  */
-import { useLayoutEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { MailWarning } from "lucide-react";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth";
-import { uncheckedSession } from "@/lib/authLaunch";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
+import { useSettledVisit } from "@/hooks/useSettledVisit";
 import {
   resendVerificationErrorMessage,
   sendVerificationEmail,
@@ -40,22 +40,7 @@ const VERIFY_EMAIL_DISMISS_KEY = "home-verify-email-v1";
 export default function VerifyEmailBanner() {
   const { user } = useAuth();
   const gate = useEmailVerificationGate(user);
-  const uid = user?.uid ?? null;
-  const mayBeOutOfDate = () => uid !== null && uncheckedSession() === uid;
-  const [nextVisit, setNextVisit] = useState(mayBeOutOfDate);
-  // Again each time Home comes back from behind another tab, before it paints,
-  // and as the app is left, so it is in place for someone who only looks at
-  // Home.
-  useLayoutEffect(() => {
-    const settle = () =>
-      setNextVisit(uid !== null && uncheckedSession() === uid);
-    settle();
-    const onLeave = () => {
-      if (document.visibilityState === "hidden") settle();
-    };
-    document.addEventListener("visibilitychange", onLeave);
-    return () => document.removeEventListener("visibilitychange", onLeave);
-  }, [uid]);
+  const asks = useSettledVisit(gate.needsVerification);
   const { dismissed, dismiss } = useDismissOnce(VERIFY_EMAIL_DISMISS_KEY);
   const [sending, setSending] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -64,7 +49,7 @@ export default function VerifyEmailBanner() {
     user ? verificationSendFailed(user.uid) : false
   );
 
-  if (!gate.needsVerification || nextVisit || dismissed || !user?.email)
+  if (!gate.needsVerification || !asks || dismissed || !user?.email)
     return null;
 
   const resend = async () => {

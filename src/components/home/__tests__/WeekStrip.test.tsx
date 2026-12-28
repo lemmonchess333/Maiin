@@ -1241,8 +1241,9 @@ describe("WeekStrip — the day it is given", () => {
       ?.querySelector("[data-state]");
     expect(mondaySeg?.getAttribute("data-state")).toBe("lift-done");
     expect(mondaySeg?.getAttribute("data-pending-sport")).toBe("run");
-    expect(mondaySeg?.querySelector(".bg-lifting")).not.toBeNull();
-    expect(mondaySeg?.querySelector(".border-running")).not.toBeNull();
+    expect(mondaySeg?.querySelector(".bg-week-lift")).not.toBeNull();
+    // Today's is at full strength.
+    expect(mondaySeg?.querySelector(".border-week-run")).not.toBeNull();
 
     const tuesdaySeg = [...container.querySelectorAll("button")]
       .find((b) =>
@@ -1251,7 +1252,9 @@ describe("WeekStrip — the day it is given", () => {
       ?.querySelector("[data-state]");
     expect(tuesdaySeg?.getAttribute("data-state")).toBe("planned");
     expect(tuesdaySeg?.getAttribute("data-sport")).toBe("both");
-    expect(tuesdaySeg?.querySelector(".border-lifting\\/45")).not.toBeNull();
-    expect(tuesdaySeg?.querySelector(".border-running\\/45")).not.toBeNull();
+    // A day still to come is hollow, a step quieter than today's.
+    const halves = [...tuesdaySeg!.children].map((half) => half.className);
+    expect(halves[0]).toMatch(/\bbg-background\b.*\bborder-week-lift\/80\b/);
+    expect(halves[1]).toMatch(/\bbg-background\b.*\bborder-week-run\/80\b/);
   });
 });

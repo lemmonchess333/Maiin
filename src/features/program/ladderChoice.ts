@@ -17,10 +17,6 @@
  */
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import type { UserProfile } from "@/lib/auth";
-import {
-  getScheduledRunStatus,
-  isScheduledRunStartable,
-} from "@/lib/scheduledRunStatus";
 import { RUN_TEMPLATES, RUN_WALK_TEMPLATE_IDS } from "@/lib/workoutTemplates";
 import { LAYOFF_DETRAINED_DAYS, type DatedRun } from "./layoffDetection";
 import {
@@ -34,7 +30,6 @@ import type { ProgramState, RunPlan, RunWalkProgress } from "./programTypes";
 import { withMarkedRuns } from "./ranAllOfIt";
 import { runWeekKeyOf } from "./reductionWeek";
 import { waitsOnRecovery } from "./rollingAfterRecovery";
-import { RETURN_RUN_TEMPLATE_ID } from "./runReturn";
 import {
   clampStarterStage,
   LADDER_BACK_AGAIN_EMPTY_WEEKS,
@@ -242,49 +237,16 @@ export function returnQuestion(
   return { leftOff: at(leftOff), back: at(back) };
 }
 
-/** The run the welcome back starts. */
-export interface ReturnRun {
-  templateId: string;
-  /** Today's planned run, which it is. */
-  scheduledRunId?: string;
-  /** It is the plan's own next session, not the short easy run. */
-  planned: boolean;
-}
-
 /**
- * The run to come back with: the plan's own next session when it is an easy
- * one, a run-walk session among them, else the short easy run
- * (`RETURN_RUN_TEMPLATE_ID`). A long run, a hard one or strides is not a
- * first run back.
+ * The run someone on a ladder comes back with: the plan's own session for
+ * its stage. The short easy run was offered to everybody, and it is 20
+ * minutes with no walking. Null off a ladder.
  */
-export function returnRun(
+export function ladderRun(
   state: ProgramState | null | undefined,
   profile: UserProfile | null | undefined,
   today: string
-): ReturnRun {
-  const next = [...(state?.runDays ?? [])]
-    .filter(
-      (run) =>
-        !!run.date &&
-        run.date >= today &&
-        isScheduledRunStartable(getScheduledRunStatus(run)) &&
-        !(run.id && state?.manualCompletions?.[run.id])
-    )
-    .sort((a, b) => a.date!.localeCompare(b.date!))[0];
-  const template = templateOf(next?.userOverride || next?.templateId);
-  if (
-    next &&
-    template?.type === "easy" &&
-    !template.config.strides &&
-    !template.config.pickUps
-  )
-    return {
-      templateId: template.id,
-      planned: true,
-      ...(next.date === today && next.id ? { scheduledRunId: next.id } : {}),
-    };
-  const place = next ? null : ladderPlace(state, profile, weekOf(today));
-  return place
-    ? { templateId: place.sessions[place.stage - 1], planned: true }
-    : { templateId: RETURN_RUN_TEMPLATE_ID, planned: false };
+): string | null {
+  const place = ladderPlace(state, profile, weekOf(today));
+  return place ? place.sessions[place.stage - 1] : null;
 }

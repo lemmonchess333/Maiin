@@ -2,9 +2,9 @@
  * Post a SAVED workout to the feed, from `/workout/:id`.
  *
  * Distinct from `ShareComposerSheet`, deliberately. That one is the finish
- * screen's sheet: driven by the `shareComposer` singleton, and carrying a
- * "Make this my default" box that answers "what should happen to sessions
- * from now on?". This one answers "post THIS one", is opened by an
+ * screen's sheet: driven by the `shareComposer` singleton, and carrying
+ * "Every workout from now on", which answers what should happen to the
+ * next ones. This one answers "post THIS one", is opened by an
  * explicit tap on a record that already exists, and never touches the
  * default. Routing this through `compose()` would offer to rewrite the
  * user's default as a side effect of sharing one old workout.
@@ -16,17 +16,13 @@
  * A circuit (Circ1) is posted by `circuitPost`, as its finish posts it.
  */
 import { useRef, useState } from "react";
-import { Users, Globe } from "lucide-react";
-
 import { useAuth } from "@/lib/auth";
-import { Button } from "@/components/ui/Button";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
 import { recordSharedActivity } from "@/lib/sessionDelete";
 import { postActivity } from "@/lib/socialApi";
-import { CAPTION_MAX } from "@/lib/activityPost";
 import { useWordFilter } from "@/hooks/useWordFilter";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
@@ -35,9 +31,13 @@ import { liftPost, liftPostPreview, type LiftForPost } from "@/lib/liftPost";
 import { circuitPost, circuitPostPreview } from "@/lib/circuitPost";
 import { workoutCircuit } from "@/features/circuit/savedCircuit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
-import VerifyEmailNotice from "@/components/social/VerifyEmailNotice";
-import RestrictedNotice from "@/components/social/RestrictedNotice";
+import ShareSheetBody from "@/components/social/ShareSheetBody";
+import { AUDIENCE_ANSWERS } from "@/components/social/shareAnswers";
+import type { ShareVisibility } from "@/lib/shareComposer";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
+
+/** How long the tick is seen before the sheet goes. */
+const TICK_MS = 450;
 
 interface Props {
   open: boolean;
@@ -67,13 +67,17 @@ export default function WorkoutFeedShareSheet({
   const held = gate.needsVerification || isRestricted;
   const [caption, setCaption] = useState("");
   const liftUnit = useLiftUnit();
-  const [posting, setPosting] = useState(false);
+  /* The answer being posted, and that it is in: ticked, then the sheet
+     goes. */
+  const [posting, setPosting] = useState<ShareVisibility | null>(null);
+  const [posted, setPosted] = useState(false);
   const postingRef = useRef(false);
 
   // The word filter loads as the sheet opens; posting waits for it.
   const wordFilter = useWordFilter(open);
   const captionIsProfane = !!wordFilter?.containsProfanity(caption);
   const unchecked = !wordFilter;
+  const blocked = captionIsProfane || !isOnline || held || unchecked;
   const lift: LiftForPost = {
     title,
     exercises: workout.exercises ?? [],
@@ -85,7 +89,7 @@ export default function WorkoutFeedShareSheet({
     ? circuitPostPreview(forCircuit)
     : liftPostPreview(lift, liftUnit);
 
-  const share = async (visibility: "followers" | "public") => {
+  const share = async (visibility: ShareVisibility) => {
     // Held while the email is unverified or the account is restricted —
     // the rules refuse the write.
     if (held) return;
@@ -95,7 +99,7 @@ export default function WorkoutFeedShareSheet({
     }
     postingRef.current = true;
     haptic("light");
-    setPosting(true);
+    setPosting(visibility);
     try {
       const author = {
         uid,
@@ -118,6 +122,9 @@ export default function WorkoutFeedShareSheet({
         activityId
       );
 
+      haptic("success");
+      setPosted(true);
+      await new Promise((resolve) => setTimeout(resolve, TICK_MS));
       onShared(activityId);
       onOpenChange(false);
       setCaption("");
@@ -127,7 +134,8 @@ export default function WorkoutFeedShareSheet({
       toast.error("Couldn’t share that workout. Try again.");
     } finally {
       postingRef.current = false;
-      setPosting(false);
+      setPosting(null);
+      setPosted(false);
     }
   };
 
@@ -140,80 +148,35 @@ export default function WorkoutFeedShareSheet({
       dismissible={!posting}
       title="Share to your feed"
     >
-      <div className="px-5 pb-5 pt-3 space-y-4">
-        <div className="rounded-xl bg-muted/50 px-3.5 py-3">
-          <p className="text-sm font-semibold text-foreground truncate">
-            {title}
-          </p>
-          <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
-            {preview.meta.join(" · ")}
-          </p>
-        </div>
-
-        <div className="relative">
-          <textarea
-            value={caption}
-            onChange={(e) => setCaption(e.target.value.slice(0, CAPTION_MAX))}
-            placeholder="Add a note about this session…"
-            rows={2}
-            aria-label="Add a note (optional)"
-            aria-invalid={captionIsProfane}
-            className="ds-input resize-none text-sm"
-          />
-          {caption.length > 0 && (
-            <span className="absolute bottom-2 right-3 text-caption font-mono tabular-nums text-muted-foreground">
-              {caption.length}/{CAPTION_MAX}
-            </span>
-          )}
-        </div>
-        {captionIsProfane && (
-          <p
-            role="alert"
-            className="text-xs text-destructive-strong font-medium px-1"
-          >
-            Remove objectionable language before sharing.
-          </p>
-        )}
-
-        {isRestricted ? (
-          <RestrictedNotice />
-        ) : (
-          gate.needsVerification && (
-            <VerifyEmailNotice onRecheck={gate.recheck} />
-          )
-        )}
-
-        <div className="space-y-2">
-          <Button
-            fullWidth
-            loading={posting}
-            disabled={captionIsProfane || !isOnline || held || unchecked}
-            onClick={() => share("followers")}
-            leftIcon={<Users className="size-4 shrink-0" aria-hidden="true" />}
-          >
-            Share to followers
-          </Button>
-          <Button
-            fullWidth
-            variant="secondary"
-            loading={posting}
-            disabled={captionIsProfane || !isOnline || held || unchecked}
-            onClick={() => share("public")}
-            leftIcon={<Globe className="size-4 shrink-0" aria-hidden="true" />}
-          >
-            Make public
-          </Button>
-        </div>
-
-        {!isOnline && (
-          // Unlike the post-save composer there is no queue behind this —
+      <ShareSheetBody
+        type="workout"
+        preview={preview}
+        caption={caption}
+        onCaption={setCaption}
+        profane={captionIsProfane}
+        hold={
+          isRestricted
+            ? { kind: "restricted" }
+            : gate.needsVerification
+              ? { kind: "verify", recheck: gate.recheck }
+              : null
+        }
+        offline={
+          // Unlike the post-save composer there is no queue behind this:
           // the workout is already saved and this page will still be here
           // later, so deferring is honest and losing nothing.
-          <p className="text-micro text-muted-foreground text-center">
-            You’re offline. Come back to this workout when you’re connected.
-          </p>
-        )}
-      </div>
+          isOnline
+            ? null
+            : "You’re offline. Come back to this workout when you’re connected."
+        }
+        answers={[
+          { ...AUDIENCE_ANSWERS.followers, disabled: blocked },
+          { ...AUDIENCE_ANSWERS.public, disabled: blocked },
+        ]}
+        picked={posting}
+        done={posted}
+        onPick={(id) => void share(id as ShareVisibility)}
+      />
     </BottomSheet>
   );
 }

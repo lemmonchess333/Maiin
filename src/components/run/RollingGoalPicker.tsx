@@ -38,7 +38,6 @@ export default function RollingGoalPicker({
     <PhotoChoiceCards<RollingGoal>
       ariaLabel="Plan goal"
       selectionRole="button"
-      tone="running"
       options={CHOICES}
       value={value}
       onChange={onChange}

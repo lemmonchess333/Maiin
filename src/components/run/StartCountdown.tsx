@@ -33,7 +33,7 @@ export default function StartCountdown({
         {seconds}
       </span>
       {note && (
-        <span className="text-balance text-center text-lg font-semibold">
+        <span className="text-balance text-center text-h3 font-semibold">
           {note}
         </span>
       )}

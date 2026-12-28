@@ -2,6 +2,8 @@ import { useId } from "react";
 import { ChevronRight } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { fiveKLine, NEXT_GOALS } from "@/features/program/starterNextGoals";
+import { cn } from "@/lib/utils";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 
 /** One next goal: its name, what it holds, and a chevron, a row a goal
  *  as a list of places to go is drawn. The name is the row's name; the
@@ -22,7 +24,10 @@ function NextGoalRow({
       onClick={onSelect}
       aria-labelledby={`${id}-name`}
       aria-describedby={`${id}-line`}
-      className="w-full min-h-14 flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-2.5 text-left active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className={cn(
+        "w-full min-h-14 flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        PRESS_CARD
+      )}
     >
       <span className="min-w-0">
         <span

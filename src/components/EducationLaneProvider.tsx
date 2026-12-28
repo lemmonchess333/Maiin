@@ -8,15 +8,18 @@
  *
  * Same two-context split as SurfaceCoordinatorProvider (stable methods +
  * reactive winnerId) to avoid the recreate-value-every-render → re-register
- * loop. No budget, no drop, no settle window — recompute is batched to the next
- * tick so the several cards mounting in one Home render resolve to one winner
- * without flashing the lower-priority ones.
+ * loop. No budget, no drop, no settle window. Cards register in a layout
+ * effect, and the winner is picked with them: the several cards mounting in
+ * one Home render resolve to one before the page is painted. Picked a tick
+ * later, the winner came in above cards already on screen and pushed them
+ * down, on every return to Home (a tab kept behind the others takes its cards
+ * out of the lane, and puts them back when it is opened).
  */
 import {
   createContext,
   useContext,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -37,45 +40,32 @@ const EducationWinnerContext = createContext<string | null>(null);
 
 export function EducationLaneProvider({ children }: { children: ReactNode }) {
   const regs = useRef<Map<string, EducationRegistration>>(new Map());
-  const recomputeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [winnerId, setWinnerId] = useState<string | null>(null);
 
   const recompute = useCallback(() => {
     setWinnerId(pickEducationWinner([...regs.current.values()]));
   }, []);
 
-  const scheduleRecompute = useCallback(() => {
-    if (recomputeTimer.current) clearTimeout(recomputeTimer.current);
-    // 0ms → batch every registration from one render pass into one recompute.
-    recomputeTimer.current = setTimeout(recompute, 0);
-  }, [recompute]);
-
   const register = useCallback(
     (reg: EducationRegistration) => {
       regs.current.set(reg.id, reg);
-      scheduleRecompute();
+      recompute();
     },
-    [scheduleRecompute]
+    [recompute]
   );
 
   const unregister = useCallback(
     (id: string) => {
       regs.current.delete(id);
-      scheduleRecompute();
+      recompute();
     },
-    [scheduleRecompute]
+    [recompute]
   );
 
   const methods = useMemo<EducationMethods>(
     () => ({ register, unregister }),
     [register, unregister]
   );
-
-  useEffect(() => {
-    return () => {
-      if (recomputeTimer.current) clearTimeout(recomputeTimer.current);
-    };
-  }, []);
 
   return (
     <EducationMethodsContext.Provider value={methods}>
@@ -90,21 +80,24 @@ export function EducationLaneProvider({ children }: { children: ReactNode }) {
  * An inline education card declares its intent. Returns whether it is the one
  * card allowed to show right now. Outside a provider it FAILS OPEN
  * (`visible === eligible`) so a card used elsewhere behaves as before.
+ * `decided` is false until the lane has picked, as its cards are drawn, and
+ * again while the page they are on is behind another tab.
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function useEducationCard(reg: EducationRegistration): {
   visible: boolean;
+  decided: boolean;
 } {
   const methods = useContext(EducationMethodsContext);
   const winnerId = useContext(EducationWinnerContext);
   const { id, priority, eligible } = reg;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!methods) return;
     methods.register({ id, priority, eligible });
     return () => methods.unregister(id);
   }, [methods, id, priority, eligible]);
 
-  if (!methods) return { visible: eligible };
-  return { visible: winnerId === id };
+  if (!methods) return { visible: eligible, decided: true };
+  return { visible: winnerId === id, decided: winnerId !== null };
 }

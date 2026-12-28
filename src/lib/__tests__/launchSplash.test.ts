@@ -80,12 +80,13 @@ describe("flightFrames", () => {
     expect(last.s).toBeCloseTo(flight.scale, 4);
   });
 
-  it("shrinks by the same ratio for the same progress", () => {
-    // Geometric, not linear: at each frame the scale is the target scale
-    // raised to how far along the spring is.
-    frames.forEach((_, i) => {
-      const p = springOut(i / (frames.length - 1));
-      expect(points[i].s).toBeCloseTo(flight.scale ** p, 3);
+  it("keeps the mark larger through the turn and never grows in flight", () => {
+    const early = 6;
+    expect(points[early].s).toBeGreaterThan(
+      flight.scale ** springOut(early / 30)
+    );
+    points.slice(1).forEach(({ s }, i) => {
+      expect(s).toBeLessThanOrEqual(points[i].s);
     });
   });
 
@@ -109,6 +110,7 @@ describe("settled", () => {
   it("does not trust a box that is still sliding into place", () => {
     expect(settled(box, { ...box, top: box.top + 3 })).toBe(false);
     expect(settled(box, { ...box, height: 14 })).toBe(false);
+    expect(settled(box, { ...box, width: 14 })).toBe(false);
     // The last frames of an ease-out move by fractions of a pixel.
     expect(settled(box, { ...box, top: box.top + 0.4 })).toBe(false);
   });
@@ -160,9 +162,15 @@ describe("the launch frame is drawn the same everywhere", () => {
     expect(factor).toBeCloseTo(LAUNCH_MARK_SHARE, 3);
   });
 
-  it("the ground is the launch colour, not the theme's page", () => {
-    // coldStartChrome.test.ts pins --launch to the launch image's colour.
+  it("the ground is the launch's own, in the theme it opened in", () => {
+    // coldStartChrome.test.ts pins the two launch colours to the images'.
+    // The attribute picks one, never `.dark`: the page can turn under the
+    // overlay when the account's theme arrives.
     const css = read("src/styles/components.css");
+    expect(css).toMatch(
+      /html\[data-launch="light"\] \.launch-splash\s*\{\s*--launch: var\(--launch-light\);/
+    );
+    expect(css).not.toMatch(/\.dark[^{]*\.launch-splash/);
     const ground = /\.launch-splash-ground\s*\{([^}]*)\}/.exec(css)?.[1];
     expect(ground).toMatch(/background:\s*hsl\(var\(--launch\)\);/);
   });

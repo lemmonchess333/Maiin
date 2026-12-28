@@ -23,8 +23,10 @@ interface GPSState {
    *  memoize without O(N) array cloning on every GPS fix. */
   pointsVersion: number;
   currentPoint: GPSPoint | null;
-  /** Latest location received during the pre-run warm watch, used to centre
-   *  the launch map without touching the recording trace (`points` / `currentPoint`). */
+  /** Latest location received before the trace has a point: from the
+   *  pre-run warm watch, and while a run waits for the fix that starts it.
+   *  The launch map and Finding GPS show it, with its accuracy, without
+   *  touching the recording trace (`points` / `currentPoint`). */
   warmPoint: GPSPoint | null;
   distance: number;
   isTracking: boolean;
@@ -115,7 +117,7 @@ export function useGPS(elapsedSeconds = 0) {
   /* While a run waits for its first good fix (`startAwaitingFix`),
      only a fix within GPS_START_ACCURACY_M becomes the first point, and
      never stamped before `armedAtRef`, the tap of Start. Cleared by that
-     fix, or by Start anyway (`startAnyway`). */
+     fix, or by Start now (`startAnyway`). */
   const awaitingStartFixRef = useRef(false);
   const armedAtRef = useRef(0);
   /** The tap of Start, for the `start` that `startAwaitingFix` calls. */
@@ -343,8 +345,26 @@ export function useGPS(elapsedSeconds = 0) {
         // that being evidence about reception.
         latestFixRef.current = latestFixOf(pos, arrivedAt);
         const quality = getSignalQuality(accuracy);
+        // Until the trace has its first point, where the phone thinks it is
+        // is what the map shows, with how sure it is. It joins no trace.
+        const around =
+          pointsRef.current.length === 0
+            ? {
+                warmPoint: {
+                  lat: latitude,
+                  lon: longitude,
+                  altitude,
+                  accuracy,
+                  speed,
+                  timestamp: arrivedAt,
+                  rawLat: latitude,
+                  rawLon: longitude,
+                },
+              }
+            : null;
         setState((s) => ({
           ...s,
+          ...around,
           gpsAccuracy: accuracy,
           signalQuality: quality,
           lastFixAt: arrivedAt,
@@ -630,7 +650,7 @@ export function useGPS(elapsedSeconds = 0) {
   );
 
   /**
-   * Start anyway (Run25 call 2): the run's clock is running without a good
+   * Start now (Run25 call 2): the run's clock is running without a good
    * fix, so its trace stops waiting for one and takes the first fix the
    * reading gate passes, as any trace does (`readingVerdict`).
    */

@@ -38,7 +38,7 @@
  * The race plan's copy also sets a race goal, saved as the app's Run plan
  * editor saves one (`setHalfMarathonGoal`).
  *
- * The copy keeps the default dark theme. The seeds store light
+ * The copy picks the dark theme. The seeds store light
  * (`darkMode: false`) for their own light captures, and a profile's theme
  * reaches more than the root class: RunDetail draws its basemap from
  * `profile.darkMode`, so toggling `.dark` would leave a light map under a
@@ -750,16 +750,17 @@ for (const frameClass of FRAME_CLASSES) {
       await expect(food.getByText("Protein")).toBeVisible();
 
       // The day's water, logged the way it is: first glass from the empty
-      // tile's preset pill, then three taps on the tile's plus disc.
+      // tile's preset pill, then three taps on its repeat button.
       await page.getByRole("button", { name: "Log 250 ml" }).click();
       const addGlass = page.getByRole("button", { name: /^Add \d+ ml$/ });
       for (let glass = 0; glass < 3; glass++) await addGlass.click();
-      await expect(page.getByText(/^Tap \+ for/)).toBeVisible({
-        timeout: 15_000,
-      });
       await expect(
         page.getByRole("button", { name: /Add water, choose a container size/ })
       ).toHaveAccessibleName(/^Water 1 L\b/);
+      // The temporary Undo replaces the quiet state after a drink.
+      await expect(
+        page.getByRole("button", { name: "Undo 250 ml", exact: true })
+      ).toHaveCount(0, { timeout: 15_000 });
 
       // Last, so a badge the water earned is opened with the rest.
       await openWaitingBadges(page);
@@ -828,7 +829,7 @@ for (const frameClass of FRAME_CLASSES) {
       await expect(log).toBeVisible({ timeout: 15_000 });
       // The warm-ups and two working sets, each rest ended as it starts.
       const endRest = page.getByRole("button", {
-        name: "End rest",
+        name: "Skip rest",
         exact: true,
       });
       const done = page.getByRole("button", { name: /^Edit completed / });
@@ -851,14 +852,11 @@ for (const frameClass of FRAME_CLASSES) {
           .getByRole("button", { name: /^Set 3\. Change set type$/ })
       ).toBeVisible();
       // A set that beats last time's best is announced on the spot for a few
-      // seconds, and Undo sits beside Log set for a few more; the frame is
-      // the screen once both have gone.
+      // seconds; the frame is the screen once it has gone. Undo stays
+      // beside Log set for as long as the rest runs.
       await expect(page.getByTestId("new-best-moment")).toHaveCount(0, {
         timeout: 15_000,
       });
-      await expect(
-        page.getByRole("button", { name: "Undo last set" })
-      ).toHaveCount(0, { timeout: 15_000 });
       await page.clock.setFixedTime(startedAt + (14 * 60 + 20) * 1000);
       // The header's time figure.
       await expect(page.getByText(/^14:2\d$/)).toBeVisible();
@@ -873,7 +871,8 @@ for (const frameClass of FRAME_CLASSES) {
       // run straddles midnight after seeding, its empty state.
       await expect(
         page
-          .getByText(/^Food log\s+·\s+\d+ items?$/)
+          .getByRole("heading", { name: /^Today’s log/ })
+          .filter({ hasText: /\d+ items?\b/ })
           .or(page.getByText("Meals you log today show here."))
       ).toBeVisible({ timeout: 20_000 });
       await expect(
@@ -938,7 +937,7 @@ for (const frameClass of FRAME_CLASSES) {
 
       const plan = page.getByRole("region", { name: "Race plan" });
       await expect(plan).toBeVisible({ timeout: 20_000 });
-      await expect(plan).toContainText(/\d+ days? out/);
+      await expect(plan).toContainText(/\d+\s*days? to go/);
       // The phase rail, the last of each word in the card.
       for (const phase of ["Base", "Build", "Taper", "Race"])
         await expect(
@@ -954,10 +953,10 @@ for (const frameClass of FRAME_CLASSES) {
       await openSeasonAthlete(page, "social");
       await page.goto("social?tab=feed&feed=explore");
 
-      await expect(page.getByText("Morning run")).toBeVisible({
+      await expect(page.getByText("Morning run", { exact: true })).toBeVisible({
         timeout: 20_000,
       });
-      await expect(page.getByText("Push day")).toBeVisible();
+      await expect(page.getByText("Push day", { exact: true })).toBeVisible();
       await settled(page);
       await shoot(page, "07-social");
     });

@@ -47,7 +47,7 @@ describe("printsAClock", () => {
 
 tester.run("tropos/date-treatment", rule("date-treatment"), {
   valid: [
-    at(`d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })`),
+    at(`d.toLocaleDateString("en-GB", { weekday: "long" })`),
     at(`const n = Math.round(x).toLocaleString();`),
     at(`// was "EEE d MMM"\nconst a = 1;`),
     at(`format(parseLocalDate(d), "d MMM yyyy")`, [{ home: true }]),
@@ -73,6 +73,14 @@ tester.run("tropos/date-treatment", rule("date-treatment"), {
       "deviceLocale"
     ),
     bad(`d.toLocaleDateString({ day: "numeric" })`, "deviceLocale"),
+    bad(
+      `d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })`,
+      "intlAtSite"
+    ),
+    bad(
+      `d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })`,
+      "intlAtSite"
+    ),
     bad(`format(d, "MMM d")`, "monthFirst"),
     bad(`format(d, "EEE, MMMM d")`, "monthFirst"),
     bad(`format(d, "MMM d")`, "monthFirst", [{ home: true }]),
@@ -113,7 +121,7 @@ tester.run("tropos/time-treatment", rule("time-treatment"), {
     at(`new Intl.DateTimeFormat("en-GB", { timeStyle: "short" })`, [
       { home: true },
     ]),
-    at(`d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })`),
+    at(`d.toLocaleDateString("en-GB", { weekday: "long" })`),
     at(`Intl.DateTimeFormat().resolvedOptions().timeZone`),
     at(`Math.round(n).toLocaleString()`),
     // Not a day period.
@@ -197,6 +205,9 @@ tester.run("tropos/unit-treatment", rule("unit-treatment"), {
     at(`const label = "6 × 3 min";`),
     at(`if (frequency === "every_5min") go();`),
     at(`const t = "1 h 5 min";`),
+    at("const r = `${n} days a week`;"),
+    at(`<h2>Runs per week</h2>`),
+    at(`const route = "/week/previous"; const api = "/weekly";`),
     at("const w = `${days}d`;"),
     at(`const c = "23:41";`),
     // A plus that is not a sign: added load on a bodyweight lift, a cap.
@@ -225,6 +236,9 @@ tester.run("tropos/unit-treatment", rule("unit-treatment"), {
     bad('const t = `${h}h ${String(mm).padStart(2, "0")}m`;', "gluedHour"),
     bad("const t = `Started ${hours}h ${remMins}m ago`;", "gluedHour"),
     bad(`const t = "1h 05m";`, "gluedHour"),
+    bad("const r = `${n} days/week`;", "slashRate"),
+    bad(`<span>{n}×/wk</span>`, "slashRate"),
+    bad(`<p>Run days / week</p>`, "slashRate"),
     bad(`<span>{delta > 0 ? "+" : ""}{delta}</span>`, "plusOnly"),
     bad("const s = `${x >= 0 ? '+' : ''}${x}`;", "plusOnly"),
     bad("const s = `${kg > 0 ? `+` : ``}${kg}`;", "plusOnly"),

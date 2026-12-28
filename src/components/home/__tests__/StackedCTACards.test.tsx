@@ -76,6 +76,7 @@ import type {
 } from "@/lib/todaySession";
 import { liftTargets, runStartTarget } from "@/lib/todaySession";
 import { heroKicker } from "@/lib/homeHero";
+import { DAYLIGHT, restPhoto } from "@/lib/homePhotos";
 
 /* The cards draw what `todaySession` decided; which card a day gets, and
    in what order a rest day's offers win, is tested there
@@ -202,7 +203,9 @@ describe("StackedCTACards", function () {
       expect(hero).toHaveTextContent("Start workout");
       expect(hero.className).toContain("bg-foreground");
       expect(hero.className).toContain("w-full");
-      expect(compact).toHaveTextContent("Start run");
+      // Its card has named the run already; its name for a voice still does.
+      expect(compact).toHaveTextContent("Start");
+      expect(compact).toHaveAccessibleName("Start run");
       expect(compact.className).toContain("bg-running/10");
       expect(compact.className).not.toContain("bg-running-fill");
       expect(compact.className).not.toContain("w-full");
@@ -325,10 +328,11 @@ describe("StackedCTACards", function () {
       expect(screen.queryByText("Log your first meal")).not.toBeInTheDocument();
     });
 
-    it("stands a rest day on a photograph of people resting", function () {
+    it("stands a rest day on its own daylight photograph", function () {
       const { container } = renderCards(restDay());
-      expect(container.querySelector("img")?.getAttribute("src")).toMatch(
-        /home-rest-/
+      expect(container.querySelector("img")).toHaveAttribute(
+        "src",
+        DAYLIGHT[restPhoto("2026-09-27")].src
       );
     });
   });
@@ -767,8 +771,51 @@ describe("StackedCTACards — a session under way", function () {
     expect(
       screen.queryByRole("button", { name: "Start workout" })
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Resume Push" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume workout" }));
     expect(navigate).toHaveBeenCalledWith("/program?day=0&resume=1");
+  });
+
+  it("says the set the workout goes back to, and how far through it is", function () {
+    renderCards(
+      liftDay({
+        index: 0,
+        inProgress: {
+          ...pushUnderWay,
+          totalSets: 16,
+          elapsedSeconds: 1104,
+          next: {
+            name: "Bench Press",
+            exerciseId: "bench-press",
+            repUnit: "reps",
+            weight: 60,
+            reps: 8,
+            place: "Set 3 of 4",
+          },
+        },
+      })
+    );
+    const hero = screen.getByRole("group", { name: "Push in progress" });
+    expect(hero).toHaveTextContent("Bench Press · 60 kg × 8");
+    expect(hero).toHaveTextContent("Set 3 of 4");
+    expect(hero).toHaveTextContent("4/16 sets · 18:24");
+    expect(screen.getByText("In progress")).toBeInTheDocument();
+    // What to know before it starts has gone: its minutes, and last time.
+    expect(document.querySelector("[data-hero]")).not.toHaveTextContent(
+      /about \d+ min|last time/
+    );
+  });
+
+  it("offers to finish a workout with every set done", function () {
+    renderCards(
+      liftDay({
+        index: 0,
+        inProgress: { ...pushUnderWay, sets: 16, totalSets: 16 },
+      })
+    );
+    expect(screen.getByText("Every set done")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Finish workout" })
+    ).toBeInTheDocument();
   });
 
   it("offers Resume on the run card instead of Start", function () {
@@ -777,8 +824,18 @@ describe("StackedCTACards — a session under way", function () {
     expect(
       screen.queryByRole("button", { name: "Start run" })
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Resume Free run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume run" }));
     expect(navigate).toHaveBeenCalledWith("/run?resume=1");
+  });
+
+  it("asks for a finished run nobody has saved to be reviewed", function () {
+    renderCards(
+      runDay({ inProgress: { ...runUnderWay, reviewPending: true } })
+    );
+    expect(screen.getByText("not saved yet")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Review & save" })
+    ).toBeInTheDocument();
   });
 
   it("leads the stack with a routine's workout, whose Resume opens its page", function () {

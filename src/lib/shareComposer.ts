@@ -21,6 +21,7 @@
  */
 
 import { readJson, writeJson } from "@/lib/localStore";
+import type { RouteCoordinate } from "@/lib/routeSegments";
 import type { ShareSource } from "@/lib/sessionDelete";
 
 export type ShareType = "workout" | "run";
@@ -36,15 +37,27 @@ export type ShareType = "workout" | "run";
  *  device's saved "crews" answer reads, and moves, as "followers".) */
 export type ShareVisibility = "followers" | "public";
 
+/** The route a post will carry, as the share sheet draws it. */
+export interface PostRoute {
+  /** The post's own 20 points: what the card draws with no map. */
+  routePreview: RouteCoordinate[];
+  /** The same shared route at the map's resolution. */
+  mapLine: RouteCoordinate[];
+  /** What the post keeps back, for the sheet to say: the metres cut off
+   *  each end (0 for none), or all of it, because the privacy settings
+   *  could not be read. */
+  hidden: number | "all";
+}
+
 export interface ActivityPreview {
   type: ShareType;
   /** e.g. "Push Day" or "Morning run" */
   title: string;
   /** Short stat line, e.g. ["1h 12m", "12,840kg volume"] */
   meta: string[];
-  /** Redacted coordinates, identical to the eventual post; never raw GPS. */
-  routePreview?: import("./routeSegments").RouteCoordinate[];
-  routePrivacyNote?: string;
+  /** Redacted coordinates, identical to the eventual post; never raw GPS.
+   *  None for a session with no trace. */
+  route?: PostRoute;
 }
 
 export interface ShareDecision {
@@ -59,20 +72,30 @@ interface SheetState {
   /** uid of the session that opened the composer. The sheet saves "Make
    *  this my default" only while that account is the one signed in. */
   uid: string | null;
+  /** The answer given, while its post is on its way: the sheet keeps it lit
+   *  until the post is in, then ticks it. Null before an answer. */
+  sending: ShareVisibility | null;
+  /** The post is in (or in the offline queue). */
+  sent: boolean;
 }
 
-let state: SheetState = {
+const CLOSED: SheetState = {
   open: false,
   type: null,
   preview: null,
   uid: null,
+  sending: null,
+  sent: false,
 };
+let state: SheetState = CLOSED;
 let resolveCb: ((decision: ShareDecision | null) => void) | null = null;
 const listeners = new Set<(s: SheetState) => void>();
 
 function emit() {
   for (const l of listeners) l(state);
 }
+
+export const shareComposerState = () => state;
 
 export function subscribeShareComposer(listener: (s: SheetState) => void) {
   listeners.add(listener);
@@ -91,7 +114,7 @@ export function compose(
   uid: string,
   preview: ActivityPreview
 ): Promise<ShareDecision | null> {
-  state = { open: true, type: preview.type, preview, uid };
+  state = { ...CLOSED, open: true, type: preview.type, preview, uid };
   emit();
   return new Promise((resolve) => {
     resolveCb = resolve;
@@ -100,17 +123,35 @@ export function compose(
 
 /**
  * Called by the sheet UI when the user picks an action. `decision === null`
- * means "Don't share this one". Saving the choice as the default ("Make
- * this my default") is the sheet's to do: the default lives on the
- * account, which only React code can write.
+ * means "Don't share", and closes the sheet. An audience leaves it open
+ * while the post goes out (`composeSettled`). Saving the choice as the
+ * default ("Every run from now on") is the sheet's to do: the default lives
+ * on the account, which only React code can write.
  */
 export function resolveCompose(decision: ShareDecision | null): void {
-  if (resolveCb) {
-    const cb = resolveCb;
-    resolveCb = null;
-    cb(decision);
-  }
-  state = { open: false, type: null, preview: null, uid: null };
+  const cb = resolveCb;
+  resolveCb = null;
+  state =
+    cb && decision
+      ? { ...state, sending: decision.visibility, sent: false }
+      : CLOSED;
+  emit();
+  cb?.(decision);
+}
+
+/** What became of the post the sheet is waiting on: in, and the sheet ticks
+ *  its answer before it goes; or not, and it goes at once, for the finish
+ *  screen to say so. */
+export function composeSettled(posted: boolean): void {
+  if (!state.sending) return;
+  state = posted ? { ...state, sent: true } : CLOSED;
+  emit();
+}
+
+/** Closes the sheet once its answer has been seen. The post is not its to
+ *  stop: Undo is on the finish screen. */
+export function closeCompose(): void {
+  state = CLOSED;
   emit();
 }
 

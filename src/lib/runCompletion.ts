@@ -18,11 +18,18 @@ import {
   sampleRoute,
   type RouteCoordinate,
 } from "@/lib/routeSegments";
-import { clipRouteEnds, DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
-import { ROUTE_WITHHELD_NOTE } from "@/lib/privacyZones";
+import {
+  clippedMeters,
+  clipRouteEnds,
+  DEFAULT_CLIP_METERS,
+} from "@/lib/shareCard/polyline";
 import { freeformPlanMetadata } from "@/lib/runPlanMetadata";
 import { createSessionShare, type SessionShareAction } from "@/lib/sessionPost";
-import type { ActivityPreview, ShareDecision } from "@/lib/shareComposer";
+import type {
+  ActivityPreview,
+  PostRoute,
+  ShareDecision,
+} from "@/lib/shareComposer";
 import type { ActivityPost } from "@/lib/activityPost";
 import {
   runHistoryOf,
@@ -39,7 +46,8 @@ import type { RunConfig } from "@/components/run/RunSetupModal";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { distanceLabel2 } from "@/lib/runLabels";
 import { runNameOf } from "@/lib/runName";
-import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
+import { formatClock } from "@/utils/formatters";
 import type { RanAll } from "@/types/run";
 import type { RunSessionIdentity } from "@/lib/runSessionIdentity";
 import type { HeartRateSummary } from "@/lib/hrZones";
@@ -254,17 +262,13 @@ export function runDocument(run: FinishedRun, now: Date = new Date()) {
   };
 }
 
-/** The route a run's post carries, and the line the share sheet shows
- *  under it. */
-export interface RunPostRoute {
-  /** The post's own copy of the route: 20 points, drawn by the card. */
-  routePreview: RouteCoordinate[];
-  /** The same shared route at the map's resolution (`ROUTE_MAP_POINTS`),
-   *  for the map image made after the post exists (`routeMapUpload.ts`).
-   *  Never written to the post: the image is what carries it. */
-  mapLine: RouteCoordinate[];
-  note: string;
-}
+/**
+ * The route a run's post carries, and what the share sheet says of it. Its
+ * `mapLine` (`ROUTE_MAP_POINTS`) is for the map image, drawn in the sheet
+ * and again for the post once it exists (`routeMapUpload.ts`). It is never
+ * written to the post: the image is what carries it.
+ */
+export type RunPostRoute = PostRoute;
 
 /** How many points of the shared route the map image draws: enough for a
  *  smooth line on a street map, where 20 cut every corner. */
@@ -313,9 +317,12 @@ export function runPostRoute(
   return {
     routePreview: routeSample(shared, 20),
     mapLine: routeSample(shared, ROUTE_MAP_POINTS),
-    note: options.withheld
-      ? ROUTE_WITHHELD_NOTE
-      : "This is the route included in your post.",
+    // A track too short to cut comes back whole (`clipRouteEnds`).
+    hidden: options.withheld
+      ? "all"
+      : shared.length === points.length
+        ? 0
+        : clippedMeters(points),
   };
 }
 
@@ -326,17 +333,15 @@ export function runPostPreview(
   route: RunPostRoute,
   unit: DistanceUnit
 ): ActivityPreview {
-  const mins = Math.floor(run.elapsed / 60);
-  const secs = Math.round(run.elapsed % 60);
   return {
     type: "run",
     title: runNameOf(run),
-    routePreview: route.routePreview,
-    routePrivacyNote: route.note,
+    // A treadmill or typed-in run has no route to speak of.
+    ...(run.points.length > 1 ? { route } : {}),
     meta: [
       distanceLabel2(run.distance, unit),
-      `${mins}:${secs.toString().padStart(2, "0")}`,
-      run.calories ? `${Math.round(run.calories)} ${CALORIE_UNIT}` : "",
+      formatClock(run.elapsed),
+      run.calories ? `${formatCalories(run.calories)} ${CALORIE_UNIT}` : "",
     ].filter(Boolean),
   };
 }

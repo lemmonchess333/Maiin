@@ -4,7 +4,8 @@
  * Pinned here:
  *   - Renders nothing when open=false (the body — and the
  *     useProgrammeScheduleEditor hook inside it — never mounts).
- *   - Renders the 7-day chip row and summary when open.
+ *   - Nothing changed is "Done"; a change says what it was, and is saved or
+ *     reviewed by whether the lift plan is built again; Reset undoes it all.
  *   - Re-opening with a changed `profile` reflects the latest
  *     run-day count (the unmount-on-close hydration contract).
  *
@@ -12,7 +13,13 @@
  * queries use `screen` (document-wide).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import {
+  render,
+  screen,
+  cleanup,
+  fireEvent,
+  within,
+} from "@testing-library/react";
 import ScheduleLayoutSheet from "../ScheduleLayoutSheet";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 
@@ -50,62 +57,110 @@ describe("ScheduleLayoutSheet — closed", () => {
         {...makeCallbacks()}
       />
     );
-    expect(screen.queryAllByText(/Weekly layout/i).length).toBe(0);
-    expect(screen.queryByText(/Apply changes/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
-describe("ScheduleLayoutSheet — open render", () => {
-  it("renders the chip row + Apply changes button when open", () => {
+describe("ScheduleLayoutSheet — nothing changed", () => {
+  it("is the week, today chosen, and a button that says Done", () => {
+    const onClose = vi.fn();
+    const callbacks = makeCallbacks();
     render(
       <ScheduleLayoutSheet
-        open={true}
-        onClose={() => {}}
+        open
+        onClose={onClose}
         profile={makeProfile()}
-        {...makeCallbacks()}
+        {...callbacks}
       />
     );
-    // "Weekly layout" appears in two places — the BottomSheet's
-    // sr-only Drawer.Title and the visible body heading. Use
-    // getAllByText to tolerate both.
-    expect(screen.getAllByText(/Weekly layout/i).length).toBeGreaterThan(0);
-    expect(screen.getByLabelText(/weekly layout summary/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Apply changes/i)).not.toBeInTheDocument();
-    // 7 day chips render — one per dayOfWeek. Each has a single-letter
-    // label and a day-type label (Rest / Lift / Run / Both). Easiest
-    // structural check: the unique single-letter day labels.
-    ["S", "M", "T", "W", "T", "F", "S"].forEach((letter) => {
-      // getAllByText to handle duplicate letters (S appears twice,
-      // T twice). We don't pin counts — just confirm presence.
-      expect(screen.getAllByText(letter).length).toBeGreaterThan(0);
-    });
+    const sheet = screen.getByRole("dialog", { name: "Your week" });
+    expect(sheet).toHaveTextContent("Repeats every week");
+    const days = within(sheet).getByRole("group", { name: "Days of the week" });
+    expect(within(days).getAllByRole("button", { pressed: true })).toEqual([
+      within(days).getAllByRole("button")[(new Date().getDay() + 6) % 7],
+    ]);
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(callbacks.updateProfile).not.toHaveBeenCalled();
   });
+});
 
-  it("Apply changes is hidden when there are no unsaved edits", () => {
+describe("ScheduleLayoutSheet — changing a day", () => {
+  const week = [
+    { day: 0, type: "rest" },
+    { day: 1, type: "lift" },
+    { day: 2, type: "rest" },
+    { day: 3, type: "both" },
+    { day: 4, type: "rest" },
+    { day: 5, type: "lift" },
+    { day: 6, type: "run" },
+  ] as const;
+  function openWeek() {
     render(
       <ScheduleLayoutSheet
-        open={true}
+        open
         onClose={() => {}}
         profile={makeProfile({
-          weekSchedule: [
-            { day: 0, type: "rest" },
-            { day: 1, type: "lift" },
-            { day: 2, type: "rest" },
-            { day: 3, type: "lift" },
-            { day: 4, type: "rest" },
-            { day: 5, type: "lift" },
-            { day: 6, type: "rest" },
-          ],
+          weekSchedule: week.map((d) => ({ ...d })),
+          weeklyWorkoutsTarget: 3,
+          weeklyRunDaysTarget: 2,
         })}
         {...makeCallbacks()}
       />
     );
+  }
+  const numbers = () =>
+    [...screen.getByLabelText("Your week in numbers").children].map((n) =>
+      [n.querySelector("dt")!, n.querySelector("dd")!]
+        .map((x) => x.textContent)
+        .join(" ")
+    );
+
+  it("says what the day was, and what the week was and is", () => {
+    openWeek();
+    // A day with both is a lift and a run, and one active day.
+    expect(numbers()).toEqual(["Lifts 3", "Runs 2", "Active days 4"]);
+    fireEvent.click(screen.getByRole("button", { name: "Tuesday: Rest" }));
+    expect(screen.getByRole("heading", { name: "Tuesday" })).toBeVisible();
+    expect(screen.queryByText(/^Was /)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Both" }));
+    expect(screen.getByRole("button", { name: "Tuesday: Both" })).toBeVisible();
+    expect(screen.getByText("Was rest")).toBeVisible();
+    expect(numbers()).toEqual(["Lifts 34", "Runs 23", "Active days 45"]);
     expect(
-      screen.queryByRole("button", { name: /Apply changes/i })
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /^Close$/i })
+      screen.getByText("Four lift days need a new lift plan.")
     ).toBeInTheDocument();
+  });
+
+  it("asks for a review only when the lift plan is built again", () => {
+    openWeek();
+    fireEvent.click(screen.getByRole("button", { name: "Tuesday: Rest" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Run" }));
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("radio", { name: "Lift" }));
+    expect(
+      screen.getByRole("button", { name: "Review changes" })
+    ).toBeEnabled();
+    // Back to what it was by hand: nothing is left to save.
+    fireEvent.click(screen.getByRole("radio", { name: "Rest" }));
+    expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
+  });
+
+  it("puts every day back with Reset", () => {
+    openWeek();
+    for (const [day, type] of [
+      ["Monday: Lift", "Rest"],
+      ["Sunday: Rest", "Run"],
+    ]) {
+      fireEvent.click(screen.getByRole("button", { name: day }));
+      fireEvent.click(screen.getByRole("radio", { name: type }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByRole("button", { name: "Monday: Lift" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sunday: Rest" })).toBeVisible();
+    expect(numbers()).toEqual(["Lifts 3", "Runs 2", "Active days 4"]);
+    expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
   });
 });
 
@@ -148,8 +203,12 @@ describe("ScheduleLayoutSheet — PR-2 hydration on re-open", () => {
         {...callbacks}
       />
     );
-    expect(screen.getAllByRole("button", { name: /Tue: Run/i }).length).toBe(1);
-    expect(screen.queryAllByRole("button", { name: /Both/i }).length).toBe(0);
+    expect(screen.getAllByRole("button", { name: "Tuesday: Run" }).length).toBe(
+      1
+    );
+    expect(screen.queryAllByRole("button", { name: /day: Both$/ }).length).toBe(
+      0
+    );
 
     // Close → body unmounts.
     rerender(
@@ -160,7 +219,7 @@ describe("ScheduleLayoutSheet — PR-2 hydration on re-open", () => {
         {...callbacks}
       />
     );
-    expect(screen.queryAllByText(/Weekly layout/i).length).toBe(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
 
     // Re-open with profileB → body remounts, useState initialisers
     // run fresh against profileB. Without the mount-when-open
@@ -173,7 +232,9 @@ describe("ScheduleLayoutSheet — PR-2 hydration on re-open", () => {
         {...callbacks}
       />
     );
-    expect(screen.getAllByRole("button", { name: /Both/i }).length).toBe(3);
+    expect(screen.getAllByRole("button", { name: /day: Both$/ }).length).toBe(
+      3
+    );
     expect(screen.queryAllByRole("button", { name: /: Run/i }).length).toBe(0);
   });
 });
@@ -193,15 +254,16 @@ describe("ScheduleLayoutSheet — the week it draws", () => {
   it("starts on Monday, as setup's preview and Train's run week do", () => {
     openSheet();
     const days = screen
-      .getAllByRole("button", { name: /Tap to change\.$/ })
+      .getAllByRole("button", { name: /day: / })
       .map((button) => button.getAttribute("aria-label")?.split(":")[0]);
-    expect(days).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
-  });
-
-  it("counts lift-and-run days as Both, the days' own word", () => {
-    openSheet();
-    const summary = screen.getByLabelText(/weekly layout summary/i);
-    expect(within(summary).getByText("Both")).toBeInTheDocument();
-    expect(within(summary).queryByText("Double")).not.toBeInTheDocument();
+    expect(days).toEqual([
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday",
+    ]);
   });
 });

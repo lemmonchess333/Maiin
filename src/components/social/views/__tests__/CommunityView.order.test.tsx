@@ -8,7 +8,8 @@
  *   This week  the weekly challenge, whose action is the page's one
  *              filled button, neutral, unless there is no Circle, when
  *              Start a circle is; then the joined challenges, each with
- *              the medal it is working toward and its progress.
+ *              the medal it is working toward and its progress; then one
+ *              quiet row that opens the weekly league.
  *   Circles    the Circles as rows, a live Circle first, each with its
  *              next step, ended ones folded; with none, the start-or-join
  *              card alone.
@@ -232,6 +233,11 @@ describe("the Together page's order", () => {
       name: "Your challenges",
     });
     expect(before(weekly, joined)).toBe(true);
+    // The league is not in This week: there it pushed Discover's search
+    // behind the tab bar (owner's layout, 25 December 2026).
+    expect(within(week).queryByRole("link", { name: /^Weekly league/ })).toBe(
+      null
+    );
 
     const circles = screen.getByRole("region", { name: "Circles" });
     expect(
@@ -247,6 +253,12 @@ describe("the Together page's order", () => {
     expect(
       before(within(discover).getByRole("heading", { name: "Spaces" }), toJoin)
     ).toBe(true);
+    // One quiet row for the league closes the page.
+    const league = within(discover).getByRole("link", {
+      name: /^Weekly league/,
+    });
+    expect(before(toJoin, league)).toBe(true);
+    expect(league).toHaveAttribute("href", "/league");
   });
 
   it("leads the Circles with a live one, ahead of one still waiting on its invite", async () => {
@@ -419,8 +431,14 @@ describe("on a new Tropos (App1 Q6)", () => {
     ) as HTMLElement;
     expect(within(band).getByText("Weekly Warrior")).toBeInTheDocument();
     expect(within(band).getByText("Filling up")).toBeInTheDocument();
-    // Weekly league is pruned from Together's everyday flow.
-    expect(screen.queryByRole("button", { name: "Join the league" })).toBeNull();
+    // The league is one quiet row saying what it waits for; Join is on the
+    // page it opens.
+    expect(
+      screen.getByRole("link", { name: /^Weekly league/ }).textContent
+    ).toContain("Starts once 10 people have joined");
+    expect(
+      screen.queryByRole("button", { name: "Join the league" })
+    ).toBeNull();
     // A Space with no members yet.
     expect(
       screen.getByRole("link", { name: /^Runners\b/ }).textContent

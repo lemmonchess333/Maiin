@@ -46,14 +46,14 @@ export const TEST_USER = {
 };
 
 /**
- * Signed out, the welcome's "Get started" opens setup's first question
+ * Signed out, the welcome's "Build my week" opens setup's first question
  * before any account (A6): the account is made at setup's end, on Save
  * your plan. Just after an account is deleted the app opens on the
  * sign-in form, whose own "Get started" does the same.
  */
 export async function openSetup(page: Page): Promise<void> {
   const getStarted = page
-    .getByRole("button", { name: "Get started", exact: true })
+    .getByRole("button", { name: /^(Build my week|Get started)$/ })
     .first();
   await expect(getStarted).toBeVisible({ timeout: 20_000 });
   await getStarted.click();

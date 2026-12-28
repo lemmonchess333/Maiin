@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { drinksFromReceipts, type WaterReceipt } from "@/lib/waterActions";
+import {
+  applyWaterAction,
+  drinksFromReceipts,
+  type WaterReceipt,
+} from "@/lib/waterActions";
 import {
   splitWaterVolume,
   GLASS_ML,
@@ -209,5 +213,47 @@ describe("waterTargetWords — the amount against the day's target", () => {
   });
   it("states nothing without a target", () => {
     expect(waterTargetWords(500, 0)).toBeNull();
+  });
+});
+
+describe("undoing a removal", () => {
+  it("does not add another drink on replay or restore a newer removal", () => {
+    const common = {
+      date: "2026-10-26",
+      targetMl: 2000,
+      delta: 0,
+      queuedAt: 200,
+    };
+    const drink = { delta: 250, at: 99 };
+    const removal = applyWaterAction(
+      500,
+      { x: drink, y: drink },
+      { ...common, id: "u", undoOf: "y" }
+    );
+    const redo = {
+      ...common,
+      id: "r",
+      restore: { receiptId: "y", removalId: "u" },
+    };
+    const restored = applyWaterAction(removal.ml, removal.receipts, redo);
+    expect(restored.ml).toBe(500);
+    expect(drinksFromReceipts(restored.receipts).map((d) => d.id)).toEqual([
+      "x",
+      "y",
+    ]);
+    expect(applyWaterAction(restored.ml, restored.receipts, redo)).toEqual(
+      restored
+    );
+    const removedAgain = applyWaterAction(restored.ml, restored.receipts, {
+      ...common,
+      id: "v",
+      undoOf: "y",
+    });
+    expect(
+      applyWaterAction(removedAgain.ml, removedAgain.receipts, {
+        ...redo,
+        id: "retry",
+      }).ml
+    ).toBe(250);
   });
 });

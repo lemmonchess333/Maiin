@@ -42,6 +42,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CalendarMinus, Feather } from "lucide-react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
+import { SHEET_TILE } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
 import { localDateString, localWeekKey } from "@/lib/dateHelpers";
@@ -243,7 +245,7 @@ function ChoiceRow({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="w-full min-h-[56px] flex items-center gap-[12px] rounded-xl bg-muted px-[16px] py-3 text-left active:scale-[0.97] transition-transform disabled:opacity-50 disabled:pointer-events-none chip-edge"
+      className="w-full min-h-[56px] flex items-center gap-[12px] rounded-xl bg-card surface-flat dark:bg-muted dark:chip-edge px-[16px] py-3 text-left active:scale-[0.97] transition-transform disabled:opacity-50 disabled:pointer-events-none"
     >
       <div className="flex-1 min-w-0">
         <span className="block text-sm font-semibold text-foreground">
@@ -561,7 +563,7 @@ export default function AdjustWeekSheet({
             : "This only shapes the week."
       }
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3 space-y-2">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] pb-6 pt-3 space-y-2">
         {busy && (
           <p role="status" className="text-sm text-muted-foreground">
             {undoing ? "Restoring your week…" : "Saving changes…"}
@@ -695,11 +697,11 @@ export default function AdjustWeekSheet({
                 done.
               </p>
             ) : (
-              <ul className="space-y-2">
+              <ul className={cn(SHEET_TILE, "overflow-hidden rounded-xl")}>
                 {step.swaps.map((s) => (
                   <li
                     key={String(s.key)}
-                    className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm chip-edge"
+                    className="row-divider flex min-h-11 flex-wrap items-center gap-2 px-4 py-2 text-sm [--row-start:1rem]"
                   >
                     <span className="text-muted-foreground line-through">
                       {runTemplateName(s.fromName, unit)}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
-import { ChevronLeft, Search, UserMinus, Users } from "lucide-react";
+import { Search, UserMinus, Users } from "lucide-react";
 import { useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import {
@@ -16,6 +16,7 @@ import { haptic } from "@/lib/haptic";
 import { goBackOr } from "@/lib/backNavigation";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
 import FollowButton from "@/components/social/FollowButton";
+import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -142,20 +143,18 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
 
   return (
     <div className="space-y-4">
-      <Button
-        onClick={() => {
-          haptic("light");
-          goBackOr(navigate, "/social");
-        }}
-        variant="ghost"
-        leftIcon={<ChevronLeft className="size-4" />}
-        className="-ml-2 text-muted-foreground hover:text-foreground"
-      >
-        Back
-      </Button>
-      <h1 className="text-h1 font-extrabold tracking-tight">{title}</h1>
+      <div className="flex min-w-0 items-center gap-1">
+        <BackButton
+          onClick={() => {
+            haptic("light");
+            goBackOr(navigate, "/social");
+          }}
+        />
+        <h1 className="min-w-0 text-h1 font-extrabold break-words">{title}</h1>
+      </div>
       <SegmentedControl
         ariaLabel="Followers or following"
+        size="sm"
         options={[
           { value: "followers", label: "Followers" },
           { value: "following", label: "Following" },
@@ -194,13 +193,16 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
           }}
         />
       ) : status === "loading" ? (
-        <ul aria-label={`Loading ${title.toLowerCase()}`} className="space-y-2">
+        <ul
+          aria-label={`Loading ${title.toLowerCase()}`}
+          className="rounded-2xl bg-card px-[16px] surface-flat"
+        >
           {[0, 1, 2].map((i) => (
             <li
               key={i}
-              className="flex items-center gap-3 rounded-xl bg-card p-3 surface-flat"
+              className="row-divider flex min-h-[68px] items-center gap-3 py-3 [--row-start:56px] [--row-end:0px]"
             >
-              <Skeleton className="size-10 rounded-full" />
+              <Skeleton className="size-11 rounded-full" />
               <Skeleton className="h-4 w-32 rounded" />
             </li>
           ))}
@@ -225,25 +227,31 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
         />
       ) : (
         <>
-          <ul aria-label={title} className="space-y-2">
+          {/* Gutters in px: at the largest text size on a 320 px screen
+              they grew with the words and left a name of seven letters
+              too narrow a line to stay whole. */}
+          <ul
+            aria-label={title}
+            className="rounded-2xl bg-card px-[16px] surface-flat"
+          >
             {shown.map((person) => (
               <li
                 key={person.uid}
-                className="flex flex-wrap items-center gap-3 rounded-xl bg-card p-3 surface-flat"
+                className="row-divider flex flex-wrap items-center gap-3 py-3 [--row-start:56px] [--row-end:0px]"
               >
                 <Link
                   to={`/user/${person.uid}`}
-                  className="flex min-h-[44px] min-w-0 flex-1 basis-40 items-center gap-3"
+                  className="flex min-h-[44px] min-w-0 flex-1 basis-40 items-center gap-[12px]"
                 >
                   <BlockAwareAvatar
                     uid={person.uid}
                     photoURL={person.photoURL}
                     displayName={person.displayName}
-                    size="md"
+                    size="lg"
                   />
                   <span
                     dir="auto"
-                    className="min-w-0 flex-1 break-words text-sm font-medium text-foreground"
+                    className="min-w-0 flex-1 break-words text-base font-semibold text-foreground"
                   >
                     {person.displayName}
                   </span>

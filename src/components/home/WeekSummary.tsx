@@ -6,13 +6,12 @@ interface Part {
   label: string;
   done: number;
   of: number | null;
-  unit?: string;
 }
 
 /**
  * What the week's count is made of, as one quiet line under Home's week
- * segments (Trim1 call 1): "Lifts 2 of 3", "Runs 1 of 2", "Food logged 4
- * of 7 days".
+ * segments (Trim1 call 1): "Lifts 2 of 3", "Runs 1 of 2", "Food logged on
+ * 4 days".
  *
  * It was a card of its own at the foot of Home, three columns with bars
  * under a "This week" heading (DS3). The line above the segments ("3 of 5
@@ -36,7 +35,9 @@ interface Part {
  *
  * Food is listed once the week's meals are known. It is the one every
  * week has, and nothing else on Home counts its days. Its days are food
- * days (`foodDay.ts`: 800 kcal or more), as every screen counts them.
+ * days (`foodDay.ts`: 800 kcal or more), as every screen counts them. The
+ * seven days are the picture above, so the line does not count them again
+ * (§14bd).
  *
  * While the meals are being read (`foodPending`), its words hold their
  * place with the count left out. The line then is as long as it will be,
@@ -85,25 +86,9 @@ export default function WeekSummary({
         ? training
         : []
       : training.filter((p) => runner && lifts && p.key === "runs");
-  const parts: Part[] = [
-    ...listed,
-    ...(counts.foodDays !== null
-      ? [
-          {
-            key: "food",
-            label: "Food logged",
-            done: counts.foodDays,
-            of: counts.foodDayTotal,
-            // A new account's first day is "0 of 1 day".
-            unit: counts.foodDayTotal === 1 ? "day" : "days",
-          },
-        ]
-      : []),
-  ];
-
-  if (parts.length === 0 && !(foodPending && counts.foodDays === null)) {
-    return null;
-  }
+  const parts: Part[] = listed;
+  const { foodDays } = counts;
+  if (parts.length === 0 && foodDays === null && !foodPending) return null;
 
   return (
     <ul
@@ -120,21 +105,26 @@ export default function WeekSummary({
             <>
               {" of "}
               <span className="font-mono tabular-nums">{p.of}</span>
-              {p.unit ? ` ${p.unit}` : ""}
             </>
           )}
         </li>
       ))}
-      {foodPending && counts.foodDays === null && (
-        <li aria-hidden="true" data-week-part="food-pending">
-          Food logged{" "}
-          <SkeletonText className="font-mono font-semibold tabular-nums">
-            0
-          </SkeletonText>
-          {" of "}
-          <span className="font-mono tabular-nums">{counts.foodDayTotal}</span>
-          {counts.foodDayTotal === 1 ? " day" : " days"}
+      {foodDays === 0 ? (
+        <li data-week-part="food">No food logged yet</li>
+      ) : foodDays !== null ? (
+        <li data-week-part="food">
+          Food logged on{" "}
+          <span className="font-mono tabular-nums">{foodDays}</span>{" "}
+          {foodDays === 1 ? "day" : "days"}
         </li>
+      ) : (
+        foodPending && (
+          <li aria-hidden="true" data-week-part="food-pending">
+            Food logged on{" "}
+            <SkeletonText className="font-mono tabular-nums">0</SkeletonText>{" "}
+            days
+          </li>
+        )
       )}
     </ul>
   );

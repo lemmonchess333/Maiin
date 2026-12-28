@@ -119,7 +119,7 @@ const REMINDER_SWITCHES = [
 const PUSH_ONLY_SWITCHES = [
   "Toggle Badge unlocked push",
   "Toggle Monthly challenges push",
-  "Toggle Monthly challenge reminders push",
+  "Toggle Challenge reminders push",
 ];
 
 const streakSwitch = () =>
@@ -186,6 +186,9 @@ describe("NotificationsSection — one switch per reminder", () => {
 
   it("offers the streak's time as a whole hour, 08:00 to 21:00, and saves it", async () => {
     const { updateStreakReminder } = renderSection();
+    // One row, with its time under its name; the tap opens the choice.
+    expect(screen.queryByLabelText("Streak reminder time")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Streak/ }));
     const time = screen.getByLabelText(
       "Streak reminder time"
     ) as HTMLSelectElement;
@@ -376,7 +379,7 @@ describe("NotificationsSection — badges and monthly challenges", () => {
   it("keeps closing reminders off and saves them independently of announcements", async () => {
     renderSection();
     const toggle = screen.getByRole("switch", {
-      name: "Toggle Monthly challenge reminders push",
+      name: "Toggle Challenge reminders push",
     });
     expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(

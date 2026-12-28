@@ -71,6 +71,9 @@ test.describe("fell-behind detrained screenshots", () => {
     // Home mounts the sheet from pendingFellBehindPrompt; the layoff
     // read lands async, so wait for the DETRAINED register specifically
     // (the standard register would show "Realign my plan" instead).
+    // A marathon in six weeks from an 8 km long run is past what the plan can
+    // build to, so moving the race leads. The seeded plan was built today, so
+    // a rebuild would give the same week and is not offered (D3).
     await expect(page.getByText("This week is already easier")).toBeVisible({
       timeout: 25_000,
     });

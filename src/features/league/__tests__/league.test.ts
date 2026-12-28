@@ -1,6 +1,6 @@
 /**
- * The league in the app (Soc15 call 3): the card's four states from what
- * the server wrote, the lines it says them in, and the week's end where
+ * The league in the app (Soc15 call 3): the four states from what the
+ * server wrote, the lines they are said in, and the week's end where
  * the person is. Every date comes from the clock.
  */
 import { describe, expect, it } from "vitest";
@@ -12,9 +12,9 @@ import {
 } from "@/lib/dateHelpers";
 import {
   countdownLine,
-  endsLine,
   leagueResultsAt,
-  leagueCardState,
+  leagueRowLine,
+  leagueState,
   leagueWeekEnd,
   lockedLine,
   showsJoinedCount,
@@ -22,7 +22,6 @@ import {
   parseResult,
   parseStanding,
   parseStatus,
-  pointsLine,
   resultTitle,
   sessionsLine,
   weekOfLine,
@@ -44,12 +43,12 @@ const row = (uid: string, points: number, i = 0): LeagueStanding => ({
   reachedAt: Date.now() + i,
 });
 
-describe("the card's state", () => {
+describe("where the person stands", () => {
   const status = { joined: 3, needed: 10, open: false, weekKey: null };
 
   it("not joined: what joining shows, and the figure when the league waits", () => {
     expect(
-      leagueCardState({
+      leagueState({
         uid: "me",
         optedIn: false,
         status,
@@ -58,7 +57,7 @@ describe("the card's state", () => {
       })
     ).toEqual({ kind: "notJoined", joined: 3, needed: 10, open: false });
     expect(
-      leagueCardState({
+      leagueState({
         uid: "me",
         optedIn: false,
         status: null,
@@ -70,7 +69,7 @@ describe("the card's state", () => {
 
   it("locked: joined, and too few people for groups", () => {
     expect(
-      leagueCardState({
+      leagueState({
         uid: "me",
         optedIn: true,
         status,
@@ -82,7 +81,7 @@ describe("the card's state", () => {
 
   it("waiting: joined, the league is open, and the next groups come on Monday", () => {
     expect(
-      leagueCardState({
+      leagueState({
         uid: "me",
         optedIn: true,
         status: { ...status, joined: 40, open: true, weekKey: WEEK },
@@ -93,7 +92,7 @@ describe("the card's state", () => {
   });
 
   it("in a group: their place among everyone, by the server's order", () => {
-    const state = leagueCardState({
+    const state = leagueState({
       uid: "me",
       optedIn: true,
       status: { ...status, open: true, weekKey: WEEK },
@@ -116,7 +115,7 @@ describe("the card's state", () => {
 
   it("a group they are no longer listed in reads as waiting, not as a place", () => {
     expect(
-      leagueCardState({
+      leagueState({
         uid: "me",
         optedIn: true,
         status: { ...status, open: true, weekKey: WEEK },
@@ -155,11 +154,9 @@ describe("the words", () => {
     );
   });
 
-  it("count sessions and points, one and many", () => {
+  it("count sessions, one and many", () => {
     expect(sessionsLine(3, 4)).toBe("3 of 4 sessions");
     expect(sessionsLine(0, 1)).toBe("0 of 1 session");
-    expect(pointsLine(75)).toBe("75 points");
-    expect(pointsLine(1)).toBe("1 point");
   });
 
   it("place a member: 1st, 2nd, 3rd, 4th, 11th to 13th, 21st", () => {
@@ -202,23 +199,6 @@ describe("the week's end, where the person is", () => {
     expect(end.getHours()).toBe(0);
   });
 
-  it("the card says Sunday, and tonight on the day", () => {
-    const wednesday = day(2);
-    wednesday.setHours(12);
-    expect(endsLine(WEEK, wednesday)).toBe("Ends Sunday");
-    const sunday = day(6);
-    sunday.setHours(8);
-    expect(endsLine(WEEK, sunday)).toBe("Ends tonight");
-  });
-
-  it("the card says the week is over once it has ended, until the results", () => {
-    // The membership still names last week until Monday's turn settles it.
-    const monday = day(7);
-    monday.setHours(9);
-    expect(endsLine(WEEK, monday)).toBe("Week over");
-    expect(endsLine(WEEK, leagueWeekEnd(WEEK))).toBe("Week over");
-  });
-
   it("the results come on the Monday after, at 12:15 UTC, said where the person is", () => {
     expect(leagueResultsAt(WEEK).toISOString()).toBe(
       `${localDateString(day(7))}T12:15:00.000Z`
@@ -252,6 +232,54 @@ describe("the week's end, where the person is", () => {
     expect(countdownLine(WEEK, new Date(end + 1000))).toMatch(
       /^Week over\. Results (later today|tomorrow)\.$/
     );
+  });
+});
+
+describe("Together's row says one line that is true today", () => {
+  const NB = "\u00A0· ";
+  const inGroup = (now: Date) =>
+    leagueRowLine(
+      leagueState({
+        uid: "me",
+        optedIn: true,
+        status: null,
+        member: { tier: "gold", groupId: "g", weekKey: WEEK },
+        standings: [row("a", 100), row("me", 67), row("b", 10)],
+      }),
+      now
+    );
+
+  it("not joined: what it starts at, how many are in from 3, then Monday", () => {
+    const line = (joined: number | null, open = false) =>
+      leagueRowLine({ kind: "notJoined", joined, needed: 10, open });
+    expect(line(null)).toBe("Starts once 10 people have joined");
+    expect(line(2)).toBe("Starts once 10 people have joined");
+    expect(line(4)).toBe(`Starts once 10 people have joined${NB}4 so far`);
+    expect(line(12)).toBe("Starts on Monday");
+    expect(line(40, true)).toBe(
+      "About 20 people, scored against your own plan"
+    );
+  });
+
+  it("joined: that you are in, and what it is waiting for", () => {
+    expect(leagueRowLine({ kind: "locked", joined: 4, needed: 10 })).toBe(
+      `You’re in${NB}starts once 10 people have joined`
+    );
+    expect(leagueRowLine({ kind: "locked", joined: 10, needed: 10 })).toBe(
+      `You’re in${NB}starts on Monday`
+    );
+    expect(leagueRowLine({ kind: "waiting", tier: "silver" })).toBe(
+      `You’re in${NB}your group starts on Monday`
+    );
+  });
+
+  it("in a group: your place and the time left, as a challenge says it", () => {
+    const end = leagueWeekEnd(WEEK).getTime();
+    const H = 3_600_000;
+    expect(inGroup(new Date(end - 80 * H))).toBe(`2nd of 3${NB}3 days left`);
+    expect(inGroup(new Date(end - 30 * H))).toBe(`2nd of 3${NB}30 hours left`);
+    // The membership still names last week until Monday's turn settles it.
+    expect(inGroup(new Date(end))).toBe(`2nd of 3${NB}week over`);
   });
 });
 

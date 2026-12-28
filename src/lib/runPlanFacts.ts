@@ -69,9 +69,12 @@ export interface RunPlanFacts {
   /** The plan's week it finished, for the post's moments; null when it
    *  finished none, or the plan has no week to count. */
   plan: PlanWeekFacts | null;
+  /** The planned run days still to do with this run in, by id; null while
+   *  the runs are unknown. */
+  left: ReadonlySet<string> | null;
 }
 
-const NONE: RunPlanFacts = { day: null, plan: null };
+const NONE: RunPlanFacts = { day: null, plan: null, left: null };
 
 /** Done or skipped: a planned run left nothing to do. */
 function resolved(day: ScheduledRunDay, claim: ClaimState | undefined) {
@@ -126,7 +129,12 @@ export function runPlanFacts({
     runDays.find(
       (d) => !!d.id && after.get(d.id)?.claimedSavedRunId === run.id
     ) ?? null;
-  if (!day?.date) return { day, plan: null };
+  const left = new Set(
+    runDays.flatMap((d) =>
+      d.id && !resolved(d, after.get(d.id)) ? [d.id] : []
+    )
+  );
+  if (!day?.date) return { day, plan: null, left };
 
   // The planned day's own week: a run the day after can fill Sunday's.
   const weekKey = localWeekKey(parseLocalDate(day.date));
@@ -153,9 +161,10 @@ export function runPlanFacts({
           todayKey: run.day,
         })
       : null;
-  if (count?.kind !== "plan") return { day, plan: null };
+  if (count?.kind !== "plan") return { day, plan: null, left };
   return {
     day,
+    left,
     plan: {
       week: count.week,
       weeks: count.of,

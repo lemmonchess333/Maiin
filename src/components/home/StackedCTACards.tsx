@@ -51,6 +51,7 @@ export default function StackedCTACards({
   freeRunLine = null,
   liftReadiness = null,
   runReadiness = null,
+  offerEasier = false,
   lastSetsOf,
   isPro = false,
   longRunNotice = null,
@@ -73,6 +74,9 @@ export default function StackedCTACards({
   /** Readiness for the run hero (`useTodayReadiness`); the compact card
    *  under a lift hero shows none. */
   runReadiness?: ComponentProps<typeof RunCTACard>["readiness"];
+  /** The morning after a missed day, the hero offers its easier session
+   *  under its name (`EasierLink`). */
+  offerEasier?: boolean;
   /** Last time's counted sets for each lift, as Train's "Last:" line
    *  reads them (`lastSetsBySlot`), for the lift hero's line. */
   lastSetsOf: LastSetsOf;
@@ -106,6 +110,7 @@ export default function StackedCTACards({
         freeLine={freeRunLine}
         variant={runLeads ? "hero" : "compact"}
         readiness={runLeads ? runReadiness : null}
+        offerEasier={offerEasier}
       />
     </m.div>
   );
@@ -125,6 +130,7 @@ export default function StackedCTACards({
         unit={liftUnit}
         variant={runLeads ? "compact" : "hero"}
         readiness={runLeads ? null : liftReadiness}
+        offerEasier={offerEasier}
         lastSetsOf={lastSetsOf}
       />
     </m.div>

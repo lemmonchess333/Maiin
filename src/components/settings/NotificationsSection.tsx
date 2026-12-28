@@ -1,29 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Bell } from "lucide-react";
+import { useRef, useState } from "react";
+import { Bell, BellOff, CalendarDays, Medal, Trophy } from "lucide-react";
+import { FoodIcon, LiftIcon, StreakIcon } from "@/components/icons/TroposIcons";
+import AttentionCard from "@/components/ui/AttentionCard";
 import { Banner } from "@/components/ui/Banner";
 import { Toggle } from "@/components/ui/Toggle";
-import Select from "@/components/ui/Select";
 import { haptic } from "@/lib/haptic";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 import AccordionSection from "@/components/AccordionSection";
-import SectionHeading from "@/components/ui/SectionHeading";
 import {
-  getNotificationPermissionState,
   requestNotificationPermission,
-  type NotificationPermissionState,
   type PendingNotification,
 } from "@/lib/notifications";
 import { toast } from "@/lib/toast";
 import type { MealReminders } from "@/hooks/useMealReminders";
 import type { WorkoutReminders } from "@/hooks/useWorkoutReminders";
 import {
-  STREAK_REMINDER_HOURS,
   type ReminderDelivery,
   type ReviewReminderChoice,
   type StreakReminderChoice,
 } from "@/lib/reminderChoices";
 import { pushTurnedOn, type PushOnlyType } from "@/lib/pushConsent";
 import { useUid } from "@/lib/auth";
+import { useNextReminder } from "@/hooks/useNextReminder";
+import { useNotificationPermission } from "@/hooks/useNotificationPermission";
 import { usePushSettings } from "@/hooks/usePushSettings";
 import {
   isPushSupported,
@@ -33,36 +32,51 @@ import {
 } from "@/lib/pushNotifications";
 import { logger } from "@/lib/logger";
 import { Button } from "@/components/ui/Button";
-import { cn } from "@/lib/utils";
+import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
+import {
+  MealTimesSheet,
+  StreakTimeSheet,
+  WorkoutTimeSheet,
+} from "@/components/settings/ReminderTimesSheet";
+import HeldNote from "@/components/settings/HeldNote";
 import { isNativePlatform } from "@/lib/platform";
-
-/* A row's control (switch, time field, button) drops under its label,
-   at the right, once the label would be narrower than 8em: at double
-   text on a 320px phone a switch beside it left a column too narrow for
-   one word, and a time field ran off the screen. At the designed size
-   every row is one line, as before. The rows are `SettingsRow`'s own
-   measure in one card with hairlines between them (`GROUP`), as Activity
-   under them and every other Settings page are (Set1); each was a card of
-   its own until 21 December 2026, seven of them at two different gaps. */
-const ROW =
-  "flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-2 px-[16px] py-3";
-const GROUP =
-  "overflow-hidden rounded-xl bg-card surface-flat divide-y divide-border/40";
-/** A reminder and, once it is on, its times: one run of rows. */
-const RUN = "divide-y divide-border/40";
-const LABEL = "min-w-[min(100%,8em)] flex-1";
 
 /** The kinds only the server can send, each with no time and no phone
  *  copy, so each is one switch that needs push. */
-const PUSH_ONLY_ROWS: readonly [PushOnlyType, string, string | null][] = [
-  ["badge", "Badge unlocked", null],
-  ["challenges", "Monthly challenges", "Near the start of each month"],
-  [
-    "challengeReminders",
-    "Monthly challenge reminders",
-    "In the last three days of one you joined",
-  ],
+const PUSH_ONLY_ROWS: readonly {
+  type: PushOnlyType;
+  icon: typeof Bell;
+  label: string;
+  description: string;
+}[] = [
+  {
+    type: "badge",
+    icon: Medal,
+    label: "Badge unlocked",
+    description: "As you earn one",
+  },
+  {
+    type: "challenges",
+    icon: Trophy,
+    label: "Monthly challenges",
+    description: "Near the start of each month",
+  },
+  {
+    type: "challengeReminders",
+    icon: Bell,
+    label: "Challenge reminders",
+    description: "In the last three days of one you joined",
+  },
 ];
+
+/** "08:00, 12:30, 18:30": the meals that have a reminder, in the day's
+ *  order. */
+function mealTimes({ breakfast, lunch, dinner }: MealReminders): string {
+  const times = [breakfast, lunch, dinner]
+    .filter((meal) => meal.enabled)
+    .map((meal) => meal.time);
+  return times.length > 0 ? times.join(", ") : "No meal chosen";
+}
 
 interface ReminderStatus {
   loading: boolean;
@@ -97,6 +111,12 @@ interface NotificationsSectionProps {
  * push, sets push up (`setUpPush`), and the server then sends it at the
  * same time instead of the phone. The kinds only the server can send
  * (badges, monthly challenges) keep a switch each.
+ *
+ * A reminder is one row: its times under its name, a tap to change them,
+ * and its switch (§14ba). While the phone will not let Tropos notify and a
+ * reminder is on, one card at the top says so and how to put it right, and
+ * the switches keep their place and go quiet: a switch that looked on said
+ * something would arrive.
  */
 export default function NotificationsSection({
   mealStatus,
@@ -157,31 +177,14 @@ export default function NotificationsSection({
     }
   };
 
-  const [permission, setPermission] =
-    useState<NotificationPermissionState>("default");
-  const active = useRef(false);
-  const permissionRead = useRef(0);
-  const refreshPermission = useCallback(() => {
-    const mine = ++permissionRead.current;
-    void getNotificationPermissionState().then((next) => {
-      if (active.current && mine === permissionRead.current)
-        setPermission(next);
-    });
-  }, []);
-  useEffect(() => {
-    active.current = true;
-    const visible = () => {
-      if (document.visibilityState === "visible") refreshPermission();
-    };
-    refreshPermission();
-    window.addEventListener("focus", refreshPermission);
-    document.addEventListener("visibilitychange", visible);
-    return () => {
-      active.current = false;
-      window.removeEventListener("focus", refreshPermission);
-      document.removeEventListener("visibilitychange", visible);
-    };
-  }, [refreshPermission]);
+  const { permission, refresh: refreshPermission } =
+    useNotificationPermission();
+  const nextReminder = useNextReminder(permission);
+  /** The reminder whose times are open. */
+  const [editing, setEditing] = useState<"meals" | "workout" | "streak" | null>(
+    null
+  );
+  const closeTimes = () => setEditing(null);
 
   const saveMeal = async (update: Partial<MealReminders>) => {
     try {
@@ -205,26 +208,20 @@ export default function NotificationsSection({
       );
     }
   };
-  const mealDisabled = !!(
-    mealStatus?.loading ||
-    mealStatus?.failed ||
-    mealStatus?.saving
-  );
-  const workoutDisabled = !!(
-    workoutStatus?.loading ||
-    workoutStatus?.failed ||
-    workoutStatus?.saving
-  );
+  const mealUnread = !!(mealStatus?.loading || mealStatus?.failed);
+  const workoutUnread = !!(workoutStatus?.loading || workoutStatus?.failed);
 
   const streakReminderOn = streakReminder.enabled;
   const anyReminderOn =
     mealReminders.enabled || workoutReminders.enabled || streakReminderOn;
+  const held = permission === "denied" && anyReminderOn;
   /* The review's notification is on by default for anyone who has allowed
      notifications (Mob2 call 10), so its switch reads on only once they
-     have: a switch never shows on while nothing can arrive. It stays out
-     of the blocked banner, which is for reminders the person turned on. */
+     have, or while it is held with the rest: a switch never looks on while
+     nothing can arrive. It does not raise the card by itself, which is for
+     reminders the person turned on. */
   const reviewReminderOn =
-    !!reviewReminder?.enabled && permission === "granted";
+    !!reviewReminder?.enabled && (permission === "granted" || held);
 
   return (
     <AccordionSection
@@ -251,44 +248,61 @@ export default function NotificationsSection({
           }
         />
       )}
-      {/* Permission-denied banner — only shown when the user has at least one
-          reminder turned on AND the OS is blocking delivery. Silent failure
-          is confusing: the toggle says "on" but nothing fires. Surfacing the
-          root cause with a direct fix path is the minimum UX. */}
-      {permission === "denied" && anyReminderOn && (
-        <div
-          role="alert"
-          className="flex items-start gap-3 p-3 rounded-lg border border-border bg-muted"
-        >
-          <AlertTriangle className="size-4 mt-[2px] shrink-0 text-warning-strong" />
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-foreground">
-              Notifications are blocked
-            </p>
-            <p className="text-xs leading-snug text-muted-foreground">
-              Reminders won’t fire until you enable notifications for Tropos in
-              your device settings.
-            </p>
-          </div>
-        </div>
-      )}
+      {/* Here only while a reminder is on and the phone is stopping it, and
+          for the moment it comes right: a switch that says on while nothing
+          arrives fails in silence. */}
+      <AttentionCard
+        state={
+          held
+            ? "waiting"
+            : permission === "granted" && anyReminderOn
+              ? "done"
+              : "none"
+        }
+        icon={BellOff}
+        title="Reminders on hold"
+        detail="Your reminder times are saved."
+        doneTitle="Reminders are back on"
+        doneDetail={nextReminder ?? "They’ll arrive at the times you set."}
+        actions={
+          isNativePlatform() && (
+            <Button
+              onClick={() => {
+                haptic("light");
+                void import("@/lib/healthKit").then((mod) =>
+                  mod.openHealthSettings()
+                );
+              }}
+            >
+              Open iPhone Settings
+            </Button>
+          )
+        }
+      >
+        {isNativePlatform()
+          ? "Notifications are off for Tropos on this iPhone."
+          : "Notifications are off for Tropos in this browser. You can allow them in its settings for this site."}
+      </AttentionCard>
 
-      {/* One Reminders group: a row each for meals, workouts and the
-          streak, each with its times under it once it is on. A heading
-          over each one repeated its only switch. */}
-      <SectionHeading size="compact" className="px-1">
-        Reminders
-      </SectionHeading>
-
-      <div className={GROUP}>
-        {/* Meals */}
-        <div className={RUN}>
-          <div className={ROW}>
-            <div className={LABEL}>
-              <p className="text-sm font-medium text-foreground">Meals</p>
-            </div>
+      {/* One Reminders group: a row each, with its times under its name. A
+          heading over each one repeated its only switch. */}
+      <SettingsGroup title="Reminders" action={<HeldNote held={held} />}>
+        <SettingsRow
+          icon={FoodIcon}
+          tone="nutrition"
+          label="Meals"
+          description={
+            mealReminders.enabled
+              ? mealTimes(mealReminders)
+              : "Breakfast, lunch and dinner"
+          }
+          disabled={mealUnread}
+          onClick={
+            mealReminders.enabled ? () => setEditing("meals") : undefined
+          }
+          trailing={
             <Toggle
-              className="ml-auto"
+              held={held}
               checked={mealReminders.enabled}
               label="Toggle meal reminders"
               disabled={
@@ -320,62 +334,25 @@ export default function NotificationsSection({
                 await saveMeal({ enabled: next });
               }}
             />
-          </div>
+          }
+        />
 
-          {mealReminders.enabled && (
-            <>
-              {(["breakfast", "lunch", "dinner"] as const).map((meal) => (
-                <div key={meal} className={ROW}>
-                  {/* Wraps too: at double text on a 320px phone the switch
-                    and "Breakfast" together are wider than the row. */}
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <Toggle
-                      checked={mealReminders[meal].enabled}
-                      label={`${meal} reminder`}
-                      disabled={mealDisabled}
-                      onChange={() => {
-                        haptic("light");
-                        saveMeal({
-                          [meal]: {
-                            ...mealReminders[meal],
-                            enabled: !mealReminders[meal].enabled,
-                          },
-                        });
-                      }}
-                    />
-                    <span className="text-sm text-foreground capitalize">
-                      {meal}
-                    </span>
-                  </div>
-                  <input
-                    type="time"
-                    aria-label={`${meal} reminder time`}
-                    value={mealReminders[meal].time}
-                    onChange={(e) =>
-                      saveMeal({
-                        [meal]: {
-                          ...mealReminders[meal],
-                          time: e.target.value,
-                        },
-                      })
-                    }
-                    className="ds-input ml-auto w-auto min-w-0 max-w-full text-sm"
-                    disabled={mealDisabled || !mealReminders[meal].enabled}
-                  />
-                </div>
-              ))}
-            </>
-          )}
-        </div>
-
-        {/* Workouts */}
-        <div className={RUN}>
-          <div className={ROW}>
-            <div className={LABEL}>
-              <p className="text-sm font-medium text-foreground">Workouts</p>
-            </div>
+        <SettingsRow
+          icon={LiftIcon}
+          tone="lifting"
+          label="Workouts"
+          description={
+            workoutReminders.enabled
+              ? `${workoutReminders.time} on training days`
+              : "On training days"
+          }
+          disabled={workoutUnread}
+          onClick={
+            workoutReminders.enabled ? () => setEditing("workout") : undefined
+          }
+          trailing={
             <Toggle
-              className="ml-auto"
+              held={held}
               checked={workoutReminders.enabled}
               label="Toggle workout reminders"
               disabled={
@@ -407,83 +384,25 @@ export default function NotificationsSection({
                 await saveWorkoutReminders({ enabled: next });
               }}
             />
-          </div>
-
-          {workoutReminders.enabled && (
-            <div className={ROW}>
-              <span className="text-sm text-foreground">Reminder time</span>
-              <input
-                type="time"
-                aria-label="Workout reminder time"
-                disabled={workoutDisabled}
-                value={workoutReminders.time}
-                onChange={(e) => saveWorkoutReminders({ time: e.target.value })}
-                className="ds-input ml-auto w-auto min-w-0 max-w-full text-sm"
-              />
-            </div>
-          )}
-        </div>
-
-        {/* The Monday review (Mob2 call 10): on unless turned off, and
-          only sent when a review is waiting. One switch: from the phone,
-          or by push when push carries it, at the same 09:00 (App1 Q26). */}
-        {reviewReminder && updateReviewReminder && (
-          <div className={RUN}>
-            <div className={ROW}>
-              <div className={LABEL}>
-                <p className="text-sm font-medium text-foreground">
-                  Weekly review
-                </p>
-                <p className="text-xs text-muted-foreground">Monday at 09:00</p>
-              </div>
-              <Toggle
-                className="ml-auto"
-                checked={reviewReminderOn}
-                label="Toggle weekly review notification"
-                disabled={remindersLoading}
-                onChange={async () => {
-                  haptic("light");
-                  const next = !reviewReminderOn;
-                  try {
-                    if (next) {
-                      // As the streak's switch: never on after a refusal.
-                      const granted = await requestNotificationPermission();
-                      refreshPermission();
-                      if (!granted) {
-                        toast.error(
-                          "Allow notifications in your device settings to turn this on."
-                        );
-                        return;
-                      }
-                      // Push carries it where this device can take push.
-                      await setUpPush();
-                    }
-                    await updateReviewReminder({ enabled: next });
-                    trackSettingsEvent("settings_toggle_changed", {
-                      toggle: "review_reminder",
-                      value: next,
-                    });
-                  } catch {
-                    toast.error("Couldn’t save reminder settings. Try again.");
-                  }
-                }}
-              />
-            </div>
-          </div>
-        )}
+          }
+        />
 
         {/* Streak: one switch and one time (App1 Q26). From the phone, or by
           push when push carries it, at the same hour. */}
-        <div className={RUN}>
-          <div className={ROW}>
-            <div className={LABEL}>
-              <p className="text-sm font-medium text-foreground">Streak</p>
-              <p className="text-xs text-muted-foreground">
-                If you haven’t logged today
-              </p>
-            </div>
+        <SettingsRow
+          icon={StreakIcon}
+          tone="lifting"
+          label="Streak"
+          description={
+            streakReminderOn
+              ? `${streakReminder.time} if you haven’t logged`
+              : "If you haven’t logged today"
+          }
+          disabled={remindersLoading}
+          onClick={streakReminderOn ? () => setEditing("streak") : undefined}
+          trailing={
             <Toggle
-              className="ml-auto"
+              held={held}
               checked={streakReminderOn}
               label="Toggle streak reminder"
               disabled={remindersLoading}
@@ -516,63 +435,78 @@ export default function NotificationsSection({
                 }
               }}
             />
-          </div>
+          }
+        />
 
-          {streakReminderOn && (
-            <div className={ROW}>
-              <span className="text-sm text-foreground">Reminder time</span>
-              {/* Whole hours, 08:00 to 21:00: the same time by either
-                channel (STREAK_REMINDER_HOURS). */}
-              <Select
-                aria-label="Streak reminder time"
-                value={streakReminder.time}
+        {/* The Monday review (Mob2 call 10): on unless turned off, and
+          only sent when a review is waiting. One switch: from the phone,
+          or by push when push carries it, at the same 09:00 (App1 Q26). */}
+        {reviewReminder && updateReviewReminder && (
+          <SettingsRow
+            icon={CalendarDays}
+            label="Weekly review"
+            description="Monday at 09:00"
+            trailing={
+              <Toggle
+                held={held}
+                checked={reviewReminderOn}
+                label="Toggle weekly review notification"
                 disabled={remindersLoading}
-                onChange={(e) => {
-                  void updateStreakReminder({ time: e.target.value }).catch(
-                    () => {
-                      toast.error("Couldn’t save reminder time. Try again.");
+                onChange={async () => {
+                  haptic("light");
+                  const next = !reviewReminderOn;
+                  try {
+                    if (next) {
+                      // As the streak's switch: never on after a refusal.
+                      const granted = await requestNotificationPermission();
+                      refreshPermission();
+                      if (!granted) {
+                        toast.error(
+                          "Allow notifications in your device settings to turn this on."
+                        );
+                        return;
+                      }
+                      // Push carries it where this device can take push.
+                      await setUpPush();
                     }
-                  );
+                    await updateReviewReminder({ enabled: next });
+                    trackSettingsEvent("settings_toggle_changed", {
+                      toggle: "review_reminder",
+                      value: next,
+                    });
+                  } catch {
+                    toast.error("Couldn’t save reminder settings. Try again.");
+                  }
                 }}
-                className="ml-auto w-auto min-w-0 max-w-full"
-                fieldClassName="text-sm font-mono tabular-nums"
-              >
-                {STREAK_REMINDER_HOURS.map((hour) => {
-                  const time = `${String(hour).padStart(2, "0")}:00`;
-                  return (
-                    <option key={time} value={time}>
-                      {time}
-                    </option>
-                  );
-                })}
-              </Select>
-            </div>
-          )}
-        </div>
-      </div>
+              />
+            }
+          />
+        )}
+      </SettingsGroup>
 
       {/* The kinds only the server can send (#969): a switch each, shown
           where this device can take push. Turning one on sets push up;
           each sender checks its flag (mayTargetUserConsent in
           functions/lib/pushConsent.js). */}
       {pushOffered && (
-        <div className="space-y-2">
-          <SectionHeading size="compact" className="px-1">
-            Badges and challenges
-          </SectionHeading>
-          <div className={GROUP}>
-            {PUSH_ONLY_ROWS.map(([type, label, description]) => (
-              <div key={type} className={ROW}>
-                <div className={LABEL}>
-                  <p className="text-sm font-medium text-foreground">{label}</p>
-                  {description && (
-                    <p className="text-xs text-muted-foreground">
-                      {description}
-                    </p>
-                  )}
-                </div>
+        <SettingsGroup
+          title="Badges and challenges"
+          action={<HeldNote held={held} />}
+          footer={
+            !isNativePlatform()
+              ? "On iPhone, add Tropos to your Home Screen in Safari, then open it from that icon to get these."
+              : undefined
+          }
+        >
+          {PUSH_ONLY_ROWS.map(({ type, icon, label, description }) => (
+            <SettingsRow
+              key={type}
+              icon={icon}
+              label={label}
+              description={description}
+              trailing={
                 <Toggle
-                  className="ml-auto"
+                  held={held}
                   checked={pushConsent.enabled && pushConsent[type]}
                   label={`Toggle ${label} push`}
                   disabled={pushLoading || pushBusy || remindersLoading}
@@ -607,17 +541,37 @@ export default function NotificationsSection({
                     }
                   }}
                 />
-              </div>
-            ))}
-          </div>
-          {!isNativePlatform() && (
-            <p className="px-1 text-xs text-muted-foreground">
-              On iPhone, add Tropos to your Home Screen in Safari, then open it
-              from that icon to get these.
-            </p>
-          )}
-        </div>
+              }
+            />
+          ))}
+        </SettingsGroup>
       )}
+
+      <MealTimesSheet
+        open={editing === "meals"}
+        meals={mealReminders}
+        disabled={mealUnread || !!mealStatus?.saving}
+        onChange={(meal, change) => void saveMeal({ [meal]: change })}
+        onClose={closeTimes}
+      />
+      <WorkoutTimeSheet
+        open={editing === "workout"}
+        time={workoutReminders.time}
+        disabled={workoutUnread || !!workoutStatus?.saving}
+        onChange={(time) => void saveWorkoutReminders({ time })}
+        onClose={closeTimes}
+      />
+      <StreakTimeSheet
+        open={editing === "streak"}
+        time={streakReminder.time}
+        disabled={remindersLoading}
+        onChange={(time) => {
+          void updateStreakReminder({ time }).catch(() => {
+            toast.error("Couldn’t save reminder time. Try again.");
+          });
+        }}
+        onClose={closeTimes}
+      />
     </AccordionSection>
   );
 }
@@ -651,8 +605,10 @@ export function ReminderDiagnostics({
   const relative =
     delivery === "local" && next ? formatNextFire(next.scheduleAt) : null;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3 rounded-lg bg-muted/60 border border-border/40">
-      <div className={cn(LABEL, "text-xs text-muted-foreground")}>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3 rounded-xl bg-card surface-flat">
+      <div
+        className={"min-w-[min(100%,8em)] flex-1 text-xs text-muted-foreground"}
+      >
         {delivery === "push" ? (
           <span>Arrives even with the app closed.</span>
         ) : relative ? (

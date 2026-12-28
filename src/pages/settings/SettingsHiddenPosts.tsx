@@ -190,17 +190,13 @@ export default function SettingsHiddenPosts() {
                   row.post ? (name ?? "Name unavailable") : "Post not available"
                 }
                 description={
-                  row.post ? (
-                    <span className="font-mono tabular-nums">
-                      {hiddenPostLine(row.post, unit)}
-                    </span>
-                  ) : (
-                    "Deleted, or no longer shared with you"
-                  )
+                  row.post
+                    ? hiddenPostLine(row.post, unit)
+                    : "Deleted, or no longer shared with you"
                 }
                 trailing={
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     loading={isPending}
                     disabled={isPending}
                     aria-label={

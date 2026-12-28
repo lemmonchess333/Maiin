@@ -64,8 +64,12 @@ const DEVICE_SCOPED: Record<string, string> = {
   "tropos.food.proHintDismissed":
     "FoodProHint's dismiss: the line that says photo logging is part of Pro, Food's Pro offer when no personal target is due. A device choice like the ring mode — the gate itself is re-read from the account's tier on every render, so a second account on the phone loses one line of text, not the gate",
   tropos_fcm_device_tokens: "the push token IS the device identity",
+  "tropos.liveActivities.hideLiftDetails":
+    "The Lock Screen and rest alert privacy switch belongs to this phone, just like Live Activities. Hiding details applies to every account on it.",
   "tropos.liveActivities.off":
     "the Live Activities switch (Wid2 call 6): the Lock Screen and the Dynamic Island are this phone's, as iOS's own switch for the app is, so a second account on the phone keeps the phone's choice",
+  "tropos.haptics.off":
+    "the Haptics choice: how much this phone buzzes is the phone's own, as its ringer switch is, so a second account on it keeps the phone's choice",
   "tropos.usageAnalytics.off":
     "Share usage analytics as this device was last told (Priv1 call 2), read at launch before any account has loaded so a device that turned Google Analytics off sends nothing; the signed-out screens read it too, and a signed-in account's own answer overwrites it as its profile loads",
   "tropos.run.bgGrantNoteDismissed":

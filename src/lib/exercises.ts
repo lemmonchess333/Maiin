@@ -60,7 +60,7 @@ export const EXERCISES: Exercise[] = [
       "Unrack, then lower the bar to your mid-chest with elbows at about 45° from your torso.",
       "Drive the bar up and slightly back over your shoulders to full lockout.",
     ],
-    tip: "Flared elbows (straight out at 90°) are how shoulders get wrecked. If you can't hold the 45° tuck, drop weight and fix the groove.",
+    tip: "Elbows straight out at 90° strain the shoulders. If you can’t keep them at about 45°, use less weight.",
     difficulty: "intermediate",
     tempo: "2-1-1",
     commonMistakes: [
@@ -344,7 +344,7 @@ export const EXERCISES: Exercise[] = [
       "Pause just above the ground, then press back up to full extension.",
       "Keep your abs tight the whole time. No sagging hips.",
     ],
-    tip: "Flared elbows (90° out) wreck your shoulders over time. If you can't hold the 45° angle, put your hands on a bench or your knees on the floor and build up.",
+    tip: "Elbows straight out at 90° strain the shoulders. If you can’t keep them at about 45°, put your hands on a bench or your knees on the floor and build up.",
   },
   {
     id: "pike-push-up",

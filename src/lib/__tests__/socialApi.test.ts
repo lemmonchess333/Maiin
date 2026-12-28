@@ -70,6 +70,7 @@ import {
   getFollowRequests,
   isFollowing,
   getFollowCounts,
+  giveHighFive,
   toggleKudos,
   fetchActivitiesByIds,
   batchGetKudos,
@@ -371,6 +372,23 @@ describe("toggleKudos", () => {
     expect(mockCallableInvoke).toHaveBeenCalledWith({
       activityId: "activity1",
     });
+  });
+
+  it("forwards giveOnly for one-way props on a feed card", async () => {
+    mockCallableInvoke.mockResolvedValue({ data: { kudosed: true } });
+    await expect(
+      giveHighFive("activity1", "user1", { fromName: "Mia" })
+    ).resolves.toBe(true);
+    expect(mockHttpsCallable).toHaveBeenCalledWith(
+      "mock-functions",
+      "toggleKudosCallable"
+    );
+    expect(mockCallableInvoke).toHaveBeenCalledWith({
+      activityId: "activity1",
+      giveOnly: true,
+      fromName: "Mia",
+    });
+    expect(writeLog()).toEqual([]);
   });
 
   it("returns false when the server reports kudos were removed", async () => {

@@ -22,7 +22,7 @@ import {
   Download,
   X,
 } from "lucide-react";
-import { m } from "framer-motion";
+import { m, useTransform } from "framer-motion";
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { Drawer } from "vaul";
 import { Timestamp } from "firebase/firestore";
@@ -49,9 +49,10 @@ import FoodCameraModal, {
   type ScanFailureKind,
   type ScanMode,
 } from "./FoodCameraModal";
-import MealMacroBar from "./food/MealMacroBar";
-import PortionAmountField from "./nutrition/PortionAmountField";
-import PortionLeftLine from "./nutrition/PortionLeftLine";
+import BarcodeAmount from "./food/BarcodeAmount";
+import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
+import PortionFigures from "./nutrition/PortionFigures";
+import AfterLogging from "./nutrition/AfterLogging";
 import type { DayBudget } from "@/lib/portionLeft";
 import { parseAmount, type AmountUnit } from "@/lib/mealPortion";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -67,7 +68,7 @@ import {
 } from "@/lib/foodValidation";
 import { filterIdentifiableAiItems } from "@/lib/aiFoodIdentification";
 import { buildFoodNameFromItems } from "@/lib/foodNameBuilder";
-import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import type { AiConsentGate } from "@/hooks/useAiConsent";
 import { lazyRetry } from "@/lib/lazyRetry";
 
@@ -207,7 +208,7 @@ async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
 
   // One converter for OFF data, shared with the Food search results —
   // see src/lib/offNutrition.ts for the per-100 g → per-serving contract.
-  const portion = offProductToPortion(data.product, "Barcode item");
+  const portion = offProductToPortion(data.product, "Barcode item", "label");
   const {
     name,
     brand,
@@ -291,13 +292,11 @@ const SAVED_FLASH_MS = 500;
  *  instant set(), so the display keeps tracking the numbers exactly.
  *  Mounted inside the result card, which unmounts between analyses, so
  *  each new scan gets its own count-up. */
-function AnimatedCalories({ value }: { value: number }) {
-  const display = useCountUp(value);
-  return (
-    <m.span className="text-xl font-extrabold font-figure tabular-nums">
-      {display}
-    </m.span>
-  );
+function CountedCalories({ value }: { value: number }) {
+  const counted = useCountUp(value);
+  const shown = useTransform(counted, (text) => formatCalories(Number(text)));
+  // It counts, so its digits keep one width and the unit stands still.
+  return <m.span className="font-figure tabular-nums">{shown}</m.span>;
 }
 
 export default function FoodAnalyzer({
@@ -464,7 +463,14 @@ export default function FoodAnalyzer({
   const isBarcode = activeResult?.confidence === "barcode";
   const amountUnit: AmountUnit =
     barcodeResult?.unitConfidence === "low" ? "grams" : "servings";
-  const typedAmount = parseAmount(amountText);
+  const parsedAmount = parseAmount(amountText);
+  const typedAmount =
+    parsedAmount === null ||
+    !/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(amountText.trim()) ||
+    (amountUnit === "grams" &&
+      (!Number.isInteger(parsedAmount) || parsedAmount > 5000))
+      ? null
+      : parsedAmount;
   /* Servings of what the numbers are per: per 100 g, 30 g is 0.3. Null
      while the field is blank or unreadable, which holds the Log button. */
   const barcodeServings =
@@ -473,8 +479,9 @@ export default function FoodAnalyzer({
       : amountUnit === "grams"
         ? typedAmount / 100
         : typedAmount;
-  /* Mid-edit the figures show one serving rather than zeros, which would
-     read as "this food has no calories". */
+  /* Keep the numeric calculation defined while incomplete. The result
+     sheet shows dashes and suppresses the forecast until the amount is
+     valid. */
   const servings = barcodeServings ?? 1;
 
   /* ── Per-item edit state (PR N) ───────────────────────────────────────
@@ -669,6 +676,7 @@ export default function FoodAnalyzer({
        multiplier edits and skip removed items entirely. The two paths
        converge on the same persisted shape. */
       const s = isBarcode ? servings : 1;
+      const persisted = (n: number) => (isBarcode ? n : Math.round(n));
 
       const scaleOpt = (
         val: unknown,
@@ -678,7 +686,7 @@ export default function FoodAnalyzer({
         const n = Number(val);
         if (!Number.isFinite(n) || n <= 0) return undefined;
         const mult = decimals === 0 ? 1 : 10 ** decimals;
-        return Math.round(n * factor * mult) / mult;
+        return isBarcode ? n * factor : Math.round(n * factor * mult) / mult;
       };
       const scaleMicros = (
         bag: import("@/hooks/useMeals").MealMicros | undefined,
@@ -688,7 +696,9 @@ export default function FoodAnalyzer({
         const out: import("@/hooks/useMeals").MealMicros = {};
         for (const [k, v] of Object.entries(bag)) {
           if (typeof v === "number" && Number.isFinite(v) && v > 0) {
-            out[k as keyof typeof out] = Math.round(v * factor * 10) / 10;
+            out[k as keyof typeof out] = isBarcode
+              ? v * factor
+              : Math.round(v * factor * 10) / 10;
           }
         }
         return Object.keys(out).length > 0 ? out : undefined;
@@ -742,10 +752,10 @@ export default function FoodAnalyzer({
                  otherwise persist NaN into the diary doc (setDocGuarded
                  strips undefined, not NaN) and poison every downstream
                  consumer that sums item macros. */
-              calories: Math.round(modelNumber(item.calories) * s),
-              protein: Math.round(modelNumber(item.protein) * s),
-              carbs: Math.round(modelNumber(item.carbs) * s),
-              fat: Math.round(modelNumber(item.fat) * s),
+              calories: persisted(modelNumber(item.calories) * s),
+              protein: persisted(modelNumber(item.protein) * s),
+              carbs: persisted(modelNumber(item.carbs) * s),
+              fat: persisted(modelNumber(item.fat) * s),
               ...(fiber !== undefined ? { fiber } : {}),
               ...(sugar !== undefined ? { sugar } : {}),
               ...(sodium !== undefined ? { sodium } : {}),
@@ -846,10 +856,10 @@ export default function FoodAnalyzer({
         date,
         foodName: derivedFoodName,
         items: persistedItems,
-        totalCalories: Math.round(displayTotals.calories),
-        totalProtein: Math.round(displayTotals.protein),
-        totalCarbs: Math.round(displayTotals.carbs),
-        totalFat: Math.round(displayTotals.fat),
+        totalCalories: persisted(displayTotals.calories),
+        totalProtein: persisted(displayTotals.protein),
+        totalCarbs: persisted(displayTotals.carbs),
+        totalFat: persisted(displayTotals.fat),
         ...(scaledFiber !== undefined ? { totalFiber: scaledFiber } : {}),
         ...(scaledSugar !== undefined ? { totalSugar: scaledSugar } : {}),
         ...(scaledSodium !== undefined ? { totalSodium: scaledSodium } : {}),
@@ -904,10 +914,10 @@ export default function FoodAnalyzer({
       // the save blocked on this cache round-trip was pure perceived latency.
       void addFavourite({
         name: derivedFoodName,
-        calories: Math.round(displayTotals.calories),
-        protein: Math.round(displayTotals.protein),
-        carbs: Math.round(displayTotals.carbs),
-        fat: Math.round(displayTotals.fat),
+        calories: persisted(displayTotals.calories),
+        protein: persisted(displayTotals.protein),
+        carbs: persisted(displayTotals.carbs),
+        fat: persisted(displayTotals.fat),
         ...(scaledFiber !== undefined ? { fiber: scaledFiber } : {}),
         ...(scaledSugar !== undefined ? { sugar: scaledSugar } : {}),
         ...(scaledSodium !== undefined ? { sodium: scaledSodium } : {}),
@@ -917,7 +927,7 @@ export default function FoodAnalyzer({
       });
 
       notifyMealsLogged(uid, [mealRef.id], `Logged ${derivedFoodName}`, {
-        path: "photo",
+        path: isBarcode ? "barcode" : "photo",
       });
       setSaving(false);
       setSaved(true);
@@ -1137,7 +1147,7 @@ export default function FoodAnalyzer({
       setBarcodeError(null);
       setBarcodeResult(pantryProduct(pantryHit, code));
       setCameraOpen(false);
-      toast.success("Found in your pantry");
+      toast.success("Found in My foods");
       return undefined;
     }
 
@@ -1160,7 +1170,7 @@ export default function FoodAnalyzer({
       const meal = await fetchOpenFoodFacts(code);
       /* Closed mid-lookup: the scan was abandoned, as with a photo. */
       if (!cameraOpenRef.current) return undefined;
-      setAmountText(meal.unitConfidence === "low" ? "100" : "1");
+      setAmountText(meal.unitConfidence === "low" ? "" : "1");
       setBarcodeResult(meal);
       setCameraOpen(false);
       toast.success("Barcode found");
@@ -1317,7 +1327,7 @@ export default function FoodAnalyzer({
           empty state replaces it because there's nothing useful
           to review. */}
       {aiResultIsEmpty && !showError && !showLoading && (
-        <div className="bg-card rounded-2xl border border-border p-4 space-y-3 surface-flat dark:border-transparent">
+        <div className="bg-card rounded-2xl p-4 space-y-3 surface-flat">
           <div className="space-y-1">
             <p className="text-base font-semibold text-foreground">
               Couldn’t identify food
@@ -1386,7 +1396,7 @@ export default function FoodAnalyzer({
                   informs, it doesn't block. */}
               {activeResult.confidence === "low" && (
                 <div
-                  className="sticky top-0 z-10 px-3 py-2.5 rounded-xl border border-border bg-muted text-foreground flex items-start gap-2"
+                  className="sticky top-0 z-10 px-3 py-2.5 rounded-xl bg-card surface-flat dark:border dark:border-border dark:bg-muted dark:shadow-none text-foreground flex items-start gap-2"
                   role="status"
                 >
                   <AlertTriangle
@@ -1412,18 +1422,34 @@ export default function FoodAnalyzer({
                   The photo is a thumbnail: you took it a second ago, and
                   at full width it pushed the items down by about 215pt. */}
               <div className="flex items-center gap-3">
-                {heroImageSrc && (
+                {(heroImageSrc || isBarcode) && (
                   <img
-                    src={heroImageSrc}
+                    src={
+                      heroImageSrc || foodArtUrl(foodArtKindFor([resultTitle]))
+                    }
+                    onError={
+                      isBarcode
+                        ? (event) => {
+                            const fallback = foodArtUrl(
+                              foodArtKindFor([resultTitle])
+                            );
+                            if (
+                              event.currentTarget.getAttribute("src") !==
+                              fallback
+                            )
+                              event.currentTarget.src = fallback;
+                          }
+                        : undefined
+                    }
                     alt=""
                     className="size-16 shrink-0 rounded-xl bg-muted object-cover"
                   />
                 )}
                 <div className="min-w-0">
-                  <Drawer.Title className="text-lg font-bold text-foreground line-clamp-2 text-balance">
+                  <Drawer.Title className="text-xl font-bold text-foreground line-clamp-2 text-balance">
                     {resultTitle}
                   </Drawer.Title>
-                  <p className="text-sm text-muted-foreground truncate">
+                  <p className="text-sm break-words text-muted-foreground">
                     {isBarcode
                       ? (activeResult.brand ?? "From its barcode")
                       : "AI estimate · check the portions"}
@@ -1432,43 +1458,30 @@ export default function FoodAnalyzer({
               </div>
 
               {/* Totals before the items: the number you are logging
-                  reads first. Mono numerals, sans units, and the thin
-                  P/C/F bar rather than coloured tiles, which read as
-                  detached from the rest of the Food page. */}
-              <div className="rounded-xl bg-muted/30 p-3 space-y-2">
-                <div className="flex items-baseline justify-between gap-3 flex-wrap">
-                  <p className="text-foreground">
-                    <AnimatedCalories
-                      value={Math.round(displayTotals.calories)}
-                    />
-                    <span className="text-sm text-muted-foreground font-normal ml-1">
-                      {CALORIE_UNIT}
-                    </span>
-                  </p>
-                  <p className="text-small text-muted-foreground">
-                    <span className="font-mono tabular-nums text-foreground">
-                      {Math.round(displayTotals.protein)}
-                    </span>
-                    g protein
-                    {" · "}
-                    <span className="font-mono tabular-nums text-foreground">
-                      {Math.round(displayTotals.carbs)}
-                    </span>
-                    g carbs
-                    {" · "}
-                    <span className="font-mono tabular-nums text-foreground">
-                      {Math.round(displayTotals.fat)}
-                    </span>
-                    g fat
-                  </p>
-                </div>
-                <MealMacroBar
-                  totalProtein={displayTotals.protein}
-                  totalCarbs={displayTotals.carbs}
-                  totalFat={displayTotals.fat}
+                  reads first, in the part every food sheet says it in. */}
+              <div
+                className="space-y-2"
+                aria-live={isBarcode ? "polite" : undefined}
+              >
+                <PortionFigures
+                  figures={
+                    isBarcode && barcodeServings === null ? null : displayTotals
+                  }
+                  macroText={
+                    isBarcode
+                      ? (n) => String(Math.round(n * 10) / 10)
+                      : undefined
+                  }
+                  caloriesFigure={
+                    isBarcode ? undefined : (
+                      <CountedCalories
+                        value={Math.round(displayTotals.calories)}
+                      />
+                    )
+                  }
                 />
-                <PortionLeftLine
-                  day={day}
+                <AfterLogging
+                  day={isBarcode && barcodeServings === null ? null : day}
                   portion={{
                     calories: displayTotals.calories,
                     protein: displayTotals.protein,
@@ -1479,12 +1492,26 @@ export default function FoodAnalyzer({
               {/* The amount, typed, with the same control as the search
                   result's sheet. */}
               {isBarcode && (
-                <PortionAmountField
+                <BarcodeAmount
+                  calories={activeResult.totalCalories}
+                  label={activeResult.items[0]?.portionSize || "serving"}
+                  amount={typedAmount}
                   unit={amountUnit}
                   value={amountText}
                   onChange={setAmountText}
                   disabled={saving || saved}
                 />
+              )}
+
+              {isBarcode && activeResult.barcode && onTypeProductDetails && (
+                <Button
+                  variant="ghost"
+                  fullWidth
+                  disabled={saving || saved}
+                  onClick={() => onTypeProductDetails(activeResult.barcode!)}
+                >
+                  Wrong product? Enter details
+                </Button>
               )}
 
               {/* A barcode result is Open Food Facts' data, whose licence
@@ -1504,7 +1531,7 @@ export default function FoodAnalyzer({
                   column and a remove button it cut off at "Grilled
                   chicken br…". */}
               {activeResult.items.length > 1 && (
-                <div className="space-y-2 border-t border-border/40 pt-3">
+                <div className="@container space-y-2 border-t border-border/40 pt-3">
                   {editedItems.map((item) => {
                     const i = item.index;
                     const itemCal = Math.round(
@@ -1553,20 +1580,20 @@ export default function FoodAnalyzer({
                           ease: EASE_OUT,
                           delay: Math.min(i, 6) * 0.05,
                         }}
-                        className="flex items-center gap-2"
+                        /* At larger text the controls drop under the name:
+                           beside them "Grilled chicken" was cut at "chick…"
+                           and its calories went altogether. */
+                        className="flex items-center gap-2 @max-[17em]:flex-wrap @max-[17em]:justify-end"
                         data-testid="scan-result-item"
                       >
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-foreground truncate">
+                        <div className="min-w-0 flex-1 @max-[17em]:basis-full">
+                          <p className="line-clamp-2 text-sm font-medium break-words text-foreground">
                             {item.name}
                           </p>
-                          <p className="text-xs text-muted-foreground truncate">
+                          <p className="line-clamp-2 text-xs text-muted-foreground">
                             {item.portionSize}
                             {" · "}
-                            <span className="font-mono tabular-nums">
-                              {itemCal}
-                            </span>{" "}
-                            {CALORIE_UNIT}
+                            {formatCalories(itemCal)} {CALORIE_UNIT}
                           </p>
                         </div>
                         {isMultiItem && (
@@ -1585,7 +1612,7 @@ export default function FoodAnalyzer({
                             >
                               <Minus className="size-3.5" />
                             </button>
-                            <span className="text-xs font-mono tabular-nums text-foreground w-9 text-center">
+                            <span className="text-sm font-medium font-mono tabular-nums text-foreground w-9 text-center">
                               {item.multiplier}×
                             </span>
                             <button

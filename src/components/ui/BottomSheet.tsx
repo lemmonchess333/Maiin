@@ -11,8 +11,10 @@
  *                     (default 85vh); `sheet-surface` is the lit rim along
  *                     the top on dark (DS6, components.css)
  *   - Drag handle:   centred 40×4 pill, `sheet-handle`
- *   - Header:        `px-4 pb-3 border-b border-border/30` rendering
- *                    Drawer.Title (aria-labelledby is wired by vaul)
+ *   - Header:        the title at a group heading's size and a round
+ *                    close button, with no line under them (§14ba); the
+ *                    title is Drawer.Title (aria-labelledby is wired by
+ *                    vaul)
  *
  * vaul already provides the heavy lifting (focus trap, escape-to-
  * close, backdrop dismiss, body scroll lock, drag-to-dismiss). The
@@ -27,11 +29,12 @@
  * because layouts vary (lists, forms, full-bleed maps, etc.).
  */
 import { Drawer } from "vaul";
-import type { ReactNode } from "react";
-import { X } from "lucide-react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
+import { X, type LucideIcon } from "lucide-react";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { cn } from "@/lib/utils";
+import { BackButton } from "./BackButton";
 import IconButton from "./IconButton";
 
 interface BottomSheetProps {
@@ -41,9 +44,15 @@ interface BottomSheetProps {
    *  announce it as the dialog's name. Pass `null` only if your
    *  body content includes its own labelled-by heading. */
   title: string | null;
+  /** Drawn in the header in place of the title, which stays its name: a
+   *  figure that has scrolled out of sight. No taller than the 44px close
+   *  button, so the header does not move as the two trade places. */
+  heading?: ReactNode;
   /** Optional description rendered via Drawer.Description (wired
    *  to aria-describedby by vaul). */
   description?: string;
+  /** Buttons beside the close button, each a `SheetDisc`. */
+  actions?: ReactNode;
   /** Tailwind max-height utility. Default is `max-h-[85vh]`. */
   maxHeight?: string;
   /** When false, the sheet cannot be dismissed by drag/backdrop/
@@ -53,6 +62,9 @@ interface BottomSheetProps {
    * to its previous step or ask to discard). This callback is sticky, so
    * repeated Back presses remain trapped while the editor stays open. */
   onBack?: () => void;
+  /** Draws a way back before the title, which does what `onBack` does: the
+   *  sheet's second step. Its name, for a screen reader. */
+  backLabel?: string;
   /** Render no header strip (drag handle + title row). Useful for
    *  full-bleed sheets where the body owns the entire surface
    *  including its own close affordance. Default false. */
@@ -70,14 +82,60 @@ interface BottomSheetProps {
   children: ReactNode;
 }
 
+/** One of the round buttons at the top of a sheet: a 36px disc in the 44px
+ *  a finger needs. */
+export function SheetDisc({
+  label,
+  icon: Icon,
+  onClick,
+}: {
+  label: string;
+  icon: LucideIcon;
+  onClick: () => void;
+}) {
+  return (
+    <IconButton
+      variant="ghost"
+      aria-label={label}
+      icon={
+        <span className="flex size-[36px] shrink-0 items-center justify-center rounded-full bg-muted">
+          <Icon className="size-[18px]" strokeWidth={2.4} />
+        </span>
+      }
+      onClick={onClick}
+      className="text-muted-foreground hover:bg-transparent hover:text-foreground"
+    />
+  );
+}
+
+/**
+ * A tap on a question standing over the sheet is not a tap outside it.
+ * A finger's tap is told to the sheet once the finger lifts, and by then
+ * the question it answered has gone, so the sheet took it for a tap beside
+ * itself and closed too: "Edit" on a meal's high figure threw the meal
+ * away, and "Keep workout" left the workout. A mouse never showed it.
+ */
+function keepUnderDialog(event: {
+  detail: { originalEvent: Event };
+  preventDefault: () => void;
+}) {
+  const at = event.detail.originalEvent.target;
+  if (at instanceof Element && at.closest(OVER_A_SHEET)) event.preventDefault();
+}
+/** A dialog's panel, and the dim behind it (Dialog.tsx). */
+const OVER_A_SHEET = "[role=alertdialog], [role=dialog], [data-dialog-dim]";
+
 export function BottomSheet({
   open,
   onOpenChange,
   title,
+  heading,
   description,
+  actions,
   maxHeight = "max-h-[85vh]",
   dismissible = true,
   onBack,
+  backLabel,
   hideHeader = false,
   className,
   overlayClassName,
@@ -113,6 +171,20 @@ export function BottomSheet({
    * running off the top.
    */
   const keyboardInset = useKeyboardInset(open);
+  /* A tab left for another page is kept, hidden, with its effects cleaned
+     up (Layout's <Activity>), but React does not hide what a portal drew.
+     A sheet whose choice both closes it and goes somewhere had its way out
+     cut short by that and stayed over the next page, taking its taps: Quick
+     start sat on the empty workout it had just opened. So a sheet whose
+     page is hidden is not drawn at all. */
+  const [onShow, setOnShow] = useState(true);
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the effect running at all is the only word a component gets that its hidden page is back
+    setOnShow(true);
+    return () => setOnShow(false);
+  }, []);
+  if (!onShow) return null;
+
   return (
     <Drawer.Root
       open={open}
@@ -122,7 +194,10 @@ export function BottomSheet({
       <Drawer.Portal>
         <Drawer.Overlay
           className={cn(
-            "fixed inset-0 z-40 bg-black/45 backdrop-blur-[6px] transparency-reduce:backdrop-blur-none transparency-reduce:bg-black/60",
+            /* A dim, not a fog: the page behind stays itself, as under an
+               iOS sheet. z-50, so it dims a workout too (that is z-50, and
+               the sheet comes after it in the page). */
+            "fixed inset-0 z-50 bg-black/30 dark:bg-black/45",
             overlayClassName
           )}
         />
@@ -133,6 +208,7 @@ export function BottomSheet({
              console warning; when a description IS supplied, vaul wires
              aria-describedby automatically and this spread adds nothing. */
           {...(description ? {} : { "aria-describedby": undefined })}
+          onPointerDownOutside={keepUnderDialog}
           className={cn(
             "fixed bottom-0 left-0 right-0 z-50 sm:max-w-lg sm:mx-auto",
             /* Full width on a phone, so its rows keep clear of the iPhone
@@ -178,25 +254,51 @@ export function BottomSheet({
                 <div className="w-10 h-1 rounded-full sheet-handle" />
               </div>
               {title ? (
-                <div className="flex items-start justify-between gap-[8px] px-[16px] pb-3 border-b border-border/30">
-                  <div className="min-w-0 flex-1 pt-1">
-                    <Drawer.Title className="text-base font-semibold text-foreground break-words hyphens-auto">
+                /* The buttons take a line of their own, above, once the
+                   title's longest word has no room beside them (large text
+                   on a narrow phone). `items-end` is the top here. */
+                <div className="flex flex-wrap-reverse items-end gap-x-[8px] px-[16px] pb-2">
+                  {backLabel && onBack && (
+                    <BackButton
+                      aria-label={backLabel}
+                      onClick={onBack}
+                      disabled={!dismissible}
+                      className="-mr-[12px] self-end"
+                    />
+                  )}
+                  <div
+                    className={cn(
+                      "min-w-0 max-w-full grow basis-[min-content]",
+                      !heading && "pt-2"
+                    )}
+                  >
+                    <Drawer.Title
+                      className={
+                        heading
+                          ? "sr-only"
+                          : "text-h3 font-bold text-foreground break-words hyphens-auto"
+                      }
+                    >
                       {title}
                     </Drawer.Title>
+                    {heading}
                     {description ? (
                       <Drawer.Description className="text-xs text-muted-foreground mt-1">
                         {description}
                       </Drawer.Description>
                     ) : null}
                   </div>
-                  {dismissible && (
-                    <IconButton
-                      variant="ghost"
-                      aria-label="Close sheet"
-                      icon={<X className="size-[18px]" />}
-                      onClick={() => onOpenChange(false)}
-                      className="-mr-2 -mt-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                    />
+                  {(actions || dismissible) && (
+                    <div className="-mr-[4px] ml-auto flex shrink-0">
+                      {actions}
+                      {dismissible && (
+                        <SheetDisc
+                          label="Close sheet"
+                          icon={X}
+                          onClick={() => onOpenChange(false)}
+                        />
+                      )}
+                    </div>
                   )}
                 </div>
               ) : null}

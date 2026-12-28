@@ -39,7 +39,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Footprints } from "lucide-react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { ChoiceSheet, type Choice } from "@/components/ui/ChoiceSheet";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
@@ -424,7 +424,7 @@ export default function FellBehindSheet({
       logTag="fellBehind"
     >
       <div className="flex items-start gap-2.5">
-        <Footprints
+        <RunIcon
           className="mt-0.5 size-5 shrink-0 text-running"
           aria-hidden="true"
         />

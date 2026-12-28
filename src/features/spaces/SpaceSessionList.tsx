@@ -8,7 +8,7 @@
  * Its own chunk, loaded when the page's Sessions view first opens: the
  * reads start then too, so a visit that stays on Posts pays for neither.
  */
-import { Footprints } from "lucide-react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import ActivityCard from "@/components/social/ActivityCard";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -51,7 +51,7 @@ export default function SpaceSessionList({
     <div className="space-y-3" data-testid="space-sessions">
       {items.length === 0 && !hasMore ? (
         <EmptyState
-          icon={Footprints}
+          icon={RunIcon}
           headline="Sessions shared with everyone"
           sub="When members share a session with everyone, it shows here."
           accent={accent}

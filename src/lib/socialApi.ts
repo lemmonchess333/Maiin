@@ -174,7 +174,7 @@ export interface FollowRequest {
 }
 
 /** How many waiting requests People lists, newest first. */
-const FOLLOW_REQUESTS_SHOWN = 50;
+export const FOLLOW_REQUESTS_SHOWN = 50;
 
 /** The newest requests waiting for `currentUid`. */
 function waitingRequestsQuery(currentUid: string, max: number) {
@@ -357,7 +357,7 @@ export async function postActivity(activity: ActivityPost) {
 export async function toggleKudos(
   activityId: string,
   userId: string,
-  opts?: { fromName?: string }
+  opts?: { fromName?: string; giveOnly?: boolean }
 ): Promise<boolean> {
   const authedUid = getAuthUid();
   if (userId !== authedUid) throw new Error("Identity mismatch");
@@ -367,11 +367,12 @@ export async function toggleKudos(
   // put text of their choosing in someone else's tray. The recipient
   // uid is read server-side from the activity doc too.
   const fn = httpsCallable<
-    { activityId: string; fromName?: string },
+    { activityId: string; fromName?: string; giveOnly?: boolean },
     { kudosed: boolean }
   >(getFirebaseFunctions(), "toggleKudosCallable");
   const result = await fn({
     activityId,
+    ...(opts?.giveOnly ? { giveOnly: true } : {}),
     ...(opts?.fromName ? { fromName: opts.fromName } : {}),
   });
   return result.data.kudosed;
@@ -468,15 +469,13 @@ export async function deleteSpacePostComment(
   await fn({ spaceId, postId, commentId });
 }
 
-// `giveHighFive` is a thin wrapper around toggleKudos. The original
-// "give once, never undo" semantic was a courtesy; legitimate
-// double-tap UX is now toggling (matches every social app).
+// The feed only gives props. A retry after a lost response is a no-op.
 export async function giveHighFive(
   activityId: string,
   userId: string,
   opts?: { fromName?: string }
 ): Promise<boolean> {
-  return toggleKudos(activityId, userId, opts);
+  return toggleKudos(activityId, userId, { ...opts, giveOnly: true });
 }
 
 export async function getKudosList(
@@ -527,7 +526,8 @@ export async function addComment(
    * profile fetch. Optional — absent when the commenter hasn't
    * uploaded a photo; UI falls back to initials.
    */
-  authorPhotoURL?: string
+  authorPhotoURL?: string,
+  request?: { clientId: string; parentCommentId?: string }
 ) {
   const authedUid = getAuthUid();
   if (authorId !== authedUid) throw new Error("Identity mismatch");
@@ -542,9 +542,10 @@ export async function addComment(
       authorName: string;
       authorPhotoURL?: string;
     },
-    { commentId: string }
+    { commentId: string; alreadyPosted?: boolean }
   >(getFirebaseFunctions(), "addCommentCallable");
-  await fn({
+  const result = await fn({
+    ...request,
     activityId,
     text,
     authorName,
@@ -553,6 +554,7 @@ export async function addComment(
   // The comment notification is written server-side by `addCommentCallable` itself. The
   // client no longer touches /notifications/* — rule layer denies it.
   void activityAuthorId;
+  return result?.data;
 }
 
 export async function deleteComment(
@@ -593,6 +595,12 @@ export async function toggleCommentReaction(
   >(getFirebaseFunctions(), "toggleCommentReactionCallable");
   const res = await fn({ activityId, commentId, reaction });
   return res.data;
+}
+
+export async function readActivityComment(activityId: string, id: string) {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) return null;
+  const snap = await getDoc(doc(db, "comments", activityId, "items", id));
+  return snap.exists() ? { ...snap.data(), id: snap.id } : null;
 }
 
 export async function getComments(

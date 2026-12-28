@@ -3,8 +3,10 @@
  * it, and any change the app offers for it, each taken in one tap.
  *
  * Rev1 made the review a passive recap; Q36 makes its last card where next
- * week is agreed. It shows the seven days (`weekAheadView`, the week Home
- * and Train read), then the offers (`reviewWeekOffers`: the ones Home's
+ * week is agreed. It opens on the next session's photograph and the two
+ * sessions that come next (`upNext`, owner, 26 December 2026), with the
+ * seven days (`weekAheadView`, the week Home and Train read) a tap away,
+ * then the offers (`reviewWeekOffers`: the ones Home's
  * sheets and Train's banner already make, through the same commands), then
  * one button. With nothing offered the button is "Looks good". With an
  * offer still open it is "Keep my plan", which sets each one aside as its
@@ -14,8 +16,9 @@
  * notification before Home, the review still shows the week after its
  * rollover, and the commands run through the same engine Home's run.
  */
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { ChevronDown } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useHomeProgram } from "@/features/program/useHomeProgram";
 import {
@@ -29,7 +32,9 @@ import { usePerformanceWeeks } from "@/hooks/usePerformance";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
+import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
 import { useSavedRuns } from "@/hooks/useSavedRuns";
+import { useSavedSessions } from "@/hooks/useSavedSessions";
 import { usePaceInsightFromRuns } from "@/hooks/usePaceInsight";
 import {
   localDateString,
@@ -39,6 +44,8 @@ import {
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { currentFellBehindPrompt } from "@/lib/fellBehindPrompt";
 import { haptic } from "@/lib/haptic";
+import { restPhoto } from "@/lib/homePhotos";
+import { layOutWeek } from "@/lib/layOutWeek";
 import { lighterWeekOffer } from "@/lib/lighterWeekOffer";
 import { planDeloadWeek } from "@/lib/planDeloadWeek";
 import { deloadDismissKey } from "@/lib/programNotices";
@@ -50,15 +57,27 @@ import {
 } from "@/lib/reviewWeekOffers";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
 import { NOT_THIS_WEEK } from "@/lib/scheduledRunStatus";
+import { SAVED_WORKOUTS } from "@/lib/savedWorkouts";
 import { toast } from "@/lib/toast";
+import { upNext, type UpNextSession } from "@/lib/upNext";
 import { cn } from "@/lib/utils";
 import {
   weekAheadView,
   type WeekAheadDay,
   type WeekAheadView,
 } from "@/lib/weekAhead";
-import { formatShortWeekday, formatWeekdayDayMonth } from "@/utils/formatters";
+import {
+  formatShortWeekday,
+  formatWeekday,
+  formatWeekdayDayMonth,
+  joinFacts,
+} from "@/utils/formatters";
+import { HeroTitle, PhotoHeroFrame } from "@/components/home/SessionHero";
 import { Button } from "@/components/ui/Button";
+import { Collapse } from "@/components/ui/Collapse";
+import InlineNumerals from "@/components/ui/InlineNumerals";
+import RecapHero from "@/components/review/RecapHero";
+import SlideFoot from "@/components/review/SlideFoot";
 import SectionHeading from "@/components/ui/SectionHeading";
 import type { RaceDistance } from "@/features/program/programTypes";
 import MomentumCheckinCard from "./MomentumCheckinCard";
@@ -93,13 +112,25 @@ function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
 }
 
-/** "5 sessions planned, 3 lifts and 2 runs": the recap's first-card form. */
-function plannedCaption(lifts: number | null, runs: number | null): string {
+/** What the week holds: "6 sessions" over "3 lifts and 3 runs", or one
+ *  sport's count alone. */
+function weekCount(
+  lifts: number | null,
+  runs: number | null
+): { value: number; noun: string; parts: string | null } {
+  const lift = plural(lifts ?? 0, "lift", "lifts");
+  const run = plural(runs ?? 0, "run", "runs");
   if (lifts !== null && runs !== null) {
-    return `${plural(lifts + runs, "session", "sessions")} planned, ${lifts} ${plural(lifts, "lift", "lifts")} and ${runs} ${plural(runs, "run", "runs")}`;
+    const value = lifts + runs;
+    return {
+      value,
+      noun: plural(value, "session", "sessions"),
+      parts: `${lifts} ${lift} and ${runs} ${run}`,
+    };
   }
-  if (lifts !== null) return `${plural(lifts, "lift", "lifts")} planned`;
-  return `${plural(runs ?? 0, "run", "runs")} planned`;
+  return lifts !== null
+    ? { value: lifts, noun: lift, parts: null }
+    : { value: runs ?? 0, noun: run, parts: null };
 }
 
 function DayRow({ day }: { day: WeekAheadDay }) {
@@ -108,7 +139,7 @@ function DayRow({ day }: { day: WeekAheadDay }) {
   // A run taken out of a crowded week says so in its dose's place.
   const runNote = day.run?.notThisWeek ? NOT_THIS_WEEK : day.run?.dose;
   return (
-    <li className="flex min-h-11 items-start gap-3 py-2">
+    <li className="row-divider flex min-h-11 items-start gap-3 py-2 [--row-start:calc(3.5*var(--text-sm)+0.75rem)] [--row-end:0px]">
       {/* In ems, so the column grows with larger text and "Today" stays
           inside it. */}
       <p className="w-[3.5em] shrink-0 text-sm leading-snug">
@@ -170,7 +201,10 @@ function DayRow({ day }: { day: WeekAheadDay }) {
                 >
                   {day.run.name}
                   {runNote && (
-                    <span className="text-muted-foreground"> · {runNote}</span>
+                    <span className="text-muted-foreground">
+                      {"\u00A0· "}
+                      {runNote}
+                    </span>
                   )}
                 </span>
               </p>
@@ -182,42 +216,71 @@ function DayRow({ day }: { day: WeekAheadDay }) {
   );
 }
 
+/** What the week plans of each sport; null for one it plans none of. */
+function plannedCounts({ days, lifts, runs }: WeekAheadView): {
+  lifts: number | null;
+  runs: number | null;
+} {
+  /* A runner with no run plan has no count of runs, but the days still
+     draw the ones they run: the figure counted the lifts alone over a list
+     that held both. */
+  const drawn = days.filter(
+    (d) => d.run && !d.run.notThisWeek && !d.beforeStart
+  ).length;
+  return { lifts, runs: runs ?? (drawn > 0 ? drawn : null) };
+}
+
+function LiftOrder({ order }: { order: readonly string[] }) {
+  /* Lifts follow their order, not a weekday (ADR-0002): the order is said
+     once, as Train's plan says it. */
+  return order.length > 0 ? (
+    <p className="mt-1 text-sm text-muted-foreground">
+      Lifts in order: {joinFacts([...order])}
+    </p>
+  ) : null;
+}
+
+function DayList({ days }: { days: readonly WeekAheadDay[] }) {
+  return (
+    <ul aria-label="Your week">
+      {days.map((day) => (
+        <DayRow key={day.dateKey} day={day} />
+      ))}
+    </ul>
+  );
+}
+
 /** The week ahead's figure, its seven days and the lifts' order. */
 function WeekPlan({
   view,
   loading,
-  className,
 }: {
   view: WeekAheadView;
   /** The plan is still being read: the days wait rather than show a week
    *  without its runs. */
   loading: boolean;
-  className?: string;
 }) {
-  const { days, lifts, runs, liftOrder, planLine, runsOff } = view;
+  const { days, liftOrder, planLine, runsOff } = view;
+  const { lifts, runs } = plannedCounts(view);
+  const count = weekCount(lifts, runs);
   if (loading) {
     return (
       <div
         role="status"
         aria-label="Loading the week ahead"
-        className={cn(
-          "h-72 rounded-2xl bg-muted motion-safe:animate-pulse",
-          className
-        )}
+        className="h-72 rounded-2xl bg-muted motion-safe:animate-pulse"
       />
     );
   }
   return (
-    <div className={cn("space-y-4", className)}>
+    <div className="space-y-4">
       {planLine && <p className="text-sm text-muted-foreground">{planLine}</p>}
       {lifts !== null || runs !== null ? (
         <div>
-          <p className="text-display font-extrabold leading-none font-figure tabular-nums text-foreground">
-            {(lifts ?? 0) + (runs ?? 0)}
-          </p>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            {plannedCaption(lifts, runs)}
-          </p>
+          <RecapHero value={count.value} noun={count.noun}>
+            {count.parts}
+          </RecapHero>
+          <LiftOrder order={liftOrder} />
         </div>
       ) : (
         !runsOff && (
@@ -236,19 +299,209 @@ function WeekPlan({
           <p className="text-sm text-muted-foreground">{runsOff.body}</p>
         </div>
       )}
-      <ul aria-label="Your week" className="divide-y divide-border/60">
-        {days.map((day) => (
-          <DayRow key={day.dateKey} day={day} />
-        ))}
-      </ul>
-      {/* Lifts follow their order, not a weekday (ADR-0002): the order is
-          said once, as Train's plan says it. */}
-      {liftOrder.length > 0 && (
-        <p className="text-sm text-muted-foreground">
-          Lifts in order: {liftOrder.join(" · ")}
-        </p>
-      )}
+      <DayList days={days} />
     </div>
+  );
+}
+
+function UpNextRow({
+  session,
+  todayKey,
+}: {
+  session: UpNextSession;
+  todayKey: string;
+}) {
+  const days = Math.round(
+    (parseLocalDate(session.day).getTime() -
+      parseLocalDate(todayKey).getTime()) /
+      86_400_000
+  );
+  const when =
+    days === 0
+      ? "Today"
+      : days === 1
+        ? "Tomorrow"
+        : formatWeekday(parseLocalDate(session.day));
+  return (
+    <li className="row-divider flex items-center gap-3 py-2.5 [--row-end:0px] [--row-start:0px]">
+      <span
+        aria-hidden="true"
+        className="flex h-[56px] w-[64px] shrink-0 items-center justify-center"
+      >
+        {session.art && (
+          <img
+            src={session.art}
+            alt=""
+            draggable={false}
+            decoding="async"
+            className="exercise-drawing max-h-[56px] w-auto max-w-full object-contain"
+          />
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-semibold text-foreground">
+          <InlineNumerals>{session.title}</InlineNumerals>
+        </span>
+        <span className="block text-sm text-muted-foreground">
+          <InlineNumerals>
+            {joinFacts([when, ...(session.dose?.split(" · ") ?? [])])}
+          </InlineNumerals>
+        </span>
+      </span>
+    </li>
+  );
+}
+
+/**
+ * The card's opening: the next session's photograph, what the week plans,
+ * the next two sessions and, a tap away, all seven days. The sessions are
+ * read from the week as Home lays it out, on the lifts and runs saved this
+ * week, so a session done this morning is not up next.
+ */
+function UpNext({
+  view,
+  program,
+  todayKey,
+}: {
+  view: WeekAheadView;
+  program: HomeProgram;
+  todayKey: string;
+}) {
+  const { user, profile } = useAuth();
+  const { programState } = program;
+  const [open, setOpen] = useState(false);
+  const daysId = useId();
+  const window = useMemo(
+    () => ({ since: view.weekKey, until: todayKey }),
+    [view.weekKey, todayKey]
+  );
+  const workouts = useSavedSessions(SAVED_WORKOUTS, user?.uid ?? null, window);
+  const runs = useClaimMapForProgram(programState, todayKey);
+  const loading = program.loading || workouts.loading || runs.loading;
+  const next = useMemo(
+    () =>
+      loading
+        ? []
+        : upNext({
+            week: layOutWeek({
+              weekKey: view.weekKey,
+              today: todayKey,
+              profile,
+              programState,
+              workouts: workouts.items,
+              runs: runs.runs,
+              claimMap: runs.claimMap,
+            }),
+            profile,
+            programState,
+          }),
+    [
+      loading,
+      view.weekKey,
+      todayKey,
+      profile,
+      programState,
+      workouts.items,
+      runs.runs,
+      runs.claimMap,
+    ]
+  );
+  const { lifts, runs: runCount } = plannedCounts(view);
+  const planned = lifts !== null || runCount !== null;
+  const count = weekCount(lifts, runCount);
+  const named = loading || next.length > 0;
+  return (
+    <>
+      <PhotoHeroFrame
+        story
+        photo={loading ? null : (next[0]?.photo ?? restPhoto(todayKey))}
+      >
+        {named && (
+          <p className="text-sm font-semibold text-foreground">
+            The week ahead
+          </p>
+        )}
+        <HeroTitle title={named ? "Up next" : "The week ahead"} oneLine />
+        <p className="mt-2 text-base font-semibold text-foreground">
+          {program.loading ? (
+            "\u00A0"
+          ) : planned ? (
+            <InlineNumerals>
+              {`${count.parts ?? `${count.value} ${count.noun}`} this week`}
+            </InlineNumerals>
+          ) : (
+            (view.runsOff?.title ??
+            "Train when it suits you. Log it and it counts.")
+          )}
+        </p>
+        {/* D2: why the week holds no runs, or nothing at all, in the plan's
+            own words for it. With lifts still planned the figure above is
+            theirs, so the title is said here too. */}
+        {view.runsOff && !program.loading && (
+          <p className="text-sm text-muted-foreground">
+            <InlineNumerals>
+              {planned
+                ? `${view.runsOff.title}. ${view.runsOff.body}`
+                : view.runsOff.body}
+            </InlineNumerals>
+          </p>
+        )}
+        {view.planLine && !program.loading && (
+          <p className="text-sm text-muted-foreground">
+            <InlineNumerals>{view.planLine}</InlineNumerals>
+          </p>
+        )}
+      </PhotoHeroFrame>
+      {loading ? (
+        <div
+          role="status"
+          aria-label="Loading the week ahead"
+          className="mt-3 h-[153px] rounded-2xl bg-muted motion-safe:animate-pulse"
+        />
+      ) : (
+        next.length > 0 && (
+          <ul
+            aria-label="Up next"
+            className="mt-3 rounded-2xl bg-card px-4 surface-flat"
+          >
+            {next.map((session) => (
+              <UpNextRow
+                key={session.key}
+                session={session}
+                todayKey={todayKey}
+              />
+            ))}
+          </ul>
+        )
+      )}
+      {!program.loading && planned && (
+        <div className="mt-1">
+          <Button
+            variant="ghost"
+            aria-expanded={open}
+            aria-controls={daysId}
+            className="-ml-2 gap-1.5 px-2 font-semibold"
+            onClick={() => {
+              haptic("light");
+              setOpen((was) => !was);
+            }}
+          >
+            {open ? "Hide the seven days" : "See all seven days"}
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                "size-4 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none",
+                open && "rotate-180"
+              )}
+            />
+          </Button>
+          <Collapse open={open} id={daysId}>
+            <LiftOrder order={view.liftOrder} />
+            <DayList days={view.days} />
+          </Collapse>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -654,7 +907,7 @@ function WeekAgreement({
   return (
     <>
       {cards.length > 0 && (
-        <div className="mt-6 space-y-3">
+        <div className="mt-4 space-y-3">
           {cards.map((card) => (
             <OfferCard
               key={card.offer.kind}
@@ -678,8 +931,8 @@ function WeekAgreement({
           ))}
         </div>
       )}
-      <div className="mt-6 space-y-6">{children}</div>
-      <div className="mt-auto pt-8">
+      <div className="mt-4 mb-6 space-y-6">{children}</div>
+      <SlideFoot>
         <Button
           variant="neutral"
           fullWidth
@@ -689,7 +942,7 @@ function WeekAgreement({
         >
           {open.length > 0 ? "Keep my plan" : "Looks good"}
         </Button>
-      </div>
+      </SlideFoot>
     </>
   );
 }
@@ -735,7 +988,7 @@ export default function WeekAheadEnding({
       {trainingWhy && !preview && (
         <div className="space-y-2">
           <SectionHeading size="compact">Why you train</SectionHeading>
-          <p className="text-lg font-semibold leading-snug text-foreground">
+          <p className="text-xl font-semibold text-foreground">
             &ldquo;{trainingWhy}&rdquo;
           </p>
           <p className="text-sm text-muted-foreground">
@@ -764,10 +1017,7 @@ export default function WeekAheadEnding({
   return (
     <div className="flex flex-1 flex-col">
       {program.controller}
-      <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
-        The week ahead
-      </h2>
-      <WeekPlan view={view} loading={program.loading} className="mt-6" />
+      <UpNext view={view} program={program} todayKey={todayKey} />
       <WeekAgreement
         program={program}
         todayKey={todayKey}

@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { SPORT_ACCENT, SPORT_TAG, type ChallengeSport } from "./challengeSport";
+import { SPORT_INK, SPORT_TAG, type ChallengeSport } from "./challengeSport";
 
 /**
  * A challenge row's leading tile: the sport's icon on a tint of its
@@ -14,7 +14,7 @@ export default function SportIconTile({
   className?: string;
 }) {
   const { Icon } = SPORT_TAG[sport];
-  const accent = SPORT_ACCENT[sport];
+  const { solid, tint } = SPORT_INK[sport];
   return (
     <div
       aria-hidden
@@ -22,7 +22,7 @@ export default function SportIconTile({
         "size-[40px] shrink-0 rounded-xl flex items-center justify-center",
         className
       )}
-      style={{ background: `${accent}1F`, color: accent }}
+      style={{ background: tint, color: solid }}
     >
       <Icon className="size-5" />
     </div>

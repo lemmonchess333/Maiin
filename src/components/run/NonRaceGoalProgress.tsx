@@ -79,7 +79,6 @@ function GoalProgress({
 
   return (
     <Card
-      size="compact"
       tone="flat"
       className="space-y-2"
       aria-label="Weekly running goal"

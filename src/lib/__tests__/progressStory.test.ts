@@ -411,3 +411,55 @@ describe("a month without a gain", () => {
 it("reads nothing dated after today", () => {
   expect(story({ workouts: [lifted(-2, BASE)] })).toBeNull();
 });
+
+/* A list that didn't load is handed over empty with its name. The story is
+   then about the other one alone: it never counts sessions, weeks or a
+   break, which the missing list could change (owner, 26 December 2026,
+   §14bb). */
+describe("when one of the two lists didn't load", () => {
+  const UP: Sets = [
+    ["Bench Press", 65, 8],
+    ["Barbell Row", 55, 8],
+    ["Barbell Squat", 85, 5],
+  ];
+  const easy = (from: number, to: number, pace: number) =>
+    daysOn(from, to, THREE).map((n) => ran(n, 6, pace));
+  const FASTER = [...easy(83, 28, 370), ...easy(27, 0, 358)];
+
+  it("speaks for the lifts when the runs are missing", () => {
+    const s = story({ workouts: months(BASE, UP), missing: "runs" })!;
+    expect(s.kind).toBe("stronger");
+    expect(s.run).toBeNull();
+    expect(s.missing).toBe("runs");
+    expect(s.sessionsBefore).toBeNull();
+  });
+
+  it("speaks for the runs when the workouts are missing", () => {
+    const s = story({ runs: FASTER, missing: "workouts" })!;
+    expect(s.kind).toBe("running");
+    expect(s.run?.kind).toBe("easyPace");
+    expect(s.picture.kind).toBe("times");
+  });
+
+  it("says a kept month of lifting, with no count of sessions beside it", () => {
+    const s = story({ workouts: months(BASE, BASE), missing: "runs" })!;
+    // With both lists in, twelve weeks without a gap would lead.
+    expect(story({ workouts: months(BASE, BASE) })!.kind).toBe("everyWeek");
+    expect(s.kind).toBe("held");
+    expect(s.sessions).toBe(0);
+    expect(s.weeksInARow).toBe(0);
+  });
+
+  it("claims nothing it would need the other list for", () => {
+    // No lift for three weeks is "away" only if there was no run either.
+    const lapsed = daysOn(83, 28, THREE).map((n) => lifted(n, BASE));
+    expect(story({ workouts: lapsed })!.kind).toBe("away");
+    expect(story({ workouts: lapsed, missing: "runs" })).toBeNull();
+    // Nor is a first run of the last fortnight a first session.
+    expect(story({ runs: [ran(1, 5, 360)], missing: "workouts" })).toBeNull();
+  });
+
+  it("says nothing of lifts that came down rather than half a story", () => {
+    expect(story({ workouts: months(UP, BASE), missing: "runs" })).toBeNull();
+  });
+});

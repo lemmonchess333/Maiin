@@ -19,7 +19,7 @@ import {
   type DistanceUnit,
 } from "./distanceUnits";
 import { finishTimeLabel, paceMinSec } from "./runLabels";
-import { formatLoad, loadIn, type LiftUnit } from "./liftLoad";
+import { formatLoad, liftUnitLabel, loadIn, type LiftUnit } from "./liftLoad";
 import { formatBodyWeightDelta, type BodyWeightUnit } from "./weightUnits";
 import {
   formatDayMonthLong,
@@ -45,6 +45,8 @@ export interface StoryRow {
   /** What it was, when the row compares two things. */
   from: string | null;
   to: string;
+  /** After `to`, quieter: "kg", "reps", "/km". */
+  unit: string | null;
   /** Where the row opens. */
   href: string;
 }
@@ -52,8 +54,14 @@ export interface StoryRow {
 export interface StoryWords {
   headline: HeadlinePart[];
   evidence: string;
+  /** The heading over the rows: what they set side by side. */
+  rowsTitle: string;
   rows: StoryRow[];
 }
+
+/** What the page opens with when there is nothing it can truly claim: a
+ *  list of sessions that didn't load, and nothing in the other. */
+export const NO_STORY_HEADLINE = "Your training this month";
 
 export interface StoryUnits {
   lift: LiftUnit;
@@ -103,6 +111,7 @@ function liftRow(
     key: `lift-${lift.exerciseId || lift.name}`,
     sport: "lifting" as const,
     name: lift.name,
+    unit: null,
     href: exerciseHref(lift.name),
   };
   if (lift.direction === "level")
@@ -120,14 +129,16 @@ function liftRow(
       ...row,
       detail: `${count(now.reps, "rep")} · ${since}`,
       from: String(loadIn(before.weight, units.lift)),
-      to: formatLoad(now.weight, units.lift),
+      to: String(loadIn(now.weight, units.lift)),
+      unit: liftUnitLabel(units.lift),
     };
   if (before.weight === now.weight)
     return {
       ...row,
       detail: `At ${keepTogether(formatLoad(now.weight, units.lift))} · ${since}`,
       from: String(before.reps),
-      to: count(now.reps, "rep"),
+      to: String(now.reps),
+      unit: now.reps === 1 ? "rep" : "reps",
     };
   return {
     ...row,
@@ -150,6 +161,7 @@ function runRow(run: RunChange, units: StoryUnits): StoryRow {
       detail: `Since ${day(run.beforeDate, units.todayKey)}`,
       from: finishTimeLabel(run.beforeSeconds),
       to: finishTimeLabel(run.seconds),
+      unit: null,
       href: `/run/${run.runId}`,
     };
   if (run.kind === "longest")
@@ -159,7 +171,8 @@ function runRow(run: RunChange, units: StoryUnits): StoryRow {
       name: "Longest run",
       detail: `Since ${day(run.beforeDate, units.todayKey)}`,
       from: distanceIn(run.beforeDistanceM, unit).toFixed(1),
-      to: `${distanceIn(run.distanceM, unit).toFixed(1)} ${distanceUnitLabel(unit)}`,
+      to: distanceIn(run.distanceM, unit).toFixed(1),
+      unit: distanceUnitLabel(unit),
       href: `/run/${run.runId}`,
     };
   return {
@@ -168,12 +181,18 @@ function runRow(run: RunChange, units: StoryUnits): StoryRow {
     name: "Easy pace",
     detail: "Average over 4 weeks",
     from: paceMinSec(run.beforePaceSecPerKm, unit),
-    to: `${paceMinSec(run.paceSecPerKm, unit)} ${paceUnitLabel(unit)}`,
+    to: paceMinSec(run.paceSecPerKm, unit),
+    unit: paceUnitLabel(unit),
     href: "/history?view=running",
   };
 }
 
-function runHeadline(run: RunChange): HeadlinePart[] {
+function runHeadline(run: RunChange, alone: boolean): HeadlinePart[] {
+  if (run.kind === "easyPace" && alone)
+    return [
+      { text: "Your easy pace has " },
+      { text: "improved", sport: "running" },
+    ];
   if (run.kind === "easyPace")
     return [
       { text: "Your easy runs are getting " },
@@ -289,6 +308,14 @@ function headlineOf(story: ProgressStory): HeadlinePart[] {
             { text: story.sinceFirst ? "" : " this month" },
           ];
     case "stronger":
+      // Told from the lifts alone, it says what is happening to them and
+      // leaves the month's verdict to a page that has the runs too.
+      if (story.missing)
+        return [
+          { text: "You’re getting " },
+          { text: "stronger", sport: "lifting" },
+          { text: story.sinceFirst ? "" : " this month" },
+        ];
       return [
         { text: "You’re " },
         { text: "stronger", sport: "lifting" },
@@ -301,7 +328,7 @@ function headlineOf(story: ProgressStory): HeadlinePart[] {
         { text: ` on ${liftNames(story.lifts)}` },
       ];
     case "running":
-      return story.run ? runHeadline(story.run) : [];
+      return story.run ? runHeadline(story.run, story.missing !== null) : [];
     case "everyWeek":
       return [
         {
@@ -378,6 +405,23 @@ function evidenceOf(story: ProgressStory, units: StoryUnits): string {
   }
 }
 
+/** What the rows set side by side. "What went up" only over rows that all
+ *  did; the rest are the same lifts and runs then and now. */
+function rowsTitleOf({ kind }: ProgressStory): string {
+  switch (kind) {
+    case "both":
+    case "stronger":
+    case "liftUp":
+      return "What went up";
+    case "away":
+      return "Last time";
+    case "started":
+      return "So far";
+    default:
+      return "Then and now";
+  }
+}
+
 function rowsOf(story: ProgressStory, units: StoryUnits): StoryRow[] {
   // Where someone left off, or what their first sessions were.
   if (story.kind === "away" || story.kind === "started") {
@@ -389,6 +433,7 @@ function rowsOf(story: ProgressStory, units: StoryUnits): StoryRow[] {
         detail: `Top set · ${day(set.date, units.todayKey)}`,
         from: null,
         to: setText(set, units.lift),
+        unit: null,
         href: exerciseHref(name),
       })
     );
@@ -399,7 +444,8 @@ function rowsOf(story: ProgressStory, units: StoryUnits): StoryRow[] {
         name: story.totalRuns === 1 ? "Your run" : "Last run",
         detail: day(story.lastRun.date, units.todayKey),
         from: null,
-        to: `${distanceIn(story.lastRun.metres, units.distance).toFixed(1)} ${distanceUnitLabel(units.distance)}`,
+        to: distanceIn(story.lastRun.metres, units.distance).toFixed(1),
+        unit: distanceUnitLabel(units.distance),
         href: `/run/${story.lastRun.runId}`,
       };
       return [...rows.slice(0, STORY_ROWS - 1), run];
@@ -423,6 +469,7 @@ export function storyWords(
   return {
     headline: headlineOf(story),
     evidence: evidenceOf(story, units),
+    rowsTitle: rowsTitleOf(story),
     rows: rowsOf(story, units),
   };
 }

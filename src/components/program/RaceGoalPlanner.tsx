@@ -304,7 +304,7 @@ export default function RaceGoalPlanner({
               <span className="font-medium text-foreground">
                 {state.recommendedRunDays}
               </span>{" "}
-              run {state.recommendedRunDays === 1 ? "day" : "days"} / week
+              run {state.recommendedRunDays === 1 ? "day" : "days"} a week
               {state.doubleDays > 0 && (
                 <>
                   {" · "}

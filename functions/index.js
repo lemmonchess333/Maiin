@@ -8803,6 +8803,7 @@ exports.toggleKudosCallable = functions
         increment: admin.firestore.FieldValue.increment,
         serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
         refuseAdd,
+        giveOnly: data.giveOnly === true,
       });
       // 2026-05-26 audit PR 3 (finding #6) — kudos notification is
       // now written server-side, atomically with the kudos doc.
@@ -8812,7 +8813,7 @@ exports.toggleKudosCallable = functions
       // and activity: props taken back and given again find that row and
       // leave it as it is (keepExisting), so toggling them cannot fill the
       // recipient's tray or bring the row back as unread.
-      if (result && result.kudosed) {
+      if (result && result.kudosed && !result.alreadyGiven) {
         try {
           // Use the author verified inside the toggle txn — no post-txn
           // re-read (which would also re-expose a now-private activity).
@@ -9277,6 +9278,8 @@ exports.addCommentCallable = functions
     );
     try {
       const result = await socialCounters.addComment({
+        clientId: data.clientId,
+        parentCommentId: data.parentCommentId,
         firestore: admin.firestore(),
         uid: context.auth.uid,
         activityId,
@@ -9291,7 +9294,8 @@ exports.addCommentCallable = functions
       try {
         // Notify the author verified inside the addComment txn — no post-txn
         // re-read of a possibly-now-private activity.
-        const activityAuthorId = result && result.activityAuthorId;
+        const activityAuthorId =
+          result && !result.alreadyPosted && result.activityAuthorId;
         if (activityAuthorId && activityAuthorId !== context.auth.uid) {
           await socialFanout.createNotification({
             firestore: admin.firestore(),
@@ -9299,6 +9303,7 @@ exports.addCommentCallable = functions
             toUid: activityAuthorId,
             data: {
               type: "comment",
+              commentId: result.commentId,
               fromName,
               activityId,
               message: `${fromName} commented on your activity`,
@@ -10101,7 +10106,7 @@ exports.backGoalSpaceCheckIn = functions
             anonymous: true,
             data: {
               type: "circle_focus_backed",
-              message: "A Circle member backed your weekly focus",
+              message: "A Circle member cheered you on",
             },
             serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
           });

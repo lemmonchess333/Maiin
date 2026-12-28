@@ -36,6 +36,7 @@ const state = vi.hoisted(() => ({
   profile: null as Partial<UserProfile> | null,
   programState: null as ProgramState | null,
   loading: false,
+  workouts: [] as unknown[],
   recentLayoff: "none" as string,
   perfWeek: null as unknown,
   insight: null as unknown,
@@ -80,6 +81,16 @@ vi.mock("@/hooks/usePerformance", () => ({
 }));
 vi.mock("@/hooks/useSavedRuns", () => ({
   useSavedRuns: () => ({ runs: [], loading: false }),
+}));
+vi.mock("@/hooks/useClaimMapForProgram", () => ({
+  useClaimMapForProgram: () => ({
+    claimMap: new Map(),
+    runs: [],
+    loading: false,
+  }),
+}));
+vi.mock("@/hooks/useSavedSessions", () => ({
+  useSavedSessions: () => ({ items: state.workouts, loading: false }),
 }));
 vi.mock("@/hooks/usePaceInsight", () => ({
   usePaceInsightFromRuns: () => ({
@@ -184,10 +195,15 @@ function renderEnding(preview = false) {
   );
 }
 
+/** All seven days sit under one link on the review's last page. */
+const showDays = () =>
+  fireEvent.click(screen.getByRole("button", { name: "See all seven days" }));
+
 beforeEach(() => {
   state.profile = HYBRID;
   state.programState = programme();
   state.loading = false;
+  state.workouts = [];
   state.recentLayoff = "none";
   state.rebuildChanges = true;
   state.perfWeek = null;
@@ -202,6 +218,7 @@ afterEach(cleanup);
 describe("WeekAheadEnding — the week", () => {
   it("lists the seven days: a lift, a named run with its dose, or rest", () => {
     renderEnding();
+    showDays();
     const rows = within(
       screen.getByRole("list", { name: "Your week" })
     ).getAllByRole("listitem");
@@ -212,14 +229,37 @@ describe("WeekAheadEnding — the week", () => {
     expect(rows[6]).toHaveTextContent("Long 10K · 10.0 km");
   });
 
-  it("gives the week's figure and the lifts' order, not a weekday's lift", () => {
+  it("says what the week plans, and the lifts' order, not a weekday's lift", () => {
     renderEnding();
-    expect(
-      screen.getByText("sessions planned, 3 lifts and 2 runs")
-        .previousElementSibling?.textContent
-    ).toBe("5");
+    expect(document.body).toHaveTextContent("3 lifts and 2 runs this week");
+    // The seven days are a tap away, and go back the same way.
+    expect(screen.queryByRole("list", { name: "Your week" })).toBeNull();
+    showDays();
     expect(screen.getByText("Lifts in order: Push · Pull · Legs")).toBeTruthy();
-    expect(screen.queryByText("Push", { selector: "li *" })).toBeNull();
+    const days = screen.getByRole("list", { name: "Your week" });
+    expect(within(days).queryByText("Push")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Hide the seven days" })
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("counts the runs it draws, for a runner with no run plan", () => {
+    state.programState = programme({ runDays: undefined });
+    renderEnding();
+    expect(document.body).toHaveTextContent("3 lifts and 2 runs this week");
+    showDays();
+    const drawn = within(
+      screen.getByRole("list", { name: "Your week" })
+    ).getAllByText("Run");
+    expect(drawn).toHaveLength(2);
+  });
+
+  it("before a first review, gives the week's figure over its days", () => {
+    renderEnding(true);
+    expect(
+      document.querySelector("[data-recap-hero]")?.textContent?.trim()
+    ).toBe("5 sessions");
+    expect(screen.getByText("3 lifts and 2 runs")).toBeTruthy();
   });
 
   it("marks a run a crowded week leaves out, in its dose's place (D1)", () => {
@@ -234,9 +274,14 @@ describe("WeekAheadEnding — the week", () => {
       ],
     });
     renderEnding();
+    expect(document.body).toHaveTextContent("3 lifts and 1 run this week");
+    // It is not what comes next, either.
     expect(
-      screen.getByText("sessions planned, 3 lifts and 1 run")
-    ).toBeTruthy();
+      within(screen.getByRole("list", { name: "Up next" })).queryByText(
+        "Easy 30"
+      )
+    ).toBeNull();
+    showDays();
     const rows = within(
       screen.getByRole("list", { name: "Your week" })
     ).getAllByRole("listitem");
@@ -252,6 +297,19 @@ describe("WeekAheadEnding — the week", () => {
     renderEnding();
     expect(screen.getByText("Rest until you’re better")).toBeTruthy();
     expect(screen.queryByText(/Train when it suits you/)).toBeNull();
+    // No lift comes up next: they wait with the runs.
+    expect(screen.queryByRole("list", { name: "Up next" })).toBeNull();
+    expect(screen.queryByText("Up next")).toBeNull();
+    expect(document.body).not.toHaveTextContent(/\d lifts?/);
+  });
+
+  it("says so before a first review too, over seven days of rest (D2)", () => {
+    state.programState = programme({
+      runDays: [],
+      runPlan: { pause: { kind: "ill", since: WEEK, askedWeek: WEEK } },
+    } as unknown as Partial<ProgramState>);
+    renderEnding(true);
+    expect(screen.getByText("Rest until you’re better")).toBeTruthy();
     const list = screen.getByRole("list", { name: "Your week" });
     expect(within(list).queryByText("Lift")).toBeNull();
     expect(within(list).getAllByText("Rest")).toHaveLength(7);
@@ -263,8 +321,8 @@ describe("WeekAheadEnding — the week", () => {
       runPlan: { pause: { kind: "stopped", since: WEEK, askedWeek: WEEK } },
     } as unknown as Partial<ProgramState>);
     renderEnding();
-    expect(screen.getByText("lifts planned")).toBeTruthy();
-    expect(screen.getByText("Your runs are off")).toBeTruthy();
+    expect(document.body).toHaveTextContent("3 lifts this week");
+    expect(screen.getByText(/^Your runs are off\. /)).toBeTruthy();
   });
 
   it("waits for the plan rather than show a week without its runs", () => {

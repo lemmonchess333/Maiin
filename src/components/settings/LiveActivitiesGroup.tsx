@@ -12,6 +12,8 @@ import { useState } from "react";
 import { Toggle } from "@/components/ui/Toggle";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import {
+  hideLiftDetails,
+  setHideLiftDetails,
   liveActivitiesOn,
   setLiveActivitiesOn,
 } from "@/lib/liveActivitySetting";
@@ -20,6 +22,7 @@ import { haptic } from "@/lib/haptic";
 import { isNativePlatform } from "@/lib/platform";
 
 export default function LiveActivitiesGroup() {
+  const [hide, setHide] = useState(hideLiftDetails);
   const [on, setOn] = useState(liveActivitiesOn);
 
   // Lock Screen / Dynamic Island Live Activities only exist in the native app.
@@ -43,6 +46,20 @@ export default function LiveActivitiesGroup() {
         description="Your run or workout while it’s going"
         trailing={
           <Toggle label="Live Activities" checked={on} onChange={flip} />
+        }
+      />
+      <SettingsRow
+        label="Hide lifting details"
+        description="Keep exercise names and loads off your Lock Screen and out of rest alerts"
+        trailing={
+          <Toggle
+            label="Hide lifting details"
+            checked={hide}
+            onChange={() => {
+              setHide(setHideLiftDetails(!hide));
+              haptic("light");
+            }}
+          />
         }
       />
     </SettingsGroup>

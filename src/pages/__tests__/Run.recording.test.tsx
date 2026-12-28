@@ -485,7 +485,7 @@ describe("recovering coaching and checkpoint durability", () => {
         fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
       );
       expect(
-        screen.getByText("Warm-up", { selector: "p.text-lg.font-bold" })
+        screen.getByText("Warm-up", { selector: "p.text-h3.font-bold" })
       ).toBeInTheDocument();
       for (const [elapsed, metres] of [
         [60, 200],
@@ -503,7 +503,7 @@ describe("recovering coaching and checkpoint durability", () => {
       // Advance the 5s periodic checkpoint after the final mid-segment tick.
       act(() => vi.advanceTimersByTime(5000));
       expect(
-        screen.getByText("Recovery two", { selector: "p.text-lg.font-bold" })
+        screen.getByText("Recovery two", { selector: "p.text-h3.font-bold" })
       ).toBeInTheDocument();
       expect(screen.getByText("0:15")).toBeInTheDocument();
       if (savedPhase === "paused")
@@ -518,7 +518,7 @@ describe("recovering coaching and checkpoint durability", () => {
         fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
       );
       expect(
-        screen.getByText("Recovery two", { selector: "p.text-lg.font-bold" })
+        screen.getByText("Recovery two", { selector: "p.text-h3.font-bold" })
       ).toBeInTheDocument();
       expect(screen.getByText("0:15")).toBeInTheDocument();
       expect(h.speak).toHaveBeenCalledTimes(spokenBefore);
@@ -529,7 +529,7 @@ describe("recovering coaching and checkpoint durability", () => {
       h.gps.distance = 1150;
       restoredView.rerender(tree());
       expect(
-        screen.getByText("Rep three", { selector: "p.text-lg.font-bold" })
+        screen.getByText("Rep three", { selector: "p.text-h3.font-bold" })
       ).toBeInTheDocument();
       expect(
         h.speak.mock.calls.filter(([cue]) => cue === "Third rep")
@@ -588,9 +588,7 @@ describe("recovering coaching and checkpoint durability", () => {
       expect(
         screen.getByText(/Continuing without coaching/)
       ).toBeInTheDocument();
-      expect(
-        document.querySelector("p.text-lg.font-bold.leading-tight")
-      ).toBeNull();
+      expect(document.querySelector("p.text-h3.font-bold")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Finish" }));
       const payload = JSON.parse(
         screen.getByTestId("finish-payload").textContent!
@@ -787,7 +785,7 @@ describe("a time trial on the run screen", () => {
       },
     });
     expect(
-      screen.getByText("Warm-up", { selector: "p.text-lg.font-bold" })
+      screen.getByText("Warm-up", { selector: "p.text-h3.font-bold" })
     ).toBeInTheDocument();
     expect(screen.getByText("5 km time trial")).toBeInTheDocument();
     expect(screen.queryByText(/time trial at/)).toBeNull();
@@ -852,7 +850,7 @@ describe("GPS acquisition recovery", () => {
       await skipCountdown();
       expect(h.timerStart).not.toHaveBeenCalled();
       expect(screen.queryByRole("button", { name: "Finish" })).toBeNull();
-      const manual = screen.getByRole("button", { name: "Track without GPS" });
+      const manual = screen.getByRole("button", { name: /^Track without GPS/ });
       act(() => vi.advanceTimersByTime(3000));
       expect(h.timerStart).not.toHaveBeenCalled();
       fireEvent.click(manual);
@@ -870,11 +868,11 @@ describe("GPS acquisition recovery", () => {
     });
     await skipCountdown();
     expect(
-      screen.queryByRole("button", { name: "Track without GPS" })
+      screen.queryByRole("button", { name: /^Track without GPS/ })
     ).toBeNull();
     act(() => vi.advanceTimersByTime(15000));
     expect(
-      screen.getByRole("button", { name: "Track without GPS" })
+      screen.getByRole("button", { name: /^Track without GPS/ })
     ).toBeInTheDocument();
     expect(h.timerStart).not.toHaveBeenCalled();
   });
@@ -1569,14 +1567,14 @@ describe("a run's time is its clock's, not the second last drawn", () => {
       fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
     );
     expect(
-      screen.getByText("Warm-up", { selector: "p.text-lg.font-bold" })
+      screen.getByText("Warm-up", { selector: "p.text-h3.font-bold" })
     ).toBeInTheDocument();
     h.timer.elapsed = 15;
     h.timer.clock = 75;
     h.gps.distance = 200;
     view.rerender(tree());
     expect(
-      screen.getByText("Rep one", { selector: "p.text-lg.font-bold" })
+      screen.getByText("Rep one", { selector: "p.text-h3.font-bold" })
     ).toBeInTheDocument();
   });
 });
@@ -1834,7 +1832,7 @@ describe("interrupted manual distance entry", () => {
     h.gps.error = "Permission denied";
     view.rerender(tree());
     // The page's GPS failure action starts a fresh manual entry.
-    fireEvent.click(screen.getByRole("button", { name: "Track without GPS" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Track without GPS/ }));
     expect(
       screen.getByRole("textbox", { name: "Distance covered" })
     ).toHaveValue("");
@@ -1924,7 +1922,7 @@ describe("manual structured coaching through the real player", () => {
       fireEvent.click(screen.getByRole("button", { name: "More options" }));
     });
     if (treadmill) {
-      fireEvent.click(screen.getByRole("switch", { name: "On a treadmill" }));
+      fireEvent.click(screen.getByRole("switch", { name: /^On a treadmill/ }));
     }
     fireEvent.click(
       screen.getByRole("button", {
@@ -2005,7 +2003,7 @@ describe("manual structured coaching through the real player", () => {
     h.gps.error = "Permission denied";
     h.gps.permissionState = "denied";
     await startIntervals(false);
-    fireEvent.click(screen.getByRole("button", { name: "Track without GPS" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Track without GPS/ }));
     expect(screen.getByText("Hard · Rep 1 of 5")).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Mark distance step complete" })

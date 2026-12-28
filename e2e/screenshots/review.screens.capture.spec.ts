@@ -53,7 +53,7 @@ test.describe("weekly review screenshots", () => {
        anchor that the fetch-on-open assembly has settled. */
     await page
       .getByRole("heading", {
-        name: /^(Your week|A quiet week|Your first review)$/,
+        name: /^(Week \w+|(Last|Your|Your first) week|A quiet week|Your first review)$/,
       })
       .waitFor({ timeout: 15_000 });
     await page.waitForTimeout(800);

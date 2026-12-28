@@ -1,7 +1,9 @@
 // @vitest-environment jsdom — needs DOM/storage APIs; the rest of this directory runs in the fast node environment (audit batch 2).
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
+  closeCompose,
   compose,
+  composeSettled,
   resolveCompose,
   enqueueShare,
   cancelQueuedShare,
@@ -49,8 +51,17 @@ describe("compose / resolveCompose", function () {
       visibility: "followers",
       caption: "",
     });
+    // It stays while the post goes out, and closes once that has settled.
     expect(listener).toHaveBeenLastCalledWith(
-      expect.objectContaining({ open: false, uid: null })
+      expect.objectContaining({ open: true, sending: "followers", sent: false })
+    );
+    composeSettled(true);
+    expect(listener).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: true, sent: true })
+    );
+    closeCompose();
+    expect(listener).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: false, uid: null, sending: null })
     );
     stop();
   });
@@ -73,7 +84,7 @@ describe("compose / resolveCompose", function () {
   });
 
   it("saves nothing on this device: the default lives on the account", async function () {
-    // The sheet saves "Make this my default" through AuthProvider. A
+    // The sheet saves "Every run from now on" through AuthProvider. A
     // singleton that still wrote a device answer would bring back a second
     // copy for one phone to act on.
     const first = compose(UID, RUN_PREVIEW);
@@ -364,6 +375,9 @@ describe("offline queue", function () {
 });
 
 describe("subscribeShareComposer", function () {
+  // The last answer's post is not settled here: close its sheet.
+  beforeEach(closeCompose);
+
   it("calls the listener immediately with the current (closed) state", function () {
     const seen: { open: boolean }[] = [];
     const unsub = subscribeShareComposer((s) => seen.push({ open: s.open }));

@@ -1,5 +1,4 @@
 import { Button } from "./Button";
-import { SECONDARY_ON_CARD_EDGE } from "./buttonClasses";
 import { Dialog } from "./Dialog";
 import { haptic } from "@/lib/haptic";
 import { useEffect, useRef, type Ref } from "react";
@@ -15,6 +14,8 @@ interface ConfirmDialogProps {
   onCancel: () => void;
   /** Lift the dialog above a bottom sheet (z-50) it is confirming for. */
   overSheet?: boolean;
+  /** Ignore a second tap landing on a newly opened confirmation. */
+  underFinger?: boolean;
   /** Surface tone — pass "dark" on always-dark stages (run HUD, treadmill). */
   tone?: "light" | "dark";
 }
@@ -40,6 +41,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   overSheet = false,
+  underFinger = false,
   tone = "light",
 }: ConfirmDialogProps) {
   return (
@@ -60,6 +62,7 @@ export function ConfirmDialog({
         cancelLabel={cancelLabel}
         confirmLabel={confirmLabel}
         destructive={destructive}
+        underFinger={underFinger}
         tone={tone}
       />
     </Dialog>
@@ -111,7 +114,7 @@ export function ConfirmDialogActions({
   const cancelClass =
     tone === "dark"
       ? "min-w-fit flex-1 bg-white/10 text-stage-foreground border border-white/15 hover:bg-white/15 hover:text-stage-foreground"
-      : `min-w-fit flex-1 ${SECONDARY_ON_CARD_EDGE}`;
+      : "min-w-fit flex-1";
   const confirmClass =
     tone === "dark" && !destructive
       ? "min-w-fit flex-1 bg-stage-foreground text-stage hover:bg-stage-foreground/90"

@@ -59,7 +59,7 @@ export default function LivePRPreviewPill({
             <Trophy className="size-3.5 shrink-0" aria-hidden="true" />
             <span>
               New best if completed · beats{" "}
-              <span className="font-mono tabular-nums">
+              <span>
                 {preview.previousBest.weight > 0
                   ? `${bodyweight ? "+" : ""}${formatKitLoad(
                       preview.previousBest.weight,

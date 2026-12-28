@@ -21,6 +21,7 @@ import { recoveryFoodPath } from "@/lib/recoveryFood";
 import { createWorkoutCompletionId } from "@/hooks/useWorkoutDraft";
 
 import WorkoutSession from "@/components/WorkoutSession";
+import WorkoutRise from "@/components/workout/WorkoutRise";
 
 export interface RepeatWorkoutState {
   repeatWorkout?: {
@@ -49,7 +50,7 @@ export default function EmptyWorkout() {
   const liftingWeightUnit = useProfileSelector((p) => p?.liftingWeightUnit);
   const weightKg = useProfileSelector((p) => p?.weightKg ?? 0);
   /* Resume on Home's or Train's In progress strip (`?resume=1`) carries on
-     without asking "Resume workout?" again. Read as the page opens; the
+     without asking "Resume Push A?" again. Read as the page opens; the
      flag then comes off the address, so a reload or a Back here asks. */
   const [searchParams, setSearchParams] = useSearchParams();
   const resumeInAddress = searchParams.get(RESUME_PARAM) === "1";
@@ -122,21 +123,24 @@ export default function EmptyWorkout() {
   );
 
   return (
-    <WorkoutSession
-      day={day}
-      dayIndex={EMPTY_WORKOUT_DAY_INDEX}
-      key={sessionId}
-      draftScope={emptyWorkoutDraftScope(sessionId)}
-      draftEpoch={EMPTY_WORKOUT_DRAFT_EPOCH}
-      initialExercises={initialExercises}
-      initialDayName={initialDayName}
-      onCompleteDay={handleComplete}
-      onClose={() => navigate("/program")}
-      onViewWorkout={(id) =>
-        navigate(`/workout/${encodeURIComponent(id)}`, { replace: true })
-      }
-      onLogFood={() => navigate(recoveryFoodPath("lift"), { replace: true })}
-      resumeDraft={resumeOnOpen}
-    />
+    <WorkoutRise>
+      <WorkoutSession
+        day={day}
+        dayIndex={EMPTY_WORKOUT_DAY_INDEX}
+        key={sessionId}
+        draftScope={emptyWorkoutDraftScope(sessionId)}
+        draftEpoch={EMPTY_WORKOUT_DRAFT_EPOCH}
+        initialExercises={initialExercises}
+        initialDayName={initialDayName}
+        onCompleteDay={handleComplete}
+        onClose={() => navigate("/program")}
+        onViewWorkout={(id) =>
+          navigate(`/workout/${encodeURIComponent(id)}`, { replace: true })
+        }
+        onLogFood={() => navigate(recoveryFoodPath("lift"), { replace: true })}
+        resumeDraft={resumeOnOpen}
+        onResumeOther={(target) => navigate(target, { replace: true })}
+      />
+    </WorkoutRise>
   );
 }

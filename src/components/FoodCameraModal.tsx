@@ -11,7 +11,7 @@ import { haptic } from "@/lib/haptic";
 import {
   X,
   Image as ImageIcon,
-  RefreshCw,
+  SwitchCamera,
   Camera,
   CameraOff,
   Flashlight,
@@ -414,6 +414,9 @@ export default function FoodCameraModal({
   /* Bumped to restart the live barcode reader after it was stopped for a
      picked photo that turned out to hold no code. */
   const [barcodeRun, setBarcodeRun] = useState(0);
+  /* The web reader did not start. The line stops, since nothing is being
+     read, and the way to try again stands where the words say it. */
+  const [readerFailed, setReaderFailed] = useState(false);
   const [cameraState, setCameraState] = useState<CameraState>("idle");
   /* Native VisionKit live barcode state. Web builds initialize synchronously
      to "fallback" so no extra render or effect runs. Native iOS resolves
@@ -806,6 +809,7 @@ export default function FoodCameraModal({
           return;
         }
 
+        setReaderFailed(false);
         stopZXingRef.current = () => {
           try {
             controls.stop();
@@ -815,8 +819,10 @@ export default function FoodCameraModal({
         };
       } catch (e: unknown) {
         logger.error(e);
-        if (!cancelled)
-          setBarcodeHint("Couldn’t start the scanner. Try again.");
+        if (!cancelled) {
+          setBarcodeHint("Couldn’t start the scanner.");
+          setReaderFailed(true);
+        }
       }
     };
 
@@ -1813,7 +1819,7 @@ export default function FoodCameraModal({
               {/* Barcode mode has no shutter, so something has to say it is
                 looking: a line crossing the frame. It is the live screen's
                 one moving thing, and it holds still under reduced motion. */}
-              {tab === "barcode" && !barcodeFound && (
+              {tab === "barcode" && !barcodeFound && !readerFailed && (
                 <div
                   aria-hidden
                   data-testid="barcode-scan-line"
@@ -2062,7 +2068,21 @@ export default function FoodCameraModal({
                    buttons beside it (large text on a narrow phone) it is
                    the keyboard alone, as MacroFactor's is, and keeps its
                    name for a screen reader. */
-                <div className="@container flex min-h-[72px] min-w-0 flex-1 items-center justify-center px-2">
+                <div className="@container flex min-h-[72px] min-w-0 flex-1 flex-wrap items-center justify-center gap-2 px-2">
+                  {readerFailed && (
+                    <Button
+                      variant="primary"
+                      className="whitespace-nowrap rounded-full bg-stage-foreground text-stage hover:bg-stage-foreground/90"
+                      onClick={() => {
+                        haptic("light");
+                        setReaderFailed(false);
+                        setBarcodeHint(BARCODE_HINT);
+                        setBarcodeRun((n) => n + 1);
+                      }}
+                    >
+                      Try again
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     leftIcon={<Keyboard className="size-4 shrink-0" />}
@@ -2090,7 +2110,7 @@ export default function FoodCameraModal({
                     p === "environment" ? "user" : "environment"
                   );
                 }}
-                icon={<RefreshCw className="size-5" />}
+                icon={<SwitchCamera className="size-5" />}
                 className="rounded-full bg-black/50 text-white hover:bg-black/60 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
                 aria-label="Flip camera"
               />

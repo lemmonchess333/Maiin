@@ -40,6 +40,8 @@ import { startDayKey } from "@/lib/startDay";
 import { subscribeProgramState } from "@/lib/programStateStore";
 import type { ProgramState } from "@/features/program/programTypes";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
+import { runTitle } from "@/lib/runLabels";
+import { workoutTitle } from "@/lib/workoutLabels";
 import type { RunWindow } from "@/lib/savedRuns";
 import { SAVED_WORKOUTS, type WorkoutWindow } from "@/lib/savedWorkouts";
 import { useSavedRuns } from "@/hooks/useSavedRuns";
@@ -66,6 +68,7 @@ import {
   withoutPause,
   type StreakPlan,
 } from "./restDays";
+import { keepStreakNote } from "./streakNote";
 
 export interface StreakData {
   /** The streak as shown: the today/yesterday rule, 0 when neither is active. */
@@ -169,14 +172,27 @@ function streakWindowStart(todayKey: string): string {
 // ── Row shapes (minimal — only what the streak hook needs) ──────────────
 interface WorkoutRow {
   date: string;
+  /** What the workout is called, for the day that lists it. */
+  title?: string;
   /** Save time — carried for early_bird's before-7am check. */
   createdAt?: Timestamp | null;
+}
+
+/** What one day of the streak holds. */
+export interface StreakDayLog {
+  /** Each workout by its name: "Push". */
+  workouts: string[];
+  /** Each run by its kind: "Easy run". */
+  runs: string[];
+  meals: number;
 }
 
 interface RunRow {
   /** The local day the run belongs to (Lift3: the day it started,
    *  `SavedRun.day`). The streak, badges and Food count a run on it. */
   day: string;
+  /** What the run is called, for the day that lists it. */
+  title?: string;
   /** When the run finished. Read only by early_bird's before-7am check,
    *  which is about when a log happened, as the workouts' and meals'
    *  `createdAt` are. */
@@ -855,21 +871,84 @@ export function streakAcross(
   stored: StreakAnchor | null | undefined,
   day: string,
   now: Date = new Date(),
-  restDays: ReadonlySet<string> = NO_REST_DAYS
+  restDays: ReadonlySet<string> = NO_REST_DAYS,
+  heldDays: ReadonlySet<string> = NO_REST_DAYS
 ): { before: number; after: number } {
   const before = computeStreakState(
     new Set(activeDates),
     stored,
     now,
-    restDays
+    restDays,
+    heldDays
   ).savable;
   if (activeDates.has(day)) return { before, after: before };
   const withDay = new Set(activeDates);
   withDay.add(day);
   return {
     before,
-    after: computeStreakState(withDay, stored, now, restDays).savable,
+    after: computeStreakState(withDay, stored, now, restDays, heldDays).savable,
   };
+}
+
+/** A streak one log today would pick up again: what it was, and what it
+ *  would be with today in it. */
+export interface StreakPickUp {
+  was: number;
+  will: number;
+}
+
+/** The days off inside a streak to pick up, up to the last day logged, for
+ *  its calendar: the live span is empty that morning, and drew them as days
+ *  that broke it. Yesterday is not covered until today is logged. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function pickUpDaysOff(
+  activeDates: ReadonlySet<string>,
+  stored: StreakAnchor | null | undefined,
+  now: Date,
+  restDays: ReadonlySet<string> = NO_REST_DAYS,
+  heldDays: ReadonlySet<string> = NO_REST_DAYS
+): Pick<StreakSpan, "restDates" | "bridgedDates" | "heldDates"> {
+  const todayKey = localDateString(now);
+  const { live } = computeStreakState(
+    new Set([...activeDates, todayKey]),
+    stored,
+    now,
+    restDays,
+    heldDays
+  );
+  const last = [...activeDates]
+    .filter((day) => day < todayKey)
+    .sort()
+    .at(-1);
+  const inside = (days: string[]) =>
+    days.filter((day) => last !== undefined && day < last);
+  return {
+    restDates: inside(live.restDates),
+    bridgedDates: inside(live.bridgedDates),
+    heldDates: inside(live.heldDates),
+  };
+}
+
+/**
+ * The streak a missed day has not ended yet, or null when there is none.
+ *
+ * On the morning after a day with nothing logged the live count is 0, and
+ * the flame said so, though one log today still keeps every day of it.
+ * `was` and `will` are the walk's own numbers without today and with it
+ * (`streakAcross`), so a screen offers only what the log will do: with the
+ * week's one covered day already spent, today starts a shorter streak, and
+ * there is nothing to pick up. Shown, never stored: the count, the evening
+ * reminder and the public profile read `currentStreak` as before.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function streakPickUp(
+  /** The live streak, 0 on such a morning. */
+  live: number,
+  withToday: { before: number; after: number } | null
+): StreakPickUp | null {
+  if (live > 0 || !withToday) return null;
+  const { before, after } = withToday;
+  return before > 0 && after > before ? { was: before, will: after } : null;
 }
 
 /**
@@ -963,6 +1042,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     () =>
       savedWorkouts.items.map((workout) => ({
         date: workout.date,
+        title: workoutTitle(workout),
         createdAt:
           workout.createdAt instanceof Timestamp ? workout.createdAt : null,
       })),
@@ -977,6 +1057,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     () =>
       savedRuns.runs.filter(isVolumeEligible).map((run) => ({
         day: run.day,
+        title: runTitle(run),
         completedAt: run.completedAt,
         isInvalid: run.isInvalid,
         distance: run.distance,
@@ -1395,6 +1476,47 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       restDays,
     ]
   );
+  /* Yesterday was missed and today still keeps the streak. It is the
+     person's own streak, held days and all, and never the public one a post
+     reads. */
+  const pickUp = useMemo(
+    () =>
+      streakPickUp(
+        currentStreak,
+        allLoaded && !readFailed
+          ? streakAcross(
+              activeDateSet,
+              storedAnchor,
+              todayKey,
+              parseLocalDate(todayKey),
+              restDays,
+              heldDays
+            )
+          : null
+      ),
+    [
+      currentStreak,
+      allLoaded,
+      readFailed,
+      activeDateSet,
+      storedAnchor,
+      todayKey,
+      restDays,
+      heldDays,
+    ]
+  );
+  const pickUpOff = useMemo(
+    () =>
+      pickUp &&
+      pickUpDaysOff(
+        activeDateSet,
+        storedAnchor,
+        parseLocalDate(todayKey),
+        restDays,
+        heldDays
+      ),
+    [pickUp, activeDateSet, storedAnchor, todayKey, restDays, heldDays]
+  );
 
   // The food days (`foodDay.ts`): dates whose logged meals reach 800 kcal,
   // the days every screen counts. Feeds meal_prep_master, "Log all meals
@@ -1595,6 +1717,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     const keptThroughToStore = anchorToStore
       ? (keptThrough ?? anchorToStore.lastActiveDate)
       : (storedKeptThrough ?? null);
+    if (keptThroughToStore) keepStreakNote(uid, keptThroughToStore);
     const nextLongest = Math.max(
       currentStreak,
       anchor.streak,
@@ -1784,6 +1907,19 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
 
   const coversRestDays = allLoaded && planHoldsSessions(plan);
 
+  /* What a day holds, from the rows the streak is counted from: nothing is
+     read for it, and it says no more than the streak knows. */
+  const loggedOn = useCallback(
+    (day: string): StreakDayLog => ({
+      workouts: workouts.flatMap((w) =>
+        w.date === day ? [w.title ?? "Workout"] : []
+      ),
+      runs: runs.flatMap((r) => (r.day === day ? [r.title ?? "Run"] : [])),
+      meals: meals.filter((m) => m.date === day && m.items.length > 0).length,
+    }),
+    [workouts, runs, meals]
+  );
+
   return useMemo(
     () => ({
       currentStreak,
@@ -1808,7 +1944,11 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       /** The person has a plan, so its rest days keep the streak; with no
        *  plan every day asks for a log. */
       coversRestDays,
+      loggedOn,
       streakWithDay,
+      pickUp,
+      /** The days off inside the streak `pickUp` is about. */
+      pickUpOff,
       hasLoggedToday,
       forgivenYesterday,
       backfillRescueStreak,
@@ -1839,7 +1979,10 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       restToday,
       restTomorrow,
       coversRestDays,
+      loggedOn,
       streakWithDay,
+      pickUp,
+      pickUpOff,
       hasLoggedToday,
       forgivenYesterday,
       backfillRescueStreak,

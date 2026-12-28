@@ -865,6 +865,18 @@ describe("ProgrammeSettings — injuries mutual exclusion", () => {
       expect(payload.profileUpdates.injuries).not.toContain("none");
     });
   });
+
+  it("shows No injuries as picked when none are saved, and tapping it changes nothing", () => {
+    setup({ injuries: [] });
+    fireEvent.click(screen.getByRole("button", { name: /^Injuries/i }));
+    const none = within(
+      screen.getByRole("dialog", { name: "Injuries" })
+    ).getByRole("button", { name: /No injuries/ });
+    expect(none).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(none);
+    expect(none).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: /save changes/i })).toBeNull();
+  });
 });
 
 describe("ProgrammeSettings — the exercise warning", () => {
