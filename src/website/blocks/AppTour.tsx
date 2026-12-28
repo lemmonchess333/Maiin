@@ -1,6 +1,7 @@
-import { useHydrated } from "@/website/useLandingContext";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowUpRight, Dumbbell, Footprints, Utensils } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { useHydrated } from "@/website/useLandingContext";
 import AppScreen from "@/website/blocks/AppScreen";
 import lift from "@/website/screens/home-today.webp";
 import run from "@/website/screens/train-run.webp";
@@ -67,9 +68,9 @@ export default function AppTour() {
           </h2>
           <div className="tour-options" role="group" aria-label="App previews">
             {FEATURES.map(({ name, icon: Icon, accent }) => (
-              <button
+              <Button
                 key={name}
-                type="button"
+                variant="ghost"
                 aria-pressed={name === feature.name}
                 aria-controls="tour-content"
                 onClick={() =>
@@ -84,7 +85,7 @@ export default function AppTour() {
               >
                 <Icon className={accent} aria-hidden="true" size={20} />
                 {name}
-              </button>
+              </Button>
             ))}
           </div>
           <div id="tour-content" aria-live="polite" aria-atomic="true">

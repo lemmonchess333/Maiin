@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { IconButton } from "@/components/ui/IconButton";
 import lift from "@/assets/plan/lift-get-stronger-cover.webp";
 import liftPortrait from "@/assets/home/home-legs-front-squat.webp";
 import run from "@/assets/home/home-run-intervals.webp";
@@ -54,20 +55,16 @@ export default function HeroPhotos({ still = false }: { still?: boolean }) {
                 <span key={name} data-current={current === index} />
               ))}
             </span>
-            <button
-              type="button"
+            <IconButton
               aria-label="Previous photo"
               onClick={() => step(-1)}
-            >
-              <ChevronLeft aria-hidden="true" />
-            </button>
-            <button
-              type="button"
+              icon={<ChevronLeft />}
+            />
+            <IconButton
               aria-label="Next photo"
               onClick={() => step(1)}
-            >
-              <ChevronRight aria-hidden="true" />
-            </button>
+              icon={<ChevronRight />}
+            />
           </div>
         </div>
       )}
