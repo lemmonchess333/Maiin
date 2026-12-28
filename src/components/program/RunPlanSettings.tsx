@@ -1398,6 +1398,8 @@ export default function RunPlanSettings({
       );
       await configurePlanCallable({
         baseProgramState: programState ?? null,
+        // Switching to free running can end the pause in the new plan.
+        ...(programState?.runPlan?.pause && { supportsTrainingPause: true }),
         baseProfile: Object.fromEntries(
           Object.keys(plan.profileUpdates)
             .filter(

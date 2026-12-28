@@ -151,6 +151,28 @@ async function run(fs, command) {
   });
 }
 
+describe("a programme command after resuming a paused plan", () => {
+  it("consumes the previous write's stamp and keeps any new pause", async () => {
+    const pause = { kind: "ill", since: "2026-11-12" };
+    const fs = adminLikeFirestore({
+      [PROGRAM]: {
+        ...plan(),
+        planTransitionAt: new Date(NOW - 86400000),
+        runPlan: { pause },
+      },
+    });
+    await run(fs, {
+      kind: "setProgramSettings",
+      commandId: "cmd_settings0123456789",
+      settings: { autoProgression: false, smallPlates: true, loadUnit: "kg" },
+    });
+    const stored = fs.data.get(PROGRAM);
+    expect(stored).not.toHaveProperty("planTransitionAt");
+    expect(stored.runPlan.pause).toEqual(pause);
+    expect(stored.settings.smallPlates).toBe(true);
+  });
+});
+
 describe("a stored plan carrying retired keys (App1 Q24)", () => {
   it("takes a command, and is written back without them", async () => {
     const fs = adminLikeFirestore({ [PROGRAM]: storedBefore() });

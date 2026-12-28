@@ -61,32 +61,38 @@ describe("health-data agreement: the app and the server agree", () => {
     for (const v of verdicts) expect(v.app).toBe(v.server);
   });
 
-  it("accept what setup sends, and only for the current wording", () => {
+  it("accept only the two setup wordings in circulation", () => {
+    expect(setupHealthConsent()).toEqual({ version: 2 });
     expect(server.setupConsentAccepted(setupHealthConsent())).toBe(true);
+    expect(server.setupConsentAccepted({ version: 1 })).toBe(true);
     for (const refused of [
       undefined,
       null,
       {},
       [],
       true,
-      { version: HEALTH_DATA_CONSENT_VERSION - 1 },
+      { version: 0 },
       { version: HEALTH_DATA_CONSENT_VERSION + 1 },
       { version: String(HEALTH_DATA_CONSENT_VERSION) },
     ])
       expect(server.setupConsentAccepted(refused)).toBe(false);
   });
 
-  it("store what the app then reads as agreed", () => {
-    expect(hasCurrentHealthConsent(server.healthConsentRecord(stamped))).toBe(
-      true
-    );
+  it("preserve build 38's answer without granting the new health scope", () => {
+    const old = server.healthConsentRecord(stamped, { version: 1 });
+    const current = server.healthConsentRecord(stamped, setupHealthConsent());
+    expect(old).toEqual({ at: stamped, version: 1 });
+    expect(current).toEqual({ at: stamped, version: 2 });
+    expect(hasCurrentHealthConsent(old)).toBe(false);
+    expect(hasCurrentHealthConsent(current)).toBe(true);
+    expect(() => server.healthConsentRecord(stamped)).toThrow();
   });
 
   it("use the same refusal reason", () => {
     expect(server.HEALTH_CONSENT_REQUIRED).toBe(HEALTH_CONSENT_REQUIRED_REASON);
   });
 
-  it("let the gate's write store the current version, and only it", () => {
+  it("allow versioned, server-dated answers without downgrading them", () => {
     const rules = readFileSync("firestore.rules", "utf8");
     const gate = rules.match(
       /function healthDataConsentValid\(\) \{([\s\S]*?)\n {4}\}/
@@ -98,5 +104,7 @@ describe("health-data agreement: the app and the server agree", () => {
       `consent.version == ${HEALTH_DATA_CONSENT_VERSION}`
     );
     expect(gate![1]).toContain("consent.at == request.time");
+    expect(gate![1]).toContain("consent.version == 1");
+    expect(gate![1]).toContain("prior.version <= consent.version");
   });
 });

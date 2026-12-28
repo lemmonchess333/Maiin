@@ -21,6 +21,8 @@ TRANSIENT_STATUS = frozenset({408, 429, *range(500, 600)})
 RETRY_DELAYS = (5, 15, 45)
 RETRY_REQUIRED = frozenset({
     "onChallengeParticipantCreated", "onWorkoutCreated", "onRunCreated",
+    "onMealWritten", "onWaterLogWritten", "onDailyNutritionWritten",
+    "onStreakWritten", "onProgramStateWritten",
     "onWorkoutUpdated", "onRunUpdated", "onWorkoutDeleted", "onRunDeleted",
     "onActivityCreated", "onGoalSpaceEventCreated", "onPublicProfileWritten",
     "onFollowerCreated", "onFollowRequestCreated",
@@ -67,6 +69,9 @@ def source_targets():
     comment_paths = ["index.js", "package-lock.json", "lib/publicPhotoUrl.js", "lib/socialCounters.js", "lib/spacePostEngagement.js",
                      "lib/restriction.js", "lib/commentLimit.js", "lib/commentRejection.js"]
     training_paths = ["index.js", "package-lock.json", "lib/stateTransition.js", "lib/workoutCorrections.js", "lib/programCommands.js"]
+    # All seven writers must read the private and public streaks separately.
+    # The session triggers already download their own source archives below.
+    badge_paths = ["index.js", "package-lock.json", "lib/badgeAwards.js"]
     deletion_paths = ["index.js", "package-lock.json", "accountDeletion.js", "lib/spaceIds.js",
                       "lib/accountDeletionSocial.js", "lib/accountDeletionRetry.js",
                       "lib/accountDeletionLocks.js", "lib/accountDeletionAuth.js",
@@ -118,7 +123,7 @@ def source_targets():
         # Priv1 call 1: setup is refused without the health-details agreement.
         "completeOnboarding": ["index.js", "lib/accountDeletionLocks.js",
                                "lib/emailConsent.js", "lib/healthConsent.js",
-                               "lib/setupAnalyticsChoice.js"],
+                               "lib/setupAnalyticsChoice.js", "lib/programStateSanitizer.js"],
         "sendVerificationEmailCallable": ["index.js", "email/accountEmails.js"],
         # App1 Q55: the email switches, and the consent record they write.
         "setEmailConsent": ["index.js", "email/emailConsent.js", "lib/emailConsent.js"],
@@ -209,7 +214,7 @@ def source_targets():
         # Race day: the daily no-show and recovery checks, and the recovery
         # entry a saved race run makes.
         "onRunCreated": challenge_paths + ["lib/raceReconciliation.js", "lib/raceDayCompletion.js"]
-                        + league_lib + pulse_lib + segment_lib,
+                        + league_lib + pulse_lib + segment_lib + badge_paths[2:],
         # Run26 call 3: making, deleting and reading a segment's board, and
         # the zone trigger that recomputes a runner's board entries.
         "createSegment": segment_paths,
@@ -221,10 +226,15 @@ def source_targets():
         # recomputes the entries of the workouts linked to a post.
         "getLiftBoard": lift_board_paths + ["lib/identityResync.js", "lib/publicPhotoUrl.js"],
         "onLiftPostWritten": lift_board_paths + ["lib/triggerRetry.js"],
-        "configurePlan": training_paths,
-        "applyProgramCommand": training_paths,
+        "configurePlan": training_paths + ["lib/programStateSanitizer.js", "lib/healthConsent.js"],
+        "applyProgramCommand": training_paths + ["lib/programStateSanitizer.js", "lib/programCommandTransaction.js"],
         "onWorkoutCreated": training_paths + challenge_paths[2:] + league_lib + pulse_lib
-                            + lift_board_lib,
+                            + lift_board_lib + badge_paths[2:],
+        "onMealWritten": badge_paths,
+        "onWaterLogWritten": badge_paths,
+        "onDailyNutritionWritten": badge_paths,
+        "onStreakWritten": badge_paths,
+        "onProgramStateWritten": badge_paths,
         "onWorkoutUpdated": training_paths + challenge_paths[2:] + league_lib + lift_board_lib,
         # Monthly rotation and participation must execute the same source that
         # passed CI, including the new active-day/minute recomputation helper.

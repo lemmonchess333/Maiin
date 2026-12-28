@@ -1523,6 +1523,7 @@ describe("RunPlanSettings", () => {
       // it: its week carries over, where a plan from nothing starts at 1.
       const payload = sentPayload();
       expect(payload.baseProgramState).toEqual(LOADED);
+      expect(payload).not.toHaveProperty("supportsTrainingPause");
       expect(payload.programState.weekNumber).toBe(5);
     });
 
@@ -1560,6 +1561,30 @@ describe("RunPlanSettings", () => {
         rollingWeekKey: localWeekKey(),
       },
     } as unknown as ProgramState;
+
+    it("signals an understood pause even when moving to just logging runs", async () => {
+      const paused: ProgramState = {
+        ...ROLLING,
+        runPlan: {
+          ...ROLLING.runPlan!,
+          pause: {
+            kind: "ill",
+            since: localDateString(),
+            askedWeek: localWeekKey(),
+          },
+        },
+      };
+      renderPage(baseProfile, "/settings/run-plan", { programState: paused });
+      fireEvent.click(screen.getByRole("radio", { name: "Just log runs" }));
+      setWeeklyGoal();
+      fireEvent.click(screen.getByRole("button", { name: "Save run plan" }));
+      await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+      const payload = sentPayload();
+      expect(payload.baseProgramState).toEqual(paused);
+      expect(payload).toHaveProperty("supportsTrainingPause", true);
+      expect(payload.programState.runPlan).toBeFalsy();
+      expect(payload.programState).not.toHaveProperty("supportsTrainingPause");
+    });
 
     it("a plan with no race date opens on it once the programme arrives", () => {
       const page = renderPage(

@@ -4273,6 +4273,15 @@ suite("firestore.rules — users/{uid} create self-grant guard", () => {
   //    The app writes the streak's figures to streaks/data and nothing
   //    else there; each refusal is paired with the write it does make. ──
   it("keeps a recovery pause through a legacy Monday rollover and accepts an explicit return", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore(), "users", OWNER_UID),
+        {
+          healthDataConsent: { at: Timestamp.now(), version: 2 },
+        },
+        { merge: true }
+      );
+    });
     const db = env.authenticatedContext(OWNER_UID).firestore();
     const plan = doc(db, "users", OWNER_UID, "programState", "current");
     const pause = { kind: "ill", since: "2026-12-27", askedWeek: "2026-12-21" };

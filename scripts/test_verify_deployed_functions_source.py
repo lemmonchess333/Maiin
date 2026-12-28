@@ -99,6 +99,24 @@ class ReadBackRetryTest(unittest.TestCase):
 
 
 class ChallengeSourceTargetsTest(unittest.TestCase):
+    def test_setup_and_plan_writes_check_the_release_sanitiser(self):
+        targets = verifier.source_targets()
+        self.assertIn("lib/healthConsent.js", targets["completeOnboarding"])
+        for name in ("completeOnboarding", "configurePlan", "applyProgramCommand"):
+            with self.subTest(function=name):
+                self.assertIn("lib/programStateSanitizer.js", targets[name])
+                self.assertEqual(len(targets[name]), len(set(targets[name])))
+
+    def test_all_badge_writers_check_the_private_streak_code_and_retries(self):
+        targets = verifier.source_targets()
+        for name in ("onRunCreated", "onWorkoutCreated", "onMealWritten",
+                     "onWaterLogWritten", "onDailyNutritionWritten",
+                     "onStreakWritten", "onProgramStateWritten"):
+            with self.subTest(function=name):
+                self.assertTrue({"index.js", "lib/badgeAwards.js"}.issubset(targets[name]))
+                self.assertEqual(len(targets[name]), len(set(targets[name])))
+                self.assertIn(name, verifier.RETRY_REQUIRED)
+
     def test_profile_name_moderation_reads_back_its_filter_and_retry_guard(self):
         paths = verifier.source_targets()["onPublicProfileWritten"]
         self.assertTrue({"index.js", "package-lock.json", "lib/objectionableText.js",

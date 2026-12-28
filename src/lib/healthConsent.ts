@@ -19,7 +19,8 @@
  *     it (functions/lib/healthConsent.js);
  *   - the gate: the app writes it through `updateDocGuarded`, and
  *     firestore.rules let the owner set it to `{ at: request.time,
- *     version: 2 }` and nothing else.
+ *     version: 2 }`. Build 38 can still record its own v1 answer,
+ *     which cannot overwrite v2 or approve recovery data.
  *
  * There is no switch to take it back: withdrawing is deleting the account,
  * which the screen says, and Settings › Social & privacy says again.

@@ -17,8 +17,8 @@
  * corrupting a user's program. Nested values pass through untouched: the
  * engine reads specific fields, and the realistic abuse vector is top-level
  * field injection + doc bloat (the latter bounded by MAX_PROGRAM_STATE_BYTES).
- * The one exception is a retired key (RETIRED_PROGRAM_STATE_KEYS below),
- * which is deleted silently wherever it sits on the list.
+ * Retired keys and the one-write pause transition timestamp are consumed
+ * without reporting a dropped key.
  *
  * Keep PROGRAM_STATE_KEYS in lockstep with the ProgramState interface — a
  * new top-level field there must be added here in the same commit, or the CF
@@ -209,7 +209,7 @@ const MAX_PROGRAM_STATE_BYTES = 900000;
  * @returns {{ value: *, dropped: string[] }} sanitised copy + dropped
  *   top-level keys. Non-object input is returned unchanged with no drops —
  *   the caller's shape check / validatePlanPayload rejects it separately.
- *   A retired key is never in `dropped`.
+ *   Retired keys and the pause transition stamp are never in `dropped`.
  */
 function sanitizeProgramState(programState) {
   if (
@@ -222,6 +222,10 @@ function sanitizeProgramState(programState) {
   const value = {};
   const dropped = [];
   for (const key of Object.keys(programState)) {
+    // Firestore rules checked the server timestamp when the client resumed
+    // training. It is only valid for that write. Never copy it to a new
+    // write or reject the next programme command for seeing it.
+    if (key === "planTransitionAt") continue;
     if (RETIRED_PROGRAM_STATE_KEYS.has(key)) continue;
     if (PROGRAM_STATE_KEYS.has(key)) {
       value[key] = withoutRetiredSubkeys(key, programState[key]);

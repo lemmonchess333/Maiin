@@ -34,10 +34,12 @@ import {
 import {
   deleteField,
   doc,
+  getDocFromServer,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
+  writeBatch,
 } from "firebase/firestore";
 import { readFileSync } from "node:fs";
 import {
@@ -214,10 +216,9 @@ suite("users/{uid} update — the year of birth", () => {
 
 /* Priv1 call 1: the agreement to store health details. An account set up
    before setup asked agrees on its next open, and that write is the one
-   shape a client may store: { at: the server's time, version: 2 }. Setup's
+   shape a client may store: { at: the server's time, version: 1 or 2 }. Setup's
    agreement is written by completeOnboarding with the Admin SDK, so no
-   sign-up carries one, and no update may backdate, re-word, widen or
-   remove it. */
+   sign-up carries one, and no update may backdate, downgrade or remove it. */
 suite("users/{uid}, the health-details agreement", () => {
   async function agree(uid: string, consent: unknown) {
     await seedProfile(uid);
@@ -252,6 +253,82 @@ suite("users/{uid}, the health-details agreement", () => {
     );
   });
 
+  it("lets build 38 finish the v1 gate but never replace an explicit v2 answer", async () => {
+    const uid = "hc-two-phones";
+    await seedProfile(uid);
+    const older = env.authenticatedContext(uid).firestore();
+    const newer = env.authenticatedContext(uid).firestore();
+    const oldProfile = doc(older, "users", uid);
+    const newProfile = doc(newer, "users", uid);
+    const answer = (version: number) => ({
+      healthDataConsent: { at: serverTimestamp(), version },
+    });
+    await assertSucceeds(updateDoc(oldProfile, answer(1)));
+    await assertSucceeds(updateDoc(oldProfile, answer(1)));
+    await assertSucceeds(updateDoc(newProfile, { timezone: "Europe/London" }));
+    expect(
+      (await getDocFromServer(newProfile)).data()?.healthDataConsent.version
+    ).toBe(1);
+    const plan = doc(older, "users", uid, "programState", "current");
+    const week = { runPlan: { comingBack: { daysOff: 15 } }, runsOff: [] };
+    await assertSucceeds(setDoc(plan, week));
+    await assertSucceeds(updateDoc(plan, { weekKey: "2026-12-28" }));
+    const pause = { kind: "ill", since: "2026-12-27", askedWeek: "2026-12-21" };
+    await assertFails(updateDoc(plan, { "runPlan.pause": pause }));
+    const agree = writeBatch(newer);
+    agree.update(newProfile, answer(2));
+    agree.update(doc(newer, "users", uid, "programState", "current"), {
+      "runPlan.pause": pause,
+    });
+    await assertSucceeds(agree.commit());
+    await assertFails(updateDoc(oldProfile, answer(1)));
+    await assertFails(setDoc(plan, week));
+    await assertSucceeds(updateDoc(oldProfile, { timezone: "Europe/Paris" }));
+    expect(
+      (await getDocFromServer(oldProfile)).data()?.healthDataConsent.version
+    ).toBe(2);
+    expect((await getDocFromServer(plan)).data()?.runPlan.pause).toEqual(pause);
+  });
+
+  it("keeps recovery information out of v1 plans on create and update", async () => {
+    const uid = "hc-recovery";
+    await seedProfile(uid);
+    const db = env.authenticatedContext(uid).firestore();
+    const owner = doc(db, "users", uid);
+    const plan = doc(db, "users", uid, "programState", "current");
+    const sensitive = [
+      { runPlan: { pause: { kind: "ill", since: "2026-12-26" } } },
+      { runsOff: [{ from: "2026-12-26", until: "2026-12-28", lifts: true }] },
+      { runPlan: { comingBack: { pausedFrom: "2026-12-26" } } },
+      { runPlan: { comingBack: { fromPain: true } } },
+    ];
+    await assertFails(setDoc(plan, sensitive[0]));
+    await assertSucceeds(
+      updateDoc(owner, {
+        healthDataConsent: { at: serverTimestamp(), version: 1 },
+      })
+    );
+    for (const data of sensitive) await assertFails(setDoc(plan, data));
+    await assertSucceeds(setDoc(plan, { runPlan: {} }));
+    for (const data of sensitive) await assertFails(setDoc(plan, data));
+    await assertSucceeds(
+      updateDoc(owner, {
+        healthDataConsent: { at: serverTimestamp(), version: 2 },
+      })
+    );
+    for (const data of [...sensitive].reverse())
+      await assertSucceeds(setDoc(plan, data, { merge: true }));
+    await assertSucceeds(
+      updateDoc(plan, {
+        "runPlan.pause": deleteField(),
+        planTransitionAt: serverTimestamp(),
+      })
+    );
+    await assertFails(setDoc(plan, { runPlan: {} }));
+    await assertFails(updateDoc(plan, { runsOff: [] }));
+    await assertSucceeds(updateDoc(plan, { weekKey: "2026-12-28" }));
+  });
+
   it("lets another field change beside a stored agreement", async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), "users/hc-beside"), {
@@ -281,7 +358,8 @@ suite("users/{uid}, the health-details agreement", () => {
       "a later wording",
       { at: "SERVER", version: HEALTH_DATA_CONSENT_VERSION + 1 },
     ],
-    ["an earlier wording", { at: "SERVER", version: 1 }],
+    ["an unknown older wording", { at: "SERVER", version: 0 }],
+    ["a backdated v1 answer", { at: Timestamp.fromMillis(0), version: 1 }],
     [
       "a version as text",
       { at: "SERVER", version: String(HEALTH_DATA_CONSENT_VERSION) },

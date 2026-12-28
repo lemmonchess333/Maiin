@@ -50,6 +50,7 @@ export async function configureLiftPlan(
   const configurePlan = httpsCallable(getFirebaseFunctions(), "configurePlan");
   await configurePlan({
     baseProgramState: programState ?? null,
+    ...(programState?.runPlan?.pause && { supportsTrainingPause: true }),
     baseProfile: Object.fromEntries(
       Object.keys(plan.profileUpdates)
         .filter(
