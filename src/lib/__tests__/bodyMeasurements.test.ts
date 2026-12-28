@@ -9,38 +9,16 @@ import {
   type TapeValues,
 } from "@/lib/bodyMeasurements";
 
-const store = vi.hoisted(() => ({
-  uid: "self",
-  data: new Map<string, Record<string, unknown>>(),
-  ref: (...args: string[]) => args.join("/"),
-  doc(path: string, data?: Record<string, unknown>) {
-    return {
-      id: path.split("/").at(-1),
-      data: () => data,
-      exists: () => !!data,
-    };
-  },
-}));
+import {
+  allPaths,
+  readDoc,
+  resetFirestore,
+  seedFirestore,
+} from "@/test/firestoreHarness";
+
+const store = vi.hoisted(() => ({ uid: "self" }));
 vi.mock("@/lib/firebase", () => ({ auth: { currentUser: store }, db: {} }));
-vi.mock("firebase/firestore", () => ({
-  collection: (_: unknown, ...args: string[]) => store.ref(...args),
-  doc: (_: unknown, ...args: string[]) => store.ref(...args),
-  query: (path: string) => path,
-  where: vi.fn(),
-  getDocsFromServer: async (path: string) => ({
-    docs: [...store.data.entries()]
-      .filter(([id]) => id.startsWith(path + "/"))
-      .map(([id, row]) => store.doc(id, row)),
-  }),
-  serverTimestamp: () => 123,
-  runTransaction: (_: unknown, action: (tx: unknown) => unknown) =>
-    action({
-      get: async (path: string) => store.doc(path, store.data.get(path)),
-      set: (path: string, data: Record<string, unknown>) =>
-        store.data.set(path, data),
-      delete: (path: string) => store.data.delete(path),
-    }),
-}));
+vi.mock("firebase/firestore");
 
 const accepted = (cm: TapeValues) => ({ cm, agreed: true });
 const account = "users/self";
@@ -50,14 +28,16 @@ const path = account + "/progressCheckins/tape-" + date;
 describe("Private measurement check-ins", () => {
   beforeEach(() => {
     store.uid = "self";
-    store.data.clear();
-    store.data.set(account, {
-      healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
+    resetFirestore();
+    seedFirestore({
+      [account]: {
+        healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
+      },
     });
   });
   it("reads real readings only, preserving legacy photo check-ins", async () => {
     const photo = account + "/progressCheckins/legacy";
-    store.data.set(photo, { photoIds: { front: "p01" } });
+    seedFirestore({ [photo]: { photoIds: { front: "p01" } } });
     const tape = await commitMeasurement(
       "self",
       date,
@@ -67,13 +47,13 @@ describe("Private measurement check-ins", () => {
         Waist: 85,
       })
     );
-    store.data.set("users/other/progressCheckins/tape-" + date, {
-      ...store.data.get(path),
+    seedFirestore({
+      ["users/other/progressCheckins/tape-" + date]: { ...readDoc(path) },
     });
     expect(await readMeasurements("self")).toEqual([tape]);
-    expect(store.data.get(path)).toMatchObject({
+    expect(readDoc(path)).toMatchObject({
       measurementConsentVersion: 1,
-      agreedAt: 123,
+      agreedAt: expect.anything(),
     });
     const edited = await commitMeasurement(
       "self",
@@ -84,8 +64,8 @@ describe("Private measurement check-ins", () => {
     expect(edited?.cm).toEqual({ Waist: 84.5 });
     await commitMeasurement("self", date, edited, null);
     expect(await readMeasurements("self")).toEqual([]);
-    expect(store.data.get(photo)).toEqual({ photoIds: { front: "p01" } });
-    expect(store.data.size).toBe(3);
+    expect(readDoc(photo)).toEqual({ photoIds: { front: "p01" } });
+    expect(allPaths()).toHaveLength(3);
   });
   it("requires a current health agreement and the original account", async () => {
     await expect(
@@ -94,17 +74,17 @@ describe("Private measurement check-ins", () => {
         agreed: false,
       })
     ).rejects.toThrow();
-    expect(store.data.has(path)).toBe(false);
+    expect(readDoc(path)).toBeUndefined();
     store.uid = "other";
     await expect(
       commitMeasurement("self", date, null, accepted({ Hips: 100 }))
     ).rejects.toThrow();
     store.uid = "self";
-    store.data.set(account, {});
+    seedFirestore({ [account]: {} });
     await expect(
       commitMeasurement("self", date, null, accepted({ Hips: 100 }))
     ).rejects.toThrow();
-    expect(store.data.has(path)).toBe(false);
+    expect(readDoc(path)).toBeUndefined();
   });
   it("does not overwrite another edit or a legacy record", async () => {
     const first = await commitMeasurement(
@@ -120,7 +100,7 @@ describe("Private measurement check-ins", () => {
     await expect(
       commitMeasurement("self", date, null, accepted({ Hips: 103 }))
     ).rejects.toBeInstanceOf(MeasurementConflict);
-    store.data.set(path, { photoIds: { front: "f" } });
+    seedFirestore({ [path]: { photoIds: { front: "f" } } });
     await expect(
       commitMeasurement("self", date, null, accepted({ Chest: 104 }))
     ).rejects.toBeInstanceOf(MeasurementConflict);
