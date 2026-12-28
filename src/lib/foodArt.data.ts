@@ -2,17 +2,210 @@
    Do not edit by hand: re-run the script when a drawing changes.
    foodArt.test.ts re-hashes every source and output listed here. */
 
-export type FoodArtKind =
-  | "bowl"
-  | "eggs"
-  | "bread"
-  | "salad"
-  | "fruit"
-  | "protein"
-  | "grains"
-  | "drink"
-  | "sweet"
-  | "plate";
+export const FOOD_ART_KINDS = [
+  "bowl",
+  "eggs",
+  "bread",
+  "salad",
+  "fruit",
+  "protein",
+  "grains",
+  "drink",
+  "sweet",
+  "plate",
+  "shake",
+  "bar",
+  "nuts",
+  "crisps",
+  "fish",
+  "yogurt",
+  "curry",
+  "burger",
+  "soup",
+  "pizza",
+  "steak",
+  "pancakes",
+  "noodles",
+  "wrap",
+  "apple",
+  "banana",
+  "berries",
+  "citrus",
+  "grapes",
+  "melon",
+  "avocado",
+  "rice",
+  "potato",
+  "fries",
+  "toast",
+  "bagel",
+  "croissant",
+  "cereal",
+  "bacon",
+  "sausage",
+  "prawns",
+  "sushi",
+  "tofu",
+  "cheese",
+  "peanutbutter",
+  "hummus",
+  "beans",
+  "vegetables",
+  "taco",
+  "pie",
+  "tea",
+  "juice",
+  "milk",
+  "soda",
+  "beer",
+  "wine",
+  "chocolate",
+  "cake",
+  "icecream",
+  "donut",
+  "strawberry",
+  "blueberry",
+  "cherry",
+  "pear",
+  "peach",
+  "mango",
+  "pineapple",
+  "kiwi",
+  "coconut",
+  "broccoli",
+  "carrot",
+  "tomato",
+  "cucumber",
+  "pepper",
+  "corn",
+  "mushroom",
+  "spinach",
+  "peas",
+  "asparagus",
+  "boiledegg",
+  "omelette",
+  "wings",
+  "friedchicken",
+  "meatballs",
+  "lamb",
+  "tuna",
+  "whitefish",
+  "halloumi",
+  "sweetpotato",
+  "mash",
+  "crumpet",
+  "waffle",
+  "hotdog",
+  "burrito",
+  "kebab",
+  "dumplings",
+  "lasagne",
+  "maccheese",
+  "stirfry",
+  "falafel",
+  "popcorn",
+  "ricecake",
+  "pretzel",
+  "muffin",
+  "brownie",
+  "cheesecake",
+  "candy",
+  "butter",
+  "honey",
+  "jam",
+  "oliveoil",
+  "guacamole",
+  "icedcoffee",
+  "smoothie",
+  "matcha",
+  "hotchocolate",
+  "water",
+  "cocktail",
+  "supplement",
+  "energygel",
+  "raspberry",
+  "blackberry",
+  "lemon",
+  "lime",
+  "grapefruit",
+  "plum",
+  "apricot",
+  "pomegranate",
+  "fig",
+  "dates",
+  "cantaloupe",
+  "papaya",
+  "cranberry",
+  "passionfruit",
+  "dragonfruit",
+  "onion",
+  "garlic",
+  "cauliflower",
+  "cabbage",
+  "lettuce",
+  "celery",
+  "courgette",
+  "aubergine",
+  "beetroot",
+  "greenbeans",
+  "kale",
+  "brussels",
+  "leek",
+  "parsnip",
+  "radish",
+  "springonion",
+  "chilli",
+  "pumpkin",
+  "olives",
+  "edamame",
+  "porkchop",
+  "ribs",
+  "duck",
+  "turkey",
+  "mince",
+  "ham",
+  "salami",
+  "mackerel",
+  "crab",
+  "mussels",
+  "calamari",
+  "cottagecheese",
+  "lentils",
+  "baguette",
+  "pita",
+  "naan",
+  "garlicbread",
+  "sausageroll",
+  "quiche",
+  "risotto",
+  "paella",
+  "quinoa",
+  "couscous",
+  "gnocchi",
+  "quesadilla",
+  "nachos",
+  "hashbrown",
+  "onionrings",
+  "roastdinner",
+  "almonds",
+  "peanuts",
+  "walnuts",
+  "pistachios",
+  "seeds",
+  "crackers",
+  "ketchup",
+  "mayo",
+  "salsa",
+  "pesto",
+  "soysauce",
+  "biscuit",
+  "cupcake",
+  "applepie",
+  "pudding",
+  "sugar",
+] as const;
+
+export type FoodArtKind = (typeof FOOD_ART_KINDS)[number];
 
 export interface FoodArtCutout {
   /** Public path of the transparent cut-out, a 192 px square. */
@@ -92,6 +285,1336 @@ export const FOOD_ART: Record<FoodArtKind, FoodArtCutout> = {
     source: "docs/food-art/plate.jpg",
     sourceSha256:
       "55a9a72b99ec3724a0ae93e27e562ce344e67debe445e02c9dd82293e0a395d5",
-    sha256: "1ec4a6e271e63004c56ec1cdee3d0fe94dcb0caa08c0713f05f561b6d48e2acb",
+    sha256: "57edd690c541cf22010678cff39eed03f02dabfead32e31c7bd115187524d818",
+  },
+  shake: {
+    src: "food-art/shake.webp",
+    source: "docs/food-art/shake.jpg",
+    sourceSha256:
+      "f1835e8629036e13205b49a92b448d5031d8453416d731424ec5a0368217e465",
+    sha256: "aac6f9dace7ce33787a65953edd15174568fe42697fb62c6d97ddc3d07fe4321",
+  },
+  bar: {
+    src: "food-art/bar.webp",
+    source: "docs/food-art/bar.jpg",
+    sourceSha256:
+      "d109a8aa789a5b75d3e74daecfa798f145c389d4431f87c42549a93a5f7b4dc3",
+    sha256: "789b8afcd35492b73a9b612346bbf15e35d345909de612dd61e8c46af7f713c3",
+  },
+  nuts: {
+    src: "food-art/nuts.webp",
+    source: "docs/food-art/nuts.jpg",
+    sourceSha256:
+      "cb1fdf2ad27013204766ba46286fd3db4c8adb3ea8fba902dad2e0dfebcb13a3",
+    sha256: "11475818382eac4a58e8c7304d33ba4a12c7567bca1e0faf0d245b1b9e4bdc1c",
+  },
+  crisps: {
+    src: "food-art/crisps.webp",
+    source: "docs/food-art/crisps.jpg",
+    sourceSha256:
+      "e5bae3357b4d9a18750ed1c749632ce5240e7cf56cd313e023c131a9d40923d4",
+    sha256: "45f9c5fae043b9f8f0bed56a0ecceb88c7dec4447084447210b3f28220e301fe",
+  },
+  fish: {
+    src: "food-art/fish.webp",
+    source: "docs/food-art/fish.jpg",
+    sourceSha256:
+      "0a12b3117eacb9274f135f48942af7c0d61218971fe9491ca7524485ffd280de",
+    sha256: "078f1d0b71fb439eb27368c5b448ea506780f8fa02fa8d68c71406944acabc6b",
+  },
+  yogurt: {
+    src: "food-art/yogurt.webp",
+    source: "docs/food-art/yogurt.jpg",
+    sourceSha256:
+      "d9475a0ca9be806cda93f67f316c2cf940baabbd978177da14b735cc0f0d9277",
+    sha256: "b5664c3c5fee1b6e02079995cb6ee1b7b90cfd6656e0995fb51473ffa8d90431",
+  },
+  curry: {
+    src: "food-art/curry.webp",
+    source: "docs/food-art/curry.jpg",
+    sourceSha256:
+      "7611fb9da398e75fb3f680308c3fd34cef14b237f2b503bc79a551600fba9414",
+    sha256: "e1e6159ec0078f0aab0573de06670319032ee54eef6d52f07817fb0a5488f881",
+  },
+  burger: {
+    src: "food-art/burger.webp",
+    source: "docs/food-art/burger.jpg",
+    sourceSha256:
+      "b4c472a2541bf74afbb15fd78c876197580fbe706fccddec7ec2f6407c93c34d",
+    sha256: "31d820e377f7a1b0479d604c5a93ee41c6c9dcc6ee3a483a6413ab6ae862f46d",
+  },
+  soup: {
+    src: "food-art/soup.webp",
+    source: "docs/food-art/soup.jpg",
+    sourceSha256:
+      "a5785dec8bf29b7eabc587bb959887e6cee094147d17be1470d720fbdfa1b464",
+    sha256: "3ff1983de3c500ea9c7593057595c3acf5ce7d754948d3e2f748cb76120e257a",
+  },
+  pizza: {
+    src: "food-art/pizza.webp",
+    source: "docs/food-art/pizza.jpg",
+    sourceSha256:
+      "c53b46f315ed31d88380d7e7c0c85bdd01211f0889449a89c8cc79f778af66f9",
+    sha256: "465928df7d4b5e723fd6e0430b7ee9e91b916f34932cfadc3a11f2cbc3a37b44",
+  },
+  steak: {
+    src: "food-art/steak.webp",
+    source: "docs/food-art/steak.jpg",
+    sourceSha256:
+      "e42e69c705f74563a8c4320ef63bac6781b7c715d1ab3f15041b1dca9fc04a2a",
+    sha256: "640e7d9f62d9284ad2190fdb88f95a061f8c36fb0ec2189290af5fb0b34c677e",
+  },
+  pancakes: {
+    src: "food-art/pancakes.webp",
+    source: "docs/food-art/pancakes.jpg",
+    sourceSha256:
+      "c25bd05c830b7b65df227cd7b7044773fb07f309fe6d4d3b28775d71fa50e254",
+    sha256: "4de27ba9a35a8b9308a05c4eb3faa59fabdbf3fa32559607c86e26b0d10c8049",
+  },
+  noodles: {
+    src: "food-art/noodles.webp",
+    source: "docs/food-art/noodles.jpg",
+    sourceSha256:
+      "f35b098a42047d9ccf6ed389dc56cc8ce5d36a5ff49258a5735d3fe497a4a1e1",
+    sha256: "23ae4bcc8c7ab0c4209ec0f44ef51616480b5c90913426e2d29e67ddeac0b9ba",
+  },
+  wrap: {
+    src: "food-art/wrap.webp",
+    source: "docs/food-art/wrap.jpg",
+    sourceSha256:
+      "fb616ccc28915233a9e260fdabcbdae7b440a170d303be76d4291007f7205d98",
+    sha256: "087a9332048889dbd827b7d1fda61d573b908ea22245ca4976d2cc5ed7ba642d",
+  },
+  apple: {
+    src: "food-art/apple.webp",
+    source: "docs/food-art/apple.jpg",
+    sourceSha256:
+      "2061ccae9d811db19697763cf5287d96d1e1ff7ab0d790484960053875461643",
+    sha256: "2526c1cc128fa2210ffad5de446ec3a63308f810f478fe479abd73e59747bfd6",
+  },
+  banana: {
+    src: "food-art/banana.webp",
+    source: "docs/food-art/banana.jpg",
+    sourceSha256:
+      "0637a74183a05416745cc134f5be5e6ca13c0fa31eb006af80a9799a62433437",
+    sha256: "008e34cc15e08e6d1f141de1c68dc45dc1d5097e6d30771138eb039203aacace",
+  },
+  berries: {
+    src: "food-art/berries.webp",
+    source: "docs/food-art/berries.jpg",
+    sourceSha256:
+      "3457bb23ae86289c8e8cf0941eb77bb2aba0a03468aa53afa4b8c7dc88fb2d7c",
+    sha256: "6f2e18723a2ba7bf703099ce49ce17f37e57d6e3b1e7b80eea93d68331a43115",
+  },
+  citrus: {
+    src: "food-art/citrus.webp",
+    source: "docs/food-art/citrus.jpg",
+    sourceSha256:
+      "0fbece8b8696e3aab249c8f40a1fd21a6a446546937101a944412ce49b5820f3",
+    sha256: "7aa60ca26b1172c39156b678e9b26c24649e586eb04466f28b8ad3189d3919ef",
+  },
+  grapes: {
+    src: "food-art/grapes.webp",
+    source: "docs/food-art/grapes.jpg",
+    sourceSha256:
+      "c98dbe50d1f72e6444d134f7d58143faace14864f677fc0eb7740ea4274f1eea",
+    sha256: "2143584626295772eb31827ae9bae829c13aaeafe387b33e1d6fd6644544bd04",
+  },
+  melon: {
+    src: "food-art/melon.webp",
+    source: "docs/food-art/melon.jpg",
+    sourceSha256:
+      "9aa051745e6317a53741d67b0c9ce30cb7456ac9aef8060b05ab8bf5d381f663",
+    sha256: "8edb9abd90748bb117803d051073a210b2221850f92ba82645d84ab643ff7fd8",
+  },
+  avocado: {
+    src: "food-art/avocado.webp",
+    source: "docs/food-art/avocado.jpg",
+    sourceSha256:
+      "f333a78fac09ad34b941026f71219cf16010342c6100638f197fcad71db8104d",
+    sha256: "5aa55e07e0e1e9c608192ae136d661f3d685a2c89340cf44d5aef8541ad5f8ee",
+  },
+  rice: {
+    src: "food-art/rice.webp",
+    source: "docs/food-art/rice.jpg",
+    sourceSha256:
+      "177cb7de735be799d61d13feced31c86a07f7e5a9caa2869da2cfa3342c08db8",
+    sha256: "534b3ddf1fa8898733f0996a25154192b2c305191a277088fa92759ed528a04f",
+  },
+  potato: {
+    src: "food-art/potato.webp",
+    source: "docs/food-art/potato.jpg",
+    sourceSha256:
+      "e2747823f07c79970e91a74824aa564be8493cd6f6abda253a408512408cb0c7",
+    sha256: "54dc42986f43c8ff0e664f70a48ccb4778d1659ab5e2b250af265793bf53d395",
+  },
+  fries: {
+    src: "food-art/fries.webp",
+    source: "docs/food-art/fries.jpg",
+    sourceSha256:
+      "e0429600264262b3970de33b8be44aa1579253ccc537647f72835ab5eff9572a",
+    sha256: "6ee34d9aa157cd5f88459f2ff4a1ded9365ad4d4f1badee81cf7776a60d97212",
+  },
+  toast: {
+    src: "food-art/toast.webp",
+    source: "docs/food-art/toast.jpg",
+    sourceSha256:
+      "ce6b25c38ebe946722db68bcc07c7716934558061c06d7620b46d7ff2f890eab",
+    sha256: "f1cdee40b91b41acbc2c41c56605e94b84d52c37394e7ee07bba0f4ff1582c4c",
+  },
+  bagel: {
+    src: "food-art/bagel.webp",
+    source: "docs/food-art/bagel.jpg",
+    sourceSha256:
+      "30d9631f440df464ee575589aad22050ec23b5567efcca07620afe7e68881387",
+    sha256: "e8a2c432301ac5d08c170d110cd5d6267215a44ecfbe36ab8c97ee5a44fae8e4",
+  },
+  croissant: {
+    src: "food-art/croissant.webp",
+    source: "docs/food-art/croissant.jpg",
+    sourceSha256:
+      "010843fd55255f93729b6bd51f80873b20cba71976c28dc4c23de807fe13f314",
+    sha256: "ffc6138d9bea65c1b26103dfc6be3dea9f885a20116bdd7c340119085fd23e6b",
+  },
+  cereal: {
+    src: "food-art/cereal.webp",
+    source: "docs/food-art/cereal.jpg",
+    sourceSha256:
+      "bdd3b8509b3d87ffd6e4c6482b30e9ccb18ed38580e588834f4adf5d3ce55dde",
+    sha256: "70a68168e57ebaa6686ec83168903154891e7bc806009362d25785408c90a457",
+  },
+  bacon: {
+    src: "food-art/bacon.webp",
+    source: "docs/food-art/bacon.jpg",
+    sourceSha256:
+      "312e61f98825d3b127e1eed55ab6b90678ca59dbf8eeb5cf35c55b3b7aeb06c8",
+    sha256: "f1c93cbd3d472bfb1d9df4fdedc62ef48a45a892668c08be77dbcf89b9118885",
+  },
+  sausage: {
+    src: "food-art/sausage.webp",
+    source: "docs/food-art/sausage.jpg",
+    sourceSha256:
+      "f6d6ad9e5b05debb443671e8da4f4dd937fa1e026ac3ac44491887228a14aff3",
+    sha256: "30c831f3e1eca8e15afd799b42b7959fc7e5eff4118567fab9b28789e63d58d4",
+  },
+  prawns: {
+    src: "food-art/prawns.webp",
+    source: "docs/food-art/prawns.jpg",
+    sourceSha256:
+      "a63be313c4e4fac64816cf0c5315ebef3e0053826640c35147814d0b09bb9a58",
+    sha256: "27821409b87eb22bdc5afd266a62f18ae280484c3bcfc9efea287afc8ca47cbf",
+  },
+  sushi: {
+    src: "food-art/sushi.webp",
+    source: "docs/food-art/sushi.jpg",
+    sourceSha256:
+      "a2063537ba8901cf64d77945e2f5f24f5fdc4964076fdfdd29d77468f241d912",
+    sha256: "74da55b00070d28db8b64c65413dc46ebb57d6fdb40a81ed9a901a6c1fedca3d",
+  },
+  tofu: {
+    src: "food-art/tofu.webp",
+    source: "docs/food-art/tofu.jpg",
+    sourceSha256:
+      "19babdca066fe8dc736afb3a906b4130978d00cb4d87e351b293d4567adbcf09",
+    sha256: "c13ca3c66f9947a16cc648a1323134dbeaf3aa78b831cd1fd86792af70dd1e32",
+  },
+  cheese: {
+    src: "food-art/cheese.webp",
+    source: "docs/food-art/cheese.jpg",
+    sourceSha256:
+      "0a66eda1324f4d2fdbcdf0c5ac2f2790cd3b24a1fcaf5abddafd30b79d50a97e",
+    sha256: "7cc7d355386716234100c643c00e5c83168d1a0434ca2a2834dc5fb095a1d223",
+  },
+  peanutbutter: {
+    src: "food-art/peanutbutter.webp",
+    source: "docs/food-art/peanutbutter.jpg",
+    sourceSha256:
+      "c8c18ed290e92de3a020218a7e5a0627b051d8fc44814a24b70c241b6b4b8788",
+    sha256: "d07cab8b4356494efbcd3c6692175d96884c1fe163d7af80eeeadb6ab0a2f81e",
+  },
+  hummus: {
+    src: "food-art/hummus.webp",
+    source: "docs/food-art/hummus.jpg",
+    sourceSha256:
+      "5ac98403e7017f70f12ad548108cd593519d4556a4b95cf46275cef4ca2cdeba",
+    sha256: "b695213c0b54854a9e9765f00fdd1260d57bce4083ed8a479549af5d18d522bd",
+  },
+  beans: {
+    src: "food-art/beans.webp",
+    source: "docs/food-art/beans.jpg",
+    sourceSha256:
+      "73c2aef199f52445db382b291f997239c02ab79cb1439cc3bc42692b480d0c85",
+    sha256: "7fd8d4ac20bc049b580e77d95b39d151c5f050a380a85df9936d6ce031e21d39",
+  },
+  vegetables: {
+    src: "food-art/vegetables.webp",
+    source: "docs/food-art/vegetables.jpg",
+    sourceSha256:
+      "edaf531202e4a88880e3cc9a5840f59d4200d8dc8babd786fdb63a3068de1123",
+    sha256: "c5938fd320aa1d4a8da2ca2148b2eaee27656eeef7650d2e0b63f437c422e29d",
+  },
+  taco: {
+    src: "food-art/taco.webp",
+    source: "docs/food-art/taco.jpg",
+    sourceSha256:
+      "bae1de80adcda2693fd78bb341f6f951243352d23b058ba93a1ce88d469e3906",
+    sha256: "df56e39097363a6f580ab63372f08f8b87305861605cb7fe21035d538e5566ab",
+  },
+  pie: {
+    src: "food-art/pie.webp",
+    source: "docs/food-art/pie.jpg",
+    sourceSha256:
+      "57d84060c13600ece486df83d12a829d62be42d4e9ae8664069738e5e9f7d88e",
+    sha256: "f0ed5ccd645b6f4edb1e7365ebdbcd7da9c66277eeb846ef0405005adecdf627",
+  },
+  tea: {
+    src: "food-art/tea.webp",
+    source: "docs/food-art/tea.jpg",
+    sourceSha256:
+      "34e15c149f7d3951d4c439836c8cd7a9e88a94ff10102d731067249b5a8912d4",
+    sha256: "bc70d303ef7f5a70e1e9e0004544416c0dd47045468dc4c15c3e51ce8f385fee",
+  },
+  juice: {
+    src: "food-art/juice.webp",
+    source: "docs/food-art/juice.jpg",
+    sourceSha256:
+      "68909ad28451de01f84020b011137b663397d56c8f756e6e7c6d9396300ae2c9",
+    sha256: "2da411467367176b71e070ed8cc5b6a67cfec71c94f178298771bdc88e078bb3",
+  },
+  milk: {
+    src: "food-art/milk.webp",
+    source: "docs/food-art/milk.jpg",
+    sourceSha256:
+      "d784c3b444604ced50e9d760f0df97ba06684d384833b597b4fcb5420926378a",
+    sha256: "a90e36d203b8f05280d001bbb81fbcc02565668b18b739a8a2d4271fa0bf0099",
+  },
+  soda: {
+    src: "food-art/soda.webp",
+    source: "docs/food-art/soda.jpg",
+    sourceSha256:
+      "f24d892d44d4d6bd61860b587e03239147f9696917cd8f17b67dd808b4122cb7",
+    sha256: "7bd084e7cd260d51cbd114ca40bc945c4ee81de1607dc6fa2ebe033531ec0084",
+  },
+  beer: {
+    src: "food-art/beer.webp",
+    source: "docs/food-art/beer.jpg",
+    sourceSha256:
+      "3854364ba6c92fdcdbf030d1678fdcd20e158741b30cc8b5e47006487c622f31",
+    sha256: "78f8664c09f0dfe3d795f3e0f5258e233e7ccd7199b9d93709f436dafc44a405",
+  },
+  wine: {
+    src: "food-art/wine.webp",
+    source: "docs/food-art/wine.jpg",
+    sourceSha256:
+      "377ac40fc398cbaca9568417b54e42248e3367ce2808725724042cb76f1ddf16",
+    sha256: "3b610f213c1eae2536a22181974a3a9796074da1955b175aa083bee8b8e34d02",
+  },
+  chocolate: {
+    src: "food-art/chocolate.webp",
+    source: "docs/food-art/chocolate.jpg",
+    sourceSha256:
+      "c079f97e9bbffb97dc658606362b51d8ddc0ccab4392139788f2ce9ef02f6aa7",
+    sha256: "ba48e31f06e9b7cb4cd9f707004cb60fb40f8faaf9d56853139965d6df1b262b",
+  },
+  cake: {
+    src: "food-art/cake.webp",
+    source: "docs/food-art/cake.jpg",
+    sourceSha256:
+      "9eb5edfc7c5ba5c8ad3486cb5261e51d0cf414861877c6ba00a5edc9752ebcd9",
+    sha256: "b4ebeb6a07e5b359829adeb6cb37e92170582478136ea8205d246e2305b2a035",
+  },
+  icecream: {
+    src: "food-art/icecream.webp",
+    source: "docs/food-art/icecream.jpg",
+    sourceSha256:
+      "d03a288b3f084481022671b9a5c1a95c32b8c3f3131d9f2147a8ed63eec295b4",
+    sha256: "376e5e495e5d09da870996aea992e335070cb48dfce37ff950e0c437341d2da9",
+  },
+  donut: {
+    src: "food-art/donut.webp",
+    source: "docs/food-art/donut.jpg",
+    sourceSha256:
+      "799d9972732a8ab03e20010d556ef4819b6a8f63579abd652bc7a8b7ed6fd19f",
+    sha256: "a4a2c64d79589b6c8f302906bace83359a0e2234e44b643f07f0c0b89de57a1b",
+  },
+  strawberry: {
+    src: "food-art/strawberry.webp",
+    source: "docs/food-art/strawberry.jpg",
+    sourceSha256:
+      "b007092269520862039c92b327ac3e8cce4bae57ad5f8a28fecd5b190e5967d9",
+    sha256: "41df8d5b21d249bafb69fac0bcd7fac8ee713a6590361c7a80632f96493082dd",
+  },
+  blueberry: {
+    src: "food-art/blueberry.webp",
+    source: "docs/food-art/blueberry.jpg",
+    sourceSha256:
+      "8d840d7694cc3c357d25bdb079f3dffb97bf60bcbcad42989aa2c0dc98d7ba8e",
+    sha256: "93ef962258453e63a256cf1667cd479ab06b0fff2b1a474c13b8cdb4f42d4928",
+  },
+  cherry: {
+    src: "food-art/cherry.webp",
+    source: "docs/food-art/cherry.jpg",
+    sourceSha256:
+      "9cf72ee38de74f812faa5bf9a367e3f4c981f04db477f42ff483b2c80145884f",
+    sha256: "f823417547a921fc2811664cf8261c90ce6556fda55b614665203a10750a02e7",
+  },
+  pear: {
+    src: "food-art/pear.webp",
+    source: "docs/food-art/pear.jpg",
+    sourceSha256:
+      "2533685b321f29913d55d24b5709a73be53b18d71511c00b844d79cf4e2b46fd",
+    sha256: "a49177bc455416e21ee94261b1798b1c946e346093113ff3ad6156498514c438",
+  },
+  peach: {
+    src: "food-art/peach.webp",
+    source: "docs/food-art/peach.jpg",
+    sourceSha256:
+      "45310c15a98a401f1c77f96e6133294e1bf1e31cd26ca179b82a7adf4e614a65",
+    sha256: "3a8e6bb2b3123fe3dc4fd7bc30ecc95b110088bcf5718df7c3b16a80aaa1b080",
+  },
+  mango: {
+    src: "food-art/mango.webp",
+    source: "docs/food-art/mango.jpg",
+    sourceSha256:
+      "ee5b6227e6bd3e3e44f533bd408c6f8c268b101eff7b750fe032810fbbca0c17",
+    sha256: "6d2b80767e0b91cd7ad699d337520df1faace62e8bf5576873ea0e62e3194e5b",
+  },
+  pineapple: {
+    src: "food-art/pineapple.webp",
+    source: "docs/food-art/pineapple.jpg",
+    sourceSha256:
+      "42df1e0e322b6ac82dc11115c6d03453e39cd300d36a5b2160ff7f9f0f36148c",
+    sha256: "2f9f6cbf6a58901a9e0bbb58c15fbc43c140fe56d063bf1ddfd75e4fdf29e36d",
+  },
+  kiwi: {
+    src: "food-art/kiwi.webp",
+    source: "docs/food-art/kiwi.jpg",
+    sourceSha256:
+      "fef5ee67bc86a3e77068fc5f5276b8166a2c4909e70cdc13f7660cb0ee8d7fd9",
+    sha256: "86278a9dbda31f403d534017d1742180a9637d4952e08e4f85e6480177bc29da",
+  },
+  coconut: {
+    src: "food-art/coconut.webp",
+    source: "docs/food-art/coconut.jpg",
+    sourceSha256:
+      "7ed9b293bfccbe8135a8d417053b3f01a79416b7a8f2aa8e26b23e99bcb4b75c",
+    sha256: "6885560bff25305dd97e54f2a32387f6fce6dbc9a87b9597cb66d5f2e5d5a9e9",
+  },
+  broccoli: {
+    src: "food-art/broccoli.webp",
+    source: "docs/food-art/broccoli.jpg",
+    sourceSha256:
+      "a748f6ab53eabd4704a9319fea19091520ed06dd9251b0a082581e04ea58abb6",
+    sha256: "39c630c22b19010791b2cf6f7cd024a898f4e9c750cddbf3304efeb879ed621f",
+  },
+  carrot: {
+    src: "food-art/carrot.webp",
+    source: "docs/food-art/carrot.jpg",
+    sourceSha256:
+      "7dc369ac5c506f2de7c343f469f0771ed8212b0b28ca14feea4f8ef6675fb444",
+    sha256: "86c729daee7e2cb1bd41b24566513a0c5be55f6f3e76ee74334fe354792a1d87",
+  },
+  tomato: {
+    src: "food-art/tomato.webp",
+    source: "docs/food-art/tomato.jpg",
+    sourceSha256:
+      "d3eb09f8d9c3da373891722baa2fc7bad60536d37cc11b079464ad5230e8ee3b",
+    sha256: "f2f99d0cccebf6025177ab99201ba59f524acd14deab6a12420ef4286f9b93ee",
+  },
+  cucumber: {
+    src: "food-art/cucumber.webp",
+    source: "docs/food-art/cucumber.jpg",
+    sourceSha256:
+      "b64e3a1169c55ac30b7370b069914abf011d41c6ef40fd8b4530488a6a2c3576",
+    sha256: "7c7da8b3d5ef12e4397a1cb808762981687c0c1364af8faee06f2d75d1c6a5c7",
+  },
+  pepper: {
+    src: "food-art/pepper.webp",
+    source: "docs/food-art/pepper.jpg",
+    sourceSha256:
+      "05ce2c940f1b0ec7763b36a5e3276a4a543b55dec7eb305ccde92b63ae33c787",
+    sha256: "3bbebc329e06a6c6eeaebad06266b3e852717dbba11381e232118070711bf1fc",
+  },
+  corn: {
+    src: "food-art/corn.webp",
+    source: "docs/food-art/corn.jpg",
+    sourceSha256:
+      "80786e6ac31cc9f29c22553a8f52b5ee763700fda4347e916f18c3b9c6d9852c",
+    sha256: "f7af17794de0d6c29221d389f3b3897770e9ef48c78858c0535274f546d1aa5b",
+  },
+  mushroom: {
+    src: "food-art/mushroom.webp",
+    source: "docs/food-art/mushroom.jpg",
+    sourceSha256:
+      "10ac0a8d9f4842ce412870aaf7ed2ce32792331148a6342de9d4b9c49339ed60",
+    sha256: "f922bc7b313e658352666cb6bc2ee01196f7033d6b3f24f6eff007584c04a0fa",
+  },
+  spinach: {
+    src: "food-art/spinach.webp",
+    source: "docs/food-art/spinach.jpg",
+    sourceSha256:
+      "a2b1758daed4769ae7af9ac4be18323cdad5a432227d9589f7c9ed1cd73d0e5d",
+    sha256: "53dec42409c85425ea79942d286ffcd27080f14ecf1495328ffe4aab301c103a",
+  },
+  peas: {
+    src: "food-art/peas.webp",
+    source: "docs/food-art/peas.jpg",
+    sourceSha256:
+      "2ea57ee4b4b5b9fe0707f32a0efc785970c9dc72473c527d3924f6a8f27db028",
+    sha256: "75ee995c19eb12577e44da19bbdf17f95cb9644b77fcb90ab62247832a5f64ad",
+  },
+  asparagus: {
+    src: "food-art/asparagus.webp",
+    source: "docs/food-art/asparagus.jpg",
+    sourceSha256:
+      "74b31ac602e05bcc74961deba3b2178a1ec7a4b77d15484bd54ec3263420befc",
+    sha256: "2645d8b3370ab6fd74e052a53b020ad18e0932205f1fbb2ef33e8f3c9fb4b9e6",
+  },
+  boiledegg: {
+    src: "food-art/boiledegg.webp",
+    source: "docs/food-art/boiledegg.jpg",
+    sourceSha256:
+      "e977e9d0958e48b2824dc938ddcc602977472a8cd131fe2d21b523b4fe691b96",
+    sha256: "f4edeb0af635f30721d281062164f1217c7f12c04b69f92dbfce7f3c5ee16142",
+  },
+  omelette: {
+    src: "food-art/omelette.webp",
+    source: "docs/food-art/omelette.jpg",
+    sourceSha256:
+      "20e3e05f219d494b6d33d606f6d494cbe3794fb339243ed5385b6ed53bef2fc5",
+    sha256: "2154a4713a78605d31ddcf14507c0bee52833b465f5ba6802a8c81e7a54f81eb",
+  },
+  wings: {
+    src: "food-art/wings.webp",
+    source: "docs/food-art/wings.jpg",
+    sourceSha256:
+      "4231219ea5b0cd3f1377b94afd0d6e47f12037a55aaca2d9999d2ace47ad5145",
+    sha256: "dd1c65ef44b6e8471d64297009c3881dad5e0d179193d7c93b377315d29b7d47",
+  },
+  friedchicken: {
+    src: "food-art/friedchicken.webp",
+    source: "docs/food-art/friedchicken.jpg",
+    sourceSha256:
+      "a857c85a8c40eb46f871716225f93d63341a8b8fdbd6df04c997bfcb291dd4b4",
+    sha256: "25270bf66572bf3ea1c615e2850608eb362cdfaff03d5fd44e21d99beb652b6a",
+  },
+  meatballs: {
+    src: "food-art/meatballs.webp",
+    source: "docs/food-art/meatballs.jpg",
+    sourceSha256:
+      "b0383d3846a0a1665f9f7884e169982c87d846d7d67b81aad7a7cc31e289a0af",
+    sha256: "02e7f64a47fcee59a141fcf3a40a0a6af6243d181b961f1141034335e71ce9a7",
+  },
+  lamb: {
+    src: "food-art/lamb.webp",
+    source: "docs/food-art/lamb.jpg",
+    sourceSha256:
+      "c586318aa1860743fbdacdc866ad5da24aa783313df3f4f7aeb0af8523c84b13",
+    sha256: "f93d5f3298602feb2b6adb3b204ee70815aa8fcbf38be21bba40ef6d270653fc",
+  },
+  tuna: {
+    src: "food-art/tuna.webp",
+    source: "docs/food-art/tuna.jpg",
+    sourceSha256:
+      "1805d45482ac6da3e076a1e47689d9179e7629274ea6e5be9a8e726becf43604",
+    sha256: "a43a1e8d4431ecc6a6673befd96e3903f90c24c95393cec80bf4a36247204f0d",
+  },
+  whitefish: {
+    src: "food-art/whitefish.webp",
+    source: "docs/food-art/whitefish.jpg",
+    sourceSha256:
+      "267bb6d89aea926dc4360a8d6a97842761fac3d01f8a92664b8996d3caa1706d",
+    sha256: "e4264cadddc7d5477ace6a076cdceedf24c98cda6eb6d83a1c6a2b2b69fd09cd",
+  },
+  halloumi: {
+    src: "food-art/halloumi.webp",
+    source: "docs/food-art/halloumi.jpg",
+    sourceSha256:
+      "e644958a79ebd2c820433b6fdb2112067f8339318a8176b4316ab1791cd805f2",
+    sha256: "6c3af9b718cd484f7140ed48a0d72555ec4809e4f78a17c46b0604490c4be0e1",
+  },
+  sweetpotato: {
+    src: "food-art/sweetpotato.webp",
+    source: "docs/food-art/sweetpotato.jpg",
+    sourceSha256:
+      "4c94a820e54448875509ab95c22134c4acec14fea6c9bdcd50f6987f0bd203b6",
+    sha256: "8be7415acdc38545d85219787129e8fa5c1a02e87e034e6ff5b740e0e5aaaa54",
+  },
+  mash: {
+    src: "food-art/mash.webp",
+    source: "docs/food-art/mash.jpg",
+    sourceSha256:
+      "242a0f559fab6b74b1e4ce5562486f65739451e78f3f3504e8ffd184e22376f9",
+    sha256: "a82e8426060e474460b76e374a39675c6663da4cb542b63b8d7c79b34e89de04",
+  },
+  crumpet: {
+    src: "food-art/crumpet.webp",
+    source: "docs/food-art/crumpet.jpg",
+    sourceSha256:
+      "56157e91a1e13bc1afd4332ae5deea6e32414e332fafd7c4cb830672ef036d70",
+    sha256: "5b98b3f9587614002f6fd023586141d3fbd91edc62fb19e97871cbab2cee34f4",
+  },
+  waffle: {
+    src: "food-art/waffle.webp",
+    source: "docs/food-art/waffle.jpg",
+    sourceSha256:
+      "f74820054b0c2fcc7a8db43d15906a7e005a5eb9d66dbacdad938f5572dbb58b",
+    sha256: "6225a18e88e98b99f4d8e771ab8bf7311cfd5f18fb9e81eb09c34d10c570fc34",
+  },
+  hotdog: {
+    src: "food-art/hotdog.webp",
+    source: "docs/food-art/hotdog.jpg",
+    sourceSha256:
+      "8d7a839b92bc0e9c6f28269eafa280b285e2320acca42df1d7145c387a67686e",
+    sha256: "5f165fb1e4d707092aaffd71b4c0d7afe1cecddbe767ad2871119c6c726335d8",
+  },
+  burrito: {
+    src: "food-art/burrito.webp",
+    source: "docs/food-art/burrito.jpg",
+    sourceSha256:
+      "b9bd06caaf22a5e23d056d82fe8de5489941060d346e8031f98992fe34984617",
+    sha256: "53292736d36ddeabe3fe05d561448bd8c48c3a60d09a718ab25fca67761be968",
+  },
+  kebab: {
+    src: "food-art/kebab.webp",
+    source: "docs/food-art/kebab.jpg",
+    sourceSha256:
+      "dea208d892631f55692ed0ffa93cfa01857021b2c3f74d947c2a319c98fc071d",
+    sha256: "2d109de0f34881e803ff7d9ad4f62d8b861836e29ed7a3c3f80781fb4ba84c3d",
+  },
+  dumplings: {
+    src: "food-art/dumplings.webp",
+    source: "docs/food-art/dumplings.jpg",
+    sourceSha256:
+      "c3d384d95459dc67d8c2f0485bcfba3398216169d621a357e11e8eead960245e",
+    sha256: "1e0def89bca30a26432e2f18c50bbf7108fcfbd4f94066c97781efb3ceccc30f",
+  },
+  lasagne: {
+    src: "food-art/lasagne.webp",
+    source: "docs/food-art/lasagne.jpg",
+    sourceSha256:
+      "7a64004e5904cc02a536b359175ce41e199540d67959b3cff4d216eb376b5489",
+    sha256: "732dcae357e0712e07694da74fafb2e717f65cc88f89f9c4232e1fd047a5c1cf",
+  },
+  maccheese: {
+    src: "food-art/maccheese.webp",
+    source: "docs/food-art/maccheese.jpg",
+    sourceSha256:
+      "7434105acd144cf776fa4ab6ad463a6425047b3e8eb077593528f4e12a4b711c",
+    sha256: "5084782d958239b3e2d5fac65dc29c78acd6253da1c0d886dd42e5d8bc63bfd1",
+  },
+  stirfry: {
+    src: "food-art/stirfry.webp",
+    source: "docs/food-art/stirfry.jpg",
+    sourceSha256:
+      "74918f6001dc54bdd27602e035119e1392ac55feef6778f65c5a9f0da4471202",
+    sha256: "31ad23b31d94032c1accffec96070730d9e58aaa86849361fdb53ef9645b1f82",
+  },
+  falafel: {
+    src: "food-art/falafel.webp",
+    source: "docs/food-art/falafel.jpg",
+    sourceSha256:
+      "fb04c69d7b6a4592c62ac60e03fa17aac9170c59a8e26b7f51deb63528dc3140",
+    sha256: "14a19d742e412c3591678eeeab377ab62f243da12303c8ac3615d973a1cea200",
+  },
+  popcorn: {
+    src: "food-art/popcorn.webp",
+    source: "docs/food-art/popcorn.jpg",
+    sourceSha256:
+      "3623fc59ce40f4bbcb5ffc5cd5f2bbba3eaf7c9c01934f5149b02e50aedfaac9",
+    sha256: "4f7842a001859dc0dc66929618f2a93348f44b4d6dbc0b299e2d5f4419e8bf44",
+  },
+  ricecake: {
+    src: "food-art/ricecake.webp",
+    source: "docs/food-art/ricecake.jpg",
+    sourceSha256:
+      "fbb77fc6724b7da2af1bc9648eb5484a4b9db6d0630d1461db283304a14b9032",
+    sha256: "52f86b17e32c5313c473bc8f3fd82656a517ee637ca70d5fe420190d531aa23d",
+  },
+  pretzel: {
+    src: "food-art/pretzel.webp",
+    source: "docs/food-art/pretzel.jpg",
+    sourceSha256:
+      "0e7007c69c2ea7656ffce8905bc21ad0a5ab4a4c5223df821731f6cdd0770aae",
+    sha256: "3cec556a1fdc11894eb76562e803d74e5ae3136a8615508532d15bd12d04a371",
+  },
+  muffin: {
+    src: "food-art/muffin.webp",
+    source: "docs/food-art/muffin.jpg",
+    sourceSha256:
+      "4791e9fd429dc437dfde45e4988b65779d8222f709499abac17574d5d19df336",
+    sha256: "104876ddda7d7085e090b66065e2d2810060c5ebcbd28f02ce2bb0c171f4bc13",
+  },
+  brownie: {
+    src: "food-art/brownie.webp",
+    source: "docs/food-art/brownie.jpg",
+    sourceSha256:
+      "51109235adb6328cb69273e6da1d167575f7bf16e0d44fe59171c981874314f5",
+    sha256: "fc37a9354094dc268e42a814d1815ea6596f5daafb8eca2f83ffba043caa9f97",
+  },
+  cheesecake: {
+    src: "food-art/cheesecake.webp",
+    source: "docs/food-art/cheesecake.jpg",
+    sourceSha256:
+      "1f998190d12f4699699624d8e501ed5c233f576c06a9d96f5ba0c57f8d0f9809",
+    sha256: "62bece21973c102686e7d176ef063315f64c44f22b66a8348be4911ba452d686",
+  },
+  candy: {
+    src: "food-art/candy.webp",
+    source: "docs/food-art/candy.jpg",
+    sourceSha256:
+      "6e15c51a344d38c68f802445633727a4d04aa83c4af7e72c2d3f35063b006b29",
+    sha256: "410b999e723812d784f3d66a19c923587af27ebe4ca80e4605fe24ee5a0f8fd3",
+  },
+  butter: {
+    src: "food-art/butter.webp",
+    source: "docs/food-art/butter.jpg",
+    sourceSha256:
+      "161dcd7805f4dbb8940149d4193f386f955f68b9e38ae001d43beeb64344d6fd",
+    sha256: "692c666d6b0371400f13ab9df1a2125aefff6a9b0feac6ee9753f1d240acb3d9",
+  },
+  honey: {
+    src: "food-art/honey.webp",
+    source: "docs/food-art/honey.jpg",
+    sourceSha256:
+      "4ab1adb7aa5ab6e880341b518cae050b96c32d0538353420a37db85191ba5bd7",
+    sha256: "753abbc026bd2f53bd7cc4c07579ad391d7420679347fe6b389c7d7ca3a0b863",
+  },
+  jam: {
+    src: "food-art/jam.webp",
+    source: "docs/food-art/jam.jpg",
+    sourceSha256:
+      "c93673667f6deeff722262cd4ca9f4998dfd74a3e08e5fe516ebb176385e2419",
+    sha256: "ecd903e587c0a32fc2bd6b9175226b3ab32d23ce8cc1e73b25a39cdab0d9d8de",
+  },
+  oliveoil: {
+    src: "food-art/oliveoil.webp",
+    source: "docs/food-art/oliveoil.jpg",
+    sourceSha256:
+      "bf97d562861879d51cff3a2d9d59892c873a502c854098ac0bbc5d7cb9bc6434",
+    sha256: "698f1fa365befeb9589a2711d99b788894ee1cbb73358a2ad0c9fc968df6d788",
+  },
+  guacamole: {
+    src: "food-art/guacamole.webp",
+    source: "docs/food-art/guacamole.jpg",
+    sourceSha256:
+      "d3890fa9fa3738d1f92f280407a799f263921665fe7bf7f0ac0c956c30d1e97a",
+    sha256: "e7227b6e0ec0780fc9739cc7cce9a4b4b998873107f38657b3d436f148b21256",
+  },
+  icedcoffee: {
+    src: "food-art/icedcoffee.webp",
+    source: "docs/food-art/icedcoffee.jpg",
+    sourceSha256:
+      "5d88f2eb85082445462786f9ddf614e44f2cca9c5812244bf9e1f2aaa08856c7",
+    sha256: "80decd50d8fba98c3d85a0c487642b929e2ff25693510e9c5f4c69d6f9f9aae0",
+  },
+  smoothie: {
+    src: "food-art/smoothie.webp",
+    source: "docs/food-art/smoothie.jpg",
+    sourceSha256:
+      "850d7519bba8de6133966085e7f8817b79e628040af61edfc72c1f948c68c848",
+    sha256: "e98ae075cd2eca76ff5242cc71ff5d17725e03c501c28e569596dd637fa15301",
+  },
+  matcha: {
+    src: "food-art/matcha.webp",
+    source: "docs/food-art/matcha.jpg",
+    sourceSha256:
+      "69c2641b24d2b9ccfdb04b3aaa024c0e100f6aa7a4e87df5fdde8f07cde03501",
+    sha256: "0b97bc3e88f302f6891b6b5e4874f2c529ab71320a4211ceed2ffc3b850bee00",
+  },
+  hotchocolate: {
+    src: "food-art/hotchocolate.webp",
+    source: "docs/food-art/hotchocolate.jpg",
+    sourceSha256:
+      "f7042df81f5fe56b3d8ae016eea7a69f9b3f3009b2b29fa10d30e6d2c05457ad",
+    sha256: "31868bf783d29829504c72ef09ad3fc0503bc4cba15ced87e46b0d3099b9e9c4",
+  },
+  water: {
+    src: "food-art/water.webp",
+    source: "docs/food-art/water.jpg",
+    sourceSha256:
+      "c75b082f45cc9c50a3722d3bc1bf8c7f9c733ba42614c534b9b4f0556c5201b7",
+    sha256: "25b1c3883030837f41d3e3c1f6abcb9b9f1a18b4bd7a6352f1efe8830f1a7326",
+  },
+  cocktail: {
+    src: "food-art/cocktail.webp",
+    source: "docs/food-art/cocktail.jpg",
+    sourceSha256:
+      "065a9384f7b7fbe65f8bfba5144ff9112a201a971ab8d15f30840724edb674e5",
+    sha256: "380f16cdd4866501f2dace33dcfa477b2df603c8f881bef56b8566b3658fd26e",
+  },
+  supplement: {
+    src: "food-art/supplement.webp",
+    source: "docs/food-art/supplement.jpg",
+    sourceSha256:
+      "944d0de2cf561035c3a0d946bdfece5450bec636639723aece1323b89a2b2b32",
+    sha256: "73b728ba0745e2359fdc7b7d6ad77951044987fd927644587f2e135e96517dfd",
+  },
+  energygel: {
+    src: "food-art/energygel.webp",
+    source: "docs/food-art/energygel.jpg",
+    sourceSha256:
+      "56cf413afc543db0cfef1abc9c02c66da2f569a0869a061128f2e31cc07f0625",
+    sha256: "361672d99023412300325f9fdc0e203f2134cfb81ac75ce3615e966e41344339",
+  },
+  raspberry: {
+    src: "food-art/raspberry.webp",
+    source: "docs/food-art/raspberry.jpg",
+    sourceSha256:
+      "048c9f5723ef35842573d64f26ebedb78baa836b9b82802bf4043908692da55e",
+    sha256: "cbbabbc3d82e46ed14f5413e74da0f94e10caad9e0ef7fd16e95b62dfe8e3514",
+  },
+  blackberry: {
+    src: "food-art/blackberry.webp",
+    source: "docs/food-art/blackberry.jpg",
+    sourceSha256:
+      "97a4c3fc9bcc897c5dffc0a7e42df93fdf7d79b38a3fe30335420dac3b6cfe70",
+    sha256: "9b5799c0e1771bd9daca8a2abada817b1c77f765629d9a7006ad978d23036a9f",
+  },
+  lemon: {
+    src: "food-art/lemon.webp",
+    source: "docs/food-art/lemon.jpg",
+    sourceSha256:
+      "8e91fa9968cb7559fd87a469012dcae3d2f07f9115b5949c59ca57efd672dd5f",
+    sha256: "e6841e9519a3f217d806f920d8aa64d870f93500a14219aa8ef0baf90b7784ce",
+  },
+  lime: {
+    src: "food-art/lime.webp",
+    source: "docs/food-art/lime.jpg",
+    sourceSha256:
+      "68fcce96f6efe89b4190f7df1c6d0cfd2b77bf6163b1b3246bd770b521f33c45",
+    sha256: "8741ddd40d0696c8c242383988035699e42e818bc30200e581c50dd9eed76301",
+  },
+  grapefruit: {
+    src: "food-art/grapefruit.webp",
+    source: "docs/food-art/grapefruit.jpg",
+    sourceSha256:
+      "3258f2c32a0c949de8b823cb81afaf2109c6ed593c74d91b28a431ccc430dbdb",
+    sha256: "bc28a6423ca11c4e57c445d62227607fbae57a7d7f1293b4473468a6c806b168",
+  },
+  plum: {
+    src: "food-art/plum.webp",
+    source: "docs/food-art/plum.jpg",
+    sourceSha256:
+      "27dbf812223aa2681f82634c686739f3dff710b6a5826f26ab5bfa321b841267",
+    sha256: "5f1a5c6af172f6fbe448a0ce317a82a25598cc0e79d65b26dc573d4b7f49d9fa",
+  },
+  apricot: {
+    src: "food-art/apricot.webp",
+    source: "docs/food-art/apricot.jpg",
+    sourceSha256:
+      "fc305f3abbd070719e152fe11b029cc9aca283a1971609a6366a2b1228316c8e",
+    sha256: "766a67da7fa7a01b9ced178683de7de03a7cb60e359ad0fcb4ad79cce5877ed1",
+  },
+  pomegranate: {
+    src: "food-art/pomegranate.webp",
+    source: "docs/food-art/pomegranate.jpg",
+    sourceSha256:
+      "6083ef2d1b5c6a45009635d2b2aa996cb70373df87fa0c6d569296708262907f",
+    sha256: "8a8a866fc4eeb2503f58606d4d942f78cc06fe187c4705d910edc43ecded0aa0",
+  },
+  fig: {
+    src: "food-art/fig.webp",
+    source: "docs/food-art/fig.jpg",
+    sourceSha256:
+      "f9c1e2d085f7ea0b7670ecd0e7cf57754e123dd02b790fbc435f8a5ea68a7c07",
+    sha256: "5fa414a158f43e0cea8c9e23a7ead23342c7b2b14dbb63e7fe9c492c04f1665c",
+  },
+  dates: {
+    src: "food-art/dates.webp",
+    source: "docs/food-art/dates.jpg",
+    sourceSha256:
+      "67bfe8302c8225775eddbc85a630bdbaa4f6dea8e15240438304e5c5f88a6b2a",
+    sha256: "07b546082ba8470bd4696f41cae7f8b272bcd0ac4d8c654067aa2755ed246d02",
+  },
+  cantaloupe: {
+    src: "food-art/cantaloupe.webp",
+    source: "docs/food-art/cantaloupe.jpg",
+    sourceSha256:
+      "54cac795415e91730465542adbb9339564f88c873aaedcdc0b620fa2a25f68ed",
+    sha256: "e06a50be2da63412be05340e022e869e05e4b571ce06587c2df80309dfe2369a",
+  },
+  papaya: {
+    src: "food-art/papaya.webp",
+    source: "docs/food-art/papaya.jpg",
+    sourceSha256:
+      "c8c343ff7f8ccf225f6acff7df573c51e33d0f8cb5c164465205aab2aa7c4a62",
+    sha256: "72694a37dc5fff07d068f16917a25c0421ddbfa99920860489cb60e9397a5d22",
+  },
+  cranberry: {
+    src: "food-art/cranberry.webp",
+    source: "docs/food-art/cranberry.jpg",
+    sourceSha256:
+      "319e4245863b1f4cffb4c5c860538279a91c7002b45aae1951b76e8cb5a498b2",
+    sha256: "0b360404a7d5a18854fd371ae55628b973bb79d6c9026b8010aac28b17c887fb",
+  },
+  passionfruit: {
+    src: "food-art/passionfruit.webp",
+    source: "docs/food-art/passionfruit.jpg",
+    sourceSha256:
+      "c1398d8e529aeca979491bc56f05faa2f8a0c765c61db14d2789062d14e41dfc",
+    sha256: "54d3983e1c39167960592a1b9a332251edf78958012409905ad7b32e3bce0371",
+  },
+  dragonfruit: {
+    src: "food-art/dragonfruit.webp",
+    source: "docs/food-art/dragonfruit.jpg",
+    sourceSha256:
+      "1c1afc6fe9d4bb976948740ab1b4195ec461735b2e91598a7fa818d1b73b595f",
+    sha256: "ac33ac811fa77579f6f77175efe80f1142c8e0020a67bca67197ccb69c551382",
+  },
+  onion: {
+    src: "food-art/onion.webp",
+    source: "docs/food-art/onion.jpg",
+    sourceSha256:
+      "41e24a973e8fcdd8c252a03a0778501b65d1efcec1800cc23ffee91b9800f0d7",
+    sha256: "350d013f8731a3d8d1eaf92af0844e291b0d157f79982d0f97de124b7453a06c",
+  },
+  garlic: {
+    src: "food-art/garlic.webp",
+    source: "docs/food-art/garlic.jpg",
+    sourceSha256:
+      "1e3f3caa3834942887f5792bda8ef1d90db07e916be7ebcc8626a3322cd8588b",
+    sha256: "3394139cbd20d5708c05ea5a039771703d1aa243264d9b9e9607808ceb0a7410",
+  },
+  cauliflower: {
+    src: "food-art/cauliflower.webp",
+    source: "docs/food-art/cauliflower.jpg",
+    sourceSha256:
+      "f21374978cade89af59dcf0d660d0d645d83851bc64926b4d330c0df7cbf6c3b",
+    sha256: "bc69ed56d56aa725ab472d7cfaa7b0faf730a7edae75e90135d28dec0481045f",
+  },
+  cabbage: {
+    src: "food-art/cabbage.webp",
+    source: "docs/food-art/cabbage.jpg",
+    sourceSha256:
+      "ae68380cecb6541be4e8f249da7fb071e924a6d7dc0563f6338a5337b4e05161",
+    sha256: "5e93ba6e012a1bb962193f0004fdfbad2e85fada0e990711fe086f3a6e0e6d15",
+  },
+  lettuce: {
+    src: "food-art/lettuce.webp",
+    source: "docs/food-art/lettuce.jpg",
+    sourceSha256:
+      "3bcca6de0c444f1163238778dbc7010be600c4eb20c1da68748e1a7da79ca401",
+    sha256: "6d5adb0847200d0c586ff64bbf65fdb0dd4925e322a98b68b72481c035ea6edd",
+  },
+  celery: {
+    src: "food-art/celery.webp",
+    source: "docs/food-art/celery.jpg",
+    sourceSha256:
+      "3a194e71804508dc27662cc736546aa64466a0fb33c11678e12cf90f72ff22ae",
+    sha256: "a9c5dc87baec2b65bc1b6556848dac7b0df3e5dc453556774cba8821c5e5a4e2",
+  },
+  courgette: {
+    src: "food-art/courgette.webp",
+    source: "docs/food-art/courgette.jpg",
+    sourceSha256:
+      "06db3c92f5edeee9f66a175ae4b168e35eca6d47408b3de2be07125cd83edbf8",
+    sha256: "bc2398b2dadfcc30abc44f89f8b119a024a3439bdd0b4bfaa4b59118da476911",
+  },
+  aubergine: {
+    src: "food-art/aubergine.webp",
+    source: "docs/food-art/aubergine.jpg",
+    sourceSha256:
+      "5a7c4eb3eba860b77ada962edad7f82580348e84ceb459bf629d3f6654448a68",
+    sha256: "93267f55df75ca2c6c22090d45794173ef08b2a0eb10519a5fda0e2eb0a7fc0b",
+  },
+  beetroot: {
+    src: "food-art/beetroot.webp",
+    source: "docs/food-art/beetroot.jpg",
+    sourceSha256:
+      "abc60cde1f5e7c58c89799c62ecab695801636e0b8a8afa53b3057644235ef1d",
+    sha256: "aabf5f85a1d60d8aa9a4b3c2c626b5b11670c439f7ef386214a7d04e909c32f2",
+  },
+  greenbeans: {
+    src: "food-art/greenbeans.webp",
+    source: "docs/food-art/greenbeans.jpg",
+    sourceSha256:
+      "bc2c0756cbfbc8fee45efb6a24f896dd5d8f58b8f3046f81bb55c1643af3f355",
+    sha256: "954d38b5ae6a8da906716305bb6f384b58330449690691e66a4cd971e1ba0b84",
+  },
+  kale: {
+    src: "food-art/kale.webp",
+    source: "docs/food-art/kale.jpg",
+    sourceSha256:
+      "6db567bdb4c7a445ef1d6823dc1219a7fe980c0e8df6b88f1cfb88caa013134b",
+    sha256: "9e2ad6936ed8abe7a54335b454cd29f5b5277c0515d9e1607f3980e225f57eef",
+  },
+  brussels: {
+    src: "food-art/brussels.webp",
+    source: "docs/food-art/brussels.jpg",
+    sourceSha256:
+      "77f24d7b6b5860f8a8d3b515d67a1a191e350b9fec8bb1425473f467ddc4feed",
+    sha256: "accfc811929c31cbf1cc3616233ae55e1c6935d7eafad81a87ca6677e3f4d51b",
+  },
+  leek: {
+    src: "food-art/leek.webp",
+    source: "docs/food-art/leek.jpg",
+    sourceSha256:
+      "6b439ec06f6a964a1025e6df13e506cc56989a5a4bdbb045fee95599b1ac9b6d",
+    sha256: "1570e748a2a9e5a9b0ca21d9455db406819cc50454dc7afe583f2418e990862b",
+  },
+  parsnip: {
+    src: "food-art/parsnip.webp",
+    source: "docs/food-art/parsnip.jpg",
+    sourceSha256:
+      "1eb013cdaa7ce9cca6ad71583fb803a951a9ef8b4f8256044cf3adff06d2c118",
+    sha256: "5662668129dcea619b6d2cd3c493549c0263b059a52a18350731485e914b50a9",
+  },
+  radish: {
+    src: "food-art/radish.webp",
+    source: "docs/food-art/radish.jpg",
+    sourceSha256:
+      "c99da6f26d009d6f35cbdae1e79da548826304f6499951d3468b515d48df33f4",
+    sha256: "41215f60c060e67de571f50695af666e734e3f8aba7c52aa53473b422f930436",
+  },
+  springonion: {
+    src: "food-art/springonion.webp",
+    source: "docs/food-art/springonion.jpg",
+    sourceSha256:
+      "138a2381378cc6d1c919e3f1ed06621b79355f8fbb22201ddbf03a60f11a867e",
+    sha256: "cbc22ccc093cae696f175db2fc48e244e109deae4bb15cf768a3503628bf198f",
+  },
+  chilli: {
+    src: "food-art/chilli.webp",
+    source: "docs/food-art/chilli.jpg",
+    sourceSha256:
+      "56358e535e67fdd5d2e2815880399945fc7e0fe1a2c960163297b65119e14bad",
+    sha256: "6b28f930cc69b9d8e3a13ad83ec2116b2bb14e5ec08108318ab2e77d6e8c3d5e",
+  },
+  pumpkin: {
+    src: "food-art/pumpkin.webp",
+    source: "docs/food-art/pumpkin.jpg",
+    sourceSha256:
+      "785d24622e4db1fae99d3974115ae991bfe9ce9f4415bc3e203a777474ae1de3",
+    sha256: "9b31acfb8d2ff636f425991374dae343b26fd5f6cbc18657925b6af4de07e975",
+  },
+  olives: {
+    src: "food-art/olives.webp",
+    source: "docs/food-art/olives.jpg",
+    sourceSha256:
+      "89b8f7fa6e7943cb3df390009e09ee2593f194b656ac98f254b32a510bc58997",
+    sha256: "603ce60470851a811b7979d2476e51735fc033df5ce72b50708826b7229939e5",
+  },
+  edamame: {
+    src: "food-art/edamame.webp",
+    source: "docs/food-art/edamame.jpg",
+    sourceSha256:
+      "124fdc2c1d750aa029739a4a3ab792e8c7c7876b86858ed1e4f7201864dd5afe",
+    sha256: "8e982536dd84094114dc9b55409303216aeae6cd34362665125e598eaaa84ee2",
+  },
+  porkchop: {
+    src: "food-art/porkchop.webp",
+    source: "docs/food-art/porkchop.jpg",
+    sourceSha256:
+      "eab8a5582cf2f7e3d1704168f91e6fcf78f4f9580c96551ab39697c81f7098f6",
+    sha256: "804d16c8dc371beed52351521c555a0e18416d617e75a803fcad56f55658d72c",
+  },
+  ribs: {
+    src: "food-art/ribs.webp",
+    source: "docs/food-art/ribs.jpg",
+    sourceSha256:
+      "1e1c4f8484793eb7637c8b6cd49488839391919568d49394ed3ef69e2a917347",
+    sha256: "efeb18703880e9a34de0f3c05bb5efe17744479b04e10a3dd3efdf1d80b5e56f",
+  },
+  duck: {
+    src: "food-art/duck.webp",
+    source: "docs/food-art/duck.jpg",
+    sourceSha256:
+      "f84cd5796643b1bcf7ca08266be6b1de2afc24a042e3298d4053168ffe864681",
+    sha256: "2c3338f8799f2dee2371f4fe04717e209a2e2eb466fd8f5e8e0c679a749fff13",
+  },
+  turkey: {
+    src: "food-art/turkey.webp",
+    source: "docs/food-art/turkey.jpg",
+    sourceSha256:
+      "f1ffb33cf221e320fa768bd2986a0aaf57cff2b15619817a676f9ad6d253009c",
+    sha256: "067eab4319183d7a9a79d01cc49d3dc02ff6dee3260a6bc85df9122d001b178e",
+  },
+  mince: {
+    src: "food-art/mince.webp",
+    source: "docs/food-art/mince.jpg",
+    sourceSha256:
+      "d8550c0559f3c604b13e594eb57bc2e9d73a8925269d55f36fa16d84a4d5b67d",
+    sha256: "61de1bd4b98981dd55aaef45ddd12ee3a303e49492365f6afe05edba18eb626d",
+  },
+  ham: {
+    src: "food-art/ham.webp",
+    source: "docs/food-art/ham.jpg",
+    sourceSha256:
+      "c6f1789ac2d52da929f074aca81512bd007230083b705d62d90b2516ef2d3c53",
+    sha256: "b581761c6e8e5dee9ae39d75f27f0a9f9abfbd3d756d8a97b8d66fa3098dda46",
+  },
+  salami: {
+    src: "food-art/salami.webp",
+    source: "docs/food-art/salami.jpg",
+    sourceSha256:
+      "6fe258713b29a6df320197dd92fb52ede12647185f8fe9f90ef15cdde9211534",
+    sha256: "5d84f0d4c3df1c54bce6d158f0d464e9bfa5ebb2b47f684c56afcbe8b2b86fc8",
+  },
+  mackerel: {
+    src: "food-art/mackerel.webp",
+    source: "docs/food-art/mackerel.jpg",
+    sourceSha256:
+      "d92f18186dd2ee24db8c468a9b90bac514569e99feaf8d4d02bcfc84f183bf70",
+    sha256: "3bdf757e38a520eb7b73b0d8d8d33f029f2962e2fba1cd55fc01dcdac77e0238",
+  },
+  crab: {
+    src: "food-art/crab.webp",
+    source: "docs/food-art/crab.jpg",
+    sourceSha256:
+      "a269b5554661d7abc270b00c5a22451393b2b9009ba2bc769409b42bac0038ad",
+    sha256: "387741f5a47091adf885f4b5cd2422c74b6817471d6efcb7d8b0abe28cd9585b",
+  },
+  mussels: {
+    src: "food-art/mussels.webp",
+    source: "docs/food-art/mussels.jpg",
+    sourceSha256:
+      "21cae9aa5479ec880bded9749ed902db4963902f8c5e9f4c4b0f1930ff6c3352",
+    sha256: "775cb5e2b123985c1ffe487a6f5022e54bf230e35d49b4b63d1a3118a49fef12",
+  },
+  calamari: {
+    src: "food-art/calamari.webp",
+    source: "docs/food-art/calamari.jpg",
+    sourceSha256:
+      "7f197c155db6ea0e7d55992779120333a98e7002a49da3fbb7aa57aa4dfb6ca2",
+    sha256: "6fb5b241b4182543c127d2f703313e5d64df6db311e4a0f935cba8ab708b520d",
+  },
+  cottagecheese: {
+    src: "food-art/cottagecheese.webp",
+    source: "docs/food-art/cottagecheese.jpg",
+    sourceSha256:
+      "7b153f8afda4ce6797642c631f3c10f7846410905e31776f6e2d41134c625c65",
+    sha256: "f85fb92a74970407b40983ca41d9fc41205a2e5ed4e97048e1485ecbe11972c8",
+  },
+  lentils: {
+    src: "food-art/lentils.webp",
+    source: "docs/food-art/lentils.jpg",
+    sourceSha256:
+      "26b0fb100bd8d5dfbad6ccfa7af3f2e32a88cc797bd8a9fa3e717e300210bce1",
+    sha256: "0a33bcbce4b861a9394f1c3349503c7b71ba8f9743747739b876388cc3f56d69",
+  },
+  baguette: {
+    src: "food-art/baguette.webp",
+    source: "docs/food-art/baguette.jpg",
+    sourceSha256:
+      "af0989a4436ebda746d45ca014accdc6b79fedc877f42e1d429a32f243e07fc4",
+    sha256: "1e32939475d69789e8f71419fea858224ca27132f2d4d9b68d2f0ff7241f7a93",
+  },
+  pita: {
+    src: "food-art/pita.webp",
+    source: "docs/food-art/pita.jpg",
+    sourceSha256:
+      "a8888caad3e1f139e43360268150f3ae2c5aed4302ba1c6874ae868e8f56e5d1",
+    sha256: "17d2efde52d7e2663db7de2373f0e0dd36dd798027040dcdee36e5e7b2c9f424",
+  },
+  naan: {
+    src: "food-art/naan.webp",
+    source: "docs/food-art/naan.jpg",
+    sourceSha256:
+      "7a603cc413db0d6306228c8490101a24f11d36e21aa93dbcf96f4d90c011dc7f",
+    sha256: "0827b83489d46457f3400f7b38eb78382f92c115fcf004a12a9a55d125482518",
+  },
+  garlicbread: {
+    src: "food-art/garlicbread.webp",
+    source: "docs/food-art/garlicbread.jpg",
+    sourceSha256:
+      "b700dd8e25d7c7d6f58c7a4db12616932cf5208a97ba772399b1c80d5aa44d34",
+    sha256: "c07adc211fd19a2c78f4e84da62281041dbc00f4e517dea8b769c94c6d3c3b3c",
+  },
+  sausageroll: {
+    src: "food-art/sausageroll.webp",
+    source: "docs/food-art/sausageroll.jpg",
+    sourceSha256:
+      "49852a0a390a1ebb111fd688cb43d5e95eefef672974a8a65e21fef4624557c8",
+    sha256: "186ac049e81d00edcc7ef22f1393f9a4443e507559f5a049c95318f54e92a643",
+  },
+  quiche: {
+    src: "food-art/quiche.webp",
+    source: "docs/food-art/quiche.jpg",
+    sourceSha256:
+      "5a4a737cbc727e044ed15c89dac5fa6573df6140948663fb30e3bceba2d0b3b7",
+    sha256: "7b537b571ed5da78f89170bb89cd1745f3057c50e10048a6519d7ab2c259a229",
+  },
+  risotto: {
+    src: "food-art/risotto.webp",
+    source: "docs/food-art/risotto.jpg",
+    sourceSha256:
+      "d71613a3e9b7ebdb24a8101682c3f97db37848a8aff43ce240571513736199ee",
+    sha256: "62219e0be9111caed67b917ad1f043d7489128744a0b2db012c52bc310334d54",
+  },
+  paella: {
+    src: "food-art/paella.webp",
+    source: "docs/food-art/paella.jpg",
+    sourceSha256:
+      "10393e9c8bd70f4ff9cfd5089c232d48d170151c35193be870d59fafa6905a48",
+    sha256: "8bdfb330d02827081a529ccfaa4794c2ff0d0932383ddb28bd3a5015332c8efa",
+  },
+  quinoa: {
+    src: "food-art/quinoa.webp",
+    source: "docs/food-art/quinoa.jpg",
+    sourceSha256:
+      "ea0f6d2fb06374734fefb9e371f215f59de6fb1e4e545cb461f2538b33a6c497",
+    sha256: "7b9567885da87ced7b3ee08481a8784c2a807c8a4f8939f17548094122c647ae",
+  },
+  couscous: {
+    src: "food-art/couscous.webp",
+    source: "docs/food-art/couscous.jpg",
+    sourceSha256:
+      "84f05a5f521e0ec9137a2557971d1032904e50899d92534b35c26e31489f7b2b",
+    sha256: "934af03260be96fca95d1262960de13b5e441ca67e4369c8766343c739be7214",
+  },
+  gnocchi: {
+    src: "food-art/gnocchi.webp",
+    source: "docs/food-art/gnocchi.jpg",
+    sourceSha256:
+      "6611613930780d05c6faf781be65d00f124faf5fe7cca2f2db8349c9f7c97103",
+    sha256: "6da78949e0a61d06929de87fcf149497a59aabf05bdbf9cba81c45692693e01c",
+  },
+  quesadilla: {
+    src: "food-art/quesadilla.webp",
+    source: "docs/food-art/quesadilla.jpg",
+    sourceSha256:
+      "b8d02a78eec54f87fa7553c4794ff9c0c69e36589b3b704c09effb73c0209911",
+    sha256: "39409ed85b466abcecfc499b99b2415d01832d0e4ba3058ee55db6bf2ccc92bb",
+  },
+  nachos: {
+    src: "food-art/nachos.webp",
+    source: "docs/food-art/nachos.jpg",
+    sourceSha256:
+      "b7aaec8fbb62d77a1d1afade00105982f430d6995c010e093ec46065b93874a8",
+    sha256: "068c21193502acc0081e0fa92038c5eea20f14a28954a737018a212a8848d9cb",
+  },
+  hashbrown: {
+    src: "food-art/hashbrown.webp",
+    source: "docs/food-art/hashbrown.jpg",
+    sourceSha256:
+      "0723a23f64609a8e75428776cfdade534f10931c0fe91417b8c384fc4e0df1f3",
+    sha256: "2305453d22b28627479ccbf599371e36f0db2c07465be82cae2d2a23731f8428",
+  },
+  onionrings: {
+    src: "food-art/onionrings.webp",
+    source: "docs/food-art/onionrings.jpg",
+    sourceSha256:
+      "bbb6f878108a35955bdcfe322fc7bcb0c0856fbf3d1cad0bd6ec15aec72ffc7a",
+    sha256: "26bffc09b8c061d1d71e2c8e3f5007f2200d10ed3b484727f14e828a291ad3ff",
+  },
+  roastdinner: {
+    src: "food-art/roastdinner.webp",
+    source: "docs/food-art/roastdinner.jpg",
+    sourceSha256:
+      "75e17c3e0ddb7179ed9da3f70c45c3c77f01a0c7fc47ec9e35b7fc99c212d1ee",
+    sha256: "5fb3187c5d69fd0c6fcb6a98c71fc247b8ff81b260c5ec15415cc2843067dfd6",
+  },
+  almonds: {
+    src: "food-art/almonds.webp",
+    source: "docs/food-art/almonds.jpg",
+    sourceSha256:
+      "4da0e58a70007783a3e8d27ae39da30121e1660288aa5ce1204121e7c3cd805b",
+    sha256: "c15d2f82a672e0e99fe9d9c071e6acae1b583522dfd874c65eef01a0d1fe3f31",
+  },
+  peanuts: {
+    src: "food-art/peanuts.webp",
+    source: "docs/food-art/peanuts.jpg",
+    sourceSha256:
+      "dd59bf079186248d426ae6bc17cc9a792e75b2227e613f7f3a7f411967f5523a",
+    sha256: "93816e3c5f1dba7ba6a7ccf1622bb0d210a99b59f12594c7ace14924e83e65d2",
+  },
+  walnuts: {
+    src: "food-art/walnuts.webp",
+    source: "docs/food-art/walnuts.jpg",
+    sourceSha256:
+      "76a68dd1d932719e4d2d6980123b612490141482f33e6d3b1c5935ec6a9a86b7",
+    sha256: "31db3ecd31b1ea2d762d91069f3dc7ada8374e67c008db916f8f156586290f5a",
+  },
+  pistachios: {
+    src: "food-art/pistachios.webp",
+    source: "docs/food-art/pistachios.jpg",
+    sourceSha256:
+      "50e4e4dc720ce032ecf13eda78b2674c52f594fe6be2f876d9a897da134c13e6",
+    sha256: "15d2f36eebd350fcccf7f51fe0094aa4c07700e4774c435b0db7ebefd370b8de",
+  },
+  seeds: {
+    src: "food-art/seeds.webp",
+    source: "docs/food-art/seeds.jpg",
+    sourceSha256:
+      "f467bb92d7f4b0300ede7ae6b1803483a26424ae2d8ad95ac8610147a9215ec7",
+    sha256: "1a2409c16be48492f2d1bf95663c078860da2b69f17de8a32a2f1995ddfac2fd",
+  },
+  crackers: {
+    src: "food-art/crackers.webp",
+    source: "docs/food-art/crackers.jpg",
+    sourceSha256:
+      "3dac4c80f9220213cba4c93cae1c6d29df98233d73be812fbbe12078e293db23",
+    sha256: "8e11fc999fcdffdb6632fd098bc5da2cb4adbe4e74fecf1ff92834fa517a469e",
+  },
+  ketchup: {
+    src: "food-art/ketchup.webp",
+    source: "docs/food-art/ketchup.jpg",
+    sourceSha256:
+      "0191b662b313bfaaf852ae4630515f1a21a19133d2faee84dc32d814d3c4da73",
+    sha256: "0be6e3601b3dc8d10a03ad994f2bad976924d5acd450b86d2aa74d4a2af58789",
+  },
+  mayo: {
+    src: "food-art/mayo.webp",
+    source: "docs/food-art/mayo.jpg",
+    sourceSha256:
+      "4928d35634b45e2cf707700f4294d77fcda625d81108e1e27d14f1defde59166",
+    sha256: "74dfe2bb243da1f017f7dffd3f250c7760ddf2b52cf017efdc214f5796c7278f",
+  },
+  salsa: {
+    src: "food-art/salsa.webp",
+    source: "docs/food-art/salsa.jpg",
+    sourceSha256:
+      "2c68fb0f44d952f3b24b60e69f9435c249f8cca7ab9d7465fa70261344d49176",
+    sha256: "15cdeac450c626da71b5c7191417d2ae6b3dfd6a64ffded836c3b4bf9c03646b",
+  },
+  pesto: {
+    src: "food-art/pesto.webp",
+    source: "docs/food-art/pesto.jpg",
+    sourceSha256:
+      "9465759f656869b871583873eeb2c983d98c4f7ad41f54e02cb4125dc7c5cf5c",
+    sha256: "e4d1e21d0dd03ef0e0d63c8cbefdda0885bfddc3da68c1a87f88cf4bb4ce919d",
+  },
+  soysauce: {
+    src: "food-art/soysauce.webp",
+    source: "docs/food-art/soysauce.jpg",
+    sourceSha256:
+      "e37f50a64e5b6438dd49e28e145e2435d10b6f734714d5d30dc9b8ee1081ff1d",
+    sha256: "9eb4983bb89554643900ad3bde656be2479e6ad41a5bed5d536104caa497c1b6",
+  },
+  biscuit: {
+    src: "food-art/biscuit.webp",
+    source: "docs/food-art/biscuit.jpg",
+    sourceSha256:
+      "55bb3fe40f83526b455e5f00c7f47cc4c986eee760922fa961a68234301593d6",
+    sha256: "e77da416125d382903da0e161195f684979513db80990233eadd3e41c8a6027d",
+  },
+  cupcake: {
+    src: "food-art/cupcake.webp",
+    source: "docs/food-art/cupcake.jpg",
+    sourceSha256:
+      "c946e307c9253b87c86bd68f1c7de942a66697e728d4c46c289ea076c714511d",
+    sha256: "c72235206fd3306bd1a3aac42ef80ff9c52285f7129152665d24168e6541fb8b",
+  },
+  applepie: {
+    src: "food-art/applepie.webp",
+    source: "docs/food-art/applepie.jpg",
+    sourceSha256:
+      "641e1a7d10816de669bc243c8faf8dd68c5a7ebae91ec568c7d32715e12c71ba",
+    sha256: "ea91d0f798ff9063d315d85909e04727629111cbb5f12f596ecfeabeb9929081",
+  },
+  pudding: {
+    src: "food-art/pudding.webp",
+    source: "docs/food-art/pudding.jpg",
+    sourceSha256:
+      "0fceacd3a7cb0338e7be85ab77ded71d7432e87d00bb375d9d1732a1f61b0968",
+    sha256: "b1a767ceae1cb76474671cf75c76d00a2769549fb72926a76319c808571c819f",
+  },
+  sugar: {
+    src: "food-art/sugar.webp",
+    source: "docs/food-art/sugar.jpg",
+    sourceSha256:
+      "9503992e41ba6a68ddc61bbb16ddf21d454d412fd7fb209d3da7252bd896045f",
+    sha256: "9008e3d8b75d7597170921ff1856fe4fb34769fa19b0aec3075005e745633513",
   },
 };
