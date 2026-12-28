@@ -7,7 +7,8 @@
  * - `VITE_WEB_ACCOUNT=on`: `/account`, `/pro/buy` and `/pro/information`
  *   exist. Off, they are the 404, nothing links to them and the build
  *   holds none of their code.
- * - `VITE_REVENUECAT_WEB_PURCHASE_TOKEN`: `/pro/buy` can take a payment.
+ * - `VITE_REVENUECAT_WEB_PURCHASE_TOKEN`: after release, `/pro/buy` can
+ *   take a payment.
  *
  * On with no token is how selling stops: `/account` stays, so nobody loses
  * the way to cancel. A token with the first switch off is a mistake, and
@@ -31,13 +32,6 @@ function read(fromBuild: () => unknown, name: string): string {
 export const WEB_ACCOUNT =
   read(() => import.meta.env.VITE_WEB_ACCOUNT, "VITE_WEB_ACCOUNT") === "on";
 
-export const WEB_SELLING =
-  WEB_ACCOUNT &&
-  read(
-    () => import.meta.env.VITE_REVENUECAT_WEB_PURCHASE_TOKEN,
-    "VITE_REVENUECAT_WEB_PURCHASE_TOKEN"
-  ) !== "";
-
 /**
  * Before the app is on the App Store, where its listing answers 404: the
  * badge, the QR code and every "Get the app" give way to a line that says
@@ -48,3 +42,12 @@ export const WEB_SELLING =
 export const BEFORE_RELEASE =
   read(() => import.meta.env.VITE_BEFORE_RELEASE, "VITE_BEFORE_RELEASE") ===
   "on";
+
+// Keep standalone previews as safe as deploy-hosting's check-web-env gate.
+export const WEB_SELLING =
+  !BEFORE_RELEASE &&
+  WEB_ACCOUNT &&
+  read(
+    () => import.meta.env.VITE_REVENUECAT_WEB_PURCHASE_TOKEN,
+    "VITE_REVENUECAT_WEB_PURCHASE_TOKEN"
+  ) !== "";

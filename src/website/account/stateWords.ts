@@ -5,6 +5,7 @@
  */
 import { formatDayMonthYearLong } from "@/utils/formatters";
 import { NO_WEB_TRIAL } from "@/website/copy";
+import { BEFORE_RELEASE } from "@/website/switches";
 import type { CheckoutState } from "@/website/account/webCheckoutState";
 
 export interface StateWords {
@@ -145,7 +146,7 @@ export function stateWords(
     case "notOnSale":
       return {
         title: "Pro isn’t on sale here right now",
-        lede: "You can get it in the iPhone app.",
+        lede: BEFORE_RELEASE ? undefined : "You can get it in the iPhone app.",
       };
     case "twoPlans":
       if (state.payment)

@@ -124,8 +124,30 @@ describe("the page as the build writes it", () => {
     );
   });
 
-  it("with the owner's switches on, says how a card differs", async () => {
+  it("keeps card sales off before release even with payment settings", async () => {
     vi.resetModules();
+    vi.stubEnv("VITE_BEFORE_RELEASE", "on");
+    vi.stubEnv("VITE_WEB_ACCOUNT", "on");
+    vi.stubEnv("VITE_REVENUECAT_WEB_PURCHASE_TOKEN", "tok_test");
+    try {
+      const { renderPage: preview } = await import("@/website/prerender");
+      const html = await preview("/pro");
+      expect(html).toContain("Not on the App Store yet");
+      expect(html).not.toContain('href="/pro/buy"');
+      expect(textOf(html)).not.toContain("buy a year by card");
+      const checkout = textOf(await preview("/pro/buy"));
+      expect(checkout).toContain("Pro isn’t on sale here right now");
+      expect(checkout).not.toContain("You can get it in the iPhone app");
+      expect(checkout).toContain("Your subscription");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
+  it("with the owner's switches on after release, says how a card differs", async () => {
+    vi.resetModules();
+    vi.stubEnv("VITE_BEFORE_RELEASE", "");
     vi.stubEnv("VITE_WEB_ACCOUNT", "on");
     vi.stubEnv("VITE_REVENUECAT_WEB_PURCHASE_TOKEN", "test");
     try {

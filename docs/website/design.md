@@ -222,7 +222,8 @@ build refuses to sell Pro. The HTML itself follows: the line for a browser
 without scripts, Safari's app banner and Pro's structured data name no
 listing (`scripts/website/beforeRelease.test.ts`). The banner that
 `publicPostPage` and `sharedCardPage` add is not switched: Safari draws none
-for an app it cannot find. Standalone website builds default to the pre-release state. An explicit
+for an app it cannot find. Standalone website builds default to the
+pre-release state and keep card sales off even with a token. An explicit
 empty value for `VITE_BEFORE_RELEASE` simulates the released site.
 
 ## Buying Pro on the website
