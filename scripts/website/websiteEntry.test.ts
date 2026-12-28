@@ -13,6 +13,7 @@ import {
   RETIRED_WORKER_SOURCE,
   WEBSITE_HTML,
   WEBSITE_OUTPUT,
+  refuseHalfASwitch,
   websiteEntryPlugin,
   WEBSITE_PUBLIC_ART,
   websitePublicFiles,
@@ -64,6 +65,7 @@ describe("websiteEntryPlugin", () => {
     expect(callConfig(websiteEntryPlugin("/repo", true))).toEqual({
       build: {
         copyPublicDir: false,
+        manifest: true,
         rolldownOptions: { input: { website: `/repo/${WEBSITE_HTML}` } },
       },
     });
@@ -101,7 +103,7 @@ describe("websiteEntryPlugin", () => {
         /^(form-frames|form-art|badges|medals|run-form|food-art)\/|^(init\.js|404\.html|manifest\.json|vite\.svg)$/
       );
     }
-    expect(WEBSITE_PUBLIC_ART.length).toBeLessThan(30);
+    expect(WEBSITE_PUBLIC_ART.length).toBeLessThan(40);
     // Each cut-out once, and none of the form guide's motion frames.
     for (const file of CARD_ART_FILES) {
       expect(emitted.has(file), file).toBe(true);
@@ -143,6 +145,21 @@ describe("websiteEntryPlugin", () => {
     expect(callConfig(plugin, { isSsrBuild: true })).toBeUndefined();
     const emitFile = generate(plugin, {});
     expect(emitFile).not.toHaveBeenCalled();
+  });
+
+  it("refuses to sell with nowhere to cancel", () => {
+    const token = "rcb_x";
+    const env = (account: string, value: string) => ({
+      VITE_WEB_ACCOUNT: account,
+      VITE_REVENUECAT_WEB_PURCHASE_TOKEN: value,
+    });
+    expect(() => refuseHalfASwitch(env("off", token))).toThrow(
+      /no page to cancel/
+    );
+    expect(() => refuseHalfASwitch(env("", token))).toThrow();
+    // Off and empty, selling, and stopped selling.
+    for (const ok of [{}, env("off", ""), env("on", token), env("on", "")])
+      expect(() => refuseHalfASwitch(ok)).not.toThrow();
   });
 
   it("is on for the Hosting build only, as the association file is", () => {

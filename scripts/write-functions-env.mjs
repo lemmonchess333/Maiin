@@ -33,6 +33,9 @@ export const FUNCTION_SETTINGS = [
   "PUBLIC_APP_BASE_URL",
   // In-app purchases (docs/iap/revenuecat-setup.md).
   "REVENUECAT_SANDBOX_UIDS",
+  // The seller's business address, for the website's confirmation email.
+  // deploy-hosting.yml gives the site's own page the same variable.
+  "WEB_SELLER_ADDRESS",
   // Accounts kept out of Explore and suggestions, App Review's demo
   // account (Soc15, functions/lib/discoveryHidden.js).
   "DISCOVERY_HIDDEN_UIDS",

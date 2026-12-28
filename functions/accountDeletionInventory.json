@@ -1705,10 +1705,10 @@
       "piiCategory": "paymentIdentifier",
       "recordPurpose": "payment",
       "strategy": "retain",
-      "retentionWindow": "Until the pending Stripe cancellation succeeds; explicitly deleted after success",
-      "minimisationRule": "Only stripeSubscriptionId, createdAt, attempts and nextAttemptAt. No name, email, receipt or profile snapshot. Entire collection client-denied.",
+      "retentionWindow": "Until the pending Stripe cancellation succeeds, or the owner has been emailed about a website subscription; explicitly deleted after success",
+      "minimisationRule": "Only stripeSubscriptionId, createdAt, attempts and nextAttemptAt; for a website subscription (web_{uid}, charge_{RevenueCat event id}) only alert, uid, sandbox, createdAt, attempts and nextAttemptAt. No name, email, receipt or profile snapshot. Entire collection client-denied.",
       "reviewedBy": "iphone-account-readiness-2026-09-15",
-      "reason": "A provider outage must not lose the subscription ID when the user profile is erased. The scheduled worker retries cancellation."
+      "reason": "A provider outage must not lose the subscription ID when the user profile is erased. The scheduled worker retries cancellation. A subscription bought on the website cannot be cancelled by the server yet, so the same queue holds the email that asks the owner to (functions/lib/orphanSubscriptionAlert.js)."
     },
     {
       "key": "deletedCommentEvidence",

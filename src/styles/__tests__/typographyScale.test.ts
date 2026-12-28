@@ -213,6 +213,8 @@ describe("typography scale contracts", () => {
       "lib/bestPrint.ts", // The 4:5 running record share card, including its preview.
       "styles/archivo-cover.css",
       "styles/components.css",
+      // The website's name for a session, in the app's own cover face.
+      "website/styles/site.css",
     ]);
     const SETS_IT =
       /["']@fontsource-variable\/archivo|["']@\/styles\/archivo-cover|["']Archivo (?:Variable|Cover)["']|--font-arena/;

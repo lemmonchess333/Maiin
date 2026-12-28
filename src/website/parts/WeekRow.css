@@ -1,0 +1,172 @@
+/* A week as seven columns, each session as tall as it is long. On a phone
+   it is seven rows, each session as wide as it is long. */
+@layer components {
+  .week-row {
+    /* Half the app's track, so a day's words keep 4.5:1 on it. */
+    --week-row-slot: hsl(240 4% 48% / 0.08);
+    padding: 14px 16px;
+  }
+  .week-row ol {
+    display: grid;
+    gap: 6px;
+  }
+  .week-row li {
+    display: grid;
+    grid-template-columns: 40px 1fr;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+  }
+  .week-row-day {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 600;
+  }
+  .week-row-slot {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  .week-row-session {
+    --week-row-from: 0 calc(var(--from, 0) * -54px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 52px;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 16px;
+    line-height: 24px;
+    white-space: nowrap;
+  }
+  .week-row-session[data-kind="lift"] {
+    --sport: hsl(var(--lifting-fill));
+  }
+  .week-row-session:is(
+    [data-kind="easy"],
+    [data-kind="hard"],
+    [data-kind="long"],
+    [data-kind="race"]
+  ) {
+    --sport: hsl(var(--running-fill));
+  }
+  .week-row-session b {
+    width: max(52%, calc(var(--long) * 100%));
+    min-width: max-content;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--sport);
+    font-weight: 700;
+    color: #fff;
+    transition:
+      width var(--site-swap) var(--site-ease),
+      height var(--site-swap) var(--site-ease);
+  }
+  .week-row-rest {
+    display: none;
+  }
+  .week-row-minutes {
+    font-size: 15px;
+    text-align: right;
+    color: hsl(var(--muted-foreground));
+  }
+  .week-row-session[data-kind="rest"] b {
+    grid-column: 1 / -1;
+    width: 100%;
+    background: var(--week-row-slot);
+    font-weight: 400;
+    color: hsl(var(--muted-foreground));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .week-row-session[data-moved] {
+      position: relative;
+      z-index: 1;
+      animation: week-row-moved 320ms var(--site-ease);
+    }
+  }
+
+  @media (min-width: 768px) {
+    .week-row {
+      padding: 16px;
+    }
+    .week-row ol {
+      grid-template-columns: repeat(var(--days), minmax(0, 1fr));
+      gap: 8px;
+    }
+    .week-row li {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .week-row-day {
+      padding-left: 4px;
+    }
+    .week-row-slot {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      height: 232px;
+      border-radius: 16px;
+      background: var(--week-row-slot);
+    }
+    .week-row-session,
+    .week-row-session[data-kind="rest"] {
+      --week-row-from: calc(var(--from, 0) * (-100% - 8px)) 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0;
+      height: max(84px, calc(var(--long) * 232px));
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--sport);
+      white-space: normal;
+      transition: height var(--site-swap) var(--site-ease);
+    }
+    .week-row-session[data-kind="rest"] {
+      height: auto;
+    }
+    .week-row-session b,
+    .week-row-session[data-kind="rest"] b {
+      width: auto;
+      min-width: 0;
+      padding: 0;
+      background: none;
+      font-size: 15px;
+      line-height: 20px;
+      text-wrap: balance;
+    }
+    .week-row-rest {
+      display: inline;
+    }
+    .week-row-minutes {
+      font-size: 14px;
+      line-height: 20px;
+      color: #fff;
+    }
+  }
+  @media (min-width: 1200px) {
+    .week-row {
+      padding: 20px;
+    }
+    .week-row-session,
+    .week-row-session[data-kind="rest"] {
+      padding: 14px;
+    }
+    .week-row-session b,
+    .week-row-session[data-kind="rest"] b {
+      font-size: 17px;
+      line-height: 22px;
+    }
+    .week-row-minutes {
+      font-size: 15px;
+    }
+  }
+}
+@keyframes week-row-moved {
+  from {
+    translate: var(--week-row-from);
+  }
+}

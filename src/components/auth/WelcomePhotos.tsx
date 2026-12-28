@@ -16,19 +16,16 @@ import { WELCOME_PHOTO_HOLD_MS, welcomeSequence } from "@/lib/welcomePhotos";
  * It pauses while the page is hidden. Under Reduce Motion the first
  * photograph stays, and the others are never fetched.
  */
-export default function WelcomePhotos({ website = false }: { website?: boolean }) {
+export default function WelcomePhotos() {
   const dark = useIsDarkTheme();
-  return <Rotation dark={dark} website={website} key={String(dark)} />;
+  return <Rotation dark={dark} key={String(dark)} />;
 }
 
 // A new sequence resets image readiness too, even on a slow first load.
-function Rotation({ dark, website }: { dark: boolean; website: boolean }) {
+function Rotation({ dark }: { dark: boolean }) {
   const reduced = useReducedMotion();
   const [fallback, setFallback] = useState(false);
-  // On the website the desktop strip shares its files with the hidden
-  // mobile layer. Keep the studio opening there to avoid a sixth request.
-  const groupOpening = !fallback && (dark || !website);
-  const photos = welcomeSequence(dark, groupOpening);
+  const photos = welcomeSequence(dark, !fallback);
   // The phone's clock is over the photographs, which are dark in both themes.
   useDarkStage();
   const [shown, setShown] = useState(0);
@@ -95,7 +92,7 @@ function Rotation({ dark, website }: { dark: boolean; website: boolean }) {
             draggable={false}
             className="welcome-photo"
             style={{ objectPosition: photo.focus }}
-            data-friends={(!dark && groupOpening && index === 0) || undefined}
+            data-friends={(!dark && !fallback && index === 0) || undefined}
             data-shown={index === (reduced ? 0 : shown)}
             data-ready={ready.get(index) === true}
             ref={(img) => {
@@ -105,7 +102,7 @@ function Rotation({ dark, website }: { dark: boolean; website: boolean }) {
             }}
             onLoad={() => markReady(index)}
             onError={() => {
-              if (index === 0 && groupOpening) setFallback(true);
+              if (index === 0 && !fallback) setFallback(true);
               else markReady(index, false);
             }}
           />

@@ -151,15 +151,16 @@ const db = memoryFirestore({
 });
 
 /** Each file compressed once: Brotli at its best takes a second or more
- *  on the app's largest script, which every page would wait for. */
-const compressedFiles = new Map<string, Buffer>();
+ *  on the app's largest script, which every page would wait for. A build
+ *  made while this runs is served anew, or an old page would ask for
+ *  styles that are gone. */
+const compressedFiles = new Map<string, { of: Buffer; out: Buffer }>();
 function compressed(file: string, encoding: "br" | "gzip", body: Buffer) {
   const key = `${encoding}:${file}`;
-  let out = compressedFiles.get(key);
-  if (!out) {
-    out = encoding === "br" ? brotliCompressSync(body) : gzipSync(body);
-    compressedFiles.set(key, out);
-  }
+  const kept = compressedFiles.get(key);
+  if (kept?.of.equals(body)) return kept.out;
+  const out = encoding === "br" ? brotliCompressSync(body) : gzipSync(body);
+  compressedFiles.set(key, { of: body, out });
   return out;
 }
 

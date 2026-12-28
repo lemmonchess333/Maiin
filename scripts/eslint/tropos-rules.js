@@ -82,7 +82,8 @@ const isDroppedWhitespace = (n) =>
 function textVisitors(check) {
   return {
     Literal(node) {
-      if (typeof node.value === "string")
+      // A file's address ("@/website/data/week") is not text the app shows.
+      if (typeof node.value === "string" && node.parent.source !== node)
         check(node, node.value, { follows: false, precedes: false });
     },
     TemplateElement(node) {

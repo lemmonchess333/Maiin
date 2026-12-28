@@ -13,6 +13,7 @@ import {
   firstPaintFontPreloads,
 } from "./scripts/first-paint-fonts.ts";
 import { websiteEntryPlugin } from "./scripts/website/websiteEntry.ts";
+import { websiteStylesPlugin } from "./scripts/website/websiteStyles.ts";
 
 const isCapacitor = process.env.CAPACITOR_BUILD === "true";
 // Firebase Hosting serves troposfit.com from the domain root. Since App1 Q52
@@ -214,6 +215,7 @@ export default defineConfig(({ mode }) => ({
     // build's index.html is website.html. Pages and the iPhone app keep
     // the app's index.html.
     websiteEntryPlugin(import.meta.dirname, isWebsite),
+    websiteStylesPlugin(import.meta.dirname, isWebsite),
     shrinkFormFramesPlugin(),
     firstPaintFontsPlugin(),
     react(),
@@ -278,7 +280,7 @@ export default defineConfig(({ mode }) => ({
             // fetches without moving any lazy code onto the critical path.
             {
               name: "core-runtime",
-              test: (id) => CORE_RUNTIME_RE.test(id),
+              test: (id: string) => CORE_RUNTIME_RE.test(id),
               priority: 14,
               debugName: "cold-start core runtime",
             },
@@ -286,7 +288,8 @@ export default defineConfig(({ mode }) => ({
             // stay strictly inside vendor / lucide-icons / core-runtime /
             // ui-primitives (zero outgoing edges to feature chunks → zero cycles).
             {
-              name: (id, ctx) => sharedAppChunkFor(id, ctx, "ui"),
+              name: (id: string, ctx: MinimalChunkingContext) =>
+                sharedAppChunkFor(id, ctx, "ui"),
               priority: 13,
               minShareCount: 2,
               debugName: "leaf shared UI primitives",
@@ -295,17 +298,30 @@ export default defineConfig(({ mode }) => ({
             // closure stays inside vendor / lucide-icons / core-runtime /
             // app-leaf (zero outgoing edges to ungrouped chunks → zero cycles).
             {
-              name: (id, ctx) => sharedAppChunkFor(id, ctx, "app"),
+              name: (id: string, ctx: MinimalChunkingContext) =>
+                sharedAppChunkFor(id, ctx, "app"),
               priority: 12,
               minShareCount: 2,
               debugName: "leaf shared app helpers",
             },
-          ],
+          ].filter(
+            (group) => !isWebsite || !APP_ONLY_GROUPS.has(group.debugName)
+          ),
         },
       },
     },
   },
 }));
+
+/** The groups tuned to what the app's cold start and its tabs share. On the
+ *  website they put the native bridge and the app's helpers in every page's
+ *  first script for one or two pages' sake, so there the bundler places
+ *  those modules itself. */
+const APP_ONLY_GROUPS: ReadonlySet<string> = new Set([
+  "cold-start core runtime",
+  "leaf shared UI primitives",
+  "leaf shared app helpers",
+]);
 
 /** The chunk a module is pinned to, or undefined to let Rolldown place it.
  *  Only packages are pinned: the app's own code follows its imports. */
@@ -318,6 +334,10 @@ function chunkFor(id: string) {
   // framer-motion / motion-dom / motion-utils are left unpinned so Rolldown
   // naturally splits `domAnimation` (loaded by MotionRoot) from `domMax`
   // drag/layout projection (loaded only by MotionMaxRoot on Food/Comments).
+  // The native bridge is a chunk of its own: `platform.ts` reaches it from
+  // shared code, and folded into one of those chunks it goes wherever they
+  // go, the website's marketing pages included.
+  if (id.includes("node_modules/@capacitor/core/")) return "capacitor";
   if (id.includes("node_modules/date-fns/")) return "date-fns";
   if (id.includes("node_modules/@zxing/")) return "barcode";
   if (id.includes("node_modules/react-body-highlighter/"))

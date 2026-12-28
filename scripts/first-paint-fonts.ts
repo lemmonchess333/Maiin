@@ -27,11 +27,12 @@ export const FIRST_PAINT_FONTS = [
   /^assets\/archivo-cover-latin-900-italic-[\w-]+\.woff2$/,
 ] as const;
 
-/** The website's (troposfit.com, `src/website/main.tsx`): Barlow alone. It
- *  loads no other face, and asking for Home's title face there failed its
- *  build. */
-export const WEBSITE_FIRST_PAINT_FONTS: readonly RegExp[] =
-  FIRST_PAINT_FONTS.slice(0, 4);
+/** The website's: its headline is Barlow Bold and its text Regular. The
+ *  other weights wait for the stylesheet, so they never hold up either. */
+export const WEBSITE_FIRST_PAINT_FONTS: readonly RegExp[] = [
+  FIRST_PAINT_FONTS[0],
+  FIRST_PAINT_FONTS[3],
+];
 
 /**
  * One preload tag per first-paint font, from the emitted file names.

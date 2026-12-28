@@ -77,6 +77,15 @@ describe("a shared card's page", () => {
     ).toBeInTheDocument();
   });
 
+  it("stands on the site’s light ground, the card its one dark thing", async () => {
+    load.mockResolvedValue(RUN);
+    const { container } = renderAt();
+    const card = await screen.findByRole("img", { name: RUN.summary });
+    for (const dark of container.querySelectorAll(".dark, .site-dark"))
+      expect(card).toContainElement(dark as HTMLElement);
+    expect(document.documentElement).not.toHaveClass("dark");
+  });
+
   it("says only that a card not shown isn’t available", async () => {
     load.mockResolvedValue(null);
     renderAt();

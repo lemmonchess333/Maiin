@@ -96,6 +96,9 @@ const ALLOWED_FIELDS = Object.freeze([
   "nextAttemptAt",
   // When the owner was told this request is stuck (deletionAlert.js).
   "stuckAlertedAt",
+  // When the owner was told to cancel the account's website subscription
+  // (orphanSubscriptionAlert.js).
+  "webSubscriptionAlertedAt",
 ]);
 
 const COLLECTION = "accountDeletionRequests";
@@ -370,6 +373,19 @@ async function markStuckAlerted({ firestore, uid, now = Date.now() }) {
   await ledgerRef(firestore, uid).set(update, { merge: true });
 }
 
+/** Note that the owner has been told to cancel this account's website
+ *  subscription. A request that has already expired is not made again. */
+async function markWebSubscriptionAlerted({
+  firestore,
+  uid,
+  now = Date.now(),
+}) {
+  const update = { webSubscriptionAlertedAt: now };
+  assertMinimisedRecord(update);
+  if ((await ledgerRef(firestore, uid).get()).exists)
+    await ledgerRef(firestore, uid).set(update, { merge: true });
+}
+
 /** Read the operational ledger doc (or null). */
 async function getDeletionStatus({ firestore, uid }) {
   const snap = await ledgerRef(firestore, uid).get();
@@ -380,6 +396,7 @@ async function getDeletionStatus({ firestore, uid }) {
 module.exports = {
   nextRetryAt,
   markStuckAlerted,
+  markWebSubscriptionAlerted,
   STATUS,
   STATE_GRAPH,
   ALLOWED_FIELDS,

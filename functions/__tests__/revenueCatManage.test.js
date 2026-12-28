@@ -8,6 +8,8 @@
  *     the request.
  *   - It returns RevenueCat's management link, https only.
  *   - No link says, in words for the person, where theirs is managed.
+ *   - While a website subscription can still charge, only a link to
+ *     RevenueCat's own portal is handed back, never another store's.
  *   - RevenueCat down is "try again", not a wrong answer.
  */
 import { describe, it, expect, beforeEach } from "vitest";
@@ -24,6 +26,7 @@ const {
   handleManagementUrl,
   readManagementUrl,
   NO_MANAGEMENT_URL,
+  WEB_CANCEL_BY_EMAIL,
   SUBSCRIBERS_API,
 } = _internals;
 
@@ -94,6 +97,83 @@ describe("getSubscriptionManagementUrl", () => {
     await expect(
       handleManagementUrl({ auth: { uid: "uid-1" } }, deps(db, rc.fetchImpl))
     ).rejects.toMatchObject({ code: "unavailable" });
+  });
+});
+
+describe("with a website subscription that can still charge", () => {
+  const NOW = Date.parse("2027-12-28T12:00:00Z");
+  const DAY = 86_400_000;
+  const iso = (ms) => new Date(ms).toISOString();
+  const APPLE = "https://apps.apple.com/account/subscriptions";
+  const RC_PORTAL =
+    "https://api.revenuecat.com/rcbilling/v1/customerportal/tx_1/portal";
+  const sub = (store, endsAt, more = {}) => ({
+    store,
+    is_sandbox: false,
+    period_type: "normal",
+    purchase_date: iso(endsAt - 365 * DAY),
+    expires_date: iso(endsAt),
+    ...more,
+  });
+  const live = sub("rc_billing", NOW + 100 * DAY);
+  const refused = sub("rc_billing", NOW - 4 * DAY, {
+    billing_issues_detected_at: iso(NOW - 4 * DAY),
+    unsubscribe_detected_at: iso(NOW - 4 * DAY),
+  });
+  const cancelled = sub("rc_billing", NOW + 100 * DAY, {
+    unsubscribe_detected_at: iso(NOW - DAY),
+  });
+  const apple = sub("app_store", NOW + 200 * DAY);
+  const ask = (subscriptions, management_url) => {
+    const rc = fakeRevenueCat({
+      "uid-1": {
+        request_date_ms: NOW,
+        subscriber: { entitlements: {}, subscriptions, management_url },
+      },
+    });
+    return handleManagementUrl(
+      { auth: { uid: "uid-1" } },
+      deps(memoryFirestore({ "users/uid-1": {} }), rc.fetchImpl)
+    );
+  };
+
+  it("hands back RevenueCat's portal, on each host it is known to use", async () => {
+    for (const url of [
+      RC_PORTAL,
+      "https://billing.revenuecat.com/app1/sub1?token=t",
+      "https://pay.rev.cat/portal/1",
+    ])
+      await expect(ask({ web: live, apple }, url)).resolves.toEqual({ url });
+  });
+
+  it.each([
+    ["Apple's link, with both live", { web: live, apple }, APPLE],
+    [
+      "Apple's link, the website's renewal refused",
+      { web: refused, apple },
+      APPLE,
+    ],
+    ["no link, the renewal refused and Pro off", { web: refused }, null],
+    [
+      "an address that only looks like RevenueCat's",
+      { web: live },
+      "https://api.revenuecat.com.evil.example/portal",
+    ],
+    [
+      "an address with a sign-in in it",
+      { web: live },
+      "https://u@api.revenuecat.com/portal",
+    ],
+  ])("says to write to support for %s", async (_, subscriptions, url) => {
+    await expect(ask(subscriptions, url)).rejects.toMatchObject({
+      code: "failed-precondition",
+      message: WEB_CANCEL_BY_EMAIL,
+    });
+  });
+
+  it("leaves Apple's link alone once the website's is cancelled, or there is none", async () => {
+    for (const subscriptions of [{ apple }, { web: cancelled, apple }])
+      await expect(ask(subscriptions, APPLE)).resolves.toEqual({ url: APPLE });
   });
 });
 

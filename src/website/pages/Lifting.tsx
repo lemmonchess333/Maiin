@@ -1,125 +1,62 @@
-import AppScreen from "@/website/blocks/AppScreen";
-import ArtHero from "@/website/blocks/ArtHero";
-import Feature from "@/website/blocks/Feature";
+import "./Lifting.css";
+// The parts below come with their scripts later; their styles come now.
+import "@/website/parts/LiftFigure.css";
+import "@/website/parts/MuscleBars.css";
+import "@/website/parts/SetLogger.css";
+import PlateBar from "@/website/parts/PlateBar";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
-import liftBest from "@/website/screens/lift-best.webp";
-import liftDay from "@/website/screens/lift-day.webp";
+import { FACTS } from "@/website/data/facts";
+import SportOpening from "@/website/lifting/SportOpening";
+import SportPhoto from "@/website/parts/SportPhoto";
+import later from "@/website/parts/later";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 
-/** A few of the drawn form guides, from public/form-art/. */
-const GUIDES = [
-  { file: "squat", name: "Squat" },
-  { file: "bench-press", name: "Bench press" },
-  { file: "deadlift", name: "Deadlift" },
-  { file: "pull-ups", name: "Pull-up" },
-  { file: "romanian-deadlift", name: "Romanian deadlift" },
-  { file: "lateral-raise", name: "Lateral raise" },
-] as const;
+const TheSession = later(
+  "the-session",
+  () => import("@/website/lifting/TheSession")
+);
+const Rest = later("the-rest", () => import("@/website/lifting/Rest"));
 
 /**
- * troposfit.com/lifting: the lifting plan, a session, the time and
- * joint options, the drawn guides and the record of it all. Every claim
- * is one the App Store listing makes (docs/app-store/listing.md).
+ * troposfit.com/lifting: a session to log, a bar to load, what the week did
+ * for each muscle, and what happens when a day goes wrong. Every figure is
+ * the app's own (`data/`, `lifting/figures.ts`).
  */
 export default function Lifting() {
   usePageHead(sitePageHead(sitePage("lifting")));
   return (
     <SiteLayout>
-      <ArtHero
-        kicker="Lifting"
-        kickerClass="text-lifting-strong"
-        title="Strength sessions built around your week"
-        lede="2 to 6 sessions a week, split to suit your days: full body, upper and lower, or push, pull and legs. Starting weights come from your bodyweight and experience, in kg or lb."
-        art="/form-art/overhead-press.webp"
-        light="lifting"
+      <SportOpening
+        word="Lifting"
+        tone="lift"
+        title="A lifting plan that remembers your last set"
+        lede={`Two to six days a week, over ${String(FACTS.drawnOver)} drawn exercises, and your next weights worked out from what you did last time. Choose lifting only in setup, and the week is lifts and rest.`}
+        screen={{
+          name: "set-log",
+          from: 0,
+          alt: "A workout in progress, 2 of 12 sets done: the barbell squat, its warm-ups done, and a first set of 8 at 52.5 kg ticked beside last time’s 50 kg for 12.",
+        }}
+        note="The app, two sets into a session."
+        picture={
+          <SportPhoto
+            name="home-legs-back-squat"
+            alt="A woman under a loaded barbell."
+            sizes="(min-width: 1200px) 696px, (min-width: 768px) 48vw, 100vw"
+            focus="50% 26%"
+            priority
+          />
+        }
       />
-
-      <Feature
-        title="Every session starts from your last"
-        points={[
-          "Warm-up sets, a rest timer and a plate calculator",
-          "New personal bests marked as you lift",
-          "A deload week suggested when your training calls for one",
-        ]}
-        picture={
-          <AppScreen
-            src={liftDay}
-            alt="A lift day in Tropos: barbell squat, 3 sets of 6 to 10 reps at 80 kg, Romanian deadlift at 70 kg, then hack squat and standing calf raise as a superset, each with its drawing."
-            width={706}
-            height={622}
-          />
-        }
-      >
-        <p>
-          Each exercise opens on the weight and reps you did last time. Hit your
-          targets and the plan adds weight or reps next time.
-        </p>
-      </Feature>
-
-      <Feature
-        flip
-        title="Short on time, or working around a sore joint"
-        points={[
-          "45 or 30 minute versions that keep the main lifts",
-          "An easier day without changing the plan",
-          "Choices that work around your lower back, shoulders, knees, elbows or wrists",
-        ]}
-        picture={
-          <ul
-            className="grid grid-cols-3 gap-x-4 gap-y-6"
-            aria-label="Six of the drawn form guides"
-          >
-            {GUIDES.map((guide) => (
-              <li key={guide.file} className="text-center">
-                <img
-                  src={`/form-art/${guide.file}.webp`}
-                  alt=""
-                  width={160}
-                  height={160}
-                  loading="lazy"
-                  decoding="async"
-                  className="mx-auto aspect-square w-full object-contain"
-                />
-                <p className="mt-2 border-t border-border/50 pt-2 text-xs font-semibold text-muted-foreground">
-                  {guide.name}
-                </p>
-              </li>
-            ))}
-          </ul>
-        }
-      >
-        <p>
-          Over 150 exercises, each with a drawn form guide that lights the
-          muscles it works. Tell Tropos your equipment and any limitation, and
-          it picks exercises to suit.
-        </p>
-      </Feature>
-
-      <Feature
-        title="See it add up"
-        points={[
-          "Personal records by exercise",
-          "A map of the muscles you’ve trained",
-          "A review of each week",
-        ]}
-        picture={
-          <AppScreen
-            src={liftBest}
-            alt="A finished lift in Tropos: Pull A done, 2,295 kg lifted in 41 minutes, and a new best on the barbell row, 35 kg for 8."
-            width={660}
-            height={1431}
-          />
-        }
-      >
-        <p>
-          A weekly score from 0 to 100 says how your training went, and
-          Analytics lays out your lifting, running, body and food.
-        </p>
-      </Feature>
-
-      <GetTheApp next={{ to: "/running", label: "Next: running" }} />
+      <TheSession />
+      <Rest />
+      <GetTheApp
+        art={<PlateBar perSide={[20, 5]} bar={20} />}
+        title="Load the first bar"
+        next={{ to: sitePage("running").path, label: "Next: running" }}
+        badge
+      />
     </SiteLayout>
   );
 }

@@ -105,7 +105,7 @@ describe("first-paint font preloads", () => {
         (t) => t.attrs?.href
       )
     ).toEqual(
-      [400, 500, 600, 700].map(
+      [400, 700].map(
         (weight) =>
           `/assets/barlow-latin-${String(weight)}-normal-HASHHASH.woff2`
       )

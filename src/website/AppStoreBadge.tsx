@@ -1,5 +1,6 @@
 import badge from "@/assets/app-store/download-on-the-app-store-black.svg";
 import { APP_STORE_URL } from "@/lib/publicLinks";
+import { BEFORE_RELEASE } from "@/website/switches";
 
 /**
  * The website's one way on: Apple's "Download on the App Store" badge,
@@ -32,6 +33,8 @@ export const APPLE_CREDIT =
 /** The badge with its clear space above and below it. Beside it there is
  *  nothing: the page's margin on its left, the empty row on its right. */
 export default function AppStoreBadge() {
+  if (BEFORE_RELEASE)
+    return <p className="site-not-yet">Not on the App Store yet</p>;
   return (
     <div style={{ paddingBlock: BADGE_CLEAR_SPACE_PX }}>
       <a

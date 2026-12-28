@@ -125,6 +125,9 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   { field: "audioCues", sanitized: true },
   { field: "autoRestTimer", sanitized: true },
   { field: "barbellAtHome", sanitized: true },
+  // Pro paid for in two places at once, for the owner to refund
+  // (functions/lib/webSubscription.js).
+  { field: "billingConflict", sanitized: false, serverOnly: true },
   // App1 (grill Q57): the year the person was born, which their age is
   // worked out from (src/lib/age.ts). Sent by setup through
   // completeOnboarding and written by Settings → Profile; value-gated in
@@ -279,6 +282,10 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   // Priv1 call 2: Settings → Social & privacy → Share usage analytics,
   // false when off. Value-gated in firestore.rules (`usageAnalyticsValid`).
   { field: "usageAnalytics", sanitized: false },
+  // Pro bought by card on troposfit.com, and the emails it owes
+  // (functions/lib/webSubscription.js). A client that could write it could
+  // silence its own renewal reminder.
+  { field: "webSubscription", sanitized: false, serverOnly: true },
   { field: "weekSchedule", sanitized: true },
   { field: "weekScheduleVersion", sanitized: true },
   { field: "weeklyMealsTarget", sanitized: true },

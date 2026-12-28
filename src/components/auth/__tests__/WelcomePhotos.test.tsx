@@ -50,15 +50,12 @@ describe("WelcomePhotos", () => {
   it.each([
     [true, "welcome-3-crew.webp"],
     [false, "run-street-crew.webp"],
-  ] as const)(
-    "starts with the group for dark mode %s",
-    (dark, file) => {
-      document.documentElement.classList.toggle("dark", dark);
-      const { container } = render(<WelcomePhotos />);
-      expect(images(container)).toHaveLength(1);
-      expect(images(container)[0].src).toContain(file);
-    }
-  );
+  ] as const)("starts with the group for dark mode %s", (dark, file) => {
+    document.documentElement.classList.toggle("dark", dark);
+    const { container } = render(<WelcomePhotos />);
+    expect(images(container)).toHaveLength(1);
+    expect(images(container)[0].src).toContain(file);
+  });
 
   it.each([false, true])(
     "falls back once on first image failure with reduced motion %s",
@@ -73,7 +70,9 @@ describe("WelcomePhotos", () => {
       fireEvent.error(replacement);
       expect(images(container)[0]).toBe(replacement);
       fireEvent.load(replacement);
-      expect(images(container)).toHaveLength(reduce ? 1 : WELCOME_PHOTOS.length);
+      expect(images(container)).toHaveLength(
+        reduce ? 1 : WELCOME_PHOTOS.length
+      );
     }
   );
 
@@ -129,15 +128,6 @@ describe("WelcomePhotos", () => {
     act(() => vi.advanceTimersByTime(WELCOME_PHOTO_HOLD_MS * 3));
     expect(images(container)).toHaveLength(1);
     expect(shown(container)).toBe(0);
-  });
-
-  it("uses only the five strip photos on the website", () => {
-    document.documentElement.classList.remove("dark");
-    const { container } = render(<WelcomePhotos website />);
-    fireEvent.load(images(container)[0]);
-    expect(images(container).map((img) => img.getAttribute("src"))).toEqual(
-      WELCOME_PHOTOS.map((photo) => photo.src)
-    );
   });
 
   it("does not retry a failed night crew later in the fallback", () => {

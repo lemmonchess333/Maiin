@@ -66,7 +66,9 @@ export default function LegalPage({
     if (!heading) return;
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
-    heading.scrollIntoView({ block: "start" });
+    // At once: the website scrolls smoothly, and a long smooth scroll stops
+    // short as the page settles under it.
+    heading.scrollIntoView({ block: "start", behavior: "instant" });
   };
 
   return (

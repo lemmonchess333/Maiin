@@ -127,6 +127,29 @@ const STORED_KM =
  *  the same folder (`calorieUnitGate.test.ts`'s NOT_PRODUCT). */
 const NOT_PRODUCT = ["src/test/"];
 
+/**
+ * troposfit.com's pages, left out because the bug cannot happen there: it
+ * needs a reader who chose miles, and a page of the site has none. Nobody
+ * is signed in, no page asks for a unit, and each distance is one printed
+ * example's ("Week 6 of a 10K plan"), written in kilometres like the plan
+ * it stands beside. A helper given a fixed "km" would say no more than the
+ * word does.
+ *
+ * The parts that do have a reader are still read: the calculators, whose
+ * pace tool has a km and miles switch, the account pages, and a shared
+ * card's page, which shows somebody's own run. "the website's pages have
+ * no miles reader" below fails when another page gets one.
+ */
+const WEBSITE = "src/website/";
+const WEBSITE_WITH_A_READER = [
+  "src/website/tools/",
+  "src/website/account/",
+  "src/website/pages/SharedCard.tsx",
+];
+const isWebsiteExample = (rel: string) =>
+  rel.startsWith(WEBSITE) &&
+  !WEBSITE_WITH_A_READER.some((p) => rel.startsWith(p));
+
 function scanStoredKm(): Hit[] {
   const out: Hit[] = [];
   for (const rel of globSync("src/**/*.{ts,tsx}", { cwd: repoRoot }).map(
@@ -134,6 +157,7 @@ function scanStoredKm(): Hit[] {
   )) {
     if (rel.includes("__tests__") || rel.includes(".test.")) continue;
     if (NOT_PRODUCT.some((p) => rel.startsWith(p))) continue;
+    if (isWebsiteExample(rel)) continue;
     const src = stripComments(readFileSync(resolve(repoRoot, rel), "utf8"));
     src.split("\n").forEach((line, i) => {
       if (STORED_KM.test(line))
@@ -150,6 +174,7 @@ function scan(): Hit[] {
   )) {
     if (rel.includes("__tests__") || rel.includes(".test.")) continue;
     if (NOT_PRODUCT.some((p) => rel.startsWith(p))) continue;
+    if (isWebsiteExample(rel)) continue;
     if (rel in NOT_DISPLAY) continue;
     const src = stripComments(readFileSync(resolve(repoRoot, rel), "utf8"));
     src.split("\n").forEach((line, i) => {
@@ -223,6 +248,30 @@ describe("run distances are formatted through runLabels, not inline", () => {
         `miles reader sees their own unit — a hardcoded "km" beside one of ` +
         `these shows the metric figure to everyone:\n  ` +
         hits.join("\n  ")
+    ).toEqual([]);
+  });
+
+  it("the website's pages have no miles reader", () => {
+    const pages = globSync("src/website/**/*.{ts,tsx}", { cwd: repoRoot })
+      .map((file) => file.replaceAll("\\", "/"))
+      .filter((rel) => !rel.includes("__tests__"));
+    const examples = pages.filter(isWebsiteExample);
+    expect(examples.length).toBeGreaterThan(50);
+    for (const part of WEBSITE_WITH_A_READER)
+      expect(
+        pages.filter((rel) => rel.startsWith(part)).length,
+        `${part} matches no files`
+      ).toBeGreaterThan(0);
+    const readers = examples.filter((rel) =>
+      /preferredDistanceUnit|DistanceUnit\b|distanceUnits|runLabels|firebase\/firestore|@\/lib\/auth"/.test(
+        stripComments(readFileSync(resolve(repoRoot, rel), "utf8"))
+      )
+    );
+    expect(
+      readers,
+      `These pages know a reader's unit or a person's own runs, so their ` +
+        `distances can be wrong for a miles reader. Add each to ` +
+        `WEBSITE_WITH_A_READER and format its distances with runLabels.`
     ).toEqual([]);
   });
 

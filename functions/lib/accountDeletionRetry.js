@@ -2,6 +2,7 @@
 
 const ledger = require("./accountDeletionLedger");
 const { STUCK_AFTER_ATTEMPTS } = require("./deletionAlert");
+const orphanSubscriptionAlert = require("./orphanSubscriptionAlert");
 
 async function cancelStripeSubscription({ stripeSubscriptionId }) {
   if (!process.env.STRIPE_SECRET_KEY)
@@ -17,23 +18,28 @@ async function cancelStripeSubscription({ stripeSubscriptionId }) {
   }
 }
 
-async function attemptCancellation({ ref, cancel, logger, now }) {
+/** Try one task of `accountDeletionBilling`: `settle` does it, and the task
+ *  is deleted once it has, or waits longer after each failure. */
+async function attemptTask({ ref, settle, logger, now }) {
   const snap = await ref.get();
   if (!snap.exists) return false;
+  const data = snap.data();
   try {
-    await cancel({
-      stripeSubscriptionId: snap.data().stripeSubscriptionId,
-      logger,
-    });
+    await settle(data);
     await ref.delete();
     return false;
   } catch (error) {
     // Never log provider/customer identifiers or copy them into the user-readable ledger.
-    logger.warn("deleteAccount.subscription_cancel_failed", {
-      uid: ref.id,
-      code: error.code || "unavailable",
-    });
-    const attempts = (snap.data().attempts || 0) + 1;
+    logger.warn(
+      data.alert
+        ? "deleteAccount.web_subscription_alert_failed"
+        : "deleteAccount.subscription_cancel_failed",
+      {
+        uid: data.uid || ref.id,
+        code: error.code || error.status || "unavailable",
+      }
+    );
+    const attempts = (data.attempts || 0) + 1;
     await ref.update({
       attempts,
       nextAttemptAt: new Date(
@@ -44,6 +50,19 @@ async function attemptCancellation({ ref, cancel, logger, now }) {
   }
 }
 
+function attemptCancellation({ ref, cancel, logger, now }) {
+  return attemptTask({
+    ref,
+    settle: ({ stripeSubscriptionId }) =>
+      cancel({ stripeSubscriptionId, logger }),
+    logger,
+    now,
+  });
+}
+
+/** The billing step of a deletion, before anything is erased: a legacy
+ *  Stripe subscription is cancelled, and one bought on the website, which
+ *  the server can't cancel yet, is queued for the owner. */
 async function queueAndCancelSubscription({
   firestore,
   uid,
@@ -52,6 +71,13 @@ async function queueAndCancelSubscription({
   now,
 }) {
   const user = await firestore.collection("users").doc(uid).get();
+  // As below, a failed write here stops the deletion.
+  await orphanSubscriptionAlert.queueDeletedAccount({
+    firestore,
+    uid,
+    user: user.data(),
+    now,
+  });
   const ref = firestore.doc(`accountDeletionBilling/${uid}`);
   if (user.data()?.stripeSubscriptionId) {
     // A failed write here MUST stop deletion: this is the only durable copy
@@ -150,11 +176,15 @@ async function resumeDeletions({
   }
 }
 
+/** The tasks still owed: Stripe cancellations that failed, and the alerts
+ *  about website subscriptions (orphanSubscriptionAlert.js), which only this
+ *  job sends, as the one of the two with the email key. */
 async function retryBilling({
   firestore,
   logger,
   now = Date.now(),
   cancel = cancelStripeSubscription,
+  sendEmail,
   deadline = Date.now() + 60000,
 }) {
   const pending = await firestore
@@ -164,7 +194,21 @@ async function retryBilling({
     .get();
   for (const doc of pending.docs) {
     if (Date.now() >= deadline) break;
-    await attemptCancellation({ ref: doc.ref, cancel, logger, now });
+    if (doc.data().alert)
+      await attemptTask({
+        ref: doc.ref,
+        settle: (data) =>
+          orphanSubscriptionAlert.sendQueued({
+            firestore,
+            id: doc.id,
+            data,
+            sendEmail,
+            now,
+          }),
+        logger,
+        now,
+      });
+    else await attemptCancellation({ ref: doc.ref, cancel, logger, now });
   }
 }
 
