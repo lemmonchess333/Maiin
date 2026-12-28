@@ -40,6 +40,12 @@ import {
 export interface SessionSwap {
   index: number;
   keep?: boolean;
+  /** Asked after three sessions running whether to change the plan, or once
+   *  since then settled by that answer: "Keep my plan" (`swapRuns.ts`). */
+  planKept?: true;
+  /** Made on another gym's kit (a temporary gym, `useTemporaryEquipment`):
+   *  it says what that gym had, so it is not counted towards the three. */
+  otherKit?: true;
 }
 
 /**

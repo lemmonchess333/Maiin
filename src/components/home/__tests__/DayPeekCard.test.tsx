@@ -1592,6 +1592,41 @@ describe("DayPeekCard — a long run that finishes at race pace (Run21 (2))", ()
   });
 });
 
+describe("DayPeekCard — an easy run that offers a time trial (B7)", () => {
+  it("names both, as the hero over it does", () => {
+    const date = dayOfThisWeek(2);
+    renderCard(
+      <DayPeekCard
+        todayKey={notAfter(date)}
+        dateKey={date}
+        profile={makeProfile(
+          makeSchedule(["rest", "rest", "run", "rest", "rest", "rest", "rest"])
+        )}
+        programState={makeProgramState([
+          makeRunDay({
+            dayIndex: 2,
+            date,
+            weekKey: localWeekKey(parseLocalDate(date)),
+            templateId: "easy_40",
+            type: "easy",
+            trainingBasis: {
+              originalTemplateId: "time_trial_5k",
+              confirmedAt: date,
+              reason: "trialOffer",
+            },
+          }),
+        ])}
+        claimMap={emptyClaimMap}
+        extras={emptyExtras}
+        workouts={[]}
+        dailyTotals={emptyTotals()}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Easy 40 or 5K time trial")).toBeInTheDocument();
+  });
+});
+
 describe("DayPeekCard — a run in a plan with no race date (Run24 (3))", () => {
   // The profile stays on free running; the plan is the programme's.
   function renderRolling(

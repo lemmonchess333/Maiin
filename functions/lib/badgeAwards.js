@@ -30,7 +30,7 @@
  *
  * Stored where they always were, so nothing is carried over: each badge is
  * an entry of `users/{uid}/streaks/data.badges` (`{ id, earnedAt }`, ISO),
- * mirrored to `users/{uid}/public/profile.badgeSummary` for other people,
+ * mirrored (public milestones only) to `users/{uid}/public/profile.badgeSummary`,
  * and both are swept with the account (`streaks` and `public` are on the
  * deletion executor's list). An award made here also names the session
  * that earned it, `earnedBy: { kind, id }` (a workout, run or meal id; the
@@ -51,6 +51,7 @@ const { isActiveMealDoc } = require("./mealDocs");
 const { isCalendarDate } = require("./dateUtils");
 
 const KNOWN_IDS = new Set(rules.BADGE_IDS);
+const STREAK_IDS = new Set(rules.STREAK_BADGES.map((b) => b.id));
 const HYBRID_IDS = rules.HYBRID_WINDOW_BADGES.map((b) => b.id);
 /** The badges a day's food and its target decide. */
 const TARGET_IDS = ["macro_master", "protein_pro", "triple_threat"];
@@ -79,13 +80,32 @@ function isoOf(value, fallback) {
   return fallback;
 }
 
-/** The public mirror: ids and dates only, never the session. */
-function badgeSummaryOf(badges, fallbackIso) {
+/** Once the streaks diverge, only show a milestone the public record also
+ * reached. Use the date it first appeared publicly, since the private award
+ * may have happened weeks earlier. Apply this on every award, including a
+ * later, unrelated run or meal. */
+function badgeSummaryOf(badges, fallbackIso, publicStreak, previous) {
+  const visible = publicStreak
+    ? new Set(rules.streakBadges(publicStreak.longest))
+    : null;
   const earnedMap = {};
+  let hiddenMilestone = false;
   for (const b of badges) {
     if (!b || typeof b.id !== "string" || !b.earnedAt) continue;
-    earnedMap[b.id] = isoOf(b.earnedAt, fallbackIso);
+    if (visible && STREAK_IDS.has(b.id) && !visible.has(b.id)) {
+      hiddenMilestone = true;
+      continue;
+    }
+    const projected =
+      visible && (STREAK_IDS.has(b.id) || b.id === "ultimate_athlete");
+    earnedMap[b.id] = isoOf(
+      projected ? previous?.earnedMap?.[b.id] : b.earnedAt,
+      fallbackIso
+    );
   }
+  // The fifteenth award can itself be a private streak milestone.
+  if (hiddenMilestone && !rules.ultimateAthleteDue(Object.keys(earnedMap)))
+    delete earnedMap.ultimate_athlete;
   return { earnedMap, count: Object.keys(earnedMap).length };
 }
 
@@ -120,7 +140,8 @@ function millisOf(value) {
 async function awardBadges(db, uid, ids, earnedBy, options = {}) {
   const wanted = [...new Set((ids || []).filter((id) => KNOWN_IDS.has(id)))];
   const earlyDays = Array.isArray(options.earlyDays) ? options.earlyDays : [];
-  if (wanted.length === 0 && earlyDays.length === 0) return [];
+  if (wanted.length === 0 && earlyDays.length === 0 && !options.refreshPublic)
+    return [];
   if (
     !(await accountDeletionLocks.shouldSystemWriteProceed(
       db,
@@ -176,21 +197,38 @@ async function awardBadges(db, uid, ids, earnedBy, options = {}) {
     if (!earned.has("ultimate_athlete") && rules.ultimateAthleteDue([...earned]))
       award("ultimate_athlete");
 
-    if (awarded.length === 0 && !keptEarly) return [];
-    tx.set(
-      ref,
-      {
-        ...(awarded.length > 0 ? { badges } : {}),
-        ...(keptEarly ? { earlyLogDays: keptEarly } : {}),
-      },
-      { merge: true }
-    );
-    if (awarded.length > 0) {
+    const mirror = awarded.length > 0 || options.refreshPublic;
+    if (!mirror && !keptEarly) return [];
+    // Prefer the live certificate on a delayed trigger. Read the prior
+    // public dates before any write so a retry cannot move them.
+    const projection = stored.publicStreak ?? options.publicStreak;
+    const pub = mirror && projection ? await tx.get(publicRef) : null;
+    if (awarded.length > 0 || keptEarly) {
       tx.set(
-        publicRef,
-        { badgeSummary: badgeSummaryOf(badges, nowIso) },
+        ref,
+        {
+          ...(awarded.length > 0 ? { badges } : {}),
+          ...(keptEarly ? { earlyLogDays: keptEarly } : {}),
+        },
         { merge: true }
       );
+    }
+    if (mirror) {
+      const previous = pub?.data()?.badgeSummary;
+      const badgeSummary = badgeSummaryOf(badges, nowIso, projection, previous);
+      // A private-only award need not touch an unchanged public document.
+      if (
+        previous?.count === badgeSummary.count &&
+        Object.keys(previous.earnedMap ?? {}).length === badgeSummary.count &&
+        Object.entries(badgeSummary.earnedMap).every(
+          ([id, date]) => previous.earnedMap[id] === date
+        )
+      ) return awarded;
+      // Replace just the summary: a recursive merge would leave an
+      // excluded milestone in the nested earnedMap.
+      if (pub?.exists) tx.update(publicRef, { badgeSummary });
+      else if (badgeSummary.count)
+        tx.set(publicRef, { badgeSummary }, { merge: true });
     }
     return awarded;
   });
@@ -594,28 +632,36 @@ async function awardForWater(db, uid, day, before, after, options = {}) {
 function certifiedStreak(data) {
   if (!data) return 0;
   const whole = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
-  return Math.max(whole(data.currentStreak), whole(data.anchorStreak));
+  const own = data.privateStreak ?? data;
+  return Math.max(whole(own.currentStreak), whole(own.anchorStreak));
 }
 
 /**
- * The streak's certificate written (`onStreakWritten`). Only a streak that
- * grew can reach a new badge, so a write that leaves it as it was (this
- * module's own award, a recount of the same streak) reads nothing.
+ * The public streak can reach a milestone the private streak earned
+ * earlier. Refresh the mirror then, even if no new private award is due.
+ * A write of just the badges still reads nothing.
  */
 async function awardForStreak(db, uid, before, after, options = {}) {
   const streak = certifiedStreak(after);
-  if (streak <= certifiedStreak(before)) return [];
-  const day = isCalendarDate(after.anchorDate)
-    ? after.anchorDate
-    : isCalendarDate(after.lastActiveDate)
-      ? after.lastActiveDate
+  const grew = streak > certifiedStreak(before);
+  const refreshPublic =
+    !!after?.publicStreak &&
+    (!before?.publicStreak ||
+      rules.streakBadges(after.publicStreak.longest).length !==
+        rules.streakBadges(before.publicStreak.longest).length);
+  if (!grew && !refreshPublic) return [];
+  const own = after.privateStreak ?? after;
+  const day = isCalendarDate(own.anchorDate)
+    ? own.anchorDate
+    : isCalendarDate(own.lastActiveDate)
+      ? own.lastActiveDate
       : "";
   return awardBadges(
     db,
     uid,
-    rules.streakBadges(streak),
+    grew ? rules.streakBadges(streak) : [],
     { kind: "streak", id: day },
-    { nowMs: options.nowMs }
+    { nowMs: options.nowMs, refreshPublic, publicStreak: after.publicStreak }
   );
 }
 

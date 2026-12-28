@@ -366,8 +366,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "dead-bug": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
+    folder: "2026-12-28-dead-bug-hand",
+    version: "anatomy-v3-2026-12-28-dead-bug-hand-v1",
     width: 1536,
     height: 1024,
     reference: 3,

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { RunPlan } from "@/features/program/runScheduler";
+import {
+  generateRacePlanV2,
+  type RunPlan,
+} from "@/features/program/runScheduler";
+import type { RunningBaseline } from "@/features/program/runningBaseline";
 import {
   buildTempoAtRacePace,
   racePaceWorkFor,
@@ -8,6 +12,8 @@ import {
 } from "../racePace";
 import { prescriptivePaceTableFromFitness } from "../runPaces";
 import { segmentsFromTempo } from "../runSegments";
+import { addLocalDays, localDateString, parseLocalDate } from "../dateHelpers";
+import { generateSchedule } from "../scheduleUtils";
 import { runSessionAbout } from "../runSessionAbout";
 import { RUN_TEMPLATES } from "../workoutTemplates";
 
@@ -33,26 +39,18 @@ const profile = (
    work at all. */
 describe("a build's tempos", () => {
   it("alternate race pace and threshold, in pairs of weeks", () => {
-    expect([0, 1, 2, 3, 4, 5, 6, 7].map(buildTempoAtRacePace)).toEqual([
-      true,
-      true,
-      false,
-      false,
-      true,
-      true,
-      false,
-      false,
-    ]);
+    expect(
+      [0, 1, 2, 3, 4, 5, 6, 7].map((week) =>
+        buildTempoAtRacePace(week, "tempo_20")
+      )
+    ).toEqual([true, true, false, false, true, true, false, false]);
   });
 
   it("take every other tempo, when tempos come every other week", () => {
     const tempoWeeks = [4, 6, 8, 10];
-    expect(tempoWeeks.map(buildTempoAtRacePace)).toEqual([
-      true,
-      false,
-      true,
-      false,
-    ]);
+    expect(
+      tempoWeeks.map((week) => buildTempoAtRacePace(week, "tempo_20"))
+    ).toEqual([true, false, true, false]);
   });
 
   it("run at the goal pace on race-pace weeks, and at threshold between", () => {
@@ -77,6 +75,108 @@ describe("a build's tempos", () => {
         racePaceWorkFor(template("tempo_20"), goal, marathonPlan(week))?.kind
       ).toBe("tempo");
     }
+  });
+});
+
+/* B3 (training build list): by the week alone, every steady tempo and every
+   cruise session of an 18-week marathon with a goal time landed on a
+   race-pace week, and the plan held 25 minutes at threshold. */
+describe("threshold work in a plan with a goal time", () => {
+  const START = "2026-03-09";
+  const regular: RunningBaseline = {
+    version: 1,
+    experience: "regular",
+    weeklyMinutes: 420,
+    longestRunMinutes: 120,
+    confirmedAt: "2026-03-08",
+    source: "self_reported",
+  };
+  const goalFor = {
+    half: { distance: "half", targetTimeS: 100 * 60 },
+    marathon: { distance: "marathon", targetTimeS: 210 * 60 },
+  } as const;
+
+  /** Minutes at threshold in the whole plan: a tempo's blocks where they
+   *  are not run at the goal pace, and a progression run's finish. */
+  function thresholdMinutes(
+    distance: "half" | "marathon",
+    weeks: number,
+    days: number,
+    runningBaseline: RunningBaseline | null
+  ): number {
+    const plan = generateRacePlanV2({
+      recentLayoff: "none",
+      weekSchedule: generateSchedule(0, days),
+      weeklyRunDays: days,
+      raceGoal: {
+        distance,
+        targetDate: localDateString(
+          addLocalDays(parseLocalDate(START), weeks * 7 - 1)
+        ),
+      },
+      currentDate: START,
+      weekStart: START,
+      easyPaceSPerKm: 300,
+      runningBaseline,
+    });
+    const runner = profile(
+      { ...goalFor[distance] },
+      {
+        benchmark: { distanceM: 5000, timeS: 21 * 60 },
+        vdot: null,
+      }
+    );
+    let seconds = 0;
+    plan.weeks.forEach((week, currentWeek) => {
+      const runPlan = {
+        mode: "race_prep",
+        raceGoal: { distance },
+        totalWeeks: weeks,
+        currentWeek,
+      } as unknown as RunPlan;
+      for (const run of week) {
+        const t = RUN_TEMPLATES.find((x) => x.id === run.templateId);
+        if (!t || racePaceWorkFor(t, runner, runPlan)) continue;
+        seconds += (t.config.tempo?.workSecs ?? []).reduce((a, b) => a + b, 0);
+        seconds += t.config.progression?.finishSec ?? 0;
+      }
+    });
+    return seconds / 60;
+  }
+
+  it("is at least 30 minutes, 12 to 20 weeks, 3 to 7 days", () => {
+    for (const distance of ["half", "marathon"] as const)
+      for (let weeks = 12; weeks <= 20; weeks++)
+        for (const days of [3, 4, 5, 6, 7])
+          expect(
+            thresholdMinutes(distance, weeks, days, regular),
+            `${distance}, ${weeks} weeks, ${days} days`
+          ).toBeGreaterThanOrEqual(30);
+  });
+
+  it("is there with no starting point given, from 13 weeks to a marathon", () => {
+    for (let weeks = 13; weeks <= 20; weeks++)
+      expect(
+        thresholdMinutes("marathon", weeks, 4, null),
+        `${weeks} weeks`
+      ).toBeGreaterThanOrEqual(30);
+    // Twelve weeks hold one tempo before the taper, and it is at race pace.
+    expect(thresholdMinutes("marathon", 12, 4, null)).toBe(0);
+    for (let weeks = 12; weeks <= 20; weeks++)
+      expect(
+        thresholdMinutes("half", weeks, 4, null),
+        `${weeks} weeks`
+      ).toBeGreaterThanOrEqual(30);
+  });
+
+  it("runs cruise intervals at threshold in every week", () => {
+    const goal = profile({ ...goalFor.marathon });
+    for (let week = 0; week < 18; week++)
+      for (const id of ["cruise_3x8", "cruise_3x10"])
+        expect(
+          racePaceWorkFor(template(id), goal, marathonPlan(week)),
+          `${id}, week ${week + 1}`
+        ).toBeNull();
   });
 });
 

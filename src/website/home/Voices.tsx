@@ -5,7 +5,7 @@ import peaks from "@/website/home/voices/peaks.json";
 import TwoTone from "@/website/parts/TwoTone";
 import VoiceClip from "@/website/parts/VoiceClip";
 
-/** The app's two coaches saying the cue the first repeat starts with. A
+/** The app's two coaches saying the cue the first block starts with. A
  *  file of its own, so a page that may not show them yet fetches nothing. */
 export default function Voices({ cue }: { cue: string }) {
   return (
@@ -18,7 +18,7 @@ export default function Voices({ cue }: { cue: string }) {
           src={lottie}
           peaks={peaks.lottie}
           who="Lottie"
-          about="as the first repeat starts"
+          about="as the first block starts"
           words={cue}
         />
         <VoiceClip

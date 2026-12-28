@@ -114,6 +114,16 @@ export const MUSCLES: readonly SiteMuscle[] = [
     to: 20,
     reads: "optimal",
   },
+  {
+    id: "Calves",
+    name: "Calves",
+    sets: 2,
+    main: 2,
+    helping: 0,
+    from: 0,
+    to: 16,
+    reads: "optimal",
+  },
 ];
 
 /** The three Home shows. */
@@ -151,4 +161,4 @@ export const HOME_MUSCLES: readonly SiteMuscle[] = [
 ];
 
 /** Progress’s own line for a week like it. */
-export const MUSCLE_READING = "All 11 muscles on target." as const;
+export const MUSCLE_READING = "All 12 muscles on target." as const;

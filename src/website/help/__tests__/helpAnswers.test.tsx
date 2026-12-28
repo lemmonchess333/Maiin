@@ -27,6 +27,8 @@ function appSource(): string {
   };
   walk("src/pages");
   walk("src/components");
+  // "Something hurts" and "I’m ill" and their answers are said from here.
+  files.push("src/lib/runPause.ts");
   return files
     .map((file) => readFileSync(file, "utf8"))
     .join("\n")

@@ -118,7 +118,7 @@ function planWeek(state: ProgramState, monday: string) {
   };
 }
 
-/** Train's header shows the week's phase word (Taper, Race week, Recovery). */
+/** Train's header shows the week's phase word before and during the race. */
 async function expectTrainWeek(
   page: Page,
   state: ProgramState,
@@ -290,7 +290,15 @@ test("a marathon a year out, with lifting", async ({ page }) => {
         // A marathon's recovery starts with a week off (deep dive D10).
         weekOff = true;
         expect(week.runs, "no run the week after the marathon").toEqual([]);
-        await expectTrainWeek(page, state, monday, experience, "Recovery");
+        // Recovery starts a counter of its own. Neither the lifting cycle's
+        // number nor the finished race block's number should replace it.
+        expect(liftWeekLabel(state, monday, experience)).toBe(
+          "Recovery week 1 of 4"
+        );
+        await openTab(page, TABS.train);
+        await expect(
+          page.getByText(/^Recovery week 1 of 4(?: · |$)/)
+        ).toBeVisible();
         await expect(
           page.getByRole("region", { name: LIFT_WEEK_BANNER.recovery })
         ).toBeVisible();
@@ -312,6 +320,9 @@ test("a marathon a year out, with lifting", async ({ page }) => {
           "no more than three short runs"
         ).toBeLessThanOrEqual(3);
         await expectRunWeek(page, week.runs, monday);
+        await expect(
+          page.getByText(/^Recovery week 2 of 4(?: · |$)/)
+        ).toBeVisible();
         await expect(page.getByText(RUN_RECOVERY)).toBeVisible();
         break;
       }

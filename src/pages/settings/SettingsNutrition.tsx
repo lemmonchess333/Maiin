@@ -22,7 +22,8 @@ import type { ActivityLevel, FitnessGoal } from "@/lib/tdee";
 import { buildGoalWeightPersistPayload } from "@/lib/goalWeightPlan";
 import { profileAge } from "@/lib/age";
 import { logger } from "@/lib/logger";
-import { localDateString } from "@/lib/dateHelpers";
+import { loggedTrainingWeek } from "@/lib/targetEvidence";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { useTrainingFuelData } from "@/hooks/useTrainingFuelData";
 import { resolveProgramGoalMirror } from "./resolveProgramGoalMirror";
 import SettingsSection from "@/components/settings/SettingsSection";
@@ -93,7 +94,8 @@ function SettingsNutritionForm({
   const currentKg = profile.weightKg || 70;
   // The programme Home's targets read (one shared listener), so the protein
   // shown here is the training block's, as on Home.
-  const { program } = useTrainingFuelData(uid, localDateString());
+  const today = useLocalDateKey();
+  const { program, sessions } = useTrainingFuelData(uid, today);
 
   // From the year of birth, else an older account's age (App1, Q57). Only
   // an account with no year of birth edits it here.
@@ -240,6 +242,7 @@ function SettingsNutritionForm({
         updateProfile={updateProfile}
         onRecalculate={() => updateProfile(payload)}
         program={program}
+        logged={loggedTrainingWeek(sessions, today)}
         isPro={isPro}
       />
       {/* The saved foods Log again offers, to correct or remove (F2d's

@@ -369,6 +369,7 @@ describe("the offer's words", () => {
     expect(words.target).toBe(
       "Sedentary sets your target to 2100 kcal, down from 2710 kcal."
     );
+    expect(words.evenly).toBe(true);
     expect(words.caveat).toBe(
       "Steps miss cycling and swimming, so keep Active if you do those."
     );

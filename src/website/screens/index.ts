@@ -29,7 +29,7 @@ export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
   },
   "train-week": screen(
     trainWeek,
-    "The Train page: the week from Monday 8 to Sunday 14 February with its lifts and runs marked, then today’s Full Body A, about 49 minutes, and the first of its four exercises: the barbell squat at 52.5 kg, the bench press at 30 kg and pull-ups."
+    "The Train page: the week from Monday 8 to Sunday 14 February with its lifts and runs marked, then today’s Full Body A, about 56 minutes, an easier one recommended because a hard run is planned for tomorrow, and the choice of all 56 minutes or 49."
   ),
   "set-log": screen(
     setLog,
@@ -37,7 +37,7 @@ export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
   ),
   "muscle-map": screen(
     muscleMap,
-    "Muscles each week: a drawing of a body from the front and the back with the trained muscles filled in, under the words “All 11 muscles on target.”"
+    "Muscles each week: a drawing of a body from the front and the back with the trained muscles filled in, under the words “All 12 muscles on target.”"
   ),
   "food-day": screen(
     foodDay,

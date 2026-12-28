@@ -21,6 +21,9 @@ const readDailyStepTotals = vi.fn();
 vi.mock("@/lib/healthKit", () => ({
   readDailyStepTotals: (...args: unknown[]) => readDailyStepTotals(...args),
 }));
+vi.mock("@/hooks/useBodyweightTrend", () => ({
+  useBodyweightTrend: () => ({ points: [], loading: false, failed: false }),
+}));
 vi.mock("@/hooks/useSteps", () => ({ useSteps: () => h.steps }));
 vi.mock("@/hooks/useLocalDateKey", () => ({
   // Wednesday: the last full week is 2 to 8 November.
@@ -161,8 +164,30 @@ describe("useStepActivityOffer reads", () => {
     expect(recent.result.current.offer).toBeNull();
   });
 
+  it("never proposes fewer calories on top of a cut, even on a quiet week", async () => {
+    h.profile = {
+      ...LIGHT_CUTTER,
+      activityLevel: "active",
+      targetCalories: 2700,
+    };
+    h.days = walked(4000);
+    const { result } = renderHook(() => useStepActivityOffer(2700));
+    await act(async () => void (await Promise.resolve()));
+    expect(readDailyStepTotals).toHaveBeenCalled();
+    expect(result.current.offer).toBeNull();
+    await act(async () => void (await result.current.accept()));
+    expect(h.updateProfile).not.toHaveBeenCalled();
+  });
+
   it("holds a move down for a week with a lift logged in it", async () => {
-    h.profile = { ...LIGHT_CUTTER, activityLevel: "active" };
+    h.profile = {
+      ...LIGHT_CUTTER,
+      activityLevel: "active",
+      goalWeightKg: 90,
+      weeklyRateKg: 0,
+      program: { goal: "recomp", currentPhase: "base" },
+      targetCalories: 3200,
+    };
     h.days = walked(4000);
     const free = renderHook(() => useStepActivityOffer());
     await waitFor(() =>

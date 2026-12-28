@@ -6,17 +6,12 @@ import { setDocGuarded } from "@/lib/firestoreWrite";
 import { settleWrite } from "@/lib/settleWrite";
 import { logger } from "@/lib/logger";
 import { toast } from "@/lib/toast";
-import { readDailyStepTotals } from "@/lib/healthKit";
+import { useActivityWeek } from "./useActivityWeek";
+import { useTargetReduction } from "./useTargetReduction";
 import { buildActivityLevelPersistPayload } from "@/lib/goalWeightPlan";
-import {
-  lastFullStepWeek,
-  stepActivityOffer,
-  type StepActivityOffer,
-} from "@/lib/stepActivity";
-import type { DailyValue } from "@/lib/bodySignals";
+import { stepActivityOffer, type StepActivityOffer } from "@/lib/stepActivity";
 import { activityLevelForPlan } from "@/lib/trainingActivityLevel";
 import { saveActivityLevel } from "./activityLevelSave";
-import { useSteps } from "./useSteps";
 import { useLocalDateKey } from "./useLocalDateKey";
 import { usePlannedTraining } from "./usePlannedTraining";
 import { useTrainingFuelData } from "./useTrainingFuelData";
@@ -48,37 +43,17 @@ export interface UseStepActivityOffer {
  * (`stepsFeedTheTarget`); off the phone, or with Health not connected,
  * nothing is read and there is no offer.
  */
-export function useStepActivityOffer(): UseStepActivityOffer {
+export function useStepActivityOffer(
+  currentTarget?: number
+): UseStepActivityOffer {
   const { user, profile, updateProfile } = useAuth();
   const uid = user?.uid ?? null;
-  const steps = useSteps();
-  const connected =
-    steps.status === "connected" || steps.status === "ambiguous";
   const today = useLocalDateKey();
-  const week = useMemo(() => lastFullStepWeek(today), [today]);
-  const reading = connected && uid !== null;
-
-  const { program, workouts, workoutsLoaded } = useTrainingFuelData(
-    reading ? uid : null,
-    today
-  );
+  const activity = useActivityWeek(uid, today);
+  const { week, connected: reading, days } = activity;
+  const fuel = useTrainingFuelData(reading ? uid : null, today);
+  const { program, workouts, workoutsLoaded } = fuel;
   const plan = usePlannedTraining(reading ? profile : null, program, today);
-
-  const [stepRead, setStepRead] = useState<{
-    uid: string;
-    weekKey: string;
-    days: DailyValue[];
-  } | null>(null);
-  useEffect(() => {
-    if (!reading || !uid) return;
-    let alive = true;
-    void readDailyStepTotals(week.start, week.end).then((days) => {
-      if (alive && days) setStepRead({ uid, weekKey: week.weekKey, days });
-    });
-    return () => {
-      alive = false;
-    };
-  }, [reading, uid, week]);
 
   const [dismissal, setDismissal] = useState<{
     uid: string;
@@ -113,14 +88,14 @@ export function useStepActivityOffer(): UseStepActivityOffer {
   /** The week answered on this screen, so the card goes at once. */
   const [answered, setAnswered] = useState<string | null>(null);
 
-  const found = useMemo(() => {
+  const candidate = useMemo(() => {
     if (!reading || !uid || !profile) return null;
-    if (stepRead?.uid !== uid || stepRead.weekKey !== week.weekKey) return null;
+    if (!days) return null;
     if (dismissal?.uid !== uid || !workoutsLoaded) return null;
     if (answered === `${uid}:${week.weekKey}`) return null;
     const offer = stepActivityOffer({
       storedLevel: profile.activityLevel,
-      dailySteps: stepRead.days,
+      dailySteps: days,
       todayKey: today,
       liftDays: workouts.map((w) => w.date),
       dismissedAtMs: dismissal.at,
@@ -139,14 +114,22 @@ export function useStepActivityOffer(): UseStepActivityOffer {
     const now = buildActivityLevelPersistPayload(profile, offer.from, "chosen");
     // A change that would also move the goal phase is not this offer's,
     // and one the calorie floor swallows changes nothing.
-    if (!next.keepsPhase || next.targetCalories === now.targetCalories)
+    const displayed =
+      currentTarget ?? profile.targetCalories ?? now.targetCalories;
+    // A stale formula could make the actual change go the opposite way.
+    if (
+      !next.keepsPhase ||
+      (offer.direction === "down"
+        ? next.targetCalories >= displayed
+        : next.targetCalories <= displayed)
+    )
       return null;
     return { offer, next, before: profile };
   }, [
     reading,
     uid,
     profile,
-    stepRead,
+    days,
     week.weekKey,
     dismissal,
     workoutsLoaded,
@@ -155,7 +138,18 @@ export function useStepActivityOffer(): UseStepActivityOffer {
     workouts,
     plan.planned,
     plan.pending,
+    currentTarget,
   ]);
+  const lower =
+    candidate?.offer.direction === "down"
+      ? {
+          profile: candidate.before,
+          level: candidate.offer.to,
+          target: candidate.next.targetCalories,
+        }
+      : null;
+  const check = useTargetReduction(lower, today, plan.planned, fuel, activity);
+  const found = check.allowed ? candidate : null;
 
   const saveKeep = useCallback(async (forUid: string): Promise<boolean> => {
     try {

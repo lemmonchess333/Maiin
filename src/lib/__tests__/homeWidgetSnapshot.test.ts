@@ -207,6 +207,20 @@ describe("the Today widget's day", () => {
     });
   });
 
+  it("a run taken out of a crowded week is not called skipped (D1)", () => {
+    const today = runToday();
+    const runDay = {
+      ...today.run!.runDay!,
+      status: "skipped" as const,
+      skipReason: "crowded" as const,
+    };
+    expect(
+      widgetToday(
+        input({ session: { ...today, run: { ...today.run!, runDay } } })
+      ).kicker
+    ).toBe("Not this week");
+  });
+
   it("a day with two: the one still to do leads, with how many are done", () => {
     const both = session({
       type: "both",
@@ -516,6 +530,21 @@ describe("the snapshot", () => {
         input({ streak: { days: 12, best: 20, loggedToday: false } })
       ).streak?.nextDay
     ).toBeNull();
+  });
+
+  it("shows the same recoverable three days as Home without counting tomorrow", () => {
+    const snapshot = homeWidgetSnapshot(
+      input({
+        streak: { days: 0, pickUpDays: 3, best: 3, loggedToday: false },
+      })
+    );
+    expect(snapshot.streak).toEqual({
+      date: WEDNESDAY,
+      days: 3,
+      best: 3,
+      loggedToday: false,
+      nextDay: null,
+    });
   });
 
   it("writes whole numbers for food and water, and names the water step", () => {

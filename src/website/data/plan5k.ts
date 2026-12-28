@@ -17,9 +17,9 @@ export const PLAN_5K: SitePlan = {
     {
       week: 1,
       start: "2027-01-04",
-      km: 16.9,
-      runMinutes: 115,
-      liftMinutes: 113,
+      km: 19.8,
+      runMinutes: 135,
+      liftMinutes: 117,
       runs: 3,
       lifts: 2,
       days: [
@@ -31,9 +31,9 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body A",
               short: "Full A",
-              line: "54 min",
-              minutes: 54,
-              sets: 14,
+              line: "58 min",
+              minutes: 58,
+              sets: 15,
               exercises: [
                 {
                   id: "squat",
@@ -53,9 +53,16 @@ export const PLAN_5K: SitePlan = {
                 {
                   id: "romanian-deadlift",
                   name: "Romanian Deadlift",
-                  sets: 3,
+                  sets: 2,
                   reps: 8,
                   kg: 40,
+                },
+                {
+                  id: "standing-calf-raise",
+                  name: "Standing Calf Raise",
+                  sets: 2,
+                  reps: 10,
+                  kg: 15,
                 },
               ],
             },
@@ -81,11 +88,11 @@ export const PLAN_5K: SitePlan = {
           sessions: [
             {
               kind: "easy",
-              name: "Easy 30 min, strides",
-              short: "Easy 30",
+              name: "Easy 50 min, strides",
+              short: "Easy 50",
               line: "6:31 to 7:20 /km",
-              minutes: 30,
-              km: 4.3,
+              minutes: 50,
+              km: 7.2,
               pace: [391, 440],
             },
           ],
@@ -181,9 +188,9 @@ export const PLAN_5K: SitePlan = {
     {
       week: 2,
       start: "2027-01-11",
-      km: 18.3,
-      runMinutes: 125,
-      liftMinutes: 113,
+      km: 19.7,
+      runMinutes: 135,
+      liftMinutes: 117,
       runs: 3,
       lifts: 2,
       days: [
@@ -195,9 +202,9 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body A",
               short: "Full A",
-              line: "54 min",
-              minutes: 54,
-              sets: 14,
+              line: "58 min",
+              minutes: 58,
+              sets: 15,
               exercises: [
                 {
                   id: "squat",
@@ -217,9 +224,16 @@ export const PLAN_5K: SitePlan = {
                 {
                   id: "romanian-deadlift",
                   name: "Romanian Deadlift",
-                  sets: 3,
+                  sets: 2,
                   reps: 9,
                   kg: 40,
+                },
+                {
+                  id: "standing-calf-raise",
+                  name: "Standing Calf Raise",
+                  sets: 2,
+                  reps: 11,
+                  kg: 15,
                 },
               ],
             },
@@ -245,11 +259,11 @@ export const PLAN_5K: SitePlan = {
           sessions: [
             {
               kind: "easy",
-              name: "Easy 40 min, strides",
-              short: "Easy 40",
+              name: "Easy 50 min, strides",
+              short: "Easy 50",
               line: "6:31 to 7:20 /km",
-              minutes: 40,
-              km: 5.8,
+              minutes: 50,
+              km: 7.2,
               pace: [391, 440],
             },
           ],
@@ -345,9 +359,9 @@ export const PLAN_5K: SitePlan = {
     {
       week: 3,
       start: "2027-01-18",
-      km: 18.8,
-      runMinutes: 125,
-      liftMinutes: 99,
+      km: 20.2,
+      runMinutes: 135,
+      liftMinutes: 106,
       runs: 3,
       lifts: 2,
       days: [
@@ -359,9 +373,9 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body A",
               short: "Full A",
-              line: "48 min",
-              minutes: 48,
-              sets: 12,
+              line: "55 min",
+              minutes: 55,
+              sets: 14,
               exercises: [
                 {
                   id: "squat",
@@ -384,6 +398,13 @@ export const PLAN_5K: SitePlan = {
                   sets: 2,
                   reps: 10,
                   kg: 40,
+                },
+                {
+                  id: "standing-calf-raise",
+                  name: "Standing Calf Raise",
+                  sets: 2,
+                  reps: 12,
+                  kg: 15,
                 },
               ],
             },
@@ -410,11 +431,11 @@ export const PLAN_5K: SitePlan = {
           sessions: [
             {
               kind: "easy",
-              name: "Easy 40 min",
-              short: "Easy 40",
+              name: "Easy 50 min",
+              short: "Easy 50",
               line: "6:31 to 7:20 /km",
-              minutes: 40,
-              km: 5.8,
+              minutes: 50,
+              km: 7.2,
               pace: [391, 440],
             },
           ],
@@ -510,9 +531,9 @@ export const PLAN_5K: SitePlan = {
     {
       week: 4,
       start: "2027-01-25",
-      km: 18,
-      runMinutes: 117,
-      liftMinutes: 99,
+      km: 16.9,
+      runMinutes: 112,
+      liftMinutes: 106,
       runs: 3,
       lifts: 2,
       days: [
@@ -524,9 +545,9 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body A",
               short: "Full A",
-              line: "48 min",
-              minutes: 48,
-              sets: 12,
+              line: "55 min",
+              minutes: 55,
+              sets: 14,
               exercises: [
                 {
                   id: "squat",
@@ -550,6 +571,13 @@ export const PLAN_5K: SitePlan = {
                   reps: 11,
                   kg: 40,
                 },
+                {
+                  id: "standing-calf-raise",
+                  name: "Standing Calf Raise",
+                  sets: 2,
+                  reps: 13,
+                  kg: 15,
+                },
               ],
             },
           ],
@@ -560,11 +588,11 @@ export const PLAN_5K: SitePlan = {
           sessions: [
             {
               kind: "hard",
-              name: "4 × 1K",
-              short: "4 × 1K",
+              name: "4 × 4 min",
+              short: "4 × 4 min",
               line: "5:01 to 5:09 /km",
-              minutes: 45,
-              km: 7.7,
+              minutes: 40,
+              km: 6.6,
               pace: [301, 309],
             },
           ],
@@ -675,9 +703,9 @@ export const PLAN_5K: SitePlan = {
     {
       week: 5,
       start: "2027-02-01",
-      km: 19.9,
-      runMinutes: 135,
-      liftMinutes: 101,
+      km: 21.3,
+      runMinutes: 145,
+      liftMinutes: 108,
       runs: 3,
       lifts: 2,
       days: [
@@ -689,9 +717,9 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body A",
               short: "Full A",
-              line: "48 min",
-              minutes: 48,
-              sets: 12,
+              line: "55 min",
+              minutes: 55,
+              sets: 14,
               exercises: [
                 {
                   id: "squat",
@@ -714,6 +742,13 @@ export const PLAN_5K: SitePlan = {
                   sets: 2,
                   reps: 12,
                   kg: 40,
+                },
+                {
+                  id: "standing-calf-raise",
+                  name: "Standing Calf Raise",
+                  sets: 2,
+                  reps: 14,
+                  kg: 15,
                 },
               ],
             },
@@ -740,11 +775,11 @@ export const PLAN_5K: SitePlan = {
           sessions: [
             {
               kind: "easy",
-              name: "Easy 40 min",
-              short: "Easy 40",
+              name: "Easy 50 min",
+              short: "Easy 50",
               line: "6:31 to 7:20 /km",
-              minutes: 40,
-              km: 5.8,
+              minutes: 50,
+              km: 7.2,
               pace: [391, 440],
             },
           ],
@@ -848,7 +883,7 @@ export const PLAN_5K: SitePlan = {
       start: "2027-02-08",
       km: 24.2,
       runMinutes: 159,
-      liftMinutes: 80,
+      liftMinutes: 83,
       runs: 3,
       lifts: 2,
       days: [
@@ -860,8 +895,8 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body A",
               short: "Full A",
-              line: "35 min",
-              minutes: 35,
+              line: "38 min",
+              minutes: 38,
               sets: 8,
               exercises: [
                 {
@@ -882,9 +917,16 @@ export const PLAN_5K: SitePlan = {
                 {
                   id: "romanian-deadlift",
                   name: "Romanian Deadlift",
-                  sets: 2,
+                  sets: 1,
                   reps: 8,
                   kg: 40,
+                },
+                {
+                  id: "standing-calf-raise",
+                  name: "Standing Calf Raise",
+                  sets: 1,
+                  reps: 15,
+                  kg: 15,
                 },
               ],
             },
@@ -1019,7 +1061,7 @@ export const PLAN_5K: SitePlan = {
       start: "2027-02-15",
       km: 13.9,
       runMinutes: 95,
-      liftMinutes: 80,
+      liftMinutes: 83,
       runs: 3,
       lifts: 2,
       days: [
@@ -1031,8 +1073,8 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body A",
               short: "Full A",
-              line: "35 min",
-              minutes: 35,
+              line: "38 min",
+              minutes: 38,
               sets: 8,
               exercises: [
                 {
@@ -1053,9 +1095,16 @@ export const PLAN_5K: SitePlan = {
                 {
                   id: "romanian-deadlift",
                   name: "Romanian Deadlift",
-                  sets: 2,
+                  sets: 1,
                   reps: 8,
                   kg: 40,
+                },
+                {
+                  id: "standing-calf-raise",
+                  name: "Standing Calf Raise",
+                  sets: 1,
+                  reps: 15,
+                  kg: 15,
                 },
               ],
             },
@@ -1190,7 +1239,7 @@ export const PLAN_5K: SitePlan = {
       start: "2027-02-22",
       km: 13.7,
       runMinutes: 86,
-      liftMinutes: 32,
+      liftMinutes: 34,
       runs: 4,
       lifts: 1,
       days: [
@@ -1202,8 +1251,8 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body A",
               short: "Full A",
-              line: "32 min",
-              minutes: 32,
+              line: "34 min",
+              minutes: 34,
               sets: 8,
               exercises: [
                 {
@@ -1224,9 +1273,16 @@ export const PLAN_5K: SitePlan = {
                 {
                   id: "romanian-deadlift",
                   name: "Romanian Deadlift",
-                  sets: 2,
+                  sets: 1,
                   reps: 8,
                   kg: 20,
+                },
+                {
+                  id: "standing-calf-raise",
+                  name: "Standing Calf Raise",
+                  sets: 1,
+                  reps: 15,
+                  kg: 7.5,
                 },
               ],
             },

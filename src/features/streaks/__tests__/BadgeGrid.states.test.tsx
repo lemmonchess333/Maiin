@@ -65,6 +65,14 @@ describe("BadgeGrid's states", () => {
     expect(screen.queryByText(BADGE_DEFINITIONS[0].name)).toBeNull();
   });
 
+  it("shows the same recoverable count as Home and the calendar", () => {
+    streaks({ currentStreak: 0, pickUp: { was: 3, will: 5 } });
+    render(<BadgeGrid />);
+    expect(screen.getByText("Current streak").parentElement).toHaveTextContent(
+      /^3Current streak$/
+    );
+  });
+
   it("says the read failed, and tries again on request", () => {
     streaks({ loadFailed: true, currentStreak: 0, longestStreak: 0 });
     render(<BadgeGrid />);

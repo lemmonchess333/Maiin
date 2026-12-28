@@ -49,6 +49,8 @@ interface TrainingFuelData {
   program: ProgramState | null;
   workouts: WorkoutRow[];
   runs: RunRow[];
+  /** Same eligible, queued and saved sessions as the diary. */
+  sessions: readonly TrainingTimelineSession[];
   workoutsLoaded: boolean;
   runsLoaded: boolean;
 }
@@ -56,6 +58,7 @@ const EMPTY: TrainingFuelData = {
   program: null,
   workouts: [],
   runs: [],
+  sessions: [],
   workoutsLoaded: false,
   runsLoaded: false,
 };
@@ -123,7 +126,6 @@ interface Entry {
   value: TrainingFuelData;
   liftSessions: TrainingTimelineSession[];
   runSessions: TrainingTimelineSession[];
-  allSessions: TrainingTimelineSession[];
   listeners: Set<() => void>;
   stop: () => void;
   /** Asks again for whatever failed to be read. */
@@ -147,7 +149,6 @@ export function subscribeTrainingFuel(
       value: EMPTY,
       liftSessions: [],
       runSessions: [],
-      allSessions: [],
       listeners: new Set(),
       stop: () => {},
       retry: () => {},
@@ -171,7 +172,7 @@ export function subscribeTrainingFuel(
         owner.runSessions = sessionsPatch.runs;
       }
       if (sessionsPatch) {
-        owner.allSessions = [...owner.liftSessions, ...owner.runSessions];
+        owner.value.sessions = [...owner.liftSessions, ...owner.runSessions];
       }
       owner.listeners.forEach((listener) => listener());
     };
@@ -313,7 +314,7 @@ export function useTrainingTimelineSessions(
   const snapshot = useCallback(
     () =>
       uid
-        ? (entries.get(`${uid}/${today}`)?.allSessions ?? EMPTY_SESSIONS)
+        ? (entries.get(`${uid}/${today}`)?.value.sessions ?? EMPTY_SESSIONS)
         : EMPTY_SESSIONS,
     [uid, today]
   );

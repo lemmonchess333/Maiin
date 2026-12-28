@@ -263,7 +263,7 @@ league line until 24 December 2026; neither is drawn.
 ### streaks/
 
 - `useStreaks.tsx` — Streak calculation & management; reads the earned badges, writes none
-- `restDays.ts` — the plan's rest days, which keep the streak without a log (App1 Q32); a person with no plan has none
+- `restDays.ts` — the plan's rest days, which keep the streak without a log (App1 Q32), and the days held for being ill or hurt, which it stands still over (D2); a person with no plan has neither
 - `badges.ts` — The badge catalogue (names, tiers, art); `badgeProgress.ts` draws a ring from `badgeEarning.ts`, the client copy of the server's rules
 - `BadgeGrid.tsx` / `BadgeEarnedModal.tsx` — Badge display & celebration UI
 - `BadgeShelf.tsx` — a profile's badges, above its medals (`TrophyCase`): the newest few on anyone's, and on your own "See all" opens `BadgeGrid` in place (`?badges=all`, spelled by `src/lib/badgeShelfLink.ts`). It was a tab under Analytics until Trim1 call 3(c)

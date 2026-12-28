@@ -76,7 +76,9 @@ export function SessionFacts({
         <div>
           <dt>
             {/* The plan prints one pace for it, and that is the easy part's. */}
-            {session.name.endsWith("with marathon pace") ? "Easy pace" : "Pace"}
+            {/ with (half )?marathon pace$/.test(session.name)
+              ? "Easy pace"
+              : "Pace"}
           </dt>
           <dd>
             {session.kind === "long" && session.pace === undefined
@@ -115,7 +117,12 @@ export default function SessionPanel({
   const head = (
     <>
       <p className="session-when">{when}</p>
-      <h3 className="site-session">{session.name}</h3>
+      <h3 className="site-session">
+        {/* "3 × 8 min" stays on one line. */}
+        {session.name.replace(/\d+ × \d+ min$/, (dose) =>
+          dose.replaceAll(" ", "\u00a0")
+        )}
+      </h3>
     </>
   );
   return (

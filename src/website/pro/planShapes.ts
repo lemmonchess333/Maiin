@@ -24,7 +24,7 @@ export const HALF_PLAN = {
 /** The told week, day by day. */
 export const TOLD_WEEK = [
   { key: "mon", kind: "lift", short: "Full A" },
-  { key: "tue", kind: "hard", short: "3 × 2K" },
+  { key: "tue", kind: "hard", short: "3 × 8 min" },
   { key: "wed", kind: "easy", short: "Easy 40" },
   { key: "thu", kind: "rest", short: "Rest" },
   { key: "fri", kind: "lift", short: "Full B" },

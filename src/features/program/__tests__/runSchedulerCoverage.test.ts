@@ -36,11 +36,8 @@
  * silent-fallback risk.
  */
 import { describe, it, expect } from "vitest";
-import {
-  generateRacePlanV2,
-  recoveryWeeksForDistance,
-  type ScheduledRunDay,
-} from "../runScheduler";
+import { generateRacePlanV2, type ScheduledRunDay } from "../runScheduler";
+import { recoveryWeeksForDistance } from "../runPlanTiming";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 

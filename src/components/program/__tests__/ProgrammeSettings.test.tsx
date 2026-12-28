@@ -56,7 +56,7 @@ import type { ProgramState } from "@/features/program/programTypes";
 import type { ProgramReadiness } from "@/features/program/useProgram";
 import type { DatedRun } from "@/features/program/layoffDetection";
 import { buildPlan } from "@/features/program/planBuilder";
-import { localDateString } from "@/lib/dateHelpers";
+import { localDateString, localWeekKey } from "@/lib/dateHelpers";
 import { SPORT_CHANGE } from "@/test/journeyScreens";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 
@@ -785,7 +785,34 @@ describe("ProgrammeSettings — waits for the programme it is built on", () => {
       programState: { weekNumber: number };
     };
     expect(payload.baseProgramState).toEqual(LOADED);
+    expect(payload).not.toHaveProperty("supportsTrainingPause");
     expect(payload.programState.weekNumber).toBe(5);
+  });
+
+  it("marks the lift editor's save when the original run plan is paused", async () => {
+    const paused: ProgramState = {
+      ...LOADED,
+      runPlan: {
+        mode: "rolling",
+        rollingGoal: "build_10k",
+        pause: {
+          kind: "ill",
+          since: localDateString(),
+          askedWeek: localWeekKey(),
+        },
+      },
+    };
+    setup({}, undefined, { programState: paused });
+    pickFocus("Get stronger");
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^save$/i }));
+    await vi.waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+    const payload = configureSpy.mock.calls[0][0];
+    expect(payload).toMatchObject({
+      baseProgramState: paused,
+      supportsTrainingPause: true,
+    });
+    expect(payload).not.toHaveProperty("programState.supportsTrainingPause");
   });
 
   it("a failed load says so, and Save changes opens nothing", () => {

@@ -7,6 +7,7 @@ import {
   migrateProgramState,
 } from "./migrations";
 import { sameStoredValue } from "./stateTransition";
+import { withLegsBeforeRace } from "./beforeRace";
 import {
   raceWeekNeedsBuilding,
   starterWeekNeedsBuilding,
@@ -40,10 +41,14 @@ export function homeProgramSnapshot(
     raceWeekNeedsBuilding(programState, profile, today) ||
     starterWeekNeedsBuilding(programState, profile);
   return {
-    programState: repaired,
+    // Drawn here and not waited for: nothing Home does needs it stored.
+    programState: withLegsBeforeRace(repaired, profile.weekSchedule, today),
     needsMaintenance:
       sessionPending ||
       repaired !== programState ||
+      // A race left as not run: a run of it saved late lays its week again
+      // (`weekAsRaceSaid`), and only the engine reads the runs.
+      !!programState.raceUnrun ||
       !sameStoredValue(raw, programState),
     sessionPending,
   };

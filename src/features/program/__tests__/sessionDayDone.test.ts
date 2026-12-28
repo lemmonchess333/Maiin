@@ -11,6 +11,7 @@
  * progression changes only the day's lifts; the last test here holds that.
  */
 import { describe, it, expect } from "vitest";
+import { sessionDayContext, sessionDayFor } from "../sessionDay";
 import {
   applySessionProgression,
   sessionPrescription,
@@ -218,6 +219,47 @@ describe("a finished session, applied", () => {
       expect(progressedFirst.workouts[0].exercises[0]).not.toEqual(
         before.workouts[0].exercises[0]
       );
+    }
+  );
+});
+
+describe("pain on running and the day's lifts", () => {
+  it.each(["sore", "stopped", "ladder"] as const)(
+    "protects only lower-body work during %s, without a miss or a permanent change",
+    (kind) => {
+      const state = plan();
+      state.runPlan = {
+        mode: "rolling",
+        pause: { kind, since: "2026-09-07", askedWeek: "2026-09-07" },
+      } as ProgramState["runPlan"];
+      const day = state.workouts[0];
+      const ctx = sessionDayContext(state, null);
+      const adjusted = sessionDayFor(day, "full", ctx);
+      const [leg, upper] = adjusted.exercises;
+      expect(leg.weight).toBe(kind === "stopped" ? 50 : 85);
+      expect(leg.sets).toBe(2);
+      expect(upper).toEqual(day.exercises[1]);
+      expect(day.exercises[0].weight).toBe(100);
+      for (const variant of [
+        "express30",
+        "easier_today",
+        "time_budget",
+      ] as const) {
+        const trimmed = sessionDayFor(day, variant, ctx);
+        expect(trimmed.exercises[0].weight).toBe(leg.weight);
+        expect(trimmed.exercises[0].sets).toBeLessThanOrEqual(leg.sets);
+      }
+      const result = applySessionProgression(state, 0, {
+        completionId: "c1",
+        date: "2026-09-10",
+        prescription: sessionPrescription(adjusted, "c1", day.exercises),
+        setLogs: [[{ weight: leg.weight, reps: 4, completed: true }]],
+      });
+      expect(result.workouts[0].exercises[0]).toEqual(day.exercises[0]);
+      const usual = sessionDayContext({ ...state, runPlan: undefined }, null);
+      expect(sessionDayFor(day, "full", usual)).toBe(day);
+      const done = { ...day, completed: true };
+      expect(sessionDayFor(done, "full", ctx)).toBe(done);
     }
   );
 });

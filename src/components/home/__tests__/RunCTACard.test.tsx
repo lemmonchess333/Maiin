@@ -308,6 +308,49 @@ describe("RunCTACard — an interval session's rest", () => {
     expect(easier).not.toHaveTextContent(/easy between|about 55 min/);
   });
 
+  it("drops the trial an easy run offers once that run is being recorded", () => {
+    const offers = {
+      ...runDay("easy_40", "easy"),
+      trainingBasis: {
+        originalTemplateId: "time_trial_5k",
+        confirmedAt: "2026-12-01",
+        reason: "trialOffer" as const,
+      },
+    };
+    const card = (recording: boolean) => (
+      <RunCTACard
+        unit="km"
+        dose="40 min"
+        todayRun={offers}
+        startTarget={runStartTarget(offers)}
+        navigate={vi.fn()}
+        inProgress={
+          recording
+            ? {
+                sport: "run",
+                name: "Easy 40",
+                sets: null,
+                elapsedSeconds: 9,
+                resumeTarget: "/run?resume=1",
+              }
+            : undefined
+        }
+      />
+    );
+    const { container, rerender } = render(card(false));
+    expect(
+      screen.getByRole("heading", { name: "Easy 40 or 5K time trial" })
+    ).toBeVisible();
+    expect(container).toHaveTextContent("40 min");
+    rerender(card(true));
+    expect(screen.getByRole("heading", { name: "Easy 40" })).toBeVisible();
+    // Once recording starts the live clock replaces the planned duration.
+    expect(container).not.toHaveTextContent(/time trial|40 min/);
+    expect(container).toHaveTextContent("in progress");
+    expect(container).toHaveTextContent("0:09");
+    expect(screen.getByRole("button", { name: "Resume run" })).toBeVisible();
+  });
+
   it("keeps its full name where the line says something else", () => {
     render(
       <RunCTACard

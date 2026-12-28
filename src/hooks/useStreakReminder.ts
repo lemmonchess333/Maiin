@@ -53,7 +53,8 @@ import {
  *      covers the mid-day case, but we re-check here on every eval to
  *      avoid scheduling a stale reminder right after a fresh log.
  *   5. `restToday` is false — one of the plan's rest days keeps the streak
- *      with no log (App1 Q32), so there is nothing to remind about.
+ *      with no log (App1 Q32), and a day held for being ill or hurt leaves
+ *      it standing (D2), so there is nothing to remind about.
  */
 
 /**
@@ -158,6 +159,8 @@ export function firstWeekNudgeAction(state: {
    * elsewhere (another phone, the push sender) leaves nothing armed here.
    */
   sharedNudge?: { dateKey: string; mine: boolean } | null;
+  /** The plan changed after this phone armed today's one-shot. */
+  restToday?: boolean;
   /** Tomorrow, the evening it would fire, is one of the plan's rest days
    *  (`useStreaks().restTomorrow`): "a quick log today keeps it going"
    *  would not be true then, and from the day after the streak is past 1,
@@ -171,7 +174,14 @@ export function firstWeekNudgeAction(state: {
   const marker =
     state.firstWeekNudgeDateKey ?? (shared?.mine ? shared.dateKey : null);
   if (marker) {
-    if (marker === state.todayKey && state.hasLoggedToday) return "cancel";
+    // A planned rest or pause can land after the reminder was armed. It
+    // also takes precedence over re-arming this phone's shared claim.
+    if (
+      (marker === state.todayKey &&
+        (state.hasLoggedToday || state.restToday)) ||
+      (marker > state.todayKey && state.restTomorrow)
+    )
+      return "cancel";
     if (shared?.mine && marker >= state.todayKey) return "rearm";
     return "none";
   }
@@ -436,8 +446,8 @@ export function useStreakReminderInternal(
   // and a later log day (still below the `>= 2` floor) may retry.
   //
   // Once the account-wide claim commits, the server sends nothing, so the
-  // armed notification is the only nudge there will be: it is never
-  // cancelled for a later change of state or a failed marker write. The
+  // armed notification is the only nudge there will be. A log or rest on
+  // its fire day cancels it, a failed marker write does not. The
   // marker write is retried, and a phone that lost it reads its own claim
   // back and arms again for the claimed date. A claim that could not reach
   // the server leaves the notification armed and is tried again on the next
@@ -490,6 +500,7 @@ export function useStreakReminderInternal(
         firstWeekNudgeDateKey,
         todayKey: format(new Date(), "yyyy-MM-dd"),
         sharedNudge,
+        restToday,
         restTomorrow,
       });
       if (action === "cancel") {
@@ -576,6 +587,7 @@ export function useStreakReminderInternal(
     firstWeekNudgeDateKey,
     currentStreak,
     hasLoggedToday,
+    restToday,
     restTomorrow,
     save,
   ]);

@@ -60,9 +60,7 @@ const runner = (
   easyPace: number
 ): ReturnRunner => ({
   answers,
-  race: { distanceM, timeS },
-  weeklyMinutes,
-  longestMinutes,
+  before: { race: { distanceM, timeS }, weeklyMinutes, longestMinutes },
   easyPace,
 });
 /** 2:29 for the marathon, six runs and eight hours a week. */
@@ -227,17 +225,25 @@ const minutesOf = (id: string, pace: number) => {
 const isHard = (id: string) =>
   ["tempo", "intervals"].includes(typeOf(id)) ||
   !!templateOf(id).config.backToBack;
+/** B6: a long run with race pace in it is one of its week's two hard days,
+ *  and the week gives up a session for it. */
+const isRacePaceLong = (ids: string) => /\blong_\d+k_h?mp\b/.test(ids);
 const isLong = (id: string) =>
   typeOf(id) === "long" && !templateOf(id).config.backToBack;
 
-const weekOf = (ids: readonly string[], pace: number) => ({
+/** B7: an easy run that offers the trial in Keep fit, which is a hard day
+ *  for whoever takes it. */
+const offersTrial = (run: ScheduledRunDay) =>
+  run.trainingBasis?.reason === "trialOffer";
+
+const weekOf = (ids: readonly string[], pace: number, offers = 0) => ({
   ids: ids.join(" "),
   minutes: Math.round(ids.reduce((sum, id) => sum + minutesOf(id, pace), 0)),
   /** The long run in minutes, or the easy run in its place. */
   long: Math.round(
     Math.max(0, ...ids.filter(isLong).map((id) => minutesOf(id, pace)))
   ),
-  hard: ids.filter(isHard).length,
+  hard: ids.filter((id) => isHard(id) || isRacePaceLong(id)).length + offers,
 });
 type Week = ReturnType<typeof weekOf>;
 
@@ -275,11 +281,15 @@ function returnsOf(one: Case) {
     const weeksFor = (comingBack: ComingBack | null) =>
       weeksOf(one, comingBack)
         .slice(first, first + WEEKS_READ)
-        .map((runs) => ({
-          runs,
-          whole: weekOf(idsOf(runs), pace),
-          ahead: weekOf(idsOf(runs.filter((run) => run.date! >= back)), pace),
-        }));
+        .map((runs) => {
+          const read = (some: ScheduledRunDay[]) =>
+            weekOf(idsOf(some), pace, some.filter(offersTrial).length);
+          return {
+            runs,
+            whole: read(runs),
+            ahead: read(runs.filter((run) => run.date! >= back)),
+          };
+        });
     return {
       back,
       before,
@@ -299,11 +309,13 @@ function returnsOf(one: Case) {
 }
 
 /** The most a week may hold over the longest week back before it: the larger
- *  of two fifths and 50 minutes. A return's shares step up faster than a
+ *  of two fifths and 55 minutes. A return's shares step up faster than a
  *  build's 15%, on the way to running the person has done, and runs come in
- *  tens of minutes. Tropos heuristics. */
+ *  tens of minutes and the long run in rungs of 2 km. It was 50 until Keep
+ *  fit had room to grow (B7): 200 minutes a week, 19 days off, is 127 and
+ *  then 182 where the plan's own is 224. Tropos heuristics. */
 const STEP_SHARE = 1.4;
-const STEP_MINUTES = 50;
+const STEP_MINUTES = 55;
 /** The most a long run grows by: half an hour, or a rung of 2 km where that
  *  is longer; and a minute, as weeks are read in whole ones. */
 const longStep = (pace: number) => Math.max((2 * pace) / 60, 30) + 1;
@@ -410,8 +422,18 @@ describe.each(Object.entries(CASES))("%s", (_, one) => {
           if (week === 0) expect.soft(first?.type, label).toBe("easy");
           const at = returnWeekOf(comingBack, runs[0].weekKey!);
           if (!at) {
-            if (!plan.whole.ids.includes("back_to_back"))
-              expect.soft(whole.hard, label).toBe(plan.whole.hard);
+            if (plan.whole.ids.includes("back_to_back")) return;
+            // B6: a long run still climbing back holds no race pace. Two
+            // sessions a week get back the one it took the place of; a week
+            // with room for one keeps that one.
+            const isTwoSessions =
+              runs.length > 3 || !isRacePaceLong(plan.whole.ids);
+            expect.soft(whole.hard, label).toBeLessThanOrEqual(plan.whole.hard);
+            expect
+              .soft(whole.hard, label)
+              .toBeGreaterThanOrEqual(
+                plan.whole.hard - (isTwoSessions ? 0 : 1)
+              );
             return;
           }
           // An easy week of runs long enough keeps some quick running.

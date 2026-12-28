@@ -19,6 +19,8 @@ import { afterStepOffer } from "./bodyweightSteps";
 import { keptSwap, type SessionSwap } from "./sessionSwap";
 import type { SessionSuperset } from "./superset";
 
+import { withCalfRaiseChoice } from "./calfRaise";
+import { legCaution, legWork } from "./painAdjustedLift";
 import { loadsTheLegs } from "./easierToday";
 import { plannedSupersets } from "./planSupersets";
 import { WELCOME_BACK_DAYS } from "./liftLayoff";
@@ -267,7 +269,8 @@ export function applySessionProgression(
     ex: T
   ): T => (returning ? withoutMisses(ex) : ex);
   const settings = state.settings ?? DEFAULT_PROGRAM_SETTINGS;
-  return {
+  // A swap kept in the plan can be the calf raise's.
+  return withCalfRaiseChoice(state, {
     ...state,
     workouts: state.workouts.map((day, index) =>
       index !== dayIndex
@@ -332,6 +335,16 @@ export function applySessionProgression(
                 baseline.sets
               );
               if (!read) return swap ? start : legacy ? baseline : stored;
+              // Pain-adjusted work is deliberately below target. Freeze
+              // the planned slot, including its failure count and next load.
+              const pause = state.runPlan?.pause;
+              if (
+                pause &&
+                pause.since <= session.date &&
+                legCaution(pause.kind) &&
+                legWork(start)
+              )
+                return swap ? start : stored;
               // An easier session's weights are lighter by design, and a
               // lighter week's sessions are easy by design: either can move
               // a weight up, never down, and says nothing else (Lift4 (8)).
@@ -418,7 +431,7 @@ export function applySessionProgression(
             }),
           }
     ),
-  };
+  });
 }
 
 /**

@@ -66,6 +66,7 @@ const restrictedIdentities = lazyMod("./lib/restrictedIdentities");
 const {
   mergeChangedFields,
   ProgrammeConflictError,
+  sameStoredValue,
 } = require("./lib/stateTransition");
 const {
   wholeRaceGoal,
@@ -1021,6 +1022,11 @@ exports.completeOnboarding = functions
       // gates SHAPE; this strips arbitrary
       // top-level fields a client could inject into its own programState doc.
       const onbProgram = sanitizeProgramState(programState);
+      healthConsent.assertPlanHealthConsent(
+        onbProgram.value,
+        setupHealthConsent,
+        functions.https.HttpsError
+      );
       if (onbProgram.dropped.length > 0) {
         functions.logger.warn(
           "completeOnboarding.programState_dropped_fields",
@@ -1055,10 +1061,18 @@ exports.completeOnboarding = functions
           );
         }
         const nextProfileData = { ...profileData };
-        // The agreement given in this setup, dated by the server.
-        nextProfileData.healthDataConsent = healthConsent.healthConsentRecord(
-          admin.firestore.FieldValue.serverTimestamp()
-        );
+        // Another device can accept newer wording while setup is open.
+        // The transaction preserves that answer and its original date.
+        const agreed = existingData.healthDataConsent;
+        if (
+          !healthConsent.hasCurrentHealthConsent(agreed) ||
+          agreed.version <= setupHealthConsent.version
+        ) {
+          nextProfileData.healthDataConsent = healthConsent.healthConsentRecord(
+            admin.firestore.FieldValue.serverTimestamp(),
+            setupHealthConsent
+          );
+        }
 
         // The account's first and only setup: when it finished, the sport
         // it began with and the journey, which stays stamped, always 2, for
@@ -1413,9 +1427,42 @@ exports.configurePlan = functions
               transaction.get(publicRef),
             ]);
           if (!!base !== currentPlan.exists) throw new ProgrammeConflictError();
+          // The direct-write transition stamp is a Firestore Timestamp.
+          // Its callable JSON representation differs from the live object.
+          // It describes that earlier write and is not a plan field.
+          const baseline = { ...base };
+          const live = currentPlan.data() || {};
+          delete baseline.planTransitionAt;
+          delete live.planTransitionAt;
           const next = base
-            ? mergeChangedFields(base, cfgProgram.value, currentPlan.data())
+            ? mergeChangedFields(baseline, cfgProgram.value, live)
             : cfgProgram.value;
+          // An earlier app rebuilds the week without the pause. Never
+          // replace a paused week with its full workouts in that case.
+          // This capability flag cannot grant the health agreement.
+          if (
+            live.runPlan?.pause &&
+            data.supportsTrainingPause !== true &&
+            !sameStoredValue(live.runPlan.pause, next.runPlan?.pause)
+          ) {
+            throw new functions.https.HttpsError(
+              "failed-precondition",
+              "Update Tropos before editing a plan with training on hold."
+            );
+          }
+          // A legacy rebuild omits the past days on hold. They remain
+          // part of the streak even after the active pause has ended.
+          if (
+            Array.isArray(live.runsOff) &&
+            live.runsOff.length &&
+            (!Array.isArray(next.runsOff) || !next.runsOff.length)
+          )
+            next.runsOff = live.runsOff;
+          healthConsent.assertPlanHealthConsent(
+            next,
+            currentProfile.data()?.healthDataConsent,
+            functions.https.HttpsError
+          );
           const before = Object.fromEntries(
             Object.keys(profileUpdates).map((key) => [
               key,
@@ -3528,7 +3575,9 @@ async function eveningReminderArmed(uid, now, timezone) {
   ]);
   const pushState = stateSnap.data() || {};
   if (pushState.lastStreakNudgeDateKey === todayKey) return false;
-  const streak = streakSnap.data() || {};
+  // After a pause the root is what legacy versions may share.
+  const storedStreak = streakSnap.data() || {};
+  const streak = storedStreak.privateStreak ?? storedStreak;
   if (streak.lastActiveDate === todayKey) return false;
   if (keptToday({ ...streak, timezone }, now)) return false;
   if (savableStreak({ ...streak, timezone }, now) >= STREAK_NUDGE_MIN_STREAK)
@@ -3621,7 +3670,9 @@ async function maybeSendStreakNudge(uid, now, profile, sharedPushConsent) {
     db.doc(`users/${uid}/settings/pushState`).get(),
   ]);
 
-  const streak = streakSnap.data() || {};
+  // After a pause the root is what legacy versions may share.
+  const storedStreak = streakSnap.data() || {};
+  const streak = storedStreak.privateStreak ?? storedStreak;
   const pushState = stateSnap.data() || {};
   const lastNudgeDateKey = pushState.lastStreakNudgeDateKey || null;
   const firstWeekNudgeDateKey = pushState.firstWeekNudgeDateKey || null;

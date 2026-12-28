@@ -79,9 +79,14 @@ export type Account = keyof typeof ACCOUNTS;
 /**
  * Files besides `scripts/seed-*.ts` that the seed chain reads, so a
  * change to them reseeds the rig (`seed:rich` builds this week's
- * challenges with the server's own definitions).
+ * challenges with the server's own definitions, and every seeded account
+ * holds the health agreement's version: seeded under an older one, it opens
+ * on "Your health details" and no signed-in feature can start).
  */
-export const SEED_EXTRA_INPUTS = ["functions/lib/challengeDefs.js"] as const;
+export const SEED_EXTRA_INPUTS = [
+  "functions/lib/challengeDefs.js",
+  "src/lib/healthConsent.ts",
+] as const;
 
 /** The app's base path (`vite.config.ts`). */
 export const BASE_PATH = "/Maiin/";

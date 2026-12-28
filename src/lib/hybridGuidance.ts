@@ -20,6 +20,7 @@
  *
  * Pure + deterministic.
  */
+import { isVolumeEligible, type RunRecord } from "./runStatsEligibility";
 import {
   HARD_RUN_TYPES,
   type RunPlannedType,
@@ -45,4 +46,13 @@ export function isHardRun(run: {
     return HARD_RUN_TYPES.has(type);
   }
   return run.duration >= UNTYPED_LONG_RUN_SECONDS;
+}
+
+/** A saved run that can affect the next lift. A skipped slot, an invalid
+ * track or a run saved for the record alone is never evidence of effort. */
+export function countedHardRun(run: RunRecord): boolean {
+  return isVolumeEligible(run) && isHardRun({
+    duration: run.duration ?? 0,
+    activityType: run.activityType,
+  });
 }

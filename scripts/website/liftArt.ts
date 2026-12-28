@@ -6,7 +6,7 @@
  *   black ground in one box, so they stack without a jump, with the ground
  *   that shows between a leg and the bar cleared too. Squat's go to
  *   `src/website/home/art/`, whose Monday they stand in.
- * - `thumb-<id>.webp`: a card cut-out at twice the size a list draws it,
+ * - `thumb-<id>.webp`: a card cut-out at twice the largest size a list draws it,
  *   and `lift-<id>.webp`, the same for the lift being logged.
  *
  *   node --import tsx scripts/website/liftArt.ts
@@ -16,6 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { contentBox, cutOut } from "../art/keying";
+import { WEEK6 } from "../../src/website/data/week";
 import { MOVES, SWAPS } from "../../src/website/lifting/figures";
 import { clearGaps } from "./clearGaps";
 
@@ -59,8 +60,8 @@ for (const [lift, { frames, width, home }] of Object.entries(POSES)) {
   }
 }
 
-/** The lifts of the session a visitor logs. */
-const SESSION = ["squat", "bench-press", "pull-ups", "romanian-deadlift"];
+/** The lifts of the session a visitor logs, the told week's Monday. */
+const SESSION = (WEEK6.days[0].sessions[0].exercises ?? []).map(({ id }) => id);
 
 const thumbs = new Set([...Object.keys(MOVES), ...SESSION]);
 for (const swaps of Object.values(SWAPS))
@@ -78,12 +79,12 @@ for (const id of thumbs) {
         fit: "contain",
         background: "#0000",
       })
-      .webp({ quality, alphaQuality: 80, effort: 6 })
+      .webp({ quality, alphaQuality: 60, effort: 6 })
       .toFile(join(out, `${name}-${id}.webp`));
     return info.size;
   };
-  bytes += await file("thumb", 176, 76);
-  if (SESSION.includes(id)) bytes += await file("lift", 640, 74);
+  bytes += await file("thumb", 176, 64);
+  if (SESSION.includes(id)) bytes += await file("lift", 640, 66);
 }
 console.log(
   `${String(thumbs.size)} thumbs, ${String(Math.round(bytes / 1024))} kB`

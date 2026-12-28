@@ -111,6 +111,28 @@ describe("usePaceInsightFromRuns — what it offers", () => {
     expect(settings.result.current.insight).toBeNull();
   });
 
+  it("reads only the efforts since three weeks off (F3)", () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+    const runs = [
+      { ...run(), id: "before", completedAt: daysAgo(60) },
+      { ...run(), id: "back", completedAt: daysAgo(35), activityType: "easy" },
+      { ...run(), id: "since", completedAt: daysAgo(15) },
+    ];
+    renderHook(() => usePaceInsightFromRuns(runs));
+    expect(H.engineRuns.map((effort) => effort.id)).toEqual(["since"]);
+    // Two weeks off is no such break.
+    renderHook(() =>
+      usePaceInsightFromRuns([
+        ...runs,
+        { ...run(), id: "mid", completedAt: daysAgo(46), activityType: "easy" },
+      ])
+    );
+    expect(H.engineRuns.map((effort) => effort.id)).toEqual([
+      "before",
+      "since",
+    ]);
+  });
+
   it.each(["faster", "slower"] as const)(
     "%s paces are one tap, and the paces are all it writes",
     async (direction) => {

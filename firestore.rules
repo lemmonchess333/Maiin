@@ -655,20 +655,23 @@ service cloud.firestore {
     /* healthDataConsent (Priv1 call 1): the person's agreement to Tropos
        storing their health details, and when they gave it. An account set
        up before setup asked is asked once on its next open, and agreeing
-       there writes exactly { at: request.time, version: 1 }: the server's
-       time, the wording asked now (src/lib/healthConsent.ts, pinned to the
-       version here by healthConsent.cross.test.ts). Setup's agreement is
+       there writes exactly { at: request.time, version }: the server's time
+       and the wording that device displayed. Build 38 still asks v1. A
+       delayed v1 write must never replace an explicit v2. Setup's agreement is
        written by completeOnboarding with the Admin SDK. A create never
        carries it, and an update cannot remove it, backdate it or store
        anything else beside it. */
     function healthDataConsentValid() {
       let consent = request.resource.data.healthDataConsent;
+      let prior = resource.data.get('healthDataConsent', null);
       return consent is map
         && consent.keys().hasOnly(['at', 'version'])
         && consent.keys().hasAll(['at', 'version'])
         && consent.at == request.time
         && consent.version is int
-        && consent.version == 1;
+        && (consent.version == 2 || consent.version == 1)
+        && (!(prior is map) || !(prior.get('version', null) is int)
+          || prior.version <= consent.version);
     }
 
     function healthDataConsentUnchangedOrValid() {
@@ -1038,8 +1041,53 @@ service cloud.firestore {
       allow write: if isOwnerAndNotDeleting(uid);
     }
     match /users/{uid}/programState/{doc} {
+      // The v1 app can still save its normal plans and recorded runs.
+      // A new pause or its saved history needs the separate v2 answer.
+      function recordsRecovery(data) {
+        let plan = data.get('runPlan', null);
+        let back = plan is map ? plan.get('comingBack', null) : null;
+        let off = data.get('runsOff', null);
+        return (off != null && off != [])
+          || (plan is map && plan.get('pause', null) != null)
+          || (back is map && back.keys().hasAny([
+              'pausedFrom', 'climbsFrom', 'longestOn', 'asAfterDaysOff',
+              'startsLow', 'fromPain', 'alternateWeeks', 'expected'
+            ]));
+      }
+      function recoveryAgreed() {
+        let consent = getAfter(/databases/$(database)/documents/users/$(uid))
+          .data.get('healthDataConsent', null);
+        return consent is map && consent.get('at', null) is timestamp
+          && consent.get('version', null) is int && consent.version >= 2;
+      }
+      function compatiblePlan() {
+        return !recordsRecovery(request.resource.data) || recoveryAgreed();
+      }
+      // A rebuild from a device unaware of recovery must not erase the
+      // past days on hold. Even a full plan reset keeps this history.
+      function keepsRecoveryHistory() {
+        let before = resource.data.get('runsOff', null);
+        let after = request.resource.data.get('runsOff', null);
+        return !(before is list) || before.size() == 0
+          || (after is list && after.size() > 0);
+      }
+      // An older client rebuilds the run plan on Monday, losing a pause it
+      // cannot read. A client ending one deliberately stamps this write.
+      // An old stamp copied back with the plan does not count.
+      function keepsPauseOrResumes() {
+        let before = resource.data.get('runPlan', null);
+        let after = request.resource.data.get('runPlan', null);
+        return !(before is map)
+          || !(before.get('pause', null) is map)
+          || (after is map && after.get('pause', null) is map)
+          || request.resource.data.get('planTransitionAt', null) == request.time;
+      }
       allow read: if isOwner(uid);
-      allow write: if isOwnerAndNotDeleting(uid);
+      allow create: if isOwnerAndNotDeleting(uid) && compatiblePlan();
+      allow delete: if isOwnerAndNotDeleting(uid);
+      allow update: if isOwnerAndNotDeleting(uid)
+        && (doc != 'current' || (keepsPauseOrResumes() && keepsRecoveryHistory()))
+        && compatiblePlan();
     }
     /* The streak's figures are the app's to write. Its earned badges and
        early_bird's days are the server's (App1 Q33, functions/lib/
@@ -1048,10 +1096,20 @@ service cloud.firestore {
        and no client deletes the document (the deletion executor sweeps
        it). */
     match /users/{uid}/streaks/{doc} {
+      // Legacy clients write the streak and its public mirror in a single
+      // batch. Once a private record exists, only a recalculation of both
+      // views can replace it. A stale merge still carries the previous stamp.
+      function freshPrivateStreak() {
+        let next = request.resource.data.get('privateStreak', null);
+        return (next is map && next.get('writtenAt', null) == request.time)
+          || (next == null && (resource == null || !('privateStreak' in resource.data)));
+      }
       allow read: if isOwner(uid);
       allow create: if isOwnerAndNotDeleting(uid)
+        && freshPrivateStreak()
         && !request.resource.data.keys().hasAny(['badges', 'earlyLogDays']);
       allow update: if isOwnerAndNotDeleting(uid)
+        && freshPrivateStreak()
         && !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['badges', 'earlyLogDays']);
       allow delete: if false;

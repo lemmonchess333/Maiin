@@ -199,7 +199,7 @@ function hardRun(session: SiteSession) {
     words: `${NUMBER_WORDS[work.length] ?? `${String(work.length)} times`} ${
       Number.isInteger(first.km)
         ? `${String(first.km)} km`
-        : `${String(first.minutes)} min`
+        : `${String(first.minutes)} minutes`
     }`,
   };
 }

@@ -15,6 +15,7 @@ export function chooseQualityRunSlots({
   count,
   weekSchedule,
   otherDemanding = [],
+  easyBeforeLong = false,
 }: {
   availableDays: readonly number[];
   longDay: number;
@@ -23,6 +24,9 @@ export function chooseQualityRunSlots({
   /** Run26 (2): other demanding days the week already holds (an ultra's
    *  back-to-back run), kept apart from as the long run is. */
   otherDemanding?: readonly number[];
+  /** B8: a gentler plan's: two days between the session and the long run
+   *  after it, where a day clear of the long run and of lifting allows. */
+  easyBeforeLong?: boolean;
 }): number[] {
   const days = [...new Set(availableDays)]
     .filter(
@@ -44,6 +48,8 @@ export function chooseQualityRunSlots({
       choice.filter(
         (day) => weekSchedule.find((slot) => slot.day === day)?.type === "both"
       ).length,
+      choice.filter((day) => easyBeforeLong && (longDay - day + 7) % 7 <= 2)
+        .length,
       -Math.min(...gaps),
       ...choice.map(weekPosition),
     ];
@@ -207,7 +213,7 @@ export function plannedQualityRunDays(
 ): number[] {
   const days = new Set<number>();
   for (const run of runDays ?? []) {
-    if (run.status === "skipped") continue;
+    if (run.status === "skipped" || run.status === "race_no_show") continue;
     const id = run.userOverride || run.templateId;
     const type = RUN_TEMPLATES.find((t) => t.id === id)?.type ?? run.type;
     if (type === "tempo" || type === "intervals") days.add(run.dayIndex);

@@ -192,13 +192,16 @@ describe("a base week's light quality (Run24 (5))", () => {
     expect(light(plan("half", 16, 4, { recentLayoff: "detrained" }))).toEqual(
       []
     );
+    // B8: gentler, where the plan holds one a week, holds one every other.
+    const gentler = plan("half", 16, 4, {
+      easyPaceSPerKm: 345,
+      tuning: { volume: "standard", difficulty: "gentler" },
+    });
     expect(
-      light(
-        plan("half", 16, 4, {
-          tuning: { volume: "standard", difficulty: "gentler" },
-        })
-      )
-    ).toEqual([]);
+      gentler.weeks
+        .slice(0, 4)
+        .map((week) => week.filter((run) => isQuality(run.templateId)).length)
+    ).toEqual([1, 0, 1, 0]);
     // A block begun as a new runner holds strides until they have run 40
     // minutes in one go (Run24 (8)).
     expect(

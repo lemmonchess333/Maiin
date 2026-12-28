@@ -257,7 +257,9 @@ describe("heatSwapConfig", () => {
   );
 
   it("is an easy run of the minutes, set up as a planned easy run of that length is", () => {
-    const swapped = heatSwapConfig(tempoLaunch, 40);
+    const swapped = heatSwapConfig({ ...tempoLaunch, byFeel: true }, 40);
+    // F3: the easy run has its own easy pace, judged as on any day.
+    expect(swapped.byFeel).toBeUndefined();
     expect(swapped.activityType).toBe("easy");
     expect(swapped.target).toEqual({ type: "time", value: 2400 });
     expect(swapped.segments).toEqual([

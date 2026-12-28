@@ -25,9 +25,9 @@ export const FOUR_LIFTS: readonly HybridDay[] = [
     sessions: [
       {
         kind: "hard",
-        name: "3 × 2K at 10K pace",
-        short: "3 × 2K",
-        minutes: 55,
+        name: "Cruise 3 × 8 min",
+        short: "3 × 8 min",
+        minutes: 41,
       },
     ],
   },
@@ -84,9 +84,9 @@ export const MISSED: Readonly<Record<"mon" | "thu", MissedLift>> = {
         sessions: [
           {
             kind: "hard",
-            name: "3 × 2K at 10K pace",
-            short: "3 × 2K",
-            minutes: 55,
+            name: "Cruise 3 × 8 min",
+            short: "3 × 8 min",
+            minutes: 41,
           },
         ],
       },
@@ -141,9 +141,9 @@ export const MISSED: Readonly<Record<"mon" | "thu", MissedLift>> = {
         sessions: [
           {
             kind: "hard",
-            name: "3 × 2K at 10K pace",
-            short: "3 × 2K",
-            minutes: 55,
+            name: "Cruise 3 × 8 min",
+            short: "3 × 8 min",
+            minutes: 41,
           },
         ],
       },

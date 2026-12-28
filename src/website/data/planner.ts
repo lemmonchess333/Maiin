@@ -110,7 +110,7 @@ export const PLANNER: Readonly<
       start: "2027-02-08",
       km: 24.2,
       runMinutes: 159,
-      liftMinutes: 80,
+      liftMinutes: 83,
       runs: 3,
       lifts: 2,
       days: [
@@ -121,8 +121,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Full Body A",
               short: "Full A",
-              line: "35 min",
-              minutes: 35,
+              line: "38 min",
+              minutes: 38,
               sets: 8,
             },
           ],
@@ -219,10 +219,10 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body B",
-              short: "Full B",
-              line: "45 min",
-              minutes: 45,
+              name: "Full Body A",
+              short: "Full A",
+              line: "42 min",
+              minutes: 42,
               sets: 10,
             },
           ],
@@ -245,10 +245,10 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body C",
-              short: "Full C",
-              line: "40 min",
-              minutes: 40,
+              name: "Full Body B",
+              short: "Full B",
+              line: "45 min",
+              minutes: 45,
               sets: 10,
             },
           ],
@@ -271,10 +271,10 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body A",
-              short: "Full A",
-              line: "42 min",
-              minutes: 42,
+              name: "Full Body C",
+              short: "Full C",
+              line: "40 min",
+              minutes: 40,
               sets: 10,
             },
           ],
@@ -413,8 +413,8 @@ export const PLANNER: Readonly<
     "0": {
       week: 6,
       start: "2027-02-08",
-      km: 25,
-      runMinutes: 164,
+      km: 22.5,
+      runMinutes: 150,
       liftMinutes: 0,
       runs: 3,
       lifts: 0,
@@ -448,11 +448,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "hard",
-              name: "3 × 2K at 10K pace",
-              short: "3 × 2K",
-              line: "5:30 /km",
-              minutes: 55,
-              km: 9.2,
+              name: "Cruise 3 × 8 min",
+              short: "3 × 8 min",
+              line: "5:34 to 5:40 /km",
+              minutes: 41,
+              km: 6.7,
             },
           ],
         },
@@ -511,9 +511,9 @@ export const PLANNER: Readonly<
     "2": {
       week: 6,
       start: "2027-02-08",
-      km: 25,
-      runMinutes: 164,
-      liftMinutes: 103,
+      km: 22.5,
+      runMinutes: 150,
+      liftMinutes: 110,
       runs: 3,
       lifts: 2,
       days: [
@@ -524,9 +524,9 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Full Body A",
               short: "Full A",
-              line: "49 min",
-              minutes: 49,
-              sets: 12,
+              line: "56 min",
+              minutes: 56,
+              sets: 14,
             },
           ],
         },
@@ -535,11 +535,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "hard",
-              name: "3 × 2K at 10K pace",
-              short: "3 × 2K",
-              line: "5:30 /km",
-              minutes: 55,
-              km: 9.2,
+              name: "Cruise 3 × 8 min",
+              short: "3 × 8 min",
+              line: "5:34 to 5:40 /km",
+              minutes: 41,
+              km: 6.7,
             },
           ],
         },
@@ -611,8 +611,8 @@ export const PLANNER: Readonly<
     "3": {
       week: 6,
       start: "2027-02-08",
-      km: 25,
-      runMinutes: 164,
+      km: 22.5,
+      runMinutes: 150,
       liftMinutes: 154,
       runs: 3,
       lifts: 3,
@@ -622,11 +622,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body B",
-              short: "Full B",
+              name: "Full Body A",
+              short: "Full A",
               line: "53 min",
               minutes: 53,
-              sets: 13,
+              sets: 14,
             },
           ],
         },
@@ -648,10 +648,10 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body C",
-              short: "Full C",
-              line: "48 min",
-              minutes: 48,
+              name: "Full Body B",
+              short: "Full B",
+              line: "53 min",
+              minutes: 53,
               sets: 13,
             },
           ],
@@ -661,11 +661,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "hard",
-              name: "3 × 2K at 10K pace",
-              short: "3 × 2K",
-              line: "5:30 /km",
-              minutes: 55,
-              km: 9.2,
+              name: "Cruise 3 × 8 min",
+              short: "3 × 8 min",
+              line: "5:34 to 5:40 /km",
+              minutes: 41,
+              km: 6.7,
             },
           ],
         },
@@ -674,11 +674,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body A",
-              short: "Full A",
-              line: "53 min",
-              minutes: 53,
-              sets: 14,
+              name: "Full Body C",
+              short: "Full C",
+              line: "48 min",
+              minutes: 48,
+              sets: 13,
             },
           ],
         },
@@ -712,8 +712,8 @@ export const PLANNER: Readonly<
     "4": {
       week: 6,
       start: "2027-02-08",
-      km: 25,
-      runMinutes: 164,
+      km: 22.5,
+      runMinutes: 150,
       liftMinutes: 211,
       runs: 3,
       lifts: 4,
@@ -736,11 +736,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "hard",
-              name: "3 × 2K at 10K pace",
-              short: "3 × 2K",
-              line: "5:30 /km",
-              minutes: 55,
-              km: 9.2,
+              name: "Cruise 3 × 8 min",
+              short: "3 × 8 min",
+              line: "5:34 to 5:40 /km",
+              minutes: 41,
+              km: 6.7,
             },
           ],
         },
@@ -816,8 +816,8 @@ export const PLANNER: Readonly<
     "0": {
       week: 6,
       start: "2027-02-08",
-      km: 33.8,
-      runMinutes: 226,
+      km: 32.7,
+      runMinutes: 221,
       liftMinutes: 0,
       runs: 4,
       lifts: 0,
@@ -852,11 +852,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "hard",
-              name: "4 × 1K",
-              short: "4 × 1K",
+              name: "4 × 4 min",
+              short: "4 × 4 min",
               line: "5:01 to 5:09 /km",
-              minutes: 45,
-              km: 7.7,
+              minutes: 40,
+              km: 6.6,
             },
           ],
         },
@@ -902,7 +902,7 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "long",
-              name: "Long 16 km",
+              name: "Long 16 km with half marathon pace",
               short: "Long 16",
               line: "111 min",
               minutes: 111,
@@ -915,9 +915,9 @@ export const PLANNER: Readonly<
     "2": {
       week: 6,
       start: "2027-02-08",
-      km: 33.8,
-      runMinutes: 226,
-      liftMinutes: 103,
+      km: 32.7,
+      runMinutes: 221,
+      liftMinutes: 110,
       runs: 4,
       lifts: 2,
       days: [
@@ -926,11 +926,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body A",
-              short: "Full A",
-              line: "49 min",
-              minutes: 49,
-              sets: 12,
+              name: "Full Body B",
+              short: "Full B",
+              line: "54 min",
+              minutes: 54,
+              sets: 13,
             },
           ],
         },
@@ -952,11 +952,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "hard",
-              name: "4 × 1K",
-              short: "4 × 1K",
+              name: "4 × 4 min",
+              short: "4 × 4 min",
               line: "5:01 to 5:09 /km",
-              minutes: 45,
-              km: 7.7,
+              minutes: 40,
+              km: 6.6,
             },
           ],
         },
@@ -978,11 +978,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body B",
-              short: "Full B",
-              line: "54 min",
-              minutes: 54,
-              sets: 13,
+              name: "Full Body A",
+              short: "Full A",
+              line: "56 min",
+              minutes: 56,
+              sets: 14,
             },
           ],
         },
@@ -1003,7 +1003,7 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "long",
-              name: "Long 16 km",
+              name: "Long 16 km with half marathon pace",
               short: "Long 16",
               line: "111 min",
               minutes: 111,
@@ -1016,8 +1016,8 @@ export const PLANNER: Readonly<
     "3": {
       week: 6,
       start: "2027-02-08",
-      km: 33.8,
-      runMinutes: 226,
+      km: 32.7,
+      runMinutes: 221,
       liftMinutes: 154,
       runs: 4,
       lifts: 3,
@@ -1027,11 +1027,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body B",
-              short: "Full B",
+              name: "Full Body A",
+              short: "Full A",
               line: "53 min",
               minutes: 53,
-              sets: 13,
+              sets: 14,
             },
           ],
         },
@@ -1053,10 +1053,10 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body C",
-              short: "Full C",
-              line: "48 min",
-              minutes: 48,
+              name: "Full Body B",
+              short: "Full B",
+              line: "53 min",
+              minutes: 53,
               sets: 13,
             },
           ],
@@ -1066,11 +1066,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "hard",
-              name: "4 × 1K",
-              short: "4 × 1K",
+              name: "4 × 4 min",
+              short: "4 × 4 min",
               line: "5:01 to 5:09 /km",
-              minutes: 45,
-              km: 7.7,
+              minutes: 40,
+              km: 6.6,
             },
           ],
         },
@@ -1079,11 +1079,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body A",
-              short: "Full A",
-              line: "53 min",
-              minutes: 53,
-              sets: 14,
+              name: "Full Body C",
+              short: "Full C",
+              line: "48 min",
+              minutes: 48,
+              sets: 13,
             },
           ],
         },
@@ -1105,7 +1105,7 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "long",
-              name: "Long 16 km",
+              name: "Long 16 km with half marathon pace",
               short: "Long 16",
               line: "111 min",
               minutes: 111,
@@ -1118,8 +1118,8 @@ export const PLANNER: Readonly<
     "4": {
       week: 6,
       start: "2027-02-08",
-      km: 33.8,
-      runMinutes: 226,
+      km: 32.7,
+      runMinutes: 221,
       liftMinutes: 211,
       runs: 4,
       lifts: 4,
@@ -1150,10 +1150,10 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Lower B",
-              short: "Lower B",
-              line: "49 min",
-              minutes: 49,
+              name: "Lower A",
+              short: "Lower A",
+              line: "45 min",
+              minutes: 45,
               sets: 12,
             },
           ],
@@ -1176,11 +1176,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "hard",
-              name: "4 × 1K",
-              short: "4 × 1K",
+              name: "4 × 4 min",
+              short: "4 × 4 min",
               line: "5:01 to 5:09 /km",
-              minutes: 45,
-              km: 7.7,
+              minutes: 40,
+              km: 6.6,
             },
           ],
         },
@@ -1189,10 +1189,10 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Lower A",
-              short: "Lower A",
-              line: "45 min",
-              minutes: 45,
+              name: "Lower B",
+              short: "Lower B",
+              line: "49 min",
+              minutes: 49,
               sets: 12,
             },
           ],
@@ -1215,7 +1215,7 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "long",
-              name: "Long 16 km",
+              name: "Long 16 km with half marathon pace",
               short: "Long 16",
               line: "111 min",
               minutes: 111,
@@ -1316,7 +1316,7 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "long",
-              name: "Long 16 km",
+              name: "Long 16 km with marathon pace",
               short: "Long 16",
               line: "111 min",
               minutes: 111,
@@ -1331,7 +1331,7 @@ export const PLANNER: Readonly<
       start: "2027-02-08",
       km: 31.7,
       runMinutes: 216,
-      liftMinutes: 103,
+      liftMinutes: 110,
       runs: 4,
       lifts: 2,
       days: [
@@ -1340,11 +1340,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body A",
-              short: "Full A",
-              line: "49 min",
-              minutes: 49,
-              sets: 12,
+              name: "Full Body B",
+              short: "Full B",
+              line: "54 min",
+              minutes: 54,
+              sets: 13,
             },
           ],
         },
@@ -1392,11 +1392,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body B",
-              short: "Full B",
-              line: "54 min",
-              minutes: 54,
-              sets: 13,
+              name: "Full Body A",
+              short: "Full A",
+              line: "56 min",
+              minutes: 56,
+              sets: 14,
             },
           ],
         },
@@ -1417,7 +1417,7 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "long",
-              name: "Long 16 km",
+              name: "Long 16 km with marathon pace",
               short: "Long 16",
               line: "111 min",
               minutes: 111,
@@ -1441,11 +1441,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body B",
-              short: "Full B",
+              name: "Full Body A",
+              short: "Full A",
               line: "53 min",
               minutes: 53,
-              sets: 13,
+              sets: 14,
             },
           ],
         },
@@ -1467,10 +1467,10 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body C",
-              short: "Full C",
-              line: "48 min",
-              minutes: 48,
+              name: "Full Body B",
+              short: "Full B",
+              line: "53 min",
+              minutes: 53,
               sets: 13,
             },
           ],
@@ -1493,11 +1493,11 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Full Body A",
-              short: "Full A",
-              line: "53 min",
-              minutes: 53,
-              sets: 14,
+              name: "Full Body C",
+              short: "Full C",
+              line: "48 min",
+              minutes: 48,
+              sets: 13,
             },
           ],
         },
@@ -1519,7 +1519,7 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "long",
-              name: "Long 16 km",
+              name: "Long 16 km with marathon pace",
               short: "Long 16",
               line: "111 min",
               minutes: 111,
@@ -1564,10 +1564,10 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Lower B",
-              short: "Lower B",
-              line: "49 min",
-              minutes: 49,
+              name: "Lower A",
+              short: "Lower A",
+              line: "45 min",
+              minutes: 45,
               sets: 12,
             },
           ],
@@ -1603,10 +1603,10 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "lift",
-              name: "Lower A",
-              short: "Lower A",
-              line: "45 min",
-              minutes: 45,
+              name: "Lower B",
+              short: "Lower B",
+              line: "49 min",
+              minutes: 49,
               sets: 12,
             },
           ],
@@ -1629,7 +1629,7 @@ export const PLANNER: Readonly<
           sessions: [
             {
               kind: "long",
-              name: "Long 16 km",
+              name: "Long 16 km with marathon pace",
               short: "Long 16",
               line: "111 min",
               minutes: 111,

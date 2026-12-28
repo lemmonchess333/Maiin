@@ -69,12 +69,18 @@ describe("the race plan pages", () => {
     );
   });
 
-  it("calls a session's pace the race's only when they are one figure", () => {
+  it("calls a session's pace the race's only when they are one figure, and counts the long runs", () => {
     const about = (plan: typeof PLAN_5K) =>
       show(<TheTest plan={plan} />).container.textContent;
-    expect(about(PLAN_10K)).toContain("at 5:30 /km, the pace the race asks");
     expect(about(PLAN_5K)).toContain(
       "at 5:18 /km, within a second or two of the pace the race asks"
+    );
+    // Weeks 5, 6 and 7 at 10 km and week 8 at 12, before the race.
+    expect(about(PLAN_10K)).toContain(
+      "covered the distance three times and gone past it once"
+    );
+    expect(about(PLAN_HALF)).toContain(
+      "apart from half marathon pace in part of week 6’s"
     );
   });
 
@@ -177,7 +183,7 @@ describe("/running", () => {
     const chosen = () =>
       document.querySelector<HTMLElement>('.plan-cell[aria-pressed="true"]');
     const first = chosen();
-    expect(first?.textContent).toContain("3 × 2K");
+    expect(first?.textContent).toContain("3 × 8 min");
     first?.focus();
     fireEvent.keyDown(first!, { key: "ArrowRight" });
     fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });

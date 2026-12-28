@@ -29,7 +29,7 @@ import {
 import { cardSessionMinutes } from "@/features/program/expressSession";
 import { liftCardTitle } from "@/lib/liftDayLabel";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
-import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
+import { getScheduledRunStatus, isNotThisWeek } from "@/lib/scheduledRunStatus";
 import { raceDistanceInSentence } from "@/lib/runProgrammeViewModel";
 import {
   addLocalDays,
@@ -89,7 +89,13 @@ export interface HomeWidgetInput {
   freeRunner: boolean;
   raceGoal: { distance: string; targetDate: string } | null | undefined;
   distanceUnit: DistanceUnit;
-  streak: { days: number; best: number; loggedToday: boolean } | null;
+  streak: {
+    days: number;
+    /** The unlit flame's count after one missed day. Valid today only. */
+    pickUpDays?: number;
+    best: number;
+    loggedToday: boolean;
+  } | null;
   food: FoodFigures | null;
   water: WaterFigures | null;
 }
@@ -102,6 +108,8 @@ interface Piece {
   minutes: string;
   /** Done, skipped, or still to do. */
   status: "open" | "done" | "skipped";
+  /** A run taken out of a crowded week (D1): off the week, not skipped. */
+  notThisWeek?: boolean;
   link: string;
   /** The session's drawing, as `drawingFor` names its pose. */
   art: SessionArt | null;
@@ -181,6 +189,7 @@ function runPiece(
     focus,
     minutes,
     status: run?.completed ? "done" : status === "skipped" ? "skipped" : "open",
+    notThisWeek: !!runDay && isNotThisWeek(runDay),
     link: RUN_DAY_LINK(todayKey),
     art: "run-easy",
   };
@@ -334,7 +343,11 @@ export function widgetToday(input: HomeWidgetInput): WidgetDay {
   const open = pieces.filter((p) => p.status === "open");
   if (open.length === 0) {
     const allSkipped = pieces.every((p) => p.status === "skipped");
-    const kicker = allSkipped ? "Skipped today" : "Done today";
+    const kicker = !allSkipped
+      ? "Done today"
+      : pieces.every((p) => p.notThisWeek)
+        ? "Not this week"
+        : "Skipped today";
     return {
       ...base,
       state: "done",
@@ -470,6 +483,7 @@ export function widgetWeek(input: HomeWidgetInput): WidgetWeek | null {
 
 export function homeWidgetSnapshot(input: HomeWidgetInput): HomeWidgetSnapshot {
   const { todayKey } = input;
+  const shown = whole(input.streak?.pickUpDays ?? input.streak?.days ?? 0);
   return {
     version: HOME_WIDGET_SNAPSHOT_VERSION,
     writtenAt: Math.round(input.nowMs),
@@ -484,8 +498,8 @@ export function homeWidgetSnapshot(input: HomeWidgetInput): HomeWidgetSnapshot {
     streak: input.streak
       ? {
           date: todayKey,
-          days: whole(input.streak.days),
-          best: Math.max(whole(input.streak.best), whole(input.streak.days)),
+          days: shown,
+          best: Math.max(whole(input.streak.best), shown),
           loggedToday: input.streak.loggedToday,
           nextDay: input.streak.loggedToday ? whole(input.streak.days) : null,
         }

@@ -56,9 +56,9 @@ export const ANSWER_GROUPS: readonly AnswerGroup[] = [
         id: "ill",
         q: "I’m ill this week. What do I do?",
         a: [
-          "Skip what you can’t do. Your plan doesn’t fall apart over a few missed days.",
-          "On a race plan, the race’s card on **Train** has **Adjust this week**. Choose **I’m not feeling 100%** to swap the harder runs for easy ones. After a longer break, your first run back is an easy one and the weeks after it build up again. If you come back behind, Tropos offers to rebuild the weeks you have left around the same race date.",
-          "Tropos can’t tell whether you’re well enough to train. If you’re not sure, ask a doctor.",
+          "On **Train**, open a day with a run. Your running plan’s card has **Adjust this week**: choose **I’m ill**. With a cold and nothing more, the runs become short and easy. With a fever, chest symptoms, aches or a stomach bug, your runs come off and your lifts wait, until you say you’re better.",
+          "See a doctor if you’re getting worse, or it lasts more than two weeks. Chest pain, fainting or trouble breathing: stop, and get medical help now. Tropos can’t tell whether you’re well enough to train.",
+          "After a longer break, your first run back is an easy one and the weeks after it build up again. If you come back behind on a race plan, Tropos offers to rebuild the weeks you have left around the same race date.",
         ],
         words: "sick unwell cold injury injured holiday pause break",
       },

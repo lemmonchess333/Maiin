@@ -1,4 +1,9 @@
-import { doc, runTransaction, type Firestore } from "firebase/firestore";
+import {
+  doc,
+  runTransaction,
+  serverTimestamp,
+  type Firestore,
+} from "firebase/firestore";
 import { stripUndefined } from "@/lib/firestoreGuards";
 import type { UserProfile } from "@/lib/auth";
 import {
@@ -137,7 +142,17 @@ async function commit(
       transaction.set(profileRef, stripUndefined(patch), { merge: true });
     }
     const saved = { ...next, updatedAt: Date.now() };
-    transaction.set(programRef, stripUndefined(saved));
+    // An old app also drops a pause when it rebuilds a plan on Monday.
+    // Only a transition that knows it is ending a pause stamps that write.
+    // A timestamp read from a previous transition cannot be replayed.
+    const endingPause = current?.runPlan?.pause && !saved.runPlan?.pause;
+    transaction.set(
+      programRef,
+      stripUndefined({
+        ...saved,
+        ...(endingPause ? { planTransitionAt: serverTimestamp() } : {}),
+      })
+    );
     return { state: saved, written: true };
   });
 }

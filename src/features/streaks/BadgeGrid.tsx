@@ -89,10 +89,11 @@ export function BadgeGrid() {
   const reduce = useReducedMotion();
   const {
     currentStreak,
+    pickUp,
     longestStreak,
     allBadges,
     earnedBadges,
-    badgeProgressCtx,
+    badgeProgressCtx: progress,
     loading,
     loadFailed,
     retryLoad,
@@ -114,6 +115,11 @@ export function BadgeGrid() {
   }
   if (loading) return <BadgeGridSkeleton />;
 
+  // The same recoverable count as Home, for display only. The server still
+  // waits for a real log before awarding a new milestone.
+  const badgeProgressCtx = pickUp
+    ? { ...progress, currentStreak: pickUp.was }
+    : progress;
   const categories = Object.keys(CATEGORY_LABELS) as BadgeDef["category"][];
 
   // The single nearest in-progress badge — the goal-gradient nudge.
@@ -172,7 +178,7 @@ export function BadgeGrid() {
                 the record, so it is gold, and the current one is the text
                 colour. */}
             <p className="text-3xl font-extrabold font-figure text-foreground">
-              {currentStreak}
+              {pickUp?.was ?? currentStreak}
             </p>
             <p className="text-xs text-muted-foreground mt-1">Current streak</p>
           </div>

@@ -14,8 +14,9 @@
  * so every existing call site and test import is unchanged.
  */
 const { utcDateString, parseUtcDate } = require("./dateUtils");
-const { resolveRecoveryExit } = require("./runModeResolution");
+const { isSameRace, resolveRecoveryExit } = require("./runModeResolution");
 const raceDayCompletion = require("./raceDayCompletion");
+const { offRecorded, todayFor } = require("./runsOff");
 
 const _utcDateString = utcDateString;
 const _parseUtcDate = parseUtcDate;
@@ -62,6 +63,19 @@ function _findRaceDayRunDay(runDays, raceDate) {
     days.find((rd) => rd && rd.date === raceDate) ||
     days.find((rd) => rd && rd.type === "race") ||
     null
+  );
+}
+
+/** Whether a plan goes on after its race: on the run and walk ladder, or off
+ *  its runs with a bone injury someone is looking after. The app moves it on
+ *  as a plan with no race date (`goesOnWithoutRace`,
+ *  `src/features/program/programMaintenance.ts`), which this sweep, ending
+ *  the race first, took the ladder from half way through. */
+function outlivesTheRace(pause) {
+  return (
+    !!pause &&
+    (pause.kind === "ladder" ||
+      (pause.kind === "stopped" && pause.bone === true))
   );
 }
 
@@ -132,7 +146,10 @@ function _decideReconciliationActions(
   ) {
     const exitMs = _parseUtcDate(runPlan.recoveryEndDate).getTime();
     const graceEndMs = exitMs + RECOVERY_EXIT_GRACE_DAYS * 24 * 60 * 60 * 1000;
-    if (nowMs >= graceEndMs) {
+    const isLeftToTheApp =
+      outlivesTheRace(runPlan.pause) &&
+      isSameRace(profile && profile.raceGoal, runPlan.raceGoal);
+    if (nowMs >= graceEndMs && !isLeftToTheApp) {
       // Firestore `set(merge: true)` does a *recursive* merge of
       // nested maps — fields omitted from `runPlan` inside the
       // payload remain untouched in storage. JS-side `delete cleared.phase`
@@ -182,6 +199,7 @@ function _decideReconciliationActions(
         // gate on raceGoal/runMode, both now falsified) and isn't safely
         // expressible via a recursive merge write.
         clearedRunPlan.raceGoal = null;
+        clearedRunPlan.pause = null;
         profilePayload = { runMode: "freeform", raceGoal: null };
       } else {
         // Newer race set during recovery → stay race_prep with the SUCCESSOR.
@@ -232,7 +250,11 @@ function _decideReconciliationActions(
     if (
       raceDayRunDay &&
       raceDayRunDay.status === "race_no_show" &&
-      daysPast > NO_SHOW_EXIT_GRACE_DAYS
+      daysPast > NO_SHOW_EXIT_GRACE_DAYS &&
+      !(
+        outlivesTheRace(runPlan.pause) &&
+        isSameRace(profile.raceGoal, runPlan.raceGoal)
+      )
     ) {
       const currentRaceGoal = profile.raceGoal || null;
       const exit = resolveRecoveryExit({
@@ -244,6 +266,10 @@ function _decideReconciliationActions(
         // No successor → freeform. Clear raceGoal on the runPlan (deciders read
         // it) and co-write the profile (materialization invariant).
         clearedRunPlan.raceGoal = null;
+        // D2: something hurting, or an illness, was said of this plan's runs
+        // and ends with it. `null` for the merge write, as `phase` above;
+        // kept, it emptied the first week of the next plan, months later.
+        clearedRunPlan.pause = null;
         profilePayload = { runMode: "freeform", raceGoal: null };
       } else {
         // A newer race was declared during the no-show window → keep it.
@@ -292,6 +318,14 @@ function _decideReconciliationActions(
       });
       orphanedGoalCleared = true;
     }
+  }
+
+  // D2: a pause that ends with its plan leaves the days it held, or the
+  // streak held through them is gone overnight (runsOff.js). The merge write
+  // replaces the array, so it is sent whole.
+  if (updatePayload.runPlan && updatePayload.runPlan.pause === null) {
+    const runsOff = offRecorded(programState, todayFor(profile, nowMs));
+    if (runsOff) updatePayload.runsOff = runsOff;
   }
 
   if (

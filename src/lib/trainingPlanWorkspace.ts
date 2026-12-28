@@ -4,12 +4,26 @@ import type {
   WorkoutDay,
 } from "@/features/program/programTypes";
 import { nextUpIndex } from "@/features/program/nextUpCursor";
+import {
+  isLowerBodyDay,
+  raceHasWeekLighter,
+} from "@/features/program/easierToday";
+import { countedHardRun } from "./hybridGuidance";
 import type { UserProfile } from "./auth";
 import type { Workout } from "./savedWorkouts";
 import type { SavedRun } from "./savedRuns";
 import type { ClaimState } from "./scheduledRunCompletion";
 import { getCompletionKind } from "./scheduledRunCompletion";
-import { localWeekKey, parseLocalDate } from "./dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "./dateHelpers";
+import { getScheduledRunStatus, skippedRunLabel } from "./scheduledRunStatus";
+import { nameWithOffer } from "./offeredTrial";
+import { isLongScheduledRun } from "./runSpacing";
+import { isScheduledRaceRunDay } from "./workoutTemplates";
 import { resolveTrainingWindow } from "./trainingResolver";
 import { beforeStart, planStartDayKey } from "./startDay";
 import { LIFT_DAY_STATUS_LABEL } from "@/features/program/liftDayStatus";
@@ -45,6 +59,9 @@ export interface WorkspaceActivity {
    *  the row as it does Home's card. Absent for a run, and for a lift with
    *  no exercise to draw. */
   leadExercise?: string;
+  /** The actual pending session has lower-body work. A race that has
+   *  already lightened the week needs no second suggestion. */
+  loadsLegs?: boolean;
   /** Present for a scheduled run, including one linked to a saved run. */
   runDay?: ScheduledRunDay;
   /** Source eligibility only. The destination picker and active-session guard
@@ -63,6 +80,8 @@ export interface WorkspaceDay {
   dateKey: string;
   dayIndex: number;
   isToday: boolean;
+  /** A counted effort on the previous date, including free runs. */
+  hardRunYesterday?: boolean;
   beforeStart: boolean;
   plannedLift: boolean;
   activities: WorkspaceActivity[];
@@ -169,6 +188,10 @@ export function buildTrainingPlanWorkspace({
     }).days.map((day) => [day.date, planLiftOn(day)])
   );
 
+  const yesterday = localDateString(addLocalDays(parseLocalDate(todayKey), -1));
+  const hardRunYesterday = runs.some(
+    (run) => run.day === yesterday && countedHardRun(run)
+  );
   const days = resolved.map((day): WorkspaceDay => {
     const priorToAccount = beforeStart(day.dateKey, startKey);
     const isPast = day.dateKey < todayKey;
@@ -214,6 +237,9 @@ export function buildTrainingPlanWorkspace({
         id: `lift-day:${day.dateKey}`,
         kind: "lift",
         title: named ? weekNames[named.index] : "Lift day",
+        ...(named &&
+          !raceHasWeekLighter(programState?.raceWeek) &&
+          isLowerBodyDay(named.workout) && { loadsLegs: true }),
         leadExercise: named
           ? leadExerciseOf(named.workout.exercises)
           : undefined,
@@ -253,7 +279,7 @@ export function buildTrainingPlanWorkspace({
             ? "Marked complete"
             : "Completed"
         : day.run.status === "skipped"
-          ? "Skipped"
+          ? skippedRunLabel(planned)
           : day.run.status === "race_no_show"
             ? "Race not recorded"
             : isPast
@@ -273,9 +299,12 @@ export function buildTrainingPlanWorkspace({
       activities.push({
         id: `planned-run:${planned.id ?? day.dateKey}`,
         kind: "run",
-        title: day.run.template
-          ? runTemplateName(day.run.template.name, unit)
-          : runTypeTitle(planned.type),
+        title: nameWithOffer(
+          day.run.template
+            ? runTemplateName(day.run.template.name, unit)
+            : runTypeTitle(planned.type),
+          done ? null : planned
+        ),
         meta: [label, dose].filter(Boolean).join(" · "),
         href: claimedRun
           ? `/run/${encodeURIComponent(claimedRun.id)}`
@@ -315,6 +344,8 @@ export function buildTrainingPlanWorkspace({
       dateKey: day.dateKey,
       dayIndex: day.dayIndex,
       isToday: day.dateKey === todayKey,
+      ...(day.dateKey === todayKey &&
+        hardRunYesterday && { hardRunYesterday: true }),
       beforeStart: priorToAccount,
       plannedLift,
       activities,
@@ -335,6 +366,23 @@ export function buildTrainingPlanWorkspace({
     latest.meta = [LIFT_DAY_STATUS_LABEL.missed, latest.meta]
       .filter(Boolean)
       .join(" · ");
+  }
+  // D4: with other runs still to do this week, the long run is the one to
+  // keep, as a crowded week keeps it (`crowdedWeek`). A Tropos heuristic.
+  // Race week keeps the race, and an ultra's pair its first.
+  const open = days
+    .filter((day) => day.dateKey >= todayKey)
+    .flatMap((day) => day.activities)
+    .filter(({ runDay, completed }) =>
+      runDay ? !completed && getScheduledRunStatus(runDay) === "planned" : false
+    );
+  if (
+    weekKey === localWeekKey(parseLocalDate(todayKey)) &&
+    open.length > 1 &&
+    !open.some(({ runDay }) => isScheduledRaceRunDay(runDay!))
+  ) {
+    const long = open.find(({ runDay }) => isLongScheduledRun(runDay!));
+    if (long) long.meta = `${long.meta} · Keep this one`;
   }
   const nextIndex = nextUpIndex(programState);
   const week = trainingWeek({

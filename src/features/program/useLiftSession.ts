@@ -4,6 +4,8 @@ import type { SessionsInFlight } from "@/hooks/useSessionsInFlight";
 import { useAuth } from "@/lib/auth";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { RESUME_PARAM } from "@/lib/resumeParam";
+import { liftsWait, runsAreOff } from "@/lib/runPause";
+import type { ClaimState } from "@/lib/scheduledRunCompletion";
 import {
   resumableLift,
   resumableWorkout,
@@ -13,6 +15,7 @@ import {
 import type { EasierTodayRecommendation } from "./easierToday";
 import type { SessionVariant } from "./expressSession";
 import { nextPlanLiftIndex } from "@/lib/layOutWeek";
+import type { WeekRun } from "@/lib/weekRuns";
 import { localDateString, localWeekKey } from "@/lib/dateHelpers";
 import { openLiftSession } from "./openLiftSession";
 import { weekRolloverAnchor } from "./programMaintenance";
@@ -108,11 +111,17 @@ export function useLiftSession({
   linkedDay,
   viewingHistory,
   savedWorkouts = [],
+  savedRuns = [],
+  runClaims,
 }: {
   programState: ProgramState | null;
   /** The saved lift sessions read for the screen (`useWorkouts`): a day a
    *  plan lift was done on is taken, as the week's layout takes it. */
   savedWorkouts?: ReadonlyArray<{ id: string; date: string }>;
+  /** Same evidence as the calendar, without another query. */
+  savedRuns?: readonly WeekRun[];
+  /** Present only when Train knows which scheduled runs are still due. */
+  runClaims?: Map<string, ClaimState>;
   /** The sessions under way on this phone (`useSessionsInFlight`), read
    *  again as a workout closes. */
   inFlight: SessionsInFlight & { refresh: () => void };
@@ -126,17 +135,17 @@ export function useLiftSession({
   const [searchParams, setSearchParams] = usePageSearchParams();
 
   // Today index: the session the week lays next, the one Home offers too
-  // (`nextPlanLiftIndex`: the next-up cursor's, unless a slid leg day would
-  // land on the long run's eve, Eng1 call 3).
+  // when a delayed leg day needs to give way to a run.
   const todayIndex = useMemo(() => {
     if (!programState || viewingHistory) return -1;
     return nextPlanLiftIndex(
       programState,
       profile ?? null,
       localDateString(new Date()),
-      savedWorkouts
+      savedWorkouts,
+      savedRuns
     );
-  }, [programState, viewingHistory, profile, savedWorkouts]);
+  }, [programState, viewingHistory, profile, savedWorkouts, savedRuns]);
 
   const [sessionDayIndex, setSessionDayIndex] = useState<number | null>(null);
   // The week rollover waits while a session is open, so its finish lands on
@@ -177,7 +186,11 @@ export function useLiftSession({
   const hardRunBefore = useHardRunBefore();
   const easierRecommendation = useEasierTodayRecommendation(
     programState?.workouts[expressChooserDay ?? todayIndex],
-    programState?.raceWeek
+    programState?.raceWeek,
+    runsAreOff(programState?.runPlan?.pause)
+      ? undefined
+      : programState?.runDays,
+    runClaims
   );
 
   const planLifts = useMemo(
@@ -310,6 +323,10 @@ export function useLiftSession({
     setSessionDayIndex(index);
   }, []);
 
+  // D2: with an illness the lifts wait. A link that starts one, kept from
+  // before it was said, only opens the day; one under way still resumes.
+  const waits = liftsWait(programState?.runPlan?.pause);
+
   // The plan page's week reset opens a day's Express session (XB1 call 2).
   const expressRequested = searchParams.get("express") === "1";
   // Home's links, read below.
@@ -346,10 +363,11 @@ export function useLiftSession({
       },
       { replace: true }
     );
+    if (waits) return;
     const day = linkedDay === null ? null : linkPlan.workouts[linkedDay];
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-shot deep link, consumed above
     if (day && !day.completed && !day.skipped) setExpressChooserDay(linkedDay);
-  }, [expressRequested, linkPlan, linkedDay, setSearchParams]);
+  }, [expressRequested, linkPlan, waits, linkedDay, setSearchParams]);
 
   // Home's Today card links here with `?day=N&start=1` (DS3): Start on Home
   // begins the session. Begin it the way the day's own Start does, once,
@@ -373,7 +391,7 @@ export function useLiftSession({
       },
       { replace: true }
     );
-    if (viewingHistory || linkedDay === null) return;
+    if (viewingHistory || waits || linkedDay === null) return;
     const day = linkPlan.workouts[linkedDay];
     if (!day || day.completed || day.skipped) return;
     /* eslint-disable react-hooks/set-state-in-effect -- a one-shot reaction
@@ -393,6 +411,7 @@ export function useLiftSession({
     startRequested,
     easierRequested,
     linkPlan,
+    waits,
     viewingHistory,
     linkedDay,
     liftBudget,

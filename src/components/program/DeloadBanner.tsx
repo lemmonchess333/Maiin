@@ -56,11 +56,15 @@ interface DeloadBannerProps {
    *  passed; or not run. */
   lastRace?: "run" | "past" | "not-run";
   /** In the week after a race: the days with nothing heavy for the legs
-   *  (`legFreeLine`), null after a race too short to have any. */
+   *  (`legFreeLine`), null after a race too short to have any. In the week
+   *  before race week: the days whose leg lifts are light
+   *  (`lightLegsBeforeLine`), null where every weight is the plan's. */
   legFree?: string | null;
   /** How the week after that one starts, where it is not simply the plan
    *  again (`weekAfterNextLine`). */
   nextWeek?: string | null;
+  /** Whether a week to build in is left after it, in a race plan. */
+  buildsAgain?: boolean;
   /** In a taper, that the leg lifts are still a step back from the race
    *  before it (`legsComingBack`). */
   legsBack?: boolean;
@@ -70,6 +74,9 @@ interface DeloadBannerProps {
   /** Lift4 (10): today is one of the race's rest days (`isRaceRestDay`),
    *  when a session not done is skipped, so the banner says why. */
   raceRest?: boolean;
+  /** In a run-only plan's week after a race: next week is still recovery,
+   *  or one the plan keeps easy (`easingBackFrom`). */
+  runsStayEasy?: boolean;
   /** PROGRAM-DELOAD-01: applies the deload to the active week (the
    *  server `applyDeloadWeek` command). Resolves true on success —
    *  the banner fires the reserved `action: 'applied'` telemetry;
@@ -141,7 +148,9 @@ export default function DeloadBanner({
   legsBack = false,
   nextRaceIn = null,
   raceRest = false,
+  runsStayEasy = false,
   returning = false,
+  buildsAgain = true,
   onApply,
   dismissed: dismissedProp,
   onDismiss,
@@ -171,7 +180,9 @@ export default function DeloadBanner({
     sport === "run" && returning && !raceRest && raceWeek !== "race"
       ? {
           title: "First week back",
-          body: "Every run is easy this week, and the plan builds again from here.",
+          body: buildsAgain
+            ? "No hard sessions this week, and the plan builds again from here."
+            : "No hard sessions this week.",
         }
       : sport === "run"
         ? raceRest && (raceWeek === "taper" || raceWeek === "race")
@@ -192,7 +203,9 @@ export default function DeloadBanner({
               : raceWeek === "after"
                 ? {
                     title: "Recovery",
-                    body: "Easy recovery mileage this week after the race. The full plan is back next week.",
+                    body: runsStayEasy
+                      ? "Recovery this week after the race, and next week is easy too."
+                      : "Easy recovery mileage this week after the race. The full plan is back next week.",
                   }
                 : {
                     title: "Lighter week",
@@ -209,9 +222,16 @@ export default function DeloadBanner({
           : raceWeek === "taper"
             ? {
                 title: "Taper",
-                body: legsBack
-                  ? "Fewer sets this week so you start the race fresh, with your leg lifts a little lighter after your last race."
-                  : "Fewer sets this week, at the same weights, so you start the race fresh.",
+                body: [
+                  legsBack
+                    ? "Fewer sets this week so you start the race fresh, with your leg lifts a little lighter after your last race."
+                    : legFree
+                      ? "Fewer sets this week, so you start the race fresh."
+                      : "Fewer sets this week, at the same weights, so you start the race fresh.",
+                  legFree,
+                ]
+                  .filter(Boolean)
+                  .join(" "),
               }
             : raceWeek === "race"
               ? {

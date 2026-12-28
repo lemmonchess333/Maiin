@@ -18,7 +18,14 @@ const RUNS: readonly [RegExp, string][] = [
   [/^Medium-long/, "Easy pace, and the longest run of the midweek."],
   [/strides/, "Easy, with a few short, quick strides near the end."],
   [/^Easy/, "Slow enough to hold a conversation."],
-  [/with marathon pace/, "Easy first, with marathon pace in the second half."],
+  [
+    /with marathon pace/,
+    "Easy first, with stretches at marathon pace in the second half.",
+  ],
+  [
+    /with half marathon pace/,
+    "Easy first, with stretches at half marathon pace in the second half.",
+  ],
   [/^Long/, "Easy all the way. Time on your feet is the point."],
 ];
 

@@ -27,6 +27,14 @@ import ScheduleLayoutSheet from "@/components/program/ScheduleLayoutSheet";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import { canUndoMove, type UndoRunMove } from "@/lib/runMoveUndo";
 import MoveRunSheet from "@/components/program/plan/MoveRunSheet";
+import RunPauseBanner from "@/components/program/RunPauseBanner";
+import LadderWeeksAhead from "@/components/program/LadderWeeksAhead";
+import { ladderAhead } from "@/features/program/ladderAhead";
+import {
+  ADJUST_WEEK_PATH,
+  AHEAD_WHILE_PAUSED,
+  liftsWait,
+} from "@/lib/runPause";
 import WeekResetCard, {
   type WeekResetOutcome,
 } from "@/components/program/plan/WeekResetCard";
@@ -63,6 +71,7 @@ import { usePlanShape } from "@/features/program/usePlanShape";
 import { lighterWeeksLine, liftRulesContext } from "@/lib/liftRules";
 import { raceDistanceLabel } from "@/lib/runProgrammeViewModel";
 import { cn } from "@/lib/utils";
+import { useMondayLiftLine } from "@/features/program/useMondayLiftLine";
 import { sessionDayContext } from "@/features/program/sessionDay";
 import {
   isLiftSessionOpen,
@@ -82,6 +91,7 @@ import {
   runInProgress,
   storedRunName,
 } from "@/lib/sessionsInFlight";
+import { isRunDayComplete } from "@/lib/scheduledRunCompletion";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
 import {
@@ -124,6 +134,7 @@ export default function TrainingPlan() {
     readiness,
     refreshProgram,
     moveRunDay,
+    carryRunToMonday,
     refreshRunSchedule,
     regenerateProgram,
     recentLayoff,
@@ -134,6 +145,11 @@ export default function TrainingPlan() {
     keepTrainingBlockFocus,
   } = useProgram();
   const todayKey = useLocalDateKey();
+  const mondayLift = useMondayLiftLine(programState, profile, todayKey);
+  const pause = programState?.runPlan?.pause;
+  // D2: with an illness the lifts wait, so the next one is named, not offered.
+  const waits = liftsWait(pause);
+  const ladder = ladderAhead(pause, profile?.raceGoal?.targetDate, todayKey);
   // The plan's weeks (owner, 29 November 2026), as Train's strip draws
   // them: laid out at once, their figures once the page has painted.
   const planShapeView = usePlanShape({
@@ -276,6 +292,11 @@ export default function TrainingPlan() {
         (!runStrip || (!!activeRunId && item.runDay?.id !== activeRunId))
     )
     .flatMap((item) => (item.runDay ? [item.runDay] : []));
+  const doneRunIds = new Set(
+    [...claims.claimMap.keys()].filter((id) =>
+      isRunDayComplete(id, claims.claimMap)
+    )
+  );
   const firstDate = model.days[0]?.dateKey ?? model.weekKey;
   const lastDate = model.days[6]?.dateKey ?? firstDate;
 
@@ -416,7 +437,8 @@ export default function TrainingPlan() {
             waitingToSync
               ? `${visibleNotice.text}. This change will be confirmed when you reconnect.`
               : visibleNotice.queued
-                ? settledMove?.kind === "moveRunDay" &&
+                ? (settledMove?.kind === "moveRunDay" ||
+                    settledMove?.kind === "carryRunToMonday") &&
                   settledMove.result === "declined"
                   ? "A pending run change could not be applied. Review the current week."
                   : "Pending changes checked. Review the updated week."
@@ -517,8 +539,13 @@ export default function TrainingPlan() {
                  taller when it turned up and pushed the week down. */
               primaryActionLabel="Start workout"
               primaryActionDisabled={readiness !== "ready"}
-              onPrimaryAction={() =>
-                navigate(`/program?tab=lift&day=${model.nextLiftIndex}&start=1`)
+              onPrimaryAction={
+                waits
+                  ? undefined
+                  : () =>
+                      navigate(
+                        `/program?tab=lift&day=${model.nextLiftIndex}&start=1`
+                      )
               }
             />
           ) : pendingFinish ? (
@@ -527,7 +554,15 @@ export default function TrainingPlan() {
               description="Your finished workout is waiting to sync. Your lifting order will update when it is confirmed."
             />
           ) : null}
-          {planShapeView.outline && !resetMode && (
+          {pause && !resetMode && (
+            <RunPauseBanner
+              pause={pause}
+              today={todayKey}
+              description={ladder && <LadderWeeksAhead ahead={ladder} />}
+              onAsk={() => navigate(ADJUST_WEEK_PATH)}
+            />
+          )}
+          {planShapeView.outline && !ladder && !resetMode && (
             <section className="space-y-2">
               <SectionHeading>
                 {planShapeCount(planShapeView.outline)}
@@ -544,6 +579,11 @@ export default function TrainingPlan() {
                     ]}
                   />
                 )}
+              {programState.runPlan?.pause && !ladder && (
+                <p className="text-sm text-muted-foreground">
+                  {AHEAD_WHILE_PAUSED}
+                </p>
+              )}
               <Card tone="flat">
                 <PlanShapeChart
                   outline={planShapeView.outline}
@@ -586,7 +626,10 @@ export default function TrainingPlan() {
                     : "none"
               }
               expressTarget={
-                canEdit && !sessionBusy && model.nextLiftIndex !== null
+                canEdit &&
+                !sessionBusy &&
+                !waits &&
+                model.nextLiftIndex !== null
                   ? `/program?day=${model.nextLiftIndex}&express=1`
                   : null
               }
@@ -1164,6 +1207,11 @@ export default function TrainingPlan() {
           onClose={() => setMove(null)}
           days={model.days}
           onMove={moveRunDay}
+          doneIds={doneRunIds}
+          longRunOffer={claims.longRunOffer}
+          mondayLift={mondayLift}
+          lastWeeks={programState.runWeekHistory}
+          onCarry={carryRunToMonday}
           onResult={handleResult}
         />
       )}

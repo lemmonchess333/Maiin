@@ -41,6 +41,9 @@ export interface Choice {
   /** Async writer. On success the sheet closes via `onClose`; on
    *  throw the pending state clears so the user can retry. */
   onSelect: () => Promise<void>;
+  /** An answer that leads to the sheet's next question: the sheet stays
+   *  open, and the consumer draws what follows. */
+  staysOpen?: boolean;
 }
 
 interface ChoiceSheetProps {
@@ -105,6 +108,7 @@ export function ChoiceSheet({
     setPendingId(choice.id);
     try {
       await choice.onSelect();
+      if (choice.staysOpen) return;
       haptic("success");
       onClose();
     } catch (err) {

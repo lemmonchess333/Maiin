@@ -382,6 +382,31 @@ describe("the first week back from a break (A2)", () => {
     expect(screen.queryByText(/Taper week/)).not.toBeInTheDocument();
   });
 
+  it("a week kept easy after a marathon is a recovery week, taper or not", () => {
+    renderCard({ inTaper: true, easing: "Recovery", daysToRace: 12 });
+    expect(screen.getByText("Recovery week")).toBeInTheDocument();
+    // How long is left stands at the card's head.
+    expect(screen.getByText("days to go").previousSibling).toHaveTextContent(
+      /^12$/
+    );
+    expect(screen.queryByText(/Taper week/)).not.toBeInTheDocument();
+  });
+
+  it("a week kept easy is marked on the rail, under no phase's name", () => {
+    const base = () => screen.getByText("Base");
+    renderCard({ currentWeek: 1 });
+    expect(base()).toHaveClass("text-running-strong");
+    cleanup();
+    for (const easing of ["Recovery", "Building back"] as const) {
+      const { container } = renderCard({ currentWeek: 1, easing });
+      expect(
+        container.querySelectorAll('[data-season-week="now"]')
+      ).toHaveLength(1);
+      expect(base()).not.toHaveClass("text-running-strong");
+      cleanup();
+    }
+  });
+
   it("the taper's week keeps its own words", () => {
     renderCard({ inTaper: true, daysToRace: 12 });
     expect(screen.getByText(/Taper week/)).toBeInTheDocument();

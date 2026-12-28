@@ -5,5 +5,5 @@ export const USUAL_DAYS_COPY = {
   layItOut: "Lay it out for me",
   pick: "Pick my days",
   hint: "Your week goes on the days you pick.",
-  fewest: (n: number) => `Pick at least ${String(n)} days for this week.`,
+  fewest: (n: number) => `Pick ${String(n)} days or more.`,
 } as const;

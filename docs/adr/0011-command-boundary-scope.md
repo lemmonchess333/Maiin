@@ -137,3 +137,14 @@ Past uncompleted slots are retained conservatively, and today's slots may still
 reflect old spacing. Installed older clients can restore old prescriptions
 until an updated client repairs them; this is not a server-enforced training
 policy. Marathon recovery changes are excluded from this release.
+
+## Update 2026-12-25: the light legs before a race early in the week
+
+The week before race week lays its leg lifts again on each day it is opened
+(training batch 5, `relaidBeforeRace`): a session missed puts the ones after
+it nearer the race. It is one more whole-document write, for the reason
+"Ease back in" is one: it moves lifts on their equipment's load steps
+(`loadSteps.ts`), which read exercise equipment that `functions/` has no
+copy of. It writes only where a weight changes, against the live document
+(`saveProgram`'s updater), so the clobber window is the rollover's.
+`saveProgramSites.test.ts` names it with the others.

@@ -17,7 +17,16 @@ import {
   isLowerBodyDay,
   raceHasWeekLighter,
 } from "./easierToday";
-import type { WorkoutDay } from "./programTypes";
+import type { ScheduledRunDay, WorkoutDay } from "./programTypes";
+import { isDemandingScheduledRun, isLongScheduledRun } from "@/lib/runSpacing";
+import {
+  getScheduledRunStatus,
+  isScheduledRunStartable,
+} from "@/lib/scheduledRunStatus";
+import {
+  isRunDayComplete,
+  type ClaimState,
+} from "@/lib/scheduledRunCompletion";
 import type { RaceLiftWeek } from "./weekPrescription";
 
 /** A day, in milliseconds. */
@@ -52,7 +61,9 @@ export function useHardRunBefore(): (startedAt: number) => boolean {
  *  (`raceHasWeekLighter`, which Home follows too). */
 export function useEasierTodayRecommendation(
   day: WorkoutDay | undefined,
-  raceWeek?: RaceLiftWeek
+  raceWeek?: RaceLiftWeek,
+  runDays?: readonly ScheduledRunDay[],
+  runClaims?: Map<string, ClaimState>
 ) {
   const uid = useUid();
   const { runs, evidenceReady } = useRunningStats(2);
@@ -103,6 +114,36 @@ export function useEasierTodayRecommendation(
     if (feel === "tired") {
       return { recommended: true, reason: "you said you’re tired today" };
     }
+    // A plan can shape the choice of session, never the readiness score
+    // or progression evidence. Until the claim map is ready, a planned
+    // row could already have been done on another device.
+    if (lowerBodyDay && runDays && runClaims) {
+      const reason = upcomingRunReason(today, runDays, runClaims);
+      if (reason) return { recommended: true, reason };
+    }
     return training;
-  }, [day, raceWeek, runs, evidenceReady, today, feel]);
+  }, [day, raceWeek, runs, evidenceReady, today, feel, runDays, runClaims]);
+}
+
+function upcomingRunReason(
+  today: string,
+  runDays: readonly ScheduledRunDay[],
+  runClaims: Map<string, ClaimState>
+): string | null {
+  const tomorrow = localDateString(addLocalDays(parseLocalDate(today), 1));
+  for (const date of [today, tomorrow]) {
+    const upcoming = runDays.find(
+      (run) =>
+        run.date === date &&
+        isScheduledRunStartable(getScheduledRunStatus(run)) &&
+        (!run.id || !isRunDayComplete(run.id, runClaims)) &&
+        (isDemandingScheduledRun(run) || isLongScheduledRun(run))
+    );
+    if (upcoming) {
+      const kind = isLongScheduledRun(upcoming) ? "long" : "hard";
+      const when = date === today ? "today" : "tomorrow";
+      return `you have a ${kind} run planned ${when}`;
+    }
+  }
+  return null;
 }

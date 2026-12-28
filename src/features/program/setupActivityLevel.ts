@@ -22,6 +22,9 @@ export interface SetupActivityLevel {
   activityLevel: ActivityLevel;
   /** "Set for 5 runs a week, about 45 km."; null with nothing planned. */
   line: string | null;
+  /** The same for a plan that builds to more runs a week, which has no one
+   *  week: "Set for a typical week of your plan: 3 runs, about 15 km." */
+  typicalLine: string | null;
 }
 
 /** The last plan's week, by what it was read from: the numbers step works
@@ -83,10 +86,14 @@ export function setupActivityLevel(input: {
     return {
       activityLevel: activityLevelForLiftDays(input.liftDays),
       line: null,
+      typicalLine: null,
     };
   const phrase = plannedTrainingPhrase(planned, unit);
   return {
     activityLevel: activityLevelForPlan(body, planned),
     line: phrase && `Set for ${phrase}.`,
+    typicalLine:
+      phrase &&
+      `Set for a typical week of your plan: ${phrase.replace(" a week", "")}.`,
   };
 }

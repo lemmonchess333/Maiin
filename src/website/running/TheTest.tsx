@@ -5,7 +5,7 @@ import { formatClock, formatDuration } from "@/utils/formatters";
 import SiteLink from "@/website/chrome/SiteLink";
 import { EXAMPLE } from "@/website/data/example";
 import type { SitePlan, SiteSession } from "@/website/data/types";
-import { inWords } from "@/website/home/facts";
+import { inWords, listed } from "@/website/home/facts";
 import { FACTS } from "@/website/data/facts";
 import { sitePage } from "@/website/sitePages";
 
@@ -30,8 +30,8 @@ interface Test {
 const sessions = (plan: SitePlan): SiteSession[] =>
   plan.plan.flatMap((week) => week.days.map((day) => day.sessions[0]));
 
-/** The two short plans: the last long set of repeats at the race's own
- *  pace, beside the race. */
+/** The 5K: the last long set of repeats at the race's own pace, beside the
+ *  race. */
 function repeats(plan: SitePlan, name: RegExp, one: string): Test {
   const at = plan.plan.findIndex((week) =>
     week.days.some((day) => name.test(day.sessions[0].name))
@@ -66,18 +66,39 @@ function repeats(plan: SitePlan, name: RegExp, one: string): Test {
   };
 }
 
-/** The half: every long run, and the race they lead to. */
+/** "once", "twice", then "three times". */
+const times = (n: number) => ["", "once", "twice"][n] ?? `${inWords(n)} times`;
+
+/** The 10K and the half: every long run, and the race they lead to. A 10K's
+ *  go past the race, a half's stop short of it. */
 function longRuns(plan: SitePlan): Test {
   const longs = plan.plan.flatMap((week) =>
     week.days
       .filter((day) => day.sessions[0].kind === "long")
-      .map((day) => ({ week: week.week, km: day.sessions[0].km! }))
+      .map((day) => ({
+        week: week.week,
+        km: day.sessions[0].km!,
+        atPace: /half marathon pace/.test(day.sessions[0].name),
+      }))
   );
   const race = sessions(plan).find((one) => one.kind === "race")!;
+  const past = longs.filter(({ km }) => km > race.km!).length;
+  const level = longs.filter(({ km }) => km === race.km).length;
+  const paced = longs.filter(({ atPace }) => atPace);
   return {
-    title: `The long runs go to ${String(plan.longestKm)} km, not ${String(race.km)}`,
-    about:
-      "They build for three weeks, then one is shorter, so the next step starts rested. All of them are easy running, and the rest of the distance is for race day.",
+    ...(past > 0
+      ? {
+          title: `The long runs go to ${String(plan.longestKm)}\u00a0km, past the race’s ${String(race.km)}`,
+          about: `By race day this runner has covered the distance ${times(level)} and gone past it ${times(past)}, all at an easy pace. The faster runs in the week are shorter, and the race puts the two together.`,
+        }
+      : {
+          title: `The long runs go to ${String(plan.longestKm)} km, not ${String(race.km)}`,
+          about: `They build for three weeks, then one is shorter, so the next step starts rested. ${
+            paced.length > 0
+              ? `They are easy running, apart from half marathon pace in part of week ${listed(paced.map(({ week }) => String(week)))}’s.`
+              : "All of them are easy running."
+          } The rest of the distance is for race day.`,
+        }),
     bars: [
       ...longs.map(({ week, km }) => ({
         name: `Week ${String(week)}`,
@@ -121,12 +142,11 @@ function byTheClock(plan: SitePlan): Test {
 
 function testOf(plan: SitePlan): Test {
   if (plan.key === "5k") return repeats(plan, /^5 × 800 m/, "800s");
-  if (plan.key === "10k") return repeats(plan, /^3 × 2K/, "2 km repeats");
-  return plan.key === "half" ? longRuns(plan) : byTheClock(plan);
+  return plan.key === "marathon" ? byTheClock(plan) : longRuns(plan);
 }
 
-/** The one thing each distance is about, drawn to scale: the pace the short
- *  races ask for, how far the half's long runs go, how long a marathon's
+/** The one thing each distance is about, drawn to scale: the pace a 5K asks
+ *  for, how far a 10K's and a half's long runs go, how long a marathon's
  *  last. */
 export default function TheTest({ plan }: { plan: SitePlan }) {
   const { title, about, bars } = testOf(plan);

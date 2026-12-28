@@ -11,7 +11,7 @@ import {
 import { queueDurableWrite, flushQueue } from "@/lib/offlineQueue";
 import { writeFeel } from "@/lib/readinessFeel";
 import { useEasierTodayRecommendation } from "../useEasierTodayRecommendation";
-import type { WorkoutDay } from "../programTypes";
+import type { ScheduledRunDay, WorkoutDay } from "../programTypes";
 
 vi.mock("firebase/firestore");
 const owner = vi.hoisted(() => ({ currentUser: { uid: "runner" } }));
@@ -200,5 +200,62 @@ describe("the next lifting session uses performed run evidence", () => {
       recommended: true,
       reason: "you ran hard earlier today",
     });
+  });
+});
+
+describe("optional lighter lifting around planned hard runs", () => {
+  const tomorrow: ScheduledRunDay = {
+    date: "2026-09-14",
+    id: "hard",
+    dayIndex: 1,
+    status: "planned",
+    type: "intervals",
+    templateId: "fartlek_30",
+  };
+  const today: ScheduledRunDay = {
+    date: "2026-09-13",
+    id: "long",
+    dayIndex: 0,
+    status: "planned",
+    type: "long",
+    templateId: "long_10k",
+  };
+
+  it("suggests going lighter for legs before a fast run, prioritising today", async () => {
+    const { result, rerender } = renderHook(
+      ({ day, runDays }) =>
+        useEasierTodayRecommendation(day, undefined, runDays, new Map()),
+      { initialProps: { day: lower, runDays: [tomorrow] } }
+    );
+    await flushSnapshots();
+    expect(result.current?.reason).toBe("you have a hard run planned tomorrow");
+    rerender({ day: lower, runDays: [tomorrow, today] });
+    expect(result.current?.reason).toBe("you have a long run planned today");
+    rerender({ day: upper, runDays: [tomorrow, today] });
+    expect(result.current?.recommended).toBe(false);
+  });
+
+  it("ignores completed, skipped, swapped, unverified or distant sessions and protects the taper", async () => {
+    const ineligible: ScheduledRunDay[] = [
+      { ...today, status: "skipped", skipReason: "crowded" },
+      { ...today, status: "completed_exact" },
+      { ...tomorrow, userOverride: "easy_30" },
+      { ...tomorrow, date: "2026-09-16" },
+      tomorrow,
+    ];
+    const claims = new Map([
+      ["hard", { manualCompleted: true, legacyCompleted: false }],
+    ]);
+    const { result } = renderHook(() => [
+      useEasierTodayRecommendation(lower, undefined, ineligible, claims),
+      useEasierTodayRecommendation(lower, "taper", [today], new Map()),
+      useEasierTodayRecommendation(lower, undefined, [today]),
+    ]);
+    await flushSnapshots();
+    expect(result.current.map((r) => r?.recommended)).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 });

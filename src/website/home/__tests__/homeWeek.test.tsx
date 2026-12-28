@@ -95,7 +95,7 @@ describe("the week on Home", () => {
     );
     const [marathon] = screen.getAllByRole("radio", { name: "Marathon" });
     expect(
-      screen.getByRole("link", { name: /^Tuesday, 3 × 2K/ })
+      screen.getByRole("link", { name: /^Tuesday, Cruise 3 × 8 min/ })
     ).toHaveAttribute("href", "#tuesday");
     fireEvent.click(marathon);
     expect(
@@ -156,7 +156,7 @@ describe("a week nearer yours", () => {
 
 it("says what the two coaches' clips say (home/voices/README.md)", () => {
   const work = sessionOn("tue").steps?.find((step) => step.kind === "work");
-  expect(work?.cue).toBe("Rep 1 of 3. Settle in, don't over-cook it.");
+  expect(work?.cue).toBe("Block 1 of 3. Comfortably hard.");
 });
 
 it("lists things as a person writes them", () => {

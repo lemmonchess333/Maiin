@@ -9,12 +9,11 @@
  * Only a planned session: a session someone sets up themselves keeps the
  * rest they chose.
  */
-import type { RunTemplate } from "./workoutTemplates";
+import type { RepeatsAt, RunTemplate } from "./workoutTemplates";
 import {
   prescriptivePaceTableFromFitness,
   repeatPaceFromIntervalPace,
   resolveSessionPaces,
-  type RepeatsAt,
   type RunFitnessInput,
 } from "./runPaces";
 

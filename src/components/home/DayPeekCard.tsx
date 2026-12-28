@@ -1,5 +1,10 @@
 import { DURATION_BASE, DURATION_FAST, EASE_OUT } from "@/lib/motion";
-import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
+import { firstHardBack } from "@/features/program/returnWeek";
+import {
+  isTimedLongRun,
+  returnRunWhy,
+  returnSpokenOf,
+} from "@/lib/returnRunWhy";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunAbout from "@/components/run/RunAbout";
@@ -12,6 +17,7 @@ import {
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import RunPurpose from "@/components/run/RunPurpose";
 import LiftPurpose from "@/components/program/LiftPurpose";
+import { nameWithOffer } from "@/lib/offeredTrial";
 import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
 import { racePaceWorkFor } from "@/lib/racePace";
 import {
@@ -52,6 +58,10 @@ import { workoutTitle } from "@/hooks/useWorkouts";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { runDoseLine, runMinutesLine } from "@/lib/runDose";
+import {
+  easyRunAdvice,
+  prescriptivePaceTableFromFitness,
+} from "@/lib/runPaces";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { lazyRetry } from "@/lib/lazyRetry";
@@ -64,7 +74,10 @@ import {
 } from "@/lib/heatAdjustment";
 import { deviceTemperatureUnit } from "@/lib/temperature";
 import { useHotDay } from "@/hooks/useHotDay";
-import { isScheduledRunStartable } from "@/lib/scheduledRunStatus";
+import {
+  isScheduledRunStartable,
+  skippedRunLabel,
+} from "@/lib/scheduledRunStatus";
 
 /* Closed when Home first draws, and it brings the bottom sheet (vaul and
    Radix) with it: it loads once the card has drawn, as Home's
@@ -423,7 +436,10 @@ export default function DayPeekCard({
     profile,
     programState?.runPlan
   );
-  const runName = runSessionName(runTemplate, runRacePace, unit);
+  const runName = nameWithOffer(
+    runSessionName(runTemplate, runRacePace, unit),
+    resolved.run.isCompleted ? null : resolved.run.runDay
+  );
   const runAbout = runTemplate
     ? runSessionAbout(
         withPlannedRest(
@@ -433,6 +449,9 @@ export default function DayPeekCard({
         {
           racePace: runRacePace,
           timedForNow: isTimedLongRun(resolved.run.runDay),
+          easyAdvice: easyRunAdvice(
+            prescriptivePaceTableFromFitness(profile?.runFitness)
+          ),
         }
       )
     : null;
@@ -466,8 +485,10 @@ export default function DayPeekCard({
             returnRunWhy(
               resolved.run.runDay,
               programState?.runDays,
-              programState?.runPlan?.comingBack,
-              unit
+              returnSpokenOf(programState?.runPlan),
+              unit,
+              runRacePace?.kind !== "tempo" &&
+                firstHardBack(programState, resolved.run.runDay)
             ),
         }).purpose
       : null;
@@ -565,7 +586,7 @@ export default function DayPeekCard({
     const left = done
       ? null
       : resolved.run.status === "skipped"
-        ? "skipped"
+        ? skippedRunLabel(resolved.run.runDay).toLowerCase()
         : resolved.run.status === "race_no_show"
           ? "race day passed"
           : pastDay

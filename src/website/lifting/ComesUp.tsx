@@ -21,7 +21,7 @@ const BEFORE = LIFT_WEEK.days.find((day) => day.key === missed.from)!
 const OPTIONS: readonly ChoiceOption<Trouble>[] = [
   // The app's cut can save too little to tell (`data/changes.ts`).
   ...(short ? [{ value: "short" as const, title: "I’m short on time" }] : []),
-  { value: "easier", title: "I’m not feeling 100%" },
+  { value: "easier", title: "I’m tired today" },
   { value: "missed", title: `I missed ${DAY}’s lift` },
 ];
 

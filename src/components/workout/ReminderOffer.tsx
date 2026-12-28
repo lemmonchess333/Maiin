@@ -64,7 +64,7 @@ export default function ReminderOffer({ kind }: { kind: "lift" | "run" }) {
   // The first reminder it would send, or null when it would never go off.
   const preview = reminderPreview(
     time,
-    profile?.weekSchedule,
+    reminders.schedule,
     reminders.liftName,
     new Date(),
     reminders.doneDay
