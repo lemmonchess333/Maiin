@@ -30,6 +30,7 @@ import {
   query,
   where,
   writeBatch,
+  serverTimestamp,
   limit,
   Timestamp,
 } from "firebase/firestore";
@@ -94,11 +95,19 @@ export interface StreakData {
    * nudge. Absent on documents written before 13 November 2026.
    */
   keptThrough?: string;
-  /**
-   * The certificate of the streak other people read, where it is not this
-   * one: `computePublicStreak`. Absent while the two are the same, as they
-   * are until someone says they are ill or hurt.
-   */
+  /** Once a pause is possible the top-level fields stay safe for earlier
+   *  apps to post. Only this owner-only certificate includes held days.
+   *  The subscription lifts its fields into the hook's own state. */
+  privateStreak?: Pick<
+    StreakData,
+    | "currentStreak"
+    | "longestStreak"
+    | "lastActiveDate"
+    | "anchorStreak"
+    | "anchorDate"
+    | "keptThrough"
+  > & { writtenAt?: Timestamp | null };
+  /** What other people read, retained once the two walks can differ. */
   publicStreak?: PublicStreak;
   /**
    * WINDOWED, not lifetime (D13). Recomputed each load as the size of the
@@ -759,7 +768,7 @@ function storedPublicStreak(value: unknown): PublicStreak | undefined {
   return Number.isFinite(streak) &&
     Number.isFinite(longest) &&
     typeof date === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ((streak === 0 && date === "") || /^\d{4}-\d{2}-\d{2}$/.test(date))
     ? { streak: streak!, date, longest: longest! }
     : undefined;
 }
@@ -1158,7 +1167,31 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       streaksRef,
       (snap) => {
         if (snap.exists()) {
-          const data = snap.data() as StreakData;
+          const raw = snap.data() as StreakData;
+          // Legacy records and the first, flat pause records carried the
+          // owner's counts at the root. On a split record never fall back
+          // to its public anchor for the owner (or vice versa).
+          const own = raw.privateStreak;
+          const data = own
+            ? {
+                ...raw,
+                currentStreak: own.currentStreak,
+                longestStreak: own.longestStreak,
+                lastActiveDate: own.lastActiveDate,
+                anchorStreak: own.anchorStreak,
+                anchorDate: own.anchorDate,
+                keptThrough: own.keptThrough,
+              }
+            : raw;
+          const publicStreak =
+            storedPublicStreak(raw.publicStreak) ??
+            (own
+              ? {
+                  streak: raw.anchorStreak ?? raw.currentStreak ?? 0,
+                  date: raw.anchorDate ?? raw.lastActiveDate ?? "",
+                  longest: raw.longestStreak ?? 0,
+                }
+              : undefined);
           // Merge badge definitions with saved earned dates — this auto-backfills
           // new badges as earnedAt: null for existing users. No migration needed.
           const merged = mergeWithCatalogue(data.badges);
@@ -1223,7 +1256,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
             anchorStreak,
             anchorDate,
             keptThrough,
-            publicStreak: storedPublicStreak(data.publicStreak),
+            publicStreak,
             earlyLogDays: storedEarlyDays(data.earlyLogDays),
             badges: merged,
           });
@@ -1741,15 +1774,19 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       streakData.longestStreak
     );
     const showStreakOnProfile = planProfile?.showStreakOnProfile === true;
-    // Kept once it parts from the person's own, and from then on.
+    // Split before the first held day: the forecast alone can give away
+    // a pause. Keep both certificates even after the programme changes.
     const publicStreak =
       storedPublic ||
+      program?.runPlan?.pause ||
+      program?.runsOff?.length ||
       shownStreak.store.streak !== anchor.streak ||
       shownStreak.store.date !== anchor.lastActiveDate ||
       shownStreak.store.longest !== nextLongest
         ? shownStreak.store
         : null;
     const next = {
+      uid,
       currentStreak,
       lastActiveDate,
       anchorStreak: anchor.streak,
@@ -1774,6 +1811,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
           anchor.lastActiveDate === storedAnchorDate)) &&
       keptThroughToStore === (storedKeptThrough ?? null) &&
       nextLongest === streakData.longestStreak &&
+      Boolean(publicStreak) === Boolean(streakData.privateStreak) &&
       JSON.stringify(publicStreak) === JSON.stringify(storedPublic ?? null)
     ) {
       lastWrittenStreakRef.current = signature;
@@ -1784,21 +1822,39 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     const publicProfileRef = doc(db, "users", uid, "public", "profile");
 
     const batch = writeBatch(db);
-    batch.set(
-      streaksRef,
-      {
-        currentStreak,
-        longestStreak: nextLongest,
-        lastActiveDate,
-        totalActiveDays,
-        ...(anchor.streak > 0
-          ? { anchorStreak: anchor.streak, anchorDate: anchor.lastActiveDate }
-          : {}),
-        ...(keptThroughToStore ? { keptThrough: keptThroughToStore } : {}),
-        ...(publicStreak ? { publicStreak } : {}),
-      },
-      { merge: true }
-    );
+    // Older clients use the flat anchor for shared milestones, and merge
+    // writes retain omitted fields. Write even the empty public values.
+    const certificate = publicStreak
+      ? {
+          currentStreak: shownStreak.current,
+          longestStreak: shownStreak.longest,
+          lastActiveDate: publicStreak.date,
+          anchorStreak: publicStreak.streak,
+          anchorDate: publicStreak.date,
+          keptThrough: shownStreak.through ?? "",
+          publicStreak,
+          privateStreak: {
+            currentStreak,
+            longestStreak: nextLongest,
+            lastActiveDate,
+            anchorStreak: anchor.streak,
+            anchorDate: anchor.lastActiveDate,
+            keptThrough: keptThroughToStore ?? "",
+            // Rules distinguish this save from a legacy merge, which
+            // would leave an earlier timestamp unchanged.
+            writtenAt: serverTimestamp(),
+          },
+        }
+      : {
+          currentStreak,
+          longestStreak: nextLongest,
+          lastActiveDate,
+          ...(anchor.streak > 0
+            ? { anchorStreak: anchor.streak, anchorDate: anchor.lastActiveDate }
+            : {}),
+          ...(keptThroughToStore ? { keptThrough: keptThroughToStore } : {}),
+        };
+    batch.set(streaksRef, { ...certificate, totalActiveDays }, { merge: true });
     // Mirror onto the cross-user-readable public profile doc ONLY when the
     // user has opted in via Settings → Privacy → "Show streak on public
     // profile" (Lock S5: default off). The streak as if nobody had said they
@@ -1819,10 +1875,12 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     }
 
     const loggedToday = activeDateSet.has(today);
+    // Firestore echoes a pending serverTimestamp locally before the write
+    // resolves, possibly for hours offline. Never enqueue it again.
+    lastWrittenStreakRef.current = signature;
     batch
       .commit()
       .then(() => {
-        lastWrittenStreakRef.current = signature;
         // Cancel any pending streak-at-risk reminder once today is logged:
         // the reminder is stale by definition then. Only then: a write on
         // the morning after a rest day is not a log, and cancelling there
@@ -1840,6 +1898,8 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
         });
       })
       .catch((error) => {
+        if (lastWrittenStreakRef.current === signature)
+          lastWrittenStreakRef.current = null;
         logger.error("[Streaks] Save failed:", error);
       });
   }, [
@@ -1847,6 +1907,8 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     uid,
     readFailed,
     programFromCache,
+    program,
+    streakData.privateStreak,
     currentStreak,
     anchorToStore,
     keptThrough,

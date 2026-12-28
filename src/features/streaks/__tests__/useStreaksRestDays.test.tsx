@@ -160,13 +160,18 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
     // What the server's badges and its evening nudge read.
     await waitFor(() =>
       expect(readDoc(STREAKS)).toMatchObject({
-        currentStreak: 11,
-        longestStreak: 11,
-        anchorStreak: 11,
-        anchorDate: day(4),
+        keptThrough: day(1),
+        privateStreak: {
+          currentStreak: 11,
+          longestStreak: 11,
+          anchorStreak: 11,
+          anchorDate: day(4),
+          writtenAt: expect.anything(),
+        },
       })
     );
-    expect(String(readDoc(STREAKS)?.keptThrough) >= day(-60)).toBe(true);
+    const own = readDoc(STREAKS)?.privateStreak as { keptThrough: string };
+    expect(own.keptThrough >= day(-60)).toBe(true);
   });
 
   it("retains a log older than the diary only across a verified hold", async () => {
@@ -229,9 +234,11 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
     expect(view.result.current.loggedOn(day(0)).meals).toBe(2);
     expect(view.result.current.totalActiveDays).toBe(5);
     expect(readDoc(STREAKS)).toMatchObject({
-      anchorStreak: 12,
-      anchorDate: day(0),
-      currentStreak: 12,
+      privateStreak: {
+        anchorStreak: 12,
+        anchorDate: day(0),
+        currentStreak: 12,
+      },
     });
   });
 
@@ -366,12 +373,21 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
                 86_400_000
             );
           h.workouts = workouts(logged.map(ago));
-          await settle();
+          const view = await settle();
           await waitFor(() =>
             expect(readDoc(PUBLIC)?.lastActiveDate).toBe(day(0))
           );
+          const shown = readDoc(PUBLIC)!;
+          // A legacy post reads these flat fields even with sharing off.
+          expect(readDoc(STREAKS)).toMatchObject({
+            currentStreak: shown.currentStreak,
+            longestStreak: shown.longestStreak,
+            anchorStreak: shown.currentStreak,
+            anchorDate: day(0),
+            keptThrough: shown.lastActiveDate,
+          });
           return {
-            own: readDoc(STREAKS)?.currentStreak,
+            own: view.result.current.currentStreak,
             saved: readDoc(STREAKS)?.publicStreak,
             shown: readDoc(PUBLIC),
           };
@@ -395,6 +411,42 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
     } finally {
       await restoreRealTimers();
     }
+  });
+
+  it("migrates a flat pause certificate without giving the private best to legacy readers", async () => {
+    h.profile = lifterOn(0, 1, 2, 3, 4, 5, 6);
+    h.workouts = workouts([0, 1]);
+    const owner = {
+      currentStreak: 200,
+      longestStreak: 201,
+      anchorStreak: 200,
+      anchorDate: day(0),
+      lastActiveDate: day(0),
+      keptThrough: day(0),
+    };
+    const shown = { streak: 2, date: day(0), longest: 29 };
+    seedFirestore({
+      [STREAKS]: {
+        ...owner,
+        publicStreak: shown,
+        badges: [{ id: "month_master", earnedAt: new Date().toISOString() }],
+      },
+    });
+    const first = await settle();
+    expect(first.result.current.currentStreak).toBe(200);
+    expect(readDoc(STREAKS)).toMatchObject({
+      privateStreak: owner,
+      currentStreak: 2,
+      anchorStreak: 2,
+      longestStreak: 29,
+      publicStreak: shown,
+    });
+    expect(readDoc("users/lifter/public/profile")).toBeUndefined();
+    cleanup();
+    const next = await settle();
+    expect(next.result.current.currentStreak).toBe(200);
+    expect(next.result.current.longestStreak).toBe(201);
+    expect(next.result.current.streakWithDay(day(0))?.after).toBe(2);
   });
 
   it("saves no shorter streak from the phone's old copy of the plan", async () => {
@@ -428,9 +480,14 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
     });
     await waitFor(() =>
       expect(readDoc(STREAKS)).toMatchObject({
-        currentStreak: 201,
-        anchorStreak: 201,
-        anchorDate: day(0),
+        currentStreak: 1,
+        anchorStreak: 1,
+        longestStreak: 200,
+        privateStreak: {
+          currentStreak: 201,
+          anchorStreak: 201,
+          anchorDate: day(0),
+        },
       })
     );
     expect(view.result.current.currentStreak).toBe(201);

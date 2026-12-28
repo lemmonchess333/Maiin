@@ -632,7 +632,8 @@ async function awardForWater(db, uid, day, before, after, options = {}) {
 function certifiedStreak(data) {
   if (!data) return 0;
   const whole = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
-  return Math.max(whole(data.currentStreak), whole(data.anchorStreak));
+  const own = data.privateStreak ?? data;
+  return Math.max(whole(own.currentStreak), whole(own.anchorStreak));
 }
 
 /**
@@ -649,10 +650,11 @@ async function awardForStreak(db, uid, before, after, options = {}) {
       rules.streakBadges(after.publicStreak.longest).length !==
         rules.streakBadges(before.publicStreak.longest).length);
   if (!grew && !refreshPublic) return [];
-  const day = isCalendarDate(after.anchorDate)
-    ? after.anchorDate
-    : isCalendarDate(after.lastActiveDate)
-      ? after.lastActiveDate
+  const own = after.privateStreak ?? after;
+  const day = isCalendarDate(own.anchorDate)
+    ? own.anchorDate
+    : isCalendarDate(own.lastActiveDate)
+      ? own.lastActiveDate
       : "";
   return awardBadges(
     db,

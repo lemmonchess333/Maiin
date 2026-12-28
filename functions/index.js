@@ -3518,7 +3518,9 @@ async function eveningReminderArmed(uid, now, timezone) {
   ]);
   const pushState = stateSnap.data() || {};
   if (pushState.lastStreakNudgeDateKey === todayKey) return false;
-  const streak = streakSnap.data() || {};
+  // After a pause the root is what legacy versions may share.
+  const storedStreak = streakSnap.data() || {};
+  const streak = storedStreak.privateStreak ?? storedStreak;
   if (streak.lastActiveDate === todayKey) return false;
   if (keptToday({ ...streak, timezone }, now)) return false;
   if (savableStreak({ ...streak, timezone }, now) >= STREAK_NUDGE_MIN_STREAK)
@@ -3611,7 +3613,9 @@ async function maybeSendStreakNudge(uid, now, profile, sharedPushConsent) {
     db.doc(`users/${uid}/settings/pushState`).get(),
   ]);
 
-  const streak = streakSnap.data() || {};
+  // After a pause the root is what legacy versions may share.
+  const storedStreak = streakSnap.data() || {};
+  const streak = storedStreak.privateStreak ?? storedStreak;
   const pushState = stateSnap.data() || {};
   const lastNudgeDateKey = pushState.lastStreakNudgeDateKey || null;
   const firstWeekNudgeDateKey = pushState.firstWeekNudgeDateKey || null;

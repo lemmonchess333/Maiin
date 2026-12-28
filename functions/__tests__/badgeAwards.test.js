@@ -597,9 +597,10 @@ describe("awardForStreak", () => {
       "first_5k",
     ];
     const after = {
-      currentStreak: 30,
-      anchorStreak: 30,
+      currentStreak: 1,
+      anchorStreak: 1,
       anchorDate: DAY,
+      privateStreak: { currentStreak: 30, anchorStreak: 30, anchorDate: DAY },
       publicStreak: { streak: 1, date: DAY, longest: 29 },
       badges: early.map((id) => ({ id, earnedAt: prior })),
     };
@@ -658,6 +659,19 @@ describe("awardForStreak", () => {
     );
     expect(summary().earnedMap.week_warrior).toBe(prior);
     expect(summary().count).toBe(8);
+  });
+
+  it("does not award a private badge from the flat public rest-day count", async () => {
+    const after = {
+      currentStreak: 7,
+      anchorStreak: 6,
+      anchorDate: DAY,
+      privateStreak: { currentStreak: 6, anchorStreak: 6, anchorDate: DAY },
+      publicStreak: { streak: 6, date: DAY, longest: 7 },
+    };
+    const db = memoryFirestore({ [STREAKS]: after });
+    await awards.awardForStreak(db, UID, { currentStreak: 6 }, after);
+    expect(earned(db)).not.toContain("week_warrior");
   });
 
   it("does not touch the public document on a private-only milestone", async () => {

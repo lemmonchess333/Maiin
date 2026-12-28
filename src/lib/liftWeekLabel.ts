@@ -137,7 +137,7 @@ export function liftPlanFacts(
  * and the run side count it (`racePlanWeek`). Null in any other week, and
  * in one with no number to give.
  */
-function recoveryWeekCounter(
+export function recoveryWeekCounter(
   { runPlan }: ProgrammeContext,
   today: string
 ): string | null {

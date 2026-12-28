@@ -1038,8 +1038,21 @@ service cloud.firestore {
       allow write: if isOwnerAndNotDeleting(uid);
     }
     match /users/{uid}/programState/{doc} {
+      // An older client rebuilds the run plan on Monday, losing a pause it
+      // cannot read. A client ending one deliberately stamps this write.
+      // An old stamp copied back with the plan does not count.
+      function keepsPauseOrResumes() {
+        let before = resource.data.get('runPlan', null);
+        let after = request.resource.data.get('runPlan', null);
+        return !(before is map)
+          || !(before.get('pause', null) is map)
+          || (after is map && after.get('pause', null) is map)
+          || request.resource.data.get('planTransitionAt', null) == request.time;
+      }
       allow read: if isOwner(uid);
-      allow write: if isOwnerAndNotDeleting(uid);
+      allow create, delete: if isOwnerAndNotDeleting(uid);
+      allow update: if isOwnerAndNotDeleting(uid)
+        && (doc != 'current' || keepsPauseOrResumes());
     }
     /* The streak's figures are the app's to write. Its earned badges and
        early_bird's days are the server's (App1 Q33, functions/lib/
@@ -1048,10 +1061,20 @@ service cloud.firestore {
        and no client deletes the document (the deletion executor sweeps
        it). */
     match /users/{uid}/streaks/{doc} {
+      // Legacy clients write the streak and its public mirror in a single
+      // batch. Once a private record exists, only a recalculation of both
+      // views can replace it. A stale merge still carries the previous stamp.
+      function freshPrivateStreak() {
+        let next = request.resource.data.get('privateStreak', null);
+        return (next is map && next.get('writtenAt', null) == request.time)
+          || (next == null && (resource == null || !('privateStreak' in resource.data)));
+      }
       allow read: if isOwner(uid);
       allow create: if isOwnerAndNotDeleting(uid)
+        && freshPrivateStreak()
         && !request.resource.data.keys().hasAny(['badges', 'earlyLogDays']);
       allow update: if isOwnerAndNotDeleting(uid)
+        && freshPrivateStreak()
         && !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['badges', 'earlyLogDays']);
       allow delete: if false;

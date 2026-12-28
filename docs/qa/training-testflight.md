@@ -9,13 +9,17 @@ The release workflow reads the marketing version from `package.json`. A distinct
 1. Run the unit, emulator and unsigned iOS simulator checks against the final commit. The simulator job builds the iPhone and Watch targets. Record the commit, job links and any outstanding findings.
 2. Use an isolated Firebase test environment for consent and rollover tests before connecting a new client to production. Test a new account, an existing v1 account, a v2 account, declining the agreement and a second device. Check the web app and iPhone together.
 3. Coordinate the rules, Functions, web client and iPhone rollout. The v2 client sends agreement version 2. The v1 backend rejects that write. Conversely the v2 backend rejects setup from build 38. An existing account must explicitly accept the new agreement before using the new health flow. Never convert old answers into v2 consent.
-4. Roll out all badge writers together. An old writer can publish a private streak milestone again. Check `onWorkoutCreated`, `onRunCreated`, `onMealWritten`, `onWaterLogWritten`, `onDailyNutritionWritten`, `onStreakWritten` and `onProgramStateWritten` against the same private streak and public profile.
-5. Keep older clients away from paused training plans until tested across a Monday rollover. An old client can read a shared plan without understanding held dates. Check that no old device overwrites those dates or resets the private streak.
+4. Roll out all badge writers together. An old writer can publish a private streak milestone again. Check `onWorkoutCreated`, `onRunCreated`, `onMealWritten`, `onWaterLogWritten`, `onDailyNutritionWritten`, `onStreakWritten` and `onProgramStateWritten` against the same private streak and public profile. Verify `hourlyStreakNudge` and the push senders using the evening reminder check use the private count.
+5. Update every device before using a pause. Old builds can still show the wrong session locally. In the test environment, pause on Sunday on 1.3.0, open the same account on 1.2.0 on Monday, and let it try to save. The rules must reject a plan update that drops the pause and a stale streak batch. Reconnect an offline device too. Verify the pause remains on 1.3.0 and that choosing Better there resumes training. Confirm the private streak survives, the public streak ignores the hold, and a meal on either device still saves.
 6. The standard iOS distribution workflow signs and uploads to TestFlight, and uses production credentials. Run it only for a reviewed revision after the compatible backend is available. Leave the connected training pilot disabled. Record the actual build number when Apple finishes processing it.
 
 ## What the simulation checks
 
 The 34-week marathon scenario compares the number of heavy leg sessions on the day of a key run or one day either side. The integrated drafts had 23 conflicts. The new layout has 16, including zero on fast Wednesdays, down from eight. Eight of the remaining conflicts fall on Tuesdays and eight on Mondays after long runs. Check that Train offers a lighter session when both sports cannot be separated. The simulation is a scheduling check. Its modelled marathon time changed from 4:46:49 to 4:47:53 and does not predict a real person's race time.
+
+## What the database tests cover
+
+The emulator tests in `firestore.rules.test.ts` replay the older write shapes. A client that ends a pause must include the server timestamp for that transition in `planTransitionAt`. A stale copy of an earlier timestamp fails. Once a private streak exists, a batch that changes its figures must refresh `privateStreak.writtenAt` with the server timestamp. Both checks prevent accidental writes by old clients. Neither proves which application a person is using. Test actual offline sync and version prompts on the devices too.
 
 ## What to test on a phone
 

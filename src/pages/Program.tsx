@@ -70,7 +70,7 @@ import { useDismissOnce } from "@/hooks/useDismissOnce";
 import TrainingBlockCard from "@/components/program/TrainingBlockCard";
 import ExperienceSuggestionCard from "@/components/program/ExperienceSuggestionCard";
 import { blockOfferBlockedByRace } from "@/features/program/represcribe";
-import { liftWeekLabel } from "@/lib/liftWeekLabel";
+import { liftWeekLabel, recoveryWeekCounter } from "@/lib/liftWeekLabel";
 import WeekPhaseRow from "@/components/program/WeekPhaseRow";
 import type { RaceDistance } from "@/features/program/programTypes";
 import {
@@ -901,7 +901,9 @@ function ProgramInner() {
         liftPhase === "Recovery" ||
         liftPhase === "Building back" ||
         liftPhase === "Lighter week";
-      if (isCanonicalRacePhase) {
+      // A recovery has its own counter. Falling back to the race block's
+      // week here would put Train a whole block out of step with Home.
+      if (isCanonicalRacePhase || recoveryWeekCounter(programState, todayKey)) {
         parts.push(liftWeekText);
       } else {
         parts.push(
