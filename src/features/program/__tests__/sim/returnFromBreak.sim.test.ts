@@ -145,6 +145,17 @@ describe("a marathon, weeks off, then a half", () => {
       });
   });
 
+  it("holds the half's base after missing all the step-up weeks, then builds from it", () => {
+    // The marathon was the last run before the break. Its distance cannot
+    // qualify them for a longer run on a freshly booked half's plan.
+    expect(three[0].longKm).toBe(10);
+    for (const week of three.slice(0, 4))
+      expect(week.longKm).toBeLessThanOrEqual(10);
+    for (let i = 1; i < three.length; i++)
+      expect(three[i].longKm - three[i - 1].longKm).toBeLessThanOrEqual(2);
+    expect(three.at(-1)!.longKm).toBeGreaterThan(10);
+  });
+
   it("takes no share of a share: two weeks off opens on most of one week's plan", () => {
     // The same week after the race: two weeks off come back to the one that
     // steps back up, and three to the plan's own first week.

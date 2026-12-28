@@ -114,7 +114,7 @@ import {
   type SessionDose,
 } from "./sessionDose";
 import { buildingRunner } from "./buildingFaster";
-import { racedUntil } from "./usualRunning";
+import { raceBeforeBreak, racedUntil } from "./usualRunning";
 import {
   raceBaseRolling,
   ROLLING_GOAL_DISTANCE,
@@ -2065,6 +2065,16 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      race before it are easy, without so much as strides: a half set eight
      days after a marathon had 1 km repeats at day 17 and race pace at 21. */
   const recoveringUntil = racedUntil(returnRuns, runsReadOn, raceBehind);
+  // A runner can miss all the step-up weeks and book the next race in
+  // the last week of recovery. Keep the climb even if the plan no longer
+  // carries the race. The calendar of easy weeks stays the same.
+  const returnRace =
+    comingBack && recoveringUntil && comingBack.back <= recoveringUntil
+      ? raceBehind?.targetDate === comingBack.lastRun
+        ? raceBehind
+        : raceBeforeBreak(returnRuns, comingBack.lastRun, comingBack.back)
+      : null;
+  const climbRace = raceBehind ?? returnRace;
   const recoversIn = (blockWeek: number) =>
     recoveringUntil !== null &&
     localDateString(
@@ -3602,10 +3612,10 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     const weekKey = weekKeyOf(w);
     let found: { date: string; minutes: number } | null = null;
     if (
-      raceBehind &&
+      climbRace &&
       w >= -preBlock &&
-      weekKey > raceBehind.targetDate &&
-      !isEasyWeekAfter(raceBehind, weekKey)
+      weekKey > climbRace.targetDate &&
+      !isEasyWeekAfter(climbRace, weekKey)
     ) {
       const long = withClimbSinceRace(
         withStepUp(fittedWeek(blockWeekRunsWithTrial(w), "build"), w),
@@ -3629,7 +3639,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     w: number
   ): ScheduledRunDay[] => {
     const phase = phaseOf(w);
-    if (!raceBehind || phase === "taper" || phase === "race") return week;
+    if (!climbRace || phase === "taper" || phase === "race") return week;
     const at = week.findIndex(
       (run) => run.type === "long" && !isBackToBackRun(run.templateId)
     );
@@ -3638,7 +3648,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     const from = localDateString(
       addLocalDays(parseLocalDate(long.date), -LONGEST_RECENT_RUN_DAYS)
     );
-    if (easyUntil(raceBehind) === null || long.date <= raceBehind.targetDate)
+    if (easyUntil(climbRace) === null || long.date <= climbRace.targetDate)
       return week;
     let longest = 0;
     for (let k = w - 1; k >= w - 5; k--) {
@@ -3646,15 +3656,25 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       if (before && before.date >= from)
         longest = Math.max(longest, before.minutes);
     }
-    if (longest === 0) return week;
+    // While rebuilding after time off, stay at the new goal's base or
+    // below. The race distance is not an ordinary pre-break training run.
+    // Once the return is over, climb from the distance actually prescribed.
+    const holdBase =
+      returnRace !== null && returnWeekOf(comingBack, weekKeyOf(w)) !== null;
+    if (longest === 0 && !holdBase) return week;
     const rungs = ladder.tiers.some((tier) => tier.id === long.templateId)
       ? ladder.tiers.map((tier) => tier.id)
       : TIME_ON_FEET_LONG_MINUTES.map(timeOnFeetLongId);
-    const next = rungs.find(
-      (id) => minutesOf({ ...long, templateId: id }) > longest
-    );
-    if (!next || minutesOf({ ...long, templateId: next }) >= minutesOf(long))
-      return week;
+    const minutes = (id: string) => minutesOf({ ...long, templateId: id });
+    const step =
+      longest > 0 ? rungs.find((id) => minutes(id) > longest) : undefined;
+    const base = holdBase ? ladder.tiers[baseLongRung]?.id : undefined;
+    const next =
+      base && (!step || minutes(step) > minutes(base))
+        ? (rungs.filter((id) => minutes(id) <= minutes(base)).at(-1) ??
+          rungs[0])
+        : step;
+    if (!next || minutes(next) >= minutesOf(long)) return week;
     return week.map((run, i) =>
       i === at
         ? {

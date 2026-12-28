@@ -134,6 +134,20 @@ function racedAt(run: DatedRun): { distance: RaceDistance; date: string }[] {
     : [];
 }
 
+/** A break that started with a race and ended during its recovery. A new
+ *  goal can outlive the easy weeks stored on the plan, so also read the run. */
+export function raceBeforeBreak(
+  runs: readonly DatedRun[] | null | undefined,
+  lastRun: string,
+  back: string
+): { distance: RaceDistance; targetDate: string } | null {
+  const race = (runs ?? [])
+    .filter((run) => run.date === lastRun)
+    .flatMap(racedAt)
+    .find((race) => back <= raceSpan(race).to);
+  return race ? { distance: race.distance, targetDate: race.date } : null;
+}
+
 /** B4, C2: the last day of the recovery from the races run by `onKey`, or
  *  null with none still going: the weeks after a race that the plan's own
  *  recovery takes (`recoveryWeeksForDistance`), which a new plan holds easy.
