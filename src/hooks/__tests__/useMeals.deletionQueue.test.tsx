@@ -26,7 +26,7 @@ import {
   flushQueue,
   pendingDocumentWrites,
   queueDurableWrite,
-  getFailedMealSaveCount,
+  unsyncedCounts,
 } from "@/lib/offlineQueue";
 import {
   flushSnapshots,
@@ -123,7 +123,7 @@ describe("queued diary deletion and restoration", () => {
     });
     online.mockReturnValue(true);
     await flushQueue(db, uid);
-    expect(getFailedMealSaveCount(uid)).toBe(1);
+    expect(unsyncedCounts(uid).failed).toBe(1);
     await act(async () => result.current.hardDeleteMeal("deleted"));
     expect(readDoc(`${path}/deleted`)).toBeUndefined();
     expect(pendingDocumentWrites(uid, path)).toEqual([]);

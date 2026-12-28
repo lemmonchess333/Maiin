@@ -115,11 +115,11 @@ test.describe("the website's app screens", () => {
   test("food-day", async ({ page }) => {
     await open(page, "food", FRIDAY, { meals: 3 });
     await page.goto("food");
-    await expect(page.getByText(/^Food log/).first()).toBeVisible({
+    await expect(page.getByText("Today’s log")).toBeVisible({
       timeout: 30_000,
     });
     // Drawn once the days before today have been read, as the week above is.
-    await expect(page.getByText("What fits the rest of today")).toBeVisible({
+    await expect(page.getByText("What fits today?")).toBeVisible({
       timeout: 30_000,
     });
     await atTop(page);
@@ -153,7 +153,10 @@ test.describe("the website's app screens", () => {
     await start.click();
     const log = page.getByRole("button", { name: /^Log (set|warm-up)\b/ });
     await expect(log).toBeVisible({ timeout: 15_000 });
-    const endRest = page.getByRole("button", { name: "End rest", exact: true });
+    const endRest = page.getByRole("button", {
+      name: "Skip rest",
+      exact: true,
+    });
     const warmups = await page
       .getByRole("button", { name: /^Warm-up \d+\. Change set type$/ })
       .count();

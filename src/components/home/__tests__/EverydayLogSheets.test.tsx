@@ -13,6 +13,9 @@ vi.mock("@/lib/firebase", () => ({
   db: {},
   auth: { currentUser: { uid: "u1" } },
 }));
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({ user: { uid: "u1" }, profile: {} }),
+}));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 import WeightLogSheet from "../WeightLogSheet";
@@ -434,6 +437,55 @@ describe("weight sheet — what changed since last time", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(6);
     fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
+  });
+});
+
+describe("WaterSizeSheet — the day it is for", () => {
+  const drink = { id: "d1", ml: 500, at: new Date(2026, 9, 2, 8, 5).getTime() };
+  const show = (date?: string) => {
+    // Dated sheets subscribe to the selected day instead of the static props.
+    if (date)
+      seedFirestore({
+        [`users/u1/waterLog/${date}`]: {
+          ml: drink.ml,
+          targetMl: 2000,
+          waterReceipts: { [drink.id]: { delta: drink.ml, at: drink.at } },
+        },
+      });
+    return render(
+      <WaterSizeSheet
+        open
+        onClose={vi.fn()}
+        onLog={vi.fn()}
+        totalMl={500}
+        targetMl={2000}
+        drinks={[drink]}
+        onRemoveDrink={vi.fn()}
+        date={date}
+      />
+    );
+  };
+
+  it("names a past day, over the total and over its drinks", () => {
+    // Food opens past days too. It said "Today’s drinks" over yesterday's.
+    show("2026-10-02");
+    expect(
+      screen.getByRole("dialog", { name: "Water · Fri 2 Oct" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Drinks on Fri 2 Oct" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/today/i)).toBeNull();
+  });
+
+  it.each([undefined, localDateString()])("says today for today", (date) => {
+    show(date);
+    expect(
+      screen.getByRole("dialog", { name: "Water today" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Today’s drinks" })
+    ).toBeInTheDocument();
   });
 });
 

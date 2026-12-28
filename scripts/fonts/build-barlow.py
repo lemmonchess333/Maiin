@@ -1,10 +1,10 @@
-"""Build the website's Barlow (src/website/fonts/barlow-*.woff2).
+"""Build the app's Barlow (src/assets/fonts/barlow-*.woff2).
 
 Words looked weak and figures ran together, and the cause was in the files:
 Barlow Regular's stems are 71 units, thin at 13 to 15 px on a phone; its word
 space is about a quarter narrower than most text faces'; and its multiplication
 sign is so small that "80 kg x 8" read as one word. This draws the same design
-with those three put right, and still calls the
+with those three put right (DESIGN_GUIDE section 3), and still calls the
 weights 400, 500, 600 and 700:
 
   - Regular's stems go from 71 to 83.5 units, half way to Medium. Glyphs whose
@@ -43,7 +43,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "node_modules/@fontsource/barlow/files"
-OUT = ROOT / "src/website/fonts"
+OUT = ROOT / "src/assets/fonts"
 GX_SHA256 = "921c6199a2b4bae2432b1fc74cd9a82aa379e55ca6ac2689f999cfccc413536c"
 
 SUBSETS = ("latin", "latin-ext", "vietnamese")

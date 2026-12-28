@@ -6,6 +6,7 @@
 import { formatKitLoad } from "@/features/program/loadSteps";
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
+import { keepTogether } from "@/utils/formatters";
 
 export interface SetWords {
   /** As the screen writes it. */
@@ -58,9 +59,9 @@ export function groupInARow<T>(
 }
 
 /**
- * A session of one exercise on one line: "4 × 80 kg × 8" when its sets were
- * equal, else its top set and how many sets there were ("80 kg × 8 ·
- * 5 sets").
+ * A session of one exercise on one line: "4 sets · 80 kg × 8" when its sets
+ * were equal (owner, 26 December 2026, §14bb), and "5 sets · top 80 kg × 8"
+ * when they were not, so the two never read the same.
  */
 export function sessionSetsLine(
   sets: readonly { reps: number; weightKg: number }[],
@@ -76,11 +77,11 @@ export function sessionSetsLine(
   );
   return equal
     ? {
-        shown: timesSets(sets.length, shown),
+        shown: `${keepTogether(`${sets.length} sets`)} · ${keepTogether(shown)}`,
         spoken: `${sets.length} sets of ${spoken}`,
       }
     : {
-        shown: `${shown} · ${sets.length} sets`,
+        shown: `${keepTogether(`${sets.length} sets`)} · ${keepTogether(`top ${shown}`)}`,
         spoken: `Top set ${spoken}, of ${sets.length} sets`,
       };
 }

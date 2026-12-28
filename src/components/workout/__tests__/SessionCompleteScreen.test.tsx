@@ -404,6 +404,21 @@ describe("SessionCompleteScreen — what the session did (DS3)", () => {
     expect(screen.queryByText(/kg lifted/)).toBeNull();
   });
 
+  it("gives a session of holds alone its sets, having no reps to give", () => {
+    renderWith(
+      {},
+      [
+        [
+          { reps: 40, weight: 0, completed: true, type: "working" },
+          { reps: 35, weight: 0, completed: true, type: "working" },
+        ],
+      ],
+      [{ ...exercise("Plank", 2), repUnit: "seconds" }]
+    );
+    expect(figure()).toHaveTextContent(/^2$/);
+    expect(caption()).toHaveTextContent("sets in 24 min");
+  });
+
   it("puts a new best in gold, with its reviewed drawing", () => {
     renderWith(
       { prResults: new Map([["Bench Press:8rm", benchBest]]) },

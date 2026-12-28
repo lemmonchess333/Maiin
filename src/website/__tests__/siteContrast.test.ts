@@ -11,7 +11,6 @@ const SHEETS = [
   "src/styles/tokens.css",
   "src/styles/components.css",
   "src/index.css",
-  "src/website/styles/palette.css",
   "src/website/styles/site.css",
 ].map((file) =>
   readFileSync(resolve(process.cwd(), file), "utf8").replace(

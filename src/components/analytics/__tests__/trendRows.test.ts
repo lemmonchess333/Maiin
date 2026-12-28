@@ -141,10 +141,10 @@ describe("nutritionRows", () => {
   it("gives calories and protein against their targets", () => {
     const [calories, protein] = nutritionRows(base);
     expect(calories.label).toBe("Calories");
-    expect(calories.detail).toMatch(/^Daily average · target\u00A02.200$/);
+    expect(calories.detail).toMatch(/^Daily average, target\u00A02.200$/);
     expect(calories.value).toMatch(/^1.790$/);
     expect(calories.unit).toBe("kcal");
-    expect(protein.detail).toBe("Daily average · target\u00A0163\u00A0g");
+    expect(protein.detail).toBe("Daily average, target\u00A0163\u00A0g");
     expect(protein.value).toBe("125");
     expect(protein.unit).toBe("g");
     expect(calories.page).toBe("food");

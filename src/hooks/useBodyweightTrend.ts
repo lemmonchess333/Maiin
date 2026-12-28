@@ -181,5 +181,23 @@ export function useBodyweightTrend(enabled = true) {
 
   const entries = enabled && uid ? snapshot.entries : EMPTY_LOGS;
   const points = useMemo(() => weightTrendPoints(entries), [entries]);
-  return { entries, points, loading: !!uid && enabled && !snapshot.loaded };
+  const refresh = useCallback(() => {
+    const store = uid ? sharedWeightStores.get(uid) : undefined;
+    if (!store) return;
+    if (store.snapshot.failed) {
+      store.snapshot = askingAgain(store.snapshot);
+      emitWeightStore(store);
+    }
+    loadWeightStore(store, true);
+  }, [uid]);
+  return {
+    entries,
+    points,
+    loading: !!uid && enabled && !snapshot.loaded,
+    /** The read failed with nothing to show: not the same as no weigh-ins.
+     *  One that failed over older weigh-ins keeps them up. */
+    failed: snapshot.failed && entries.length === 0,
+    /** Reads the weigh-ins again. */
+    refresh,
+  };
 }

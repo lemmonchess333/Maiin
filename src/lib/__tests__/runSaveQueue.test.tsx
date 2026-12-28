@@ -6,7 +6,7 @@ import {
   queueDurableWrite,
   pendingDocumentWrites,
   flushQueue,
-  getFailedRunSaveCount,
+  unsyncedCounts,
 } from "../offlineQueue";
 import { deleteLoggedSession } from "../sessionDelete";
 import { useRunningStats } from "@/hooks/useRunningStats";
@@ -67,7 +67,7 @@ describe("run save recovery", () => {
     online(true);
     failNextFirestore("commit", { code: "permission-denied" });
     expect(await flushQueue(db, "run-a")).toBe(0);
-    expect(getFailedRunSaveCount("run-a")).toBe(1);
+    expect(unsyncedCounts("run-a").refused).toBe(1);
     const recovered = pendingDocumentWrites("run-a", path)[0];
     expect(recovered.id).toBe("one-run");
     expect(recovered.data.completedAt).toEqual(original.completedAt);

@@ -213,20 +213,20 @@ test.describe("Monday migration on an existing account", () => {
           exact: true,
         });
         await expect(week.getByRole("tab")).toHaveCount(7);
-        // Each tab is named by the date its circle shows, then its planned
+        // Each tab is named by its weekday and date, then its planned
         // sessions (lift and/or run) in the unified hybrid week strip.
         const tabLabels = await week
           .getByRole("tab")
           .evaluateAll((els) =>
             els.map((el) => el.getAttribute("aria-label") ?? "")
           );
-        expect(tabLabels[0]).toBe("7");
-        expect(tabLabels[1]).toMatch(/^8, Easy 30, completed$/);
-        expect(tabLabels[2]).toMatch(/^9, .*, today$|^9, today$/);
-        expect(tabLabels[3]).toBe("10");
-        expect(tabLabels[4]).toBe("11, Easy 30");
-        expect(tabLabels[5]).toBe("12");
-        expect(tabLabels[6]).toBe("13");
+        expect(tabLabels[0]).toMatch(/^Monday 7 \w+, rest day$/);
+        expect(tabLabels[1]).toMatch(/^Tuesday 8 \w+, Easy 30, completed run$/);
+        expect(tabLabels[2]).toMatch(/^Wednesday 9 \w+, .*today$/);
+        expect(tabLabels[3]).toMatch(/^Thursday 10 \w+, rest day$/);
+        expect(tabLabels[4]).toMatch(/^Friday 11 \w+, Easy 30$/);
+        expect(tabLabels[5]).toMatch(/^Saturday 12 \w+, rest day$/);
+        expect(tabLabels[6]).toMatch(/^Sunday 13 \w+, rest day$/);
         expect(
           await week
             .locator(":scope > div")

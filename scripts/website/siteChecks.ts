@@ -18,7 +18,9 @@ const BUDGET = {
    *  First measured on 24 December 2026, on the built pages: the design's
    *  targets of 105 and 95 were guessed from mocks. */
   script: { "/": 114, "/pro": 101, signsIn: 140, other: 96 },
-  sharedStyles: 24,
+  /** The app's own style file, which the site shares: 25.7 since the app's
+   *  new look of 27 December 2026, 24 before it. */
+  sharedStyles: 26,
   /** Home is seven chapters and the hero; the next largest is 7. */
   pageStyles: { "/": 9.5, other: 8 },
   fonts: 60,

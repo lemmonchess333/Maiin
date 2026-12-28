@@ -5,7 +5,9 @@
  * picture's words to it.
  */
 import ShareCardRenderer from "@/components/share/ShareCardRenderer";
-import { formArtCutoutUrl, sessionLeadArt } from "@/lib/formArtCutouts";
+import { sessionLeadArt } from "@/lib/formArtCutouts";
+import { liftCardStory } from "@/lib/liftShareCard";
+import { shareCardLifts } from "@/lib/shareCard/liftRows";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import { WEEK6 } from "@/website/data/week";
 import { sessionOn } from "@/website/home/facts";
@@ -14,9 +16,6 @@ import { CARD_KG } from "@/website/social/cardFacts";
 const session = sessionOn("mon");
 const lifts = session.exercises ?? [];
 const day = WEEK6.days[0].date;
-const art = sessionLeadArt(
-  lifts.map((lift) => ({ exerciseId: lift.id, name: lift.name }))
-);
 
 export const exampleCard = (
   <ShareCardRenderer
@@ -31,9 +30,23 @@ export const exampleCard = (
       date: formatShortWeekdayDayMonth(new Date(`${day}T12:00:00`)),
       totalVolumeKg: CARD_KG,
       exerciseCount: lifts.length,
+      lifts: shareCardLifts(
+        lifts.map((lift) => ({
+          name: lift.name,
+          exerciseId: lift.id,
+          bestWeight: lift.kg,
+          bestReps: lift.reps,
+        }))
+      ),
       durationSec: session.minutes * 60,
-      headline: `${session.name} done`,
-      artSrc: art ? formArtCutoutUrl(art.cutout) : undefined,
+      ...liftCardStory({
+        headline: `${session.name} done`,
+        bests: [],
+        art:
+          sessionLeadArt(
+            lifts.map((lift) => ({ exerciseId: lift.id, name: lift.name }))
+          ) ?? undefined,
+      }),
     }}
   />
 );

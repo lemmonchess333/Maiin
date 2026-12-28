@@ -1,43 +1,38 @@
+import { Timer, type LucideIcon } from "lucide-react";
 import {
-  Flag,
-  Footprints,
-  Gauge,
-  Mountain,
-  PersonStanding,
-  RefreshCw,
-  Route,
-  Timer,
-  TrendingUp,
-  Wind,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+  HillsIcon,
+  IntervalsIcon,
+  LongRunIcon,
+  ProgressionIcon,
+  RaceIcon,
+  RunIcon,
+  TempoIcon,
+  type TroposIcon,
+} from "@/components/icons/TroposIcons";
 
 /**
  * A run template's `icon` key, as `RUN_TEMPLATES` stores it, to the glyph
- * every run card draws for it.
- *
- * Home's run card and the run launch card each carried an identical copy
- * of this table, and Train's run card (DS3) needed a third. A run type
- * that gains an icon now gains it everywhere at once.
+ * its run card draws. The keys are the names of the lucide glyphs these
+ * used to be; the drawings are ours, one per kind of run, so a person who
+ * learns "a road is the long run" on one card can read it on the next.
  */
-export const RUN_TEMPLATE_ICONS: Readonly<Record<string, LucideIcon>> = {
-  "person-standing": PersonStanding,
-  zap: Zap,
-  "refresh-cw": RefreshCw,
-  wind: Wind,
-  route: Route,
-  flag: Flag,
-  // Run24 (4): the time trial, the plan's benchmark session.
+export const RUN_TEMPLATE_ICONS: Readonly<
+  Record<string, LucideIcon | TroposIcon>
+> = {
+  // Easy and recovery runs: a run, and nothing more to say about it.
+  "person-standing": RunIcon,
+  zap: TempoIcon,
+  // Hard, easy, hard, whatever sets the length of the hard part: timed or
+  // measured intervals, short speed work, and repeats at a race's pace.
+  "refresh-cw": IntervalsIcon,
+  wind: IntervalsIcon,
+  gauge: IntervalsIcon,
+  route: LongRunIcon,
+  flag: RaceIcon,
+  // Run24 (4): the time trial, the plan's benchmark session. A stopwatch is
+  // already the plain sign for it.
   timer: Timer,
-  // Run24 (5): hill repeats, a progression run, repeats at a race's pace.
-  mountain: Mountain,
-  "trending-up": TrendingUp,
-  gauge: Gauge,
+  // Run24 (5): hill repeats and a progression run.
+  mountain: HillsIcon,
+  "trending-up": ProgressionIcon,
 };
-
-/** The glyph for a run template's icon key; a plain run's footprints when
- *  the key is missing or unknown. */
-export function runTemplateIcon(key?: string | null): LucideIcon {
-  return (key && RUN_TEMPLATE_ICONS[key]) || Footprints;
-}

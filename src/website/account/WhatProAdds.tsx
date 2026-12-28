@@ -1,24 +1,32 @@
 import type { ReactNode } from "react";
-import { ChartLine, Flag, Moon, Scale, Wheat } from "lucide-react";
+import { ChartLine } from "lucide-react";
 import {
   PRO_JOB_LINES,
   type ProJob,
 } from "@/components/paywall/proIncludesCopy";
-import { FoodTabIcon } from "@/components/icons/TabIcons";
+import {
+  BodyWeightIcon,
+  CarbsIcon,
+  FoodIcon,
+  RaceIcon,
+  RestIcon,
+} from "@/components/icons/TroposIcons";
 
 /** Each line's mark, in the colour of what it is part of: food, a run, a
  *  lift's long view. Sleep is no sport's, so it is ink. */
 const ICONS: Record<ProJob, ReactNode> = {
-  ai_meals: <FoodTabIcon active className="text-nutrition-strong" />,
-  adaptive_target: (
-    <Scale className="text-nutrition-strong" aria-hidden="true" />
+  ai_meals: <FoodIcon filled className="text-nutrition-strong" />,
+  adaptive_target: <BodyWeightIcon filled className="text-nutrition-strong" />,
+  race_plan: <RaceIcon filled className="text-running-strong" />,
+  training_macros: <CarbsIcon filled className="text-nutrition-strong" />,
+  long_charts: (
+    <ChartLine
+      strokeWidth={2.5}
+      className="text-lifting-strong"
+      aria-hidden="true"
+    />
   ),
-  race_plan: <Flag className="text-running-strong" aria-hidden="true" />,
-  training_macros: (
-    <Wheat className="text-nutrition-strong" aria-hidden="true" />
-  ),
-  long_charts: <ChartLine className="text-lifting-strong" aria-hidden="true" />,
-  readiness: <Moon aria-hidden="true" />,
+  readiness: <RestIcon filled />,
 };
 
 /** What Pro includes, in the app's own six lines (`PRO_JOB_LINES`). */

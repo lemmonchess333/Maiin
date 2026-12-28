@@ -11,7 +11,7 @@ export const IMPORTS = [
     others: "Strava, Garmin, Coros or other apps",
     file: "GPX or TCX",
     note: "Several at once",
-    row: "Import GPX or TCX runs",
+    row: "Runs",
   },
   {
     what: "Lifts",
@@ -19,7 +19,7 @@ export const IMPORTS = [
     others: "Hevy or Strong",
     file: "CSV",
     note: "One file, every workout in it",
-    row: "Import lifting CSV",
+    row: "Workouts",
   },
   {
     what: "Weight",
@@ -27,7 +27,7 @@ export const IMPORTS = [
     others: "Happy Scale, Withings or Renpho",
     file: "CSV",
     note: "One file, every weigh-in in it",
-    row: "Import weight CSV",
+    row: "Weight",
   },
   {
     what: "Meals",
@@ -35,7 +35,7 @@ export const IMPORTS = [
     others: "MyFitnessPal, Cronometer or Lose It!",
     file: "CSV",
     note: "One file, every meal in it",
-    row: "Import nutrition CSV",
+    row: "Food",
   },
 ] as const;
 

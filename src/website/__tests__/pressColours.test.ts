@@ -20,9 +20,9 @@ function hex(hsl: string): string {
     .join("")}`.toUpperCase();
 }
 
-it.each(COLOURS)("$name is the app's $token, in both themes", (colour) => {
+it.each(COLOURS)("$name is the app's $token, light then dark", (colour) => {
   const written = [
     ...css.matchAll(new RegExp(`^  ${colour.token}: ([\\d. %]+);`, "gm")),
   ].map(([, value]) => hex(value));
-  expect(written).toEqual([colour.hex, colour.hex]);
+  expect(written).toEqual([colour.light, colour.dark]);
 });

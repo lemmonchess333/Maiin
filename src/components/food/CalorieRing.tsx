@@ -19,7 +19,7 @@ import {
   WHEEL_SWEEP_FRACTION,
   type CalorieRingMode,
 } from "@/lib/calorieRingFill";
-import { THEME } from "@/lib/theme";
+import { dataColour, THEME } from "@/lib/theme";
 
 export type { CalorieRingMode };
 
@@ -46,7 +46,7 @@ interface CalorieRingProps {
    * can be tapped, with 25 precision inner dial ticks.
    *
    * "compact" is the same 270° gauge at the size Home's food card draws
-   * it (104px, 5 quarter ticks): one gauge, so both screens show the same
+   * it (112px, 5 quarter ticks): one gauge, so both screens show the same
    * object.
    */
   size?: "hero" | "compact";
@@ -111,7 +111,7 @@ const COMPACT_TICKS = buildDialTicks(4, 1);
    Over target does NOT escalate to amber or red: the overshoot lap is a
    deeper orange, so going over reads as a second lap, not a failure, and
    the label says "over". */
-const COLOR_RING = THEME.semantic.nutrition; // food orange
+const COLOR_RING = dataColour("nutrition"); // food orange, each theme's own
 const COLOR_RING_DEEP = THEME.calorieRing.deep; // overshoot lap
 /* A token rather than an orange tint: grey reads as "not yet" on the
    plain card, on Food's wash, and in both themes, where the tint went
@@ -257,7 +257,7 @@ export default function CalorieRing({
         "relative aspect-square block rounded-full active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         hero
           ? "@container w-[264px] max-w-full mx-auto"
-          : "@container w-[104px] max-w-full shrink-0"
+          : "@container w-[112px] max-w-full shrink-0"
       )}
     >
       <svg
@@ -275,12 +275,9 @@ export default function CalorieRing({
               y1={t.y1}
               x2={t.x2}
               y2={t.y2}
-              stroke={t.terminal ? COLOR_RING : undefined}
-              style={
-                t.terminal
-                  ? undefined
-                  : { stroke: t.major ? COLOR_TICK_MAJOR : COLOR_TICK_MINOR }
-              }
+              /* The two ends are the scale's, not the person's: in the
+                 arc's orange an empty day showed food at both of them. */
+              style={{ stroke: t.major ? COLOR_TICK_MAJOR : COLOR_TICK_MINOR }}
               strokeWidth={t.terminal ? (hero ? 2 : 2.2) : t.major ? 1.5 : 1}
               strokeLinecap="round"
             />
@@ -423,8 +420,8 @@ export default function CalorieRing({
                     className={cn(
                       "font-extrabold font-figure tabular-nums leading-none tracking-tight text-foreground",
                       compact
-                        ? "text-[clamp(1.25rem,23cqw,var(--text-2xl))]"
-                        : "text-[clamp(1.75rem,25cqw,var(--text-display))]"
+                        ? "text-[clamp(--spacing(5),23cqw,var(--text-2xl))]"
+                        : "text-[clamp(--spacing(7),25cqw,var(--text-display))]"
                     )}
                   >
                     <AnimatedNumber
@@ -459,7 +456,7 @@ export default function CalorieRing({
                       "font-medium text-muted-foreground",
                       hero
                         ? "mt-2 max-w-[72cqw] text-center text-balance text-sm leading-tight font-mono tabular-nums"
-                        : "mt-1 max-w-[78cqw] text-center text-[clamp(0.6875rem,11.5cqw,0.875rem)] leading-tight"
+                        : "mt-1 max-w-[78cqw] text-center text-[clamp(var(--text-caption),11.5cqw,--spacing(3.5))] leading-tight"
                     )}
                   >
                     {hero ? (

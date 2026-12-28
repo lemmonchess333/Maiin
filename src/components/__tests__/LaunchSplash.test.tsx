@@ -16,23 +16,8 @@ import { act, cleanup, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
 
-const auth: {
-  user: { uid: string } | null;
-  profile: { onboardingComplete: boolean } | null;
-  loading: boolean;
-} = { user: null, profile: null, loading: true };
-vi.mock("@/lib/auth", () => ({
-  useAuth: () => auth,
-  useAuthIdentity: () => ({
-    user: auth.user,
-    loading: auth.loading,
-    profileLoad: auth.profile ? "ready" : "missing",
-    watchAccountCleanup: null,
-  }),
-  useProfileSelector: <T,>(selector: (p: typeof auth.profile) => T) =>
-    selector(auth.profile),
-}));
-
+let loading = true;
+let homeEligible = false;
 const native = vi.hoisted(() => ({ order: [] as string[] }));
 vi.mock("@/lib/nativeLaunchImage", () => ({
   hideNativeLaunchImage: vi.fn(() => {
@@ -85,7 +70,7 @@ const drawn = () =>
 function show(path = "/") {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <LaunchSplash />
+      <LaunchSplash loading={loading} homeEligible={homeEligible} />
     </MemoryRouter>
   );
 }
@@ -104,11 +89,8 @@ async function wait(ms: number) {
 }
 
 function signedInOnHome() {
-  Object.assign(auth, {
-    user: { uid: "u1" },
-    profile: { onboardingComplete: true },
-    loading: false,
-  });
+  loading = false;
+  homeEligible = true;
 }
 
 /** Home's header mark, settled where the page put it, and the boxes the
@@ -117,6 +99,7 @@ function homeHeader({ ready }: { ready: boolean }) {
   const header = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   header.setAttribute("data-brand-mark", "");
   const page = document.createElement("div");
+  page.setAttribute("data-launch-home", "pending");
   if (ready) page.setAttribute("data-page-ready", "");
   page.appendChild(header);
   document.body.appendChild(page);
@@ -160,7 +143,8 @@ beforeEach(() => {
     },
   });
   native.order.length = 0;
-  Object.assign(auth, { user: null, profile: null, loading: true });
+  loading = true;
+  homeEligible = false;
   prefersReducedMotion(false);
 });
 
@@ -215,12 +199,15 @@ describe("LaunchSplash", () => {
     await wait(100);
     expect(native.order).toEqual(["native image hidden"]);
     const [rise, solid] = motionsOf(".launch-splash-stem");
-    expect(rise.keyframes).toEqual([
-      { transform: "translateY(11%)" },
-      { transform: "translateY(0)" },
-    ]);
-    expect(rise.options.duration).toBeGreaterThanOrEqual(240);
-    expect(rise.options.duration).toBeLessThanOrEqual(350);
+    expect(rise.keyframes[0].transform).toContain("translateY(32%)");
+    expect(rise.keyframes.at(-1)?.transform).toContain("translateY(0)");
+    const [bar] = motionsOf(".launch-splash-mark");
+    expect(bar.keyframes[1].offset).toBe(rise.keyframes[1].offset);
+    expect(bar.keyframes[1].transform).toBe("translateY(-4%)");
+    expect(rise.options.duration).toBeLessThanOrEqual(220);
+    const [light] = motionsOf(".launch-splash-light");
+    expect(light.keyframes.at(-1)?.opacity).toBe(0);
+    expect(light.options.duration).toBe(rise.options.duration);
     // Solid before it slows into place.
     expect(solid.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
     expect(solid.options.duration).toBeLessThan(
@@ -246,6 +233,8 @@ describe("LaunchSplash", () => {
     await wait(100);
     const motions = motionsOf(".launch-splash-stem");
     expect(motions).toHaveLength(1);
+    expect(motionsOf(".launch-splash-light")).toHaveLength(0);
+    expect(motionsOf(".launch-splash-mark")).toHaveLength(0);
     expect(motions[0].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
     await wait(300);
     expect(drawn()).toEqual([MARK_BAR, MARK_STEM]);
@@ -262,7 +251,7 @@ describe("LaunchSplash", () => {
     signedInOnHome();
     rerender(
       <MemoryRouter initialEntries={["/food"]}>
-        <LaunchSplash />
+        <LaunchSplash loading={loading} homeEligible={homeEligible} />
       </MemoryRouter>
     );
     await wait(50);
@@ -289,7 +278,7 @@ describe("LaunchSplash", () => {
     signedInOnHome();
     rerender(
       <MemoryRouter initialEntries={["/food"]}>
-        <LaunchSplash />
+        <LaunchSplash loading={loading} homeEligible={homeEligible} />
       </MemoryRouter>
     );
     await wait(50);
@@ -340,7 +329,7 @@ describe("LaunchSplash", () => {
     const page = homeHeader({ ready: false });
     show("/");
     // Risen, and the header is still, but the cards are loading.
-    await wait(1200);
+    await wait(1080);
     expect(motionsOf(".launch-splash-flight")).toHaveLength(0);
 
     page.setAttribute("data-page-ready", "");
@@ -360,6 +349,46 @@ describe("LaunchSplash", () => {
     expect(motionsOf(".launch-splash-flight")).toHaveLength(0);
     await wait(1200);
     expect(motionsOf(".launch-splash-flight")).toHaveLength(1);
+  });
+
+  it("reveals the training card while meals are still loading", async () => {
+    signedInOnHome();
+    const page = homeHeader({ ready: false });
+    show();
+    await wait(450);
+    expect(motionsOf(".launch-splash-flight")).toHaveLength(0);
+    page.setAttribute("data-launch-home", "ready");
+    await wait(60);
+    expect(document.documentElement).toHaveClass("launching");
+    expect(page).not.toHaveAttribute("data-page-ready");
+    await wait(350);
+    expect(overlay()).toBeNull();
+  });
+
+  it("does not wait for Home behind an account gate at the same URL", async () => {
+    loading = false;
+    homeEligible = false;
+    homeHeader({ ready: true });
+    show();
+    await wait(560);
+    expect(overlay()).toBeNull();
+    expect(
+      motionsOf(".launch-splash-flight")[0].keyframes.at(-1)?.opacity
+    ).toBe(0);
+  });
+
+  it("never lands on a brand mark belonging to a different screen", async () => {
+    signedInOnHome();
+    const other = homeHeader({ ready: true });
+    other.removeAttribute("data-launch-home");
+    show();
+    await wait(600);
+    expect(motionsOf(".launch-splash-flight")).toHaveLength(0);
+    await wait(1500);
+    expect(overlay()).toBeNull();
+    expect(
+      motionsOf(".launch-splash-flight")[0].keyframes.at(-1)?.opacity
+    ).toBe(0);
   });
 
   it("on Home, flies into the header's mark and hides it until it lands", async () => {

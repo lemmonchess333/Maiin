@@ -260,7 +260,10 @@ export function cropLapSplits(
       kind: lap.kind,
       distanceMeters,
       durationSeconds,
-      paceSecondsPerKm: lapPaceSecondsPerKm(distanceMeters, durationSeconds),
+      paceSecondsPerKm: lap.measurementGap
+        ? null
+        : lapPaceSecondsPerKm(distanceMeters, durationSeconds),
+      ...(lap.measurementGap ? { measurementGap: true } : {}),
     });
   }
   return out;

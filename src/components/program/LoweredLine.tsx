@@ -29,9 +29,7 @@ export default function LoweredLine({
   const now = lowered.unit === "kg" ? exercise.weight : exercise.reps;
   if (now >= lowered.from) return null;
   const timed = exercise.repUnit === "seconds";
-  const n = (value: number) => (
-    <span className="font-mono tabular-nums">{value}</span>
-  );
+  const n = (value: number) => <span className="font-mono">{value}</span>;
   // `unit: "kg"` names what came down, the weight; the lifter reads it in
   // their own unit (Lift18).
   const fromUnit =

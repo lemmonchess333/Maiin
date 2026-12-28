@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 import { loadHealthRunSteps, useHealthRuns } from "@/hooks/useHealthRuns";
 import { useAuth, useUid } from "@/lib/auth";
+import { SettingsRow } from "@/components/settings/SettingsList";
 import { haptic } from "@/lib/haptic";
 import { addedToast, HEALTH_RUNS_COPY as COPY } from "@/lib/healthRunCopy";
 import {
@@ -14,16 +16,15 @@ import { isNativePlatform } from "@/lib/platform";
 import { track } from "@/lib/settingsAnalytics";
 import { toast } from "@/lib/toast";
 
-const ROW =
-  "flex flex-wrap items-center gap-x-3 gap-y-2 p-4 rounded-lg bg-muted chip-edge";
-const LABEL = "min-w-[min(100%,8em)] flex-1";
-
 /**
  * Settings, Apple Health: the switch for runs added from Apple Health
  * (Run31). Turning it on is the yes, so it asks iOS for the workouts
  * permission, adds the runs of the last month and keeps adding; turning
  * it off stops that and leaves the runs already added. It is also the
  * only way back after "No thanks", which the app never asks about again.
+ *
+ * The rule for leagues and challenges stands under the group
+ * (`settingsRule`), where it is read before the switch is turned.
  *
  * On the web there is no Health to read: the switch is off and says where
  * it works, and "See a sample" puts the sample back on Home.
@@ -73,36 +74,41 @@ export default function HealthRunsSetting() {
   };
 
   return (
-    <div className={ROW}>
-      <div className={LABEL}>
-        <p className="text-sm text-foreground">{COPY.settingsLabel}</p>
-        <p className="text-xs text-muted-foreground">{COPY.settingsBody}</p>
-        {!here && (
-          <p className="mt-1 text-xs font-medium text-foreground">
-            {native ? COPY.settingsNotHere : COPY.settingsWeb}
-          </p>
-        )}
-        {uid && runs.sample && (
-          <Button
-            variant="ghost"
-            className="-ml-3 mt-1"
-            onClick={() => {
-              haptic("light");
-              replaySample(uid);
-              toast(COPY.settingsSampleShown);
-            }}
-          >
-            {COPY.settingsSample}
-          </Button>
-        )}
-      </div>
-      <Toggle
-        className="ml-auto"
-        checked={on}
-        label={COPY.settingsLabel}
-        disabled={!uid || !here || working}
-        onChange={() => void toggle()}
-      />
-    </div>
+    <SettingsRow
+      icon={RunIcon}
+      tone="running"
+      label={COPY.settingsName}
+      description={
+        !native
+          ? COPY.settingsWeb
+          : !here
+            ? COPY.settingsNotHere
+            : on
+              ? COPY.settingsOn
+              : COPY.settingsOff
+      }
+      trailing={
+        <Toggle
+          checked={on}
+          label={COPY.settingsLabel}
+          disabled={!uid || !here || working}
+          onChange={() => void toggle()}
+        />
+      }
+    >
+      {uid && runs.sample && (
+        <Button
+          variant="ghost"
+          className="-ml-[16px] mt-1"
+          onClick={() => {
+            haptic("light");
+            replaySample(uid);
+            toast(COPY.settingsSampleShown);
+          }}
+        >
+          {COPY.settingsSample}
+        </Button>
+      )}
+    </SettingsRow>
   );
 }

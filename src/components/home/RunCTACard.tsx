@@ -2,6 +2,10 @@ import { Button } from "@/components/ui/Button";
 import { withPlannedRest } from "@/lib/intervalRest";
 import { localDateString } from "@/lib/dateHelpers";
 import { Check, ChevronRight, Lock, Play } from "lucide-react";
+import EasierLink from "@/components/home/EasierLink";
+import HeroActions from "@/components/home/HeroActions";
+import HeroInProgress from "@/components/home/HeroInProgress";
+import { inProgressMeta } from "@/lib/sessionStanding";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { track as trackPaywall } from "@/lib/paywallAnalytics";
@@ -11,7 +15,12 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { runPhoto } from "@/lib/homePhotos";
 import type { RacePaceWork } from "@/lib/racePace";
 import { runSessionName } from "@/lib/runSessionAbout";
-import { runHeroLine, type HeroLine } from "@/lib/homeHero";
+import {
+  runHeroLine,
+  runHeroRepeats,
+  runHeroTitle,
+  type HeroLine,
+} from "@/lib/homeHero";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { ScheduledRunDay } from "@/features/program/runScheduler";
 import {
@@ -98,6 +107,7 @@ export default function RunCTACard({
   freeLine = null,
   variant = "hero",
   readiness = null,
+  offerEasier = false,
 }: {
   todayRun: ScheduledRunDay | null;
   /** A long run that finishes at race pace says so in its name
@@ -135,6 +145,9 @@ export default function RunCTACard({
     easierSummary?: string;
     connectBody?: (() => Promise<void>) | null;
   } | null;
+  /** The morning after a missed day: the easy run is offered under the
+   *  name of a hard one, in place of its line (`EasierLink`). */
+  offerEasier?: boolean;
   /** `compact`: the second session of a day with two, under the hero. */
   variant?: "hero" | "compact";
 }) {
@@ -165,16 +178,25 @@ export default function RunCTACard({
   /* No rationale and no plan week on the hero: the plan's position is the
      kicker's beside the date, and the reasons are Train's ("Why this
      run"). */
-  const meta = tmpl && dose ? dose.split(" · ") : [];
-  const line: HeroLine | null = locked
-    ? LOCKED_LINE
-    : tmpl
-      ? runHeroLine(
-          withPlannedRest(tmpl, intervalPaceSPerKm),
-          easyPaceSPerKm,
-          unit
-        )
-      : freeLine;
+  /* The run being recorded is not always the planned one: "Go easier
+     today" and a free run both start on a planned day. The card then names
+     that run, and the planned one's dose, repeats and line are not its. */
+  const other =
+    tmpl && startable && inProgress && inProgress.name !== runLabel
+      ? inProgress.name
+      : null;
+  const meta = tmpl && dose && !other ? dose.split(" · ") : [];
+  const line: HeroLine | null = other
+    ? null
+    : locked
+      ? LOCKED_LINE
+      : tmpl
+        ? runHeroLine(
+            withPlannedRest(tmpl, intervalPaceSPerKm),
+            easyPaceSPerKm,
+            unit
+          )
+        : freeLine;
 
   /* A planned run to start today reads the weather now, so the run page
      finds it known and, on a hot day, shows the run's card with its heat
@@ -189,6 +211,18 @@ export default function RunCTACard({
     [readsWeather]
   );
 
+  /* The hero's line states an interval run's repeats, so its name does not;
+     a locked run's line says why it does not start instead. */
+  const saysRepeats = variant === "hero" && !locked && !other;
+  const openLabel = tmpl ? `Open ${runLabel} in Train` : "Open today in Train";
+  const openDay = function () {
+    haptic();
+    trackHomeEvent("home_card_tapped", {
+      card: "today_run",
+      action: "details",
+    });
+    navigate(dayTarget);
+  };
   const start = function () {
     // The run starts as the Run page opens, so the voice cues are
     // unlocked here, inside the tap.
@@ -200,132 +234,148 @@ export default function RunCTACard({
     });
     navigate(startTarget);
   };
+  const easierTarget = readiness?.easierTarget;
+  const startEasier = easierTarget
+    ? function () {
+        unlockSpeech();
+        trackHomeEvent("home_card_tapped", {
+          card: "today_run",
+          action: "start",
+        });
+        navigate(easierTarget);
+      }
+    : null;
+  const easierFirst =
+    offerEasier &&
+    !!startEasier &&
+    startable &&
+    !inProgress &&
+    !locked &&
+    variant === "hero";
 
-  const action =
-    startable && inProgress ? (
-      <InProgressStrip
-        session={inProgress}
-        onCard
-        raised={variant === "hero"}
-        onResume={function () {
-          trackHomeEvent("home_card_tapped", {
-            card: "today_run",
-            action: inProgress.reviewPending ? "review" : "resume",
-          });
-          navigate(inProgress.resumeTarget);
-        }}
-      />
-    ) : startable && locked ? (
-      <div
+  const resume = function () {
+    if (!inProgress) return;
+    trackHomeEvent("home_card_tapped", {
+      card: "today_run",
+      action: inProgress.reviewPending ? "review" : "resume",
+    });
+    navigate(inProgress.resumeTarget);
+  };
+  const underWay = startable && variant === "hero" ? inProgress : null;
+
+  const action = underWay ? (
+    <HeroInProgress session={underWay} onResume={resume} />
+  ) : startable && inProgress ? (
+    <InProgressStrip
+      session={inProgress}
+      onCard
+      raised={false}
+      onResume={resume}
+    />
+  ) : startable && locked ? (
+    <div
+      className={
+        variant === "hero" ? "space-y-2" : "flex flex-wrap items-center gap-2"
+      }
+    >
+      <Button
+        variant={variant === "hero" ? "neutral" : "sport-tinted"}
         className={
-          variant === "hero" ? "space-y-2" : "flex flex-wrap items-center gap-2"
+          variant === "hero"
+            ? "pointer-events-auto w-full text-base"
+            : "pointer-events-auto shrink-0"
         }
+        onClick={start}
       >
-        <Button
-          variant={variant === "hero" ? "neutral" : "sport-tinted"}
-          className={
-            variant === "hero"
-              ? "pointer-events-auto w-full text-base"
-              : "pointer-events-auto shrink-0"
-          }
-          onClick={start}
-        >
-          <Play className="size-4 fill-current" aria-hidden="true" />
-          Free run
-        </Button>
-        <ProButton hero={variant === "hero"} navigate={navigate} />
-      </div>
-    ) : startable ? (
-      variant === "hero" ? (
-        <div className="space-y-3">
-          {readiness && (
-            <ReadinessStrip
-              readiness={readiness.today.readiness}
-              feel={readiness.today.feel}
-              onFeel={readiness.today.setFeel}
-              easierSummary={readiness.easierSummary}
-              onConnectBody={readiness.connectBody ?? null}
-              onEasier={
-                readiness.easierTarget
-                  ? function () {
-                      unlockSpeech();
-                      trackHomeEvent("home_card_tapped", {
-                        card: "today_run",
-                        action: "start",
-                      });
-                      navigate(readiness.easierTarget!);
-                    }
-                  : null
-              }
-            />
-          )}
-          {/* The screen's one full-width filled button is neutral (DS4,
+        <Play className="size-4 fill-current" aria-hidden="true" />
+        Free run
+      </Button>
+      <ProButton hero={variant === "hero"} navigate={navigate} />
+    </div>
+  ) : startable ? (
+    variant === "hero" ? (
+      <div className="space-y-3">
+        {easierFirst && (
+          <EasierLink
+            summary={readiness?.easierSummary}
+            onEasier={startEasier}
+          />
+        )}
+        {readiness && (
+          <ReadinessStrip
+            readiness={readiness.today.readiness}
+            feel={readiness.today.feel}
+            onFeel={readiness.today.setFeel}
+            easierSummary={readiness.easierSummary}
+            onConnectBody={readiness.connectBody ?? null}
+            onEasier={easierFirst ? null : startEasier}
+          />
+        )}
+        {/* The screen's one full-width filled button is neutral (DS4,
               DESIGN_GUIDE §14i): the running colour stays on the data. */}
+        <HeroActions openLabel={openLabel} onOpen={openDay}>
           <Button
             variant="neutral"
-            className="pointer-events-auto w-full text-base"
+            className="pointer-events-auto w-full min-w-0 text-base"
             onClick={start}
           >
             <Play className="size-4 fill-current" aria-hidden="true" />
             Start run
           </Button>
-        </div>
-      ) : (
-        /* The compact card under the hero keeps the screen to one filled
-           button (DESIGN_GUIDE §14m rule 21): coral, but tinted. */
-        <Button
-          variant="sport-tinted"
-          className="pointer-events-auto shrink-0"
-          onClick={start}
-        >
-          <Play className="size-4 fill-current" aria-hidden="true" />
-          Start run
-        </Button>
-      )
+        </HeroActions>
+      </div>
     ) : (
-      <p
-        className={
-          isCompleted
-            ? "pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent"
-            : "pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground"
-        }
+      /* The compact card under the hero keeps the screen to one filled
+           button (DESIGN_GUIDE §14m rule 21): coral, but tinted. */
+      <Button
+        variant="sport-tinted"
+        aria-label="Start run"
+        className="pointer-events-auto shrink-0"
+        onClick={start}
       >
-        {isCompleted && (
-          <Check className="size-4 shrink-0" aria-hidden="true" />
-        )}
-        <span>{statusLabel}</span>
-        {isCompleted && (
-          <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-        )}
-      </p>
-    );
+        <Play className="size-4 fill-current" aria-hidden="true" />
+        Start
+      </Button>
+    )
+  ) : (
+    <p
+      className={
+        isCompleted
+          ? "pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent"
+          : "pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground"
+      }
+    >
+      {isCompleted && <Check className="size-4 shrink-0" aria-hidden="true" />}
+      <span>{statusLabel}</span>
+      {isCompleted && (
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+      )}
+    </p>
+  );
 
   return (
     <SessionHero
       sport="run"
       variant={variant}
-      title={runLabel}
-      meta={meta}
+      title={other ?? (saysRepeats ? runHeroTitle(tmpl, runLabel) : runLabel)}
+      repeats={saysRepeats ? runHeroRepeats(tmpl) : null}
+      meta={underWay ? inProgressMeta(underWay) : meta}
       /* The compact card draws no line, so a locked run says why here. */
       description={
-        locked && variant === "compact" ? LOCKED_LINE.title : undefined
+        locked && !other && variant === "compact"
+          ? LOCKED_LINE.title
+          : undefined
       }
       photo={runPhoto(tmpl?.type, day)}
-      line={line}
+      line={underWay || easierFirst ? null : line}
       action={action}
       preview={{
-        label: tmpl ? `Open ${runLabel} in Train` : "Open today in Train",
-        onOpen: function () {
-          haptic();
-          trackHomeEvent("home_card_tapped", {
-            card: "today_run",
-            action: "details",
-          });
-          navigate(dayTarget);
-        },
+        label: openLabel,
+        onOpen: openDay,
+        hasButton: startable && !locked && !inProgress && variant === "hero",
       }}
     />
   );

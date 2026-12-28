@@ -241,7 +241,7 @@ describe("FoodTimeline — portion identity", () => {
       );
       const rows = screen.getAllByRole("button", { name: /^Oats\b/ });
       expect(rows).toHaveLength(2);
-      rows.forEach((row) => fireEvent.keyDown(row, { key: "Enter" }));
+      rows.forEach((row) => fireEvent.click(row));
       expect(
         onEdit.mock.calls.map(([group]) => group.meals.map((m: Meal) => m.id))
       ).toEqual([["small"], ["large"]]);
@@ -286,8 +286,7 @@ describe("FoodTimeline — portion identity", () => {
         const edit = screen.getByRole("button", {
           name: new RegExp(`^Oats\\b.*, ${escapeRegExp(label)}, edit$`),
         });
-        if (reduce) fireEvent.click(edit);
-        else fireEvent.keyDown(edit, { key: "Enter" });
+        fireEvent.click(edit);
       });
       expect(onEdit.mock.calls.map(([group]) => group.meals[0].id)).toEqual(
         records.map((record) => record.id)
@@ -317,9 +316,7 @@ describe("FoodTimeline — portion identity", () => {
         onEdit={onEdit}
       />
     );
-    fireEvent.keyDown(rowFor("Oats")!, {
-      key: "Enter",
-    });
+    fireEvent.click(rowFor("Oats")!);
     expect(onEdit).toHaveBeenCalledWith(
       expect.objectContaining({ meals: [first, second] })
     );
@@ -327,8 +324,11 @@ describe("FoodTimeline — portion identity", () => {
 });
 
 describe("FoodTimeline — the portion on each row", () => {
+  // The dot is tied to the fact before it (`joinFacts`), by a no-break space.
   const caption = (name: string) =>
-    rowFor(name)?.querySelector("p.text-micro")?.textContent ?? null;
+    rowFor(name)
+      ?.querySelector("[data-row-when]")
+      ?.textContent?.replace(/\u00a0/g, " ") ?? null;
   const one = (portionSize: string) => [
     {
       name: "Food",
@@ -475,13 +475,28 @@ describe("FoodTimeline — interleaved training sessions", () => {
       />
     );
 
-    expect(screen.getByText(/Day log/i)).toBeInTheDocument();
+    // Its own heading and the day's calories; what it holds is read out.
+    expect(
+      screen.getByRole("heading", {
+        name: "Today’s log, 2 items, 1 lift, 1 run",
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region")).toHaveTextContent(/800 kcal/);
     expect(
       container.querySelector('[data-training-timeline-row="lift"]')
     ).not.toBeNull();
     expect(
       container.querySelector('[data-training-timeline-row="run"]')
     ).not.toBeNull();
+    // Each in its sport's colour, and a step quieter than the food.
+    expect(
+      container.querySelector('[data-training-timeline-row="lift"] svg')
+        ?.parentElement
+    ).toHaveClass("bg-lifting/13", "text-lifting-strong");
+    expect(
+      container.querySelector('[data-training-timeline-row="run"] svg')
+        ?.parentElement
+    ).toHaveClass("bg-running/13", "text-running-strong");
     expect(screen.getByText("Refuelled after")).toBeInTheDocument();
     expect(
       screen.getByText("Post-run · top up carbs & fluids")

@@ -39,7 +39,7 @@ describe("RunSetupModal — the route actions", () => {
       />
     );
     const back = screen.getByRole("button", { name: "Back" });
-    const title = screen.getByRole("heading", { name: "Ready to run?" });
+    const title = screen.getByRole("heading", { name: "Easy run" });
     const route = screen.getByRole("button", { name: "Plan a route" });
     expect(follows(back, title)).toBe(true);
     expect(follows(title, route)).toBe(true);

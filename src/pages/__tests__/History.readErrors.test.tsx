@@ -1,7 +1,7 @@
 /**
- * Progress read-error states: a failed workout or food read renders an
- * actionable error card with a retry button rather than impersonating an
- * empty history or day-one account.
+ * Progress read-error states: a read that failed says so where its figures
+ * would be, with a way to try it again, rather than impersonating an empty
+ * history or a day-one account.
  */
 import {
   act,
@@ -9,11 +9,20 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { addLocalDays, localDateString } from "@/lib/dateHelpers";
 
 const h = vi.hoisted(() => ({
+  workouts: [] as unknown[],
+  runs: [] as unknown[],
+  runsLoading: false,
+  runsFailed: false,
+  refreshRuns: vi.fn(),
+  weightFailed: false,
+  refreshWeight: vi.fn(),
   workoutsFailed: false,
   refreshWorkouts: vi.fn(),
   mealsError: null as string | null,
@@ -48,16 +57,16 @@ vi.mock("@/lib/subscription", () => ({
 vi.mock("@/hooks/useRunningStats", () => ({
   useRunningStats: () => ({
     weeklyData: [],
-    runs: [],
-    loading: false,
-    failed: false,
-    refresh: vi.fn(),
+    runs: h.runs,
+    loading: h.runsLoading,
+    failed: h.runsFailed,
+    refresh: h.refreshRuns,
   }),
 }));
 vi.mock("@/hooks/useWorkouts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/useWorkouts")>()),
   useWorkouts: () => ({
-    workouts: [],
+    workouts: h.workouts,
     loading: false,
     failed: h.workoutsFailed,
     refresh: h.refreshWorkouts,
@@ -111,7 +120,13 @@ vi.mock("@/hooks/useDailyTargetsInRange", () => ({
   useDailyTargetsInRange: () => ({ targets: new Map(), loading: false }),
 }));
 vi.mock("@/hooks/useBodyweightTrend", () => ({
-  useBodyweightTrend: () => ({ entries: [], points: [], loading: false }),
+  useBodyweightTrend: () => ({
+    entries: [],
+    points: [],
+    loading: false,
+    failed: h.weightFailed,
+    refresh: h.refreshWeight,
+  }),
 }));
 vi.mock("@/hooks/useWeeklyReview", () => ({
   useReviewEligibility: () => ({ eligibility: "ineligible" }),
@@ -136,13 +151,12 @@ vi.mock("@/components/analytics/RacePredictionsCard", () => ({
 
 import History from "../History";
 
-function open(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <History />
-    </MemoryRouter>
-  );
-}
+const page = (path: string) => (
+  <MemoryRouter initialEntries={[path]}>
+    <History />
+  </MemoryRouter>
+);
+const open = (path: string) => render(page(path));
 
 const settle = () =>
   act(async () => {
@@ -151,6 +165,13 @@ const settle = () =>
 
 describe("Progress read-error states", () => {
   beforeEach(() => {
+    h.workouts = [];
+    h.runs = [];
+    h.runsLoading = false;
+    h.runsFailed = false;
+    h.weightFailed = false;
+    h.refreshRuns.mockClear();
+    h.refreshWeight.mockClear();
     h.workoutsFailed = false;
     h.mealsError = null;
     h.rangeMealsFailed = false;
@@ -196,15 +217,115 @@ describe("Progress read-error states", () => {
     expect(h.retryRangeMeals).toHaveBeenCalledTimes(1);
   });
 
+  it("shows an actionable weigh-ins error instead of asking for a first weigh-in", async () => {
+    h.weightFailed = true;
+    open("/history?view=body");
+    await settle();
+
+    expect(
+      await screen.findByText(/Couldn’t load your weigh-ins/i)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(h.refreshWeight).toHaveBeenCalledTimes(1);
+  });
+
   it("surfaces a failed workout read on the overview instead of showing day-one empty state", async () => {
     h.workoutsFailed = true;
     open("/history");
     await settle();
 
-    expect(
-      screen.getByText(/Couldn’t load your workouts/i)
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.queryByText("Your first week starts here")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Try again to load your workouts" })
+    );
     expect(h.refreshWorkouts).toHaveBeenCalledTimes(1);
+  });
+});
+
+/* A list that didn't load is empty, and an empty list was read as nothing
+   run: "0 km run", and a count of lifts called sessions, in "This period"
+   and again in Lifetime (owner, 26 December 2026, §14bb). */
+describe("Progress when the runs didn't load", () => {
+  const weeks = (from: number, to: number, kg: number) =>
+    Array.from({ length: from - to + 1 }, (_, i) => from - i)
+      .filter((ago) => ago % 2 === 1)
+      .map((ago) => ({
+        id: `w-${ago}`,
+        date: localDateString(addLocalDays(new Date(), -ago)),
+        exercises: ["Bench Press", "Barbell Row"].map((exerciseName) => ({
+          exerciseId: "",
+          exerciseName,
+          category: "chest",
+          caloriesBurned: 0,
+          sets: [1, 2, 3].map(() => ({ reps: 8, weightKg: kg })),
+        })),
+        totalCalories: 0,
+        durationMinutes: 40,
+        notes: "",
+      }));
+
+  beforeEach(() => {
+    h.workoutsFailed = false;
+    h.workouts = [...weeks(55, 29, 60), ...weeks(27, 1, 65)];
+    h.runs = [];
+    h.runsLoading = false;
+    h.runsFailed = true;
+    h.refreshRuns.mockClear();
+  });
+  afterEach(cleanup);
+
+  const period = () => screen.getByRole("region", { name: "This period" });
+
+  it("says only what the lifts show, with dashes for the rest", async () => {
+    open("/history");
+    await settle();
+
+    expect(document.querySelector("[data-story] h2")).toHaveTextContent(
+      "You’re getting stronger this month"
+    );
+    const [sessions, lifted, run] = within(period())
+      .getAllByRole("radiogroup")
+      .slice(-1)
+      .flatMap((group) => within(group).getAllByRole("radio"));
+    expect(sessions).toHaveTextContent("–");
+    expect(run).toHaveTextContent("–");
+    expect(run).not.toHaveTextContent("0");
+    expect(lifted).toBeChecked();
+    expect(
+      within(period()).getByText(/need your runs, which couldn’t load/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Your runs couldn’t load, so some days you trained/)
+    ).toBeInTheDocument();
+  });
+
+  it("offers one Try again, on the runs' own row, and leaves the rest alone", async () => {
+    open("/history");
+    await settle();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Try again to load your runs" })
+    );
+    // The range's runs and the training load's.
+    expect(h.refreshRuns).toHaveBeenCalledTimes(2);
+    expect(
+      screen.queryAllByRole("button", { name: /^Try again/ })
+    ).toHaveLength(1);
+    expect(
+      screen.queryByRole("button", { name: "Fitness and form" })
+    ).toBeNull();
+  });
+
+  it("does not turn into a story about both while the runs are asked again", async () => {
+    const view = open("/history");
+    await settle();
+    // Asked again: no rows yet, and no failure either.
+    h.runsLoading = true;
+    h.runsFailed = false;
+    view.rerender(page("/history"));
+    expect(document.querySelector("[data-story] h2")).toHaveTextContent(
+      "You’re getting stronger this month"
+    );
+    expect(screen.queryByRole("button", { name: /^Try again/ })).toBeNull();
   });
 });

@@ -43,52 +43,27 @@ describe("summariseWeek", () => {
       ]),
     });
     expect(counts.foodDays).toBe(4);
-    expect(counts.foodDayTotal).toBe(7);
   });
 
   it("has no food count while the meals are not known", () => {
     const counts = summariseWeek({ training, caloriesByDate: null });
     expect(counts.foodDays).toBeNull();
-    expect(counts.foodDayTotal).toBe(7);
   });
 });
 
 describe("summariseWeek — the week the account began", () => {
-  it("counts the food days from the start day", () => {
+  it("never counts meals before the day it began", () => {
     // Joined on the Friday (25th) of a Monday 21st week.
-    const counts = summariseWeek({
-      training,
-      caloriesByDate: NO_MEALS,
-      startKey: "2026-09-25",
-    });
-    expect(counts.foodDayTotal).toBe(3);
-  });
-
-  it("never counts meals before the start day, so foodDays cannot exceed foodDayTotal", () => {
-    const counts = summariseWeek({
-      training,
-      caloriesByDate: new Map([
-        ["2026-09-21", 1800],
-        ["2026-09-22", 1900],
-        ["2026-09-25", 2100],
-        ["2026-09-26", 2000],
-      ]),
-      startKey: "2026-09-25",
-    });
-    expect(counts.foodDayTotal).toBe(3);
-    expect(counts.foodDays).toBe(2);
-  });
-
-  it("is the whole week without a start day, or after the first week", () => {
-    expect(
-      summariseWeek({ training, caloriesByDate: NO_MEALS }).foodDayTotal
-    ).toBe(7);
-    expect(
-      summariseWeek({
-        training,
-        caloriesByDate: NO_MEALS,
-        startKey: "2026-09-01",
-      }).foodDayTotal
-    ).toBe(7);
+    const meals = new Map([
+      ["2026-09-21", 1800],
+      ["2026-09-22", 1900],
+      ["2026-09-25", 2100],
+      ["2026-09-26", 2000],
+    ]);
+    const days = (startKey: string | null) =>
+      summariseWeek({ training, caloriesByDate: meals, startKey }).foodDays;
+    expect(days("2026-09-25")).toBe(2);
+    expect(days("2026-09-01")).toBe(4);
+    expect(days(null)).toBe(4);
   });
 });

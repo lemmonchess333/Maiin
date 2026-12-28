@@ -1,26 +1,24 @@
-import RouteScene from "./RouteScene";
 import { useEffect, useState } from "react";
-import { Users, Globe, EyeOff } from "lucide-react";
-import { Button } from "@/components/ui/Button";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { haptic } from "@/lib/haptic";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
 import { useAuthActions, useAuthUser, useUid } from "@/lib/auth";
 import { postActivity } from "@/lib/socialApi";
-import { CAPTION_MAX } from "@/lib/activityPost";
 import { recordSharedActivity } from "@/lib/sessionDelete";
 import { useWordFilter } from "@/hooks/useWordFilter";
-import VerifyEmailNotice from "./VerifyEmailNotice";
-import RestrictedNotice from "./RestrictedNotice";
+import ShareSheetBody from "./ShareSheetBody";
+import { AUDIENCE_ANSWERS, DONT_SHARE } from "./shareAnswers";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
 import {
-  subscribeShareComposer,
-  resolveCompose,
+  closeCompose,
   drainQueue,
+  resolveCompose,
+  shareComposerState,
+  subscribeShareComposer,
   type ShareType,
   type ShareVisibility,
-  type ActivityPreview,
 } from "@/lib/shareComposer";
 import type { ShareDefault } from "@/lib/shareDefaults";
 
@@ -29,17 +27,10 @@ const TITLE: Record<ShareType, string> = {
   run: "Share this run?",
 };
 
-const REMEMBER_LABEL: Record<ShareType, string> = {
-  workout: "Make this my default for workouts",
-  run: "Make this my default for runs",
-};
-
-/** Explain the scope before the user chooses an audience. */
-const REMEMBER_HINT: Record<ShareType, string> = {
-  workout:
-    "Your choice will apply automatically to future workouts. Change it any time in Settings → Social & privacy.",
-  run: "Your choice will apply automatically to future runs. Change it any time in Settings → Social & privacy.",
-};
+/** How long the tick is seen before the sheet goes, and how long a slow
+ *  post is waited for before it goes without one. */
+const TICK_MS = 450;
+const WAIT_MS = 1500;
 
 /**
  * App-level share composer. Mounted once (App.tsx) and listens to the
@@ -52,14 +43,11 @@ const REMEMBER_HINT: Record<ShareType, string> = {
  * while offline replay here.
  */
 export default function ShareComposerSheet() {
-  const [state, setState] = useState({
-    open: false as boolean,
-    type: null as ShareType | null,
-    preview: null as ActivityPreview | null,
-    uid: null as string | null,
-  });
+  const [state, setState] = useState(shareComposerState);
   const [caption, setCaption] = useState("");
-  const [remember, setRemember] = useState(false);
+  /* "Every run from now on". Always opens on just this one: a choice for
+     every session is only ever made on purpose. */
+  const [every, setEvery] = useState(false);
   const { isOnline } = useOnlineStatus();
   const uid = useUid();
   const user = useAuthUser();
@@ -71,17 +59,20 @@ export default function ShareComposerSheet() {
   // The word filter loads as the sheet opens; sharing waits for it.
   const wordFilter = useWordFilter(state.open);
 
-  // Subscribe to singleton state changes.
-  useEffect(() => {
-    return subscribeShareComposer((s) => {
-      setState(s);
-      if (s.open) {
-        setCaption("");
-        // Each session is a one-off unless the user explicitly opts in.
-        setRemember(false);
-      }
-    });
-  }, []);
+  /* What the singleton last opened with stays drawn while the sheet slides
+     away, its tick included; only `open` follows the close. */
+  useEffect(
+    () =>
+      subscribeShareComposer((s) => {
+        setState((was) => (s.open ? s : { ...was, open: false }));
+        // A new session, not the same one's post on its way.
+        if (s.open && !s.sending) {
+          setCaption("");
+          setEvery(false);
+        }
+      }),
+    []
+  );
 
   // Drain the offline share queue when we come back online.
   // Scoped to the current user — items queued under a different
@@ -125,6 +116,17 @@ export default function ShareComposerSheet() {
     }
   }, [state.open, state.uid, uid]);
 
+  /* The answer is ticked once the post is in, and the sheet goes. A slow
+     one is not waited on: the finish screen says "Sharing…" and then what
+     came of it. */
+  const { open, sending, sent } = state;
+  useEffect(() => {
+    if (!sending || !open) return;
+    if (sent) haptic("success");
+    const id = window.setTimeout(closeCompose, sent ? TICK_MS : WAIT_MS);
+    return () => window.clearTimeout(id);
+  }, [open, sending, sent]);
+
   if (!state.preview || !state.type || (state.uid && state.uid !== uid)) {
     return null;
   }
@@ -135,15 +137,17 @@ export default function ShareComposerSheet() {
   // the user a confusing "my post became invisible" surprise.
   const captionIsProfane = !!wordFilter?.containsProfanity(caption);
   const unchecked = !wordFilter;
+  const { type } = state;
+  const blocked = captionIsProfane || held || unchecked;
 
-  /* "Make this my default": saved on the account, for this type only, and
+  /* "Every run from now on": saved on the account, for this type only, and
      only while the account that opened the sheet is the one signed in. */
   const rememberAs = (answer: ShareDefault) => {
-    if (!remember || !state.type || !state.uid || state.uid !== uid) return;
+    if (!every || !state.type || !state.uid || state.uid !== uid) return;
     void updateShareDefaults({ [state.type]: answer });
   };
   const choose = (visibility: ShareVisibility) => {
-    // The buttons are disabled while gated; this keeps a stale click or a
+    // The answers are disabled while gated; this keeps a stale click or a
     // keyboard activation from resolving a post the rules will refuse.
     if (held || unchecked) return;
     if (state.uid && state.uid !== uid) {
@@ -163,12 +167,14 @@ export default function ShareComposerSheet() {
     rememberAs("never");
     resolveCompose(null);
   };
-  const dismiss = (open: boolean) => {
-    if (!open && state.open) {
-      // Closing is not an explicit decision about future sessions, even
-      // if the user ticked remember before changing their mind.
+  const dismiss = (next: boolean) => {
+    if (!next && open) {
       haptic("light");
-      resolveCompose(null);
+      // Its post is on its way: closing the sheet does not stop it.
+      if (sending) closeCompose();
+      // Closing is not an explicit decision about future sessions, even
+      // if "every" was picked first.
+      else resolveCompose(null);
     }
   };
 
@@ -179,9 +185,9 @@ export default function ShareComposerSheet() {
     // text-base-semibold and that's what we render now, matching
     // every other sheet in the app.
     <BottomSheet
-      open={state.open}
+      open={open}
       onOpenChange={dismiss}
-      title={TITLE[state.type]}
+      title={TITLE[type]}
       // Lifted above the default sheet stack. This is an APP-LEVEL sheet
       // (mounted once in App.tsx) that is opened from inside full-screen
       // route overlays — most visibly the post-save prompt, which fires while
@@ -195,132 +201,69 @@ export default function ShareComposerSheet() {
       overlayClassName="z-[60]"
       className="z-[70]"
     >
-      <div className="overflow-y-auto min-h-0 px-5 pb-5 pt-3 space-y-4">
-        {/* Activity preview */}
-        <div className="rounded-xl bg-muted/50 px-3.5 py-3">
-          <p className="text-sm font-semibold text-foreground truncate">
-            {state.preview.title}
-          </p>
-          {state.preview.meta.length > 0 && (
-            <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
-              {state.preview.meta.join(" · ")}
-            </p>
-          )}
-        </div>
-
-        {state.preview.routePreview &&
-          state.preview.routePreview.length > 1 && (
-            <div className="h-32 overflow-hidden rounded-xl bg-muted/50">
-              <RouteScene preview={state.preview.routePreview} />
-            </div>
-          )}
-        {state.preview.routePrivacyNote && (
-          <p className="text-xs text-muted-foreground">
-            {state.preview.routePrivacyNote}
-          </p>
-        )}
-
-        {/* Optional caption */}
-        <div className="relative">
-          <textarea
-            value={caption}
-            onChange={(e) => setCaption(e.target.value.slice(0, CAPTION_MAX))}
-            placeholder="Add a note about this session…"
-            rows={2}
-            aria-label="Add a note (optional)"
-            aria-invalid={captionIsProfane}
-            className="ds-input resize-none text-sm"
-          />
-          {caption.length > 0 && (
-            <span className="absolute bottom-2 right-3 text-caption font-mono tabular-nums text-muted-foreground">
-              {caption.length}/{CAPTION_MAX}
-            </span>
-          )}
-        </div>
-        {captionIsProfane && (
-          <p
-            role="alert"
-            className="text-xs text-destructive-strong font-medium px-1"
-          >
-            Remove objectionable language before sharing.
-          </p>
-        )}
-
-        {/* Public posts need a verified email (rules + callables). The two
-            share actions are held while it is missing; declining stays open
-            because a "never" default needs no email. */}
-        {isRestricted ? (
-          <RestrictedNotice />
-        ) : (
-          gate.needsVerification && (
-            <VerifyEmailNotice onRecheck={gate.recheck} />
-          )
-        )}
-
-        {/* Visibility actions — three EQUAL rows, deliberately (operator,
-            2026-08-05: the primary/tile/ghost ladder "just looks weird").
-            This is a privacy choice the sheet remembers as a default, and
-            none of the three answers is recommended over the others — a
-            filled purple "Share to followers" was the UI nudging the user
-            toward publishing training data, which is the one outcome the
-            remember-toggle comment above says must never happen without an
-            explicit choice. Same variant, same size, same alignment;
-            the icons carry the difference. */}
-        <div className="space-y-2">
-          <Button
-            fullWidth
-            variant="secondary"
-            onClick={() => choose("followers")}
-            disabled={captionIsProfane || held || unchecked}
-            leftIcon={<Users className="size-4 shrink-0" aria-hidden="true" />}
-          >
-            Share to followers
-          </Button>
-          <Button
-            fullWidth
-            variant="secondary"
-            onClick={() => choose("public")}
-            disabled={captionIsProfane || held || unchecked}
-            leftIcon={<Globe className="size-4 shrink-0" aria-hidden="true" />}
-          >
-            Make public
-          </Button>
-          <Button
-            fullWidth
-            variant="secondary"
-            onClick={skip}
-            leftIcon={<EyeOff className="size-4 shrink-0" aria-hidden="true" />}
-          >
-            {remember
-              ? `Don’t share future ${state.type === "workout" ? "workouts" : "runs"}`
-              : "Don’t share this one"}
-          </Button>
-        </div>
-
-        {/* Remember toggle */}
-        <label className="flex min-h-11 items-center gap-3 px-1 py-2 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={remember}
-            onChange={(e) => setRemember(e.target.checked)}
-            className="size-4 rounded border-border accent-primary"
-          />
-          <span className="text-xs text-muted-foreground">
-            {REMEMBER_LABEL[state.type]}
-          </span>
-        </label>
-        <p className="text-micro text-muted-foreground px-1 -mt-1">
-          {remember
-            ? REMEMBER_HINT[state.type]
-            : "Applies to this session only. Set a default in Settings → Social & privacy."}
-        </p>
-
-        {!isOnline && (
-          <p className="text-micro text-muted-foreground text-center">
-            You’re offline. Your post shares when you’re back online.
-          </p>
-        )}
-      </div>
+      <ShareSheetBody
+        type={type}
+        preview={state.preview}
+        caption={caption}
+        onCaption={setCaption}
+        profane={captionIsProfane}
+        hold={
+          isRestricted
+            ? { kind: "restricted" }
+            : gate.needsVerification
+              ? { kind: "verify", recheck: gate.recheck }
+              : null
+        }
+        offline={
+          isOnline ? null : "You’re offline. It posts when you’re back online."
+        }
+        scope={
+          <div className="@container space-y-2">
+            <SegmentedControl
+              size="sm"
+              ariaLabel="Which sessions this is for"
+              value={every ? "every" : "one"}
+              onChange={(value) => setEvery(value === "every")}
+              options={[
+                { value: "one", label: `Just this ${type}` },
+                {
+                  value: "every",
+                  label: (
+                    <>
+                      Every {type}{" "}
+                      {/* Large text on a narrow phone has no room for it,
+                          and the line under says it. */}
+                      <span className="@max-[11em]:hidden">from now on</span>
+                    </>
+                  ),
+                },
+              ]}
+            />
+            {every && (
+              <p className="px-1 text-xs text-muted-foreground">
+                Your {type}s will do this by themselves. Change it in Settings,
+                under Social & privacy.
+              </p>
+            )}
+          </div>
+        }
+        answers={[
+          { ...AUDIENCE_ANSWERS.followers, disabled: blocked },
+          { ...AUDIENCE_ANSWERS.public, disabled: blocked },
+          // Open while the others are held: keeping it needs no email.
+          {
+            ...DONT_SHARE,
+            sub: every
+              ? `Your ${type}s stay private from now on`
+              : "It stays in your history",
+          },
+        ]}
+        picked={sending}
+        done={sent}
+        onPick={(id) =>
+          id === DONT_SHARE.id ? skip() : choose(id as ShareVisibility)
+        }
+      />
     </BottomSheet>
   );
 }

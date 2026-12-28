@@ -1,5 +1,5 @@
 /**
- * End-to-end wiring of My foods & recipes on the Food page:
+ * End-to-end wiring of My foods and recipes on the Food page:
  *   - opening MyFoodsSheet from Food
  *   - creating a custom food with "Save & log"
  *   - scaling a saved recipe by cooked-pot grams from pantry typeahead
@@ -172,12 +172,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Food — My foods & recipes wiring", () => {
-  it("opens My foods & recipes, creates a custom food with Save & log, and logs it", async () => {
+describe("Food — My foods and recipes wiring", () => {
+  it("opens My foods and recipes, creates a custom food with Save & log, and logs it", async () => {
     renderFood();
 
     fireEvent.click(
-      screen.getByRole("button", { name: /My foods & recipes/i })
+      screen.getByRole("button", { name: /My foods and recipes/i })
     );
     fireEvent.click(await screen.findByRole("button", { name: "New food" }));
 
@@ -218,7 +218,7 @@ describe("Food — My foods & recipes wiring", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Change portion for Beef chilli",
+        name: /^Beef chilli\b.*Change how much$/,
       })
     );
 

@@ -189,21 +189,30 @@ export default function Downloads() {
               </li>
             ))}
           </ul>
-          <div className="press-colours">
-            <h3 id="colours">Brand colours</h3>
-            <ul aria-labelledby="colours">
-              {COLOURS.map((colour) => (
-                <li key={colour.name}>
-                  <span style={{ background: colour.hex }} aria-hidden="true" />
-                  <p>
-                    <b>{colour.name}</b> {colour.hex}
-                    <br />
-                    <span className="text-muted-foreground">{colour.use}</span>
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {(["light", "dark"] as const).map((ground) => (
+            <div key={ground} className="press-colours">
+              <h3 id={`colours-${ground}`}>
+                {ground === "light" ? "Brand colours" : "On a dark ground"}
+              </h3>
+              <ul aria-labelledby={`colours-${ground}`}>
+                {COLOURS.map((colour) => (
+                  <li key={colour.name}>
+                    <span
+                      style={{ background: colour[ground] }}
+                      aria-hidden="true"
+                    />
+                    <p>
+                      <b>{colour.name}</b> {colour[ground]}
+                      <br />
+                      <span className="text-muted-foreground">
+                        {colour.use}
+                      </span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       </section>
     </>

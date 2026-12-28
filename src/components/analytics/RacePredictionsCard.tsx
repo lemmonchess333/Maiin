@@ -1,5 +1,4 @@
 import { Suspense, useState } from "react";
-import SectionLabel from "@/components/ui/SectionLabel";
 import { Link } from "react-router-dom";
 import { Timer } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -11,7 +10,7 @@ import {
 import { paceMinSec, finishTimeLabel, distanceLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { paceUnitLabel } from "@/lib/distanceUnits";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
@@ -90,7 +89,7 @@ export default function RacePredictionsCard({
         <EmptyState
           compact
           icon={Timer}
-          accent={THEME.running}
+          accent={dataColour("running")}
           headline="Race predictions appear after a race or tempo"
           sub="Run a race, time trial or tempo outdoors and Tropos estimates your fitness from it, or set a recent race time yourself."
           action={{
@@ -107,7 +106,9 @@ export default function RacePredictionsCard({
   const sourceLabel = fitness?.source ? SOURCE_LABEL[fitness.source] : null;
   const goalDist = profile?.raceGoal?.distance;
   const strategyDistance: RaceDistanceKey =
-    goalDist && ROAD_KEYS.has(goalDist) ? (goalDist as RaceDistanceKey) : "half";
+    goalDist && ROAD_KEYS.has(goalDist)
+      ? (goalDist as RaceDistanceKey)
+      : "half";
 
   return (
     <div className="p-4 rounded-2xl bg-card surface-flat mt-2">
@@ -127,34 +128,41 @@ export default function RacePredictionsCard({
           }}
           className="min-h-[44px] -my-2 -mr-2 text-running-strong shrink-0"
         >
-          Splits &amp; fueling
+          Splits &amp; fuelling
         </Button>
       </div>
 
-      {/* Two across while 13em of card allows, one per row below that:
-          at larger text "4:16:09" no longer fit half the card. */}
-      <div className="@container">
-        <div className="grid grid-cols-2 @max-[13em]:grid-cols-1 gap-2">
-          {ROWS.map(({ key, label, km }) => (
-            <div key={key} className="rounded-lg bg-muted p-3 chip-edge">
-              <SectionLabel>{label}</SectionLabel>
-              <p className="text-lg font-bold font-figure tabular-nums tracking-tight text-foreground mt-0.5">
-                {finishTimeLabel(times[key])}
-              </p>
-              <p className="text-xs text-muted-foreground font-mono tabular-nums">
-                {paceMinSec(Math.round(times[key] / km), unit)}{" "}
-                {paceUnitLabel(unit)}
-              </p>
+      {/* A line each, the distance on the left and its time on the right,
+          as Pace by run type has them: four grey boxes in a white card were
+          the heaviest thing on the page, and the Half's stood half empty
+          beside the Marathon's. */}
+      <dl>
+        {ROWS.map(({ key, label, km }) => (
+          <div
+            key={key}
+            className="row-divider flex flex-wrap items-baseline justify-between gap-x-3 py-2.5 first:pt-0 [--row-start:0px] [--row-end:0px]"
+          >
+            <dt className="min-w-0 text-sm font-semibold text-foreground">
+              {label}
               {key === "marathon" && durability && (
-                <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
+                <span className="block text-xs font-normal text-muted-foreground">
                   Durability range: {finishTimeLabel(durability.fastS)} to{" "}
                   {finishTimeLabel(durability.slowS)}
-                </p>
+                </span>
               )}
-            </div>
-          ))}
-        </div>
-      </div>
+            </dt>
+            <dd className="ml-auto text-right">
+              <span className="block text-h3 font-bold font-figure text-foreground">
+                {finishTimeLabel(times[key])}
+              </span>
+              <span className="block text-xs font-mono tabular-nums text-muted-foreground">
+                {paceMinSec(Math.round(times[key] / km), unit)}{" "}
+                {paceUnitLabel(unit)}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
 
       <p className="text-xs text-muted-foreground mt-3">
         {benchmark ? (

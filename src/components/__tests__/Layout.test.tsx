@@ -20,14 +20,8 @@ vi.mock("@/hooks/useNotifications", () => ({
   }),
 }));
 vi.mock("@/lib/offlineQueue", () => ({
-  getQueueLength: () => 0,
-  getFailedWorkoutCompletionCount: () => 0,
-  getFailedRunSaveCount: () => 0,
-  getFailedMealSaveCount: () => 0,
-  getRefusedSaveCount: () => 0,
-  discardRefusedSaves: vi.fn(),
+  unsyncedCounts: () => ({ waiting: 0, failed: 0, refused: 0 }),
   subscribeQueuedWrites: () => () => {},
-  flushQueue: vi.fn(),
 }));
 // The pending-sync badge counts THIS account's queued work (uid-scoped).
 /* The route's placeholder reads the profile for its shape

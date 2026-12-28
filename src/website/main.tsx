@@ -15,8 +15,8 @@
 import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-// The site's own files of the app's face, then the app's styles.
-import "@/website/styles/barlow.css";
+// The app's UI face and its styles, as src/main.tsx loads them.
+import "@/styles/barlow.css";
 import "@/index.css";
 import "@/website/styles/site.css";
 import "@/website/styles/chrome.css";

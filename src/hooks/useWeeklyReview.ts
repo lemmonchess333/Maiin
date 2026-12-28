@@ -44,13 +44,15 @@ import { averageToldCalories } from "@/lib/taperNutrition";
 import { isFoodDay } from "@/lib/foodDay";
 import { useSubscription } from "@/lib/subscription";
 import { isPaceEligible, isVolumeEligible } from "@/lib/runStatsEligibility";
+import type { ProgramState } from "@/features/program/programTypes";
 import { fetchSavedRuns, type SavedRun } from "@/lib/savedRuns";
 import { runEffortSeconds } from "@/lib/runEfforts";
 import {
   FASTEST_EFFORT_METERS,
   LONGEST_RUN_MIN_EARLIER,
 } from "@/lib/postMoments";
-import { fetchSavedWorkouts } from "@/lib/savedWorkouts";
+import { fetchSavedWorkouts, type Workout } from "@/lib/savedWorkouts";
+import { weekName, type WeekName } from "@/lib/weekName";
 import {
   buildPRMap,
   checkSetPR,
@@ -64,10 +66,11 @@ import { isActiveMealDoc } from "@/lib/mealTotals";
 import { easeOffFits, type LighterWeekDoc } from "@/lib/lighterWeekOffer";
 import { trainedMoreThanUsual } from "@/lib/performanceWeekBreakdown";
 import { logger } from "@/lib/logger";
+import { readString, remove, scopedKey, writeString } from "@/lib/localStore";
 import { startDayKey } from "@/lib/startDay";
 import {
+  runDaysMarkedDone,
   trainingWeek,
-  weekDaysTrained,
   type TrainingWeekInput,
 } from "@/lib/trainingWeek";
 import {
@@ -336,6 +339,9 @@ export function weekNewRunBests(
 
 export type ReviewEligibility = "unknown" | "none" | "eligible";
 
+/** The latest week this phone has seen a review for. */
+const knownKey = (uid: string) => scopedKey("tropos.review.known", uid);
+
 function eligCacheKey(uid: string, weekKey: string): string {
   return `tropos.review.elig:${uid}:${weekKey}`;
 }
@@ -343,34 +349,73 @@ function eligCacheKey(uid: string, weekKey: string): string {
 /**
  * Would the review render for the reviewed week? "eligible" covers both
  * the normal AND quiet variants (quiet needs the established check).
- * Cached per (uid, week) in sessionStorage so the probes run about once
- * per device per week.
+ * Cached per (uid, week) in sessionStorage so the probes run once each time
+ * the app is opened. That a week has a review is kept on the phone too, so
+ * Home draws its link with the week card: known a moment later, the link
+ * wrapped the line it sits on and moved the cards under it. It is asked again
+ * behind that, in case the week's sessions have gone.
  */
+interface ReviewAnswer {
+  /** Whose review, of which week: an answer speaks for no other. */
+  about: string | null;
+  eligibility: ReviewEligibility;
+  /** The probes have answered since the app was opened. */
+  asked: boolean;
+}
+
+/** What this phone knows before the probes answer. */
+function knownAnswer(uid: string | null, weekKey: string): ReviewAnswer {
+  if (!uid) return { about: null, eligibility: "unknown", asked: false };
+  const about = `${uid}:${weekKey}`;
+  try {
+    const cached = sessionStorage.getItem(eligCacheKey(uid, weekKey));
+    if (cached === "none" || cached === "eligible")
+      return { about, eligibility: cached, asked: true };
+  } catch {
+    /* private mode — probe below */
+  }
+  return {
+    about,
+    eligibility: readString(knownKey(uid)) === weekKey ? "eligible" : "unknown",
+    asked: false,
+  };
+}
+
 export function useReviewEligibility(): {
   eligibility: ReviewEligibility;
   weekKey: string;
 } {
   const { user } = useAuth();
   const weekKey = reviewedWeekKey();
-  const [eligibility, setEligibility] = useState<ReviewEligibility>(() => {
-    if (!user) return "unknown";
-    try {
-      const cached = sessionStorage.getItem(eligCacheKey(user.uid, weekKey));
-      if (cached === "none" || cached === "eligible") return cached;
-    } catch {
-      /* private mode — probe below */
-    }
-    return "unknown";
-  });
+  const uid = user?.uid ?? null;
+  const [answer, setAnswer] = useState(() => knownAnswer(uid, weekKey));
+  /* Home stays mounted, and iPhone apps stay in memory: left open over
+     Sunday night, the week that has just ended is asked about afresh. */
+  const about = uid ? `${uid}:${weekKey}` : null;
+  /* The new week's answer from this render on: handed the old week's once
+     more, Home settled its Monday on it. */
+  let current = answer;
+  if (answer.about !== about) {
+    current = knownAnswer(uid, weekKey);
+    setAnswer(current);
+  }
+  const { eligibility, asked } = current;
 
   useEffect(() => {
-    if (!user || eligibility !== "unknown") return;
+    if (!user || asked) return;
     let cancelled = false;
     (async () => {
       try {
         const result = await probeReviewEligibility(user.uid, weekKey);
         if (!cancelled) {
-          setEligibility(result);
+          setAnswer({
+            about: `${user.uid}:${weekKey}`,
+            eligibility: result,
+            asked: true,
+          });
+          if (result === "eligible") writeString(knownKey(user.uid), weekKey);
+          else if (readString(knownKey(user.uid)) === weekKey)
+            remove(knownKey(user.uid));
           try {
             sessionStorage.setItem(eligCacheKey(user.uid, weekKey), result);
           } catch {
@@ -379,22 +424,40 @@ export function useReviewEligibility(): {
         }
       } catch (err) {
         logger.warn("[useReviewEligibility] probe failed", err);
-        if (!cancelled) setEligibility("none"); // fail closed for a nicety row
+        // Fail closed for a nicety row, unless this phone knows of the review.
+        if (!cancelled)
+          setAnswer((before) => ({
+            ...before,
+            eligibility:
+              before.eligibility === "eligible" ? "eligible" : "none",
+            asked: true,
+          }));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [user, weekKey, eligibility]);
+  }, [user, weekKey, asked]);
 
   return { eligibility, weekKey };
 }
 
 /* ── Full review fetch (the page) ─────────────────────────────── */
 
+/** The reviewed week itself, for the pages that show its sessions. */
+export interface ReviewedWeek {
+  /** "Week nine" (`weekName`), as Home's row names it. */
+  name: WeekName;
+  workouts: readonly Workout[];
+  runs: readonly SavedRun[];
+  /** Days whose planned run was marked done by hand (`runDaysMarkedDone`). */
+  markedRunDays: readonly string[];
+}
+
 interface WeeklyReviewState {
   loading: boolean;
   review: WeeklyReview | null;
+  week: ReviewedWeek | null;
   weekKey: string;
   /** The read failed: not the same as a week with nothing to review. */
   failed: boolean;
@@ -411,6 +474,7 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
   const [state, setState] = useState<WeeklyReviewState>({
     loading: true,
     review: null,
+    week: null,
     weekKey,
     failed: false,
   });
@@ -600,15 +664,6 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           runs: savedRuns,
           now: new Date(),
         });
-        // The same week day by day, for the recap's picture of it.
-        const days = weekDaysTrained({
-          weekKey,
-          profile,
-          programState: planState,
-          workouts: weekWorkoutDocs,
-          runs: savedRuns,
-          now: new Date(),
-        });
         // The week before, counted the same way. Its lifts and runs come
         // from the latest 200 sessions before this week.
         const weekBefore = trainingWeek({
@@ -666,7 +721,6 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           },
           prevPi,
           week: { lifts: reviewed.lifts, runs: reviewed.runs },
-          days,
           weekBefore: {
             weekKey: beforeKey,
             sessions: weekBefore.lifts.done + weekBefore.runs.done,
@@ -711,6 +765,22 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
         setState({
           loading: false,
           review: buildWeeklyReview(data),
+          week: {
+            name: weekName(
+              weekKey,
+              startKey,
+              programState as ProgramState | null
+            ),
+            workouts: weekWorkoutDocs,
+            runs: savedRuns,
+            markedRunDays: runDaysMarkedDone({
+              weekKey,
+              profile,
+              programState: planState,
+              workouts: weekWorkoutDocs,
+              runs: savedRuns,
+            }),
+          },
           weekKey,
           failed: false,
         });
@@ -720,6 +790,7 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           setState({
             loading: false,
             review: null,
+            week: null,
             weekKey,
             failed: true,
           });

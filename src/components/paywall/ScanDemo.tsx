@@ -2,7 +2,6 @@ import { EASE_MOVE, EASE_OUT } from "@/lib/motion";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { m, type Easing, type Transition } from "framer-motion";
 import {
-  Beef,
   Camera,
   Check,
   ChevronLeft,
@@ -13,32 +12,30 @@ import {
   Plus,
   RefreshCw,
   Settings as SettingsIcon,
-  Wheat,
+  Trash2,
   X,
 } from "lucide-react";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { buttonClasses } from "@/components/ui/buttonClasses";
-import MealMacroBar from "@/components/food/MealMacroBar";
-import PortionLeftLine from "@/components/nutrition/PortionLeftLine";
+import PortionFigures from "@/components/nutrition/PortionFigures";
+import AfterLogging from "@/components/nutrition/AfterLogging";
 import CalorieRing from "@/components/food/CalorieRing";
 import FoodWeekStrip from "@/components/food/FoodWeekStrip";
 import MacroColumn from "@/components/food/MacroColumn";
-import SectionLabel from "@/components/ui/SectionLabel";
-import { Avocado } from "@/components/icons/Avocado";
+import { ROW_PICTURE } from "@/components/food/logRow";
 import { useTabBarLook, type TabBarLook } from "@/hooks/useNativeTabBar";
 import DemoTabBar from "./DemoTabBar";
 import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
 import { arcEndPoint, FLIGHT_MS, FLIGHT_WHEEL_HOLD_MS } from "@/lib/foodFlight";
 import type { FoodWeekDay } from "@/lib/foodWeek";
-import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import {
   formatShortWeekdayDayMonth,
   formatTimeOfDay,
 } from "@/utils/formatters";
 import rigatoniUrl from "@/assets/pro-demo/rigatoni.webp";
-import { useMacroPalette } from "@/hooks/useMacroPalette";
 import { SCAN_DEMO_RESULT } from "./scanDemoResult";
 
 /**
@@ -696,44 +693,16 @@ function ResultSheet({ live }: { live: boolean }) {
               className="size-16 shrink-0 rounded-xl bg-muted object-cover"
             />
             <div className="min-w-0">
-              <p className="text-lg font-bold text-foreground">{r.title}</p>
+              <p className="text-xl font-bold text-foreground">{r.title}</p>
               <p className="truncate text-sm text-muted-foreground">
                 AI estimate · check the portions
               </p>
             </div>
           </div>
-          <div className="space-y-2 rounded-xl bg-muted/30 p-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <p className="text-foreground">
-                <span className="text-xl font-extrabold font-figure tabular-nums">
-                  {r.calories}
-                </span>
-                <span className="ml-1 text-sm font-normal text-muted-foreground">
-                  {CALORIE_UNIT}
-                </span>
-              </p>
-              <p className="text-small text-muted-foreground">
-                <span className="font-mono tabular-nums text-foreground">
-                  {r.protein}
-                </span>
-                g protein ·{" "}
-                <span className="font-mono tabular-nums text-foreground">
-                  {r.carbs}
-                </span>
-                g carbs ·{" "}
-                <span className="font-mono tabular-nums text-foreground">
-                  {r.fat}
-                </span>
-                g fat
-              </p>
-            </div>
-            <MealMacroBar
-              totalProtein={r.protein}
-              totalCarbs={r.carbs}
-              totalFat={r.fat}
-            />
+          <div className="space-y-2">
+            <PortionFigures figures={r} />
             {/* What the day comes to with it, the sheet's own line. */}
-            <PortionLeftLine
+            <AfterLogging
               day={{
                 calories: DAY.before.calories,
                 protein: DAY.before.protein,
@@ -747,14 +716,11 @@ function ResultSheet({ live }: { live: boolean }) {
             {r.items.map((item) => (
               <div key={item.name} className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">
+                  <p className="line-clamp-2 text-sm font-medium break-words text-foreground">
                     {item.name}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {item.portion} ·{" "}
-                    <span className="font-mono tabular-nums">
-                      {item.calories}
-                    </span>{" "}
+                    {item.portion} · {formatCalories(item.calories)}{" "}
                     {CALORIE_UNIT}
                   </p>
                 </div>
@@ -762,7 +728,7 @@ function ResultSheet({ live }: { live: boolean }) {
                   <span className="flex size-7 items-center justify-center rounded-full bg-muted text-muted-foreground">
                     <Minus className="size-3.5" />
                   </span>
-                  <span className="w-9 text-center font-mono text-xs tabular-nums text-foreground">
+                  <span className="w-9 text-center text-sm font-medium font-mono tabular-nums text-foreground">
                     1×
                   </span>
                   <span className="flex size-7 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -909,24 +875,21 @@ function Wheel({ calories }: { calories: number }) {
 
 /** The macros as the Food page draws them: one row, no boxes. */
 function Macros({ totals }: { totals: typeof AFTER }) {
-  const { accent } = useMacroPalette();
   const macros = [
-    { key: "protein", Icon: Beef, label: "Protein" },
-    { key: "carbs", Icon: Wheat, label: "Carbs" },
-    { key: "fat", Icon: Avocado, label: "Fat" },
+    { key: "protein", label: "Protein" },
+    { key: "carbs", label: "Carbs" },
+    { key: "fat", label: "Fat" },
   ] as const;
   return (
     <div className="grid grid-cols-3 gap-x-4">
-      {macros.map(({ key, Icon, label }) => (
+      {macros.map(({ key, label }) => (
         <MacroColumn
           key={key}
           size="row"
           macroKey={key}
-          Icon={Icon}
           consumed={totals[key]}
           target={DAY.targets[key]}
           label={label}
-          color={accent[key]}
           mode="left"
           drawIn={false}
         />
@@ -935,11 +898,23 @@ function Macros({ totals }: { totals: typeof AFTER }) {
   );
 }
 
-/** A diary row's height with its line, as FoodRow draws it: 10px above
- *  and below the text, which is taller than the 48px picture (the name,
- *  when and the macros line: 55px), and the 1px line between rows.
- *  Measured in Chromium on /dev/ui, 19 December 2026. */
-const LOG_ROW_H = 75 + 1;
+/** A diary row's height, as FoodRow draws it: 12px above and below the
+ *  text, which is taller than the 48px picture. The line between rows is
+ *  drawn over it and takes no room. Measured in Chromium on /dev/ui, 27
+ *  December 2026. */
+const LOG_ROW_H = 89;
+
+/** The day's calories beside the log's name. */
+function LogTotal({ calories }: { calories: number }) {
+  return (
+    <p className="text-sm text-muted-foreground">
+      <span className="font-mono font-semibold text-foreground">
+        {formatCalories(calories)}
+      </span>{" "}
+      {CALORIE_UNIT}
+    </p>
+  );
+}
 
 function LogRow({
   name,
@@ -956,36 +931,41 @@ function LogRow({
   macros: { protein: number; carbs: number; fat: number };
   photo?: boolean;
 }) {
-  /* FoodRow's row (Pol1, DS4): the meal's photo, or our drawing of what
-     the name says it is, at 48pt; then the name, when, and the macros
-     line; the calories at the end. The diary's rows are swiped, not
-     tapped for buttons, so a moving row shows none. */
+  /* FoodRow's row (§14bd): the meal's photo, or our drawing of what the
+     name says it is, at 48pt; then the name, the calories with when it was
+     eaten, and the macros; one more of it and the bin at the end. */
   return (
-    <div data-demo-log-row="" className="flex items-center gap-3 px-3 py-2.5">
+    <div data-demo-log-row="" className="flex items-center py-3">
       <img
         src={photo ? rigatoniUrl : foodArtUrl(foodArtKindFor([name]))}
         alt=""
         className={cn(
-          "size-12 shrink-0 rounded-lg",
-          photo ? "object-cover" : "bg-muted object-contain p-0.5"
+          ROW_PICTURE,
+          "mr-3.5",
+          photo ? "object-cover" : "bg-card object-contain p-0.5"
         )}
       />
-      <div className="flex min-w-0 flex-1 items-center justify-between">
-        <div className="mr-2 min-w-0 flex-1">
-          <p className="truncate text-sm text-foreground">{name}</p>
-          <p className="mt-0.5 truncate text-micro text-muted-foreground">
-            {meal}
-            {" · "}
-            <span className="font-mono tabular-nums">{time}</span>
-          </p>
-          <p className="mt-0.5 text-caption font-mono tabular-nums text-muted-foreground">
-            {`${macros.protein}g P · ${macros.carbs}g C · ${macros.fat}g F`}
-          </p>
-        </div>
-        <span className="shrink-0 text-xs font-mono tabular-nums text-muted-foreground">
-          {calories} {CALORIE_UNIT}
-        </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-base leading-snug font-semibold text-foreground">
+          {name}
+        </p>
+        <p className="truncate text-sm leading-snug text-muted-foreground">
+          <span className="font-mono text-base font-semibold tabular-nums text-foreground">
+            {formatCalories(calories)}
+          </span>{" "}
+          {CALORIE_UNIT}
+          {` · ${meal} · ${time}`}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {`${macros.protein}g P · ${macros.carbs}g C · ${macros.fat}g F`}
+        </p>
       </div>
+      <span className="flex size-[44px] items-center justify-center text-nutrition-strong">
+        <Plus className="size-[21px]" />
+      </span>
+      <span className="-mr-[12px] flex size-[44px] items-center justify-center text-muted-foreground">
+        <Trash2 className="size-[19px]" />
+      </span>
     </div>
   );
 }
@@ -1093,9 +1073,13 @@ function FoodScreen({ live, tabBar }: { live: boolean; tabBar: TabBarLook }) {
             <SettingsIcon className="size-5" />
           </span>
         </div>
-        <div className="space-y-4">
-          {/* The wheel on the flat page, with Details under it
-              (FoodHeroCard). */}
+        {/* The wheel, the week and the macros: one white card in light, on
+            the page in dark, as the Food page draws them. The card stands
+            behind them and takes its room from the gaps, so the wheel and
+            the field stay where the flight is measured in both themes. */}
+        <div className="relative space-y-4 px-4 dark:px-0">
+          <div className="food-day-card absolute inset-x-0 -inset-y-2 my-0! dark:hidden" />
+          {/* The wheel, with Details under it (FoodHeroCard). */}
           <div className="relative flex flex-col items-center">
             <BeforeAfter
               live={live}
@@ -1143,14 +1127,15 @@ function FoodScreen({ live, tabBar }: { live: boolean; tabBar: TabBarLook }) {
             <Camera className="size-[24px]" />
           </span>
         </div>
-        {/* FoodTimeline's card: the caption, then the rows edge to
-            edge, a faint line between them. */}
-        <div className="overflow-hidden rounded-xl bg-card surface-flat">
-          <div className="px-3.5 pb-2 pt-3.5">
+        {/* FoodTimeline: the day's log on the page, under its name and its
+            calories, a faint line between the rows. */}
+        <div className="overflow-hidden">
+          <div className="flex items-baseline justify-between">
+            <p className="text-h3 font-bold">Today’s log</p>
             <BeforeAfter
               live={live}
-              before={<SectionLabel>Food log · 3 items</SectionLabel>}
-              after={<SectionLabel>Food log · 4 items</SectionLabel>}
+              before={<LogTotal calories={DAY.before.calories} />}
+              after={<LogTotal calories={AFTER.calories} />}
             />
           </div>
           {/* The new row, there once the meal is counted. Reduced motion
@@ -1158,7 +1143,7 @@ function FoodScreen({ live, tabBar }: { live: boolean; tabBar: TabBarLook }) {
           {live && (
             <m.div
               data-beat="logged"
-              className="border-b border-border/12"
+              className="row-divider [--row-end:0px] [--row-start:62px]"
               initial={{ opacity: 0 }}
               {...from(COUNT)}
             >
@@ -1191,14 +1176,16 @@ function FoodScreen({ live, tabBar }: { live: boolean; tabBar: TabBarLook }) {
                 : undefined
             }
           >
-            <LogRow
-              name="Greek yogurt"
-              meal="Snacks"
-              time={dayTime(16, 24)}
-              calories={180}
-              macros={{ protein: 17, carbs: 12, fat: 7 }}
-            />
-            <div className="border-t border-border/12">
+            <div className="row-divider [--row-end:0px] [--row-start:62px]">
+              <LogRow
+                name="Greek yogurt"
+                meal="Snacks"
+                time={dayTime(16, 24)}
+                calories={180}
+                macros={{ protein: 17, carbs: 12, fat: 7 }}
+              />
+            </div>
+            <div>
               <LogRow
                 name="Chicken & rice"
                 meal="Lunch"
@@ -1287,7 +1274,7 @@ export default function ScanDemo({
       <div
         aria-hidden="true"
         inert
-        className="absolute left-0 top-0 origin-top-left"
+        className="absolute left-0 top-0 origin-top-left fixed-type"
         style={{
           width: STAGE_W,
           height: STAGE_H,

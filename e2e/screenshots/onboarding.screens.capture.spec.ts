@@ -95,7 +95,7 @@ test.describe("onboarding screenshots", () => {
     // A first visit opens on the welcome screen, not on "Welcome back".
     await expect(
       page.getByRole("heading", {
-        name: "Your training and food, planned together",
+        name: "Run. Lift. Or do both.",
       })
     ).toBeVisible({ timeout: 20_000 });
     await shootBoth(page, "onboarding-0-welcome");
@@ -112,7 +112,6 @@ test.describe("onboarding screenshots", () => {
     await page
       .getByRole("radio", { name: "Run + strength", exact: true })
       .click();
-    await next(page);
 
     // Step 0 (goal).
     await shootBoth(page, "onboarding-0-goal");
@@ -126,6 +125,8 @@ test.describe("onboarding screenshots", () => {
     // Step 3 — run frequency + mode → Race Prep → distance + date.
     await tap(page, /regular runner/i);
     await page.getByRole("radio", { name: /race plan/i }).click();
+    // The race has a screen of its own.
+    await next(page);
     /* Race distance is a `SegmentedControl` now, so its options carry an
        explicit role="radio" — which OVERRIDES the implicit button role, so
        the `tap` helper's getByRole("button") stops matching. And `tap` is
@@ -221,6 +222,9 @@ test.describe("onboarding screenshots", () => {
     // not advance on figures nobody entered. The frame is shot in that
     // as-arrived state, which is what a new account actually sees.
     await shootBoth(page, "onboarding-5-about-you");
+    await page
+      .getByRole("textbox", { name: SETUP.name, exact: true })
+      .fill("Capture tester");
     await page.getByLabel("Weight (kg)", { exact: true }).fill("81.5");
     await page.getByLabel("Height (cm)", { exact: true }).fill("175");
     await page
@@ -232,9 +236,6 @@ test.describe("onboarding screenshots", () => {
     // account would be made. Shot but NOT submitted (completeOnboarding is
     // a Cloud Function the capture emulators don't run).
     await shootBoth(page, "onboarding-7-confirm");
-    await page
-      .getByRole("textbox", { name: SETUP.name, exact: true })
-      .fill("Capture tester");
     await page
       .getByRole("button", { name: SETUP.saveNext, exact: true })
       .click();

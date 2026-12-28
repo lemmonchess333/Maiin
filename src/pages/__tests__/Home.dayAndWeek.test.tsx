@@ -27,6 +27,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   streak: 0,
+  pickUp: null as { was: number; will: number } | null,
   profile: null as any,
   programState: null as any,
   workouts: [] as Array<{ id: string; date: string; exercises: unknown[] }>,
@@ -110,6 +111,7 @@ vi.mock("framer-motion", () => {
     domAnimation: {},
     domMax: {},
     AnimatePresence: ({ children }: any) => children,
+    usePresence: () => [true, null],
     useReducedMotion: () => true,
     useMotionValue: (v: any) => makeMotionValue(v),
     useTransform: (mv: any, fn: (v: any) => any) =>
@@ -129,6 +131,7 @@ vi.mock("@/lib/auth", () => ({
     refreshProfile: h.refreshProfile,
   }),
   useUid: () => "u1",
+  useUidForStorageKey: () => "u1",
 }));
 vi.mock("@/lib/subscription", () => ({
   useSubscription: () => ({ isPro: true, isInTrial: false, trialDaysLeft: 0 }),
@@ -219,6 +222,7 @@ vi.mock("@/features/streaks/useStreaks", () => ({
   STREAK_WINDOW_DAYS: 90,
   useStreaks: () => ({
     currentStreak: h.streak,
+    pickUp: h.pickUp,
     activeDates: new Set<string>(),
     bridgedDates: [],
     restDates: [],
@@ -429,17 +433,17 @@ function renderHome() {
   );
 }
 
-/** The week's count ("1 of 2 sessions this week"): the line above the
- *  segments, which the page says once. A week with one discipline says its lifts or runs here and nowhere else
- *  (Trim1 call 1). */
+/** The week's count ("1 of 2 sessions"): beside the card's heading, which
+ *  the page says once. A week with one discipline says its lifts or runs here
+ *  and nowhere else (Trim1 call 1). */
 function weekCount(): string {
-  expect(screen.getAllByText(/sessions? this\s+week/)).toHaveLength(1);
-  const line = screen.getByText(/sessions? this\s+week/);
+  const [line, ...others] = document.querySelectorAll("[data-week-count]");
+  expect(others).toHaveLength(0);
   return (line.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
-/** A part of the line under the segments, as read ("Food logged 1 of 7
- *  days"); null when the week does not list it. */
+/** A part of the line under the segments, as read ("Food logged on 1
+ *  day"); null when the week does not list it. */
 function weekPart(key: "lifts" | "runs" | "food"): string | null {
   const part = document.querySelector(`[data-week-part="${key}"]`);
   return part ? (part.textContent ?? "").replace(/\s+/g, " ").trim() : null;
@@ -467,6 +471,7 @@ const WEDNESDAY = new Date(2026, 8, 30, 12, 0, 0);
 
 beforeEach(() => {
   h.streak = 0;
+  h.pickUp = null;
   h.profile = profileWith({});
   h.programState = programStateWith();
   h.workouts = [];
@@ -486,8 +491,7 @@ afterEach(() => {
 });
 
 describe("Home — tells the launch animation when its content is in", () => {
-  // LaunchSplash sets its mark down on Home's header only once this is
-  // there, so it reveals today's session and food, not their placeholders.
+  const training = () => document.querySelector('[data-launch-home="ready"]');
   const ready = () => document.querySelector("[data-page-ready]");
 
   it("once the meals and the programme have loaded", () => {
@@ -499,12 +503,14 @@ describe("Home — tells the launch animation when its content is in", () => {
     h.mealsLoading = true;
     renderHome();
     expect(ready()).toBeNull();
+    expect(training()?.querySelector("[data-brand-mark]")).toBeTruthy();
   });
 
   it("not while the programme is loading", () => {
     h.programLoading = true;
     renderHome();
     expect(ready()).toBeNull();
+    expect(training()).toBeNull();
   });
 });
 
@@ -529,6 +535,20 @@ describe("Home — the date follows the clock", () => {
     expect(
       screen.queryByText(formatShortWeekdayDayMonth(lateSunday))
     ).toBeNull();
+  });
+
+  /* At large text on a narrow phone a two-figure streak left the mark on a
+     line of its own above the date. */
+  it("keeps the mark and the date on one line", () => {
+    const { container } = renderHome();
+    const mark = container.querySelector("[data-brand-mark]")!;
+    expect(mark).toHaveClass("h-[22px]", "text-foreground");
+    const together = mark.parentElement!;
+    expect(together.className.split(" ")).toContain("whitespace-nowrap");
+    expect(together.className).not.toContain("flex-wrap");
+    expect(together.textContent).toContain(
+      formatShortWeekdayDayMonth(new Date())
+    );
   });
 
   it("shows the new day's food once the app comes back after midnight", () => {
@@ -566,7 +586,7 @@ describe("Home — the date follows the clock", () => {
     ];
     pinClock(lateSunday);
     renderHome();
-    expect(weekCount()).toBe("1 of 2 sessions this week");
+    expect(weekCount()).toBe("1 of 2 sessions");
 
     act(() => {
       vi.setSystemTime(new Date(2026, 8, 28, 0, 0, 30));
@@ -574,7 +594,7 @@ describe("Home — the date follows the clock", () => {
     });
 
     // The new week has no session in it yet.
-    expect(weekCount()).toBe("0 of 2 sessions this week");
+    expect(weekCount()).toBe("0 of 2 sessions");
   });
 });
 
@@ -607,7 +627,7 @@ describe("Home — the week's runs, as every screen counts them", () => {
       },
     ];
     renderHome();
-    expect(weekCount()).toBe("1 of 2 sessions this week");
+    expect(weekCount()).toBe("1 of 2 sessions");
   });
 
   it("shows a free runner's runs with no target to count against", () => {
@@ -616,7 +636,7 @@ describe("Home — the week's runs, as every screen counts them", () => {
     h.profile = profileWith({ 2: "run", 4: "run" });
     h.runs = [{ id: "r1", day: tuesday(), distance: 5000, duration: 1800 }];
     renderHome();
-    expect(weekCount()).toBe("1 session this week");
+    expect(weekCount()).toBe("1 session");
   });
 });
 
@@ -639,7 +659,7 @@ describe("Home — the week counts every day with food logged", () => {
     h.meals = [];
     h.mealsLoading = false;
     renderHome();
-    expect(weekPart("food")).toBe("Food logged 0 of 7 days");
+    expect(weekPart("food")).toBe("No food logged yet");
   });
 
   it("has no food count while the meals are still loading", () => {
@@ -677,7 +697,7 @@ describe("Home — the week counts every day with food logged", () => {
       { id: "m4", date: wednesday(), calories: 300 },
     ];
     renderHome();
-    expect(weekPart("food")).toBe("Food logged 3 of 7 days");
+    expect(weekPart("food")).toBe("Food logged on 3 days");
   });
 });
 
@@ -796,8 +816,8 @@ describe("Home — a new account's first days", () => {
       createdAt: { toMillis: () => WEDNESDAY.getTime() },
     };
     renderHome();
-    expect(weekCount()).toBe("0 of 1 session this week");
-    expect(weekPart("food")).toBe("Food logged 0 of 5 days");
+    expect(weekCount()).toBe("0 of 1 session");
+    expect(weekPart("food")).toBe("No food logged yet");
   });
 });
 
@@ -839,13 +859,66 @@ describe("Home — the streak flame (Mob1 call 4)", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "4-day streak, show the days" })
     );
-    const sheet = await screen.findByRole("dialog", { name: "4-day streak" });
+    const page = await screen.findByRole("dialog", { name: "Your streak" });
     expect(
-      within(sheet).getByRole("list", { name: "September 2026" })
+      within(page).getByRole("list", { name: "September 2026" })
     ).toBeInTheDocument();
     expect(
-      within(sheet).getByRole("link", { name: "See your badges" })
+      within(page).getByRole("link", { name: /^See your badges/ })
     ).toHaveAttribute("href", "/user/u1?badges=all");
+  });
+});
+
+describe("Home — the morning after a missed day", () => {
+  beforeEach(() => {
+    pinClock(WEDNESDAY);
+    h.pickUp = { was: 3, will: 5 };
+    h.profile = profileWith({ 1: "lift", 3: "lift", 5: "run" });
+    h.programState = programStateWith({
+      workouts: [workoutDay("Pull — Lat Focus")],
+    });
+  });
+
+  it("keeps the streak's number, and says what today makes of it", async () => {
+    renderHome();
+    const row = screen.getByRole("button", { name: /^Keep your 3-\u2060day streak/ });
+    expect(row).toHaveTextContent(/today to reach 5\sdays\./);
+    // The week is said once more, small: the row has the card's figure.
+    expect(screen.getByText("This week").parentElement).toHaveTextContent(
+      /^This week\s*0 of \d sessions?$/
+    );
+    expect(weekPart("food")).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: "3-day streak, log today to keep it, show the days",
+      })
+    ).toBeInTheDocument();
+    fireEvent.click(row);
+    expect(
+      await screen.findByRole("dialog", { name: "Your streak" })
+    ).toBeInTheDocument();
+  });
+
+  it("offers the easier session under the name, once", () => {
+    renderHome();
+    const hero = document.querySelector<HTMLElement>("[data-hero]")!;
+    fireEvent.click(
+      within(hero).getByRole("button", { name: /^Go easier today/ })
+    );
+    expect(screen.getByTestId("location")).toHaveTextContent("easier");
+  });
+
+  it("is an ordinary day again once today has a session", () => {
+    h.workouts = [
+      {
+        id: "w1",
+        date: localDateString(WEDNESDAY),
+        exercises: [],
+      },
+    ];
+    renderHome();
+    expect(document.querySelector("[data-home-moment]")).toBeNull();
+    expect(weekPart("food")).toBe("No food logged yet");
   });
 });
 

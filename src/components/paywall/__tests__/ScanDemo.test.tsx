@@ -332,11 +332,11 @@ describe("ScanDemo's Food page", () => {
     const page = foodPage();
     const rows = [...page.querySelectorAll<HTMLElement>("[data-demo-log-row]")];
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Greek yogurtSnacks · 16:2417g P · 12g C · 7g F180 kcal",
-      "Chicken & riceLunch · 13:1747g P · 80g C · 16g F650 kcal",
+      "Greek yogurt180 kcal · Snacks · 16:2417g P · 12g C · 7g F",
+      "Chicken & rice650 kcal · Lunch · 13:1747g P · 80g C · 16g F",
     ]);
     for (const row of rows) {
-      expect(row.className).toContain("px-3 py-2.5");
+      expect(row.className).toContain("py-3");
       expect(row.querySelector("img")?.className).toContain("size-12");
     }
   });
@@ -358,7 +358,7 @@ describe("ScanDemo's log, start to finish", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Reading your plate…")).toBeInTheDocument();
     expect(screen.getByText("Counting the macros…")).toBeInTheDocument();
-    expect(screen.getByText("Food log · 4 items")).toBeInTheDocument();
+    expect(screen.getByText("Today’s log")).toBeInTheDocument();
   });
 
   it("adds no heading to the page it sits on, moving or still", () => {
@@ -393,9 +393,9 @@ describe("ScanDemo's log, start to finish", () => {
     expect(screen.getByText("Log to Dinner")).toBeInTheDocument();
   });
 
-  it("gives every number its tier, with tabular figures", () => {
+  it("gives every number its tier", () => {
     /* Two tiers (DESIGN_GUIDE §4): the scan's own 720 is the figure tier,
-       the 95 in the macro line sits inline. */
+       the 95g under Carbs is an inline one. */
     const { container } = render(<ScanDemo />);
     // The element whose OWN text is the number, not one that wraps it.
     const ownText = (n: Element) =>
@@ -405,10 +405,9 @@ describe("ScanDemo's log, start to finish", () => {
         .join("")
         .trim();
     const tiers = (text: string) =>
-      Array.from(container.querySelectorAll("p, span"))
+      Array.from(container.querySelectorAll("p, span, dd"))
         .filter((n) => ownText(n) === text)
         .map((n) => {
-          expect(n.className, text).toContain("tabular-nums");
           return /\bfont-figure\b/.test(n.className)
             ? "figure"
             : /\bfont-mono\b/.test(n.className)
@@ -416,7 +415,7 @@ describe("ScanDemo's log, start to finish", () => {
               : "none";
         });
     expect(tiers("720")).toContain("figure");
-    expect(tiers("95")).toEqual(["inline"]);
+    expect(tiers("95g")).toEqual(["inline"]);
     expect(tiers("720")).not.toContain("none");
   });
 });

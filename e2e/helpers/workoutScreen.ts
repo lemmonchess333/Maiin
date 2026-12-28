@@ -6,7 +6,7 @@ import { WORKOUT } from "../../src/test/journeyScreens";
 export function setsToDo(page: Page): Locator {
   return page
     .locator("[data-set-row]")
-    .getByRole("button", { name: "Mark set complete", exact: true });
+    .getByRole("button", { name: /^Mark .+ complete$/ });
 }
 
 /** The screen's bottom action button while a set is active: "Log set 2 ·

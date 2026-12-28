@@ -11,6 +11,7 @@
  * Kept apart from `haptic.ts`, which some two hundred test suites replace
  * with a mock of `haptic` alone.
  */
+import { hapticsLevel } from "./hapticsPreference";
 import { markTroposHapticsMissing, troposHaptics } from "./troposHapticsPlugin";
 
 export interface HapticHold {
@@ -21,7 +22,7 @@ export interface HapticHold {
 }
 
 export function startHapticHold(durationMs: number): HapticHold {
-  const plugin = troposHaptics();
+  const plugin = hapticsLevel() === "all" ? troposHaptics() : null;
   if (!plugin) return { swells: false, stop: () => {} };
   let stopped = false;
   plugin

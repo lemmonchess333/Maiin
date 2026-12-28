@@ -303,6 +303,9 @@ function sanitiseNotificationData(data) {
   if (typeof data.activityId === "string" && data.activityId) {
     out.activityId = data.activityId.slice(0, 64);
   }
+  if (out.type === "comment" && out.activityId && typeof data.commentId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(data.commentId)) {
+    out.commentId = data.commentId;
+  }
   if (typeof data.message === "string" && data.message) {
     out.message = data.message.slice(0, 200);
   }

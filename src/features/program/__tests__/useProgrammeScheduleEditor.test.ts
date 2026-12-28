@@ -100,38 +100,44 @@ describe("useProgrammeScheduleEditor — initial state", () => {
   });
 });
 
-describe("useProgrammeScheduleEditor — handleDayToggle", () => {
-  it("cycles rest → lift → run → both → rest", () => {
+describe("useProgrammeScheduleEditor — handleDayChange", () => {
+  it("makes the one day what was chosen, and leaves the rest", () => {
     const { result } = renderHook(() => useProgrammeScheduleEditor(makeArgs()));
-    // Find a rest day to start from — generateSchedule(4, 2) produces
-    // at least one rest day.
-    const restDay = result.current.schedule.find((d) => d.type === "rest");
-    expect(restDay).toBeDefined();
-    const dayIdx = restDay!.day;
-
-    act(() => result.current.handleDayToggle(dayIdx));
-    expect(result.current.schedule.find((d) => d.day === dayIdx)!.type).toBe(
-      "lift"
-    );
-
-    act(() => result.current.handleDayToggle(dayIdx));
-    expect(result.current.schedule.find((d) => d.day === dayIdx)!.type).toBe(
-      "run"
-    );
-
-    act(() => result.current.handleDayToggle(dayIdx));
-    expect(result.current.schedule.find((d) => d.day === dayIdx)!.type).toBe(
-      "both"
-    );
-
-    act(() => result.current.handleDayToggle(dayIdx));
-    expect(result.current.schedule.find((d) => d.day === dayIdx)!.type).toBe(
-      "rest"
-    );
+    // generateSchedule(4, 2) leaves at least one rest day.
+    const before = result.current.schedule;
+    const day = before.find((d) => d.type === "rest")!.day;
+    for (const type of ["both", "lift", "run", "rest"] as const) {
+      act(() => result.current.handleDayChange(day, type));
+      expect(result.current.schedule).toEqual(
+        before.map((d) => (d.day === day ? { ...d, type } : d))
+      );
+    }
   });
 
-  it("re-counts lift + run targets after every cycle", () => {
-    // Pin a known schedule so we can predict the cycle result.
+  it("says when saving would build the lift plan again", () => {
+    const { result } = renderHook(() => useProgrammeScheduleEditor(makeArgs()));
+    const day = result.current.schedule.find((d) => d.type === "rest")!.day;
+    expect(result.current.rebuildsLifts).toBe(false);
+    act(() => result.current.handleDayChange(day, "run"));
+    expect(result.current.rebuildsLifts).toBe(false);
+    act(() => result.current.handleDayChange(day, "lift"));
+    expect(result.current.rebuildsLifts).toBe(true);
+  });
+
+  it("puts the week back as it opened, targets included", () => {
+    const { result } = renderHook(() => useProgrammeScheduleEditor(makeArgs()));
+    const { schedule, workoutsTarget, runsTarget } = result.current;
+    act(() => result.current.handleDayChange(0, "both"));
+    act(() => result.current.handleDayChange(3, "rest"));
+    act(() => result.current.resetSchedule());
+    expect(result.current.schedule).toEqual(schedule);
+    expect(result.current.workoutsTarget).toBe(workoutsTarget);
+    expect(result.current.runsTarget).toBe(runsTarget);
+    expect(result.current.hasUnsavedScheduleChanges).toBe(false);
+  });
+
+  it("re-counts lift + run targets after every change", () => {
+    // Pin a known schedule so the counts are known.
     const ws: ScheduleDay[] = [
       { day: 0, type: "rest" },
       { day: 1, type: "lift" },
@@ -147,16 +153,16 @@ describe("useProgrammeScheduleEditor — handleDayToggle", () => {
       weeklyRunDaysTarget: 2,
     });
     const { result } = renderHook(() => useProgrammeScheduleEditor(args));
-    // Day 6 is rest → cycling once makes it lift; lift count → 3.
-    act(() => result.current.handleDayToggle(6));
+    // Day 6 is rest; as a lift the lift count is 3.
+    act(() => result.current.handleDayChange(6, "lift"));
     expect(result.current.workoutsTarget).toBe(3);
     expect(result.current.runsTarget).toBe(2);
-    // Cycle again → run; lift back to 2, run → 3.
-    act(() => result.current.handleDayToggle(6));
+    // As a run, lifts are back to 2 and runs are 3.
+    act(() => result.current.handleDayChange(6, "run"));
     expect(result.current.workoutsTarget).toBe(2);
     expect(result.current.runsTarget).toBe(3);
-    // Cycle again → both; counts as 1 lift + 1 run.
-    act(() => result.current.handleDayToggle(6));
+    // Both counts as 1 lift + 1 run.
+    act(() => result.current.handleDayChange(6, "both"));
     expect(result.current.workoutsTarget).toBe(3);
     expect(result.current.runsTarget).toBe(3);
   });
@@ -174,7 +180,9 @@ describe("useProgrammeScheduleEditor — handleDayToggle", () => {
     const args = makeArgs({ weekSchedule: ws });
     const { result } = renderHook(() => useProgrammeScheduleEditor(args));
     expect(result.current.hasUnsavedScheduleChanges).toBe(false);
-    act(() => result.current.handleDayToggle(0));
+    act(() => result.current.handleDayChange(0, "rest")); // As it was.
+    expect(result.current.hasUnsavedScheduleChanges).toBe(false);
+    act(() => result.current.handleDayChange(0, "lift"));
     expect(result.current.hasUnsavedScheduleChanges).toBe(true);
   });
 });
@@ -210,15 +218,13 @@ describe("useProgrammeScheduleEditor — handleApplyScheduleChanges", () => {
       })),
     });
     const { result } = renderHook(() => useProgrammeScheduleEditor(args));
-    act(() => result.current.handleDayToggle(6)); // Run → Both: seven lifts.
+    act(() => result.current.handleDayChange(6, "both")); // Seven lifts.
     await act(async () => {
       expect(await result.current.handleApplyScheduleChanges()).toBe("failed");
     });
     expect(args.updateProfile).not.toHaveBeenCalled();
-    // The draft remains intact, so cycling another day can correct it.
-    act(() => result.current.handleDayToggle(0)); // Both → Rest.
-    act(() => result.current.handleDayToggle(0)); // Rest → Lift.
-    act(() => result.current.handleDayToggle(0)); // Lift → Run.
+    // The draft remains intact, so changing another day can correct it.
+    act(() => result.current.handleDayChange(0, "run"));
     await act(async () => {
       expect(await result.current.handleApplyScheduleChanges()).toBe("saved");
     });
@@ -278,8 +284,8 @@ describe("useProgrammeScheduleEditor — handleApplyScheduleChanges", () => {
       weeklyRunDaysTarget: 2,
     });
     const { result } = renderHook(() => useProgrammeScheduleEditor(args));
-    // Cycle day 5 (rest) → lift → lift count goes 3 → 4.
-    act(() => result.current.handleDayToggle(5));
+    // Day 5 from rest to lift: the lift count goes 3 → 4.
+    act(() => result.current.handleDayChange(5, "lift"));
     await act(async () => {
       await result.current.handleApplyScheduleChanges();
     });
@@ -366,7 +372,7 @@ describe("useProgrammeScheduleEditor — restructure flow", () => {
     });
     const success = vi.spyOn(toast, "success");
     const { result } = renderHook(() => useProgrammeScheduleEditor(args));
-    act(() => result.current.handleDayToggle(5)); // rest → lift → 4 lift days
+    act(() => result.current.handleDayChange(5, "lift")); // 4 lift days
     await act(async () => {
       await result.current.handleApplyScheduleChanges();
     });
@@ -409,7 +415,7 @@ describe("useProgrammeScheduleEditor — restructure flow", () => {
       weeklyRunDaysTarget: 2,
     });
     const { result } = renderHook(() => useProgrammeScheduleEditor(args));
-    act(() => result.current.handleDayToggle(5));
+    act(() => result.current.handleDayChange(5, "lift"));
     await act(async () => {
       await result.current.handleApplyScheduleChanges();
     });
@@ -449,16 +455,9 @@ describe("PR-0b-ii — apply uses the confirmed schedule, not stale profile.week
 
     // Toggle a rest day → cycle to lift (changes the lift count
     // count is unchanged staying with apply path, not restructure).
-    // Actually toggling will change lift count. To stay in the
-    // apply path (same lift-count), we tweak only run vs rest in
-    // a way that keeps lift count constant.
-    //
-    // Simpler: profile has 3 lift days; toggling day 0 takes us
-    // through rest→lift (4 lift) → restructure. So instead we
-    // start with a schedule that has 0 run days and toggle a rest
-    // day twice to land on run (lift count unchanged).
-    act(() => result.current.handleDayToggle(0)); // rest → lift
-    act(() => result.current.handleDayToggle(0)); // lift → run
+    // Day 0 goes from rest to a run, so the lift count stays 3 and this is
+    // the apply path, not the rebuild.
+    act(() => result.current.handleDayChange(0, "run"));
     // Now schedule has 3 lift + 1 run + 3 rest, same lift count
     // (3) → apply path, not restructure.
 
@@ -499,7 +498,7 @@ describe("PR-0b-ii — restructure no longer triggers redundant refreshRunSchedu
       weeklyRunDaysTarget: 2,
     });
     const { result } = renderHook(() => useProgrammeScheduleEditor(args));
-    act(() => result.current.handleDayToggle(5)); // bump to 4 lift days
+    act(() => result.current.handleDayChange(5, "lift")); // 4 lift days
     await act(async () => {
       await result.current.handleApplyScheduleChanges();
     });

@@ -18,7 +18,8 @@ it("reads what the app reads, from the apps it names", () => {
     const row = source.slice(at, at + 300);
     for (const app of one.apps) expect(row, one.row).toContain(app);
   }
-  expect(source.match(/label="Import /g)).toHaveLength(
+  expect(source).toContain('<SettingsGroup title="Import">');
+  expect(source.match(/^\s+label="/gm)).toHaveLength(
     // And Tropos's own backup.
     IMPORTS.length + 1
   );

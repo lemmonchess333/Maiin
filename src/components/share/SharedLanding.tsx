@@ -24,7 +24,7 @@ import { APP_STORE_URL } from "@/lib/publicLinks";
 import { BEFORE_RELEASE } from "@/website/switches";
 
 const TITLE =
-  "text-h2 font-extrabold leading-[1.12] tracking-tight text-foreground text-balance";
+  "text-h2 font-extrabold leading-[1.12] text-foreground text-balance";
 
 export function SharedLanding({
   line,

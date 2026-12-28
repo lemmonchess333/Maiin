@@ -14,7 +14,8 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { countdownLine } from "@/features/league/league";
+import { AUDIENCE_ANSWERS, DONT_SHARE } from "@/components/social/shareAnswers";
+import { leagueWeekEnd } from "@/features/league/league";
 import { raceSpaceDefs } from "@/features/spaces/spaceDefs";
 import { DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
 import { MIN_SEGMENT_METRES, STRETCH_REFUSALS } from "@/lib/segments";
@@ -31,6 +32,7 @@ import {
   boardFor,
 } from "@/website/social/stretch";
 import { TIME_LEFT } from "@/website/social/standings";
+import { timeLeftWords } from "@/utils/formatters";
 import SendACard from "@/website/social/SendACard";
 import WhoSees from "@/website/social/WhoSees";
 
@@ -94,9 +96,10 @@ describe("what the page copies from the app", () => {
     const meetup = source("components/social/CircleMeetupList.tsx");
     for (const words of ["I’m in", "Can’t make it", "Every week"])
       expect(meetup).toContain(words);
-    const share = source("components/social/ShareComposerSheet.tsx");
-    for (const words of ["Share to followers", "Make public"])
-      expect(share).toContain(words);
+    const { container } = render(<WhoSees />);
+    const asked = within(container.querySelector("fieldset") as HTMLElement);
+    for (const answer of [...Object.values(AUDIENCE_ANSWERS), DONT_SHARE])
+      expect(asked.getByText(answer.title)).toBeInTheDocument();
   });
 });
 
@@ -145,9 +148,10 @@ describe("the page’s parts, worked", () => {
     expect(screen.getByRole("status")).toHaveTextContent("all three");
   });
 
-  it("says the time left in the league as the app’s page does", () => {
+  it("says the time left in the league as the app’s row does", () => {
+    const end = leagueWeekEnd("2027-02-08").getTime();
     const left = (day: number, hour: number) =>
-      countdownLine("2027-02-08", new Date(2027, 1, day, hour));
+      timeLeftWords(end - new Date(2027, 1, day, hour).getTime());
     expect(TIME_LEFT).toEqual({ friday: left(12, 20), saturday: left(13, 12) });
   });
 
@@ -168,9 +172,9 @@ describe("the page’s parts, worked", () => {
       ].map((b) => b.textContent);
     expect(sees()).toEqual(["You", "Maya"]);
     const options = within(container.querySelector("fieldset") as HTMLElement);
-    fireEvent.click(options.getByText("Make public"));
+    fireEvent.click(options.getByText("Everyone"));
     expect(sees()).toEqual(["You", "Maya", "Alex", "Anyone else"]);
-    fireEvent.click(options.getByText("Don’t share this one"));
+    fireEvent.click(options.getByText("Don’t share"));
     expect(sees()).toEqual(["You"]);
   });
 });

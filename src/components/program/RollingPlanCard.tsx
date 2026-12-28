@@ -1,4 +1,4 @@
-import { Footprints } from "lucide-react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
 import type { UserProfile } from "@/lib/auth";
@@ -57,10 +57,10 @@ export default function RollingPlanCard({
           as="span"
           className="inline-flex items-center gap-1.5 font-bold text-stage-foreground/85"
         >
-          <Footprints className="size-3.5" aria-hidden="true" />
+          <RunIcon className="size-3.5" aria-hidden="true" />
           Ongoing plan
         </SectionLabel>
-        <h3 className="text-xl font-extrabold tracking-tight leading-tight text-stage-foreground">
+        <h3 className="text-h3 font-bold text-stage-foreground">
           {ROLLING_GOAL_NAMES[goal]}
         </h3>
       </div>

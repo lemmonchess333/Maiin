@@ -78,7 +78,7 @@ export interface LiftSession {
   /** The run under way on this phone, and a way to read both again. */
   inFlight: SessionsInFlight & { refresh: () => void };
   /** Start, as Train's own Start does. */
-  start: (dayIndex: number) => void;
+  start: (dayIndex: number, variant?: SessionVariant) => void;
   /** "Go easier today": one set less per lift, lighter loads. */
   startEasier: (dayIndex: number) => void;
   /** Start today's session adapted for a different gym/travel profile. */
@@ -194,11 +194,13 @@ export function useLiftSession({
   // A plan built to fit the person's time (Lift4 (5)) starts in full;
   // one built before that still trims to their usual time at Start.
   const start = useCallback(
-    (day: number) => {
+    (day: number, variant?: SessionVariant) => {
       resumeRequestRef.current += 1;
       setSessionGymOverride(null);
       setSessionBudgetMinutes(usualBudget ?? 60);
-      setSessionVariant(usualBudget === null ? "full" : "time_budget");
+      setSessionVariant(
+        variant ?? (usualBudget === null ? "full" : "time_budget")
+      );
       setSessionDayIndex(day);
     },
     [usualBudget]
@@ -232,7 +234,7 @@ export function useLiftSession({
 
   /* Resume, from the In progress strip, opens the workout as it was
      started (its variant or gym-kit override) and carries on without
-     asking "Resume workout?" again. */
+     asking "Resume Push A?" again. */
   const openResumedLift = useCallback(
     (lift: ResumableLift) => {
       const requestId = ++resumeRequestRef.current;

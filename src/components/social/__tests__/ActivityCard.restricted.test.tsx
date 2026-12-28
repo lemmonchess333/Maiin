@@ -1,6 +1,6 @@
 /**
  * Props on a feed card for a restricted account (S4e). Props reach the
- * post's author, so a restricted account cannot give them: the flame says
+ * post's author, so a restricted account cannot give them: the hand says
  * why instead of lighting. A restriction that lands after the feed loaded
  * is first heard of in the server's refusal, which says the same thing.
  */
@@ -91,7 +91,7 @@ describe("ActivityCard props — a restricted account (S4e)", () => {
     );
   });
 
-  it("puts the flame back and says why when the server refuses", async () => {
+  it("puts the hand back and says why when the server refuses", async () => {
     H.giveHighFive.mockRejectedValue(
       Object.assign(new Error("restricted"), {
         code: "functions/permission-denied",
@@ -115,9 +115,42 @@ describe("ActivityCard props — a restricted account (S4e)", () => {
     renderCard();
     await giveProps();
     expect(screen.getByRole("button", { name: "Give props" })).toBeEnabled();
-    expect(H.toastError).toHaveBeenCalledWith(
-      "Couldn’t give props. Try again."
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t give props.");
+    expect(
+      screen.getByRole("button", { name: /2 people gave props/ })
+    ).toBeInTheDocument();
+    H.giveHighFive.mockResolvedValue(true);
+    const retry = screen.getByRole("button", { name: "Try again" });
+    await act(async () => {
+      fireEvent.click(retry);
+      fireEvent.click(retry);
+    });
+    expect(H.giveHighFive).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /3 people gave props/ })
+    ).toBeInTheDocument();
+  });
+
+  it("only confirms after the reply and ignores taps while waiting", async () => {
+    let finish!: (given: boolean) => void;
+    H.giveHighFive.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      })
     );
+    renderCard();
+    const give = screen.getByRole("button", { name: "Give props" });
+    expect(give).toHaveAccessibleDescription(/To Test Author for /);
+    fireEvent.click(give);
+    fireEvent.click(give);
+    expect(give).toHaveAttribute("aria-busy", "true");
+    expect(give).toHaveAccessibleName("Give props");
+    expect(give).toBeDisabled();
+    expect(H.giveHighFive).toHaveBeenCalledTimes(1);
+    await act(async () => finish(true));
+    expect(give).toHaveAccessibleName("Props given");
+    expect(give).toBeDisabled();
   });
 
   it("gives props for an account that is not restricted", async () => {

@@ -34,7 +34,27 @@ says "Map: OpenFreeMap, OpenStreetMap contributors". The route is the
 site's own example run (`src/website/home/exampleRun.ts`), so the map, the
 distance, the time and the climb are Saturday's on Home.
 
-All eleven were taken on 27 December 2026 from the app as it is on main.
+All eleven were taken on 25 December 2026 from this branch with the settled
+design (#3937) merged in. Ten were taken again that evening, once training
+batch 4 (#3944) and the speed work (#3943) were in it: only `food-day` had
+changed, with the runner's new target. `run-detail` was taken last, on the
+example run's own trace: until then it showed another route, 1:45 quicker.
+
+All eleven were taken once more on 26 December 2026, with the design's last
+changes in. Seven came out the same to the byte and stay as they were. Four
+had changed: `home-today` has a round button beside Start workout,
+`train-week` a shorter photograph with three exercises under it, `food-day`
+its meals straight under the line to type into ("What fits the rest of
+today" is below them, off the picture), and `race-day` a hair's breadth in
+the dimmed page behind its sheet.
+
+All eleven were taken again on 28 December 2026, from the app as it went live
+the evening before (#3962). `home-today` has last week over this week,
+`train-week` a heavier exercise list, `food-day` its week and macros inside
+the ring's card with "Today's log" under it, `set-log` a warm-up row and the
+rest between sets, `challenge` the month's own title and medal, and `circle`
+and `import-count` new rows. `muscle-map`, `run-detail` and `league` came out
+the same to the byte.
 
 A change to the drawings, the plan or a screen's layout means taking them
 again, then `pressScreens.ts` and

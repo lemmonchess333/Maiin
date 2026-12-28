@@ -72,7 +72,10 @@ export function notificationTarget(
   if ((n.type === "kudos" || n.type === "comment") && n.activityId) {
     const post = `/activity/${encodeURIComponent(n.activityId)}`;
     return {
-      to: n.type === "comment" ? `${post}?comments=1` : post,
+      to:
+        n.type === "comment"
+          ? `${post}?comments=1${n.commentId ? "&comment=" + encodeURIComponent(n.commentId) : ""}`
+          : post,
       state: n.fromUserId ? { fallbackUserId: n.fromUserId } : undefined,
     };
   }

@@ -48,12 +48,10 @@ new TestFlight build, then install the build with Apple's TestFlight app.
 Nothing in this route needs a Mac: every value below comes from Apple's or
 Firebase's website.
 
-> ⚠️ The workflow has **never completed a run.** The first dispatch on
-> 31 October 2026 stopped at preflight because `ASC_API_KEY_P8_BASE64` and
-> `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` were missing. Treat the next run as
-> a bring-up. Before archiving it checks every secret, every profile and the
-> certificate, so a wrong file fails in the first minutes with a message
-> naming it.
+The [launch list](qa/launch-list.md) records a successful standard build
+at `20f06b3`. For a new build, check the commit, signing checks and intended
+tester group again. See [the first week on TestFlight](#the-first-week-on-testflight)
+for the phone checks and a note to give testers.
 
 #### Signing: the API key, or your own certificate
 
@@ -101,7 +99,11 @@ profile was made, and the archive refuses an app whose entitlements
 run, open Apple Developer → Identifiers → `com.tropos.app` and turn on:
 
 - **App Attest**: the native App Check provider.
-- **HealthKit**: steps, Watch run heart rate and optional completed-run export.
+- **HealthKit** for steps, imported runs and optional readiness data. The
+  connected training pilot adds Watch heart rate and completed-run export.
+- **Associated Domains** for `applinks:troposfit.com`.
+- **App Groups** with `group.com.tropos.app`. Check the extension ID
+  `com.tropos.app.LiveActivities` has the same group assigned.
 - **Sign in with Apple**: native Apple sign-in. On since 2026-07.
 - **Push Notifications**: native remote notifications. The TestFlight profile
   must permit production APNs; see [iPhone push setup](ios-push-notifications.md)
@@ -140,8 +142,12 @@ editor (the `.p8` starts with `-----BEGIN PRIVATE KEY-----`, the plist with
 
 #### Your own certificate (optional) without a Mac
 
-Skip this when signing from the API key. On a Mac, Keychain Access makes
-the certificate request. In a Codespace, openssl does the same job:
+The two profiles below cover only the iPhone and Watch. This project also
+signs the Live Activities extension, so use the API key route above. The
+workflow stops if it cannot find a profile for every target.
+
+For an older project with just the iPhone and Watch targets, Keychain
+Access makes the certificate request on a Mac. In a Codespace, use OpenSSL.
 
 1. In the Codespace terminal:
 
@@ -200,24 +206,20 @@ scheme in `Info.plist` for that build. Locally, drop the same file into
 `ios/App/App/` and add the URL scheme by hand: a `CFBundleURLTypes` entry in
 `ios/App/App/Info.plist` whose URL scheme is that plist's `REVERSED_CLIENT_ID`.
 
-The build step additionally reads the `VITE_FIREBASE_*` client config, the
-same six secrets `deploy.yml` uses for the web deploy, so on this repo they
-are already set. They are listed here because the workflow shipped without
-them: the 2026-07-11 audit scoped the signing credentials to individual steps
-and the build step never regained an env block, so every build produced a
-bundle with a blank Firebase config where every sign-in returns
-`auth/internal-error`. `scripts/check-web-env.mjs` now runs first and fails
-the job instead.
+The build step also reads the six `VITE_FIREBASE_*` client settings. Check
+these along with the signing secrets. A blank config broke sign-in with
+`auth/internal-error` on earlier builds. `scripts/check-web-env.mjs` checks
+the required settings before the build.
 
-`VITE_REVENUECAT_IOS_KEY` is deliberately NOT wired into this workflow. See
-the comment on the build step, and the activation order in
-`docs/iap/revenuecat-setup.md`.
+The workflow passes `VITE_REVENUECAT_IOS_KEY` to the build when set.
+Without it the app cannot sell Pro. Check the build before testing
+purchases and follow [the activation order](iap/revenuecat-setup.md).
 
 #### First-run checklist
 
-1. Register both App IDs and turn on their capabilities, then add the five
-   required secrets above (and the four optional ones only if you sign with
-   your own certificate).
+1. Check the three IDs and their capabilities, the five required secrets
+   for signing and Firebase setup, and the client config above. For this
+   project use API key signing.
 2. Make sure App Store Connect → Apps has an app for `com.tropos.app`. The
    upload has nowhere to go without one.
 3. Actions tab → **Deploy iOS to TestFlight** → Run workflow. Leave
@@ -262,17 +264,62 @@ the comment on the build step, and the activation order in
    App Store, so this has to be settled before the first release, not
    after.
 
+#### The first week on TestFlight
+
+Use a **standard** build. Before uploading, check which groups receive
+every build and where `TESTFLIGHT_STANDARD_GROUP_ID` points. The workflow
+can send a build straight to that group. Keep the Watch pilot separate.
+Record the commit, version, build number and tester group. Check the
+[launch list](qa/launch-list.md) for the full App Store checks.
+
+**First, two people on the team.** Try a clean install on a small iPhone
+and an upgrade with a saved plan on a phone with a Dynamic Island. Swap
+light and dark. Repeat with larger text and Reduce Motion.
+
+| Try this                                                                                  | What to look for                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Open from a force quit, then reopen from the background.                                  | Time five of each on the same phone against the previous build. Record the median and slowest tap to a usable Home. One mark settles at top left. No flash or flight with Reduce Motion.                           |
+| Start signed out. Tap Build my week. Edit the draft and reopen setup.                     | The draft keeps the edits. Save my plan opens sign-up. Signing back into the older account keeps its plan and history.                                                                                             |
+| Try every tab. Log a meal in Food.                                                        | The sheet clears the bar. The dial, macros and log all reflect the same meal, once.                                                                                                                                |
+| Log a set. Lock through a rest. Finish offline and reopen online.                         | With Live Activities enabled on iOS 16.2+, one card counts down and stops at zero. Turn on Hide lifting details and check the card and alert omit the exercise and load. Finish clears the card. Retry saves once. |
+| Refuse location, then try outdoors with access on.                                        | Tracking without GPS remains available. A slow search offers it after 15 seconds. Do phone check 13 in the launch list for the locked run. Compare the route, paused time and saved totals.                        |
+| Decline Health access. On a test device with a known run, allow imports and reopen twice. | A blank step count never claims access was refused. The run appears once. No workout export switch.                                                                                                                |
+| Open Monthly mileage. Preview a locked medal, then reopen the board.                      | The earned tier stays put. Its distance and unit match the threshold. An upgrade turns once on the live board and stays still with Reduce Motion.                                                                  |
+
+**Then 10 people.** Include lifters, runners and people who do both.
+For external testers, wait for any required Beta App Review. Ask
+where they paused in setup and what they think happens next. Check in
+after the first save, the next morning and the following Monday. Compare
+the review with History. On a fresh test account with training planned
+Monday to Friday, log Monday through Wednesday. Skip Thursday and check
+Friday offers a way to keep the streak. Logging a meal on Friday should
+take it to five.
+
+**Expand to 20 after reviewing those first saves.** Pause invitations
+for a crash, blocked sign-in or save, lost or duplicate
+data, a privacy leak or a safety issue. Record the build, model, iOS,
+steps, expected and actual result. Retest the fix on the affected phone
+before expanding. Mark anything untried as untested.
+
+**What to Test**
+
+> Set up your week and try your usual workout or run. Lock your phone
+> during a rest or part of the run. Check what saved, then come back
+> tomorrow and next Monday. Where did you hesitate? Send feedback through
+> TestFlight with the last thing you tapped and what you expected. Leave
+> out names, routes, health details and account information.
+
 #### Apple Watch release gate
 
 One build setting, `WATCH_RUN_RELEASE_ENABLED`, decides what kind of build
 the project makes, and the committed Release configuration sets it to `NO`:
 
-|                                  | Standard build (`NO`, the default) | Connected training pilot (`YES`)               |
-| -------------------------------- | ---------------------------------- | ---------------------------------------------- |
-| `App.app/Watch`                  | absent: no Watch app               | `TroposWatch.app`, signed with its own profile |
-| `TroposConnectedTrainingEnabled` | `NO` in the iPhone app             | `YES` in the iPhone and Watch apps             |
-| Health usage text                | steps only                         | Watch heart rate and workout export            |
-| Settings → Apple Health          | steps (and any pending cleanup)    | steps, Watch runs, workout export              |
+|                                  | Standard build (`NO`, the default)                           | Connected training pilot (`YES`)               |
+| -------------------------------- | ------------------------------------------------------------ | ---------------------------------------------- |
+| `App.app/Watch`                  | absent: no Watch app                                         | `TroposWatch.app`, signed with its own profile |
+| `TroposConnectedTrainingEnabled` | `NO` in the iPhone app                                       | `YES` in the iPhone and Watch apps             |
+| Health usage text                | steps, runs and optional readiness data                      | also Watch heart rate and workout export       |
+| Settings → Apple Health          | steps, run imports, sleep and heart for Pro, pending cleanup | also Watch runs and workout export             |
 
 The App target always builds `TroposWatch`, so every compile checks it, but
 its "Embed Watch Content" phase copies the Watch app only when the setting is
@@ -288,7 +335,9 @@ Settings rows the same way. Because the Watch target is always built, a
 standard archive still signs it, so its App ID and profile are needed for
 every run.
 
-Pull requests run `.github/workflows/ios-native-compile.yml` on macOS. It
+Pull requests to `main` that touch the workflow's listed paths run
+`.github/workflows/ios-native-compile.yml` on macOS. It also runs daily
+on the default branch and can be started by hand. It
 compiles a standard Release build for Simulator, then the pilot, with
 signing disabled, and runs `scripts/verify_ios_watch.py --unsigned` on each:
 the standard build must carry no Watch app, the gate off and the short Health

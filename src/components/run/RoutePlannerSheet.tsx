@@ -264,7 +264,7 @@ export default function RoutePlannerSheet({
                 : "Tap the map to drop points along your route."}
             </p>
           </div>
-          <p className="shrink-0 font-figure text-lg font-extrabold tabular-nums text-running-strong">
+          <p className="shrink-0 font-figure text-h3 font-extrabold tabular-nums text-running-strong">
             {distanceLabel2(distanceM, unit)}
           </p>
         </div>
@@ -278,7 +278,9 @@ export default function RoutePlannerSheet({
           {mapUnavailable && (
             <div
               role="status"
-              className="absolute inset-0 flex items-center justify-center bg-muted p-6 text-center text-foreground"
+              /* Opaque in light too, where `bg-muted` is a 12% fill: a map that
+                 half loaded showed through the words. */
+              className="absolute inset-0 flex items-center justify-center bg-[hsl(var(--muted))] p-6 text-center text-foreground"
             >
               Map unavailable
             </div>

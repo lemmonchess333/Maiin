@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import CommentSheet from "@/components/social/CommentSheet";
+import { clearThread } from "@/lib/commentDrafts";
 import { OBJECTIONABLE_COMMENT_MESSAGE } from "@/lib/profanityFilter";
 
 vi.mock("@/lib/auth", () => ({
@@ -87,6 +88,7 @@ vi.mock("@/lib/socialApi", () => ({
       H.reads.push({ resolve, reject });
     }),
   addComment: H.addComment,
+  readActivityComment: vi.fn(async () => null),
   deleteComment: H.deleteComment,
   toggleCommentReaction: H.toggleCommentReaction,
   isPermissionDenied: (e: { code?: string }) => e?.code === "permission-denied",
@@ -96,7 +98,13 @@ vi.mock("@/lib/socialApi", () => ({
 
 import { toast } from "@/lib/toast";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  // A draft survives closing the sheet within one visit. Each test is a
+  // separate visit, including tests that deliberately leave a failed send.
+  for (const id of ["post-1", "reply-post", "deleted-parent"])
+    clearThread(JSON.stringify(["me", id]));
+});
 beforeEach(() => {
   H.reads = [];
   vi.clearAllMocks();
@@ -172,6 +180,85 @@ const PRIYA = {
   text: "Strong finish",
 };
 const MINE = { id: "c2", authorId: "me", authorName: "Me", text: "Thanks" };
+
+it("keeps the reply and its id across failure and reopening, then counts once", async () => {
+  H.addComment
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ commentId: "reply" });
+  const count = vi.fn();
+  const sheet = () =>
+    render(
+      <CommentSheet
+        activityId="reply-post"
+        open
+        onOpenChange={vi.fn()}
+        onCountChange={count}
+      />
+    );
+  const first = sheet();
+  await act(async () =>
+    H.reads[0].resolve({ comments: [PRIYA], hasMore: false })
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Reply to Priya" }));
+  fireEvent.change(screen.getByRole("textbox"), {
+    target: { value: "Good hills!" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await screen.findByText("Reply didn’t send.", undefined, { timeout: 12000 });
+  expect(count).not.toHaveBeenCalled();
+  first.unmount();
+  sheet();
+  await act(async () =>
+    H.reads[1].resolve({ comments: [PRIYA], hasMore: false })
+  );
+  expect(screen.getByRole("textbox")).toHaveValue("Good hills!");
+  expect(screen.getByText("Replying to Priya")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(count).toHaveBeenCalledWith(1), {
+    timeout: 12000,
+  });
+  await act(async () =>
+    H.reads[2].resolve({
+      comments: [
+        PRIYA,
+        { id: "reply", text: "Good hills!", parentCommentId: "c1" },
+      ],
+      hasMore: false,
+    })
+  );
+  expect(count).toHaveBeenCalledTimes(1);
+  const request = H.addComment.mock.calls[0][6];
+  expect(request).toMatchObject({
+    parentCommentId: "c1",
+    clientId: expect.any(String),
+  });
+  expect(H.addComment.mock.calls[1][6]).toEqual(request);
+  expect(screen.getByRole("textbox")).toHaveValue("");
+});
+
+it("never converts a reply to a deleted comment into a new post", async () => {
+  const sheet = () =>
+    render(
+      <CommentSheet activityId="deleted-parent" open onOpenChange={vi.fn()} />
+    );
+  const first = sheet();
+  await act(async () =>
+    H.reads[0].resolve({ comments: [PRIYA], hasMore: false })
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Reply to Priya" }));
+  fireEvent.change(screen.getByRole("textbox"), {
+    target: { value: "Keep this text" },
+  });
+  first.unmount();
+  sheet();
+  await act(async () => H.reads[1].resolve({ comments: [], hasMore: false }));
+  expect(screen.getByRole("textbox")).toHaveValue("Keep this text");
+  expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+  expect(H.addComment).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Discard reply" }));
+  expect(screen.getByRole("textbox")).toHaveValue("");
+});
 
 async function openWith(comments: unknown[]) {
   openSheet();

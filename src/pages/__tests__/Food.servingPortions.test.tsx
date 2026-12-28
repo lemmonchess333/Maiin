@@ -114,7 +114,7 @@ function openPortion(calories: number) {
     // A row is named by what it shows, then what a tap does.
     name: new RegExp(`^Oats\\b.* ${calories} kcal\\b.*, edit$`),
   });
-  fireEvent.keyDown(row, { key: "Enter" });
+  fireEvent.click(row);
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -143,7 +143,7 @@ describe("serving preview and saved portion", () => {
     fireEvent.change(await screen.findByLabelText("Servings"), {
       target: { value: "2" },
     });
-    expect(screen.getByText(/~ 600 kcal/)).toBeInTheDocument();
+    expect(screen.getByText(/Now 600 kcal/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.editMeal).toHaveBeenCalledOnce());
     const [id, changes] = api.editMeal.mock.calls[0];
@@ -174,9 +174,7 @@ describe("serving preview and saved portion", () => {
         <Food />
       </MemoryRouter>
     );
-    fireEvent.keyDown(screen.getByRole("button", { name: /^Rice .*, edit$/ }), {
-      key: "Enter",
-    });
+    fireEvent.click(screen.getByRole("button", { name: /^Rice .*, edit$/ }));
     fireEvent.change(await screen.findByLabelText("Grams"), {
       target: { value: "150" },
     });
@@ -215,7 +213,7 @@ describe("serving preview and saved portion", () => {
     );
     openPortion(600);
     fireEvent.click(await screen.findByLabelText("Decrease servings"));
-    expect(screen.getByText(/~ 300 kcal/)).toBeInTheDocument();
+    expect(screen.getByText(/Now 300 kcal/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await act(async () => {
       window.dispatchEvent(new Event("pagehide"));
@@ -247,7 +245,7 @@ describe("serving preview and saved portion", () => {
       target: { value: "250" },
     });
     fireEvent.click(screen.getByLabelText("Increase servings"));
-    expect(screen.getByText(/~ 750 kcal/)).toBeInTheDocument();
+    expect(screen.getByText(/Now 750 kcal/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.createMealEntry).toHaveBeenCalledOnce());
     expect(api.editMeal).toHaveBeenCalledTimes(2);

@@ -40,15 +40,14 @@
  *   - Returning from a Stripe round-trip shows a status banner and
  *     clears `?checkout=...` from the URL.
  */
+import { keepHyphens } from "@/utils/formatters";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useSubscription, isCheckoutTrialEligible } from "@/lib/subscription";
 import { cn } from "@/lib/utils";
 import {
-  ArrowLeft,
   Check,
   Crown,
-  Sparkles,
   CheckCircle2,
   AlertCircle,
   XCircle,
@@ -93,6 +92,8 @@ import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import IconButton from "@/components/ui/IconButton";
+import BackButton from "@/components/ui/BackButton";
+import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
 import StepDetails from "@/components/StepDetails";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import PlanPicker from "@/components/paywall/PlanPicker";
@@ -445,15 +446,13 @@ export default function Upgrade() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 compact-type">
       {/* Header: back on the plans beat, close on the offer beat. */}
       <header className="flex items-center justify-between min-h-11">
         {shownBeat === "plans" ? (
-          <IconButton
+          <BackButton
             onClick={() => setBeat("offer")}
             aria-label="Back to the Pro overview"
-            className="-ml-2"
-            icon={<ArrowLeft className="size-5 text-foreground" />}
           />
         ) : (
           <span aria-hidden="true" />
@@ -525,7 +524,8 @@ export default function Upgrade() {
             className={cn(
               "w-full flex items-center justify-center gap-2 min-h-[44px] mt-1 rounded-xl",
               "bg-muted chip-edge text-foreground text-sm font-semibold",
-              "hover:bg-muted/80 active:scale-[0.98] transition-transform duration-150"
+              "hover:bg-muted/80",
+              PRESS_BUTTON
             )}
           >
             <ExternalLink className="size-4" aria-hidden="true" />
@@ -592,7 +592,7 @@ export default function Upgrade() {
       {isInTrial && (
         <Card tone="flat" className="space-y-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-foreground" aria-hidden="true" />
+            <Crown className="size-4 text-foreground" aria-hidden="true" />
             <p className="text-sm font-medium text-foreground">
               Full Pro access
             </p>
@@ -628,12 +628,12 @@ export default function Upgrade() {
                   ref={beatHeadingRef}
                   tabIndex={-1}
                   id="pro-offer-heading"
-                  className="text-h1 font-extrabold tracking-tight text-foreground leading-tight text-balance focus:outline-none"
+                  className="text-h1 font-extrabold text-foreground text-balance focus:outline-none"
                 >
                   {heading}
                 </h1>
                 <p className="text-sm text-muted-foreground max-w-[340px] mx-auto leading-relaxed">
-                  {sub}
+                  {keepHyphens(sub)}
                 </p>
               </div>
 
@@ -691,7 +691,7 @@ export default function Upgrade() {
                     />
                     <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
                       <Check
-                        className="size-4 text-success-strong"
+                        className="size-4 text-primary"
                         strokeWidth={3}
                         aria-hidden="true"
                       />
@@ -757,7 +757,7 @@ export default function Upgrade() {
               ref={beatHeadingRef}
               tabIndex={-1}
               id="pro-plans-heading"
-              className="text-h1 font-extrabold leading-tight tracking-tight text-foreground focus:outline-none"
+              className="text-h1 font-extrabold text-foreground focus:outline-none"
             >
               Choose your plan
             </h1>

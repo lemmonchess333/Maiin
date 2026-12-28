@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { MAX_AGE_DAYS } from "@/lib/foodPhotoStore";
+import { DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
 import { ANSWERS, matches } from "@/website/help/answers";
 import HelpAnswers from "@/website/help/HelpAnswers";
 
@@ -30,6 +31,7 @@ function appSource(): string {
     .map((file) => readFileSync(file, "utf8"))
     .join("\n")
     .replaceAll("&amp;", "&")
+    .replaceAll("${DEFAULT_CLIP_METERS}", String(DEFAULT_CLIP_METERS))
     .replace(/\s+/g, " ");
 }
 
@@ -48,7 +50,7 @@ describe("Help’s answers", () => {
     // A name as the app draws it: text of its own between tags, a whole
     // string, or the last of a choice of two.
     const drawn = (name: string) =>
-      [`"${name}"`, `> ${name} <`, `>${name}<`].some((as) =>
+      [`"${name}"`, `\`${name}\``, `> ${name} <`, `>${name}<`].some((as) =>
         source.includes(as)
       );
     const missing = ANSWERS.flatMap((answer) => [

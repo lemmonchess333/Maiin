@@ -57,7 +57,7 @@ try {
   await page.setContent(`<!doctype html><style>
 ${face("Archivo Variable", `${archivo}-wdth-italic`, "font-weight: 100 900; font-stretch: 62% 125%; font-style: italic;")}
 ${face("Archivo Variable", `${archivo}-wght-normal`, "font-weight: 100 900;")}
-${[500, 600, 700].map((w) => face("Barlow", `${barlow}-${w}-normal`, `font-weight: ${w}; size-adjust: 106%;`)).join("\n")}
+${[500, 600, 700].map((w) => face("Barlow", `${barlow}-${w}-normal`, `font-weight: ${w};`)).join("\n")}
 * { box-sizing: border-box; } body { margin: 0; }
 </style>${html.replace(/src="\/([^"]+\.webp)"/g, (_, file: string) => `src="${data(`public/${file}`, "image/webp")}"`)}`);
   await page.evaluate(async () => {

@@ -9,9 +9,9 @@ import SharedRoute from "@/website/social/SharedRoute";
 type Share = "followers" | "public" | "none";
 
 const SHARES = [
-  { value: "followers", title: "Share to followers" },
-  { value: "public", title: "Make public" },
-  { value: "none", title: "Don’t share this one" },
+  { value: "followers", title: "Followers" },
+  { value: "public", title: "Everyone" },
+  { value: "none", title: "Don’t share" },
 ] as const satisfies readonly { value: Share; title: string }[];
 
 /** Who can open the run, by how it was shared. */
@@ -56,7 +56,7 @@ export default function WhoSees() {
         </div>
         <div className="who">
           <Choice
-            label="Share this run"
+            label="Who can see it"
             options={SHARES}
             value={share}
             onChange={setShare}

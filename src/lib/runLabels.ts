@@ -70,23 +70,6 @@ export function paceLabel(paceSec: number, unit: DistanceUnit): string {
 }
 
 /**
- * Format an elapsed duration (seconds) as either `M:SS` or
- * `Hh MMm` once we cross the hour boundary. Used on per-leg
- * splits and on the run-summary total.
- */
-export function durationLabel(durationSec: number): string {
-  const m = Math.floor(durationSec / 60);
-  const s = Math.round(durationSec % 60);
-  if (m >= 60) {
-    const h = Math.floor(m / 60);
-    const mm = m % 60;
-    // eslint-disable-next-line tropos/unit-treatment -- durationLabel's hour form waits on this file's own rewording pass, which routes it through formatDuration
-    return `${h}h ${String(mm).padStart(2, "0")}m`;
-  }
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-/**
  * Format a pace band as the coaching range Runna popularised —
  * `5:25–5:45 /km`. Bands are [fast, slow] sec/km (the runPaces contract).
  */
@@ -123,9 +106,8 @@ export function sessionPaceDisplay(
 
 /**
  * Format a race finish time (seconds) the way results are printed:
- * `m:ss` under an hour, `h:mm:ss` over (25:00 · 1:01:01). Distinct from
- * `durationLabel`'s "1h 05m" style — predictions/results read as clock
- * times, not elapsed-time prose.
+ * `m:ss` under an hour, `h:mm:ss` over (25:00 · 1:01:01). With no time to
+ * show it is "--:--".
  */
 export function finishTimeLabel(timeS: number): string {
   if (!Number.isFinite(timeS) || timeS <= 0) return "--:--";
@@ -180,17 +162,22 @@ export function distanceValue(
  * `suffix` is the trailing phrase ("to go", "to start"); pass "" for the
  * bare figure. Rounding is to 10 of whatever the small unit is, matching
  * what the metric version already did — GPS is not accurate enough to
- * justify a finer figure while moving.
+ * justify a finer figure while moving. A saved total can use a single
+ * metre or foot so the last few steps to a goal never read as zero.
  */
 export function nearDistanceLabel(
   distanceM: number,
   unit: DistanceUnit,
-  suffix = ""
+  suffix = "",
+  step: 1 | 10 = 10
 ): string {
   const tail = suffix ? ` ${suffix}` : "";
   const threshold = unit === "mi" ? METRES_PER_MILE : 1000;
   if (distanceM < threshold) {
-    const v = Math.round(shortDistanceIn(distanceM, unit) / 10) * 10;
+    const v = Math.max(
+      step === 1 && distanceM > 0 ? 1 : 0,
+      Math.round(shortDistanceIn(distanceM, unit) / step) * step
+    );
     return `${v} ${shortDistanceUnitLabel(unit)}${tail}`;
   }
   return `${distanceValue(distanceM, unit, 1)} ${distanceUnitLabel(unit)}${tail}`;
@@ -203,6 +190,19 @@ export function nearDistanceLabel(
 export function distanceLabel2(distanceM: number, unit: DistanceUnit): string {
   if (!distanceM || distanceM <= 0) return "—";
   return `${distanceValue(distanceM, unit, 2)} ${distanceUnitLabel(unit)}`;
+}
+
+/** Extra precision just below an award. Truncate the final fraction if
+ *  even two places would display a target that has not been reached. */
+export function distanceBelowGoalLabel(
+  distanceM: number,
+  goalM: number,
+  unit: DistanceUnit
+): string {
+  const shown = distanceLabel2(distanceM, unit);
+  if (distanceM >= goalM || shown !== distanceLabel2(goalM, unit)) return shown;
+  const truncated = Math.floor(distanceIn(distanceM, unit) * 1000) / 1000;
+  return `${truncated.toFixed(3)} ${distanceUnitLabel(unit)}`;
 }
 
 /** Each long run's name: its rung, in kilometres ("Long 6K"). */

@@ -29,6 +29,16 @@ describe("activeTabForPath", () => {
     }
   });
 
+  it("keeps the Social tab on a post and on who follows whom", () => {
+    for (const path of ["/activity/a1", "/followers", "/following"]) {
+      expect(activeTabForPath(path)).toBe("/social");
+      expect(activeTabForPath(`${path}/`)).toBe("/social");
+      expect(activeTabForPath(path, { from: "home" })).toBeNull();
+    }
+    expect(activeTabForPath("/activity")).toBeNull();
+    expect(activeTabForPath("/followers-you")).toBeNull();
+  });
+
   it("returns NO tab for routes outside every subtree (the bug)", () => {
     // The exact routes the audit flagged with a false Food highlight.
     expect(activeTabForPath("/upgrade")).toBeNull();

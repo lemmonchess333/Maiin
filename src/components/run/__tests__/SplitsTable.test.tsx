@@ -97,18 +97,35 @@ describe("SplitsTable — kilometre laps", () => {
     ).toEqual([fastestHeader]);
   });
 
-  it("draws each lap's bar at its speed against the fastest lap's, from zero", () => {
+  it("draws each lap's bar out from the average, right for faster and left for slower", () => {
     render(<SplitsTable splits={FLAT} lapUnit="km" unit="km" />);
-    const widths = bodyRows().map((row) =>
-      parseFloat(within(row).getByTestId("split-bar").style.width)
+    // The laps average 360 s, and the header says so over the line.
+    expect(screen.getByText("Average 6:00")).toBeInTheDocument();
+    const bars = bodyRows().map((row) => within(row).getByTestId("split-bar"));
+    expect(bars.map((bar) => bar.dataset.side)).toEqual([
+      "slower",
+      "slower",
+      "faster",
+      "faster",
+      "faster",
+    ]);
+    // Half the width is 30 s/km: 12 s slower is 12/30 of a half.
+    expect(parseFloat(bars[0].style.width)).toBeCloseTo((12 / 30) * 50, 5);
+    expect(parseFloat(bars[2].style.width)).toBeCloseTo((8 / 30) * 50, 5);
+  });
+
+  it("holds a lap far off the average at the edge", () => {
+    render(
+      <SplitsTable
+        splits={[split(1, 300), split(2, 600)]}
+        lapUnit="km"
+        unit="km"
+        averagePaceSeconds={310}
+      />
     );
-    // Lap 3 is the fastest: the full width.
-    expect(widths[2]).toBeCloseTo(100, 5);
-    // Lap 1 at 6:12 against 5:52 runs at 352/372 of its speed.
-    expect(widths[0]).toBeCloseTo((352 / 372) * 100, 5);
-    // Faster is longer, throughout.
-    expect(widths[1]).toBeGreaterThan(widths[0]);
-    expect(widths[4]).toBeGreaterThan(widths[3]);
+    expect(within(bodyRows()[1]).getByTestId("split-bar").style.width).toBe(
+      "50%"
+    );
   });
 
   it("adds a height-change column only when the run has a climb", () => {
@@ -248,8 +265,6 @@ describe("SplitsTable — bars shaded as the route is", () => {
     ]);
     // The shade is the only fill: the plain coral class is gone.
     for (const bar of bars()) expect(bar).not.toHaveClass("bg-running");
-    // The length still says the lap's speed against the fastest.
-    expect(parseFloat(bars()[3].style.width)).toBe(100);
   });
 
   it("keeps the plain coral where the run's average is not given", () => {

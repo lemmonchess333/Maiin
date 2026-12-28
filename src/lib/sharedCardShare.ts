@@ -163,7 +163,9 @@ export function sharedCardCopy(
   const copy: SharedCardCopy = {
     template: data.template,
     format: data.format,
-    background: data.background === "photo" ? "brand" : data.background,
+    // The page draws a photo's card and a colour one on the dark stage: the
+    // photo never leaves the phone, and the page has no colour field yet.
+    background: data.background === "transparent" ? "transparent" : "brand",
     unit: data.unit,
     liftUnit: data.liftUnit ?? "kg",
     hiddenStats: hidden,

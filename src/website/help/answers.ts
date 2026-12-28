@@ -109,8 +109,8 @@ export const ANSWER_GROUPS: readonly AnswerGroup[] = [
         q: "How do I hide where I live?",
         way: ["Settings", "Social & privacy", "Privacy zones"],
         a: [
-          "Stand at home, name the zone, choose how wide it is, from 200 m to 1 km, and tap **Add current location**. Whatever falls inside it is cut from a run before the run is saved.",
-          "**Hide route start & end on shared runs** is on already. It leaves the first and last 200 m out of anything you share.",
+          "Tap **Add a zone**, drag the map until your home is in the circle, and choose how wide it is, from 200 m to 1 km. Whatever falls inside it is cut from a run before the run is saved.",
+          "**Hide the first and last 200 m** is on already, for runs you share and files you export.",
         ],
         words: "address privacy map location safe",
       },
@@ -131,12 +131,7 @@ export const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         id: "hevy",
         q: "Can I bring my workouts from Hevy or Strong?",
-        way: [
-          "Settings",
-          "Account",
-          "Import & export data",
-          "Import lifting CSV",
-        ],
+        way: ["Settings", "Account", "Import & export data", "Workouts"],
         a: [
           "Export your workouts from the other app as a CSV file, save it to your iPhone, then choose it here. Tropos says how many it added.",
         ],
@@ -146,12 +141,7 @@ export const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         id: "import-runs",
         q: "Can I bring my runs from Strava or Garmin?",
-        way: [
-          "Settings",
-          "Account",
-          "Import & export data",
-          "Import GPX or TCX runs",
-        ],
+        way: ["Settings", "Account", "Import & export data", "Runs"],
         a: [
           "Yes, from the files those apps export. You can choose several at once, and a run that’s already in your history isn’t added twice.",
         ],

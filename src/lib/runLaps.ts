@@ -6,6 +6,7 @@
  * runs), plus a defensive Firestore / localStorage parser so legacy or
  * malformed documents fall back cleanly to an empty list.
  */
+import { INTER_FIX_GAP_THRESHOLD_MS, type RouteQuality } from "./routeQuality";
 import type { SegmentType } from "./guidedRun";
 import type { SessionSegment } from "./runSegments";
 
@@ -18,6 +19,8 @@ export interface RunLapSplit {
   distanceMeters: number;
   durationSeconds: number;
   paceSecondsPerKm: number | null;
+  /** A gap overlapped this effort. Its position and clock are still known. */
+  measurementGap?: true;
 }
 
 export interface LapAnchor {
@@ -194,7 +197,27 @@ export function parseRunLapSplits(raw: unknown): RunLapSplit[] {
       r.durationSeconds >= 0
         ? Math.round(r.durationSeconds)
         : null;
-    if (distanceMeters === null || durationSeconds === null) continue;
+    if (durationSeconds === null) continue;
+    if (
+      kind === "work" &&
+      durationSeconds > 0 &&
+      (distanceMeters === null ||
+        r.measurementGap === true ||
+        r.paceSecondsPerKm === null)
+    ) {
+      const index = out.length + 1;
+      out.push({
+        index,
+        label: label || `Lap ${index}`,
+        kind,
+        durationSeconds,
+        distanceMeters: distanceMeters ?? 0,
+        paceSecondsPerKm: null,
+        measurementGap: true,
+      });
+      continue;
+    }
+    if (distanceMeters === null) continue;
     if (distanceMeters === 0 && durationSeconds === 0) continue;
     const paceSecondsPerKm =
       typeof r.paceSecondsPerKm === "number" &&
@@ -237,3 +260,59 @@ export function parseLapAnchors(raw: unknown): LapAnchor[] {
   return out;
 }
 
+/** Mark gaps on the segment clock before the saved track is downsampled.
+ * Never infer distance through a missing fix. Pauses have already been
+ * removed from the timestamps, as they are from the step timer. */
+export function markWorkGaps(
+  laps: RunLapSplit[],
+  movingFixes: readonly number[],
+  startMs: number | null
+): RunLapSplit[] {
+  if (startMs === null || !laps.some((lap) => lap.kind === "work")) return laps;
+  let from = startMs;
+  let i = 0;
+  const limit = INTER_FIX_GAP_THRESHOLD_MS;
+  return laps.map((lap) => {
+    const to = from + lap.durationSeconds * 1000;
+    let gap = false;
+    while (i < movingFixes.length && movingFixes[i] <= to) {
+      const previous = i ? movingFixes[i - 1] : startMs;
+      if (movingFixes[i] > from && movingFixes[i] - previous >= limit)
+        gap = true;
+      i++;
+    }
+    const previous = i ? movingFixes[i - 1] : startMs;
+    if (to > previous && (movingFixes[i] ?? to) - previous >= limit) gap = true;
+    from = to;
+    return lap.kind === "work" && gap
+      ? { ...lap, measurementGap: true, paceSecondsPerKm: null }
+      : lap;
+  });
+}
+
+/** A usable overall route can still have one gap, or a noisy reading.
+ * Require positive evidence before ranking splits whose margins are small. */
+export function reliableEffortTrace(quality: RouteQuality | null | undefined) {
+  return (
+    quality?.confidence === "good" &&
+    quality.gapCount === 0 &&
+    quality.backgroundGapMs < INTER_FIX_GAP_THRESHOLD_MS &&
+    quality.medianAccuracyM > 0 &&
+    quality.medianAccuracyM <= 25
+  );
+}
+
+/** A missing split alone doesn't invalidate the whole run: its two end
+ * totals may still be sound. A poor trace or an observed gap crossing a
+ * timed effort leaves the GPS-derived total uncertain. This is a display
+ * decision only and must not change the recording or its plan credit. */
+export function uncertainIntervalTotal(
+  laps: readonly RunLapSplit[] | undefined,
+  quality: RouteQuality | null | undefined
+): boolean {
+  if (!quality || !laps?.some((lap) => lap.kind === "work")) return false;
+  return (
+    quality.confidence === "poor" ||
+    (quality.gapCount > 0 && laps.some((lap) => lap.measurementGap))
+  );
+}

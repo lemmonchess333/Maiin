@@ -415,7 +415,7 @@ export default function AdjustWeekSheet({
           : "This only shapes the week."
       }
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3 space-y-2">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] pb-6 pt-3 space-y-2">
         {busy && (
           <p role="status" className="text-sm text-muted-foreground">
             {undoing ? "Restoring your week…" : "Saving changes…"}
@@ -469,7 +469,7 @@ export default function AdjustWeekSheet({
                 type="button"
                 disabled={busy}
                 onClick={() => pickIntent(i.id)}
-                className="w-full min-h-[56px] flex items-center gap-3 rounded-xl bg-muted px-4 py-3 text-left active:scale-[0.97] transition-transform disabled:opacity-50 disabled:pointer-events-none chip-edge"
+                className="w-full min-h-[56px] flex items-center gap-3 rounded-xl bg-card surface-flat dark:bg-muted dark:chip-edge px-4 py-3 text-left active:scale-[0.97] transition-transform disabled:opacity-50 disabled:pointer-events-none"
               >
                 <div className="flex-1 min-w-0">
                   <span className="block text-sm font-semibold text-foreground">

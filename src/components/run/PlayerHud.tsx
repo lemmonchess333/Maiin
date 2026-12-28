@@ -131,7 +131,7 @@ export default function PlayerHud({
               data-testid="flyover-ghost"
               className="mb-[4px] flex flex-wrap items-center justify-between gap-x-[8px] gap-y-[4px]"
             >
-              <p className="inline-flex min-w-0 items-center gap-[8px] text-[length:min(0.875rem,20px)] font-semibold text-stage-foreground">
+              <p className="inline-flex min-w-0 items-center gap-[8px] text-[length:min(0.9375rem,22px)] font-semibold text-stage-foreground">
                 <span
                   aria-hidden="true"
                   className="size-2.5 shrink-0 rounded-full bg-running/45 ring-1 ring-stage-foreground/60"
@@ -152,7 +152,7 @@ export default function PlayerHud({
                     ghost.onSwitch?.();
                   }}
                   className={cn(
-                    "pointer-events-auto px-[12px] text-[length:min(0.875rem,20px)]",
+                    "pointer-events-auto px-[12px] text-[length:min(0.9375rem,22px)]",
                     OVER_MAP
                   )}
                 >

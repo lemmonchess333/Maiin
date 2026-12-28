@@ -202,12 +202,14 @@
   }
 }
 
-/* ─── THE RECAP'S BARS RISE (the weekly recap's week, `RecapWeek`) ──
-   Each day's bars grow up from the card's floor once as the slide opens,
-   a day after the one before (the delay is set on the bar). Transform
-   only (§14h), and only when motion is welcome: under Reduce Motion the
-   reset below would keep each bar's delay, so they would sit at nothing
-   for it first. */
+/* ─── PLAN SHAPE (PlanShapeBars: Train's strip, Your plan's chart) ──
+   The plan's weeks rise once as they arrive, left to right: each week's
+   bar grows from its foot, transform only (§14h), its delay in
+   `--rise-delay`; then this
+   week's dot and race week's flag fade in. The owner asked for the rise
+   (29 November 2026), so it runs on arrival, where content arriving by
+   mount otherwise just shows (§8). Only when motion is wanted: under
+   Reduce Motion the bars are simply there. */
 @keyframes ds-bar-rise {
   from {
     transform: scaleY(0);
@@ -216,21 +218,6 @@
     transform: scaleY(1);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .ds-bar-rise {
-    transform-origin: bottom;
-    animation: ds-bar-rise 420ms var(--ease-out) both;
-  }
-}
-
-/* ─── PLAN SHAPE (PlanShapeBars: Train's strip, Your plan's chart) ──
-   The plan's weeks rise once as they arrive, left to right, with the
-   recap's rise (`ds-bar-rise`, above): each week's bar grows from its
-   foot, transform only (§14h), its delay in `--rise-delay`; then this
-   week's dot and race week's flag fade in. The owner asked for the rise
-   (29 November 2026), so it runs on arrival, where content arriving by
-   mount otherwise just shows (§8). Only when motion is wanted: under
-   Reduce Motion the bars are simply there. */
 @keyframes ds-plan-mark-in {
   from {
     opacity: 0;
@@ -240,6 +227,15 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* The weekly print's field, in the share sheet (§14bf). */
+  .ds-print-field {
+    transform-origin: bottom;
+    animation: ds-bar-rise 700ms var(--ease-out) 180ms both;
+  }
+  /* Its minutes, once the peaks have reached them. */
+  .ds-print-minutes {
+    animation: ds-plan-mark-in 320ms var(--ease-out) 620ms both;
+  }
   .ds-plan-bar {
     transform-origin: bottom;
     animation: ds-bar-rise 420ms var(--ease-out) both;
@@ -252,27 +248,125 @@
 }
 
 /* ─── ROLLING DIGIT SLOTS (RollingNumber) ─────────────────────
-   Each changed digit rolls vertically into its slot over 180 ms on
-   `--ease-out`; unchanged digits and punctuation stay still. Transform
-   and opacity only (§14h). Under Reduce Motion the digit simply updates. */
+   Each changed digit rolls into its slot over 260 ms on `--ease-out`,
+   with the digit it replaces rolling out ahead of it (§14ba): the old one
+   is drawn from `data-from` by a pseudo-element, so a screen reader and
+   `textContent` only ever have the new figure. Unchanged digits and
+   punctuation stay still. Transform only (§14h). Under Reduce Motion the
+   digit simply updates. */
 @keyframes ds-digit-up {
   from {
-    transform: translateY(35%);
-    opacity: 0.35;
+    transform: translateY(100%);
   }
   to {
     transform: translateY(0);
-    opacity: 1;
   }
 }
 @keyframes ds-digit-down {
   from {
-    transform: translateY(-35%);
-    opacity: 0.35;
+    transform: translateY(-100%);
   }
   to {
     transform: translateY(0);
-    opacity: 1;
+  }
+}
+
+/* Finding GPS (§14bc): the dot breathes while the phone looks, dashed rings
+   go out from the middle while it has no place at all, and one pulse says
+   it is found. */
+@keyframes gps-breath {
+  from {
+    opacity: 0.36;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0.14;
+    transform: scale(1.25);
+  }
+}
+@keyframes gps-search {
+  from {
+    opacity: 0.55;
+    transform: scale(0.34);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+@keyframes gps-found {
+  from {
+    opacity: 0.9;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* ─── A UNIT AS IT CHANGES (UnitsExample) ─────────────────────
+   Its sport's colour, fading back to the quiet grey it rests in. */
+@keyframes tick-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes part-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes session-breath {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes answer-saved {
+  from {
+    opacity: 0;
+    width: calc(50% - 5px);
+  }
+}
+
+@keyframes place-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes overlay-screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes overlay-screen-out {
+  to {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes unit-lit-run {
+  0%,
+  40% {
+    color: hsl(var(--running-strong));
+  }
+}
+@keyframes unit-lit-lift {
+  0%,
+  40% {
+    color: hsl(var(--lifting-strong));
   }
 }
 
@@ -314,7 +408,7 @@
 }
 
 /* ─── PROPS MICRO-CELEBRATION (ActivityCard, SpacePostCard) ───
-   The flame lands with `--ease-overshoot` (rewards only, §14v) while a
+   The hand lands with `--ease-overshoot` (rewards only, §14v) while a
    single expanding halo ring dissipates outward. Transform and opacity
    only (§14h). Silent under Reduce Motion. */
 @keyframes ds-props-pop {
@@ -411,11 +505,84 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The slot is what clips, by `clip-path`: `overflow` would move the
+     digit's baseline off its neighbours'. */
+  .ds-digit-slot {
+    clip-path: inset(0);
+  }
   .ds-digit-up {
-    animation: ds-digit-up 180ms var(--ease-out) both;
+    animation: ds-digit-up 260ms var(--ease-out) both;
   }
   .ds-digit-down {
-    animation: ds-digit-down 180ms var(--ease-out) both;
+    animation: ds-digit-down 260ms var(--ease-out) both;
+  }
+  .ds-digit-up::before,
+  .ds-digit-down::before {
+    content: attr(data-from) / "";
+    position: absolute;
+    inset-inline: 0;
+    text-align: center;
+  }
+  .ds-digit-up::before {
+    top: -100%;
+  }
+  .ds-digit-down::before {
+    top: 100%;
+  }
+  /* A waiting card's mark turning to its tick. */
+  .tick-in {
+    animation: tick-in 240ms var(--ease-out) both;
+  }
+  /* A run still going, on the bar over the tabs: its icon breathes. */
+  .session-breath {
+    animation: session-breath 1.5s ease-in-out infinite;
+  }
+  .gps-place::before {
+    animation: gps-breath 1.6s ease-in-out infinite alternate;
+  }
+  .gps-search > span {
+    animation: gps-search 2.4s linear infinite;
+  }
+  .gps-search > span:nth-child(2) {
+    animation-delay: -0.8s;
+  }
+  .gps-search > span:nth-child(3) {
+    animation-delay: -1.6s;
+  }
+  .gps-found {
+    animation: gps-found 700ms var(--ease-out) both;
+  }
+  .gps-ways li:nth-child(2) {
+    animation: part-in 260ms var(--ease-out) both;
+  }
+  /* Accept turning into its tick, out over the button beside it (the
+     inbox, §14bb). */
+  .answer-saved {
+    animation: answer-saved 260ms var(--ease-out) both;
+  }
+  /* A part of a page arriving where its grey shape was: it fades and
+     nothing moves (Progress, §14bb). */
+  .part-in {
+    animation: part-in 260ms var(--ease-out) both;
+  }
+  /* A file's place filling from its left as the file is read. */
+  .place-in {
+    animation: place-in 240ms var(--ease-out) both;
+    transform-origin: left;
+  }
+  /* A screen opening over the one that asked for it (`OverlayScreen`),
+     and leaving the way it came. */
+  .overlay-screen {
+    animation: overlay-screen-in 240ms var(--ease-out) both;
+  }
+  .overlay-screen-out {
+    animation: overlay-screen-out 180ms var(--ease-out) both;
+  }
+  .unit-lit-run {
+    animation: unit-lit-run 700ms var(--ease-out);
+  }
+  .unit-lit-lift {
+    animation: unit-lit-lift 700ms var(--ease-out);
   }
   .ds-stepper-tick-up-a {
     animation: ds-stepper-tick-up-a 120ms var(--ease-out) both;
@@ -436,7 +603,7 @@
     animation: ds-props-halo 360ms var(--ease-out) both;
   }
   .ds-split-bar-in {
-    transform-origin: left;
+    transform-origin: var(--bar-origin, left);
     animation: ds-segment-fill 340ms var(--ease-out) both;
     animation-delay: var(--bar-delay, 0ms);
   }
@@ -489,5 +656,19 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* With no transition of their own these still get the 0.01 ms above, on
+     every property. usePhotoCover sets where the photograph, its shades and
+     the page's edge under it reach just before they are painted, so the
+     first frame showed the old place: a black box inside the page when the
+     day's photograph changed, and a page 32 px too narrow under it. */
+  .photo-hero,
+  .photo-hero::after,
+  .photo-hero__photo,
+  .photo-hero__photo::before,
+  .photo-hero__photo::after,
+  .photo-hero__cut {
+    transition-property: none !important;
   }
 }

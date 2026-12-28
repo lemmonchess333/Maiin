@@ -19,15 +19,13 @@ import { dataUrl, PARTS, root } from "./renderOgImagesParts";
 /** What a picture may weigh: a chat app fetches it on a phone's signal. */
 const MOST_BYTES = 90_000;
 
-/** The site's light colours: its own, then the app's it leaves alone. */
-const css = ["src/website/styles/palette.css", "src/index.css"]
-  .map((file) => readFileSync(join(root, file), "utf8"))
-  .join("\n");
+/** The app's light colours, read from its own tokens. */
+const css = readFileSync(join(root, "src/index.css"), "utf8");
 const token = (name: string) => {
   const value = css.match(
     new RegExp(`^  --${name}:\\s*([\\d.]+ [\\d.]+% [\\d.]+%)`, "m")
   );
-  if (!value) throw new Error(`no --${name} in the colours`);
+  if (!value) throw new Error(`no --${name} in src/index.css`);
   return `hsl(${value[1]})`;
 };
 const names = [
@@ -41,10 +39,10 @@ const names = [
 ];
 
 const face = (family: string, file: string, rest: string) =>
-  `@font-face { font-family: "${family}"; src: url(${dataUrl(`${file}.woff2`)}) format("woff2"); ${rest} }`;
+  `@font-face { font-family: "${family}"; src: url(${dataUrl(`src/assets/fonts/${file}.woff2`)}) format("woff2"); ${rest} }`;
 const style = `
-${[400, 600, 700].map((w) => face("Barlow", `src/website/fonts/barlow-latin-${w}-normal`, `font-weight: ${w};`)).join("\n")}
-${face("Archivo Cover", "src/assets/fonts/archivo-cover-latin-900-italic", "font-weight: 900; font-style: italic;")}
+${[400, 600, 700].map((w) => face("Barlow", `barlow-latin-${w}-normal`, `font-weight: ${w};`)).join("\n")}
+${face("Archivo Cover", "archivo-cover-latin-900-italic", "font-weight: 900; font-style: italic;")}
 :root { ${names.map((n) => `--${n}: ${token(n)};`).join(" ")} --soft: hsl(240 6% 88%); }
 * { margin: 0; box-sizing: border-box; }
 body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: var(--background); color: var(--foreground); font: 400 26px/1.2 Barlow; font-variant-numeric: tabular-nums; }

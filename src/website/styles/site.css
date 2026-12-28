@@ -123,6 +123,9 @@ html:root body {
   --color-segment-selected-foreground: hsl(var(--segment-selected-foreground));
   --color-segment-thumb: hsl(var(--segment-thumb));
   --color-segment-thumb-foreground: hsl(var(--segment-thumb-foreground));
+  --color-segment-thumb-quiet: hsl(var(--foreground) / 0.15);
+  --color-week-lift: hsl(var(--week-lift));
+  --color-week-run: hsl(var(--week-run));
   --color-track: hsl(var(--track-fill));
   --color-control-edge: hsl(var(--control-edge));
   --color-switch-off: hsl(var(--switch-off));

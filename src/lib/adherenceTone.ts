@@ -7,9 +7,12 @@ export interface AdherenceTone {
    *  is not a colour at all — the declaration is invalid, the browser
    *  drops it, and the text silently inherits instead of going muted. */
   color: string;
-  /** The row's wash. An identity hex with an alpha suffix concatenated
-   *  onto it — the one place the bare identity is right, because this is
-   *  a fill. The concat must stay on a HEX: `var(--x)14` is invalid CSS. */
+  /** The row's wash, for a thin record alone. An identity hex with an alpha
+   *  suffix concatenated onto it — the one place the bare identity is
+   *  right, because this is a fill. The concat must stay on a HEX:
+   *  `var(--x)14` is invalid CSS. "transparent" is a line of words: a grey
+   *  wash under the range control was its height, colour and radius, and
+   *  read as a second one that did nothing. */
   bg: string;
 }
 
@@ -22,8 +25,8 @@ export interface AdherenceTone {
  * trusted until logging is more consistent; for a consistent logger it is
  * quiet reassurance. So the tone scales with the number:
  *
- *   >= 80  text   — the data below is reliable (the text colour on the
- *                   chrome's tint: green is a tick, DS10 call 4)
+ *   >= 80  text   — the data below is reliable (the text colour: green is
+ *                   a tick, DS10 call 4)
  *   >= 50  muted  — the data below is decent
  *    < 50  amber  — the averages below are under-sampled
  *
@@ -36,7 +39,7 @@ export function adherenceTone(adherence: number): AdherenceTone {
   if (adherence >= 80)
     return {
       color: "hsl(var(--foreground))",
-      bg: THEME.chrome.tint,
+      bg: "transparent",
     };
   if (adherence >= 50)
     return { color: "hsl(var(--muted-foreground))", bg: "transparent" };

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { commentReportTargetId } from "@/lib/reportTargetIds";
 import { useActivityComments } from "@/hooks/useActivityComments";
+import VisiblePost from "./VisiblePost";
+import { postPhotosOf } from "@/lib/postPhotos";
 import CommentPanels from "./CommentPanels";
 import CommentSheetFrame from "./CommentSheetFrame";
 import ActivityCommentRows from "./ActivityCommentRows";
@@ -12,6 +14,7 @@ interface CommentSheetProps {
   onOpenChange: (open: boolean) => void;
   commentCount?: number;
   quickChips?: string[];
+  post?: { title: string; hasPhoto?: boolean; meta?: string };
   /** Told +1 when a comment lands and -1 when one is deleted, so the
    *  card that opened the sheet can move its count. */
   onCountChange?: (delta: number) => void;
@@ -29,6 +32,7 @@ export default function CommentSheet({
   onOpenChange,
   commentCount = 0,
   quickChips,
+  post,
   onCountChange,
 }: CommentSheetProps) {
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
@@ -77,7 +81,34 @@ export default function CommentSheet({
       onRetry={thread.retry}
       composer={{ ...thread.composer, quickChips, inputRef }}
     >
-      <ActivityCommentRows thread={thread} />
+      {post && thread.status !== "loading" && thread.status !== "failed" && (
+        <div className="flex items-center gap-3 border-b border-border pb-3">
+          {post.hasPhoto && open && (
+            <VisiblePost key={activityId} id={activityId}>
+              {(item) => {
+                const photo = postPhotosOf(item.activity?.photos)[0]?.url;
+                return photo ? (
+                  <img
+                    key={photo}
+                    src={photo}
+                    alt=""
+                    onError={(e) => (e.currentTarget.hidden = true)}
+                    className="size-14 rounded-xl object-cover"
+                  />
+                ) : null;
+              }}
+            </VisiblePost>
+          )}
+          <div className="min-w-0 break-words">
+            <p className="text-sm font-semibold">{post.title}</p>
+            <p className="text-xs text-muted-foreground">{post.meta}</p>
+          </div>
+        </div>
+      )}
+      <ActivityCommentRows
+        thread={thread}
+        onReply={() => inputRef.current?.focus()}
+      />
     </CommentSheetFrame>
   );
 }

@@ -54,7 +54,6 @@ vi.mock("maplibre-gl", () => ({
 }));
 
 import {
-  BASEMAP_CREDIT,
   BASEMAP_ORIGIN,
   BASEMAP_STYLES,
   TERRAIN_DEM_SOURCE_ID,
@@ -65,6 +64,7 @@ import {
   burnBasemapCredit,
   dressBasemap,
 } from "../basemap";
+import { BASEMAP_CREDIT } from "../basemapCreditText";
 import { FLYOVER_TILES, flyoverStyle } from "../flyoverStyle";
 import { lightFor } from "../flyover/light";
 
@@ -285,8 +285,10 @@ describe("every map carries the credit", () => {
     ).toEqual([
       "src/components/run/RoutePlannerSheet.tsx",
       "src/components/run/RunMap.tsx",
+      "src/components/settings/ZoneMap.tsx",
       "src/hooks/useFlyoverMap.ts",
       "src/lib/routeMapImage.ts",
+      "src/lib/zoneThumbImage.ts",
     ]);
   });
 
@@ -295,6 +297,11 @@ describe("every map carries the credit", () => {
      text its sources name, drawn on the canvas the image is encoded
      from. Every other map adds the control. */
   const IMAGE_MAPS = ["src/lib/routeMapImage.ts"];
+  /* A zone's 56 px map in Settings has no room for it: the list says it in
+     words, under the maps. */
+  const THUMBNAILS: Record<string, string> = {
+    "src/lib/zoneThumbImage.ts": "src/components/settings/PrivacySection.tsx",
+  };
 
   it.each(
     builders.map((f) => [relative(repoRoot, f).replaceAll("\\", "/"), f])
@@ -315,6 +322,10 @@ describe("every map carries the credit", () => {
       // Drawn on the canvas that becomes the image, before it is encoded.
       expect(src.indexOf("burnBasemapCredit(ctx")).toBeLessThan(
         src.indexOf("out.toBlob(")
+      );
+    } else if (THUMBNAILS[name]) {
+      expect(readFileSync(resolve(repoRoot, THUMBNAILS[name]), "utf8")).toMatch(
+        /footer=\{[^}]*BASEMAP_CREDIT/s
       );
     } else {
       expect(src).toMatch(/addBasemapCredit\(/);

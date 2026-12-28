@@ -25,8 +25,8 @@ export const MOVE_UP = promotionCount(GROUP);
 /** The time left as Together's row says it, on the Friday evening and at
  *  Saturday noon: from under two days out it counts hours. */
 export const TIME_LEFT = {
-  friday: "Ends in 2 days 4 h",
-  saturday: "Ends in 1 day 12 h",
+  friday: "2 days left",
+  saturday: "36 hours left",
 } as const;
 
 export function standings(done: number, planned: number) {

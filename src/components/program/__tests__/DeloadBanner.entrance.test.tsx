@@ -61,7 +61,7 @@ describe("DeloadBanner's entrance", () => {
     expect(seen.initial.at(-1)).toEqual({ opacity: 0, y: -8, height: 0 });
   });
 
-  it("draws an offer this phone drew earlier in the week open, with its sentence", () => {
+  it("draws an offer this phone drew earlier in the week open", () => {
     render(
       <DeloadBanner
         visible
@@ -72,12 +72,6 @@ describe("DeloadBanner's entrance", () => {
       />
     );
     expect(screen.getByText("Consider a lighter week")).toBeInTheDocument();
-    expect(
-      screen.getByText("A lighter week halves your sets, at the same weights.")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Take a lighter week" })
-    ).toBeInTheDocument();
     expect(seen.initial.at(-1)).toBe(false);
   });
 

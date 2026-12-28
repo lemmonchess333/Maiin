@@ -1,13 +1,28 @@
-import { useRef, useState } from "react";
-import { Dumbbell, FileJson, Scale, Upload, Utensils } from "lucide-react";
+import {
+  BodyWeightIcon,
+  FoodIcon,
+  LiftIcon,
+  RunIcon,
+} from "@/components/icons/TroposIcons";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { FileJson } from "lucide-react";
 import type { User } from "firebase/auth";
+import RunImportSheet from "./RunImportSheet";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
+import { haptic } from "@/lib/haptic";
+import {
+  importedRunsPath,
+  importOneRunFile,
+  MAX_RUN_FILE_BYTES,
+  tallyRunFiles,
+  type RunFileResult,
+} from "@/lib/runFileImport";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { BodyWeightUnit } from "@/lib/weightUnits";
 
-const MAX_GPX_BYTES = 15 * 1024 * 1024;
 const MAX_CSV_BYTES = 10 * 1024 * 1024;
 const MAX_WEIGHT_CSV_BYTES = 5 * 1024 * 1024;
 const MAX_NUTRITION_CSV_BYTES = 10 * 1024 * 1024;
@@ -37,6 +52,22 @@ export default function DataImportSection({
   const [weightStatus, setWeightStatus] = useState<string | null>(null);
   const [nutritionStatus, setNutritionStatus] = useState<string | null>(null);
   const [archiveStatus, setArchiveStatus] = useState<string | null>(null);
+  /** Each run file of the last import and what came of it. */
+  const [runResults, setRunResults] = useState<RunFileResult[]>([]);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const sheetOpenRef = useRef(false);
+  /** This page is on screen. */
+  const hereRef = useRef(false);
+  useEffect(() => {
+    sheetOpenRef.current = sheetOpen;
+  }, [sheetOpen]);
+  useEffect(() => {
+    hereRef.current = true;
+    return () => {
+      hereRef.current = false;
+    };
+  }, []);
+  const navigate = useNavigate();
   const gpxInputRef = useRef<HTMLInputElement>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
   const weightInputRef = useRef<HTMLInputElement>(null);
@@ -59,7 +90,7 @@ export default function DataImportSection({
 
     if (files.length === 1) {
       const [file] = files;
-      if (file.size > MAX_GPX_BYTES) {
+      if (file.size > MAX_RUN_FILE_BYTES) {
         toast.error("This file is too large to import.");
         return;
       }
@@ -98,48 +129,52 @@ export default function DataImportSection({
       return;
     }
 
-    setGpxStatus(formatProgress("Importing", 0, files.length));
+    setSheetOpen(true);
+    await importRuns(files.map((file) => ({ file, outcome: null })));
+  };
+
+  /** Reads every file with no answer yet, one after another: all of them
+   *  the first time, and the ones worth another go after that. */
+  const importRuns = async (start: RunFileResult[]) => {
+    if (!user) return;
+    let results = start;
+    setRunResults(results);
+    setGpxStatus(formatProgress("Importing", 0, results.length));
     try {
-      const { GpxImportError, importRunFile } = await import("@/lib/gpxImport");
-      let imported = 0;
-      let skipped = 0;
-
-      for (let i = 0; i < files.length; i += 1) {
-        const file = files[i];
-        setGpxStatus(formatProgress("Importing", i + 1, files.length));
-        if (file.size > MAX_GPX_BYTES) {
-          skipped += 1;
-          continue;
-        }
-        try {
-          const xml = await file.text();
-          await importRunFile(user.uid, xml, {
-            weightKg,
-            maxHr: maxHeartRate ?? undefined,
-            age,
-          });
-          imported += 1;
-        } catch (err) {
-          skipped += 1;
-          if (!(err instanceof GpxImportError)) {
-            logger.error(err);
-          }
-        }
+      for (let i = 0; i < results.length; i += 1) {
+        if (results[i].outcome) continue;
+        setGpxStatus(formatProgress("Importing", i + 1, results.length));
+        const outcome = await importOneRunFile(user.uid, results[i].file, {
+          weightKg,
+          maxHr: maxHeartRate ?? undefined,
+          age,
+        });
+        results = results.map((result, at) =>
+          at === i ? { ...result, outcome } : result
+        );
+        setRunResults(results);
       }
-
-      if (imported === 0) {
-        toast.error("Couldn’t import any of these run files.");
-      } else {
-        const unit = imported === 1 ? "run" : "runs";
-        const suffix = skipped > 0 ? ` (${skipped} skipped)` : "";
-        toast.success(`Imported ${imported} ${unit}${suffix}`);
-      }
-    } catch (err) {
-      toast.error("Couldn’t import these run files. Try again.");
-      logger.error(err);
     } finally {
       setGpxStatus(null);
     }
+    const { added, left } = tallyRunFiles(results);
+    if (hereRef.current && sheetOpenRef.current) {
+      haptic(added > 0 ? "success" : "warning");
+      return;
+    }
+    /* The sheet was put away, or the page left, while the files were being
+       read: say how it went, with the way back to which and why. */
+    const action =
+      hereRef.current && left.length > 0
+        ? { label: "Details", onClick: () => setSheetOpen(true) }
+        : undefined;
+    if (added === 0)
+      toast.error("Couldn’t import any of these run files.", { action });
+    else
+      toast.success(
+        `Imported ${added} ${added === 1 ? "run" : "runs"}${left.length > 0 ? ` (${left.length} skipped)` : ""}`,
+        { action }
+      );
   };
 
   const handleCsvChange = async (
@@ -307,103 +342,138 @@ export default function DataImportSection({
   };
 
   return (
-    <SettingsGroup title="Import">
-      <input
-        ref={gpxInputRef}
-        type="file"
-        multiple
-        data-import-kind="gpx"
-        accept=".gpx,.tcx,application/gpx+xml,application/vnd.garmin.tcx+xml,application/xml,text/xml"
-        className="hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={handleGpxChange}
+    <>
+      <SettingsGroup title="Import">
+        <input
+          ref={gpxInputRef}
+          type="file"
+          multiple
+          data-import-kind="gpx"
+          accept=".gpx,.tcx,application/gpx+xml,application/vnd.garmin.tcx+xml,application/xml,text/xml"
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={handleGpxChange}
+        />
+        <input
+          ref={csvInputRef}
+          type="file"
+          data-import-kind="workout-csv"
+          accept=".csv,text/csv,text/plain"
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={handleCsvChange}
+        />
+        <input
+          ref={weightInputRef}
+          type="file"
+          data-import-kind="weight-csv"
+          accept=".csv,text/csv,text/plain"
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={handleWeightCsvChange}
+        />
+        <input
+          ref={nutritionInputRef}
+          type="file"
+          data-import-kind="nutrition-csv"
+          accept=".csv,text/csv,text/plain"
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={handleNutritionCsvChange}
+        />
+        <input
+          ref={archiveInputRef}
+          type="file"
+          data-import-kind="archive-json"
+          accept=".json,application/json"
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={handleArchiveJsonChange}
+        />
+        <SettingsRow
+          icon={RunIcon}
+          tone="running"
+          label="Runs"
+          description={
+            gpxStatus ??
+            "GPX or TCX files from Strava, Garmin, Coros or other apps"
+          }
+          chevron={false}
+          disabled={gpxStatus !== null || !user}
+          onClick={() => gpxInputRef.current?.click()}
+        />
+        <SettingsRow
+          icon={LiftIcon}
+          tone="lifting"
+          label="Workouts"
+          description={csvStatus ?? "CSV from Hevy, Strong or Tropos"}
+          chevron={false}
+          disabled={csvStatus !== null || !user}
+          onClick={() => csvInputRef.current?.click()}
+        />
+        <SettingsRow
+          icon={BodyWeightIcon}
+          tone="body"
+          label="Weight"
+          description={
+            weightStatus ?? "CSV from Happy Scale, Withings, Renpho or Tropos"
+          }
+          chevron={false}
+          disabled={weightStatus !== null || !user}
+          onClick={() => weightInputRef.current?.click()}
+        />
+        <SettingsRow
+          icon={FoodIcon}
+          tone="nutrition"
+          label="Food"
+          description={
+            nutritionStatus ??
+            "CSV from MyFitnessPal, Cronometer, Lose It! or Tropos"
+          }
+          chevron={false}
+          disabled={nutritionStatus !== null || !user}
+          onClick={() => nutritionInputRef.current?.click()}
+        />
+        <SettingsRow
+          icon={FileJson}
+          label="Tropos backup"
+          description={
+            archiveStatus ?? "JSON with your workouts, runs, meals and weight"
+          }
+          chevron={false}
+          disabled={archiveStatus !== null || !user}
+          onClick={() => archiveInputRef.current?.click()}
+        />
+      </SettingsGroup>
+      <RunImportSheet
+        open={sheetOpen}
+        results={runResults}
+        importing={gpxStatus !== null}
+        onClose={() => setSheetOpen(false)}
+        onSeeRuns={() => {
+          setSheetOpen(false);
+          const path = importedRunsPath(runResults);
+          if (path) navigate(path);
+        }}
+        onChooseFiles={() => {
+          setSheetOpen(false);
+          gpxInputRef.current?.click();
+        }}
+        onTryAgain={() =>
+          void importRuns(
+            runResults.map((result) =>
+              result.outcome?.state === "skipped" && result.outcome.again
+                ? { ...result, outcome: null }
+                : result
+            )
+          )
+        }
       />
-      <input
-        ref={csvInputRef}
-        type="file"
-        data-import-kind="workout-csv"
-        accept=".csv,text/csv,text/plain"
-        className="hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={handleCsvChange}
-      />
-      <input
-        ref={weightInputRef}
-        type="file"
-        data-import-kind="weight-csv"
-        accept=".csv,text/csv,text/plain"
-        className="hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={handleWeightCsvChange}
-      />
-      <input
-        ref={nutritionInputRef}
-        type="file"
-        data-import-kind="nutrition-csv"
-        accept=".csv,text/csv,text/plain"
-        className="hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={handleNutritionCsvChange}
-      />
-      <input
-        ref={archiveInputRef}
-        type="file"
-        data-import-kind="archive-json"
-        accept=".json,application/json"
-        className="hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={handleArchiveJsonChange}
-      />
-      <SettingsRow
-        icon={Upload}
-        label="Import GPX or TCX runs"
-        description="Add one or more runs from Strava, Garmin, Coros or other apps"
-        value={gpxStatus ?? undefined}
-        chevron={false}
-        disabled={gpxStatus !== null || !user}
-        onClick={() => gpxInputRef.current?.click()}
-      />
-      <SettingsRow
-        icon={Dumbbell}
-        label="Import lifting CSV"
-        description="Add workouts from Hevy, Strong or Tropos"
-        value={csvStatus ?? undefined}
-        chevron={false}
-        disabled={csvStatus !== null || !user}
-        onClick={() => csvInputRef.current?.click()}
-      />
-      <SettingsRow
-        icon={Scale}
-        label="Import weight CSV"
-        description="Add weigh-ins from Happy Scale, Withings, Renpho or Tropos"
-        value={weightStatus ?? undefined}
-        chevron={false}
-        disabled={weightStatus !== null || !user}
-        onClick={() => weightInputRef.current?.click()}
-      />
-      <SettingsRow
-        icon={Utensils}
-        label="Import nutrition CSV"
-        description="Add meals from MyFitnessPal, Cronometer, Lose It! or Tropos"
-        value={nutritionStatus ?? undefined}
-        chevron={false}
-        disabled={nutritionStatus !== null || !user}
-        onClick={() => nutritionInputRef.current?.click()}
-      />
-      <SettingsRow
-        icon={FileJson}
-        label="Import backup JSON"
-        description="Restore workouts, runs, meals and weight from a Tropos backup"
-        value={archiveStatus ?? undefined}
-        chevron={false}
-        disabled={archiveStatus !== null || !user}
-        onClick={() => archiveInputRef.current?.click()}
-      />
-    </SettingsGroup>
+    </>
   );
 }

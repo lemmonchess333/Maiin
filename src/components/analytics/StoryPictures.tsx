@@ -1,13 +1,15 @@
 /**
  * The pictures Progress's story is told in (`progressStory.ts` says
  * which): each is the person's own sessions and nothing else. They
- * stand on the flat page, with no card and no light behind them.
+ * stand on the flat page, with no card. The body alone has a light behind
+ * it, soft and lilac, and only while its muscles are lit (§14bb).
  *
  * Bars and blocks rise once with day one's motion (`dayone-rise`:
  * transform and opacity, still under Reduce Motion).
  */
 import type { CSSProperties } from "react";
 import MuscleFigures from "@/components/muscles/MuscleFigures";
+import type { AnatomyMuscleState } from "@/components/workout/AnatomyFigure";
 import {
   distanceIn,
   distanceUnitLabel,
@@ -80,22 +82,58 @@ function Mark({
   );
 }
 
+const UNLIT: ReadonlyMap<string, AnatomyMuscleState> = new Map();
+
+/** The body in its own colours, where the lit one will be. */
+export function StoryBodyWaiting() {
+  return (
+    <div aria-hidden="true" className="@container mx-auto max-w-[300px]">
+      <MuscleFigures
+        regions={UNLIT}
+        label=""
+        size="hero"
+        testIdPrefix="story-body-waiting"
+      />
+    </div>
+  );
+}
+
 /** The body, lit where these lifts do their work. */
 export function StoryBody({
   picture,
   label,
+  arrived = false,
 }: {
   picture: PictureOf<"body">;
   label: string;
+  /** Taking the unlit body's place: the light comes up over it, so the
+   *  body itself never blinks. */
+  arrived?: boolean;
 }) {
   return (
-    <div className="@container mx-auto max-w-[300px]">
-      <MuscleFigures
-        regions={regionStates(sessionLooks(picture.muscles))}
-        label={label}
-        size="hero"
-        testIdPrefix="story-body"
+    <div className="relative">
+      <span
+        aria-hidden="true"
+        className={cn("story-light", arrived && "part-in")}
       />
+      {arrived && (
+        <div className="absolute inset-0">
+          <StoryBodyWaiting />
+        </div>
+      )}
+      <div
+        className={cn(
+          "@container relative mx-auto max-w-[300px]",
+          arrived && "part-in"
+        )}
+      >
+        <MuscleFigures
+          regions={regionStates(sessionLooks(picture.muscles))}
+          label={label}
+          size="hero"
+          testIdPrefix="story-body"
+        />
+      </div>
     </div>
   );
 }

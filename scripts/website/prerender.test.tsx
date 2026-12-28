@@ -132,7 +132,7 @@ describe("each page drawn at build time", () => {
       "12 half marathons",
       "Silver is yours. 6 more days to gold.",
       "Top 5 move up a tier",
-      "Share to followers",
+      "Who can see it",
     ])
       expect(social).toContain(words);
 
@@ -153,7 +153,7 @@ describe("each page drawn at build time", () => {
 
     // Runs from Apple Health wait for the iPhone that proves them.
     const history = textOf(await renderPage("/bring-your-history"));
-    expect(history).toContain("Import nutrition CSV");
+    expect(history).toContain("MyFitnessPal, Cronometer or Lose It!");
     expect(history).not.toContain("Apple Health");
   });
 

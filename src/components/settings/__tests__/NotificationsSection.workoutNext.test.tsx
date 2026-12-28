@@ -122,13 +122,70 @@ describe("NotificationsSection — calm reminders without developer diagnostics"
   });
 });
 
-it("refreshes permission when returning from device settings", async () => {
-  renderSection();
-  state.permission = "denied";
-  fireEvent.focus(window);
-  expect(
-    await screen.findByText("Notifications are blocked")
-  ).toBeInTheDocument();
+describe("while the phone lets nothing through", () => {
+  it("says so when the phone was asked again, with every time still there to change", async () => {
+    renderSection();
+    expect(screen.queryByText("Reminders on hold")).toBeNull();
+    state.permission = "denied";
+    fireEvent.focus(window);
+    expect(await screen.findByText("Reminders on hold")).toBeInTheDocument();
+    expect(
+      screen.getByText("Your reminder times are saved.")
+    ).toBeInTheDocument();
+    // Said once for the group. The switches keep their place.
+    expect(screen.getAllByText("On hold").length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("switch", { name: "Toggle meal reminders" })
+    ).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: /^Meals/ }));
+    expect(screen.getByLabelText("dinner reminder time")).toBeEnabled();
+  });
+
+  it("says they are back, and when the next one is, once they are allowed", async () => {
+    state.permission = "denied";
+    renderSection();
+    await screen.findByText("Reminders on hold");
+    state.permission = "granted";
+    fireEvent.focus(window);
+    expect(
+      await screen.findByText("Reminders are back on")
+    ).toBeInTheDocument();
+    // From what the phone holds, not from the settings.
+    expect(
+      await screen.findByText(/^Next: your workout .*at \d\d:\d\d$/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText("On hold")).toBeNull();
+  });
+
+  it("has nothing to say with every reminder off", async () => {
+    state.permission = "denied";
+    const off = { enabled: true, time: "08:00" };
+    renderSection({
+      mealReminders: {
+        enabled: false,
+        breakfast: off,
+        lunch: off,
+        dinner: off,
+      },
+      workoutReminders: { enabled: false, time: "17:00" },
+      streakReminder: { enabled: false, time: "20:00" },
+    });
+    await waitFor(() => expect(state.permission).toBe("denied"));
+    expect(screen.queryByText("Reminders on hold")).toBeNull();
+    expect(screen.queryByText("On hold")).toBeNull();
+  });
+});
+
+it("a meal with its own reminder off is left out of the row's times", () => {
+  renderSection({
+    mealReminders: {
+      enabled: true,
+      breakfast: { enabled: false, time: "08:00" },
+      lunch: { enabled: true, time: "12:30" },
+      dinner: { enabled: true, time: "18:30" },
+    },
+  });
+  expect(screen.getByText("12:30, 18:30")).toBeInTheDocument();
 });
 
 it.each(["meal", "workout"] as const)(
@@ -149,6 +206,11 @@ it.each(["meal", "workout"] as const)(
       name: `Toggle ${kind} reminders`,
     });
     expect(toggle).toBeEnabled();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: kind === "meal" ? /^Meals/ : /^Workouts/,
+      })
+    );
     expect(
       screen.getByLabelText(
         kind === "meal" ? "dinner reminder time" : "Workout reminder time"

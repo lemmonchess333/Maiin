@@ -102,10 +102,12 @@ describe("RacePredictionsCard", () => {
     expect(
       screen.getByRole("link", { name: /set a race time/i })
     ).toHaveAttribute("href", "/settings/run-plan");
-    expect(screen.queryByRole("button", { name: /Splits & fueling/i })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Splits & fuelling/i })
+    ).toBeNull();
   });
 
-  it("offers Splits & fueling directly from race predictions", () => {
+  it("offers Splits & fuelling directly from race predictions", () => {
     renderCard({
       benchmark,
       vdot: null,
@@ -113,7 +115,7 @@ describe("RacePredictionsCard", () => {
       updatedAt: "2026-07-04T00:00:00Z",
     });
     expect(
-      screen.getByRole("button", { name: /Splits & fueling/i })
+      screen.getByRole("button", { name: /Splits & fuelling/i })
     ).toBeInTheDocument();
   });
 });

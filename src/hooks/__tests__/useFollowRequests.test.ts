@@ -19,12 +19,13 @@ vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
 
 import { useFollowRequests } from "../useFollowRequests";
+import { toast } from "@/lib/toast";
 
 const request = (uid: string) => ({ uid, displayName: uid, requestedAt: null });
 
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 describe("useFollowRequests", () => {
@@ -58,5 +59,42 @@ describe("useFollowRequests", () => {
     });
     // Ben was accepted: he stays answered.
     expect(result.current.requests.map((r) => r.uid)).toEqual(["ana", "cai"]);
+  });
+
+  it("answers in place for a card that says how it went, then lets it go", async () => {
+    api.getFollowRequests.mockResolvedValue([request("ana"), request("ben")]);
+    api.acceptFollowRequest.mockRejectedValueOnce(new Error("x"));
+    const { result } = renderHook(() => useFollowRequests(true));
+    await waitFor(() => expect(result.current.requests).toHaveLength(2));
+
+    const answers: boolean[] = [];
+    await act(async () => {
+      answers.push(await result.current.answer("ana", true));
+      answers.push(await result.current.answer("ana", true));
+      answers.push(await result.current.answer("ben", false));
+    });
+    expect(answers).toEqual([false, true, true]);
+    expect(api.declineFollowRequest).toHaveBeenCalledWith("me", "ben");
+    // The card's to say, not a toast's, and still here to say it.
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(result.current.requests).toHaveLength(2);
+    act(() => result.current.dismiss("ana"));
+    expect(result.current.requests.map((r) => r.uid)).toEqual(["ben"]);
+  });
+
+  it("reads again when another request is heard of, without going back to loading", async () => {
+    api.getFollowRequests.mockResolvedValueOnce([request("ana")]);
+    const { result, rerender } = renderHook(
+      ({ newest }) => useFollowRequests(true, newest),
+      { initialProps: { newest: "1" } }
+    );
+    await waitFor(() => expect(result.current.requests).toHaveLength(1));
+    api.getFollowRequests.mockResolvedValueOnce([
+      request("ben"),
+      request("ana"),
+    ]);
+    rerender({ newest: "2" });
+    expect(result.current.status).toBe("ready");
+    await waitFor(() => expect(result.current.requests).toHaveLength(2));
   });
 });

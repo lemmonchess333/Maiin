@@ -18,6 +18,7 @@
  *                 a control never bounces.
  *   SPRING_SNAP   something the hand moved, settling with no bounce (a
  *                 dragged row, a sheet let go, a selected pill gliding).
+ *   SPRING_PLATE  a weight landing on a bar: heavy, with the least give
  *   SPRING_POP    a reward arriving with one small bounce (a badge, a
  *                 league result).
  *
@@ -45,6 +46,12 @@ export const SPRING_SNAP = {
   type: "spring",
   stiffness: 500,
   damping: 42,
+} as const;
+
+export const SPRING_PLATE = {
+  type: "spring",
+  stiffness: 450,
+  damping: 32,
 } as const;
 
 export const SPRING_POP = {

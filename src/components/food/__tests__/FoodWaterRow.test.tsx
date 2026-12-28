@@ -3,7 +3,15 @@
  * the two everyday sizes one tap each, and Undo for the last tap. Driven
  * through the real hook on the one Firestore fake (ADR-0009).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   act,
   cleanup,
@@ -11,6 +19,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 
 vi.mock("firebase/firestore");
@@ -43,6 +52,9 @@ const line = (pattern: RegExp) => (_: string, el: Element | null) =>
   el?.hasAttribute("data-water-summary") === true &&
   pattern.test(el.textContent ?? "");
 
+// Warm the lazy chunk outside the one-second DOM query timeout.
+beforeAll(() => import("@/components/home/WaterSizeSheet"));
+
 beforeEach(() => {
   resetFirestore();
   localStorage.clear();
@@ -61,7 +73,9 @@ describe("FoodWaterRow", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Add 250 ml" }));
-    expect(screen.getByText(/·/)).toHaveTextContent("+250 ml · 750 ml of 2 L");
+    expect(screen.getByText(line(/·/))).toHaveTextContent(
+      "+250 ml · 750 ml of 2 L"
+    );
     await act(async () => {
       await flushWater("u1");
     });
@@ -99,7 +113,7 @@ describe("FoodWaterRow", () => {
   it("says plainly once the target is met, with the bar full", async () => {
     seedFirestore({ [PATH]: { ml: 2500, targetMl: 2000 } });
     const { container } = render(<FoodWaterRow date={YESTERDAY} />);
-    expect(await screen.findByText(/reached/)).toHaveTextContent(
+    expect(await screen.findByText(line(/reached/))).toHaveTextContent(
       "2.5 L · 2 L reached"
     );
     const fill = container.querySelector("[data-water-bar] > span");
@@ -121,5 +135,54 @@ describe("FoodWaterRow", () => {
       await flushWater("u1");
     });
     expect(readDoc(PATH)).toMatchObject({ ml: 1250 });
+  });
+});
+
+describe("Water detail", () => {
+  it("links equal drinks to their own layers and restores the original receipt on its own date", async () => {
+    const currentPath = "users/u1/waterLog/" + localDateString();
+    const receipt = { delta: 250, at: 1670000000000 };
+    seedFirestore({
+      [PATH]: {
+        ml: 500,
+        targetMl: 2500,
+        waterReceipts: { first: receipt, second: { ...receipt } },
+      },
+      [currentPath]: {
+        ml: 750,
+        targetMl: 2000,
+        waterReceipts: { second: { delta: 750, at: receipt.at } },
+      },
+    });
+    render(<FoodWaterRow date={YESTERDAY} />);
+    expect(await screen.findByText(line(/of 2.5/))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Water/i }));
+    const glass = await screen.findByRole("button", {
+      name: "Select drink in glass",
+    });
+    fireEvent.click(glass.querySelector('[data-drink-id="second"]')!);
+    const row = screen.getByRole("button", { pressed: true });
+    fireEvent.click(
+      within(row.closest("li")!).getByRole("button", { name: /^Remove 250 ml/ })
+    );
+    await act(async () => {
+      await flushWater("u1");
+    });
+    expect(readDoc(PATH)).toMatchObject({
+      ml: 250,
+      waterReceipts: { first: receipt, second: { undone: true } },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Next day" }));
+    expect(await screen.findByText("Today’s drinks")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await act(async () => {
+      await flushWater("u1");
+    });
+    expect(readDoc(currentPath)).toMatchObject({ ml: 750 });
+    expect(readDoc(PATH)).toMatchObject({
+      ml: 500,
+      targetMl: 2500,
+      waterReceipts: { first: receipt, second: { ...receipt, undone: false } },
+    });
   });
 });

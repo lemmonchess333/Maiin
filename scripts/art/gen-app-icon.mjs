@@ -6,6 +6,8 @@
  *        appearances iOS 18 offers on the home screen, each a 1024 square
  *        with no alpha channel (App Store Connect refuses an icon that has
  *        one). Writes the set's Contents.json too.
+ *   Watch  TroposWatch's own AppIcon, the default icon again: watchOS
+ *        crops it to a circle, and the mark sits inside that.
  *   Web  public/icons/icon-{72..512}.png, the PWA set (192 is "any
  *        maskable"; the mark sits well inside the maskable safe zone), and
  *        public/icons/icon.svg, the favicon: the icon on a rounded field.
@@ -25,6 +27,10 @@ import { readMark, markSvg } from "./brand-mark.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const mark = readMark(root);
 const ICONSET = resolve(root, "ios/App/App/Assets.xcassets/AppIcon.appiconset");
+const WATCH_ICON = resolve(
+  root,
+  "ios/App/TroposWatch/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+);
 const BRAND = "#7B72E9";
 const PWA_SIZES = [72, 96, 128, 144, 152, 192, 384, 512];
 
@@ -58,6 +64,7 @@ async function png(svg, size, out) {
 await png(icon, 1024, resolve(ICONSET, "AppIcon-512@2x.png"));
 await png(dark, 1024, resolve(ICONSET, "AppIcon-dark.png"));
 await png(tinted, 1024, resolve(ICONSET, "AppIcon-tinted.png"));
+await png(icon, 1024, WATCH_ICON);
 
 const appearance = (value, filename) => ({
   appearances: [{ appearance: "luminosity", value }],
@@ -93,5 +100,5 @@ for (const size of PWA_SIZES) {
 writeFileSync(resolve(root, "public/icons/icon.svg"), favicon + "\n");
 
 console.log(
-  `wrote 3 iOS icons, ${PWA_SIZES.length} PWA icons and the favicon from brand/app-icon.svg`
+  `wrote 3 iOS icons, the Watch's, ${PWA_SIZES.length} PWA icons and the favicon from brand/app-icon.svg`
 );

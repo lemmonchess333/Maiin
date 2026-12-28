@@ -15,6 +15,7 @@ import {
 } from "@/features/challenges/challengeBoxes";
 import CirclesCardHeld from "@/components/social/CirclesCardHeld";
 import SectionHeading from "@/components/ui/SectionHeading";
+import { cn } from "@/lib/utils";
 /* ChallengeList is lazy-loaded so the Social entry chunk stays lean: it
    only loads when the user opens the Together tab. lazyRetry gives the
    same stale-chunk recovery the page-level lazy loads use. */
@@ -37,9 +38,10 @@ const ChallengeList = lazyRetry(() =>
  *              start-or-join card.
  *   This week  the weekly challenge, whose action is the page's one
  *              filled button (or, with no Circle yet, Start a circle is),
- *              and the challenges the person joined with their medals and
+ *              then the challenges the person joined with their medals and
  *              progress.
- *   Discover   races and Spaces, then the other challenges with their medals.
+ *   Discover   races and Spaces, the other challenges with their medals, then
+ *              one quiet row that opens the weekly league.
  */
 export interface CommunityViewProps {
   /** True when the Together tab is the active top-level tab. The view
@@ -106,7 +108,10 @@ export default function CommunityView({
   ) : null;
 
   return (
-    <section aria-label="Together" className={TOGETHER_STACK}>
+    <section
+      aria-label="Together"
+      className={cn("compact-type", TOGETHER_STACK)}
+    >
       {uid ? <RaceHero /> : null}
       <Suspense
         fallback={

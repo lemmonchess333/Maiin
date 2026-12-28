@@ -49,7 +49,7 @@ export default function ComingFrom() {
                 The file
               </th>
               <th scope="col" role="columnheader">
-                In Tropos, tap
+                Under Import, tap
               </th>
             </tr>
           </thead>

@@ -188,6 +188,12 @@ function renderDetail() {
   );
 }
 
+/** Replay is in the map's More sheet. */
+function startReplay() {
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
+  fireEvent.click(screen.getByRole("button", { name: "Replay on the map" }));
+}
+
 beforeEach(() => {
   h.run = null;
   h.mapProps.length = 0;
@@ -325,18 +331,13 @@ describe("RunDetail — best efforts", () => {
 });
 
 describe("RunDetail — grade-adjusted pace", () => {
-  /* Owner, 1 Nov 2026: "Grade-adjusted pace 8:44 /km — flat-equivalent
-     for this climb". A statement and its explanation joined by a dash is
-     the rhythm the house voice retires (DESIGN_GUIDE §3g); the dash was
-     never a genuine aside here. */
-  it("says what the pace is in one sentence, with no dash", () => {
+  /* Under the average pace it explains, not a centred sentence of its own
+     further down the page. */
+  it("stands under the average pace as what it would be on the flat", () => {
     h.run = savedRun({ elevationGain: 60 });
     renderDetail();
-    const line = screen.getByText(/^Grade-adjusted pace/);
-    expect(line.textContent).toMatch(
-      /^Grade-adjusted pace \d+:\d{2} \/km: the flat-ground equivalent of this climb$/
-    );
-    expect(line.textContent).not.toContain("\u2014");
+    const tile = screen.getByText("Average pace").parentElement!;
+    expect(tile.textContent).toMatch(/On the flat \d+:\d{2}$/);
   });
 });
 
@@ -379,6 +380,41 @@ describe("RunDetail — what the runner said", () => {
 });
 
 describe("RunDetail — splits and the route key", () => {
+  it("retains the incomplete interval but hides GPS totals and rankings that depend on it", async () => {
+    h.run = savedRun({
+      activityType: "intervals",
+      routeQuality: {
+        confidence: "good",
+        gapCount: 1,
+        backgroundGapMs: 0,
+        medianAccuracyM: 4,
+      },
+      lapSplits: [
+        { kind: "work", durationSeconds: 60, distanceMeters: 202 },
+        { kind: "recovery", durationSeconds: 60, distanceMeters: 124 },
+        {
+          kind: "work",
+          durationSeconds: 60,
+          distanceMeters: 130,
+          measurementGap: true,
+        },
+      ],
+    });
+    renderDetail();
+    expect(screen.getByText("GPS distance unavailable")).toBeVisible();
+    // The interval table is lazy-loaded on the first run with laps.
+    expect(
+      await screen.findByText(
+        "Distance and pace unavailable",
+        {},
+        { timeout: 10000 }
+      )
+    ).toBeVisible();
+    expect(screen.queryByText(/Fastest:|Furthest|Best efforts/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Effort 1, 202 m" }));
+    expect(screen.getByText("0:00 – 1:00")).toBeVisible();
+  });
+
   it("shows the splits as the one table, not a chart", () => {
     h.run = savedRun();
     renderDetail();
@@ -511,9 +547,7 @@ describe("RunDetail — the route replay", () => {
     }) as typeof clearTimeout);
     try {
       const { unmount } = renderDetail();
-      act(() => {
-        fireEvent.click(screen.getByRole("button", { name: /Replay/ }));
-      });
+      startReplay();
       // Thirteen fixes, one a frame: the replay reaches its end and the
       // button's short wait before it resets begins.
       act(() => {
@@ -605,7 +639,7 @@ describe("RunDetail — the ghost of a run on the same route (Run32)", () => {
     h.run = thisRun();
     h.route = { times: 4, best, last } satisfies RouteHistory;
     renderDetail();
-    fireEvent.click(screen.getByRole("button", { name: /3D Flyover/ }));
+    fireEvent.click(screen.getByRole("button", { name: "3D flyover" }));
     await waitFor(() => expect(h.flyoverProps.length).toBeGreaterThan(0));
     const ghostOf = () =>
       h.flyoverProps.at(-1)?.ghost as {
@@ -629,7 +663,7 @@ describe("RunDetail — the ghost of a run on the same route (Run32)", () => {
   it("hands the flyover no ghost for a route with no run before", async () => {
     h.run = thisRun();
     renderDetail();
-    fireEvent.click(screen.getByRole("button", { name: /3D Flyover/ }));
+    fireEvent.click(screen.getByRole("button", { name: "3D flyover" }));
     await waitFor(() => expect(h.flyoverProps.length).toBeGreaterThan(0));
     expect(h.flyoverProps.at(-1)?.ghost).toBeNull();
   });
@@ -641,9 +675,7 @@ describe("RunDetail — the ghost of a run on the same route (Run32)", () => {
     try {
       renderDetail();
       expect(screen.queryByTestId("run-replay-ghost")).toBeNull();
-      act(() => {
-        fireEvent.click(screen.getByRole("button", { name: /Replay/ }));
-      });
+      startReplay();
       // Six fixes in: 180 s run, where the best took 190 s.
       act(() => {
         vi.advanceTimersByTime(6 * 50);
@@ -727,7 +759,8 @@ describe("RunDetail — the run's name", () => {
     );
     h.run = savedRun({ name: "Morning run" });
     renderDetail();
-    fireEvent.click(screen.getByRole("button", { name: "Rename run" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rename run" }));
     const field = await screen.findByRole("textbox", { name: "Run name" });
     expect(field).toHaveValue("Morning run");
     // Save waits for a name that differs from the run's.
@@ -744,7 +777,8 @@ describe("RunDetail — the run's name", () => {
   it("says a shared run's post takes the new name", async () => {
     h.run = savedRun({ name: "Morning run", sharedActivityId: "post-1" });
     renderDetail();
-    fireEvent.click(screen.getByRole("button", { name: "Rename run" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rename run" }));
     expect(
       await screen.findByText("Your post takes the new name too.")
     ).toBeVisible();
@@ -877,7 +911,11 @@ describe("RunDetail — segments (Run26 call 3)", () => {
     renderDetail();
     expect(lastMap().highlight).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Make a segment" }));
-    const maker = await screen.findByRole("region", { name: "Make a segment" });
+    const maker = await screen.findByRole(
+      "region",
+      { name: "Make a segment" },
+      { timeout: 10000 }
+    );
     // Points 111 m apart: the first past 1,000 m is the ninth (1,001 m).
     expect(lastMap().highlight).toEqual({ from: 0, to: 9 });
     expect(maker).toHaveTextContent("Length 1.0 km");

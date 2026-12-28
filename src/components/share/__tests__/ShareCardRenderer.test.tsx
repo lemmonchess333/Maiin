@@ -16,7 +16,7 @@ const base: ShareCardRenderData = {
   unit: "km" as const,
   template: "run",
   format: "story",
-  background: "dark",
+  background: "brand",
   handle: "Alex",
   date: "12 Jun 2026",
   distanceKm: 10.42,
@@ -75,7 +75,7 @@ describe("ShareCardRenderer", () => {
   const formats: ShareFormat[] = ["story", "square"];
   const backgrounds: ShareBackground[] = [
     "brand",
-    "dark",
+    "brand",
     "transparent",
     "photo",
   ];
@@ -388,8 +388,59 @@ describe("ShareCardRenderer", () => {
         offscreen={false}
       />
     );
-    expect(screen.getByText(/^reps in /)).toBeTruthy();
+    expect(screen.getByText(/^reps/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/kg lifted/);
+  });
+
+  /* SO-S2: the lifts themselves, not a count of them. */
+  it("LIFT lists its lifts, a new best first in gold", () => {
+    const lifts = [
+      { name: "Barbell Row", weightKg: 35, reps: 8, best: true },
+      { name: "Pull-Up", weightKg: 0, reps: 9 },
+      { name: "Plank", weightKg: 0, reps: 45, timed: true },
+    ];
+    const { container, rerender } = render(
+      <ShareCardRenderer
+        data={{ ...base, template: "lift", exerciseCount: 3, lifts }}
+        offscreen={false}
+      />
+    );
+    const rows = () =>
+      [...(container.querySelector("[data-share-lifts]")?.children ?? [])].map(
+        (row) => row.textContent
+      );
+    expect(rows()).toEqual([
+      "Barbell RowNew best · 35 kg × 8",
+      "Pull-Up9 reps",
+      "Plank45 s",
+    ]);
+    expect(container.textContent).not.toContain("3 exercises");
+    // Hiding the bests keeps the lift and drops the claim; hiding the
+    // exercises takes the rows away.
+    rerender(
+      <ShareCardRenderer
+        data={{
+          ...base,
+          template: "lift",
+          lifts,
+          hiddenStats: new Set(["prs"]),
+        }}
+        offscreen={false}
+      />
+    );
+    expect(rows()[0]).toBe("Barbell Row35 kg × 8");
+    rerender(
+      <ShareCardRenderer
+        data={{
+          ...base,
+          template: "lift",
+          lifts,
+          hiddenStats: new Set(["exercises"]),
+        }}
+        offscreen={false}
+      />
+    );
+    expect(rows()).toEqual([]);
   });
 
   /* Lift18: the volume in the SHARER's lifting unit, as the distance is
@@ -500,5 +551,106 @@ describe("ShareCardRenderer — an anniversary (App1 Q58)", () => {
     ])
       expect(text).toContain(words);
     expect(container.querySelector("[data-share-mark]")).not.toBeNull();
+  });
+});
+
+describe("ShareCardRenderer — the weekly print (§14bf)", () => {
+  const WEEK = [
+    { day: 0, sport: "lift" as const, minutes: 52 },
+    { day: 4, sport: "lift" as const, minutes: 49 },
+    { day: 4, sport: "run" as const, minutes: 33 },
+  ];
+  const print: ShareCardRenderData = {
+    ...base,
+    template: "recap",
+    recapTitle: "My week",
+    sessionsCount: 3,
+    distanceKm: 5.2,
+    totalVolumeKg: 9400,
+    week: WEEK,
+  };
+  const draw = (over: Partial<ShareCardRenderData> = {}, offscreen = false) =>
+    render(
+      <ShareCardRenderer data={{ ...print, ...over }} offscreen={offscreen} />
+    ).container;
+  const title = () => document.querySelector("[data-print-title]");
+
+  it("draws a peak for each session, its minutes, and the week's figures", () => {
+    const text = draw().textContent ?? "";
+    expect(title()).toHaveTextContent("A doubleon Friday");
+    for (const said of ["52", "49", "33", "3Sessions", "5.2 km", "9.4 t"])
+      expect(text).toContain(said);
+    expect(
+      screen.getByRole("img", {
+        name: "Monday, 52-minute lift. Friday, 49-minute lift. Friday, 33-minute run.",
+      })
+    ).toBeInTheDocument();
+  });
+
+  /* html-to-image copies the DOM, where a shape looked up by its id may
+     not be found, and the picture would come out without its lines. */
+  it("uses nothing that is found by an id", () => {
+    for (const background of ["brand", "colour", "transparent"] as const) {
+      const html = draw({ background }).innerHTML;
+      expect(html).not.toMatch(/url\(#|<mask|<filter|<linearGradient/);
+      cleanup();
+    }
+  });
+
+  it("hides the minutes, and a hidden count from the title too", () => {
+    const text = draw({ hiddenStats: new Set(["minutes"]) }).textContent ?? "";
+    expect(text).not.toContain("52");
+    expect(title()).toHaveTextContent("A double");
+    cleanup();
+
+    const plain = [WEEK[0], WEEK[2]];
+    draw({ week: plain, sessionsCount: 2 });
+    expect(title()).toHaveTextContent("Twosessions");
+    cleanup();
+    draw({
+      week: plain,
+      sessionsCount: 2,
+      hiddenStats: new Set(["sessions"]),
+    });
+    expect(title()).toHaveTextContent("My week");
+    expect(title()?.textContent).not.toMatch(/two/i);
+  });
+
+  /* The owner, on the first pictures: "What do these mean?" A friend sees
+     the picture alone. */
+  it("says what its colours and its figures are", () => {
+    const key = () => document.querySelector("[data-print-key]")?.textContent;
+    draw();
+    expect(key()).toBe("LiftsRunsin minutes");
+    cleanup();
+    draw({ hiddenStats: new Set(["minutes"]) });
+    expect(key()).toBe("LiftsRuns");
+    cleanup();
+    draw({ week: [WEEK[0]] });
+    expect(key()).toBe("Liftsin minutes");
+    cleanup();
+    draw({ week: [{ ...WEEK[0], minutes: null }] });
+    expect(key()).toBe("Lifts");
+  });
+
+  it("leaves out a sport the week had none of", () => {
+    const text =
+      draw({ week: [WEEK[0]], sessionsCount: 1, distanceKm: 0 }).textContent ??
+      "";
+    expect(text).toContain("1Session");
+    expect(text).toContain("Lifted");
+    expect(text).not.toMatch(/Run/);
+  });
+
+  it("rises on screen, and is still in the picture that is taken", () => {
+    expect(draw().querySelector(".ds-print-field")).not.toBeNull();
+    cleanup();
+    expect(draw({}, true).querySelector(".ds-print-field")).toBeNull();
+  });
+
+  it("keeps a month's and a year's recap as figures", () => {
+    const text = draw({ week: undefined, recapTitle: "My December" });
+    expect(title()).toBeNull();
+    expect(text.textContent).toContain("My December");
   });
 });

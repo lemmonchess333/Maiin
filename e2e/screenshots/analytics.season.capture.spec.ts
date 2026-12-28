@@ -159,6 +159,9 @@ test.describe("analytics — a season of training", () => {
     await expect(page.getByText("Lifting bests")).toBeVisible({
       timeout: 30_000,
     });
+    await page
+      .getByRole("radio", { name: "Running", exact: true })
+      .click({ timeout: 15_000 });
     await expect(page.getByText("Longest run").first()).toBeVisible();
     await settleImages(page);
     await settleFullPageHeight(page);

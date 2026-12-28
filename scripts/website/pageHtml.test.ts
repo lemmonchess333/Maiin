@@ -321,13 +321,6 @@ describe("the website's stylesheet", () => {
     expect(css).not.toMatch(/^@source "\.\.\/index\.html"/m);
     expect(() => scopedTo("body {}", [])).toThrow(/APP_SOURCES/);
   });
-
-  it("ends in the website's own colours, which the app's never holds", () => {
-    const app = readFileSync("src/index.css", "utf8");
-    const palette = readFileSync("src/website/styles/palette.css", "utf8");
-    expect(scopedTo(app, [], palette).endsWith(palette)).toBe(true);
-    expect(app).not.toContain("palette.css");
-  });
 });
 
 describe("importGraph", () => {

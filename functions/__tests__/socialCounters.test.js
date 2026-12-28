@@ -130,6 +130,26 @@ describe("toggleKudos", () => {
     expect(updateOp.data.kudosCount).toEqual({ tag: INC_TAG, by: 1 });
   });
 
+  it("a one-way retry leaves existing props, names and count untouched", async () => {
+    const { toggleKudos } = require("../lib/socialCounters");
+    const firestore = makeFirestoreStub({
+      initial: {
+        "activities/A1": { kudosCount: 5 },
+        "kudos/A1/users/alice": { createdAt: 12345 },
+      },
+    });
+    const result = await toggleKudos({
+      firestore,
+      uid: "alice",
+      activityId: "A1",
+      increment,
+      serverTimestamp,
+      giveOnly: true,
+    });
+    expect(result).toMatchObject({ kudosed: true, alreadyGiven: true });
+    expect(firestore._writes).toHaveLength(0);
+  });
+
   it("Cycle 2: existing kudos → deletes doc + decrements counter", async () => {
     const { toggleKudos } = require("../lib/socialCounters");
     const firestore = makeFirestoreStub({
@@ -176,6 +196,64 @@ describe("toggleKudos", () => {
 });
 
 describe("addComment", () => {
+  it("keeps a reply attached to its parent and accepts the same request only once", async () => {
+    const { addComment } = require("../lib/socialCounters");
+    const firestore = makeFirestoreStub({
+      initial: {
+        "activities/A1": { commentCount: 1 },
+        "comments/A1/items/p1": { authorId: "ben" },
+      },
+    });
+    const args = {
+      firestore,
+      uid: "alice",
+      activityId: "A1",
+      text: "Loved it!",
+      authorName: "Alice",
+      increment,
+      serverTimestamp,
+      parentCommentId: "p1",
+      clientId: "5ac448970aaebe85985c",
+    };
+    const first = await addComment(args);
+    const retry = await addComment(args);
+    expect(retry).toMatchObject({
+      commentId: first.commentId,
+      alreadyPosted: true,
+    });
+    expect(firestore._writes.filter((w) => w.op === "update")).toHaveLength(1);
+    expect(
+      firestore._writes.find((w) => w.op === "set").data.parentCommentId
+    ).toBe("p1");
+    await expect(
+      addComment({ ...args, text: "Another message" })
+    ).rejects.toThrow();
+  });
+  it.each([
+    {},
+    {
+      "comments/A1/items/p1": { authorId: "ben" },
+      "blocks/ben/users/alice": {},
+    },
+  ])("declines a missing or blocked parent", async (extra) => {
+    const { addComment } = require("../lib/socialCounters");
+    const firestore = makeFirestoreStub({
+      initial: { "activities/A1": { commentCount: 1 }, ...extra },
+    });
+    await expect(
+      addComment({
+        firestore,
+        uid: "alice",
+        activityId: "A1",
+        text: "Hi",
+        parentCommentId: "p1",
+        authorName: "Alice",
+        increment,
+        serverTimestamp,
+      })
+    ).rejects.toThrow("activity-not-accessible");
+    expect(firestore._writes).toHaveLength(0);
+  });
   it("Cycle 1 (tracer): valid comment creates doc + increments commentCount", async () => {
     const { addComment } = require("../lib/socialCounters");
     const firestore = makeFirestoreStub({

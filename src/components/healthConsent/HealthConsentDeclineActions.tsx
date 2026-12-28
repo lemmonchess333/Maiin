@@ -1,4 +1,3 @@
-import { ArrowLeft } from "lucide-react";
 import Button from "@/components/ui/Button";
 import {
   HEALTH_CONSENT_DECLINED_COPY,
@@ -36,13 +35,7 @@ export default function HealthConsentDeclineActions({
   onBack: () => void;
 } & (AccountWays | SignedOutWays)) {
   const back = (
-    <Button
-      variant="secondary"
-      size="lg"
-      fullWidth
-      leftIcon={<ArrowLeft className="size-4" />}
-      onClick={onBack}
-    >
+    <Button size="lg" fullWidth onClick={onBack}>
       {HEALTH_CONSENT_DECLINED_COPY.back}
     </Button>
   );
@@ -50,7 +43,12 @@ export default function HealthConsentDeclineActions({
     return (
       <div className="space-y-3">
         {back}
-        <Button variant="ghost" size="lg" fullWidth onClick={ways.onLeaveSetup}>
+        <Button
+          variant="secondary"
+          size="lg"
+          fullWidth
+          onClick={ways.onLeaveSetup}
+        >
           {HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY.leave}
         </Button>
       </div>
@@ -60,16 +58,17 @@ export default function HealthConsentDeclineActions({
   return (
     <div className="space-y-3">
       {back}
+      <Button variant="secondary" size="lg" fullWidth onClick={onSignOut}>
+        {HEALTH_CONSENT_DECLINED_COPY.signOut}
+      </Button>
       <Button
-        variant="destructive-tinted"
+        variant="ghost"
         size="lg"
         fullWidth
+        className="text-destructive-strong"
         onClick={onDeleteAccount}
       >
         {HEALTH_CONSENT_DECLINED_COPY.deleteAccount}
-      </Button>
-      <Button variant="ghost" size="lg" fullWidth onClick={onSignOut}>
-        {HEALTH_CONSENT_DECLINED_COPY.signOut}
       </Button>
     </div>
   );

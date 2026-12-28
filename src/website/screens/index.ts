@@ -25,11 +25,11 @@ import { screen, type SiteScreen } from "./screen";
 export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
   "home-today": {
     ...HOME_TODAY,
-    alt: `${HOME_TODAY.alt} Below it, the week’s two lifts and three runs.`,
+    alt: `${HOME_TODAY.alt} Below it, last week’s five sessions, then this week’s two lifts and three runs.`,
   },
   "train-week": screen(
     trainWeek,
-    "The Train page: the week from Monday 8 to Sunday 14 February with its lifts and runs marked, then today’s Full Body A, about 49 minutes, and the first of its four exercises: the barbell squat, three sets of 8 to 12 at 52.5 kg."
+    "The Train page: the week from Monday 8 to Sunday 14 February with its lifts and runs marked, then today’s Full Body A, about 49 minutes, and the first of its four exercises: the barbell squat at 52.5 kg, the bench press at 30 kg and pull-ups."
   ),
   "set-log": screen(
     setLog,
@@ -41,7 +41,7 @@ export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
   ),
   "food-day": screen(
     foodDay,
-    `The Food page on Friday 12 February: 830 ${CALORIE_UNIT} left of 1,882, with 48g of protein, 99g of carbs and 26g of fat to go, a line to type a meal into, and the food log’s three meals, latest first: Greek yoghurt with berries at 16:20.`
+    `The Food page on Friday 12 February: 830 ${CALORIE_UNIT} left of 1,882, with 48g of protein, 99g of carbs and 26g of fat to go, a line to type a meal into, and the day’s log, latest first: Greek yoghurt with berries at 16:20.`
   ),
   "run-detail": screen(
     runDetail,
@@ -57,7 +57,7 @@ export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
   ),
   challenge: screen(
     challenge,
-    "The February Mileage challenge: a bar at 35.9 km, past the 10 km and 25 km medals on the way to gold at 50 km, and the three people furthest along."
+    "The February Mileage challenge: silver won at 35.9 km with 14.1 km to gold, a bar past the 10 km and 25 km medals on the way to 50 km, and the five people furthest along, you fourth."
   ),
   league: screen(
     league,

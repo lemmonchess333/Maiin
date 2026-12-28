@@ -17,6 +17,7 @@ import {
 } from "@/lib/reauth";
 import { friendlyAuthError, isSignInCancelled } from "@/lib/authErrors";
 import { modalReducer, initialModalState } from "./accountDeletionReducer";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import AccordionSection from "@/components/AccordionSection";
 import type { User } from "firebase/auth";
 import { Spinner } from "@/components/ui/Spinner";
@@ -162,6 +163,7 @@ function AccountSectionContent({
     setDeleteError(null);
     setShowDeleteModal(true);
   };
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const safeSignOut = async () => {
     if (signingOutRef.current) return;
     if (user && activeUser.current?.uid !== user.uid) return;
@@ -412,7 +414,10 @@ function AccountSectionContent({
             label="Sign out"
             chevron={false}
             disabled={busy}
-            onClick={() => void safeSignOut()}
+            onClick={() => {
+              haptic("light");
+              setConfirmingSignOut(true);
+            }}
           />
         </SettingsGroup>
 
@@ -424,7 +429,7 @@ function AccountSectionContent({
         <div id={DELETE_ACCOUNT_ANCHOR} className="pt-6">
           <SettingsGroup>
             <SettingsRow
-              tone="destructive"
+              destructive
               label="Delete account"
               disabled={busy || accountDeleted}
               onClick={() => {
@@ -445,6 +450,18 @@ function AccountSectionContent({
           </SettingsGroup>
         </div>
       </AccordionSection>
+
+      <ConfirmDialog
+        open={confirmingSignOut}
+        title="Sign out?"
+        description="Your data stays in your account. Reminders stop on this phone until you sign in again."
+        confirmLabel="Sign out"
+        onConfirm={() => {
+          setConfirmingSignOut(false);
+          void safeSignOut();
+        }}
+        onCancel={() => setConfirmingSignOut(false)}
+      />
 
       {/* P0b — Apple-subscription pre-deletion warning. Surfaces
           only when the profile carries `appleOriginalTransactionId`.

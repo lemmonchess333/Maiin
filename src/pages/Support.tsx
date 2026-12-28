@@ -1,6 +1,6 @@
-import { Mail } from "lucide-react";
 import { Link } from "react-router-dom";
-import LegalBack from "@/components/legal/LegalBack";
+import { buttonClasses } from "@/components/ui/buttonClasses";
+import LegalPage from "@/components/legal/LegalPage";
 
 declare const __APP_VERSION__: string;
 
@@ -20,78 +20,68 @@ export default function Support() {
   )}`;
 
   return (
-    <main className="min-h-screen bg-background pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]">
-      <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-4 py-6 space-y-6">
-        <LegalBack />
+    <LegalPage title="Support" note="We usually reply within a couple of days.">
+      <section className="space-y-3">
+        <p>
+          Something broken, confusing, or missing? Email us and we’ll get you
+          sorted.
+        </p>
+        <a
+          href={mailto}
+          className={buttonClasses({
+            variant: "neutral",
+            size: "lg",
+            fullWidth: true,
+          })}
+        >
+          Email support@troposfit.com
+        </a>
+      </section>
 
-        <div>
-          <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground break-words">
-            Support
-          </h1>
-          <p className="text-xs text-muted-foreground mt-1">
-            We usually reply within a couple of days.
-          </p>
-        </div>
+      <section className="space-y-2">
+        <h2 className="text-h3 font-semibold text-foreground">
+          Help us help you
+        </h2>
+        <p>Including these makes most issues a one-reply fix:</p>
+        <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
+          <li>What you were doing when it happened</li>
+          <li>What you expected vs. what you saw (screenshots help)</li>
+          <li>Your iPhone model and its iOS version</li>
+          <li>The email address on your Tropos account</li>
+        </ul>
+      </section>
 
-        <div className="space-y-6 max-w-prose text-body text-foreground/80 leading-relaxed">
-          <section className="space-y-3">
-            <p>
-              Something broken, confusing, or missing? Email us and we’ll get
-              you sorted.
-            </p>
-            <a
-              href={mailto}
-              className="flex items-center justify-center gap-2 w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-primary-strong text-primary-foreground text-sm font-semibold hover:opacity-90 transition active:scale-[0.97]"
-            >
-              <Mail className="size-4" aria-hidden="true" />
-              Email support@troposfit.com
-            </a>
-          </section>
+      <section className="space-y-2">
+        <h2 className="text-h3 font-semibold text-foreground">
+          Sign-in problems
+        </h2>
+        <p>
+          Can’t get into your account? Use{" "}
+          <span className="text-foreground font-medium">Forgot password</span>{" "}
+          on the sign-in screen. It works for Google and Apple accounts too: it
+          emails you a link that sets a password. Still stuck? Email us from the
+          address on your account.
+        </p>
+      </section>
 
-          <section className="space-y-2">
-            <h2 className="text-h3 font-semibold text-foreground">
-              Help us help you
-            </h2>
-            <p>Including these makes most issues a one-reply fix:</p>
-            <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
-              <li>What you were doing when it happened</li>
-              <li>What you expected vs. what you saw (screenshots help)</li>
-              <li>Your iPhone model and its iOS version</li>
-              <li>The email address on your Tropos account</li>
-            </ul>
-          </section>
-
-          <section className="space-y-2">
-            <h2 className="text-h3 font-semibold text-foreground">
-              Sign-in problems
-            </h2>
-            <p>
-              Can’t get into your account? Use{" "}
-              <span className="text-foreground font-medium">
-                Forgot password
-              </span>{" "}
-              on the sign-in screen. It works for Google and Apple accounts too:
-              it emails you a link that sets a password. Still stuck? Email us
-              from the address on your account.
-            </p>
-          </section>
-
-          <section className="space-y-1 pt-2 border-t border-border">
-            <p className="text-xs text-muted-foreground">
-              <Link to="/privacy" className="underline hover:text-foreground">
-                Privacy Policy
-              </Link>{" "}
-              ·{" "}
-              <Link to="/terms" className="underline hover:text-foreground">
-                Terms of Service
-              </Link>
-            </p>
-            <p className="text-xs text-muted-foreground font-mono tabular-nums">
-              App version {version}
-            </p>
-          </section>
-        </div>
-      </div>
-    </main>
+      <section className="space-y-1 pt-2 border-t border-border">
+        <p className="text-xs text-muted-foreground">
+          <Link
+            to="/privacy"
+            className="relative link-inline after:absolute after:-inset-x-1 after:-inset-y-3.5"
+          >
+            Privacy Policy
+          </Link>{" "}
+          ·{" "}
+          <Link
+            to="/terms"
+            className="relative link-inline after:absolute after:-inset-x-1 after:-inset-y-3.5"
+          >
+            Terms of Service
+          </Link>
+        </p>
+        <p className="text-xs text-muted-foreground">App version {version}</p>
+      </section>
+    </LegalPage>
   );
 }

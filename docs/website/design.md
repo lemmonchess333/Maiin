@@ -74,12 +74,6 @@ is one of them, and the runner has no name and no "she" on a page.
   before any font has arrived, and a screen reader hears plain text.
 - **Type** at 1440 and 393 px: headline 88 and 48 px, section 56 and 36,
   small heading 28 and 24, lede 20 and 18, body 17, small print 14.
-- **Its own colours and sizes** are in `src/website/styles/palette.css`: the
-  app's hues a step deeper in light, so a coloured word reads on white, and
-  reading sizes of 13, 15 and 17 px. The build adds that file to the app's
-  styles for the site alone, so changing it never changes the app. The
-  press kit gives the app's own three colours. Barlow is the site's own
-  lighter build of the app's face (`src/website/fonts/`).
 - **A sport's colour marks that sport.** Purple lifting, coral running,
   orange food. Words in a colour use its `-strong` step. In a dark chapter
   the big coral words and figures take `--site-word-run`, a brighter coral

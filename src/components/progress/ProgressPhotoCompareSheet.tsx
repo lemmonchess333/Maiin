@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Share2 } from "lucide-react";
+import { Share } from "lucide-react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import RangeInput from "@/components/ui/RangeInput";
@@ -155,6 +155,7 @@ export default function ProgressPhotoCompareSheet({
 
         <SegmentedControl
           ariaLabel="Pose"
+          size="sm"
           options={POSES.map((p) => ({
             value: p,
             label: POSE_LABELS[p],
@@ -296,7 +297,7 @@ export default function ProgressPhotoCompareSheet({
         {onShare && left && right && before !== after && (
           <Button
             fullWidth
-            leftIcon={<Share2 className="size-4" />}
+            leftIcon={<Share className="size-4" />}
             loading={sharing}
             onClick={async () => {
               setSharing(true);

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Share2 } from "lucide-react";
+import { Share } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import FlightFoot from "@/components/run/FlightFoot";
 import FlightHead from "@/components/run/FlightHead";
@@ -78,7 +78,7 @@ export default function FinishFlightHud({
       >
         {/* Room for the shape, and for the two buttons after it: one over
             the other where the text is that large. */}
-        <div className="mt-[8px] flex min-h-[60px] flex-wrap items-end gap-[12px] [@container_flight_(max-width:14rem)]:min-h-[108px]">
+        <div className="mt-[8px] flex min-h-[62px] flex-wrap items-end gap-[12px] [@container_flight_(max-width:14rem)]:min-h-[108px]">
           {video.state === "making" ? (
             <FlightVideoMaking
               percent={video.percent}
@@ -94,7 +94,7 @@ export default function FinishFlightHud({
                 role="status"
                 className={
                   ready
-                    ? "-mb-[4px] w-full text-sm/[16px] font-medium"
+                    ? "-mb-[4px] w-full text-sm/[1.1] font-medium"
                     : "sr-only"
                 }
               >
@@ -104,7 +104,7 @@ export default function FinishFlightHud({
                 <Button
                   ref={shareRef}
                   variant="ghost"
-                  leftIcon={<Share2 className="size-4" aria-hidden="true" />}
+                  leftIcon={<Share className="size-4" aria-hidden="true" />}
                   onClick={onVideo}
                   className={cn(
                     "pointer-events-auto min-w-fit flex-1",

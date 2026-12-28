@@ -1,6 +1,6 @@
 import { useAccountDeletionStatus } from "@/hooks/useAccountDeletionStatus";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -46,7 +46,7 @@ import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
-import { pageCode } from "@/lib/preloadTab";
+import { pageCode, preloadPressedLinks, settingsCode } from "@/lib/preloadTab";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
 /* Chunk-error-recovering lazy wrapper. Extracted to src/lib/lazyRetry
    so sub-component lazy loads (Soc5 item 10) can share it. */
@@ -161,83 +161,59 @@ const PrivacyPolicy = lazyRetry(() => import("@/pages/PrivacyPolicy"));
 const TermsOfService = lazyRetry(() => import("@/pages/TermsOfService"));
 const Support = lazyRetry(() => import("@/pages/Support"));
 const PublicPost = lazyRetry(() => import("@/pages/PublicPost"));
-const WeeklyReviewPage = lazyRetry(() => import("@/pages/WeeklyReview"));
+const WeeklyReviewPage = lazyRetry(pageCode.WeeklyReview);
 const Home = lazyRetry(pageCode.Home);
 const Food = lazyRetry(pageCode.Food);
 const History = lazyRetry(pageCode.History);
-const TrainingHistory = lazyRetry(() => import("@/pages/TrainingHistory"));
-const SettingsIndex = lazyRetry(() => import("@/pages/SettingsIndex"));
-const SettingsProfile = lazyRetry(
-  () => import("@/pages/settings/SettingsProfile")
-);
-const SettingsRunPlan = lazyRetry(
-  () => import("@/pages/settings/SettingsRunPlan")
-);
-const SettingsLiftPlan = lazyRetry(
-  () => import("@/pages/settings/SettingsLiftPlan")
-);
-const SettingsNutrition = lazyRetry(
-  () => import("@/pages/settings/SettingsNutrition")
-);
-const SettingsCoachVoice = lazyRetry(
-  () => import("@/pages/settings/SettingsCoachVoice")
-);
-const SettingsUnitsAppearance = lazyRetry(
-  () => import("@/pages/settings/SettingsUnitsAppearance")
-);
-const SettingsPrivacy = lazyRetry(
-  () => import("@/pages/settings/SettingsPrivacy")
-);
-const SettingsShoes = lazyRetry(() => import("@/pages/settings/SettingsShoes"));
-const SettingsNotifications = lazyRetry(
-  () => import("@/pages/settings/SettingsNotifications")
-);
-const SettingsHealth = lazyRetry(
-  () => import("@/pages/settings/SettingsHealth")
-);
-const SettingsSupportLegal = lazyRetry(
-  () => import("@/pages/settings/SettingsSupportLegal")
-);
-const SettingsAccount = lazyRetry(
-  () => import("@/pages/settings/SettingsAccount")
-);
+const TrainingHistory = lazyRetry(pageCode.TrainingHistory);
+const YourRoutes = lazyRetry(pageCode.YourRoutes);
+const SettingsIndex = lazyRetry(pageCode.SettingsIndex);
+const SettingsProfile = lazyRetry(settingsCode["profile"]);
+const SettingsRunPlan = lazyRetry(settingsCode["run-plan"]);
+const SettingsLiftPlan = lazyRetry(settingsCode["lift-plan"]);
+const SettingsNutrition = lazyRetry(settingsCode["nutrition"]);
+const SettingsCoachVoice = lazyRetry(settingsCode["coach-voice"]);
+const SettingsUnitsAppearance = lazyRetry(settingsCode["units-appearance"]);
+const SettingsPrivacy = lazyRetry(settingsCode["privacy"]);
+const SettingsShoes = lazyRetry(settingsCode["shoes"]);
+const SettingsNotifications = lazyRetry(settingsCode["notifications"]);
+const SettingsHealth = lazyRetry(settingsCode["health"]);
+const SettingsSupportLegal = lazyRetry(settingsCode["support-legal"]);
+const SettingsAccount = lazyRetry(settingsCode["account"]);
 const SettingsRecentlyDeleted = lazyRetry(
-  () => import("@/pages/settings/SettingsRecentlyDeleted")
+  settingsCode["recently-deleted-meals"]
 );
-const SettingsPantry = lazyRetry(
-  () => import("@/pages/settings/SettingsPantry")
-);
-const SettingsHiddenPosts = lazyRetry(
-  () => import("@/pages/settings/SettingsHiddenPosts")
-);
-const Upgrade = lazyRetry(() => import("@/pages/Upgrade"));
+const SettingsPantry = lazyRetry(settingsCode["pantry"]);
+const SettingsWidgets = lazyRetry(settingsCode["widgets"]);
+const SettingsHiddenPosts = lazyRetry(settingsCode["hidden-posts"]);
+const Upgrade = lazyRetry(pageCode.Upgrade);
 // The trial offer that ends setup (Biz1 call 3, A6 call 2).
 const TrialOffer = lazyRetry(() => import("@/pages/TrialOffer"));
 // Train and the session pages under it share one programme engine, held
 // by this route (TrainWk1 call 2).
 const ProgramEngineRoute = lazyRetry(pageCode.ProgramEngineRoute);
 const Program = lazyRetry(pageCode.Program);
-const LiftSession = lazyRetry(() => import("@/pages/LiftSession"));
-const RunSession = lazyRetry(() => import("@/pages/RunSession"));
-const TrainingPlan = lazyRetry(() => import("@/pages/TrainingPlan"));
+const LiftSession = lazyRetry(pageCode.LiftSession);
+const RunSession = lazyRetry(pageCode.RunSession);
+const TrainingPlan = lazyRetry(pageCode.TrainingPlan);
 const Run = lazyRetry(() => import("@/pages/Run"));
 const RunSummary = lazyRetry(() => import("@/pages/RunSummary"));
-const RunDetail = lazyRetry(() => import("@/pages/RunDetail"));
-const WorkoutDetail = lazyRetry(() => import("@/pages/WorkoutDetail"));
-const Space = lazyRetry(() => import("@/pages/Space"));
+const RunDetail = lazyRetry(pageCode.RunDetail);
+const WorkoutDetail = lazyRetry(pageCode.WorkoutDetail);
+const Space = lazyRetry(pageCode.Space);
 const SpacePost = lazyRetry(() => import("@/pages/SpacePost"));
 const ActivityPost = lazyRetry(() => import("@/pages/ActivityPost"));
 const Social = lazyRetry(pageCode.Social);
 const Routine = lazyRetry(() => import("@/pages/Routine"));
 const EmptyWorkout = lazyRetry(() => import("@/pages/EmptyWorkout"));
 const Circuit = lazyRetry(() => import("@/pages/Circuit"));
-const UserProfile = lazyRetry(() => import("@/pages/UserProfile"));
+const UserProfile = lazyRetry(pageCode.UserProfile);
 const FollowList = lazyRetry(() => import("@/pages/FollowList"));
 // Soc15 call 3: the weekly league, opened from its card on Social.
-const League = lazyRetry(() => import("@/pages/League"));
+const League = lazyRetry(pageCode.League);
 // Run26 call 3: a segment's page, your efforts and the board of who you follow.
 const Segment = lazyRetry(() => import("@/pages/Segment"));
-const ExerciseHistory = lazyRetry(() => import("@/pages/ExerciseHistory"));
+const ExerciseHistory = lazyRetry(pageCode.ExerciseHistory);
 // PR N (audit P2 #17): hidden operator-diagnostics route. Lazy-loaded
 // like every other page; not wired into any nav. Reachable only by
 // direct URL (/diagnostics) so the support flow is "open this URL
@@ -518,8 +494,18 @@ function AppRoutes() {
     };
   }, [uid]);
 
+  // Keep one splash mounted across the three branches. Only look for
+  // Home if the router can actually show it. A consent or deletion
+  // screen at "/" has no Home header and must never wait for one.
+  const withLaunch = (page: ReactNode) => (
+    <>
+      <LaunchSplash loading={loading} homeEligible={appReady} />
+      {page}
+    </>
+  );
+
   if (loading) {
-    return (
+    return withLaunch(
       <div className="min-h-screen bg-background flex items-center justify-center">
         {CONNECTED_TRAINING_RELEASED && watchAccountCleanup ? (
           /* AuthProvider holds the next account back until the last one's
@@ -548,7 +534,7 @@ function AppRoutes() {
   }
 
   if (!user) {
-    return (
+    return withLaunch(
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -585,7 +571,7 @@ function AppRoutes() {
     );
   }
 
-  return (
+  return withLaunch(
     <Suspense fallback={<PageLoader />}>
       <MotionRoot>
         <SignedInRoutes
@@ -790,6 +776,14 @@ function SignedInRoutes({
                             }
                           />
                           <Route
+                            path="/history/routes"
+                            element={
+                              <RouteErrorBoundary>
+                                <YourRoutes />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
                             path="/history/exercise/:name"
                             element={
                               <RouteErrorBoundary>
@@ -917,6 +911,14 @@ function SignedInRoutes({
                             element={
                               <RouteErrorBoundary>
                                 <SettingsPantry />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/widgets"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsWidgets />
                               </RouteErrorBoundary>
                             }
                           />
@@ -1285,6 +1287,8 @@ export function SignedInRootOverlays() {
 }
 
 function App() {
+  // A page's code starts on its way as a finger lands on the link to it.
+  useEffect(preloadPressedLinks, []);
   return (
     <ErrorBoundary>
       <BrowserRouter basename={import.meta.env.BASE_URL}>
@@ -1297,7 +1301,6 @@ function App() {
               <ToastProvider />
               <SignedInRootOverlays />
               <RevenueCatIdentity />
-              <LaunchSplash />
               <AppRoutes />
             </BackDismissProvider>
           </AuthProvider>

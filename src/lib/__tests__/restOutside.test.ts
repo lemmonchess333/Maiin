@@ -190,3 +190,16 @@ describe("the lock screen", () => {
     expect(plugin.startActivity).not.toHaveBeenCalled();
   });
 });
+
+it("does not count down a paused rest on the tab", () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  const stop = showRestOutside({
+    startedAt: Date.now() - 22_000,
+    pausedAt: Date.now(),
+    target: 90,
+  });
+  vi.advanceTimersByTime(240_000);
+  expect(document.title).toBe("1:08 paused");
+  stop();
+  expect(document.title).toBe("Tropos");
+});

@@ -29,6 +29,7 @@ import {
   arrayUnion,
   deleteField,
   Timestamp,
+  type QueryConstraint,
 } from "firebase/firestore";
 import {
   seedFirestore,
@@ -95,6 +96,28 @@ describe("reads", () => {
       )
     );
     expect(snap.docs.map((d) => d.id)).toEqual(["c"]);
+  });
+
+  it("orders and compares a Date by its time, beside timestamps", async () => {
+    // As text, "Fri Dec 04" came before "Mon Nov 02" and "Thu Dec 03".
+    const on = (month: number, day: number) => new Date(2026, month, day, 9);
+    seedFirestore({
+      "activities/nov": { createdAt: on(10, 2) },
+      "activities/thu": { createdAt: Timestamp.fromDate(on(11, 3)) },
+      "activities/fri": { createdAt: on(11, 4) },
+    });
+    const ids = async (...rest: QueryConstraint[]) =>
+      (await getDocs(query(collection(db, "activities"), ...rest))).docs.map(
+        (d) => d.id
+      );
+    expect(await ids(orderBy("createdAt", "desc"))).toEqual([
+      "fri",
+      "thu",
+      "nov",
+    ]);
+    expect(
+      await ids(where("createdAt", ">=", on(11, 1)), orderBy("createdAt"))
+    ).toEqual(["thu", "fri"]);
   });
 
   it("orderBy leaves out documents that lack the field, as Firestore does", async () => {

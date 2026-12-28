@@ -131,3 +131,69 @@ describe("RunReturnSheet — what it says", () => {
     expect(text).not.toMatch(/missed|streak|lost|behind|!/i);
   });
 });
+
+describe("RunReturnSheet — today's choices", () => {
+  function renderPlan() {
+    const onEasyRun = vi.fn(),
+      onClose = vi.fn();
+    render(
+      <RunReturnSheet
+        open
+        daysAway={16}
+        firstName="Jamie"
+        lastRunTemplateId="easy_30"
+        todayKey="2026-12-23"
+        planned={{ id: "easy_40", name: "Easy 40", dose: "40 min" }}
+        onEasyRun={onEasyRun}
+        onClose={onClose}
+      />
+    );
+    return { onEasyRun, onClose };
+  }
+
+  it("starts today's planned run only after a preview", () => {
+    const { onEasyRun, onClose } = renderPlan();
+    expect(screen.getByText("Welcome back, Jamie")).toBeInTheDocument();
+    expect(paragraph(/Your last run was Easy 30/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Today’s plan/ })
+    ).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Preview Easy 40" }));
+    expect(onEasyRun).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(unlockSpeech).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Start Easy 40" }));
+    expect(onEasyRun).toHaveBeenCalledWith("easy_40");
+    expect(unlockSpeech).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the same short run and photo from choice to preview and back", () => {
+    const { onEasyRun } = renderPlan();
+    const short = screen.getByRole("button", { name: /Take it easy/ });
+    const src = short.querySelector("img")?.src;
+    fireEvent.click(short);
+    fireEvent.click(screen.getByRole("button", { name: "Preview Easy 20" }));
+    expect(document.querySelector("img")?.src).toBe(src);
+    expect(paragraph(/no distance to reach/)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Back to choices" })[0]
+    );
+    expect(
+      screen.getByRole("button", { name: /Take it easy/ })
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(onEasyRun).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Preview Easy 20" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start Easy 20" }));
+    expect(onEasyRun).toHaveBeenCalledWith("easy_20");
+    expect(onEasyRun).toHaveBeenCalledTimes(1);
+  });
+  it("closing a preview starts nothing", () => {
+    const { onClose, onEasyRun } = renderPlan();
+    fireEvent.click(screen.getByRole("button", { name: "Preview Easy 40" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onEasyRun).not.toHaveBeenCalled();
+    expect(unlockSpeech).not.toHaveBeenCalled();
+  });
+});

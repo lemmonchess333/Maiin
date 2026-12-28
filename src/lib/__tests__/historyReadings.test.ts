@@ -278,9 +278,9 @@ describe("exerciseProgressReading", () => {
   it("is the latest point against the first in the range", () => {
     expect(
       exerciseProgressReading([p(60, 150), p(30, 160), p(2, 165)], "kg", NOW)
-    ).toBe(`Up 15${NBSP}kg since ${day(addLocalDays(NOW, -60))}.`);
+    ).toBe(`Up 15${NBSP}kg since ${day(addLocalDays(NOW, -60))}`);
     expect(exerciseProgressReading([p(20, 12), p(2, 10)], "reps", NOW)).toBe(
-      `Down 2${NBSP}reps since ${day(addLocalDays(NOW, -20))}.`
+      `Down 2${NBSP}reps since ${day(addLocalDays(NOW, -20))}`
     );
   });
 
@@ -292,7 +292,7 @@ describe("exerciseProgressReading", () => {
       exerciseProgressReading([p(20, 1000), p(2, 2400)], "kg", NOW)
     ).toMatch(/^Up 1\.4k\u00A0kg since/);
     expect(exerciseProgressReading([p(20, 140), p(2, 140)], "kg", NOW)).toBe(
-      `Level with ${day(addLocalDays(NOW, -20))}.`
+      `The same as ${day(addLocalDays(NOW, -20))}`
     );
   });
 

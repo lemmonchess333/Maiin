@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
@@ -10,7 +17,21 @@ export interface RecapSlide {
   label: string;
   /** The slide's content, handed the way to the next one. */
   render: (next: () => void) => ReactNode;
+  /** The slide opens on a photograph (`PhotoHeroFrame`, `story`), which
+   *  runs up behind the header. */
+  photo?: boolean;
+  /** Beside Close while the slide is the one shown: its Share. */
+  action?: ReactNode;
 }
+
+/** How the strip behind the header is drawn on a card that opens on a
+ *  photograph, by what has scrolled up to it: the photograph's shade; its
+ *  ground, once the words are there, soft at the foot; the same with a hard
+ *  foot, once the photograph's end is; or the page's own, after it. */
+type Under = "shade" | "solid" | "edge" | "page";
+
+/** The strip's soft foot, px: `.story-cap::after`. */
+const SOFT_FOOT = 28;
 
 /**
  * The weekly recap's frame (DS3): one card at a time, full screen, with
@@ -20,6 +41,10 @@ export interface RecapSlide {
  * phone's own gesture (momentum and all, in WKWebView too) and a card
  * taller than the screen still scrolls vertically inside itself. Each
  * card ends in a button to the next, so nothing needs a swipe to reach.
+ *
+ * A card scrolls under the header, which stays. On a card that opens on a
+ * photograph the header is on the photograph, dark in both themes, until
+ * the photograph has scrolled by; then it is the page's own.
  *
  * That button passes no scroll behaviour of its own. The track glides
  * by CSS, and only where motion is allowed: an explicit behaviour would
@@ -51,6 +76,55 @@ export default function RecapStory({
      cannot rule out. */
   const [track, setTrack] = useState<HTMLDivElement | null>(null);
   const [index, setIndex] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  /** What of each photograph slide has scrolled up to the header. */
+  const [under, setUnder] = useState<Readonly<Record<string, Under>>>({});
+  const active = slides[Math.min(index, slides.length - 1)];
+  const onPhoto = !!active?.photo && under[active.key] !== "page";
+
+  /* The header's height, which its text's size decides: what every card
+     starts under, and how far a photograph runs up behind it. */
+  useLayoutEffect(() => {
+    const bar = head.current;
+    if (!bar) return;
+    const measure = () =>
+      root.current?.style.setProperty("--story-head", `${bar.offsetHeight}px`);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    // The bar's padding is the phone's safe area, which changes as it turns.
+    observer.observe(bar, { box: "border-box" });
+    return () => observer.disconnect();
+  }, []);
+
+  /* The phone's clock is on the photograph too (`systemChrome.ts`). */
+  useLayoutEffect(() => {
+    if (!onPhoto) return;
+    const { dataset } = document.documentElement;
+    dataset.cover = "top";
+    return () => {
+      delete dataset.cover;
+    };
+  }, [onPhoto]);
+
+  const markUnder = (key: string, card: HTMLElement) => {
+    const foot =
+      card.getBoundingClientRect().top + (head.current?.offsetHeight ?? 0);
+    const photo = card.querySelector(".photo-hero");
+    const words = card.querySelector(".photo-hero__words");
+    if (!photo || !words) return;
+    const left = photo.getBoundingClientRect().bottom - foot;
+    const now: Under =
+      left < 0
+        ? "page"
+        : left < SOFT_FOOT
+          ? "edge"
+          : words.getBoundingClientRect().top < foot
+            ? "solid"
+            : "shade";
+    setUnder((was) => (was[key] === now ? was : { ...was, [key]: now }));
+  };
 
   const goTo = useCallback(
     (target: number) => {
@@ -89,65 +163,80 @@ export default function RecapStory({
 
   return (
     <div
+      ref={root}
       className="fixed inset-0 flex flex-col bg-background pl-[var(--safe-left)] pr-[var(--safe-right)]"
-      style={{
-        paddingTop: "var(--safe-top)",
-        paddingBottom: "var(--safe-bottom)",
-      }}
+      style={{ paddingBottom: "var(--safe-bottom)" }}
     >
       <h1 className="sr-only">{title}</h1>
-      <div className="mx-auto w-full max-w-lg space-y-2 px-4 pt-3 pb-1">
-        {/* The bars' row is there with one card too, empty, so the header
+      <div
+        ref={head}
+        data-story-head
+        className={cn(
+          "absolute inset-x-0 top-0 z-20 pl-[var(--safe-left)] pr-[var(--safe-right)] pt-[var(--safe-top)]",
+          onPhoto && "dark on-photo"
+        )}
+      >
+        <div className="mx-auto w-full max-w-lg space-y-2 px-4 pt-3 pb-1">
+          {/* The bars' row is there with one card too, empty, so the header
             and the card stay where they are when the review's cards arrive
             after its one loading card. Drawn only from two, the row came in
             and pushed both down 11 px. */}
-        <nav
-          data-story-bars
-          aria-label={slides.length > 1 ? "Review steps" : undefined}
-          className="flex h-[3px] gap-1.5"
-        >
-          {slides.length > 1 &&
-            slides.map((slide, i) => (
-              <button
-                key={slide.key}
-                type="button"
-                data-seen={i <= index ? "" : undefined}
-                aria-label={`Jump to ${slide.label} (${i + 1} of ${slides.length})`}
-                aria-current={i === index ? "step" : undefined}
+          <nav
+            data-story-bars
+            aria-label={slides.length > 1 ? "Review steps" : undefined}
+            className="flex h-[3px] gap-1.5"
+          >
+            {slides.length > 1 &&
+              slides.map((slide, i) => (
+                <button
+                  key={slide.key}
+                  type="button"
+                  data-seen={i <= index ? "" : undefined}
+                  aria-label={`Jump to ${slide.label} (${i + 1} of ${slides.length})`}
+                  aria-current={i === index ? "step" : undefined}
+                  onClick={() => {
+                    haptic("select");
+                    goTo(i);
+                  }}
+                  className={cn(
+                    "relative h-[3px] flex-1 rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary after:content-[''] after:absolute after:-inset-y-[20px] after:inset-x-0",
+                    i <= index ? "bg-foreground" : "bg-muted-foreground/25"
+                  )}
+                />
+              ))}
+          </nav>
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <div
+              className={cn(
+                "flex min-w-0 items-baseline gap-2",
+                onPhoto && "-mx-2 -my-1 rounded-lg bg-black/65 px-2 py-1"
+              )}
+            >
+              <p className="min-w-0 text-sm font-medium text-muted-foreground">
+                {eyebrow}
+              </p>
+              {slides.length > 1 && (
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 text-xs text-muted-foreground"
+                >
+                  {index + 1}/{slides.length}
+                </span>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {active?.action}
+              <IconButton
+                aria-label="Close"
+                variant="secondary"
+                icon={<X />}
                 onClick={() => {
-                  haptic("select");
-                  goTo(i);
+                  haptic("light");
+                  onClose();
                 }}
-                className={cn(
-                  "relative h-[3px] flex-1 rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary after:content-[''] after:absolute after:-inset-y-[20px] after:inset-x-0",
-                  i <= index ? "bg-foreground" : "bg-muted-foreground/25"
-                )}
               />
-            ))}
-        </nav>
-        <div className="relative z-10 flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <p className="truncate text-sm font-medium text-muted-foreground font-mono tabular-nums">
-              {eyebrow}
-            </p>
-            {slides.length > 1 && (
-              <span
-                aria-hidden="true"
-                className="shrink-0 text-xs text-muted-foreground font-mono tabular-nums"
-              >
-                {index + 1}/{slides.length}
-              </span>
-            )}
+            </div>
           </div>
-          <IconButton
-            aria-label="Close"
-            variant="secondary"
-            icon={<X />}
-            onClick={() => {
-              haptic("light");
-              onClose();
-            }}
-          />
         </div>
       </div>
       <div
@@ -173,9 +262,26 @@ export default function RecapStory({
             role="group"
             aria-roledescription="slide"
             aria-label={`${slide.label}, ${i + 1} of ${slides.length}`}
-            className="flex w-full shrink-0 snap-start snap-always flex-col overflow-y-auto px-4 pb-5 pt-3"
+            onScroll={
+              slide.photo
+                ? (event) => markUnder(slide.key, event.currentTarget)
+                : undefined
+            }
+            className="isolate flex w-full shrink-0 snap-start snap-always flex-col overflow-y-auto scroll-pt-[var(--story-head)] px-4 pb-5"
           >
-            <div className="mx-auto flex w-full max-w-lg flex-1 flex-col">
+            <div
+              aria-hidden="true"
+              className="story-cap"
+              data-on-photo={
+                slide.photo ? (under[slide.key] ?? "shade") : undefined
+              }
+            />
+            <div
+              className={cn(
+                "mx-auto flex w-full max-w-lg flex-1 flex-col pt-[var(--story-head)]",
+                !slide.photo && "mt-3"
+              )}
+            >
               {slide.render(() => {
                 haptic("select");
                 goTo(i + 1);
