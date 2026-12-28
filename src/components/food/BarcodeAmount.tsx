@@ -3,7 +3,7 @@ import PortionAmountField from "@/components/nutrition/PortionAmountField";
 import Button from "@/components/ui/Button";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
-import { DURATION_SLOW, EASE_OUT_CSS } from "@/lib/motion";
+import { EASE_OUT_CSS } from "@/lib/motion";
 import type { AmountUnit } from "@/lib/mealPortion";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 
@@ -84,9 +84,7 @@ function GramRuler({
         style={{
           transform: "translateX(" + -grams * PIXELS_PER_GRAM + "px)",
           transition:
-            reduced || dragging
-              ? "none"
-              : "transform " + DURATION_SLOW + "s " + EASE_OUT_CSS,
+            reduced || dragging ? "none" : "transform 390ms " + EASE_OUT_CSS,
         }}
       >
         {Array.from({ length: 15 }, (_, index) => first + index * 10)

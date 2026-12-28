@@ -422,7 +422,7 @@ describe("SegmentedControl", () => {
     const classes = screen
       .getByRole("radio", { name: "3" })
       .className.split(" ");
-    expect(classes).toContain("active:scale-[0.97]");
+    expect(classes).toContain("motion-safe:active:scale-[0.985]");
     // The press sets `scale`: the transition has to list it, which
     // transition-colors (and a list naming only `transform`) does not.
     const transition = classes.find((c) =>

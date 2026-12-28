@@ -1677,6 +1677,9 @@ export default function WorkoutSession({
       : {
           name: dayLabel ?? liftDayLine(sessionName),
           art: leadArt,
+          nextArt: cursorSet
+            ? liftArtFor(sessionLeadArt([cursorSet.exercise])?.cutout.src)
+            : null,
           set:
             cursorSet && restNext
               ? {
@@ -1783,6 +1786,13 @@ export default function WorkoutSession({
   );
 
   const stopRest = useCallback(() => setRest(null), []);
+  const restartRest = useCallback((target: number) => {
+    const startedAt = Date.now();
+    // Keep the same saved set and the open dial, but reset the shared deadline.
+    setRest(
+      (prev) => prev && { ...prev, startedAt, target, pausedAt: undefined }
+    );
+  }, []);
   const toggleRestPause = useCallback(() => {
     const now = Date.now();
     setRest((prev) => prev && toggleRest(prev, now));
@@ -4606,6 +4616,7 @@ export default function WorkoutSession({
                   initialTarget={rest.target}
                   pausedAt={rest.pausedAt}
                   onToggle={toggleRestPause}
+                  onRestart={restartRest}
                   title={dayLabel ?? liftDayLine(sessionName)}
                   saved={savedSet}
                   expandOnStart={rest.expandOnStart}

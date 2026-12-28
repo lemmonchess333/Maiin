@@ -25,7 +25,7 @@ describe("Button — base contract", () => {
   it("applies the canonical 0.97 press scale", () => {
     render(<Button>Press</Button>);
     expect(screen.getByRole("button").className).toContain(
-      "active:scale-[0.97]"
+      "motion-safe:active:scale-[0.985]"
     );
   });
 

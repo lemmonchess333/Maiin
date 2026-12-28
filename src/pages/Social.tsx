@@ -2,7 +2,16 @@ import { useHiddenActivities } from "@/hooks/useHiddenActivities";
 import { useBlockedUsers } from "../hooks/useBlockedUsers";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
-import { useState, useRef, useCallback, useEffect, Suspense } from "react";
+import {
+  useState,
+  useRef,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  Suspense,
+} from "react";
+import { EASE_MOVE_CSS } from "@/lib/motion";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSearchParams } from "react-router-dom";
 import { useUid } from "@/lib/auth";
 import { SOCIAL_TAB_RETAP_EVENT } from "@/lib/tabRetap";
@@ -100,6 +109,25 @@ export default function Social() {
     setOpenedFollowing((followingCount ?? 0) > 0);
   }
   const tab: SocialTab = tabFromUrl === "feed" ? "feed" : "together";
+
+  // Slide the active content only. Changing tabs keeps both data owners
+  // mounted without holding a snapshot of the previous feed or its photos.
+  const panel = useRef<HTMLDivElement>(null);
+  const previousTab = useRef(tab);
+  const reduced = useReducedMotion();
+  useLayoutEffect(() => {
+    const changed = previousTab.current !== tab;
+    previousTab.current = tab;
+    if (!changed || reduced || !panel.current?.animate) return;
+    const slide = panel.current.animate(
+      [
+        { opacity: 0, transform: `translateX(${tab === "feed" ? 20 : -18}px)` },
+        { opacity: 1, transform: "translateX(0)" },
+      ],
+      { duration: 425, easing: EASE_MOVE_CSS }
+    );
+    return () => slide.cancel();
+  }, [tab, reduced]);
 
   /* People overlay — a full-screen search surface, not a tab. State-
      driven like NotificationsSheet; a ?tab=find link opens it once on
@@ -358,34 +386,36 @@ export default function Social() {
         </Suspense>
       )}
 
-      {/* ========== FEED TAB ========== */}
-      <FeedView
-        active={tab === "feed"}
-        openPeople={openPeople}
-        openTogether={() => setTab("together")}
-        feedSubTab={feedSubTab}
-        sourcePending={feedSourcePending}
-        selectFeedSubTab={selectFeedSubTab}
-        followingCount={followingCount}
-        expectedFollowingCount={keptFollowingCount}
-        followingCountFailed={followingCountFailed}
-        retryFollowingCount={refreshFollowing}
-        followingFeedUnlocked={followingFeedUnlocked}
-        blockedUsers={blockedUsers}
-        blockedReady={blockedReady && hiddenReady}
-        hiddenActivityIds={hiddenActivityIds}
-        refreshRef={feedRefreshRef}
-      />
+      <div ref={panel}>
+        {/* ========== FEED TAB ========== */}
+        <FeedView
+          active={tab === "feed"}
+          openPeople={openPeople}
+          openTogether={() => setTab("together")}
+          feedSubTab={feedSubTab}
+          sourcePending={feedSourcePending}
+          selectFeedSubTab={selectFeedSubTab}
+          followingCount={followingCount}
+          expectedFollowingCount={keptFollowingCount}
+          followingCountFailed={followingCountFailed}
+          retryFollowingCount={refreshFollowing}
+          followingFeedUnlocked={followingFeedUnlocked}
+          blockedUsers={blockedUsers}
+          blockedReady={blockedReady && hiddenReady}
+          hiddenActivityIds={hiddenActivityIds}
+          refreshRef={feedRefreshRef}
+        />
 
-      {/* ========== TOGETHER TAB ==========
+        {/* ========== TOGETHER TAB ==========
           The shared-goal surface: Circles lead, then Spaces /
           Challenges. */}
-      <CommunityView
-        active={tab === "together"}
-        uid={uid ?? undefined}
-        blockedUsers={blockedUsers}
-        refreshRef={communityRefreshRef}
-      />
+        <CommunityView
+          active={tab === "together"}
+          uid={uid ?? undefined}
+          blockedUsers={blockedUsers}
+          refreshRef={communityRefreshRef}
+        />
+      </div>
 
       {/* ========== PEOPLE OVERLAY ==========
           The old People tab as a lazily-opened full-screen search

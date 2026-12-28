@@ -61,6 +61,7 @@ export default function SessionLengthPreview({
       <SegmentedControl<SessionVariant>
         ariaLabel="Preview a session length"
         layout="fill-wrap"
+        clipLabels
         options={choices.map((p, i) => ({
           value: p.variant,
           label:
@@ -69,43 +70,43 @@ export default function SessionLengthPreview({
         value={plan.variant}
         onChange={setPick}
       />
+      <ul className="space-y-2">
+        {rows.map(({ ex, sets }, i) => (
+          <li key={ex.instanceId ?? i} className="flex items-center gap-3">
+            <ExerciseThumb exerciseId={ex.exerciseId} size="sm" />
+            <div className="min-w-0 flex-1">
+              <p
+                className={cn(
+                  "text-sm font-semibold break-words",
+                  !sets && "text-muted-foreground"
+                )}
+              >
+                {ex.name}
+              </p>
+              <span aria-hidden="true" className="mt-1 flex gap-1">
+                {Array.from({ length: Math.min(ex.sets, 24) }, (_, n) => (
+                  <span
+                    key={n}
+                    className="h-1.5 max-w-8 flex-1 rounded-full bg-muted"
+                  >
+                    <span
+                      className={cn(
+                        "block size-full origin-left rounded-full bg-lifting motion-safe:transition-transform motion-safe:duration-[335ms]",
+                        n >= sets && "scale-x-0"
+                      )}
+                    />
+                  </span>
+                ))}
+              </span>
+            </div>
+            <span className="text-sm font-mono tabular-nums">
+              {sets ? sets + (sets === 1 ? " set" : " sets") : "Skipped"}
+            </span>
+          </li>
+        ))}
+      </ul>
       {changed && (
         <>
-          <ul className="space-y-2">
-            {rows.map(({ ex, sets }, i) => (
-              <li key={ex.instanceId ?? i} className="flex items-center gap-3">
-                <ExerciseThumb exerciseId={ex.exerciseId} size="sm" />
-                <div className="min-w-0 flex-1">
-                  <p
-                    className={cn(
-                      "text-sm font-semibold break-words",
-                      !sets && "text-muted-foreground"
-                    )}
-                  >
-                    {ex.name}
-                  </p>
-                  <span aria-hidden="true" className="mt-1 flex gap-1">
-                    {Array.from({ length: Math.min(ex.sets, 24) }, (_, n) => (
-                      <span
-                        key={n}
-                        className="h-1.5 max-w-8 flex-1 rounded-full bg-muted"
-                      >
-                        <span
-                          className={cn(
-                            "block size-full origin-left rounded-full bg-lifting motion-safe:transition-transform motion-safe:duration-300",
-                            n >= sets && "scale-x-0"
-                          )}
-                        />
-                      </span>
-                    ))}
-                  </span>
-                </div>
-                <span className="text-sm font-mono tabular-nums">
-                  {sets ? sets + (sets === 1 ? " set" : " sets") : "Skipped"}
-                </span>
-              </li>
-            ))}
-          </ul>
           <p className="text-xs text-muted-foreground">
             For this workout only. Your plan, warm-up and rest times stay the
             same.

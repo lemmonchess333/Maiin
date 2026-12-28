@@ -11,6 +11,7 @@ import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
 import { useEffect, useRef, useState } from "react";
 import { doc, type Timestamp } from "firebase/firestore";
 import { Ban, Flag, MessageCircle, MoreHorizontal, Trash2 } from "lucide-react";
+import ReactionMark from "@/components/social/ReactionMark";
 import { PropsIcon } from "@/components/icons/TroposIcons";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
@@ -90,7 +91,7 @@ export default function SpacePostCard({
     if (!liked) {
       setPropsCelebrating(true);
       if (propsTimer.current) clearTimeout(propsTimer.current);
-      propsTimer.current = setTimeout(() => setPropsCelebrating(false), 400);
+      propsTimer.current = setTimeout(() => setPropsCelebrating(false), 480);
     }
     onToggleLike?.();
   };
@@ -457,22 +458,7 @@ export default function SpacePostCard({
                     liked && "text-foreground"
                   )}
                 >
-                  <span className="relative inline-flex items-center justify-center">
-                    {propsCelebrating && (
-                      <span
-                        aria-hidden="true"
-                        data-props-halo=""
-                        className="pointer-events-none absolute inset-0 rounded-full border-2 border-foreground ds-props-halo"
-                      />
-                    )}
-                    <PropsIcon
-                      filled={liked}
-                      className={cn(
-                        "size-4",
-                        propsCelebrating && "ds-props-pop"
-                      )}
-                    />
-                  </span>
+                  <ReactionMark filled={liked} active={propsCelebrating} />
                   {displayLikeCount > 0 ? (
                     <RollingNumber
                       value={displayLikeCount}

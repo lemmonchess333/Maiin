@@ -358,7 +358,7 @@ function BestMoment({
 
 /**
  * Weekly Review (Rev1) — the Monday recap, told as cards (DS3): the week by
- * its name on a photograph, with its numbers and its sessions
+ * its name and covers, with its numbers and its sessions
  * (`ReviewOpening`), its best moment when a new best was set, the muscles
  * its lifts worked (`ReviewMuscles`), on a month's first Monday what Pro
  * did in the month before (App1 Q56, `ProMonthCard`), and the week ahead,
@@ -567,7 +567,7 @@ export default function WeeklyReview() {
         {
           key: "week",
           label: "Your week",
-          photo: !!training,
+          photo: !!training && !sessions.length,
           /* The week as a share card. It was the "Build recap" card at the
              top of the Social feed, which pushed every post down; the recap
              is where a finished week is looked at. */
@@ -628,6 +628,8 @@ export default function WeeklyReview() {
                 label: "What you worked",
                 render: (next: () => void) => (
                   <ReviewMuscles
+                    sessions={sessions.slice(0, 3)}
+                    active={slides[activeSlide]?.key === "muscles"}
                     rows={muscles}
                     foot={
                       <Button variant="neutral" fullWidth onClick={next}>
@@ -659,6 +661,7 @@ export default function WeeklyReview() {
   return (
     <>
       <RecapStory
+        showPrevious
         eyebrow={eyebrow}
         slides={slides}
         onClose={close}

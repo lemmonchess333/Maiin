@@ -50,7 +50,7 @@
  *     options and wrapping; Space/Enter commit the focused option
  *   - 44px touch-target floor, focus ring, reduced-motion-aware
  */
-import { SPRING_SNAP } from "@/lib/motion";
+import { EASE_MOVE, SPRING_SNAP } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { m } from "framer-motion";
@@ -61,6 +61,7 @@ import { haptic } from "@/lib/haptic";
 
 /** Horizontal drag threshold (px) before a track press enters thumb-scrub mode. */
 const SCRUB_THRESHOLD_PX = 6;
+const LABEL_SLIDE = { duration: 0.335, ease: EASE_MOVE };
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
@@ -102,18 +103,20 @@ export interface SegmentedControlProps<T extends string | number> {
   /** `quiet` for a second track on one page: its pill is a soft wash, so
    *  the page keeps one solid one. */
   pill?: "solid" | "quiet";
+  /** Preserve text contrast under a moving solid pill on a row of labels. */
+  clipLabels?: boolean;
   /** Disable the whole group (e.g. a write in progress). */
   disabled?: boolean;
   className?: string;
   ref?: Ref<HTMLDivElement>;
 }
 
-// `scale-[0.97]` sets the `scale` property, which transition-colors leaves
+// The press sets the `scale` property, which transition-colors leaves
 // out, so the press would snap. The default list eases it with the
 // colours, at DESIGN_GUIDE §8's 150ms curve.
 const OPTION_BASE = [
   "relative min-h-[44px] rounded-full text-sm",
-  "active:scale-[0.97] motion-safe:transition",
+  "motion-safe:active:scale-[0.985] motion-safe:transition motion-safe:duration-150 motion-safe:active:duration-[80ms]",
   "disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 ].join(" ");
@@ -128,6 +131,7 @@ function SegmentedControl<T extends string | number>({
   layout = "fill",
   size = "md",
   pill = "solid",
+  clipLabels = false,
   disabled = false,
   className,
   ref,
@@ -178,6 +182,7 @@ function SegmentedControl<T extends string | number>({
     y: number;
     scaleX: number;
     sameWidth: boolean;
+    labelOffsets?: number[];
   } | null>(null);
 
   const isOptionEnabled = (i: number) => !disabled && !options[i]?.disabled;
@@ -208,6 +213,20 @@ function SegmentedControl<T extends string | number>({
               y: from.offsetTop - to.offsetTop,
               scaleX: from.offsetWidth / to.offsetWidth,
               sameWidth: Math.abs(from.offsetWidth - to.offsetWidth) <= 1,
+              labelOffsets:
+                clipLabels &&
+                !slim &&
+                !reducedMotion &&
+                options.every(
+                  (o, i) =>
+                    typeof o.label === "string" &&
+                    btnRefs.current[i]?.offsetTop === to.offsetTop
+                )
+                  ? options.map(
+                      (_, i) =>
+                        (btnRefs.current[i]?.offsetLeft ?? 0) - to.offsetLeft
+                    )
+                  : undefined,
             }
           : null
       );
@@ -343,6 +362,7 @@ function SegmentedControl<T extends string | number>({
     slide && slide.to === value && slide.sameWidth
       ? { x: slide.x, y: slide.y }
       : false;
+  const clip = animateSlide && thumbFrom && slide?.labelOffsets;
   const animateTabUnderline =
     Boolean(MotionSpan) &&
     !reducedMotion &&
@@ -422,6 +442,7 @@ function SegmentedControl<T extends string | number>({
             className={cn(
               OPTION_BASE,
               "font-semibold",
+              clip && selected && "z-20",
               slim && "flex-1 min-w-fit py-[4px]",
               emphasis === "tabs"
                 ? "flex-1 min-w-max rounded-none px-[8px]"
@@ -496,14 +517,47 @@ function SegmentedControl<T extends string | number>({
                   <MotionSpan
                     initial={thumbFrom}
                     animate={{ x: 0, y: 0 }}
-                    transition={SPRING_SNAP}
+                    transition={clip ? LABEL_SLIDE : SPRING_SNAP}
                     aria-hidden="true"
-                    className={cn("absolute inset-0 z-0 rounded-full", thumb)}
-                  />
+                    className={cn(
+                      "pointer-events-none absolute inset-0 rounded-full",
+                      thumb,
+                      clip ? "z-20 overflow-hidden" : "z-0"
+                    )}
+                    onAnimationComplete={
+                      clip
+                        ? () =>
+                            setSlide((current) =>
+                              current === slide ? null : current
+                            )
+                        : undefined
+                    }
+                  >
+                    {clip && thumbFrom && (
+                      // Undo the translation on the text so only the clip moves.
+                      <MotionSpan
+                        initial={{ x: -thumbFrom.x }}
+                        animate={{ x: 0 }}
+                        transition={LABEL_SLIDE}
+                        className={cn("absolute inset-0", thumbText)}
+                      >
+                        {options.map((o, j) => (
+                          <span
+                            key={o.value}
+                            className="absolute inset-0 flex items-center justify-center whitespace-nowrap"
+                            style={{ transform: `translateX(${clip[j]}px)` }}
+                          >
+                            {o.label}
+                          </span>
+                        ))}
+                      </MotionSpan>
+                    )}
+                  </MotionSpan>
                 )}
                 <span
                   className={cn(
                     "relative z-10",
+                    clip && "text-muted-foreground",
                     layout === "fill" && "block min-w-0 max-w-full truncate"
                   )}
                 >

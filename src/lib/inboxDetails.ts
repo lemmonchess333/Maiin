@@ -29,8 +29,8 @@ export interface InboxDetail {
   comment?: string;
 }
 
-/** How long an answer is used again, so opening the inbox twice in a row
- *  reads nothing twice. */
+/** Reuse post labels and avatars across quick visits. Never cache the
+ *  words of a comment here. */
 const FRESH_MS = 5 * 60_000;
 /** A notice is written in the same call as the comment it tells of, a
  *  moment after it. */
@@ -74,10 +74,8 @@ async function readComment(
   path: [string, ...string[]],
   n: NotificationItem
 ): Promise<string | undefined> {
-  if (n.commentId && n.activityId && n.type === "comment") {
-    const snap = await getDoc(
-      doc(db, "comments", n.activityId, "items", n.commentId)
-    );
+  if (n.commentId) {
+    const snap = await getDoc(doc(db, ...path, n.commentId));
     const row = snap.exists() ? snap.data() : null;
     if (!row || row.authorId !== n.fromUserId || typeof row.text !== "string")
       return undefined;
@@ -96,13 +94,17 @@ async function readComment(
       limit(5)
     )
   );
-  const own = snap.docs
+  const matches = snap.docs
     .map((d) => d.data())
-    .find(
+    .filter(
       (c) =>
         c.authorId === n.fromUserId &&
         told - createdAtMs(c.createdAt) < SAME_CALL_MS
     );
+  // Before notifications named the exact comment, a pair of quick
+  // replies could both match this delivery. Show no guess.
+  if (matches.length !== 1) return undefined;
+  const own = matches[0];
   const text =
     typeof own?.text === "string" ? own.text.replace(/\s+/g, " ").trim() : "";
   if (!text) return undefined;
@@ -137,15 +139,11 @@ export async function inboxDetail(
     const { activityId } = n;
     const [post, comment] = await Promise.all([
       quiet(once(`${reader}/post/${activityId}`, () => readPost(activityId))),
-      n.type === "comment" && n.commentId
+      // Re-read comment text on each visit, including older notices with
+      // no ID. A cached preview could outlive deletion or revoked access.
+      n.type === "comment"
         ? quiet(readComment(["comments", activityId, "items"], n))
-        : n.type === "comment"
-          ? quiet(
-              once(`${reader}/comment/${n.id}`, () =>
-                readComment(["comments", activityId, "items"], n)
-              )
-            )
-          : undefined,
+        : undefined,
     ]);
     return { ...post, comment };
   }
@@ -154,9 +152,7 @@ export async function inboxDetail(
     return {
       title: spaceDef(spaceId)?.name,
       comment: await quiet(
-        once(`${reader}/comment/${n.id}`, () =>
-          readComment(["spaces", spaceId, "posts", postId, "comments"], n)
-        )
+        readComment(["spaces", spaceId, "posts", postId, "comments"], n)
       ),
     };
   }

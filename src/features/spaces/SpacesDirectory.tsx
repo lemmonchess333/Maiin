@@ -30,6 +30,8 @@ import { useMemo, useState } from "react";
 import EmptyState from "@/components/ui/EmptyState";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import PhotoCaption from "@/components/ui/PhotoCaption";
+import { RaceTicketStub } from "./RaceTicket";
+import { rememberRaceCover } from "./raceCover";
 import RaceFilterChips from "./RaceFilterChips";
 import {
   ALL_RACE_FILTERS,
@@ -130,36 +132,45 @@ function SpaceCard({
   return (
     <Link
       to={`/space/${def.id}`}
+      onClick={event && photo ? rememberRaceCover : undefined}
       className={cn(
-        "relative shrink-0 snap-start rounded-2xl overflow-hidden surface-flat",
-        CARD_SIZE[size].box,
+        "relative shrink-0 snap-start rounded-2xl overflow-hidden",
+        event && "w-[236px]",
+        !event && "surface-flat",
         photo ? PRESS_PHOTO : PRESS_CARD
       )}
-      style={photo ? undefined : { backgroundColor: accent(0.08) }}
     >
-      {/* Every photo card on the one dark shade (PhotoCaption's scrim),
+      <div
+        className={cn(
+          "relative overflow-hidden",
+          CARD_SIZE[size].box,
+          event && "min-h-[9.5em]"
+        )}
+        style={photo ? undefined : { backgroundColor: accent(0.08) }}
+      >
+        {/* Every photo card on the one dark shade (PhotoCaption's scrim),
           with no tint of its own, so the white words read alike on each. */}
-      {photo ? (
-        <img
-          src={photo}
-          alt=""
-          aria-hidden
-          className="absolute inset-0 size-full object-cover"
-        />
-      ) : (
-        <Icon
-          size={96}
-          className="absolute -right-3 -bottom-4"
-          style={{
-            color: accent(),
-            opacity: 0.16,
-            transform: "rotate(-10deg)",
-          }}
-          aria-hidden
-        />
-      )}
+        {photo ? (
+          <img
+            src={photo}
+            alt=""
+            aria-hidden
+            className="absolute inset-0 size-full object-cover"
+          />
+        ) : (
+          <Icon
+            size={96}
+            className="absolute -right-3 -bottom-4"
+            style={{
+              color: accent(),
+              opacity: 0.16,
+              transform: "rotate(-10deg)",
+            }}
+            aria-hidden
+          />
+        )}
 
-      {/* The card is named by its words, so the caption comes first in
+        {/* The card is named by its words, so the caption comes first in
           the page's order and the Space's name leads its name, "space"
           unseen after it, then the tags drawn over the picture: Voice Control is spoken to with the
           words on the screen (WCAG 2.5.3, Label in Name). The tags are
@@ -168,95 +179,83 @@ function SpaceCard({
           a long name wraps at a word rather than being cut on its first
           line. The tags below sit over the caption's scrim (z-10), which
           reaches them at larger text. */}
-      <PhotoCaption onPhoto={!!photo} className="px-3.5">
-        <p
-          className={`${CARD_SIZE[size].name} font-bold leading-tight line-clamp-2 break-words ${
-            photo ? "text-white" : "text-foreground"
-          }`}
-        >
-          {def.name}
-        </p>
-        <span className="sr-only"> space</span>
-        {(event || people) && (
+        <PhotoCaption onPhoto={!!photo} className="px-3.5">
           <p
-            className={`text-micro font-medium mt-0.5 flex items-center gap-1 ${
-              photo ? "text-white/85" : "text-muted-foreground"
+            className={`${CARD_SIZE[size].name} font-bold leading-tight line-clamp-2 break-words ${
+              photo ? "text-white" : "text-foreground"
             }`}
           >
-            {event ? (
-              /* Runna's race-card anatomy: race day + city, not a member
-               count (membership lives on the space page header). */
-              <span className="truncate">
-                <span
-                  className={
-                    event.dateKey < localDateString()
-                      ? undefined
-                      : "font-mono tabular-nums"
-                  }
-                >
-                  {event.dateKey < localDateString()
-                    ? "Next date TBA"
-                    : formatRaceEventDate(event)}
-                </span>
-                {" · "}
-                {event.city} {event.countryFlag}
-              </span>
-            ) : (
-              <>
-                <Users className="size-3" aria-hidden />
-                {people === "fillingUp" ? (
-                  <span>{FILLING_UP}</span>
-                ) : (
-                  <span>{people?.count.toLocaleString()} members</span>
-                )}
-              </>
-            )}
+            {def.name}
           </p>
-        )}
-      </PhotoCaption>
-      {event && (
-        <span
-          className={`absolute z-10 top-2.5 left-2.5 inline-flex items-center px-2 py-0.5 rounded-full text-micro font-semibold ${
-            photo
-              ? "bg-black/55 text-white backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-              : ""
-          }`}
-          /* Same chip grammar as Joined. On a photo the pill is the SCRIM
+          <span className="sr-only"> space</span>
+          {(event || people) && (
+            <p
+              className={`text-micro font-medium mt-0.5 flex items-center gap-1 ${
+                photo ? "text-white/85" : "text-muted-foreground"
+              }`}
+            >
+              {event ? (
+                <span className="truncate">
+                  {event.city} {event.countryFlag}
+                </span>
+              ) : (
+                <>
+                  <Users className="size-3" aria-hidden />
+                  {people === "fillingUp" ? (
+                    <span>{FILLING_UP}</span>
+                  ) : (
+                    <span>{people?.count.toLocaleString()} members</span>
+                  )}
+                </>
+              )}
+            </p>
+          )}
+        </PhotoCaption>
+        {event && (
+          <span
+            className={`absolute z-10 top-2.5 left-2.5 inline-flex items-center px-2 py-0.5 rounded-full text-micro font-semibold ${
+              photo
+                ? "bg-black/55 text-white backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
+                : ""
+            }`}
+            /* Same chip grammar as Joined. On a photo the pill is the SCRIM
              register (photo-overlay text is white-over-dark-scrim in both
              themes — THEME.scrim's rule): the previous white pill carried
              the accent as ink, which measured 3.19:1 at this size on the
              fixed white — in BOTH themes, since the pill never changed.
              On the themed fallback card the tint stays and the ink takes
              the accent's -strong step. */
-          style={
-            photo
-              ? undefined
-              : { background: accent(0.12), color: ACCENT_INK[def.accent] }
-          }
-        >
-          <span>
-            <InlineNumerals>{raceDistanceLabel(event)}</InlineNumerals>
+            style={
+              photo
+                ? undefined
+                : { background: accent(0.12), color: ACCENT_INK[def.accent] }
+            }
+          >
+            <span>
+              <InlineNumerals>{raceDistanceLabel(event)}</InlineNumerals>
+            </span>
           </span>
-        </span>
-      )}
+        )}
 
-      {joined && (
-        <span
-          className={`absolute z-10 top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-micro font-semibold ${
-            photo
-              ? "bg-black/55 text-white backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-              : ""
-          }`}
-          style={
-            photo
-              ? undefined
-              : { background: accent(0.12), color: ACCENT_INK[def.accent] }
-          }
-        >
-          <Check className="size-3" aria-hidden />
-          Joined
-        </span>
-      )}
+        {joined && (
+          <span
+            className={`absolute z-10 top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-micro font-semibold ${
+              photo
+                ? "bg-black/55 text-white backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
+                : ""
+            }`}
+            style={
+              photo
+                ? undefined
+                : { background: accent(0.12), color: ACCENT_INK[def.accent] }
+            }
+          >
+            <Check className="size-3" aria-hidden />
+            Joined
+          </span>
+        )}
+      </div>
+      {event && <RaceTicketStub event={event} compact />}
     </Link>
   );
 }
@@ -316,6 +315,7 @@ function SpaceSearchRow({ def }: { def: SpaceDef }) {
   return (
     <Link
       to={`/space/${def.id}`}
+      onClick={event && photo ? rememberRaceCover : undefined}
       className={cn(
         "flex items-center gap-3 min-h-14 rounded-xl bg-card surface-flat p-3",
         PRESS_CARD

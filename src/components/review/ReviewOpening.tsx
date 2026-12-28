@@ -1,3 +1,4 @@
+import WeekCovers from "@/components/review/WeekCovers";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { HeroTitle, PhotoHeroFrame } from "@/components/home/SessionHero";
@@ -141,7 +142,7 @@ function SessionTile({ session }: { session: ReviewSession }) {
 
 /**
  * The weekly review's first page for a week with training in it (owner, 26
- * December 2026): the week's name on a photograph, what was done, its three
+ * December 2026): the week's name and photographs, what was done, its three
  * figures, and a tile a session, each the way to that session. What else
  * the week held is ruled rows under them.
  */
@@ -163,22 +164,35 @@ export default function ReviewOpening({
   const { lifts, runs, ofPlanned } = training;
   const total = (lifts?.done ?? 0) + (runs?.count ?? 0);
   const before = beforeLine(training.moreThanWeekBefore);
+  const summary = (
+    <>
+      <p className="mt-2 text-base font-semibold text-foreground">
+        <InlineNumerals>{doneLine(training, firstDays)}</InlineNumerals>
+      </p>
+      {before && (
+        <p className="text-sm text-muted-foreground" data-week-before>
+          <InlineNumerals>{before}</InlineNumerals>
+        </p>
+      )}
+    </>
+  );
   return (
     <>
-      <PhotoHeroFrame story photo={photo}>
-        <HeroTitle title={title} oneLine />
-        <p className="mt-2 text-base font-semibold text-foreground">
-          <InlineNumerals>{doneLine(training, firstDays)}</InlineNumerals>
-        </p>
-        {before && (
-          <p className="text-sm text-muted-foreground" data-week-before>
-            <InlineNumerals>{before}</InlineNumerals>
-          </p>
-        )}
-      </PhotoHeroFrame>
+      {sessions.length ? (
+        <div className="@container text-center">
+          <HeroTitle title={title} oneLine />
+          <WeekCovers covers={sessions.slice(0, 3)} />
+          {summary}
+        </div>
+      ) : (
+        <PhotoHeroFrame story photo={photo}>
+          <HeroTitle title={title} oneLine />
+          {summary}
+        </PhotoHeroFrame>
+      )}
       {/* The counts count up as the review opens (DS3), the moment they are
           the news; plain text under Reduce Motion, from the first paint. */}
-      <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(5em,1fr))] gap-x-3 gap-y-2 border-t border-transparent pt-4 dark:border-border">
+      <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(5em,1fr))] gap-x-3 gap-y-2 border-t border-transparent pt-4 text-center dark:border-border">
         <Figure
           value={<AnimatedNumber value={total} duration={COUNT_SECONDS} />}
           label={

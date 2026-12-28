@@ -2457,7 +2457,16 @@ export default function Onboarding() {
         {/* Not over the photograph, where it stood on the lifter's face and
             the heading says where this is. */}
         <span className="text-center text-muted-foreground">
-          {!revealCover && chapters[chapter]}
+          {!revealCover && (
+            <>
+              {chapters[chapter]}
+              {flow.includes(step) && (
+                <span className="block text-xs font-mono tabular-nums">
+                  Step {flow.indexOf(step) + 1} of {flow.length}
+                </span>
+              )}
+            </>
+          )}
         </span>
         <div className="-mr-[12px] flex justify-self-end">
           {!user && <SetupTheme photo={!!revealCover} />}

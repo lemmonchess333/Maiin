@@ -43,6 +43,7 @@ import { formatKitLoad, kitLoadIn } from "@/features/program/loadSteps";
 import { getFormArtCutout } from "@/lib/formArtCutouts";
 import { liftCardStory } from "@/lib/liftShareCard";
 import FinishFigure from "@/components/workout/FinishFigure";
+import FirstLiftMedal from "@/components/workout/FirstLiftMedal";
 import FinishHero from "@/components/workout/FinishHero";
 import FinishWeek from "@/components/workout/FinishWeek";
 import { useSessionWeek } from "@/hooks/useSessionWeek";
@@ -458,19 +459,26 @@ export default function SessionCompleteScreen({
           exerciseId: rewardExerciseId,
         }
       : leadArt;
-  const picture = object ? (
-    <FinishFigure
-      src={formArtCutoutUrl(object.cutout)}
-      leadDrawing={object.exerciseName}
-      floor={object.cutout}
-      className="exercise-drawing"
-    />
-  ) : hasMuscleFigure(muscleCategories) ? (
-    <MiniMuscleFigure
-      categories={muscleCategories}
-      className="h-[85%] max-h-72 w-auto"
-    />
-  ) : null;
+  // Only an acknowledged receipt can reveal the first-lift award. The
+  // workout save already owns the success haptic. A retry for the same
+  // id updates this screen without mounting another ceremony.
+  const firstLift = reward?.moment.kind === "firstSession" && !!savedWorkoutId;
+  const picture =
+    firstLift && saveStatus === "synced" ? (
+      <FirstLiftMedal key={savedWorkoutId} celebrate />
+    ) : object ? (
+      <FinishFigure
+        src={formArtCutoutUrl(object.cutout)}
+        leadDrawing={object.exerciseName}
+        floor={object.cutout}
+        className="exercise-drawing"
+      />
+    ) : hasMuscleFigure(muscleCategories) ? (
+      <MiniMuscleFigure
+        categories={muscleCategories}
+        className="h-[85%] max-h-72 w-auto"
+      />
+    ) : null;
 
   /* Its end is its start and the time it took, as the caption counts it;
      without a start, the day the screen opened. */
@@ -526,7 +534,7 @@ export default function SessionCompleteScreen({
               review={!saved}
               kicker={kicker}
               tone={reward?.tone ?? null}
-              confetti={reward?.confetti ?? false}
+              confetti={!firstLift && (reward?.confetti ?? false)}
               picture={picture}
               title={heading}
               titleRef={titleRef}

@@ -1,7 +1,10 @@
+import WeekCovers from "@/components/review/WeekCovers";
+import { rememberReviewStack } from "@/lib/reviewCovers";
 import type { CSSProperties, ReactNode } from "react";
+import FirstLiftMedal from "@/components/workout/FirstLiftMedal";
 import { Link } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
-import { LiftIcon, StreakIcon } from "@/components/icons/TroposIcons";
+import { ChevronRight, ShieldCheck } from "lucide-react";
+import { LiftIcon } from "@/components/icons/TroposIcons";
 import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { formatKitLoad } from "@/features/program/loadSteps";
@@ -30,6 +33,7 @@ function Disc({ children }: { children: ReactNode }) {
 }
 
 function RewardPicture({ reward }: { reward: LastReward }) {
+  if (reward.first && reward.sport === "lift") return <FirstLiftMedal />;
   const cutout = reward.exerciseId ? getFormArtCutout(reward.exerciseId) : null;
   const src =
     reward.sport === "run"
@@ -61,7 +65,7 @@ const ROW = cn(
 /**
  * The line at the head of Home's week card on a day with something to say
  * about the person (`homeMoment`): one picture, one fact, and a tap to what
- * it is about. The flame opens the streak's days, last week its review, and
+ * it is about. The shield opens the streak's days, last week its review, and
  * a first or a best the session it was in.
  */
 export default function HomeMomentRow({
@@ -102,15 +106,19 @@ export default function HomeMomentRow({
       >
         {moment.kind === "streak" ? (
           <Disc>
-            <StreakIcon className="size-8" />
+            <ShieldCheck className="size-8" />
           </Disc>
         ) : moment.kind === "review" ? (
-          <img
-            src={reviewPhoto(moment.weekKey, moment)}
-            alt=""
-            draggable={false}
-            className="size-[72px] rounded-lg object-cover object-[50%_20%]"
-          />
+          moment.covers?.length ? (
+            <WeekCovers covers={moment.covers} mini />
+          ) : (
+            <img
+              src={reviewPhoto(moment.weekKey, moment)}
+              alt=""
+              draggable={false}
+              className="size-[72px] rounded-lg object-cover object-[50%_20%]"
+            />
+          )
         ) : (
           <RewardPicture reward={moment.reward} />
         )}
@@ -179,7 +187,17 @@ export default function HomeMomentRow({
               : `/${moment.reward.sport === "run" ? "run" : "workout"}/${moment.reward.id}`
           }
           className={ROW}
-          onClick={opened}
+          onClick={(event) => {
+            if (
+              moment.kind === "review" &&
+              moment.covers?.length &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.shiftKey
+            )
+              rememberReviewStack(event.currentTarget, moment.covers);
+            opened();
+          }}
         >
           {words}
         </Link>

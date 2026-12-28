@@ -326,6 +326,9 @@ describe("Supersets", () => {
     tick();
     tick();
     const dial = screen.getByRole("dialog", { name: "Between sets" });
+    fireEvent.click(
+      within(dial).getByRole("button", { name: /Rest options/ })
+    );
     fireEvent.click(within(dial).getByRole("button", { name: "Undo set" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(resting()).toBeNull();

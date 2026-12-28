@@ -71,3 +71,20 @@ Keep the original Food page, including its dial, date strip, three macros, inlin
 - **Shared activities.** Give props uses the open hand. Count each giver once per post. Keep the named giver and accessible post context in the inbox. Reserve Back for navigation.
 
 Keep all actions usable with larger text, at least 44-pixel touch targets and reduced motion. Announce changes without relying on colour or animation.
+
+## Restoration after build 39
+
+For the detailed decisions on the 23 original screens, use [the design log](DESIGN_DECISIONS.md#14be-home-has-a-word-for-the-person-and-the-week-is-told-full-screen-owner-26-december-2026) and the preceding sections. The following additions restore the selected interactions on top of those decisions.
+
+- **Between sets** follows the middle 26 v2 study. Tap the compact clock to expand. Pause at 1:08 of 1:30, return to Sets, then reopen. The number and all 68 lit marks must still agree. At zero the ring empties, the middle button restarts and View next set preserves the log. The compact button becomes Reset rest. Tap the digits for presets or Undo, and the saved row to correct the set. The Lock Screen uses the system countdown in a static rim. Check the paused and expired states, hidden details and return on a real phone.
+- **Shorter lift** keeps the same drawings and rows when switching from the full duration. The working set marks shrink in place. Confirming a shorter duration applies only to the current workout.
+- **Rest day** opens Take a minute. The four scenes live in the breathing guide. Changing scenery pauses it. Ending or completing a breath cycle never records training.
+- **Measurements** are separate from weight readings. Progress → Body lets someone compare two dates, edit a reading or delete it. The illustration marks the measurement sites without estimating the person's proportions. A write needs the signed-in owner, current health consent, agreement to save measurements and an online transaction. A stale revision cannot overwrite a newer reading. Existing owner-only progress check-in rules cover these records.
+- **First week** keeps the earned medal and review covers tied to the saved sessions. The streak explanation, the easier option under the session and the single compact Home message follow the later Home decision. A second coaching observation stays deferred.
+- **Race ticket** uses the event place on Social. The countdown follows the selected day. The Discussion tab preserves existing posts, links and access rules. No event photograph substitutes for a member's own image.
+- **Food** retains its original layout. The portion ruler, copy preview and water glass use the revised timing. A meal image in the copy sheet comes from the device if available.
+- **Setup** keeps the chapter rail and shows where the person is in their current path. When the schedule changes, the week preview announces the affected days.
+
+### Bundle review
+
+The extra code in TrendWeight keeps the cursor on a calendar date, including across gaps. The race ticket and its controls share useRaceCohort. WeeklyReview aligns covers to each saved session as the reader moves. BodyMeasurements and FirstLiftMedal have separate entries in the size baseline. The total limit, growth tolerance and startup preloads are unchanged.

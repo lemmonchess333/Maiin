@@ -585,6 +585,29 @@ describe("SessionCompleteScreen — the reward and the summary (DS4)", () => {
     expect(hapticMock).not.toHaveBeenCalled();
   });
 
+  it("reveals the first lift medal only after sync and keeps the same medal on rerenders", () => {
+    const view = (saveStatus: "queued" | "synced" | "needs-attention") => (
+      <SessionCompleteScreen
+        {...screenProps({
+          saved: true,
+          moments: [{ kind: "firstSession" }],
+          saveStatus,
+          savedWorkoutId: "first-lift",
+        })}
+      />
+    );
+    const { container, rerender } = render(view("queued"));
+    const medal = () => container.querySelector(".first-lift-award");
+    expect(medal()).toBeNull();
+    rerender(view("needs-attention"));
+    expect(medal()).toBeNull();
+    rerender(view("synced"));
+    const awarded = medal();
+    expect(awarded).not.toBeNull();
+    rerender(view("synced"));
+    expect(medal()).toBe(awarded);
+  });
+
   it("plays the kinetic pulse ring and haptic for a first without canvas confetti, and skips both under Reduce Motion", async () => {
     confetti.mockClear();
     hapticMock.mockClear();

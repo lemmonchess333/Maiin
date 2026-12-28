@@ -30,7 +30,7 @@ describe("RunControlButton — base contract", () => {
     const cls = screen.getByRole("button").className;
     expect(cls).toContain("rounded-xl");
     expect(cls).not.toContain("rounded-full");
-    expect(cls).toContain("active:scale-[0.97]");
+    expect(cls).toContain("motion-safe:active:scale-[0.985]");
   });
 
   it("focus ring is present for keyboard navigation", () => {

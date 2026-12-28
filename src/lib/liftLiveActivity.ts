@@ -78,6 +78,8 @@ export interface LiftCardSession {
   name: string;
   /** The lead lift's drawing, or null for none. */
   art: LiftArtId | null;
+  /** No illustration if the upcoming exercise has no approved pose. */
+  nextArt?: LiftArtId | null;
   /** The set the cursor is on; null once every set is done. */
   set: LiftCardSet | null;
   /** Sets done that count, for the card once every set is done. */
@@ -108,7 +110,6 @@ const GLOW = mixHex(CARD_BG, LIFT, 0.22);
  *  heuristic, from typical digit widths; the backlog's device rows
  *  confirm it). A rest's countdown is short and takes the run's size. */
 const SET_FIGURE_PT = 28;
-const REST_FIGURE_PT = 34;
 
 /* A placeholder where the plugin's types want the value itself: it reads
    `{{key}}` from the update's data for any property. */
@@ -167,7 +168,8 @@ const textFigure = (fontSize: number): LayoutElement => ({
 const countdown = (
   endsAt: number,
   fontSize: number,
-  alignment?: "center"
+  alignment?: "center",
+  width?: number
 ): LayoutElement => ({
   type: "timer",
   properties: [
@@ -180,6 +182,7 @@ const countdown = (
     { color: "#FFFFFF" },
     { monospacedDigit: true },
     ...(alignment ? [{ alignment }] : []),
+    ...(width ? [{ width }] : []),
   ],
 });
 
@@ -238,28 +241,144 @@ const pictureRow = (
 
 /** The Lock Screen card: the picture row in the lift's light, with the
  *  session's name in its top corner. */
-function cardLayout(art: LiftArtId | null, rest: Rest | null): ActivityLayout {
+function cardLayout(
+  art: LiftArtId | null,
+  rest: Rest | null,
+  paused: boolean
+): ActivityLayout {
+  if (rest || paused) {
+    // ActivityKit owns the countdown while the web view sleeps. A static
+    // segmented frame avoids implying that the last measured progress is live.
+    const ring: LayoutElement = {
+      type: "container",
+      properties: [
+        { direction: "stack" },
+        { insideAlignment: "center" },
+        { width: 90 },
+        { height: 90 },
+      ],
+      children: [
+        {
+          type: "image",
+          properties: [
+            { asset: "rest-dial" },
+            { resizable: true },
+            { contentMode: "fit" },
+            { width: 90 },
+            { height: 90 },
+          ],
+        },
+        rest ? countdown(rest.endsAt, 23, "center", 68) : textFigure(23),
+      ],
+    };
+    return {
+      type: "container",
+      properties: [
+        { direction: "vertical" },
+        { insideAlignment: "leading" },
+        { spacing: 6 },
+        { padding: 12 },
+      ],
+      children: [
+        {
+          type: "container",
+          properties: [
+            { direction: "horizontal" },
+            { insideAlignment: "center" },
+            { spacing: 6 },
+          ],
+          children: [
+            glyph(16),
+            {
+              type: "text",
+              properties: [
+                { text: "Tropos" },
+                { fontSize: 15 },
+                { fontWeight: "bold" },
+                { color: "#FFFFFF" },
+              ],
+            },
+            { type: "spacer", properties: [] },
+            {
+              type: "text",
+              properties: [
+                { text: "{{name}}" },
+                { fontSize: 13 },
+                { color: TEXT_MUTED },
+                { lineLimit: 1 },
+              ],
+            },
+          ],
+        },
+        {
+          type: "container",
+          properties: [
+            { direction: "horizontal" },
+            { insideAlignment: "center" },
+            { spacing: 10 },
+          ],
+          children: [
+            ring,
+            {
+              type: "container",
+              properties: [
+                { direction: "vertical" },
+                { insideAlignment: "leading" },
+                { spacing: 3 },
+              ],
+              children: [
+                {
+                  type: "text",
+                  properties: [
+                    { text: "{{nextLabel}}" },
+                    { fontSize: 12 },
+                    { fontWeight: "semibold" },
+                    { color: LIFT_LIGHT },
+                    { lineLimit: 2 },
+                  ],
+                },
+                {
+                  type: "text",
+                  properties: [
+                    { text: "{{nextName}}" },
+                    { fontSize: 17 },
+                    { fontWeight: "bold" },
+                    { color: "#FFFFFF" },
+                    { lineLimit: 2 },
+                  ],
+                },
+                {
+                  type: "text",
+                  properties: [
+                    { text: "{{nextLoad}}" },
+                    { fontSize: 14 },
+                    { color: TEXT_MUTED },
+                    { lineLimit: 2 },
+                  ],
+                },
+              ],
+            },
+            { type: "spacer", properties: [] },
+            ...(art ? [drawing(art, 54)] : []),
+          ],
+        },
+      ],
+    } as ActivityLayout;
+  }
   return {
     type: "container",
     properties: [{ direction: "stack" }, { insideAlignment: "top-trailing" }],
     children: [
-      pictureRow(
-        art,
-        POSE_HEIGHT_PT,
-        rest
-          ? countdown(rest.endsAt, REST_FIGURE_PT)
-          : textFigure(SET_FIGURE_PT),
-        [
-          { padding: 14 },
-          {
-            backgroundGradient: {
-              colors: [GLOW, CARD_BG, CARD_BG],
-              startPoint: "bottomLeading",
-              endPoint: "topTrailing",
-            },
+      pictureRow(art, POSE_HEIGHT_PT, textFigure(SET_FIGURE_PT), [
+        { padding: 14 },
+        {
+          backgroundGradient: {
+            colors: [GLOW, CARD_BG, CARD_BG],
+            startPoint: "bottomLeading",
+            endPoint: "topTrailing",
           },
-        ]
-      ),
+        },
+      ]),
       {
         type: "text",
         properties: [
@@ -402,13 +521,33 @@ function wanted(): {
   data: Record<string, string>;
   art: LiftArtId | null;
   rest: Rest | null;
+  paused: boolean;
 } | null {
   if (!session || !liveActivitiesOn()) return null;
   const phase = phaseNow();
   const paused = phase === "rest" ? rest?.pausedSeconds : undefined;
   const hidden = hideLiftDetails();
-  const art = hidden ? null : session.art;
-  const data = liftCardData(session, phase);
+  const resting = phase === "rest";
+  const art = hidden
+    ? null
+    : resting && session.nextArt !== undefined
+      ? session.nextArt
+      : session.art;
+  const data = liftCardData({ ...session, art }, phase);
+  if (resting) {
+    data.nextLabel =
+      paused !== undefined
+        ? "Rest paused"
+        : hidden
+          ? "Rest"
+          : `Next · ${session.set?.setLabel ?? ""}`;
+    data.nextName = hidden ? "Open Tropos" : (session.set?.exerciseName ?? "");
+    data.nextLoad = hidden
+      ? "for details"
+      : paused !== undefined
+        ? [session.set?.setLabel, session.set?.load].join(" · ")
+        : (session.set?.load ?? "");
+  }
   if (hidden) {
     data.pose = "";
     data.name = "Workout";
@@ -423,10 +562,11 @@ function wanted(): {
   // A rest over shows its words, not its countdown: the set's layout.
   const timed = phase === "rest" && paused === undefined ? rest : null;
   return {
-    layoutKey: `${art ?? ""}|${timed ? timed.endsAt : "set"}`,
+    layoutKey: `${art ?? ""}|${timed ? timed.endsAt : paused !== undefined ? "paused" : "set"}`,
     data,
     art,
     rest: timed,
+    paused: paused !== undefined,
   };
 }
 
@@ -477,7 +617,7 @@ async function reconcile(): Promise<void> {
     const plugin = (await loadLiveActivities())?.plugin;
     if (!plugin) return;
     const result = await plugin.startActivity({
-      layout: cardLayout(want.art, want.rest),
+      layout: cardLayout(want.art, want.rest, want.paused),
       dynamicIslandLayout: islandLayout(want.art, want.rest),
       data: want.data,
       behavior: {

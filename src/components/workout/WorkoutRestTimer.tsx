@@ -42,6 +42,7 @@ export interface RestCoach {
 export default function WorkoutRestTimer({
   startedAt,
   initialTarget,
+  onRestart,
   exerciseName,
   next,
   onStop,
@@ -69,6 +70,7 @@ export default function WorkoutRestTimer({
   /** The set the rest leads to, named under the countdown. */
   next?: RestNextSet;
   onStop: () => void;
+  onRestart?: (duration: number) => void;
   onTargetChange?: (nextTarget: number) => void;
   onAnnounce?: (words: string) => void;
   coach?: RestCoach;
@@ -84,6 +86,11 @@ export default function WorkoutRestTimer({
     setTarget(initialTarget);
   }
   const chimeFired = useRef(false);
+  // Retain the last useful duration if subtracting 15 seconds ended the rest.
+  const repeatDuration = useRef(initialTarget);
+  useEffect(() => {
+    if (target > seconds) repeatDuration.current = target;
+  }, [target, seconds]);
   const lastCountdownSec = useRef<number | null>(null);
 
   const announce = useEffectEvent((words: string) => onAnnounce?.(words));
@@ -211,6 +218,15 @@ export default function WorkoutRestTimer({
   return (
     <CompactRestTimer
       endsAt={restEnd({ startedAt, target })}
+      onRestart={
+        onRestart &&
+        (() => {
+          unlockRestAudio();
+          chimeFired.current = false;
+          lastCountdownSec.current = null;
+          onRestart(repeatDuration.current);
+        })
+      }
       title={title}
       saved={saved}
       onUndo={onUndo}

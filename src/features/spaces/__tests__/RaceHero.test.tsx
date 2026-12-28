@@ -18,7 +18,13 @@
  * Every date is derived from the clock.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { addLocalDays, localDateString } from "@/lib/dateHelpers";
 
@@ -46,6 +52,7 @@ vi.mock("../raceEventOverrides", async (importOriginal) => ({
 }));
 
 import RaceHero from "../RaceHero";
+import { raceCoverOrigin, releaseRaceCover } from "../raceCover";
 import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 import {
   deferReads,
@@ -108,6 +115,27 @@ describe("the race hero", () => {
       screen.getByText("Manchester Marathon", { selector: "p" })
     ).toBeInTheDocument();
     expect(link.textContent).toContain("Manchester");
+    expect(link.querySelector(".race-ticket-stub")).toHaveTextContent(
+      "Marathon"
+    );
+  });
+
+  it("hands the tapped photo's position to that destination only once", async () => {
+    trainingFor(63);
+    renderHero();
+    const link = await hero();
+    const cover = link.querySelector("img")!;
+    const source = cover.getAttribute("src");
+    const rect = new DOMRect(16, 112, 358, 192);
+    vi.spyOn(cover, "getBoundingClientRect").mockReturnValue(rect);
+    fireEvent.click(link);
+    expect(raceCoverOrigin(source)).toBeNull();
+    Object.defineProperty(cover, "naturalWidth", { value: 720 });
+    fireEvent.click(link);
+    expect(raceCoverOrigin("/elsewhere.webp")).toBeNull();
+    expect(raceCoverOrigin(source)).toBe(rect);
+    releaseRaceCover(rect);
+    expect(raceCoverOrigin(source)).toBeNull();
   });
 
   it.each([

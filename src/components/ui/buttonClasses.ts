@@ -38,12 +38,12 @@ export const QUIET_PLATE =
   "bg-[var(--quiet-fill)] shadow-[var(--quiet-shadow)]";
 
 /** How far a thing gives under a finger, and how fast: a card by 2%, a
- *  button by 3%, a round one by 5%, each in 120 ms. A big surface moves
+ *  pill by 1.5% and a round button by 5%. A big surface moves
  *  less because the same percentage is more pixels on it. */
 export const PRESS_CARD =
   "active:scale-[0.98] transition-transform duration-[120ms]";
 export const PRESS_BUTTON =
-  "active:scale-[0.97] transition-transform duration-[120ms]";
+  "motion-safe:active:scale-[0.985] motion-safe:transition-transform motion-safe:duration-150 motion-safe:active:duration-[80ms]";
 export const PRESS_ROUND =
   "active:scale-[0.95] transition-transform duration-[120ms]";
 /** A card that is a photograph also darkens by 12%: its edge is the

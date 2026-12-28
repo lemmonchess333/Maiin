@@ -201,9 +201,31 @@ it("requires London's assigned day and sends that day to the training editor", a
   expect(screen.getByText("24–25 April 2027")).toBeInTheDocument();
   expect(train).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Your assigned race day"), {
+    target: { value: "2027-04-25" },
+  });
+  expect(screen.getByTestId("race-days-to-go")).toHaveTextContent(
+    "214 days to go"
+  );
+  fireEvent.change(screen.getByLabelText("Your assigned race day"), {
     target: { value: "2027-04-24" },
   });
+  expect(screen.getByTestId("race-days-to-go")).toHaveTextContent(
+    "213 days to go"
+  );
   expect(train).toBeEnabled();
+  expect(document.querySelector(".race-ticket-stub")).toHaveTextContent(
+    /24–25 Apr.*2027/
+  );
+  fireEvent.click(screen.getByRole("radio", { name: "Discussion" }));
+  expect(await screen.findByRole("radio", { name: "Posts" })).toHaveAttribute(
+    "aria-checked",
+    "true"
+  );
+  expect(train).not.toBeVisible();
+  fireEvent.click(screen.getByRole("radio", { name: "Race day" }));
+  expect(screen.getByLabelText("Your assigned race day")).toHaveValue(
+    "2027-04-24"
+  );
   fireEvent.click(train);
   expect(await screen.findByTestId("training-query")).toHaveTextContent(
     "date=2027-04-24"
@@ -590,8 +612,11 @@ describe("race identity (SOC-P2f)", () => {
 
   it("offers the switch on your race's space and on no other race", async () => {
     renderRace("manchester-marathon");
-    // Once the page's own reads have answered, the switch would be up.
+    // Reading posts is now behind Discussion. Returning to race day
+    // must keep identity controls confined to the viewer's own race.
+    fireEvent.click(await screen.findByRole("radio", { name: "Discussion" }));
     await screen.findByText("No posts from members yet");
+    fireEvent.click(screen.getByRole("radio", { name: "Race day" }));
     expect(
       screen.getByRole("button", { name: "Train for this race" })
     ).toBeInTheDocument();
@@ -972,6 +997,7 @@ describe("Space page — switching spaces", () => {
 
     resumeReads();
     releaseAllReads();
+    fireEvent.click(await screen.findByRole("radio", { name: "Discussion" }));
     await screen.findByText(/Tapering for London\./);
     expect(screen.queryByText(/First 10K done this morning\./)).toBeNull();
   });

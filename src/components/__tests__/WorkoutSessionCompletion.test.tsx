@@ -2212,8 +2212,17 @@ describe("WorkoutSession — timers survive a locked phone", () => {
     expect(region).toHaveTextContent(/^Rest, 1:30$/);
     await background(90_000);
     expect(region).toHaveTextContent(/^Rest over$/);
-    // A rest that is put away takes its words with it.
-    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
+    // At zero the compact action resets rest. Leaving through the dial
+    // takes its words away without logging or undoing a set.
+    expect(
+      screen.getByRole("button", { name: "Reset rest" })
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Open between sets timer/ })
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "View next set" })
+    );
     await vi.waitFor(() =>
       expect(screen.queryByRole("group", { name: "Rest timer" })).toBeNull()
     );
