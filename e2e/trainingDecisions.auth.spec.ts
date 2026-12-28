@@ -161,10 +161,23 @@ test("training advice, saved correction and the next session agree", async ({
     });
     await expect(start).toBeVisible({ timeout: 20_000 });
     const advice = page.getByRole("button", { name: /^Go easier today/ });
-    // Tomorrow's plan is not evidence that a hard run happened yesterday.
-    await expect(advice).toHaveCount(0);
+    // Tomorrow can justify offering a choice. Only a saved effort can
+    // justify telling someone they ran hard yesterday.
+    const expectForecast = async () => {
+      await expect(advice).toContainText("hard run planned tomorrow", {
+        timeout: 20_000,
+      });
+      await expect(advice).not.toContainText(/yesterday|recovering/i);
+    };
+    await expectForecast();
     const plannedRuns = (await current.get()).data()!.runDays;
     expect(plannedRuns).toEqual(state.runDays);
+    await current.update({
+      runDays: [{ ...plannedRuns[0], status: "skipped" }],
+    });
+    await expect(advice).toHaveCount(0);
+    await current.update({ runDays: plannedRuns });
+    await expectForecast();
     const run = root.collection("runs").doc("midnight-run");
     const midnight = new Date(now);
     midnight.setHours(0, 0, 0, 0);
@@ -192,18 +205,18 @@ test("training advice, saved correction and the next session agree", async ({
       });
     }
     await run.update({ date: localDateString(addLocalDays(now, -2)) });
-    await expect(advice).toHaveCount(0);
+    await expectForecast();
     await run.update({ date: localDateString(yesterday), distance: 0 });
-    await expect(advice).toHaveCount(0);
+    await expectForecast();
     await run.update({ distance: 5000 });
-    await expect(advice).toBeVisible();
+    await expect(advice).toContainText("hard run yesterday");
     await run.delete();
-    await expect(advice).toHaveCount(0);
+    await expectForecast();
     // A lift logged yesterday is no reason to go easier (Lift4 (3)): the
     // advice speaks for a hard run alone, and the calendar's "still
     // recovering" guess is retired. With yesterday's squats logged, a hard
     // run beside them brings the run's reason only, and taking the run
-    // away clears the advice while the squats are still there.
+    // away leaves just the forecast while the squats are still there.
     const yesterdaysLift = root.collection("workouts").doc("yesterday-lift");
     await yesterdaysLift.set({
       date: localDateString(yesterday),
@@ -226,7 +239,7 @@ test("training advice, saved correction and the next session agree", async ({
     );
     await expect(advice).not.toContainText(/quads|recovering/i);
     await run.delete();
-    await expect(advice).toHaveCount(0);
+    await expectForecast();
     await yesterdaysLift.delete();
     expect((await current.get()).data()!.workouts).toEqual(state.workouts);
 
