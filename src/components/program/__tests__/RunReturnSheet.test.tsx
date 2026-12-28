@@ -127,6 +127,61 @@ describe("RunReturnSheet — what it offers", () => {
 });
 
 describe("RunReturnSheet — someone on a ladder of stages (E2)", () => {
+  it("puts the stage choices under the photo in a single scroll area", () => {
+    const onStart = vi.fn();
+    const onEasyRun = vi.fn();
+    render(
+      <RunReturnSheet
+        open
+        onClose={vi.fn()}
+        onStart={onStart}
+        onEasyRun={onEasyRun}
+        firstName="Alex"
+        daysAway={24}
+        profile={profile}
+        programState={starterOn(5)}
+        todayKey={TODAY}
+        returnToStage={vi.fn()}
+      />
+    );
+    const heading = screen.getByText("Welcome back, Alex");
+    const area = heading.closest(".overflow-y-auto");
+    expect(area).toContainElement(
+      screen.getByRole("button", { name: RUN_RETURN.stagesBack })
+    );
+    expect(area).toContainElement(
+      screen.getByRole("button", { name: RUN_RETURN.notNow })
+    );
+    expect(
+      screen.getByRole("button", { name: "Close" }).closest(".dark.on-photo")
+    ).not.toBeNull();
+    expect(onStart).not.toHaveBeenCalled();
+    expect(onEasyRun).not.toHaveBeenCalled();
+  });
+
+  it("keeps the scheduled identity when the ladder offers today's session", () => {
+    const { onStart } = setup(16, {
+      ...starterOn(2),
+      runDays: [
+        {
+          id: "stage-2",
+          date: TODAY,
+          weekKey: WEEK,
+          dayIndex: 4,
+          templateId: "run_walk_2",
+          completed: false,
+          type: "easy",
+        },
+      ],
+    } as ProgramState);
+    fireEvent.click(screen.getByRole("button", { name: "Start Run-walk 2" }));
+    expect(onStart).toHaveBeenCalledWith({
+      templateId: "run_walk_2",
+      scheduledRunId: "stage-2",
+      planned: true,
+    });
+  });
+
   it("picks up with the plan's own session after two weeks", async () => {
     const { onStart } = setup(16, starterOn(2));
     expect(
@@ -182,6 +237,9 @@ describe("RunReturnSheet — someone on a ladder of stages (E2)", () => {
       screen.getByRole("button", { name: RUN_RETURN.stagesBack })
     );
     await waitFor(() => expect(refused).toHaveBeenCalled());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t save your choice"
+    );
     expect(
       await screen.findByRole("button", { name: RUN_RETURN.leftOff })
     ).toBeInTheDocument();
@@ -243,6 +301,23 @@ describe("RunReturnSheet — what it says", () => {
 });
 
 describe("RunReturnSheet — today's choices", () => {
+  it("does not present a continuous run as easier than a scheduled run-walk", () => {
+    const onEasyRun = vi.fn();
+    render(
+      <RunReturnSheet
+        open
+        daysAway={16}
+        todayKey={TODAY}
+        planned={{ id: "run_walk_2", dose: null }}
+        onEasyRun={onEasyRun}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.queryByText("Take it easy")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start Run-walk 2" }));
+    expect(onEasyRun).toHaveBeenCalledWith("run_walk_2");
+  });
+
   function renderPlan() {
     const onEasyRun = vi.fn(),
       onClose = vi.fn();

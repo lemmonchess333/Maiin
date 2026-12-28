@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import { canUndoMove, planUndo, type MoveSnapshot } from "../runMoveUndo";
-import { computeRunMove } from "../runReschedule";
+import { computeRunMove, runDaysAfterMove } from "../runReschedule";
 
 const thursday: ScheduledRunDay = {
   id: "tempo",
@@ -63,6 +63,32 @@ describe("Undo a dated run move", () => {
       ...saturday,
       ...computeRunMove(saturday, receipt.day, after.layout),
     }).toEqual(friday);
+  });
+
+  it("undoes a swap by changing the two places back (D4)", () => {
+    const easy: ScheduledRunDay = {
+      ...thursday,
+      id: "easy",
+      templateId: "easy_30",
+      type: "easy",
+      dayIndex: 6,
+      date: "2026-10-31",
+    };
+    const both = { ...before, runs: [thursday, easy] };
+    const receipt = planUndo(both, "tempo", 6, easy)!;
+    const swapped: MoveSnapshot = {
+      ...both,
+      runs: runDaysAfterMove(both.runs, thursday, 6, both.layout, easy)!,
+    };
+    expect(canUndoMove(receipt, both)).toBe(false);
+    expect(canUndoMove(receipt, swapped)).toBe(true);
+    // Once either run is done, the pair must stay put.
+    expect(
+      canUndoMove(receipt, { ...swapped, doneIds: new Set(["tempo"]) })
+    ).toBe(false);
+    expect(
+      canUndoMove(receipt, { ...swapped, doneIds: new Set(["easy"]) })
+    ).toBe(false);
   });
 
   it("cannot return to a missing, undated, past or unchanged slot", () => {

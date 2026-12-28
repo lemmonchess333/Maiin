@@ -13,13 +13,12 @@
  *
  * Its register is `LiftReturnSheet`'s: the gap as a fact with no verdict
  * on it, no count of missed runs, no streak, nothing about what was lost.
- * The running coral is the sheet's identity, as on `FellBehindSheet`.
+ * The same welcome photograph heads both paths through `RunReturnFrame`.
  */
 import { useEffect, useRef, useState } from "react";
-import { RunIcon } from "@/components/icons/TroposIcons";
-import SectionLabel from "@/components/ui/SectionLabel";
+import Button from "@/components/ui/Button";
+import RunReturnFrame from "./RunReturnFrame";
 import InlineNumerals from "@/components/ui/InlineNumerals";
-import { ChoiceSheet, type Choice } from "@/components/ui/ChoiceSheet";
 import { unlockSpeech } from "@/lib/speechUnlock";
 import type { UserProfile } from "@/lib/auth";
 import { runTemplateName } from "@/lib/runLabels";
@@ -34,7 +33,6 @@ import {
 } from "@/features/program/ladderChoice";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
 import type { ProgramState } from "@/features/program/programTypes";
-import { returnGap } from "@/features/program/runReturn";
 import {
   track as trackLifecycleEvent,
   type ReturnChoice,
@@ -51,6 +49,8 @@ export interface StageReturnProps {
   onStart: (run: ReturnRun) => void;
   /** Whole days since the last run that counts. */
   daysAway: number;
+  firstName?: string;
+  lastRunTemplateId?: string;
   profile: UserProfile | null;
   programState: ProgramState | null;
   todayKey: string;
@@ -66,6 +66,8 @@ export default function StageReturnSheet({
   onClose,
   onStart,
   daysAway,
+  firstName,
+  lastRunTemplateId,
   profile,
   programState,
   todayKey,
@@ -98,105 +100,127 @@ export default function StageReturnSheet({
   const name = template ? runTemplateName(template.name, unit) : "";
   const walks = run.planned && isRunWalkTemplateId(run.templateId);
 
+  const [saving, setSaving] = useState<ReturnStage | null>(null);
+  const [failed, setFailed] = useState(false);
   const pickUp = async (choice: ReturnStage) => {
-    if ((await returnToStage(choice, daysAway)).status !== "applied")
-      throw new Error("The stage wasn’t changed");
-    reportChoice(choice === "back" ? "stages_back" : "left_off");
-    setAnswered(true);
+    if (saving) return;
+    setSaving(choice);
+    setFailed(false);
+    try {
+      if ((await returnToStage(choice, daysAway)).status !== "applied") {
+        setFailed(true);
+        return;
+      }
+      reportChoice(choice === "back" ? "stages_back" : "left_off");
+      setAnswered(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(null);
+    }
   };
-
-  const notNow: Choice = {
-    id: "skip",
-    label: "Not now",
-    variant: "ghost",
-    onSelect: async () => {
-      reportChoice("skip");
-    },
-  };
-  // The sheet closes itself once a choice resolves (`ChoiceSheet`), unless
-  // the choice leads to the run.
-  const choices: Choice[] = question
-    ? [
-        {
-          id: "back",
-          label:
-            question.leftOff.stage - question.back.stage === 1
-              ? "Start a stage back"
-              : "Start a few stages back",
-          sublabel: templateOf(question.back.templateId)?.name,
-          pendingLabel: "Saving…",
-          variant: "sport",
-          staysOpen: true,
-          onSelect: () => pickUp("back"),
-        },
-        {
-          id: "left-off",
-          label: "Where I left off",
-          sublabel: templateOf(question.leftOff.templateId)?.name,
-          pendingLabel: "Saving…",
-          variant: "secondary",
-          staysOpen: true,
-          onSelect: () => pickUp("left-off"),
-        },
-        notNow,
-      ]
-    : [
-        {
-          id: "easy-run",
-          label: walks ? `Start ${name}` : "Start with an easy run",
-          variant: "sport",
-          onSelect: async () => {
-            // The run starts as the Run page opens, so its voice cues are
-            // unlocked here, inside the tap, as the run card's Start does.
-            unlockSpeech();
-            reportChoice("easy_run");
-            onStart(run);
-          },
-        },
-        notNow,
-      ];
-
-  const body = question
-    ? "Where do you want to pick up? Going back a little first is the gentler way in."
-    : walks && template
-      ? `Pick up with ${name}. ${runSessionAbout(template).what}`
-      : run.planned
-        ? `Your plan starts you back easy: ${template?.estimatedDuration ?? 20} minutes at a pace you could talk at.`
-        : `A short, easy run is a good way back in: ${template?.estimatedDuration ?? 20} minutes at a pace you could talk at.`;
+  const skip = (
+    <Button
+      variant="ghost"
+      fullWidth
+      disabled={!!saving}
+      onClick={() => {
+        reportChoice("skip");
+        onClose();
+      }}
+    >
+      Not now
+    </Button>
+  );
 
   return (
-    <ChoiceSheet
+    <RunReturnFrame
       open={open}
       onClose={() => {
         reportChoice("dismissed");
         onClose();
       }}
-      title="Welcome back"
+      firstName={firstName}
+      lastRunTemplateId={lastRunTemplateId}
+      daysAway={daysAway}
+      saving={!!saving}
       description={
         question ? "Where to pick up your plan" : "Start again with an easy run"
       }
-      hideHeader
-      choices={choices}
-      logTag="runReturn"
+      footer={
+        !question && (
+          <>
+            <Button
+              variant="neutral"
+              fullWidth
+              size="lg"
+              onClick={() => {
+                // Unlock voice only on the tap that actually starts the run.
+                unlockSpeech();
+                reportChoice("easy_run");
+                onStart(run);
+                onClose();
+              }}
+            >
+              {walks ? `Start ${name}` : "Start with an easy run"}
+            </Button>
+            {skip}
+          </>
+        )
+      }
     >
-      <div className="flex items-start gap-2.5">
-        <RunIcon
-          className="mt-0.5 size-5 shrink-0 text-running"
-          aria-hidden="true"
-        />
-        <div>
-          <SectionLabel>Welcome back</SectionLabel>
-          <p className="text-base font-semibold text-foreground mt-0.5 text-pretty">
-            <InlineNumerals>
-              {`It’s been ${returnGap(daysAway)} since your last run`}
-            </InlineNumerals>
+      {question ? (
+        <>
+          <p className="text-base text-pretty">
+            Where do you want to pick up? Going back a little first is the
+            gentler way in.
           </p>
-        </div>
-      </div>
-
-      <p className="text-sm text-muted-foreground text-pretty">
-        <InlineNumerals>{body}</InlineNumerals>
-      </p>
-    </ChoiceSheet>
+          {(["back", "left-off"] as const).map((choice) => {
+            const back = choice === "back";
+            const session = templateOf(
+              (back ? question.back : question.leftOff).templateId
+            );
+            const label = !back
+              ? "Where I left off"
+              : question.leftOff.stage - question.back.stage === 1
+                ? "Start a stage back"
+                : "Start a few stages back";
+            return (
+              <Button
+                key={choice}
+                variant={back ? "neutral" : "secondary"}
+                fullWidth
+                size="lg"
+                disabled={!!saving}
+                onClick={() => void pickUp(choice)}
+              >
+                {saving === choice ? (
+                  "Saving…"
+                ) : (
+                  <span>
+                    <span className="block">{label}</span>
+                    <span className="block text-sm font-normal">
+                      {session && runTemplateName(session.name, unit)}
+                    </span>
+                  </span>
+                )}
+              </Button>
+            );
+          })}
+          {failed && <p role="alert">Couldn’t save your choice. Try again.</p>}
+          {skip}
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground text-pretty">
+          <InlineNumerals>
+            {walks && template
+              ? `Pick up with ${name}. ${runSessionAbout(template).what}`
+              : run.planned
+                ? `Your plan starts you back easy: ${template?.estimatedDuration ?? 20} minutes at a pace you could talk at.`
+                : `A short, easy run is a good way back in: ${template?.estimatedDuration ?? 20} minutes at a pace you could talk at.`}
+          </InlineNumerals>
+        </p>
+      )}
+    </RunReturnFrame>
   );
 }
