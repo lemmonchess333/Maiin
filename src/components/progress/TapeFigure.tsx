@@ -69,7 +69,7 @@ export default function TapeFigure({ focus }: { focus?: Site }) {
   const id = useId();
   return (
     <svg
-      className="mx-auto w-40 max-w-full h-[190px] @min-[15rem]:absolute @min-[15rem]:left-[1%] @min-[15rem]:top-0 @min-[15rem]:h-full @min-[15rem]:w-[47%] text-teal [mask-image:linear-gradient(transparent,currentColor_15%,currentColor_86%,transparent)]"
+      className="absolute left-[1%] top-0 h-full w-[47%] max-w-full @max-[15rem]:static @max-[15rem]:mx-auto @max-[15rem]:h-[190px] @max-[15rem]:w-40 text-teal [mask-image:linear-gradient(transparent,currentColor_15%,currentColor_86%,transparent)]"
       viewBox="0 0 220 276"
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"

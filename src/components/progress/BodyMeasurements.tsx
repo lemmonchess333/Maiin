@@ -54,7 +54,7 @@ function TapeCard({
       }}
     >
       <TapeFigure focus={focus} />
-      <div className="ml-3 @min-[15rem]:ml-[50%] mr-3 grid auto-rows-fr divide-y divide-border">
+      <div className="ml-[50%] @max-[15rem]:ml-3 mr-3 grid auto-rows-fr divide-y divide-border">
         {sites.map((site) => {
           const current = end?.cm[site];
           const delta = tapeDelta(start?.cm[site], current, unit);
@@ -408,6 +408,7 @@ function MeasurementEditor({
         </div>
       )}
       <Button
+        variant="neutral"
         type="submit"
         fullWidth
         loading={busy}
@@ -575,7 +576,11 @@ export default function BodyMeasurements({
                 />
               )}
               {mode?.view === "compare" && (
-                <Button fullWidth onClick={() => setMode(null)}>
+                <Button
+                  variant="neutral"
+                  fullWidth
+                  onClick={() => setMode(null)}
+                >
                   Done
                 </Button>
               )}
