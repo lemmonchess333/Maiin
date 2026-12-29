@@ -88,20 +88,14 @@ function WeightCursor({
   cx,
   cy,
   sliding,
-  latest,
 }: {
   cx: number;
   cy: number;
   sliding: boolean;
-  latest: boolean;
 }) {
   const plot = usePlotArea();
   if (!plot) return null;
-  const transition = sliding
-    ? ""
-    : latest
-      ? "motion-safe:transition-transform motion-safe:duration-[320ms]"
-      : "motion-safe:transition-transform motion-safe:duration-[520ms]";
+  const transition = sliding ? "" : "motion-safe:transition-transform motion-safe:duration-[320ms]";
   return (
     <g className="pointer-events-none text-teal">
       <g className={transition} style={{ transform: `translateX(${cx}px)` }}>
@@ -116,13 +110,7 @@ function WeightCursor({
         className={transition}
         style={{ transform: `translate(${cx}px, ${cy}px)` }}
       >
-        <circle r="12" fill="currentColor" opacity=".25" />
-        <circle
-          r="6"
-          fill="currentColor"
-          stroke="hsl(var(--background))"
-          strokeWidth="2"
-        />
+        <circle r="6" fill="currentColor" />
       </g>
     </g>
   );
@@ -609,7 +597,6 @@ export function TrendWeight({
                 <WeightCursor
                   cx={cx}
                   cy={cy}
-                  latest={!activePoint}
                   sliding={finger != null}
                 />
               )}
