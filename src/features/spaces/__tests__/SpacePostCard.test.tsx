@@ -268,3 +268,35 @@ describe("SpacePostCard — overflow menu", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("SpacePostCard — reading order", () => {
+  it("keeps the author and caption before an attached workout and engagement", () => {
+    render(
+      <SpacePostCard
+        spaceId="runners"
+        postId="p1"
+        post={makePost({
+          activity: { type: "workout", exerciseCount: 4, totalVolume: 1200 },
+        })}
+        onRemoved={() => {}}
+        onToggleLike={() => {}}
+        spaceContext={<span>Runners</span>}
+      />
+    );
+    const author = screen.getByText("Priya S.");
+    const context = screen.getByText("Runners");
+    const body = screen.getByText("First 10K done this morning.");
+    const activity = screen.getByText("exercises");
+    const props = screen.getByRole("button", { name: /give props/i });
+    for (const [first, second] of [
+      [author, context],
+      [context, body],
+      [body, activity],
+      [activity, props],
+    ]) {
+      expect(
+        first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    }
+  });
+});
