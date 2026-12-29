@@ -24,8 +24,7 @@ export const FORM_SHEET_FPS = 10;
 export const FORM_CLIP_STAGE = [17, 17, 19] as const;
 
 /** The moving rep for a lift, or null where the guide steps through its
- *  drawings: none made yet, or one that shows another angle or range
- *  (KEEPS_FRAMES in scripts/art/form-motion.ts). */
+ *  drawings, because it has none. */
 export function getFormMotion(exerciseId: string): FormMotion | null {
   return MOTIONS.get(exerciseId) ?? null;
 }
