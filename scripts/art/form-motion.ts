@@ -16,8 +16,7 @@
  *
  * Writes src/lib/formMotion.data.ts. --review draws every lift's six
  * frames over the moving frames chosen for them: look at it before
- * committing. One that shows another angle or another range than the
- * guide's frames is in KEEPS_FRAMES, and its guide goes on as before.
+ * committing.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -32,12 +31,12 @@ import { formatGenerated } from "./format-generated";
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const { values } = parseArgs({ options: { review: { type: "string" } } });
 
-/** Clips that show the lift another way than its guide does. Playing
- *  one between the other's stills would turn the lifter round, or teach a
- *  range the steps under it do not describe. */
-const KEEPS_FRAMES: Readonly<Record<string, string>> = {
-  deadlift: "clip from the front, guide from behind",
-  "trap-bar-deadlift": "clip shows the bar as it was before 24 December 2026",
+/** Beats read by eye, where laying the drawing over the frames cannot find
+ *  them: the skipping rope is a line too thin to weigh against the body, and
+ *  the swimmer's arms pass the steps' places on a path of their own. */
+const BEATS_BY_EYE: Readonly<Record<string, readonly number[]>> = {
+  "jump-rope": [0, 22, 35, 41, 53, 64],
+  swimming: [31, 46, 0, 10, 17, 22],
 };
 
 /** Side of the square the comparison is made on, in pixels. */
@@ -277,7 +276,7 @@ async function reviewRow(
   r: number,
   drawings: string[],
   box: number[],
-  beats: number[],
+  beats: readonly number[],
   moving: Moving
 ): Promise<OverlayOptions[]> {
   const layers: OverlayOptions[] = [];
@@ -353,10 +352,8 @@ for (const id of ids) {
   // The drawings the guide shows, which a redraw moves to a dated folder.
   const drawings = getFormBeats(id)?.map((beat) => beat.image!) ?? [];
   const card = drawings.indexOf(source ?? "");
-  if (KEEPS_FRAMES[id] || card < 0) {
-    console.log(
-      `${id.padEnd(24)} keeps its frames: ${KEEPS_FRAMES[id] ?? "not a lift"}`
-    );
+  if (card < 0) {
+    console.log(`${id.padEnd(24)} not a lift`);
     continue;
   }
   const read = (name: string) =>
@@ -381,7 +378,7 @@ for (const id of ids) {
     [stills[ends[0].i], turn],
   ]);
   const costs = stills.map((s) => frames.map((f) => difference(s, f, fit)));
-  const beats = assign(costs, moving.frames);
+  const beats = BEATS_BY_EYE[id] ?? assign(costs, moving.frames);
   const box = [
     fit.x / SIDE,
     fit.y / SIDE,

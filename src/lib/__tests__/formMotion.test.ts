@@ -42,6 +42,13 @@ function videoSize(src: string): [number, number] {
   return [clip.width, clip.height];
 }
 
+/** Lifts whose one rep is a chain of movements, and how long the chain may
+ *  take. Hurried into four seconds they could not be followed. */
+const LONG_REPS: Readonly<Record<string, number>> = {
+  "man-maker": 5,
+  "turkish-get-up": 7,
+};
+
 describe("form motion", () => {
   it.each(Object.keys(FORM_MOTION))(
     "%s: six steps once round a clip that ships, over its drawings",
@@ -66,13 +73,14 @@ describe("form motion", () => {
       expect(box.width / box.height).toBeCloseTo(width / height, 1);
       // A controlled rep, whichever way it is kept.
       expect(frames / motion.fps).toBeGreaterThan(3);
-      expect(frames / motion.fps).toBeLessThan(4);
+      expect(frames / motion.fps).toBeLessThan(LONG_REPS[id] ?? 4);
     }
   );
 
-  it("keeps the deadlift on its drawings: its clip is from the front", () => {
+  it("plays the deadlift from behind, as its drawings are", () => {
+    // Its flipbook, which Home and the Lock Screen use, is from the front.
     expect(HERO_MOTION["form-art/deadlift.webp"]).toBeDefined();
-    expect(getFormMotion("deadlift")).toBeNull();
+    expect(getFormMotion("deadlift")!.picture.kind).toBe("video");
     expect(getFormMotion("plank")).toBeNull();
   });
 

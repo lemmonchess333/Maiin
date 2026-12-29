@@ -97,9 +97,19 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [40, 57, 70, 1, 14, 29],
     video: { src: "form-art/clips/bodyweight-squat.mp4", frames: 71, fps: 20 },
   },
+  "box-jumps": {
+    box: { left: 0.076, top: 0.0609, width: 0.8456, height: 0.8968 },
+    beats: [60, 69, 0, 19, 31, 46],
+    video: { src: "form-art/clips/box-jumps.mp4", frames: 86, fps: 24 },
+  },
   "bulgarian-split": {
     box: { left: 0.0389, top: 0.0321, width: 0.9486, height: 0.9032 },
     beats: [17, 26, 31, 33, 7, 14],
+  },
+  burpees: {
+    box: { left: 0.1516, top: 0.0125, width: 0.6927, height: 0.9654 },
+    beats: [0, 18, 28, 40, 57, 76],
+    video: { src: "form-art/clips/burpees.mp4", frames: 92, fps: 24 },
   },
   "cable-crossover": {
     box: { left: 0.0002, top: 0.1651, width: 0.9985, height: 0.6287 },
@@ -230,6 +240,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.006, top: 0.3113, width: 0.9873, height: 0.3135 },
     beats: [54, 0, 16, 35, 44, 52],
     video: { src: "form-art/clips/dead-bug.mp4", frames: 70, fps: 20 },
+  },
+  deadlift: {
+    box: { left: 0.0443, top: 0.0679, width: 0.9125, height: 0.9088 },
+    beats: [53, 1, 15, 26, 28, 40],
+    video: { src: "form-art/clips/deadlift.mp4", frames: 55, fps: 18 },
   },
   "decline-bench": {
     box: { left: 0.0225, top: 0.1088, width: 0.9587, height: 0.7835 },
@@ -378,6 +393,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [2, 11, 32, 39, 59, 69],
     video: { src: "form-art/clips/jm-press.mp4", frames: 71, fps: 20 },
   },
+  "jump-rope": {
+    box: { left: 0.1718, top: 0.0487, width: 0.5888, height: 0.8832 },
+    beats: [0, 22, 35, 41, 53, 64],
+    video: { src: "form-art/clips/jump-rope.mp4", frames: 70, fps: 22 },
+  },
   "kettlebell-swing": {
     box: { left: 0.1555, top: -0.0361, width: 0.684, height: 1.0765 },
     beats: [18, 25, 31, 33, 8, 15],
@@ -430,6 +450,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.239, top: 0.1683, width: 0.5522, height: 0.6262 },
     beats: [40, 58, 67, 4, 13, 31],
     video: { src: "form-art/clips/machine-chest-fly.mp4", frames: 71, fps: 20 },
+  },
+  "man-maker": {
+    box: { left: 0.1357, top: 0.0429, width: 0.685, height: 0.9022 },
+    beats: [63, 81, 99, 0, 19, 43],
+    video: { src: "form-art/clips/man-maker.mp4", frames: 118, fps: 24 },
   },
   "meadows-row": {
     box: { left: 0.0205, top: 0.0413, width: 0.9603, height: 0.9212 },
@@ -657,6 +682,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [35, 52, 65, 0, 9, 25],
     video: { src: "form-art/clips/spider-db-curl.mp4", frames: 71, fps: 20 },
   },
+  "spin-bike": {
+    box: { left: 0.2445, top: 0.1169, width: 0.5287, height: 0.7654 },
+    beats: [41, 46, 56, 58, 63, 10],
+    video: { src: "form-art/clips/spin-bike.mp4", frames: 64, fps: 20 },
+  },
   squat: {
     box: { left: 0.1791, top: -0.0325, width: 0.6514, height: 1.0152 },
     beats: [18, 25, 28, 33, 9, 16],
@@ -680,6 +710,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [70, 12, 23, 35, 49, 65],
     video: { src: "form-art/clips/sumo-deadlift.mp4", frames: 71, fps: 20 },
   },
+  swimming: {
+    box: { left: 0.0002, top: 0.2467, width: 0.9999, height: 0.5062 },
+    beats: [31, 46, 0, 10, 17, 22],
+    video: { src: "form-art/clips/swimming.mp4", frames: 63, fps: 20 },
+  },
   thrusters: {
     box: { left: 0.1424, top: 0.0241, width: 0.7161, height: 0.952 },
     beats: [13, 29, 49, 59, 69, 11],
@@ -689,6 +724,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.0249, top: 0.1812, width: 0.9505, height: 0.5959 },
     beats: [1, 15, 30, 43, 56, 70],
     video: { src: "form-art/clips/toe-touches.mp4", frames: 71, fps: 20 },
+  },
+  "trap-bar-deadlift": {
+    box: { left: 0.0909, top: 0.0216, width: 0.8177, height: 0.9545 },
+    beats: [1, 17, 27, 29, 39, 55],
+    video: { src: "form-art/clips/trap-bar-deadlift.mp4", frames: 56, fps: 18 },
   },
   treadmill: {
     box: { left: 0.0115, top: 0.1563, width: 0.975, height: 0.6804 },
@@ -704,6 +744,20 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.051, top: 0.1682, width: 0.6212, height: 0.6261 },
     beats: [42, 55, 68, 3, 16, 30],
     video: { src: "form-art/clips/tricep-kickback.mp4", frames: 71, fps: 20 },
+  },
+  "turkish-get-up": {
+    box: { left: 0.0632, top: 0.1413, width: 0.8706, height: 0.8542 },
+    beats: [98, 117, 131, 143, 0, 20],
+    video: { src: "form-art/clips/turkish-get-up.mp4", frames: 159, fps: 24 },
+  },
+  "walking-dumbbell-lunges": {
+    box: { left: 0.0792, top: 0.0583, width: 0.8287, height: 0.9078 },
+    beats: [77, 0, 19, 42, 46, 59],
+    video: {
+      src: "form-art/clips/walking-dumbbell-lunges.mp4",
+      frames: 80,
+      fps: 24,
+    },
   },
   "weighted-chest-dip": {
     box: { left: 0.2474, top: 0.1654, width: 0.495, height: 0.6476 },
