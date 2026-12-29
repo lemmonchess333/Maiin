@@ -406,7 +406,7 @@ export default function Social() {
           <div className="max-w-lg mx-auto px-4 pt-3 pb-[calc(2rem+var(--safe-bottom))] space-y-4">
             <div className="flex items-center gap-2">
               <IconButton
-                aria-label="Close people search"
+                aria-label={searchKind === "people" ? "Close people search" : "Close search"}
                 icon={<X className="size-5" />}
                 variant="ghost"
                 onClick={() => {

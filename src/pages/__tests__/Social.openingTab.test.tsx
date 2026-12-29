@@ -353,6 +353,7 @@ it("offers Spaces and races through the existing header search", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Find people" }));
   fireEvent.click(screen.getByRole("radio", { name: "Spaces & races" }));
   expect(screen.getByLabelText("Search spaces")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Close search" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("radio", { name: "People" }));
   expect(screen.queryByLabelText("Search spaces")).toBeNull();
 });
