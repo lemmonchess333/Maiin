@@ -28,8 +28,11 @@ import type { SpaceDirectoryEntry } from "../useSpacesDirectory";
 
 const mockUseSpacesDirectory = vi.fn();
 vi.mock("../useSpacesDirectory", () => ({
-  useSpacesDirectory: (includeRaces: boolean, filters: RaceBrowseFilters) =>
-    mockUseSpacesDirectory(includeRaces, filters),
+  useSpacesDirectory: (
+    includeRaces: boolean,
+    filters: RaceBrowseFilters,
+    options?: { skipCounts?: boolean; enabled?: boolean }
+  ) => mockUseSpacesDirectory(includeRaces, filters, options),
 }));
 
 /* The real sheet animates out, and jsdom never ends the animation, so a
@@ -297,6 +300,11 @@ describe("searching Spaces (Run27 call 11)", () => {
 
   it("finds Brighton Marathon for “brighton”, and its results stand in for the rows", () => {
     renderDirectory({ searchOnly: true });
+    expect(mockUseSpacesDirectory).toHaveBeenCalledWith(
+      true,
+      { country: "GB", distance: "all" },
+      { skipCounts: true }
+    );
     fireEvent.change(search(), { target: { value: "brighton" } });
     const found = screen.getByRole("list", { name: "Spaces found" });
     const link = within(found).getByRole("link", { name: /Brighton Marathon/ });
