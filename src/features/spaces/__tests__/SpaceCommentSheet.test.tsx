@@ -103,7 +103,7 @@ beforeEach(() => {
   B.blocked = new Set<string>();
   B.addBlocked.mockImplementation((uid: string) => B.blocked.add(uid));
   H.getSpacePostComments.mockResolvedValue([PRIYA, MINE]);
-  H.reportContent.mockResolvedValue(undefined);
+  H.reportContent.mockResolvedValue({ hidden: false, blocked: false });
   H.blockUser.mockResolvedValue(undefined);
   H.deleteSpacePostComment.mockResolvedValue(undefined);
 });

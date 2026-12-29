@@ -100,6 +100,8 @@ interface Report {
   details: string | null;
   createdAt: number | null;
   target: ReportTarget | null;
+  /** A Space post reworded since it was reported: what it said then. */
+  reportedBody?: string | null;
 }
 
 const REASON_LABEL: Record<Report["reason"], string> = {
@@ -421,6 +423,16 @@ export default function AdminModeration() {
                   <p className="text-sm text-foreground break-words">
                     {targetPreview(report)}
                   </p>
+                  {report.reportedBody && (
+                    <>
+                      <p className="text-xs text-muted-foreground mt-2 mb-1">
+                        When it was reported
+                      </p>
+                      <p className="text-sm text-foreground break-words">
+                        {report.reportedBody}
+                      </p>
+                    </>
+                  )}
                   {targetPhotos(report).length > 0 && (
                     <ul
                       aria-label="Photos on the reported post"

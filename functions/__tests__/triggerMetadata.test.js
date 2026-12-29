@@ -520,6 +520,14 @@ const EXPECTED = {
     secrets: ["BILLING_HMAC_SECRET", "BILLING_PREVIOUS_HMAC_SECRET"],
   },
   // Survey item 18: the public name held to the word filter on the server.
+  // A name, published once the word filter has read it.
+  onUserNameWritten: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    eventType: "providers/cloud.firestore/eventTypes/document.write",
+    resource: "projects/{project}/databases/(default)/documents/users/{uid}",
+  },
   onPublicProfileWritten: {
     kind: "event",
     maxInstances: 50,
@@ -575,6 +583,18 @@ const EXPECTED = {
     secrets: [],
   },
   // SOC-P2c — space-post like toggle (server-owned counter).
+  // A Space post, read before it is written.
+  publishSpacePostCallable: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  // An author's edit of one, read before it is written.
+  editSpacePostCallable: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
   toggleSpacePostLikeCallable: {
     kind: "callable",
     maxInstances: 100,
@@ -666,6 +686,14 @@ const EXPECTED = {
     secrets: [],
   },
   // Run27 call 10: a meet-up's reminder and its weekly repeat, each hour.
+  // Posts still held after the create trigger's day of retries.
+  hourlyHeldPostSweep: {
+    kind: "schedule",
+    maxInstances: 1,
+    secrets: [],
+    schedule: "10 * * * *",
+    timeoutSeconds: 540,
+  },
   hourlyMeetupSweep: {
     kind: "schedule",
     maxInstances: 1,

@@ -3,9 +3,9 @@
 /**
  * Server-side word filter for Community Space posts (App Review 1.2).
  *
- * Space posts are written by the client straight to Firestore
- * (SpacePostComposer → spaces/{spaceId}/posts), and the composer's own
- * profanity check is only a courtesy: a direct SDK write skips it. This is
+ * The app's posts and edits are read before they are written
+ * (lib/spacePostPublish.js, lib/spacePostEdit.js). A post written straight
+ * to Firestore with the SDK, which firestore.rules still take, is not. This is
  * the activity pattern (onActivityCreated) applied to posts: a trigger runs
  * the same filter over the post's text and takes a post that trips it out
  * of the space.
@@ -18,9 +18,8 @@
  * around the app lands here, and the log line records which post, whose,
  * and which field.
  *
- * The trigger fires on every write, not only creates: an author may edit a
- * post's title and body (firestore.rules), and an edit is as public as the
- * original. Writes that leave the text alone (the server-owned like and
+ * The trigger fires on every write, not only creates: an edit is as public
+ * as the original. Writes that leave the text alone (the server-owned like and
  * comment counters) are skipped without a read.
  *
  * A new post past SPACE_POST_MAX_BYTES is removed the same way. The rules
@@ -110,5 +109,6 @@ async function removeObjectionableSpacePost({
 module.exports = {
   SPACE_POST_MAX_BYTES,
   SPACE_POST_TEXT_FIELDS,
+  removalField,
   removeObjectionableSpacePost,
 };

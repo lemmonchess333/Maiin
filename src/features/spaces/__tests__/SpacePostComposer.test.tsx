@@ -15,6 +15,7 @@ import {
   afterEach,
   beforeAll,
 } from "vitest";
+import { createRequire } from "node:module";
 import { loadWordFilter } from "@/lib/wordFilter";
 import {
   render,
@@ -35,6 +36,12 @@ const h = vi.hoisted(() => ({
 
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
+const server = vi.hoisted(() => ({ publish: vi.fn() }));
+vi.mock("firebase/functions", () => ({
+  getFunctions: () => ({}),
+  httpsCallable: (_functions: unknown, name: string) => (data: unknown) =>
+    server.publish(name, data),
+}));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 const restriction = vi.hoisted(() => ({ isRestricted: false, loading: false }));
 vi.mock("@/hooks/useRestrictedStatus", () => ({
@@ -68,7 +75,6 @@ import type { RecentSession } from "../useRecentSessions";
 import {
   allPaths,
   failNextFirestore,
-  readDoc,
   resetFirestore,
   seedFirestore,
   setSnapshotMetadata,
@@ -76,6 +82,7 @@ import {
 } from "@/test/firestoreHarness";
 import { haversine } from "@/lib/gps";
 import { ROUTE_WITHHELD_NOTE } from "@/lib/privacyZones";
+import { RESTRICTED_REASON, RESTRICTED_TOAST } from "@/lib/accountRestriction";
 
 const RUN: RecentSession = {
   kind: "run",
@@ -122,26 +129,54 @@ function renderComposer(props: {
   );
 }
 
+const { normaliseSpacePost } = createRequire(import.meta.url)(
+  "../../../../functions/lib/spacePostPublish.js"
+) as {
+  normaliseSpacePost: (
+    data: unknown,
+    who: { uid: string; spaceIds: string[] }
+  ) => { postId: string };
+};
+
+/** Every post sent, in order. */
+const sent = () =>
+  server.publish.mock.calls.map(([, data]) => data as Record<string, unknown>);
+
 beforeEach(() => {
   resetFirestore();
   h.profile = { displayName: "Sam", uid: "viewer" };
-});
-afterEach(() => cleanup());
-
-/** Types a body, posts, and returns the post document. */
-async function postAndRead(): Promise<Record<string, unknown>> {
-  fireEvent.change(screen.getByLabelText("Post body"), {
-    target: { value: "Morning loop." },
+  vi.mocked(toast.error).mockClear();
+  vi.mocked(toast.success).mockClear();
+  server.publish.mockReset().mockImplementation(async (name, data) => {
+    expect(name).toBe("publishSpacePostCallable");
+    // As the wire carries it: nothing undefined survives.
+    const { postId } = normaliseSpacePost(JSON.parse(JSON.stringify(data)), {
+      uid: "viewer",
+      spaceIds: ["womens-running"],
+    });
+    return { data: { postId, repeated: false } };
   });
+});
+afterEach(() => {
+  cleanup();
+  // The app never writes a post itself.
+  expect(allPaths().filter((p) => p.startsWith("spaces/"))).toEqual([]);
+});
+
+const type = (text: string) =>
+  fireEvent.change(screen.getByLabelText("Post body"), {
+    target: { value: text },
+  });
+const post = () =>
   fireEvent.click(screen.getByRole("button", { name: "Post to space" }));
-  await waitFor(() =>
-    expect(
-      allPaths().some((p) => p.startsWith("spaces/womens-running/posts/"))
-    ).toBe(true)
-  );
-  return readDoc(
-    allPaths().find((p) => p.startsWith("spaces/womens-running/posts/"))!
-  )!;
+
+/** Types a body, posts, and returns the post sent. */
+async function postAndRead(): Promise<Record<string, unknown>> {
+  type("Morning loop.");
+  post();
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Posted"));
+  expect(sent()).toHaveLength(1);
+  return sent()[0];
 }
 
 describe("SpacePostComposer — a run's route", () => {
@@ -252,31 +287,219 @@ describe("SpacePostComposer — a run's route", () => {
   });
 });
 
-describe("SpacePostComposer — a post that is refused", () => {
-  afterEach(() => {
-    h.user.emailVerified = true;
-  });
+describe("SpacePostComposer — a post that does not go up", () => {
+  const refuse = (code: string, message = "x", details?: unknown) =>
+    server.publish.mockRejectedValueOnce(
+      Object.assign(new Error(message), { code: `functions/${code}`, details })
+    );
 
-  // The rules refuse a non-member and an unverified address alike. Verified,
-  // it is the Space; unverified, only while the launch is still checking.
+  // The server's refusals are written for the author, so they are shown as
+  // they are; anything else is a failure that may clear.
   it.each([
     [
-      "permission-denied",
-      true,
-      "Couldn’t post. Check you’ve joined the space.",
+      "failed-precondition",
+      "Join the space to post in it.",
+      "Join the space to post in it.",
     ],
-    ["permission-denied", false, "Couldn’t post. Try again."],
-    ["unavailable", true, "Couldn’t post. Try again."],
-  ])("%s, verified %s: %s", async (code, verified, message) => {
-    h.user.emailVerified = verified;
-    failNextFirestore("addDoc", { code });
+    [
+      "resource-exhausted",
+      "Too many posts. Try again in a few minutes.",
+      "Too many posts. Try again in a few minutes.",
+    ],
+    ["unavailable", "UNAVAILABLE", "Couldn’t post. Try again."],
+    ["internal", "INTERNAL", "Couldn’t post. Try again."],
+  ])("%s: says %s", async (code, message, shown) => {
+    refuse(code, message);
     renderComposer({ sessions: [] });
-    fireEvent.change(screen.getByPlaceholderText(/share|mind|write/i), {
-      target: { value: "Hello" },
+    type("Hello");
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(shown));
+    // The words are still there to try again with.
+    expect(screen.getByLabelText("Post body")).toHaveValue("Hello");
+  });
+
+  it("tells a restricted account so", async () => {
+    refuse("permission-denied", "x", { reason: RESTRICTED_REASON });
+    renderComposer({ sessions: [] });
+    type("Hello");
+    post();
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        RESTRICTED_TOAST,
+        expect.anything()
+      )
+    );
+  });
+
+  it("tries the same words as the same post, and changed words as a new one", async () => {
+    refuse("unavailable");
+    refuse("unavailable");
+    renderComposer({ sessions: [] });
+    type("Hello");
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    type("Hello again");
+    post();
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const ids = sent().map((p) => p.postId);
+    expect(ids[0]).toBeTruthy();
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
+  it("sends nothing offline, and keeps the words", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    renderComposer({ sessions: [] });
+    type("Hello");
+    post();
+    expect(toast.error).toHaveBeenCalledWith(
+      "Posts need a connection. Try again when you’re back online."
+    );
+    expect(sent()).toEqual([]);
+    expect(screen.getByLabelText("Post body")).toHaveValue("Hello");
+    online.mockRestore();
+  });
+});
+
+/* The card's Edit post (owner, 29 December 2026). What the server does with
+   an edit is functions/__tests__/spacePostEdit.test.js; here it answers with
+   its own check of what was sent. */
+describe("SpacePostComposer — editing a post", () => {
+  const FIRST = "20 km, easy.";
+  const onEdited = vi.fn();
+  const onStale = vi.fn();
+  const onOpenChange = vi.fn();
+  const save = () => screen.getByRole("button", { name: "Save" });
+  const { normaliseSpacePostEdit } = createRequire(import.meta.url)(
+    "../../../../functions/lib/spacePostEdit.js"
+  ) as {
+    normaliseSpacePostEdit: (
+      data: unknown,
+      where: { spaceIds: string[] }
+    ) => { body: string };
+  };
+
+  const ui = (body = FIRST) => (
+    <SpacePostComposer
+      spaceId="womens-running"
+      open
+      onOpenChange={onOpenChange}
+      sessions={[RUN]}
+      attachLatest
+      editing={{ postId: "p1", body, onEdited, onStale }}
+    />
+  );
+
+  beforeEach(() => {
+    onEdited.mockReset();
+    onStale.mockReset();
+    onOpenChange.mockReset();
+    server.publish.mockImplementation(async (name, data) => {
+      expect(name).toBe("editSpacePostCallable");
+      const { body } = normaliseSpacePostEdit(data, {
+        spaceIds: ["womens-running"],
+      });
+      return { data: { body, edited: true } };
     });
-    fireEvent.click(screen.getByRole("button", { name: "Post to space" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
-    expect(unfiredFailures()).toEqual([]);
+  });
+
+  it("opens with the post's words, and offers nothing else to change", () => {
+    render(ui());
+    expect(screen.getByRole("dialog", { name: "Edit post" })).toBeVisible();
+    expect(screen.getByLabelText("Post body")).toHaveValue(FIRST);
+    expect(screen.queryByLabelText("Post title")).toBeNull();
+    expect(screen.queryByText("Photo")).toBeNull();
+    expect(screen.queryByText("Attach a session")).toBeNull();
+    expect(screen.queryByText("10.0 km run")).toBeNull();
+    // Nothing has changed yet, so there is nothing to save.
+    expect(save()).toBeDisabled();
+    type(` ${FIRST} `);
+    expect(save()).toBeDisabled();
+  });
+
+  it("sends the new words with the ones it opened with, then closes", async () => {
+    render(ui());
+    type("  21 km, easy.  ");
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(onEdited).toHaveBeenCalledWith({
+        body: "21 km, easy.",
+        edited: true,
+      })
+    );
+    expect(sent()).toEqual([
+      {
+        spaceId: "womens-running",
+        postId: "p1",
+        body: "21 km, easy.",
+        previousBody: FIRST,
+      },
+    ]);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(toast.success).toHaveBeenCalledWith("Post updated");
+    expect(onStale).not.toHaveBeenCalled();
+  });
+
+  it("says objectionable words before they are sent", () => {
+    render(ui());
+    type("sh1t run");
+    expect(
+      screen.getByText(
+        "This post contains objectionable language. Reword it and try again."
+      )
+    ).toBeVisible();
+    expect(save()).toBeDisabled();
+  });
+
+  it.each([
+    [
+      "changed on another device",
+      "aborted",
+      "This post has changed since you opened it.",
+    ],
+    ["deleted meanwhile", "not-found", "This post has been deleted."],
+  ])(
+    "a post %s: says so, reads it again and keeps the words typed",
+    async (_label, code, message) => {
+      server.publish.mockRejectedValue(
+        Object.assign(new Error(message), { code: `functions/${code}` })
+      );
+      const { rerender } = render(ui());
+      type("Mine.");
+      fireEvent.click(save());
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+      expect(onStale).toHaveBeenCalledTimes(1);
+      expect(onEdited).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      // The page has the newer words now; the sheet still holds these, and
+      // still says which words they were written over.
+      rerender(ui("Theirs."));
+      expect(screen.getByLabelText("Post body")).toHaveValue("Mine.");
+      fireEvent.click(save());
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      expect(sent()[1].previousBody).toBe(FIRST);
+    }
+  );
+
+  it("keeps the words when the server cannot be reached", async () => {
+    server.publish.mockRejectedValueOnce(
+      Object.assign(new Error("INTERNAL"), { code: "functions/internal" })
+    );
+    render(ui());
+    type("21 km, easy.");
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Couldn’t save your changes. Try again."
+      )
+    );
+    expect(onStale).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Post body")).toHaveValue("21 km, easy.");
+    fireEvent.click(save());
+    await waitFor(() => expect(onEdited).toHaveBeenCalled());
   });
 });
 
@@ -289,21 +512,9 @@ describe("SpacePostComposer — attachLatest", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("10.0 km run")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Post body"), {
-      target: { value: "First 10K done." },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Post to space" }));
-
-    await waitFor(() =>
-      expect(
-        allPaths().some((p) => p.startsWith("spaces/womens-running/posts/"))
-      ).toBe(true)
-    );
-    const path = allPaths().find((p) =>
-      p.startsWith("spaces/womens-running/posts/")
-    )!;
-    expect(readDoc(path)).toMatchObject({
-      body: "First 10K done.",
+    expect(await postAndRead()).toMatchObject({
+      spaceId: "womens-running",
+      body: "Morning loop.",
       activity: { type: "run", distance: 10000, duration: 3521 },
     });
   });
@@ -333,20 +544,9 @@ describe("SpacePostComposer — attachLatest", () => {
 
   it("includes the lead drawing when the workout's artwork is released", async () => {
     renderComposer({ sessions: [WORKOUT], attachLatest: true });
-    fireEvent.change(screen.getByLabelText("Post body"), {
-      target: { value: "Bench day." },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Post to space" }));
-    await waitFor(() =>
-      expect(
-        allPaths().some((p) => p.startsWith("spaces/womens-running/posts/"))
-      ).toBe(true)
-    );
-    const path = allPaths().find((p) =>
-      p.startsWith("spaces/womens-running/posts/")
-    )!;
-    const activity = (readDoc(path) as { activity: Record<string, unknown> })
-      .activity;
+    const { activity } = (await postAndRead()) as {
+      activity: Record<string, unknown>;
+    };
     expect(activity.type).toBe("workout");
     expect(activity.leadExerciseId).toBe("bench-press");
   });
@@ -413,9 +613,7 @@ describe("SpacePostComposer — a photo the screening refuses (Ship1)", () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(PHOTO_REFUSED_MESSAGE)
     );
-    expect(
-      allPaths().some((p) => p.startsWith("spaces/womens-running/posts/"))
-    ).toBe(false);
+    expect(sent()).toEqual([]);
     vi.unstubAllGlobals();
   });
 });
