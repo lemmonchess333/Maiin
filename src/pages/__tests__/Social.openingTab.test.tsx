@@ -6,7 +6,7 @@
  * writes them; the two tab views only say whether they are showing.
  */
 import { vi, describe, expect, it, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, act } from "@testing-library/react";
+import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
 import {
   MemoryRouter,
   useLocation,
@@ -60,6 +60,9 @@ vi.mock("@/components/social/views/FeedView", () => ({
     feed.sources.push(sourcePending ? "none" : feedSubTab);
     return <p>Feed showing</p>;
   },
+}));
+vi.mock("@/features/spaces/SpacesDirectory", () => ({
+  default: ({ searchOnly }: { searchOnly?: boolean }) => searchOnly ? <input aria-label="Search spaces" /> : null,
 }));
 vi.mock("@/components/social/views/PeopleView", () => ({
   default: () => null,
@@ -342,4 +345,14 @@ describe("the Feed's source", () => {
     });
     expect(sourcesInOrder()).toEqual(["none", "explore"]);
   });
+});
+
+
+it("offers Spaces and races through the existing header search", async () => {
+  open();
+  fireEvent.click(screen.getByRole("button", { name: "Find people" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Spaces & races" }));
+  expect(screen.getByLabelText("Search spaces")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: "People" }));
+  expect(screen.queryByLabelText("Search spaces")).toBeNull();
 });

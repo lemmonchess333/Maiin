@@ -111,7 +111,7 @@ describe("SpacesDirectory — Races & Events", () => {
     expect(mockUseSpacesDirectory).toHaveBeenCalledWith(true, {
       country: "GB",
       distance: "all",
-    });
+    }, undefined);
     // Section headings, as every other page's groups have (DS3): they were
     // 12px grey labels beside Social's own "Circles" heading.
     expect(
@@ -259,7 +259,7 @@ it("keeps an expired race card visible with an honest awaiting-date label", () =
 });
 
 describe("SpacesDirectory on a new Tropos (App1 Q6)", () => {
-  it("offers every Space and race to someone in none, with the chips and search", () => {
+  it("offers every Space and race to someone in none, without duplicate search", () => {
     mockUseSpacesDirectory.mockReturnValue({
       entries: [
         { ...INTEREST, memberCount: 0 },
@@ -277,7 +277,7 @@ describe("SpacesDirectory on a new Tropos (App1 Q6)", () => {
       "Runners spaceFilling up"
     );
     expect(screen.getAllByRole("radio").length).toBeGreaterThan(0);
-    expect(screen.getByRole("searchbox")).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Your spaces" })).toBeNull();
   });
 });
@@ -296,7 +296,7 @@ describe("searching Spaces (Run27 call 11)", () => {
   });
 
   it("finds Brighton Marathon for “brighton”, and its results stand in for the rows", () => {
-    renderDirectory();
+    renderDirectory({ searchOnly: true });
     fireEvent.change(search(), { target: { value: "brighton" } });
     const found = screen.getByRole("list", { name: "Spaces found" });
     const link = within(found).getByRole("link", { name: /Brighton Marathon/ });
@@ -311,7 +311,7 @@ describe("searching Spaces (Run27 call 11)", () => {
   });
 
   it("is not fussy about case, and finds a race by its city", () => {
-    renderDirectory();
+    renderDirectory({ searchOnly: true });
     fireEvent.change(search(), { target: { value: "NEWCASTLE" } });
     expect(
       within(screen.getByRole("list", { name: "Spaces found" })).getByRole(
@@ -321,23 +321,19 @@ describe("searching Spaces (Run27 call 11)", () => {
     ).toBeInTheDocument();
   });
 
-  it("says when nothing matches, and Clear search brings the rows back", () => {
-    renderDirectory();
+  it("says when nothing matches, and Clear search returns to the search prompt", () => {
+    renderDirectory({ searchOnly: true });
     fireEvent.change(search(), { target: { value: "zzz" } });
     expect(screen.getByText("No matching spaces")).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Clear search" })[0]);
     expect(search()).toHaveValue("");
-    expect(
-      screen.getByRole("heading", { name: "Races & events" })
-    ).toBeInTheDocument();
+    expect(screen.getByText("Search by Space, race name or city.")).toBeInTheDocument();
   });
 
   it("a single letter searches nothing yet", () => {
-    renderDirectory();
+    renderDirectory({ searchOnly: true });
     fireEvent.change(search(), { target: { value: "b" } });
     expect(screen.queryByRole("list", { name: "Spaces found" })).toBeNull();
-    expect(
-      screen.getByRole("heading", { name: "Races & events" })
-    ).toBeInTheDocument();
+    expect(screen.getByText("Search by Space, race name or city.")).toBeInTheDocument();
   });
 });
