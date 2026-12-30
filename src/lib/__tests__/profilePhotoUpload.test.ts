@@ -200,7 +200,11 @@ describe("uploadProfilePhoto", () => {
 
     await uploadProfilePhoto(UID, PHOTO);
 
-    expect(H.sent).toEqual({ kind: "profile", base64: btoa("jpeg bytes") });
+    expect(H.sent).toEqual({
+      kind: "profile",
+      base64: btoa("jpeg bytes"),
+      expectedUid: UID,
+    });
   });
 
   it("deletes nothing on a first upload, or for a photo it does not store (Google, Apple)", async () => {
@@ -250,6 +254,29 @@ describe("uploadProfilePhoto", () => {
     expect(H.events).toEqual([]);
     expect(writeLog()).toHaveLength(0);
   });
+
+  it.each([
+    ["upload", () => uploadProfilePhoto(UID, PHOTO)],
+    ["removal", () => removeProfilePhoto(UID)],
+  ])(
+    "leaves the next person's sign-in photo alone if they sign in during the %s",
+    async (_, change) => {
+      seedUploadedPhoto();
+      // Someone else is signed in from the moment the profile is saved.
+      const signedIn = vi
+        .spyOn(H.auth, "currentUser", "get")
+        .mockImplementation(() => ({
+          uid: batchLog().length > 0 ? "someone-else" : UID,
+        }));
+      await expect(change()).rejects.toMatchObject({
+        name: "AccountChangedError",
+        done: true,
+      });
+      signedIn.mockRestore();
+      expect(batchLog()).toHaveLength(1);
+      expect(updateProfile).not.toHaveBeenCalled();
+    }
+  );
 
   it("keeps the old photo when the upload fails", async () => {
     seedUploadedPhoto();

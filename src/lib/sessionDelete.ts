@@ -16,7 +16,8 @@ import {
   queueDurableWrite,
 } from "@/lib/offlineQueue";
 import { logger } from "@/lib/logger";
-import { rememberRemovedHealthRun } from "@/lib/healthRunMemory";
+import { removeHealthRun } from "@/lib/healthRunMemory";
+import { healthWorkoutIdOf } from "@/lib/healthRunRecord";
 import {
   queueHealthWorkoutDeletion,
   reconcilePendingHealthExports,
@@ -124,9 +125,6 @@ export async function deleteLoggedSession({
   // confirms the run is absent, so a failed delete never removes Health data.
   if (kind === "run" && !queueHealthWorkoutDeletion(uid, id))
     throw new Error("Could not prepare Apple Health cleanup. Try again.");
-  // Run31: a run added from Apple Health is still in Health once it is
-  // deleted here. Remember it was removed, or the next open adds it back.
-  if (kind === "run") rememberRemovedHealthRun(uid, id);
   // Post FIRST, session second. The reverse order strands the post if the
   // second delete fails — and the post is the half the user cannot clear
   // by retrying, because the session it was reachable from is already
@@ -137,7 +135,12 @@ export async function deleteLoggedSession({
   }
   const session = doc(db, "users", uid, COLLECTION[kind], id);
   if (kind === "run") {
-    await deleteDocGuarded(session);
+    // Run31: a run added from Apple Health is still in Health once it is
+    // deleted here. That it was removed goes with the delete, or the next
+    // open adds it back.
+    const workoutId = healthWorkoutIdOf(id);
+    if (workoutId) await removeHealthRun(uid, workoutId, session);
+    else await deleteDocGuarded(session);
     // The run no longer ranks the runs after it on their pages.
     dropPlacedRun(uid, id);
     // The pre-delete attempt may have seen the still-existing server run.

@@ -22,7 +22,12 @@ const BUCKET = "adaptive-fitness-af8bb.firebasestorage.app";
 const JPEG = Buffer.from([255, 216, 255, 224, 1, 2, 255, 217]);
 const BASE64 = JPEG.toString("base64");
 const PHOTO = { kind: "photo", activityId: "post", id: "photo_001" };
-const MAP = { kind: "map", activityId: "post", id: "light" };
+/** Two and a half kilometres up a road, as the phone drew it. */
+const LINE = Array.from({ length: 25 }, (_, i) => ({
+  lat: 1 + i / 1000,
+  lon: 1,
+}));
+const MAP = { kind: "map", activityId: "post", id: "light", line: LINE };
 const PHOTO_PATH = "post-photos/me/post/photo_001.jpg";
 const MAP_PATH = "route-maps/me/post/light.jpg";
 
@@ -32,10 +37,8 @@ function world({ visibility = "public", docs = {}, objects = {} } = {}) {
     "activities/post": {
       authorId: "me",
       visibility,
-      routePreview: [
-        { lat: 1, lon: 1 },
-        { lat: 1, lon: 2 },
-      ],
+      routePreview: [LINE[0], LINE[12], LINE[24]],
+      routeEnds: "hidden",
     },
     ...docs,
   });
@@ -137,6 +140,50 @@ describe("a post's photo or map", () => {
     expect((await own.upload(MAP)).ok).toBe(true);
   });
 
+  it("keeps a map only while its author's privacy settings allow the line it was drawn from", async () => {
+    const ZONE = "users/me/privacyZones/z";
+    // Between the post's own points, and on the line.
+    const zone = { lat: LINE[6].lat, lon: 1, radiusMeters: 200 };
+    const refused = { code: "permission-denied" };
+
+    // Added before the map was sent.
+    const late = world({ docs: { [ZONE]: zone } });
+    await expect(late.upload(MAP)).rejects.toMatchObject(refused);
+    expect(late.seen.screens).toBe(0);
+
+    // Added while it was being screened, and while it was being written.
+    for (const hook of ["screen", "afterSave"]) {
+      const w = world();
+      const add = () => w.db.data.set(ZONE, zone);
+      if (hook === "afterSave") w.bucket.hooks.afterSave = add;
+      await expect(
+        w.upload(MAP, {
+          screen: async () => {
+            if (hook === "screen") add();
+            return { adult: "VERY_UNLIKELY" };
+          },
+        })
+      ).rejects.toMatchObject(refused);
+      expect(kept(w)).toEqual([]);
+    }
+
+    // Route ends hidden again since the post went out showing them.
+    const ends = world();
+    ends.db.data.get("activities/post").routeEnds = "shown";
+    await expect(ends.upload(MAP)).rejects.toMatchObject(refused);
+    ends.db.data.set("users/me", { hideSharedRouteEnds: false });
+    expect((await ends.upload(MAP)).ok).toBe(true);
+
+    // Its route was cut on the server: the phone's picture is of the old one.
+    const cut = world();
+    cut.db.data.get("activities/post").routeMapOff = true;
+    await expect(cut.upload(MAP)).rejects.toMatchObject(refused);
+
+    // A zone somewhere else changes nothing.
+    const away = world({ docs: { [ZONE]: { ...zone, lat: 2 } } });
+    expect((await away.upload(MAP)).ok).toBe(true);
+  });
+
   it("makes no map for a post that shares no route", async () => {
     const w = world();
     w.db.data.get("activities/post").routePreview = [];
@@ -226,6 +273,8 @@ describe("a photo that is not passed", () => {
       { ...PHOTO, base64: Buffer.from("<svg></svg>!").toString("base64") },
       { ...PHOTO, base64: at(MEDIA_LIMITS.photo) },
       { ...MAP, base64: at(MEDIA_LIMITS.map) },
+      { ...MAP, line: undefined, base64: BASE64 },
+      { ...MAP, line: Array(1001).fill(LINE[0]), base64: BASE64 },
       { kind: "space", base64: at(LINKED_LIMIT) },
       { kind: "constructor", base64: BASE64 },
       { ...PHOTO, id: "../../x" },

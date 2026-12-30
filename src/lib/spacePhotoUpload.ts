@@ -23,16 +23,19 @@ const JPEG_QUALITY = 0.8;
 const UPLOAD_CEILING_MS = 30_000;
 
 /**
- * Upload a post photo; resolves to its link. THROWS on
+ * Upload a post photo of the account `uid`; resolves to its link. THROWS on
  * failure — the composer surfaces the error and keeps the draft.
  */
-export async function uploadSpacePostPhoto(file: File): Promise<string> {
+export async function uploadSpacePostPhoto(
+  uid: string,
+  file: File
+): Promise<string> {
   const work = (async () => {
     const { blob } = await encodeJpeg(file, {
       maxEdge: MAX_EDGE_PX,
       quality: JPEG_QUALITY,
     });
-    return (await uploadCheckedPhoto({ kind: "space" }, blob)).url;
+    return (await uploadCheckedPhoto(uid, { kind: "space" }, blob)).url;
   })();
   const ceiling = new Promise<never>((_, reject) =>
     setTimeout(

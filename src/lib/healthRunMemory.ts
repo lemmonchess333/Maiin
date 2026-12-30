@@ -11,22 +11,34 @@
  *     may be read and the question is still open; "on" after yes; "off"
  *     after no, which the app never asks about again.
  *   - `runImportRemoved`: HealthKit ids of runs the person removed, each
- *     with when, so no phone adds one back.
+ *     with when, so no phone adds one back. The save queue reads it too
+ *     (`offlineQueue.ts`), for an add that was still waiting to be sent.
  *
  * THIS PHONE's memory is `healthRunHere.ts`, re-exported here: the
  * account's answer as the phone last read it, that the phone asked iOS,
  * the workouts it judged, the runs Home has still to say, and the open
  * question's runs.
  */
-import { deleteField, doc, getDoc } from "firebase/firestore";
+import {
+  deleteField,
+  doc,
+  getDocFromServer,
+  writeBatch,
+  type DocumentReference,
+} from "firebase/firestore";
 import { db } from "./firebase";
 import { setDocGuarded } from "./firestoreWrite";
 import { logger } from "./logger";
-import { healthWorkoutIdOf, isHealthWorkoutId } from "./healthRunRecord";
+import { isHealthWorkoutId } from "./healthRunRecord";
 import {
+  answerHere,
+  answersHere,
   dropAddedHealthRuns,
   markJudged,
+  offConfirmed,
+  offUnconfirmed,
   rememberChoiceHere,
+  runImportChoiceHere,
   REMOVED_KEPT_MS,
   type RunImportChoice,
 } from "./healthRunHere";
@@ -75,13 +87,29 @@ function settingsRef(uid: string) {
   return doc(db, "users", uid, "settings", "healthKit");
 }
 
-/** The account's answer, or null when it could not be read. */
+/**
+ * The account's answer, or null when it could not be read. The server's,
+ * never this phone's copy of it: another phone may have turned it off, or
+ * removed a run, since that copy was made.
+ *
+ * An answer given here while the read was on its way is newer than what
+ * the read brings back, and an Off the account has not confirmed stands
+ * over the account's old yes and is sent again.
+ */
 export async function readRunImportPrefs(
   uid: string
 ): Promise<RunImportPrefs | null> {
+  const asked = answersHere();
   try {
-    const snap = await getDoc(settingsRef(uid));
+    const snap = await getDocFromServer(settingsRef(uid));
     const prefs = runImportPrefsOf(snap.exists() ? snap.data() : null);
+    if (answersHere() !== asked) {
+      prefs.choice = runImportChoiceHere(uid) ?? prefs.choice;
+    } else if (offUnconfirmed(uid)) {
+      if (prefs.choice === "off") offConfirmed(uid);
+      else sendChoice(uid, "off");
+      prefs.choice = "off";
+    }
     rememberChoiceHere(uid, prefs.choice);
     if (prefs.stale.length > 0) {
       const gone = Object.fromEntries(
@@ -100,33 +128,46 @@ export async function readRunImportPrefs(
   }
 }
 
+/** Send the answer to the account, and let go of an Off held here once the
+ *  account has it. */
+function sendChoice(uid: string, choice: RunImportChoice) {
+  const sent = answersHere();
+  void setDocGuarded(settingsRef(uid), { runImport: choice }, { merge: true })
+    .then(() => {
+      if (choice === "off" && answersHere() === sent) offConfirmed(uid);
+    })
+    .catch((err) => logger.warn("[health runs] answer not saved", err));
+}
+
 /**
  * Save the answer. Not awaited to the server: the SDK keeps the write on
  * the phone at once and sends it when it can, and the next read here sees
  * it either way.
  */
 export function saveRunImportChoice(uid: string, choice: RunImportChoice) {
-  rememberChoiceHere(uid, choice);
-  void setDocGuarded(
-    settingsRef(uid),
-    { runImport: choice },
-    { merge: true }
-  ).catch((err) => logger.warn("[health runs] answer not saved", err));
+  answerHere(uid, choice);
+  sendChoice(uid, choice);
 }
 
 /**
- * Remember that the person removed a run added from Health, so no phone
- * adds it back. A no-op for any other run. Called before the run is
- * deleted (`deleteLoggedSession`).
+ * Delete a run added from Health, and remember on the account that the
+ * person removed it, so no phone adds it back: one write, so neither lands
+ * without the other. A phone with an add of it still to send reads the
+ * same record before it saves (`offlineQueue.ts`).
  */
-export function rememberRemovedHealthRun(uid: string, runId: string) {
-  const workoutId = healthWorkoutIdOf(runId);
-  if (!uid || !workoutId) return;
+export async function removeHealthRun(
+  uid: string,
+  workoutId: string,
+  run: DocumentReference
+): Promise<void> {
   markJudged(uid, [workoutId]);
-  dropAddedHealthRuns(uid, [runId]);
-  void setDocGuarded(
+  dropAddedHealthRuns(uid, [run.id]);
+  const batch = writeBatch(db);
+  batch.set(
     settingsRef(uid),
     { runImportRemoved: { [workoutId]: Date.now() } },
     { merge: true }
-  ).catch((err) => logger.warn("[health runs] removal not saved", err));
+  );
+  batch.delete(run);
+  await batch.commit();
 }

@@ -14,6 +14,7 @@ const functions = require("firebase-functions/v1");
 const admin = require("../lib/adminSdk");
 const { DEFAULT_HTTP_CAP } = require("../lib/runtimeCaps");
 const accountDeletionLocks = require("../lib/accountDeletionLocks");
+const { requestForAccount } = require("../lib/expectedAccount");
 const rateLimiter = require("../rateLimiter");
 const emailConsent = require("../lib/emailConsent");
 
@@ -72,6 +73,8 @@ exports.setEmailConsent = functions
       throw new functions.https.HttpsError("unauthenticated", "Sign in first.");
     }
     const uid = context.auth.uid;
+    // A yes to emails is the person's whose switch it was, and nobody else's.
+    data = requestForAccount(data, uid, functions.https.HttpsError);
     const db = admin.firestore();
     await accountDeletionLocks.assertCallableActorNotDeleting(db, uid);
     const request = emailConsent.readEmailConsentRequest(data);

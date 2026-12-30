@@ -18,11 +18,7 @@ import {
   sampleRoute,
   type RouteCoordinate,
 } from "@/lib/routeSegments";
-import {
-  clippedMeters,
-  clipRouteEnds,
-  DEFAULT_CLIP_METERS,
-} from "@/lib/shareCard/polyline";
+import { clippedMeters, hideRouteEnds } from "@/lib/shareCard/polyline";
 import { freeformPlanMetadata } from "@/lib/runPlanMetadata";
 import { createSessionShare, type SessionShareAction } from "@/lib/sessionPost";
 import type {
@@ -46,6 +42,7 @@ import type { RunConfig } from "@/components/run/RunSetupModal";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { distanceLabel2 } from "@/lib/runLabels";
 import { runNameOf } from "@/lib/runName";
+import { applyPrivacyZones, type PrivacyZone } from "@/lib/privacyZones";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { formatClock } from "@/utils/formatters";
 import type { RanAll } from "@/types/run";
@@ -287,9 +284,7 @@ export function sharedRouteTrace<T extends RouteCoordinate>(
   options: { withheld: boolean; showEnds: boolean }
 ): T[] {
   if (options.withheld) return [];
-  return options.showEnds
-    ? points.slice()
-    : clipRouteEnds(points, DEFAULT_CLIP_METERS);
+  return options.showEnds ? points.slice() : hideRouteEnds(points);
 }
 
 /** A sample of the shared trace, as the post stores points. */
@@ -308,19 +303,25 @@ function routeSample(
  * The route a post may carry (`sharedRouteTrace`), at the preview's 20
  * points and at the map's resolution. Worked out once, before any choice,
  * so the route previewed is the route posted and the route on the map.
+ *
+ * `zones` are the ones cut out of `points`. A sample's straight lines can
+ * cross a zone the trace went round, so each sample is held to them too,
+ * and the server, which cuts what it is sent by the same rule
+ * (functions/lib/sharedRoute.js), finds nothing to change.
  */
 export function runPostRoute(
   points: GPSPoint[],
-  options: { withheld: boolean; showEnds: boolean }
+  options: { withheld: boolean; showEnds: boolean; zones?: PrivacyZone[] }
 ): RunPostRoute {
   const shared = sharedRouteTrace(points, options);
+  const sample = (limit: number) =>
+    applyPrivacyZones(routeSample(shared, limit), options.zones ?? []);
   return {
-    routePreview: routeSample(shared, 20),
-    mapLine: routeSample(shared, ROUTE_MAP_POINTS),
-    // A track too short to cut comes back whole (`clipRouteEnds`).
+    routePreview: sample(20),
+    mapLine: sample(ROUTE_MAP_POINTS),
     hidden: options.withheld
       ? "all"
-      : shared.length === points.length
+      : options.showEnds
         ? 0
         : clippedMeters(points),
   };
@@ -378,6 +379,9 @@ export function runPost(
     elevationGain: run.elevationGain,
     calories: run.calories,
     routePreview: route.routePreview,
+    ...(route.routePreview.length > 0
+      ? { routeEnds: route.hidden === 0 ? "shown" : "hidden" }
+      : {}),
     ...(moments.length > 0 ? { moments } : {}),
   };
 }

@@ -33,6 +33,7 @@ import {
   getDocsFromServer,
   collection,
   setDoc,
+  updateDoc,
   deleteDoc,
   deleteField,
   serverTimestamp,
@@ -3463,6 +3464,35 @@ suite(
         const ownerDb = env.authenticatedContext(OWNER_UID).firestore();
         await assertFails(nameMap(ownerDb, "PUB", ownMap("PUB")));
         await assertSucceeds(nameMap(ownerDb, "PRIV", ownMap("PRIV")));
+      });
+
+      it("takes no map once the server has cut the post's route", async () => {
+        await seedRun("R1", { routeMapOff: true });
+        const ownerDb = env.authenticatedContext(OWNER_UID).firestore();
+        await assertFails(nameMap(ownerDb, "R1", ownMap()));
+        // Nor may the author take the mark off, or change the route or what
+        // it says of its ends, once it is posted.
+        const post = doc(ownerDb, "activities", "R1");
+        await assertFails(updateDoc(post, { routeMapOff: deleteField() }));
+        await assertFails(updateDoc(post, { routePreview: ROUTE.slice(1) }));
+        await assertFails(updateDoc(post, { routeEnds: "shown" }));
+      });
+
+      it("a create says of its route's ends that they are hidden or shown", async () => {
+        const ownerDb = env
+          .authenticatedContext(OWNER_UID, VERIFIED)
+          .firestore();
+        const create = (id: string, extra: Record<string, unknown>) =>
+          setDoc(
+            doc(ownerDb, "activities", id),
+            makeValidActivity({ routePreview: ROUTE, ...extra })
+          );
+        await assertSucceeds(create("E1", { routeEnds: "hidden" }));
+        await assertSucceeds(create("E2", { routeEnds: "shown" }));
+        await assertFails(create("E3", { routeEnds: "maybe" }));
+        await assertFails(create("E4", { routeEnds: { shown: true } }));
+        // The server's own mark is not the author's to set.
+        await assertFails(create("E5", { routeMapOff: true }));
       });
 
       it("a create may carry only the post's own map, of a route it shares", async () => {

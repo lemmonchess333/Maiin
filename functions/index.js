@@ -53,6 +53,7 @@ const followRemoval = lazyMod("./lib/followRemoval");
 const followBackfill = lazyMod("./lib/followBackfill");
 const discoveryHidden = lazyMod("./lib/discoveryHidden");
 const heldPosts = lazyMod("./lib/heldPosts");
+const sharedRoutePosts = lazyMod("./lib/sharedRoutePosts");
 const publicName = lazyMod("./lib/publicName");
 const spacePostPublish = lazyMod("./lib/spacePostPublish");
 const spacePostEdit = lazyMod("./lib/spacePostEdit");
@@ -104,6 +105,7 @@ const socialCounters = lazyMod("./lib/socialCounters");
 const commentReactions = lazyMod("./lib/commentReactions");
 const reportTargets = lazyMod("./lib/reportTargets");
 const photoScreen = lazyMod("./lib/photoScreen");
+const { requestForAccount } = require("./lib/expectedAccount");
 const photoUpload = lazyMod("./lib/photoUpload");
 const activityMedia = lazyMod("./lib/activityMedia");
 const socialFanout = lazyMod("./lib/socialFanout");
@@ -801,6 +803,9 @@ exports.completeOnboarding = functions
       throw new functions.https.HttpsError("unauthenticated", "Auth required.");
     }
     const uid = context.auth.uid;
+    // Setup's answers and agreements are one person's: a request sent after
+    // someone else signed in on the phone names the first, and is refused.
+    data = requestForAccount(data, uid, functions.https.HttpsError);
     // R1A-Deletion: callable-actor lock — deleting accounts cannot
     // (re-)onboard. The user doc would otherwise be recreated mid-cascade.
     await accountDeletionLocks.assertCallableActorNotDeleting(
@@ -1234,6 +1239,9 @@ exports.configurePlan = functions
       throw new functions.https.HttpsError("unauthenticated", "Auth required.");
     }
     const uid = context.auth.uid;
+    // A plan is built for one account, sometimes while its last sets are
+    // still being read: never saved to another that signed in meanwhile.
+    data = requestForAccount(data, uid, functions.https.HttpsError);
 
     // R1A-Deletion: callable-actor lock. A completed deletion can leave an
     // already-issued ID token valid for up to ~1h, and the Admin batch
@@ -7018,14 +7026,52 @@ exports.onPrivacyZoneWritten = functions
         nowMs: eventTimeMs(context),
       })
     );
-    await steps.run("post routes", () =>
-      runCorrections.refreshSharedRunRoutesForPrivacy(db, uid, {
-        fieldValue: admin.firestore.FieldValue,
-        getBucket: () => admin.storage().bucket(),
-        logger: functions.logger,
-      })
-    );
+    // A zone removed puts nothing back on a post that went out without it.
+    if (change.after.exists)
+      await steps.run("shared routes", () => recutSharedRoutesOf(uid));
     steps.settle();
+    return null;
+  });
+
+/** Every route `uid` has shared, held to their privacy settings as they are
+ *  now (lib/sharedRoutePosts.js). */
+async function recutSharedRoutesOf(uid) {
+  const changed = await sharedRoutePosts.recutSharedRoutes({
+    firestore: admin.firestore(),
+    uid,
+    getBucket: () => admin.storage().bucket(),
+    deleteField: admin.firestore.FieldValue.delete,
+    logger: functions.logger,
+  });
+  functions.logger.info("sharedRoutes.recut", { uid, ...changed });
+}
+
+/**
+ * "Hide route start & end" turned back on takes the start and finish off
+ * the runs already shared, as a zone added takes its place off them. Turned
+ * off, it changes only what is shared next.
+ */
+exports.onRouteEndsHidden = functions
+  .runWith({ ...TRIGGER_CAP, failurePolicy: true, timeoutSeconds: 300 })
+  .firestore.document("users/{uid}")
+  .onUpdate(async (change, context) => {
+    // Read first: this runs on every write to a profile.
+    if (
+      (change.before.data() || {}).hideSharedRouteEnds !== false ||
+      (change.after.data() || {}).hideSharedRouteEnds === false
+    )
+      return null;
+    const { uid } = context.params;
+    if (pastRetryWindow(context)) return null;
+    if (
+      !(await accountDeletionLocks.shouldSystemWriteProceed(
+        db,
+        uid,
+        "onRouteEndsHidden"
+      ))
+    )
+      return null;
+    await recutSharedRoutesOf(uid);
     return null;
   });
 
@@ -7505,6 +7551,18 @@ exports.recreditMyLiftVolume = functions
 // proper custom-claims rollout is a separate piece of work, this
 // gets us a working queue without sinking that sprint first.
 
+/** No file is kept of a map image that was taken off its post
+ *  (lib/sharedRoute.js). */
+function emptyMapFolder(activityId, data) {
+  if (!data || data.routeMapOff !== true) return null;
+  return routeMapFiles.deleteRouteMapFiles({
+    data,
+    activityId,
+    getBucket: () => admin.storage().bucket(),
+    logger: functions.logger,
+  });
+}
+
 /**
  * Copies a published post to its author's followers' feeds (server-side
  * fan-out, 2026-05-26 audit PR 3: /feeds writes are server-only, so this is
@@ -7568,7 +7626,10 @@ exports.hourlyHeldPostSweep = functions
       const summary = await heldPosts.sweepHeldPosts({
         firestore: db,
         now: Date.now(),
-        deliver: deliverPostToFeeds,
+        deliver: async (ref, data) => {
+          await deliverPostToFeeds(ref, data);
+          await emptyMapFolder(ref.id, data);
+        },
         deleteField: admin.firestore.FieldValue.delete,
         serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
         logger: functions.logger,
@@ -7652,6 +7713,7 @@ exports.onActivityCreated = functions
       });
       if (heldPosts.isShown(settled.data))
         await deliverPostToFeeds(snap.ref, settled.data);
+      await emptyMapFolder(activityId, settled.data);
       return;
     }
 
@@ -8098,6 +8160,9 @@ exports.uploadPhoto = functions
       );
     }
     const uid = context.auth.uid;
+    // A photo is read and shrunk on the phone before it is sent: never
+    // another account's that signed in meanwhile.
+    data = requestForAccount(data, uid, functions.https.HttpsError);
     const firestore = admin.firestore();
     await accountDeletionLocks.assertCallableActorNotDeleting(firestore, uid);
     try {
@@ -9329,6 +9394,8 @@ exports.publishSpacePostCallable = functions
     assertCallerEmailVerified(context, "Verify your email to post.");
     const { uid } = context.auth;
     try {
+      // The words and photo of whoever tapped Post, sent after an upload.
+      data = requestForAccount(data, uid, HttpsError);
       const request = spacePostPublish.normaliseSpacePost(data, {
         uid,
         spaceIds: KNOWN_SPACE_IDS,
@@ -9377,6 +9444,7 @@ exports.editSpacePostCallable = functions
     assertCallerEmailVerified(context, "Verify your email to edit a post.");
     const { uid } = context.auth;
     try {
+      data = requestForAccount(data, uid, HttpsError);
       const edit = spacePostEdit.normaliseSpacePostEdit(data, {
         spaceIds: KNOWN_SPACE_IDS,
       });
@@ -11364,6 +11432,9 @@ exports.redeemInvite = functions
       throw new functions.https.HttpsError("unauthenticated", "Sign in first.");
     }
     const uid = context.auth.uid;
+    // Setup uses a code after its other saves: for the account it set up
+    // alone, since using one makes two people follow each other.
+    data = requestForAccount(data, uid, functions.https.HttpsError);
     await accountDeletionLocks.assertCallableActorNotDeleting(
       admin.firestore(),
       uid

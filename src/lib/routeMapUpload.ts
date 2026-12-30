@@ -12,6 +12,11 @@
  * the post as `routeMap`. The card shows the one for the reader's theme over
  * its drawn route.
  *
+ * The line goes with the images. A zone the author has added since, or
+ * route ends hidden again, and the server keeps neither: the post has its
+ * route cut there, and the picture is of the old one
+ * (functions/lib/photoUpload.js).
+ *
  * Nothing waits on it and nothing hears from it: offline, with no WebGL,
  * or on any failure it stops, and the post keeps its drawn route. No
  * upload is queued for later. The files go with the post
@@ -65,8 +70,10 @@ export function canDrawMaps(): boolean {
 
 /** The two images, checked, kept and named by their addresses. */
 async function uploadRouteMap(
+  uid: string,
   activityId: string,
-  images: Record<RouteMapTheme, Blob>
+  images: Record<RouteMapTheme, Blob>,
+  line: readonly RouteCoordinate[]
 ): Promise<RouteMap> {
   const urls: Partial<RouteMap> = {};
   for (const theme of ROUTE_MAP_THEMES) {
@@ -74,7 +81,8 @@ async function uploadRouteMap(
     if (image.size >= ROUTE_MAP_MAX_BYTES)
       throw new Error(`route map too large (${image.size} bytes)`);
     const { url } = await uploadCheckedPhoto(
-      { kind: "map", activityId, id: theme },
+      uid,
+      { kind: "map", activityId, id: theme, line },
       image
     );
     urls[theme] = url;
@@ -83,6 +91,7 @@ async function uploadRouteMap(
 }
 
 async function makeRouteMap(
+  uid: string,
   activityId: string,
   route: SharedRoute
 ): Promise<void> {
@@ -90,7 +99,7 @@ async function makeRouteMap(
   const images = await renderRouteMapImages(route.mapLine);
   if (!images) return;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-  const routeMap = await uploadRouteMap(activityId, images);
+  const routeMap = await uploadRouteMap(uid, activityId, images, route.mapLine);
   await updateDocGuarded(doc(db, "activities", activityId), { routeMap });
 }
 
@@ -117,7 +126,7 @@ export async function attachRouteMap({
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
-      makeRouteMap(activityId, route),
+      makeRouteMap(uid, activityId, route),
       new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => reject(new Error("route map timed out")),

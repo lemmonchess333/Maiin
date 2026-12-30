@@ -55,7 +55,11 @@ const photoRef = (uid: string, activityId: string, id: string) => {
   return ref(storage, `post-photos/${uid}/${activityId}/${id}.jpg`);
 };
 
-async function uploadOne(activityId: string, file: Blob): Promise<PostPhoto> {
+async function uploadOne(
+  uid: string,
+  activityId: string,
+  file: Blob
+): Promise<PostPhoto> {
   const { blob, width, height } = await encodeJpeg(file, {
     maxEdge: POST_PHOTO_MAX_EDGE,
     quality: POST_PHOTO_JPEG_QUALITY,
@@ -64,6 +68,7 @@ async function uploadOne(activityId: string, file: Blob): Promise<PostPhoto> {
     throw new Error(`photo too large (${blob.size} bytes)`);
   const id = newPostPhotoId();
   const { url } = await uploadCheckedPhoto(
+    uid,
     { kind: "photo", activityId, id },
     blob
   );
@@ -77,13 +82,14 @@ async function uploadOne(activityId: string, file: Blob): Promise<PostPhoto> {
  * after the ceiling.
  */
 export async function uploadPostPhoto(
+  uid: string,
   activityId: string,
   file: Blob
 ): Promise<PostPhoto> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      uploadOne(activityId, file),
+      uploadOne(uid, activityId, file),
       new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => reject(new Error("photo upload timed out")),
@@ -115,10 +121,13 @@ export interface AddPostPhotosResult {
  * `failed`.
  */
 export async function addPostPhotos({
+  uid,
   activityId,
   current,
   files,
 }: {
+  /** The post's author, whose photos these are. */
+  uid: string;
   activityId: string;
   current: PostPhoto[];
   files: Blob[];
@@ -132,7 +141,7 @@ export async function addPostPhotos({
   // than a phone's web view will hold.
   for (const file of files.slice(0, room)) {
     try {
-      passed.push(await uploadPostPhoto(activityId, file));
+      passed.push(await uploadPostPhoto(uid, activityId, file));
       passedFiles.push(file);
     } catch (err) {
       if (err instanceof PhotoRefusedError) refused += 1;

@@ -3,8 +3,9 @@
  * account's uid, with nothing that reaches the account. Kept apart from
  * `healthRunMemory.ts` (the account's answer, in Firestore) so the first
  * frame can draw Home's line from it without loading the database
- * (`healthRunFlow.ts` is in the app's first load). Five things:
+ * (`healthRunFlow.ts` is in the app's first load). Six things:
  *   - the account's answer as this phone last read it;
+ *   - an Off given here that the account has not confirmed;
  *   - that it asked iOS for the workouts permission. The answer is the
  *     account's, but the permission is the phone's: a new or reinstalled
  *     phone has to ask again before it can read anything;
@@ -62,6 +63,45 @@ export function rememberChoiceHere(
   choice: RunImportChoice | null
 ) {
   writeString(choiceKey(uid), choice ?? "none");
+}
+
+const offKey = (uid: string) => scopedKey("tropos:health-runs-off:v1", uid);
+/** The same, for a phone whose storage would not take it. */
+const offThisLaunch = new Set<string>();
+/** How many answers have been given here since the app opened. */
+let answers = 0;
+
+/**
+ * The person has just answered, on this phone. It stands from now: what a
+ * step that began before it brings back is judged by `answersHere`, and an
+ * Off is held here until the account confirms it (`offConfirmed`), so a
+ * save that fails cannot leave the account's old yes to turn it back on.
+ */
+export function answerHere(uid: string, choice: RunImportChoice) {
+  answers++;
+  if (choice === "off") {
+    offThisLaunch.add(uid);
+    writeString(offKey(uid), "1");
+  } else {
+    offConfirmed(uid);
+  }
+  rememberChoiceHere(uid, choice);
+}
+
+/** Moves on with every answer given here: a step compares it, before it
+ *  saves anything, with what it was when the step began. */
+export function answersHere(): number {
+  return answers;
+}
+
+/** An Off given here that the account has not confirmed. */
+export function offUnconfirmed(uid: string): boolean {
+  return offThisLaunch.has(uid) || readString(offKey(uid)) === "1";
+}
+
+export function offConfirmed(uid: string) {
+  offThisLaunch.delete(uid);
+  remove(offKey(uid));
 }
 
 const askedKey = (uid: string) => scopedKey("tropos:health-runs-asked:v1", uid);

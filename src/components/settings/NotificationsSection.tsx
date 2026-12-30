@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, BellOff, CalendarDays, Medal, Trophy } from "lucide-react";
 import { FoodIcon, LiftIcon, StreakIcon } from "@/components/icons/TroposIcons";
 import AttentionCard from "@/components/ui/AttentionCard";
@@ -19,6 +19,7 @@ import {
   type ReviewReminderChoice,
   type StreakReminderChoice,
 } from "@/lib/reminderChoices";
+import { OFF_KEPT_HERE } from "@/lib/localReminderChoice";
 import { pushTurnedOn, type PushOnlyType } from "@/lib/pushConsent";
 import { useUid } from "@/lib/auth";
 import { useNextReminder } from "@/hooks/useNextReminder";
@@ -148,6 +149,13 @@ export default function NotificationsSection({
   // the phone; push is set up only where the delivery channel exists.
   const pushOffered = isRemotePushOffered();
 
+  // Push is set up through iOS's sheet and a registration, and a switch can
+  // be turned in the meantime: what is saved then is how they stand then.
+  const latest = useRef({ streakReminder, reviewReminder });
+  useEffect(() => {
+    latest.current = { streakReminder, reviewReminder };
+  }, [streakReminder, reviewReminder]);
+
   const setUpPush = async (
     asked: Partial<Record<PushOnlyType, boolean>> = {}
   ): Promise<boolean> => {
@@ -165,11 +173,13 @@ export default function NotificationsSection({
         return false;
       }
       await updateStreakReminder({
-        enabled: streakReminder.enabled,
-        time: streakReminder.time,
+        enabled: latest.current.streakReminder.enabled,
+        time: latest.current.streakReminder.time,
       });
-      if (reviewReminder && updateReviewReminder)
-        await updateReviewReminder({ enabled: reviewReminder.enabled });
+      if (latest.current.reviewReminder && updateReviewReminder)
+        await updateReviewReminder({
+          enabled: latest.current.reviewReminder.enabled,
+        });
       return await updatePushConsent(pushTurnedOn(asked));
     } catch (err) {
       logger.warn("[Notifications] push could not be set up", err);
@@ -208,6 +218,13 @@ export default function NotificationsSection({
       );
     }
   };
+  /** Why a switch did not save: said as it is when Off holds here. */
+  const switchFailed = (error: unknown) =>
+    toast.error(
+      error instanceof Error && error.message === OFF_KEPT_HERE
+        ? OFF_KEPT_HERE
+        : "Couldn’t save reminder settings. Try again."
+    );
   const mealUnread = !!(mealStatus?.loading || mealStatus?.failed);
   const workoutUnread = !!(workoutStatus?.loading || workoutStatus?.failed);
 
@@ -430,8 +447,8 @@ export default function NotificationsSection({
                     toggle: "streak_reminder",
                     value: next,
                   });
-                } catch {
-                  toast.error("Couldn’t save reminder settings. Try again.");
+                } catch (error) {
+                  switchFailed(error);
                 }
               }}
             />
@@ -474,8 +491,8 @@ export default function NotificationsSection({
                       toggle: "review_reminder",
                       value: next,
                     });
-                  } catch {
-                    toast.error("Couldn’t save reminder settings. Try again.");
+                  } catch (error) {
+                    switchFailed(error);
                   }
                 }}
               />

@@ -42,20 +42,22 @@ export function useBodySignalsAccess(enabled: boolean): {
   const uid = useUid();
   const native = isNativePlatform();
   const key = uid ? scopedKey(BODY_SIGNALS_ASKED_KEY, uid) : null;
-  const [asked, setAsked] = useState(() =>
-    key ? readString(key) === "1" : false
-  );
+  // Kept by account: Apple's sheet can be answered after another account
+  // has signed in, and that answer is not theirs.
+  const [answers, setAnswers] = useState<Record<string, boolean>>({});
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- another account's flag, or an answer given on another page
-    setAsked(key ? readString(key) === "1" : false);
+    if (!key) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- an answer given on another page
+    setAnswers((now) => ({ ...now, [key]: readString(key) === "1" }));
   }, [key]);
+  const asked = !!key && (answers[key] ?? readString(key) === "1");
   const connect = useCallback(async () => {
-    if (!native || !enabled) return;
+    if (!native || !enabled || !key) return;
     const status = await requestBodySignalsReadPermission();
     if (status !== "granted") return;
-    if (key) writeString(key, "1");
-    setAsked(true);
-  }, [native, enabled, key]);
+    writeString(key, "1");
+    setAnswers((now) => ({ ...now, [key]: true }));
+  }, [native, enabled, key, setAnswers]);
   return { asked, canConnect: native && enabled && !asked, connect };
 }
 

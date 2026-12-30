@@ -332,9 +332,25 @@ describe("the run's post", () => {
       showEnds: false,
     });
     expect(short.hidden).toBeCloseTo(110, 0);
-    // Too short to cut at all: it goes out whole, and the sheet says so.
+    // Too short to cut at all: a post holds the places themselves, so it
+    // goes without them.
     const tiny = runPostRoute(trace(2), { withheld: false, showEnds: false });
-    expect(tiny.hidden).toBe(0);
+    expect(tiny.routePreview).toEqual([]);
+    expect(tiny.mapLine).toEqual([]);
+  });
+
+  it("says whether the route's ends are off it, for the server to cut it again by", () => {
+    const post = (points: number, showEnds: boolean) =>
+      runPost(
+        { uid: "runner" },
+        run(),
+        runPostRoute(trace(points), { withheld: false, showEnds }),
+        { visibility: "followers" }
+      );
+    expect(post(600, true).routeEnds).toBe("shown");
+    expect(post(600, false).routeEnds).toBe("hidden");
+    // No route, nothing to say of it.
+    expect(post(0, false)).not.toHaveProperty("routeEnds");
   });
 
   it("previews no route for a run with no trace", () => {
@@ -479,6 +495,7 @@ describe("the run's post", () => {
       elevationGain: 12,
       calories: 420,
       routePreview: route.routePreview,
+      routeEnds: "shown",
     });
   });
 });

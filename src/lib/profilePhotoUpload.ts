@@ -37,6 +37,7 @@
 import { ref, deleteObject } from "firebase/storage";
 import { doc, getDoc, writeBatch } from "firebase/firestore";
 import { updateProfile } from "firebase/auth";
+import { assertAccount } from "./accountCall";
 import { db, auth } from "./firebase";
 import { getFirebaseStorage } from "./firebaseStorage";
 import { uploadCheckedPhoto } from "./photoScreen";
@@ -80,6 +81,7 @@ export async function uploadProfilePhoto(
      or fails, nothing has been touched and the user keeps their old
      photo. */
   const { url, path: newPath } = await uploadCheckedPhoto(
+    uid,
     { kind: "profile" },
     blob
   );
@@ -120,6 +122,9 @@ export async function uploadProfilePhoto(
   );
   batch.update(doc(db, "users", uid), { photoURL });
   await batch.commit();
+  /* Whoever is signed in by now is whose Auth photo the next step sets, so
+     it stops here if that is someone else. The change itself is saved. */
+  assertAccount(uid, true);
 
   /* Step 4 — best-effort: keep Firebase Auth's user object in sync.
      The Auth profile is what `cred.user.photoURL` returns elsewhere
@@ -185,6 +190,7 @@ export async function removeProfilePhoto(uid: string): Promise<void> {
   );
   batch.update(doc(db, "users", uid), { photoURL: "" });
   await batch.commit();
+  assertAccount(uid, true);
   try {
     await updateProfile(auth.currentUser, { photoURL: "" });
   } catch {

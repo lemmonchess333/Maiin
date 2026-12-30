@@ -1,5 +1,6 @@
 import { useRef, useState, useCallback } from "react";
 import { Camera, Trash2 } from "lucide-react";
+import { isAccount } from "@/lib/accountCall";
 import { toast } from "@/lib/toast";
 import type { UserProfile } from "@/lib/auth";
 import { useAuth } from "@/lib/auth";
@@ -62,6 +63,8 @@ export default function SettingsAvatar({ profile }: { profile: UserProfile }) {
         toast.success("Profile photo updated");
         setOpen(false);
       } catch (err) {
+        // Someone else is signed in by now: nothing here is theirs to read.
+        if (!isAccount(user.uid)) return;
         if (
           err instanceof ProfilePhotoProcessingError ||
           err instanceof PhotoRefusedError
@@ -111,6 +114,7 @@ export default function SettingsAvatar({ profile }: { profile: UserProfile }) {
       toast.success("Profile photo removed");
       setOpen(false);
     } catch (err) {
+      if (!isAccount(user.uid)) return;
       logger.error("removeProfilePhoto failed:", err);
       toast.error("Couldn’t remove. Try again.");
     } finally {
