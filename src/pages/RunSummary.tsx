@@ -173,7 +173,11 @@ import { goalRaceRecord, isGoalRaceRun } from "@/lib/racePrediction";
 import { elapsedSecondsOf, raceSeconds, runTimeStat } from "@/lib/runElapsed";
 import { useRacePredictionLog } from "@/hooks/useRacePredictionLog";
 import RacePredictionResult from "@/components/run/RacePredictionResult";
-import { clearStoredRun, readStoredRun } from "../lib/runResumeStorage";
+import {
+  clearStoredRun,
+  readStoredRun,
+  storedRunSignature,
+} from "../lib/runResumeStorage";
 import { finishOfCutOffRun } from "@/lib/cutOffRun";
 import type { RunSessionIdentity } from "@/lib/runSessionIdentity";
 import { useConnectedTrainingPrefs } from "@/hooks/useConnectedTrainingPrefs";
@@ -530,6 +534,21 @@ export default function RunSummary() {
     routeState?.identity && user?.uid && routeState.identity.uid !== user.uid
       ? null
       : (routeState ?? recoveredState);
+  // A legacy draft may have no ID and, after an interruption, only an
+  // inferred finish time. Match the actual record we opened in that case.
+  const [legacySignature] = useState(() =>
+    recoveryUid &&
+    state &&
+    !state.identity &&
+    (state.finishedAt === undefined || state.cutOff)
+      ? storedRunSignature(recoveryUid)
+      : undefined
+  );
+  const reviewedRun = {
+    identity: state?.identity,
+    finishedAt: state?.finishedAt,
+    legacySignature,
+  };
   const [heartRatePreview, setHeartRatePreview] =
     useState<ReturnType<typeof summarizeHeartRate>>(null);
   // The max the zones are drawn on: measured, else the age estimate
@@ -1575,7 +1594,7 @@ export default function RunSummary() {
       // snapshot so the discarded run can't be resurrected by the
       // chooser on next /run open.
       if (user?.uid) {
-        clearStoredRun(user.uid);
+        clearStoredRun(user.uid, reviewedRun);
         if (state.identity) {
           clearHeartRateSession(user.uid, state.identity.sessionId);
           void clearWatchRunSession(state.identity.sessionId);
@@ -1979,7 +1998,7 @@ export default function RunSummary() {
       // The complete run is now durable in the retry queue. The active-run
       // snapshot can be cleared without losing the recovery copy.
       if (user?.uid) {
-        clearStoredRun(user.uid);
+        clearStoredRun(user.uid, reviewedRun);
         if (state.identity) {
           clearHeartRateSession(user.uid, state.identity.sessionId);
         }
@@ -3118,7 +3137,7 @@ export default function RunSummary() {
           haptic("heavy");
           setShowDiscardConfirm(false);
           if (user?.uid) {
-            clearStoredRun(user.uid);
+            clearStoredRun(user.uid, reviewedRun);
             if (state.identity) {
               clearHeartRateSession(user.uid, state.identity.sessionId);
               void clearWatchRunSession(state.identity.sessionId);

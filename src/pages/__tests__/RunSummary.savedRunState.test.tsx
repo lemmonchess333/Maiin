@@ -759,6 +759,55 @@ describe("RunSummary — Save", () => {
     });
   });
 
+  it.each(["save", "discard"])(
+    "an older review cannot clear the next run on %s",
+    async (action) => {
+      const now = Date.now();
+      const identity = (id: string, startedAt: number) => ({
+        uid: "runner",
+        sessionId: id,
+        runId: id,
+        scheduledRunId: null,
+        startedAt,
+        startLocalDate: localDateString(new Date(startedAt)),
+        originTimeZone: "UTC",
+      });
+      renderUnsaved({
+        identity: identity("older-run", now - 1_800_000),
+        finishedAt: now - 300_000,
+      });
+      const save = await screen.findByRole("button", { name: RUN.save });
+      // Another tab starts a run on this account while review stays open.
+      const newer = identity("next-run", now - 20_000);
+      expect(
+        writeStoredRun("runner", {
+          v: RUN_RESUME_SCHEMA_VERSION,
+          identity: newer,
+          config: DEFAULT_CONFIG,
+          startedAt: newer.startedAt,
+          accumulatedSeconds: 20,
+          isRunning: true,
+          phase: "active",
+          points: [],
+          lastWriteAt: now,
+        })
+      ).toBe(true);
+      if (action === "save") {
+        fireEvent.click(save);
+        await screen.findByRole("button", { name: RUN.done });
+        expect(queued().map((entry) => entry.id)).toEqual(["older-run"]);
+      } else {
+        fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+        const dialog = await screen.findByRole("alertdialog");
+        fireEvent.click(
+          within(dialog).getByRole("button", { name: "Discard" })
+        );
+        expect(queued()).toHaveLength(0);
+      }
+      expect(readStoredRun("runner")?.identity).toEqual(newer);
+    }
+  );
+
   it("recovers a finished review after reload and saves under the start-time ID", async () => {
     const now = Date.now();
     const startedAt = now - 1_500_000;
