@@ -325,3 +325,17 @@ it("offers a new account a field for a friend's code, and an older one none", ()
     screen.queryByRole("heading", { name: "Invited by a friend?" })
   ).toBeNull();
 });
+
+it("tells a search with no match that it starts from the first name", async () => {
+  // Names are matched from their start, so "Lovelace" finds no Ada
+  // Lovelace. "Try a full name." read as though a surname would do.
+  renderPeople(true);
+  fireEvent.change(screen.getByPlaceholderText("Search people"), {
+    target: { value: "Lovelace" },
+  });
+  expect(
+    await screen.findByText(
+      "Search starts from the first name. Try their full name."
+    )
+  ).toBeInTheDocument();
+});

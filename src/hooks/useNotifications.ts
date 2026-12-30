@@ -17,6 +17,7 @@ import {
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
 import { useBlockedUsers } from "./useBlockedUsers";
+import { forgetFollowState } from "./useFollowState";
 
 /**
  * In-app reader for social notifications (the types are listed below). The
@@ -96,6 +97,9 @@ export const TRAY_NOTIFICATION_TYPES = [
   // Soc15 call 3 — how the recipient's league week went. From the league,
   // not a person: no sender, and the row opens the league.
   "league_result",
+  // The recipient has shared the day's most posts, so one stayed private to
+  // them. From Tropos: no sender, and the row opens the post.
+  "post_kept_private",
 ] as const;
 
 export type NotificationType = (typeof TRAY_NOTIFICATION_TYPES)[number];
@@ -197,6 +201,27 @@ function emitTray(tray: SharedTray) {
   for (const listener of tray.listeners) listener();
 }
 
+/** The notices that say the recipient now follows their sender. */
+const NOW_FOLLOWS: ReadonlySet<NotificationType> = new Set([
+  "follow_accepted",
+  "invite_joined",
+]);
+
+/** A notice not in the tray before tells every Follow control to ask
+ *  again, or it goes on saying Requested. */
+function forgetAcceptedFollows(
+  uid: string,
+  before: NotificationItem[],
+  now: NotificationItem[]
+) {
+  const seen = new Set(before.map((n) => `${n.id}:${n.createdAt?.getTime()}`));
+  for (const n of now) {
+    if (!n.fromUserId || !NOW_FOLLOWS.has(n.type)) continue;
+    if (!seen.has(`${n.id}:${n.createdAt?.getTime()}`))
+      forgetFollowState(uid, n.fromUserId);
+  }
+}
+
 function attachTrayListener(tray: SharedTray) {
   tray.unsubscribe?.();
   tray.unsubscribe = null;
@@ -237,6 +262,7 @@ function attachTrayListener(tray: SharedTray) {
           createdAt: ts && typeof ts.toDate === "function" ? ts.toDate() : null,
         });
       });
+      forgetAcceptedFollows(tray.uid, tray.snapshot.items, next);
       tray.snapshot = { answered: true, items: next, error: false };
       emitTray(tray);
     },

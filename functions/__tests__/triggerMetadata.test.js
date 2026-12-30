@@ -536,6 +536,13 @@ const EXPECTED = {
     // rotation (2026-10-25: it read the active key only).
     secrets: ["BILLING_HMAC_SECRET", "BILLING_PREVIOUS_HMAC_SECRET"],
   },
+  // The moderation page's Remove photo and name.
+  removeProfileIdentity: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+    timeoutSeconds: 120,
+  },
   // Survey item 18: the public name held to the word filter on the server.
   // A name, published once the word filter has read it.
   onUserNameWritten: {
@@ -1089,5 +1096,13 @@ describe("functions trigger metadata snapshot", () => {
 
   it("analyzeFood allocates 512MB for base64 image handling", () => {
     expect(fns.analyzeFood.__endpoint.availableMemoryMb).toBe(512);
+  });
+
+  it.each([
+    "weeklyPerformanceRollup",
+    "dailyPerformanceRefresh",
+    "hourlyStreakNudge",
+  ])("%s has 1 GB, for ten people's sessions at once", (name) => {
+    expect(fns[name].__endpoint.availableMemoryMb).toBe(1024);
   });
 });

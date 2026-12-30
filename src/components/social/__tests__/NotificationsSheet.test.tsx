@@ -231,6 +231,23 @@ describe("NotificationsSheet", () => {
     expect(navigateMock).toHaveBeenCalledWith("/social?tab=together");
   });
 
+  it("a session kept private past the day's most opens itself, naming nobody", () => {
+    const { onOpenChange } = renderSheet([
+      item({
+        id: "post_kept_private",
+        type: "post_kept_private",
+        fromUserId: "",
+        fromName: undefined,
+        activityId: "act-31",
+        message:
+          "You’ve shared 30 sessions in 24 hours, the most allowed. The rest stay private to you",
+      }),
+    ]);
+    fireEvent.click(row("You’ve shared 30 sessions in 24 hours"));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(navigateMock).toHaveBeenCalledWith("/activity/act-31");
+  });
+
   it("an accepted follow request names who said yes and opens their profile", () => {
     renderSheet([
       item({

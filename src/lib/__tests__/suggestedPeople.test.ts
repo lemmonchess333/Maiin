@@ -70,9 +70,9 @@ describe("getSuggestedPeople", () => {
 
   it("leaves them out when found through a shared space too", async () => {
     seedFirestore({
-      "spaces/runners/members/dan": { displayName: "Dan" },
-      "spaces/runners/members/eve": { displayName: "Eve" },
-      "spaces/runners/members/priya": { displayName: "Priya" },
+      "spaces/runners/members/dan": { displayName: "Dan", joinedAt: 3 },
+      "spaces/runners/members/eve": { displayName: "Eve", joinedAt: 2 },
+      "spaces/runners/members/priya": { displayName: "Priya", joinedAt: 1 },
       "followRequests/me/users/dan": { requestedAt: 5 },
       "followRequests/eve/users/me": { requestedAt: 4 },
     });
@@ -80,6 +80,25 @@ describe("getSuggestedPeople", () => {
       joinedSpaceIds: ["runners"],
     });
     expect(people.map((p) => p.uid)).toEqual(["priya"]);
+  });
+
+  it("suggests a space's newest members, not the same twelve to everyone", async () => {
+    // Forty members whose ids run the other way to the order they joined.
+    seedFirestore(
+      Object.fromEntries(
+        Array.from({ length: 40 }, (_, i) => [
+          `spaces/runners/members/m${String(i).padStart(2, "0")}`,
+          { displayName: `Member ${i}`, joinedAt: 1000 + i },
+        ])
+      )
+    );
+    const people = await getSuggestedPeople("me", {
+      joinedSpaceIds: ["runners"],
+      limitCount: 12,
+    });
+    expect(people.map((p) => p.uid)).toEqual(
+      Array.from({ length: 12 }, (_, i) => `m${39 - i}`)
+    );
   });
 
   it("still suggests everyone else, followed and blocked people aside", async () => {

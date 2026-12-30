@@ -144,6 +144,10 @@ const USER_SUBCOLLECTIONS = Object.freeze([
   // not match — so it orphaned on every deletion while the inventory
   // claimed it was covered.
   "stats",
+  // The server's own working records: the performance compute's lock, and a
+  // moderator's removal of the photo and name while it is part way
+  // (lib/profileRemoval.js).
+  "_engine",
 ]);
 
 // `kudos` is excluded — author-keyed top-level docs are handled by

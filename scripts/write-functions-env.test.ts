@@ -120,8 +120,13 @@ describe("functions/.env from repository variables", () => {
     expect(plain.sort()).toEqual([...settings].sort());
   });
 
-  it("the web builds open the moderation page for the same ADMIN_UIDS", () => {
-    for (const workflow of ["deploy.yml", "deploy-hosting.yml"]) {
+  // The iPhone build went without it, so the page refused its own admins.
+  it("every build opens the moderation page for the same ADMIN_UIDS", () => {
+    for (const workflow of [
+      "deploy.yml",
+      "deploy-hosting.yml",
+      "deploy-ios.yml",
+    ]) {
       expect(read(`.github/workflows/${workflow}`)).toContain(
         "VITE_ADMIN_UIDS: ${{ secrets.VITE_ADMIN_UIDS || vars.ADMIN_UIDS }}"
       );

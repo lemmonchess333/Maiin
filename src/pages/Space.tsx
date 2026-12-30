@@ -935,6 +935,7 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
         <SpaceCommentSheet
           spaceId={def.id}
           postId={commentsFor}
+          postAuthorId={posts?.find((p) => p.id === commentsFor)?.authorId}
           open
           onOpenChange={(o) => {
             if (!o) setCommentsFor(null);

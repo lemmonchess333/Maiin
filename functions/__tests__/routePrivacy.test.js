@@ -39,6 +39,7 @@ Object.defineProperty(admin, "storage", {
 const fns = require("../index");
 const deletion = require("../lib/accountDeletionLocks");
 const { settleHeldPost } = require("../lib/heldPosts");
+const { SHARED_POSTS_PER_DAY } = require("../lib/sharedPosts");
 const fanout = require("../lib/socialFanout");
 const { publishSpacePost } = require("../lib/spacePostPublish");
 
@@ -197,6 +198,29 @@ describe("a feed post, as it is given its audience", () => {
     db.failures.set(`query:users/${UID}/privacyZones`, new Error("away"));
     await expect(settle()).rejects.toThrow("away");
     expect(read(POST)).toEqual(held({ createdAt: read(POST).createdAt }));
+  });
+
+  it("is cut even past its author's posts for the day: they may give it an audience tomorrow", async () => {
+    const today = Array.from({ length: SHARED_POSTS_PER_DAY }, (_, i) => [
+      `p${i}`,
+      Date.now(),
+    ]);
+    seed(`rateLimits/${UID}_sharedPosts`, { posts: Object.fromEntries(today) });
+    seed(POST, held({ routeMap: { light: "l", dark: "d" } }));
+    seed(ZONE, FRIENDS);
+    const { outcome, data } = await settle();
+    expect(outcome).toBe("over");
+    const post = read(POST);
+    expect(post).toMatchObject({
+      visibility: "private",
+      keptPrivate: "daily-limit",
+      routeMapOff: true,
+    });
+    expect(post.routePreview.some(inside(FRIENDS))).toBe(false);
+    expect(post).not.toHaveProperty("routeMap");
+    expect(post).not.toHaveProperty("requestedVisibility");
+    // What the caller goes on with is the post as it now stands.
+    expect(data).toEqual(post);
   });
 
   it("is cut even when the word filter keeps it private: a moderator may give it back", async () => {
