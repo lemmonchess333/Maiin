@@ -20,9 +20,11 @@
 
 const PREFIX = "route-maps";
 
-/** Whether a post could have a map: it names one, or shares a route. */
+/** Whether a post could have a map: it names one, shares a route, or had
+ *  its map taken off (lib/sharedRoute.js), whose files may still be there. */
 function couldHaveRouteMap(data) {
   if (!data || typeof data !== "object") return false;
+  if (data.routeMapOff === true) return true;
   if (data.routeMap && typeof data.routeMap === "object") return true;
   return Array.isArray(data.routePreview) && data.routePreview.length > 1;
 }

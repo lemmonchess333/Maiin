@@ -31,7 +31,7 @@ vi.mock("firebase/functions", () => ({
 vi.mock("@/lib/firebase", () => ({
   functions: {},
   db: {},
-  auth: {},
+  auth: { currentUser: { uid: "runner" } },
   storage: {},
 }));
 vi.mock("@/lib/toast", () => ({

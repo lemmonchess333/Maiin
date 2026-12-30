@@ -12,9 +12,13 @@ import { useAuth, type UserProfile } from "@/lib/auth";
 import { useSubscription } from "@/lib/subscription";
 import { doc, getDocFromServer, serverTimestamp } from "firebase/firestore";
 import { setDocGuarded } from "@/lib/firestoreWrite";
-import { httpsCallable } from "firebase/functions";
 import { db } from "@/lib/firebase";
-import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
+import {
+  AccountChangedError,
+  assertAccount,
+  callForAccount,
+  isAccount,
+} from "@/lib/accountCall";
 import { calculateTDEE } from "@/lib/tdee";
 import { SEX_USE_LINE, sexFromAnswer } from "@/lib/sex";
 import {
@@ -1706,6 +1710,10 @@ export default function Onboarding() {
       const stored = sentBefore
         ? null
         : await getDocFromServer(doc(db, "users", user.uid));
+      // Every wait from here on can end with someone else signed in on this
+      // phone. The answers are this account's alone, so then nothing more is
+      // sent, kept or shown (`accountCall.ts`).
+      assertAccount(user.uid);
       if (stored?.data()?.onboardingComplete === true) {
         await keepPlan();
         return;
@@ -1848,17 +1856,13 @@ export default function Onboarding() {
       // first invocation after idle spins up a cold instance that can exceed the
       // client SDK's default wait window and surface as functions/internal even
       // though the warm instance will handle the second call fine.
-      const completeOnboarding = httpsCallable<unknown, { success: boolean }>(
-        getFirebaseFunctions(),
-        "completeOnboarding"
-      );
       // P0-5: payload now includes weekSchedule as an explicit
       // top-level field. validatePlanPayload reads either the
       // top-level field or profileData.weekSchedule; sending both
       // keeps the contract explicit on the wire. The server stamps the
       // account's first-week journey itself (App1).
       const callCF = () =>
-        completeOnboarding({
+        callForAccount(user.uid, "completeOnboarding", {
           profileData,
           programState,
           weekSchedule: plan.weekSchedule,
@@ -1889,6 +1893,7 @@ export default function Onboarding() {
           await callCF();
           return "built";
         } catch (err) {
+          if (err instanceof AccountChangedError) throw err;
           if (refusedForExistingPlan(err)) return sentBefore ? "built" : "kept";
           const code = (err as { code?: string })?.code;
           const msg = (err as { message?: string })?.message || "";
@@ -1964,6 +1969,7 @@ export default function Onboarding() {
           publicErr
         );
       }
+      assertAccount(user.uid);
 
       // Save succeeded — close the top of the activation funnel before
       // leaving. Non-PII dimensions only (goal enum, days/week, run mode).
@@ -2011,6 +2017,7 @@ export default function Onboarding() {
         return;
       }
 
+      assertAccount(user.uid);
       // Soc15: a friend's invite, used now the plan is made, the public name
       // is seeded, and profile refresh has settled (so a link opened while
       // refresh is in flight is preserved for explicit confirmation). Not
@@ -2023,7 +2030,7 @@ export default function Onboarding() {
           "Your latest invite is saved. Open Social, then Find people to use it."
         );
       } else if (invite) {
-        void redeemInviteAfterSetup(invite, pendingInviteAtFinish);
+        void redeemInviteAfterSetup(invite, user.uid, pendingInviteAtFinish);
       } else {
         // Clearing or replacing the field with an invalid entry also
         // supersedes the old linked code; do not offer it to another account.
@@ -2035,6 +2042,13 @@ export default function Onboarding() {
         }
       }
     } catch (err) {
+      if (err instanceof AccountChangedError && err.done) {
+        // Saved for the account it was made for: its answers have gone up.
+        onboardingCompletedRef.current = true;
+        clearOnboardingDraft(user.uid);
+      }
+      // Whatever failed was that account's: nothing to say to the next.
+      if (!isAccount(user.uid)) return;
       logger.error("Onboarding save failed:", err);
       const code = (err as { code?: string })?.code?.replace("functions/", "");
       // A failed-precondition carries a sentence written for the person

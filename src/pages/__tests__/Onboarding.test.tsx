@@ -70,7 +70,11 @@ vi.mock("@/lib/auth", () => ({
     signOut,
   }),
 }));
-vi.mock("@/lib/firebase", () => ({ db: {}, functions: {} }));
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  functions: {},
+  auth: { currentUser: { uid: "setup-test" } },
+}));
 vi.mock("firebase/firestore");
 vi.mock("firebase/functions", () => ({ httpsCallable: () => complete }));
 vi.mock("@/lib/firestoreWrite", () => ({

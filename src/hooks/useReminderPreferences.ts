@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { captureError } from "@/lib/errorReporting";
 import {
   isReminderLocallyOff,
+  OFF_KEPT_HERE,
   setReminderLocallyOff,
 } from "@/lib/localReminderChoice";
 
@@ -138,7 +139,7 @@ export function useReminderPreferences<T extends { enabled: boolean }>(
         );
         throw new Error(
           turningOff
-            ? "Your choice to turn reminders off is saved on this phone, but couldn’t sync to your account."
+            ? OFF_KEPT_HERE
             : "Couldn’t save reminder settings. Try again.",
           { cause: err }
         );

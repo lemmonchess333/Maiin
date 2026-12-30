@@ -14,9 +14,8 @@
  * with, and is refused if the post says something else by then.
  */
 import { collection, doc, Timestamp } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
+import { callForAccount } from "@/lib/accountCall";
 import { db } from "@/lib/firebase";
-import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import type { SpacePostActivitySnapshot, SpacePostDoc } from "./spaceTypes";
 
 export interface SpacePostRequest {
@@ -33,11 +32,13 @@ export function newSpacePostId(spaceId: string): string {
   return doc(collection(db, "spaces", spaceId, "posts")).id;
 }
 
-export async function publishSpacePost(post: SpacePostRequest): Promise<void> {
-  await httpsCallable<SpacePostRequest, { postId: string }>(
-    getFirebaseFunctions(),
-    "publishSpacePostCallable"
-  )(post);
+/** Posts as the account `uid`, and as no other (`callForAccount`): a post
+ *  waits for its photo first. */
+export async function publishSpacePost(
+  uid: string,
+  post: SpacePostRequest
+): Promise<void> {
+  await callForAccount(uid, "publishSpacePostCallable", post);
 }
 
 export interface SpacePostEdit {
@@ -54,14 +55,11 @@ export interface SpacePostEdited {
   edited: boolean;
 }
 
-export async function editSpacePost(
+export function editSpacePost(
+  uid: string,
   edit: SpacePostEdit
 ): Promise<SpacePostEdited> {
-  const { data } = await httpsCallable<SpacePostEdit, SpacePostEdited>(
-    getFirebaseFunctions(),
-    "editSpacePostCallable"
-  )(edit);
-  return data;
+  return callForAccount(uid, "editSpacePostCallable", edit);
 }
 
 /** The post as an edit leaves it, for a page that already shows it. */

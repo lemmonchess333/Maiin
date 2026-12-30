@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { postTitle } from "@/lib/postTitle";
 import { postPhotosOf } from "@/lib/postPhotos";
+import PostPhotoThumb from "./PostPhotoThumb";
 import VisiblePost from "./VisiblePost";
 
 export default function SavedActivitiesSheet({
@@ -65,15 +66,7 @@ export default function SavedActivitiesSheet({
                       to={`/activity/${encodeURIComponent(id)}`}
                       onClick={onClose}
                     >
-                      {photo && (
-                        <img
-                          key={photo}
-                          src={photo}
-                          alt=""
-                          onError={(e) => (e.currentTarget.hidden = true)}
-                          className="size-14 rounded-xl object-cover"
-                        />
-                      )}
+                      {photo && <PostPhotoThumb url={photo} />}
                       <span className="min-w-0 break-words text-sm font-semibold">
                         {title}
                         <span className="block font-normal text-muted-foreground">

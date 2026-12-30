@@ -5,21 +5,23 @@
  * exercise count and movement categories; a run its distance, pace and a
  * downsampled route.
  *
- * firestore.rules accepts only these keys on a post's `activity`, so a key
- * added here without one there refuses every post that carries it.
- * spacePostSnapshot.cross.test.ts pins the two lists equal.
+ * The server accepts only these keys on a post's `activity`
+ * (functions/lib/spacePostPublish.js), so a key added here without one
+ * there refuses every post that carries it. spacePostSnapshot.cross.test.ts
+ * pins the two lists equal. It also cuts the route again, by the poster's
+ * settings as they are when it is published (functions/lib/sharedRoute.js).
  */
 import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
 import { liftPostLeadExerciseId } from "@/lib/liftPost";
 import { workoutCircuit } from "@/features/circuit/savedCircuit";
-import { clipRouteEnds, DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
+import { hideRouteEnds } from "@/lib/shareCard/polyline";
 import { applyPrivacyZones, type PrivacyZone } from "@/lib/privacyZones";
 import { sampleRoute, splitRouteSegments } from "@/lib/routeSegments";
 import { workoutTonnageKg } from "@/hooks/useWorkouts";
 import type { SpacePostActivitySnapshot } from "./spaceTypes";
 import type { RecentSession } from "./useRecentSessions";
 
-/** Every key a snapshot may hold, as the rules list them. */
+/** Every key a snapshot may hold, as the server lists them. */
 export const SPACE_POST_SNAPSHOT_KEYS = [
   "type",
   "distance",
@@ -27,6 +29,7 @@ export const SPACE_POST_SNAPSHOT_KEYS = [
   "duration",
   "elevationGain",
   "routePreview",
+  "routeEnds",
   "totalVolume",
   "exerciseCount",
   "muscleGroups",
@@ -60,20 +63,27 @@ export function spacePostSnapshot(
     // the ends are trimmed, as a run shared to the feed trims them.
     const zoned =
       r.routePreview && zones ? applyPrivacyZones(r.routePreview, zones) : null;
-    const route =
-      zoned && !keepRouteEnds
-        ? clipRouteEnds(zoned, DEFAULT_CLIP_METERS)
-        : zoned;
+    const route = zoned && !keepRouteEnds ? hideRouteEnds(zoned) : zoned;
+    // Held to the zones again as it will be drawn: a sample's straight
+    // lines can cross one the run went round.
+    const sampled =
+      route && zones
+        ? applyPrivacyZones(sampleRoute(route, ROUTE_POINTS_MAX), zones)
+        : null;
     const drawable =
-      !!route && splitRouteSegments(route).some((piece) => piece.length > 1);
+      !!sampled &&
+      splitRouteSegments(sampled).some((piece) => piece.length > 1);
     return {
       type: "run",
       distance: r.distance,
       avgPace: r.avgPace,
       duration: r.duration,
       elevationGain: r.elevationGain,
-      ...(route && drawable
-        ? { routePreview: sampleRoute(route, ROUTE_POINTS_MAX) }
+      ...(sampled && drawable
+        ? {
+            routePreview: sampled,
+            routeEnds: keepRouteEnds ? "shown" : "hidden",
+          }
         : {}),
     };
   }

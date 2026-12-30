@@ -39,7 +39,7 @@ const H = vi.hoisted(() => ({
   sendInitial: vi.fn(async (_uid: string) => {}),
   signOutAction: null as null | (() => Promise<void>),
   transition: vi.fn(async (operation: () => Promise<unknown>) => operation()),
-  cancelAllNotifications: vi.fn(async () => {}),
+  cancelAllNotifications: vi.fn(async (_options?: { keep?: string }) => {}),
   reload: vi.fn(),
   settled: vi.fn(async (wait: () => Promise<void>) => {
     await wait();
@@ -741,6 +741,25 @@ describe("AuthProvider — the outgoing account's reminders", () => {
     expect(H.cancelAllNotifications).toHaveBeenCalledOnce();
     expect(H.cancelAllNotifications.mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(signOut).mock.invocationCallOrder[0]
+    );
+  });
+
+  it("clears them again once the account has been left, keeping the next one's", async () => {
+    // Its hooks stay mounted until the change reaches the screen, and can
+    // set a reminder after the first clearing.
+    await emit("A");
+    await waitFor(() => expect(state().p).toBe("A"));
+    H.cancelAllNotifications.mockClear();
+    await emit("A");
+    expect(H.cancelAllNotifications).not.toHaveBeenCalled();
+    await emit("B");
+    await waitFor(() =>
+      expect(H.cancelAllNotifications).toHaveBeenCalledWith({ keep: "B" })
+    );
+    H.cancelAllNotifications.mockClear();
+    await emit(null);
+    await waitFor(() =>
+      expect(H.cancelAllNotifications).toHaveBeenCalledWith({})
     );
   });
 

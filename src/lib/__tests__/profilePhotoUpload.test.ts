@@ -13,7 +13,7 @@
  *   - removal clears the same three, then deletes the tracked file, and
  *     never deletes anything for a photo it does not own (Google, Apple).
  *
- * Storage, Auth and the screening callable are mocked at their SDK
+ * Storage, Auth and the upload callable are mocked at their SDK
  * boundary; Firestore is the shared fake (ADR-0009). The storage mock
  * keeps the set of files that exist, so a test can say which photo is
  * left, not just which calls were made.
@@ -26,6 +26,9 @@ const H = vi.hoisted(() => ({
   files: new Set<string>(),
   /** Everything that happened, in order. */
   events: [] as string[],
+  /** The name the server gives the file, and what it was sent. */
+  newPath: "profile-photos/u1/new-name.jpg",
+  sent: null as null | object,
   uploadError: null as Error | null,
   deleteError: null as Error | null,
   authError: null as Error | null,
@@ -44,15 +47,6 @@ vi.mock("../firebase", () => ({
 }));
 vi.mock("firebase/storage", () => ({
   ref: (_storage: unknown, path: string) => ({ fullPath: path }),
-  uploadBytes: vi.fn(async (r: { fullPath: string }) => {
-    H.events.push(`upload ${r.fullPath}`);
-    if (H.uploadError) throw H.uploadError;
-    H.files.add(r.fullPath);
-  }),
-  getDownloadURL: vi.fn(async (r: { fullPath: string }) => {
-    H.events.push(`url ${r.fullPath}`);
-    return `https://storage.example.invalid/o/${encodeURIComponent(r.fullPath)}?alt=media&token=tok`;
-  }),
   deleteObject: vi.fn(async (r: { fullPath: string }) => {
     H.events.push(`delete ${r.fullPath}`);
     H.onDelete?.(r.fullPath);
@@ -66,27 +60,33 @@ vi.mock("firebase/auth", () => ({
     if (H.authError) throw H.authError;
   }),
 }));
-/* The real `screenUploadedPhoto` runs; only its callable is answered. A
-   refused photo is deleted by the server, as functions/lib/photoScreen.js
-   does. */
+/* The real `uploadCheckedPhoto` runs; only its callable is answered. The
+   server names the file, and keeps nothing of a photo it refuses, as
+   functions/lib/photoUpload.js does. */
 vi.mock("firebase/functions", () => ({
-  httpsCallable: () => async (payload: { path: string }) => {
-    H.events.push(`screen ${payload.path}`);
-    if (H.screen === "unavailable") {
-      throw Object.assign(new Error("internal"), {
-        code: "functions/internal",
-      });
-    }
-    if (H.screen === "refused") {
-      H.files.delete(payload.path);
-      return { data: { ok: false } };
-    }
-    return { data: { ok: true } };
-  },
+  httpsCallable:
+    (_functions: unknown, name: string) => async (sent: object) => {
+      H.events.push(name);
+      H.sent = sent;
+      if (H.uploadError) throw H.uploadError;
+      if (H.screen === "unavailable") {
+        throw Object.assign(new Error("internal"), {
+          code: "functions/internal",
+        });
+      }
+      if (H.screen === "refused") return { data: { ok: false } };
+      H.files.add(H.newPath);
+      return {
+        data: {
+          ok: true,
+          path: H.newPath,
+          url: `https://storage.example.invalid/o/${encodeURIComponent(H.newPath)}?alt=media&token=tok`,
+        },
+      };
+    },
 }));
 
 import { updateProfile } from "firebase/auth";
-import { uploadBytes } from "firebase/storage";
 import { removeProfilePhoto, uploadProfilePhoto } from "../profilePhotoUpload";
 import { PhotoRefusedError } from "../photoScreen";
 import {
@@ -105,7 +105,7 @@ const PUBLIC = `users/${UID}/public/profile`;
 const OLD_PATH = `profile-photos/${UID}/1000.jpg`;
 const OLD_URL = "https://storage.example.invalid/old.jpg?alt=media&token=old";
 const NOW = Date.now();
-const NEW_PATH = `profile-photos/${UID}/${NOW}.jpg`;
+const NEW_PATH = H.newPath;
 const NEW_BASE_URL = `https://storage.example.invalid/o/${encodeURIComponent(NEW_PATH)}?alt=media&token=tok`;
 const NEW_URL = `${NEW_BASE_URL}&v=${NOW}`;
 const PHOTO = new Blob(["jpeg bytes"], { type: "image/jpeg" });
@@ -128,6 +128,7 @@ beforeEach(() => {
   H.auth.currentUser = { uid: UID };
   H.files.clear();
   H.events.length = 0;
+  H.sent = null;
   H.uploadError = null;
   H.deleteError = null;
   H.authError = null;
@@ -151,13 +152,7 @@ describe("uploadProfilePhoto", () => {
     const result = await uploadProfilePhoto(UID, PHOTO);
 
     expect(result).toEqual({ photoURL: NEW_URL, photoStoragePath: NEW_PATH });
-    expect(H.events).toEqual([
-      `upload ${NEW_PATH}`,
-      `screen ${NEW_PATH}`,
-      `url ${NEW_PATH}`,
-      "auth set",
-      `delete ${OLD_PATH}`,
-    ]);
+    expect(H.events).toEqual(["uploadPhoto", "auth set", `delete ${OLD_PATH}`]);
     // The old file went only once the profile named the new one.
     expect(pointerAtDelete).toBe(NEW_PATH);
     expect([...H.files]).toEqual([NEW_PATH]);
@@ -200,16 +195,16 @@ describe("uploadProfilePhoto", () => {
     expect(readDoc(MAIN)).toMatchObject({ photoURL: NEW_URL });
   });
 
-  it("stores the photo as a JPEG that may be cached for good, under a new name", async () => {
+  it("sends the photo itself to be checked, and no name of its own for it", async () => {
     seedUploadedPhoto();
 
     await uploadProfilePhoto(UID, PHOTO);
 
-    expect(uploadBytes).toHaveBeenCalledWith({ fullPath: NEW_PATH }, PHOTO, {
-      contentType: "image/jpeg",
-      cacheControl: "public, max-age=31536000, immutable",
+    expect(H.sent).toEqual({
+      kind: "profile",
+      base64: btoa("jpeg bytes"),
+      expectedUid: UID,
     });
-    expect(NEW_PATH).not.toBe(OLD_PATH);
   });
 
   it("deletes nothing on a first upload, or for a photo it does not store (Google, Apple)", async () => {
@@ -245,7 +240,7 @@ describe("uploadProfilePhoto", () => {
     await expect(uploadProfilePhoto(UID, PHOTO)).rejects.toThrow(
       "Not signed in."
     );
-    expect(uploadBytes).not.toHaveBeenCalled();
+    expect(H.events).toEqual([]);
     expect(readDoc(PUBLIC)?.photoURL).toBe(OLD_URL);
   });
 
@@ -256,9 +251,32 @@ describe("uploadProfilePhoto", () => {
     await expect(uploadProfilePhoto(UID, PHOTO)).rejects.toThrow(
       "Cannot upload a profile photo for another user."
     );
-    expect(uploadBytes).not.toHaveBeenCalled();
+    expect(H.events).toEqual([]);
     expect(writeLog()).toHaveLength(0);
   });
+
+  it.each([
+    ["upload", () => uploadProfilePhoto(UID, PHOTO)],
+    ["removal", () => removeProfilePhoto(UID)],
+  ])(
+    "leaves the next person's sign-in photo alone if they sign in during the %s",
+    async (_, change) => {
+      seedUploadedPhoto();
+      // Someone else is signed in from the moment the profile is saved.
+      const signedIn = vi
+        .spyOn(H.auth, "currentUser", "get")
+        .mockImplementation(() => ({
+          uid: batchLog().length > 0 ? "someone-else" : UID,
+        }));
+      await expect(change()).rejects.toMatchObject({
+        name: "AccountChangedError",
+        done: true,
+      });
+      signedIn.mockRestore();
+      expect(batchLog()).toHaveLength(1);
+      expect(updateProfile).not.toHaveBeenCalled();
+    }
+  );
 
   it("keeps the old photo when the upload fails", async () => {
     seedUploadedPhoto();
@@ -267,7 +285,7 @@ describe("uploadProfilePhoto", () => {
     });
 
     await expect(uploadProfilePhoto(UID, PHOTO)).rejects.toThrow("offline");
-    expect(H.events).toEqual([`upload ${NEW_PATH}`]);
+    expect(H.events).toEqual(["uploadPhoto"]);
     expect(writeLog()).toHaveLength(0);
     expect([...H.files]).toEqual([OLD_PATH]);
   });
@@ -282,7 +300,7 @@ describe("uploadProfilePhoto", () => {
     expect(writeLog()).toHaveLength(0);
     expect(readDoc(PUBLIC)?.photoURL).toBe(OLD_URL);
     expect(updateProfile).not.toHaveBeenCalled();
-    // The server took the refused file; the old one stays.
+    // The server kept nothing of it; the old one stays.
     expect([...H.files]).toEqual([OLD_PATH]);
   });
 
