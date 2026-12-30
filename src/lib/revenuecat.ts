@@ -21,7 +21,7 @@ import { Capacitor } from "@capacitor/core";
 import { logger } from "./logger";
 import { traceBoot } from "./bootTrace";
 import type { StorePrice } from "./proPlans";
-import type { PurchasePending } from "./checkoutFlow";
+import { PENDING_MESSAGE, type PurchasePending } from "./checkoutFlow";
 
 export type { PurchasePending };
 
@@ -248,12 +248,25 @@ function isUserCancelled(err: unknown): boolean {
  *  own list). */
 const PAYMENT_PENDING_CODE = "20";
 
+/** The SDK's RECEIPT_ALREADY_IN_USE_ERROR and
+ *  RECEIPT_IN_USE_BY_OTHER_SUBSCRIBER_ERROR: this Apple Account's
+ *  subscription is with another Tropos account. On a purchase they come
+ *  after Apple's sheet, so the person may have paid. */
+const OTHER_ACCOUNT_CODES: readonly unknown[] = ["7", "13"];
+
+/** The `code` the plugin's rejection carries, when it is one of its. */
+function sdkCode(err: unknown): unknown {
+  return typeof err === "object" && err !== null
+    ? (err as { code?: unknown }).code
+    : undefined;
+}
+
 function isPaymentPending(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    (err as { code?: unknown }).code === PAYMENT_PENDING_CODE
-  );
+  return sdkCode(err) === PAYMENT_PENDING_CODE;
+}
+
+function isOtherAccounts(err: unknown): boolean {
+  return OTHER_ACCOUNT_CODES.includes(sdkCode(err));
 }
 
 function hasProEntitlement(customerInfo: {
@@ -352,6 +365,10 @@ export async function rcPurchase(
   } catch (err) {
     if (isUserCancelled(err)) return { kind: "cancelled" };
     if (isPaymentPending(err)) return { kind: "pending", pending: "approval" };
+    if (isOtherAccounts(err)) {
+      logger.error("[RevenueCat] purchase is another account's", err);
+      return { kind: "pending", pending: "other-account" };
+    }
     logger.error("[RevenueCat] purchase failed", err);
     return {
       kind: "failed",
@@ -398,7 +415,9 @@ export async function rcRestore(appUserID?: string): Promise<RcRestoreOutcome> {
     return {
       success: false,
       isProActive: false,
-      error: "Couldn’t restore your purchases.",
+      error: isOtherAccounts(err)
+        ? PENDING_MESSAGE["other-account"]
+        : "Couldn’t restore your purchases.",
       detail: err instanceof Error ? err.message : String(err),
     };
   }

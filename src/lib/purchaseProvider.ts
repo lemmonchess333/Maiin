@@ -176,7 +176,8 @@ async function purchaseWithRevenueCat(
     case "pending":
       // A purchase the store took is what the sync is for: it asks
       // RevenueCat again from the server. An approval has nothing to sync
-      // until it is given, and the webhook brings that.
+      // until it is given, and the webhook brings that; another account's
+      // Pro is not this one's to sync.
       if (outcome.pending === "entitlement") {
         await syncEntitlementBestEffort(
           outcome.price ? reportedPrice(productId, outcome.price) : undefined
@@ -212,8 +213,11 @@ function reportedPrice(productId: string, price: StorePrice): ReportedPrice {
 /** Nudge the backend to pull the fresh entitlement from RC and write the
  *  profile fields immediately. MUST never fail a successful purchase — the
  *  webhook lands the same write within seconds regardless. `price` is what
- *  Apple's sheet showed, for a trial's reminder email. */
-async function syncEntitlementBestEffort(price?: ReportedPrice): Promise<void> {
+ *  Apple's sheet showed, for a trial's reminder email. Returns whether the
+ *  server answered. */
+async function syncEntitlementBestEffort(
+  price?: ReportedPrice
+): Promise<boolean> {
   const started = Date.now();
   traceBoot("Server: syncing Pro");
   try {
@@ -223,12 +227,24 @@ async function syncEntitlementBestEffort(price?: ReportedPrice): Promise<void> {
     );
     await sync(price ? { price } : {});
     traceBoot(`Server: Pro synced in ${Date.now() - started} ms`);
+    return true;
   } catch (error) {
     /* tolerated: webhook is the source of truth */
     traceBoot(
       `Server: sync failed after ${Date.now() - started} ms (${error instanceof Error ? error.message : String(error)})`
     );
+    return false;
   }
+}
+
+/**
+ * Read RevenueCat again for an account whose renewal date has gone by with
+ * no word of the renewal (`useRenewalCheck`). On every platform: only an
+ * account with a purchase has a record to be due. Returns whether the
+ * server answered.
+ */
+export function syncMissedRenewal(): Promise<boolean> {
+  return syncEntitlementBestEffort();
 }
 
 /**

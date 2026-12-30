@@ -3,6 +3,7 @@ import { Crown } from "lucide-react";
 import { useSubscription } from "@/lib/subscription";
 import { useAuth } from "@/lib/auth";
 import { runningTrial, trialEndDayText } from "@/lib/subscriptionTrial";
+import { storePlanLine } from "@/lib/storeSubscription";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
 
 /**
@@ -30,7 +31,7 @@ export default function SubscriptionCard() {
         ? storeTrial?.willRenew
           ? `Free until ${trialEnds}`
           : `Pro until ${trialEnds}`
-        : "All Pro features"
+        : (storePlanLine(profile, new Date()) ?? "All Pro features")
       : isInTrial
         ? `${trialDaysLeft} day${trialDaysLeft !== 1 ? "s" : ""} left`
         : "See what Pro adds";

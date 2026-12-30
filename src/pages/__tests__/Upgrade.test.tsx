@@ -20,7 +20,7 @@
 import { keepHyphens } from "@/utils/formatters";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
-import { formatWeekdayDayMonth } from "@/utils/formatters";
+import { formatDayMonth, formatWeekdayDayMonth } from "@/utils/formatters";
 import {
   render,
   screen,
@@ -1240,6 +1240,44 @@ describe("Upgrade — Sub1 P2 cross-platform Pro guard", () => {
         screen.getByText(/^Then £3\.99 a month, unless you cancel by /)
       ).toBeInTheDocument();
       view.unmount();
+    }
+  });
+
+  it("a paid plan says what it is and when it renews or ends, in the app and on the web", () => {
+    const ends = new Date(Date.now() + 10 * 86_400_000);
+    useSubscriptionMock.mockReturnValue({
+      tier: "pro",
+      isInTrial: false,
+      trialDaysLeft: 0,
+      isPro: true,
+    });
+    for (const native of [true, false]) {
+      for (const willRenew of [true, false]) {
+        isNativeIOSMock.mockReturnValue(native);
+        authProfileMock.mockReturnValue({
+          hasUsedTrial: true,
+          subscriptionTier: "pro",
+          subscriptionSource: "ios_iap",
+          subscriptionExpiresAt: ends.toISOString(),
+          revenueCat: {
+            entitlementActive: true,
+            store: "app_store",
+            period: "year",
+            expiresAt: ends.toISOString(),
+            willRenew,
+          },
+        });
+        const view = renderPage();
+        expect(
+          screen.getByText(
+            new RegExp(
+              `^Yearly plan · ${willRenew ? "Renews" : "Pro until"} ${formatDayMonth(ends)}`
+            )
+          ),
+          `${native} ${willRenew}`
+        ).toBeInTheDocument();
+        view.unmount();
+      }
     }
   });
 

@@ -23,7 +23,15 @@ process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || "tropos-unit-test";
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
 const tr = require("../lib/trialReminder");
 const { _internals } = require("../trialReminders");
-const { runSweep, LOOKBACK_MS, SEND_WITHOUT_REFRESH_MS } = _internals;
+const {
+  runHour,
+  runSweep,
+  LOOKBACK_MS,
+  RENEWAL_CHECK_HOUR_UTC,
+  RENEWAL_LOOKBACK_MS,
+  SEND_WITHOUT_REFRESH_MS,
+} = _internals;
+const { syncUser } = require("../revenueCat");
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -238,5 +246,156 @@ describe("trialReminderSweep", () => {
     );
     expect(outcomes).toEqual({ "stopped-at-time-limit": 1 });
     expect(sent).toHaveLength(0);
+  });
+});
+
+/* RevenueCat gives a renewal's message up after about 80 minutes. The
+   account then holds an end date in the past and reads as Free, with the
+   renewal paid, until RevenueCat is read again. */
+describe("renewals RevenueCat could not tell us about", () => {
+  const RUN =
+    Date.parse("2026-10-09T00:00:00Z") + RENEWAL_CHECK_HOUR_UTC * HOUR;
+  const ENDED = new Date(RUN - 5 * HOUR).toISOString();
+  const RENEWED = new Date(RUN + 25 * DAY).toISOString();
+
+  const subscriberOf = (record = {}) => ({
+    subscriptionTier: "pro",
+    subscriptionSource: "ios_iap",
+    subscriptionExpiresAt: record.expiresAt ?? ENDED,
+    revenueCat: {
+      entitlementActive: true,
+      productId: MONTHLY,
+      store: "app_store",
+      expiresAt: ENDED,
+      willRenew: true,
+      syncedAtMs: RUN - 30 * DAY,
+      ...record,
+    },
+  });
+  /** The real sync, with RevenueCat answering this end date. */
+  const syncedTo = (endsAt) => async (uid) => {
+    refreshed.push(uid);
+    await syncUser({
+      db,
+      uid,
+      apiKey: "key",
+      logger: { log() {}, warn() {}, error() {} },
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          request_date_ms: RUN,
+          subscriber: {
+            entitlements: {
+              pro: { expires_date: endsAt, product_identifier: MONTHLY },
+            },
+            subscriptions: {
+              [MONTHLY]: {
+                expires_date: endsAt,
+                store: "app_store",
+                period_type: "normal",
+              },
+            },
+            non_subscriptions: {},
+          },
+        }),
+      }),
+    });
+  };
+  const at = (nowMs, overrides = {}) =>
+    runHour(deps({ nowMs, refresh: syncedTo(RENEWED), ...overrides }));
+
+  it("moves a renewed account's end date on, once", async () => {
+    db = memoryFirestore({ "users/alice": subscriberOf() });
+    expect(await at(RUN)).toEqual({ renewalsRead: 1, renewalsFailed: 0 });
+    expect(db.data.get("users/alice")).toMatchObject({
+      subscriptionTier: "pro",
+      subscriptionExpiresAt: RENEWED,
+    });
+    expect(await at(RUN + DAY)).toEqual({ renewalsRead: 0, renewalsFailed: 0 });
+    expect(refreshed).toEqual(["alice"]);
+  });
+
+  it("records one that did end, and does not read it again", async () => {
+    db = memoryFirestore({ "users/alice": subscriberOf() });
+    await at(RUN, { refresh: syncedTo(ENDED) });
+    expect(db.data.get("users/alice")).toMatchObject({
+      subscriptionTier: "free",
+      revenueCat: { entitlementActive: false },
+    });
+    await at(RUN + DAY, { refresh: syncedTo(ENDED) });
+    expect(refreshed).toEqual(["alice"]);
+  });
+
+  it("looks once a day, and only at a record active and renewing whose date has just gone by", async () => {
+    db = memoryFirestore({
+      "users/cancelled": subscriberOf({ willRenew: false }),
+      "users/unknown": subscriberOf({ willRenew: null }),
+      "users/ended": subscriberOf({ entitlementActive: false }),
+      "users/current": subscriberOf({ expiresAt: RENEWED }),
+      "users/old": subscriberOf({
+        expiresAt: new Date(RUN - RENEWAL_LOOKBACK_MS - 1).toISOString(),
+      }),
+      "users/free": { subscriptionTier: "free" },
+    });
+    expect(await at(RUN)).toEqual({ renewalsRead: 0, renewalsFailed: 0 });
+    db.data.set("users/alice", subscriberOf());
+    for (let hour = 1; hour < 24; hour += 1)
+      expect(await at(RUN + hour * HOUR)).toEqual({});
+    expect(refreshed).toEqual([]);
+    await at(RUN + DAY);
+    expect(refreshed).toEqual(["alice"]);
+  });
+
+  it("leaves a deleting account alone, and one that can't be read for tomorrow", async () => {
+    db = memoryFirestore({
+      "users/alice": subscriberOf(),
+      "users/bob": subscriberOf(),
+      "users/leaving": subscriberOf(),
+    });
+    const refresh = async (uid) => {
+      if (uid === "alice") throw new Error(`no answer for ${ADDRESS}`);
+      await syncedTo(RENEWED)(uid);
+    };
+    const shouldProceed = async (_db, uid) => uid !== "leaving";
+    expect(await at(RUN, { refresh, shouldProceed })).toEqual({
+      renewalsRead: 1,
+      renewalsFailed: 1,
+    });
+    expect(refreshed).toEqual(["bob"]);
+    expect(JSON.stringify(logs)).not.toContain(ADDRESS);
+    await at(RUN + DAY, { shouldProceed });
+    expect(refreshed).toEqual(["bob", "alice"]);
+  });
+
+  it("never costs the hour its reminders", async () => {
+    db = memoryFirestore({ "users/alice": subscriberOf() });
+    const users = db.collection("users");
+    const broken = {
+      ...db,
+      collection: () => ({
+        ...users,
+        where: (field, ...rest) => {
+          if (field === "revenueCat.expiresAt") throw new Error("no index");
+          return users.where(field, ...rest);
+        },
+      }),
+    };
+    expect(await at(RUN, { db: broken })).toEqual({
+      "renewals-not-checked": 1,
+    });
+  });
+
+  it("stops at its time limit", async () => {
+    db = memoryFirestore({
+      "users/alice": subscriberOf(),
+      "users/bob": subscriberOf(),
+    });
+    let now = 0;
+    const refresh = async (uid) => {
+      refreshed.push(uid);
+      now += 10_000;
+    };
+    await at(RUN, { refresh, clock: () => now, timeLimitMs: 5_000 });
+    expect(refreshed).toEqual(["alice"]);
   });
 });

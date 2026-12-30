@@ -39,6 +39,7 @@ import { loadWordFilter } from "@/lib/wordFilter";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 import { BIRTH_YEAR_MESSAGES } from "@/lib/age";
 import { SETUP, SETUP_OPTIONS, STARTER } from "@/test/journeyScreens";
+import { setDeviceLanguage } from "@/test/deviceLanguage";
 import {
   NO_EQUIPMENT_EXERCISE_IDS,
   NO_EQUIPMENT_PULL_NOTE,
@@ -140,6 +141,8 @@ beforeAll(async () => {
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
+  // Setup starts distances on the phone's own unit, and jsdom's is a US one.
+  setDeviceLanguage("en-GB");
   // jsdom draws no layout: Start my plan scrolls to a name it still needs.
   Element.prototype.scrollIntoView = vi.fn();
   complete.mockResolvedValue({ data: { success: true } });
@@ -1032,6 +1035,146 @@ describe("answers the user has not given", () => {
     open();
     expect(screen.getByRole("button", { name: "Start my plan" })).toBeEnabled();
   });
+});
+
+/* The unit distances and paces are read in: started from the phone's
+   region, changed on the running step, and saved with the plan. */
+describe("kilometres or miles", () => {
+  const unit = (name: "km" | "mi") =>
+    within(screen.getByRole("radiogroup", { name: "Distance unit" })).getByRole(
+      "radio",
+      { name }
+    );
+  const toRunning = () => {
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
+  };
+  const toRace = () => {
+    fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  };
+
+  it.each([
+    ["en-US", "mi"],
+    ["en-GB", "km"],
+    ["de-DE", "km"],
+  ] as const)("a phone set to %s starts on %s", async (language, started) => {
+    setDeviceLanguage(language);
+    toRunning();
+    expect(unit(started)).toBeChecked();
+    cleanup();
+    // Everyone is saved the unit they were shown, a lifter not asked too.
+    localStorage.clear();
+    saveOnboardingDraft("setup-test", draft);
+    open();
+    fireEvent.click(screen.getByRole("button", { name: SETUP.start }));
+    await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+    expect(complete.mock.calls[0][0].profileData.preferredDistanceUnit).toBe(
+      started
+    );
+  });
+
+  it("asks once there is running to measure, and keeps the choice", async () => {
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(
+      screen.queryByRole("radiogroup", { name: "Distance unit" })
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
+    fireEvent.click(unit("mi"));
+    await waitFor(() =>
+      expect(
+        loadOnboardingDraft("setup-test", ONBOARDING_MAX_STEP)?.distanceUnit
+      ).toBe("mi")
+    );
+    cleanup();
+    open();
+    expect(unit("mi")).toBeChecked();
+    toRace();
+    expect(screen.getByLabelText("Longest run, mi")).toBeInTheDocument();
+  });
+
+  it("reads what was already typed as the same distance in the other unit", () => {
+    toRunning();
+    toRace();
+    fireEvent.click(screen.getByRole("radio", { name: "On my own" }));
+    fireEvent.change(screen.getByLabelText("Minutes a week"), {
+      target: { value: "200" },
+    });
+    fireEvent.change(screen.getByLabelText("Longest run, min"), {
+      target: { value: "90" },
+    });
+    fireEvent.change(screen.getByLabelText("Longest run, km"), {
+      target: { value: "16.1" },
+    });
+    fireEvent.change(screen.getByLabelText("Total climb (optional)"), {
+      target: { value: "300" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(unit("mi"));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByLabelText("Longest run, mi")).toHaveValue("10");
+    expect(screen.getByLabelText("Total climb (optional)")).toHaveValue("984");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+});
+
+/* A Continue that waits says for what, one thing at a time and in the
+   order the screen asks. */
+describe("what a held step is waiting for", () => {
+  const foot = () => within(screen.getByRole("contentinfo"));
+
+  it("the first step: the sport, then the goal under it", () => {
+    open();
+    expect(
+      foot().getByText("Choose how you train to continue.")
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Run + strength" }));
+    expect(
+      foot().getByText("Choose what lifting should help with to continue.")
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
+    expect(foot().queryByText(/to continue\.$/)).toBeNull();
+    expect(foot().getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
+  it("the race's screen: one missing thing at a time", () => {
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    const line = () => foot().getByText(/to continue\.$/).textContent;
+    expect(line()).toBe("Choose race or on your own to continue.");
+    fireEvent.click(screen.getByRole("radio", { name: "On my own" }));
+    expect(line()).toBe("Add your minutes a week and longest run to continue.");
+    fireEvent.change(screen.getByLabelText("Minutes a week"), {
+      target: { value: "200" },
+    });
+    fireEvent.change(screen.getByLabelText("Longest run, min"), {
+      target: { value: "60" },
+    });
+    expect(foot().queryByText(/to continue\.$/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Total climb (optional)"), {
+      target: { value: "lots" },
+    });
+    expect(line()).toBe("Check the race’s climb to continue.");
+  });
+});
+
+/* The words only a screen reader hears are placed out of the way, and are
+   placed against the nearest box that is itself positioned. With none in
+   the list, that was the page, which grew past the screen and could be
+   swiped away under a fixed header. */
+it("holds the labels only a screen reader hears inside the part that scrolls", () => {
+  open();
+  const hidden = document.querySelector(".setup-scroll .sr-only");
+  expect(hidden).not.toBeNull();
+  expect(document.querySelector(".setup-scroll")).toHaveClass("relative");
 });
 
 /* Run9a lands a persisted race_prep with no usable date on the freeform
@@ -2132,7 +2275,7 @@ describe("a recent race at setup", () => {
     // C2: no pace is set from it, and the step holds, until it says when.
     expect(back()).toBeDisabled();
     expect(
-      screen.getByText(/Complete when your race was to continue\./)
+      screen.getByText("Say when your recent race was to continue.")
     ).toBeInTheDocument();
     when("Last 3 months");
     expect(builder.mock.calls.at(-1)![3]?.runFitness).toEqual({
@@ -3114,8 +3257,34 @@ describe("the agreement to store health details", () => {
     expect(noteAnalyticsNoticeShown).not.toHaveBeenCalled();
     cleanup();
     toAgreement();
-    expect(screen.getByText(USAGE_ANALYTICS_NOTICE)).toBeInTheDocument();
+    // Beside I agree and not in the words that scroll: under them, it was
+    // behind the button until someone scrolled, with analytics already on.
+    const foot = within(screen.getByRole("contentinfo"));
+    expect(foot.getByText(USAGE_ANALYTICS_NOTICE)).toBeInTheDocument();
+    expect(
+      foot
+        .getByRole("button", { name: USAGE_ANALYTICS_TURN_OFF })
+        .compareDocumentPosition(
+          foot.getByRole("button", { name: HEALTH_CONSENT_COPY.agree })
+        ) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     expect(noteAnalyticsNoticeShown).toHaveBeenCalled();
+  });
+
+  /* Large text on a small phone: the line and two buttons under it took
+     most of the screen, and the agreement was read four lines at a time. */
+  it("scrolls as one page where the text is too large for the foot to stay", () => {
+    toAgreement();
+    const page = () => document.querySelector(".setup-page");
+    const words = () => document.querySelector(".setup-scroll");
+    expect(page()).toHaveClass("@container");
+    expect(words()).toHaveClass("@max-[14em]:overflow-visible");
+    // Not now's screen has no foot, and scrolls as every other step does.
+    fireEvent.click(
+      screen.getByRole("button", { name: HEALTH_CONSENT_COPY.decline })
+    );
+    expect(page()).not.toHaveClass("@container");
+    expect(words()).not.toHaveClass("@max-[14em]:overflow-visible");
   });
 
   it("asks before the limitations, in its own words, with its own button", () => {

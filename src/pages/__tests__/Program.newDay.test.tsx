@@ -956,3 +956,18 @@ describe("Train — an easier week offered to a runner", () => {
     await waitFor(() => expect(nudge()).not.toBeNull());
   });
 });
+
+/* "3 lift · 3 run" read as a mistake to someone meeting the page. */
+it("counts the week in lifts and runs under Train's title", async () => {
+  const { profile, plan } = runnerWithLifting();
+  h.profile = profile;
+  h.set(plan);
+  await act(async () => {
+    renderTrain();
+  });
+  expect(await screen.findByText(/ · 3 lifts · 3 runs$/)).toBeInTheDocument();
+  await act(async () => {
+    h.set({ ...plan, workouts: plan.workouts.slice(0, 1) });
+  });
+  expect(await screen.findByText(/ · 1 lift · 3 runs$/)).toBeInTheDocument();
+});

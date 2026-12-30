@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  PENDING_MESSAGE,
   SIGN_IN_MESSAGE,
   checkoutTransition,
   checkoutView,
@@ -19,6 +20,7 @@ const OUTCOMES: Record<string, PurchaseOutcome> = {
   cancelled: { kind: "cancelled" },
   pendingApproval: { kind: "pending", pending: "approval" },
   pendingEntitlement: { kind: "pending", pending: "entitlement" },
+  pendingOtherAccount: { kind: "pending", pending: "other-account" },
   failed: { kind: "failed", message: "Card declined.", detail: "sdk text" },
 };
 
@@ -50,6 +52,7 @@ const NOT_BUYING: Record<string, CheckoutState | "same"> = {
   "settled:cancelled": "same",
   "settled:pendingApproval": "same",
   "settled:pendingEntitlement": "same",
+  "settled:pendingOtherAccount": "same",
   "settled:failed": "same",
 };
 
@@ -66,6 +69,10 @@ const TABLE: Record<string, Record<string, CheckoutState | "same">> = {
     "settled:cancelled": { kind: "idle" },
     "settled:pendingApproval": { kind: "waiting", pending: "approval" },
     "settled:pendingEntitlement": { kind: "waiting", pending: "entitlement" },
+    "settled:pendingOtherAccount": {
+      kind: "waiting",
+      pending: "other-account",
+    },
     "settled:failed": { kind: "failed", message: "Card declined." },
   },
 };
@@ -127,6 +134,11 @@ describe("checkoutView", () => {
       "Your purchase is waiting for approval. Pro switches on once it’s approved."
     );
   });
+
+  it("never says a purchase the store has failed, or asks for another", () => {
+    for (const message of Object.values(PENDING_MESSAGE))
+      expect(message).not.toMatch(/couldn’t|fail|try again|buy/i);
+  });
 });
 
 /** Every state reachable from idle. */
@@ -174,6 +186,7 @@ describe("the combinations that should not exist", () => {
         OUTCOMES.bought,
         OUTCOMES.pendingApproval,
         OUTCOMES.pendingEntitlement,
+        OUTCOMES.pendingOtherAccount,
       ]) {
         const next = checkoutTransition(buying, { type: "settled", outcome });
         expect(next.kind).not.toBe("failed");

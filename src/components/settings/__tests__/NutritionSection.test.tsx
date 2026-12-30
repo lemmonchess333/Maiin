@@ -985,7 +985,7 @@ describe("NutritionSection — body-weight units", () => {
     expect(screen.getByText("168.7")).toBeInTheDocument();
     expect(screen.getByText("lb target")).toBeInTheDocument();
     expect(
-      screen.getByRole("radio", { name: /Steady 1.10 lb\/wk/ })
+      screen.getByRole("radio", { name: "Steady 1 lb" })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Raise goal weight" }));
     expect(screen.getByText("169.7")).toBeInTheDocument();
@@ -993,7 +993,7 @@ describe("NutritionSection — body-weight units", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lower goal weight" }));
     expect(screen.getByText("168.7")).toBeInTheDocument();
     expect(onGoal).toHaveBeenLastCalledWith(lbToKg(168.7));
-    fireEvent.click(screen.getByRole("radio", { name: /Fast 1.65 lb\/wk/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Fast 1.5 lb" }));
     expect(onRate).toHaveBeenCalledWith(0.75);
   });
 
@@ -1005,7 +1005,7 @@ describe("NutritionSection — body-weight units", () => {
     expect(onGoal).toHaveBeenLastCalledWith(77);
     fireEvent.click(screen.getByRole("button", { name: "Lower goal weight" }));
     expect(onGoal).toHaveBeenLastCalledWith(76.5);
-    fireEvent.click(screen.getByRole("radio", { name: /Fast 0.75 kg\/wk/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Fast 0.75 kg" }));
     expect(onRate).toHaveBeenCalledWith(0.75);
   });
 

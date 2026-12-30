@@ -79,6 +79,7 @@ import PlanPricesPending from "@/components/paywall/PlanPricesPending";
 import { useProCheckout } from "@/hooks/useProCheckout";
 import TrialDetails from "@/components/TrialDetails";
 import { runningTrial } from "@/lib/subscriptionTrial";
+import { storePlanLine } from "@/lib/storeSubscription";
 import TrialTimeline from "@/components/TrialTimeline";
 import { useProPlanPrices } from "@/hooks/useProPlanPrices";
 import {
@@ -197,6 +198,10 @@ export default function Upgrade() {
   // A store trial in progress (Sub1, STATUS 2026-10-06): the Pro card says
   // when it ends and offers the phone reminder.
   const storeTrial = runningTrial(profile?.subscriptionTrial, new Date());
+  const storePlan = storePlanLine(profile, new Date());
+  const planLine = storePlan && (
+    <p className="text-sm text-foreground">{storePlan}</p>
+  );
   const [searchParams, setSearchParams] = useSearchParams();
   const from = searchParams.get("from");
   const source = sourceFromParam(from);
@@ -512,6 +517,7 @@ export default function Upgrade() {
               You’re a Pro member via the App Store
             </p>
           </div>
+          {planLine}
           <p className="text-sm text-muted-foreground">
             Manage your subscription in your Apple Account. Apple doesn’t let us
             cancel or refund App Store subscriptions on your behalf.
@@ -542,6 +548,7 @@ export default function Upgrade() {
               You’re a Pro member on the web
             </p>
           </div>
+          {planLine}
           <p className="text-sm text-muted-foreground">
             Manage your subscription at troposfit.com. This account isn’t billed
             through the App Store.
@@ -558,6 +565,7 @@ export default function Upgrade() {
               You’re on Pro
             </p>
           </div>
+          {planLine}
           <p className="text-sm text-muted-foreground">
             Full access to all features.
           </p>

@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -13,6 +14,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { PENDING_MESSAGE } from "@/lib/checkoutFlow";
 import { PRO_PLANS } from "@/lib/proPlans";
 
 const h = vi.hoisted(() => ({
@@ -20,6 +22,7 @@ const h = vi.hoisted(() => ({
   onSale: false,
   ios: false,
   plans: null as unknown,
+  notice: null as string | null,
   startCheckout: vi.fn(),
   restore: vi.fn(),
 }));
@@ -48,7 +51,7 @@ vi.mock("@/hooks/useProCheckout", () => ({
   useProCheckout: () => ({
     loading: false,
     error: null,
-    notice: null,
+    notice: h.notice,
     startCheckout: h.startCheckout,
     requiresSignIn: false,
   }),
@@ -161,6 +164,7 @@ beforeEach(() => {
   h.onSale = false;
   h.ios = false;
   h.plans = PRO_PLANS;
+  h.notice = null;
 });
 afterEach(cleanup);
 
@@ -406,6 +410,27 @@ describe("the trial offer at the end of setup", () => {
     expect(toast.success).toHaveBeenCalledWith(
       expect.stringContaining("waiting for approval")
     );
+  });
+
+  it("Pro on another account stays here with the sentence up", async () => {
+    phone();
+    h.notice = PENDING_MESSAGE["other-account"];
+    h.startCheckout.mockResolvedValue({
+      kind: "pending",
+      pending: "other-account",
+    });
+    show();
+    const start = screen.getByRole("button", { name: "Start free trial" });
+    await act(async () => {
+      fireEvent.click(start);
+    });
+    expect(h.startCheckout).toHaveBeenCalledTimes(1);
+    expect(start).toBeInTheDocument();
+    expect(screen.getByText(PENDING_MESSAGE["other-account"])).toHaveAttribute(
+      "role",
+      "status"
+    );
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("on the web build, renders with nothing to buy, and Not now still goes Home", async () => {

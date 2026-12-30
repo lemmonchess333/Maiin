@@ -233,6 +233,58 @@ describe("AccountSection: a website subscription's warning", () => {
 });
 
 describe("AccountSection — P0b Apple subscription warning", () => {
+  const appleRecord = {
+    entitlementActive: true,
+    store: "app_store",
+    period: "month",
+    willRenew: true,
+  };
+  const openDelete = (revenueCat: Record<string, unknown> | undefined) => {
+    useAuthMock.mockReturnValue({
+      user: makeUser(),
+      profile: {
+        subscriptionTier: "pro",
+        subscriptionSource: "ios_iap",
+        revenueCat,
+      },
+      loading: false,
+    });
+    renderSection();
+    fireEvent.click(screen.getByText(/Sign out or delete/i));
+    fireEvent.click(screen.getByRole("button", { name: /^Delete account$/i }));
+  };
+  const warning = () =>
+    screen.queryByText(/Cancel your App Store subscription first/i);
+
+  /* The account keeps its App Store source until the paid time ends, so
+     someone who had cancelled was told they would go on being charged. */
+  it.each(["app_store", "mac_app_store"])(
+    "says nothing of a subscription already cancelled in %s",
+    (store) => {
+      openDelete({ ...appleRecord, store, willRenew: false });
+      expect(warning()).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("alertdialog", { name: "Delete account" })
+      ).toBeInTheDocument();
+    }
+  );
+
+  it.each([
+    ["one that renews", appleRecord],
+    ["one whose renewal isn't known", { ...appleRecord, willRenew: null }],
+    ["one with no record", undefined],
+    [
+      "one whose record is another store's",
+      { ...appleRecord, store: "rc_billing", willRenew: false },
+    ],
+  ])("still warns of %s", (_label, record) => {
+    openDelete(record);
+    expect(warning()).toBeInTheDocument();
+    expect(
+      screen.getByText(/If you’ve already cancelled, you won’t be charged/)
+    ).toBeInTheDocument();
+  });
+
   it("goes straight to the DELETE-typing modal for users without an Apple subscription", () => {
     // Free user or web-only (Stripe) Pro user. No Apple warning
     // should appear; the existing typed-DELETE confirmation is

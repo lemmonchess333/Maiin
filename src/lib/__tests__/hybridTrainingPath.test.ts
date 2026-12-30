@@ -121,6 +121,35 @@ describe("weekRoleNote", () => {
       )
     ).toBeNull();
   });
+
+  it("says every week in words a new runner knows", () => {
+    const notes = new Set<string>();
+    for (const kind of ["race", "rolling", "cycle"] as const)
+      for (const phase of ["base", "build", "taper", "race", null] as const)
+        for (const lighter of [true, false])
+          for (const runStepBack of [true, false])
+            for (const liftSessions of [0, 3])
+              for (const runs of [0, 4]) {
+                const note = weekRoleNote(
+                  { kind },
+                  {
+                    phase,
+                    raceWeek: phase === "race",
+                    lighter,
+                    runStepBack,
+                    liftSessions,
+                    runs,
+                    longKm: runs ? 12 : null,
+                  }
+                );
+                if (note) notes.add(note);
+              }
+    expect(notes.size).toBeGreaterThan(8);
+    for (const note of notes)
+      expect(note).not.toMatch(
+        /aerobic|endurance|volume|compound|race-specific/i
+      );
+  });
 });
 
 describe("buildWeekRhythm", () => {

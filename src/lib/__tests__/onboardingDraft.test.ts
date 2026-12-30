@@ -175,6 +175,7 @@ describe("strict validation — any bad field rejects the whole draft", () => {
     // The retired structured mode (App1 Q25): no setup offers it.
     rejects({ runMode: "structured" });
     rejects({ raceDistance: "ultra" });
+    rejects({ distanceUnit: "miles" });
   });
 
   it("a year of birth that is not up to four digits", () => {

@@ -50,6 +50,7 @@ import {
   purchase,
   reportTrialPrice,
   restorePurchases,
+  syncMissedRenewal,
 } from "../purchaseProvider";
 
 /** What Safari and WKWebView report on an iPad (desktop-class browsing). */
@@ -196,13 +197,23 @@ describe("on an iPad in the iOS app", () => {
     });
   });
 
-  it("a payment held for approval is pending, with nothing to ask the server yet", async () => {
-    rcPurchase.mockResolvedValue({ kind: "pending", pending: "approval" });
+  it.each(["approval", "other-account"] as const)(
+    "a payment held for %s is pending, with nothing to ask the server yet",
+    async (pending) => {
+      rcPurchase.mockResolvedValue({ kind: "pending", pending });
 
-    const result = await purchase("yearly", "uid-1", "a@example.com");
+      const result = await purchase("yearly", "uid-1", "a@example.com");
 
-    expect(result).toEqual({ kind: "pending", pending: "approval" });
-    expect(syncEntitlement).not.toHaveBeenCalled();
+      expect(result).toEqual({ kind: "pending", pending });
+      expect(syncEntitlement).not.toHaveBeenCalled();
+    }
+  );
+
+  it("a missed renewal asks the server, and says whether it answered", async () => {
+    expect(await syncMissedRenewal()).toBe(true);
+    expect(syncEntitlement).toHaveBeenCalledWith({});
+    syncEntitlement.mockRejectedValueOnce(new Error("offline"));
+    expect(await syncMissedRenewal()).toBe(false);
   });
 
   it("a cancel and a failure pass through as they came, with nothing synced", async () => {

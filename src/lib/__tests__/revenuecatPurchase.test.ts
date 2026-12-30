@@ -191,6 +191,38 @@ describe("rcPurchase", () => {
     });
   });
 
+  /* Apple has been paid by the time RevenueCat answers one of these, so
+     calling it a failed purchase, or asking for another, is false. */
+  it.each([
+    "RECEIPT_ALREADY_IN_USE_ERROR",
+    "RECEIPT_IN_USE_BY_OTHER_SUBSCRIBER_ERROR",
+  ] as const)(
+    "%s is Pro on another account, bought or restored",
+    async (name) => {
+      const sdk = await vi.importActual<
+        typeof import("@revenuecat/purchases-capacitor")
+      >("@revenuecat/purchases-typescript-internal-esm");
+      const inUse = Object.assign(
+        new Error("There is already another active subscriber."),
+        { code: sdk.PURCHASES_ERROR_CODE[name] }
+      );
+      mockPurchases.getOfferings.mockResolvedValue(
+        offeringsWith([{ product: { identifier: PID, priceString: "£3.99" } }])
+      );
+      mockPurchases.purchasePackage.mockRejectedValue(inUse);
+      mockPurchases.restorePurchases.mockRejectedValue(inUse);
+      const { rcPurchase, rcRestore } = await loadModule();
+
+      const bought = await rcPurchase(PID, UID);
+      expect(bought).toEqual({ kind: "pending", pending: "other-account" });
+
+      const restored = await rcRestore(UID);
+      expect(restored.success).toBe(false);
+      expect(restored.error).toMatch(/belongs to another Tropos account/);
+      expect(restored.error).not.toMatch(/couldn’t|fail|try again/i);
+    }
+  );
+
   it("any other store error is still a failure", async () => {
     mockPurchases.getOfferings.mockResolvedValue(
       offeringsWith([{ product: { identifier: PID, priceString: "£3.99" } }])
