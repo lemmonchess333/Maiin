@@ -545,6 +545,15 @@ const EXPECTED = {
     eventType: "providers/cloud.firestore/eventTypes/document.write",
     resource: "projects/{project}/databases/(default)/documents/users/{uid}",
   },
+  // Route start and finish hidden again: off what is already shared.
+  onRouteEndsHidden: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    timeoutSeconds: 300,
+    eventType: "providers/cloud.firestore/eventTypes/document.update",
+    resource: "projects/{project}/databases/(default)/documents/users/{uid}",
+  },
   onPublicProfileWritten: {
     kind: "event",
     maxInstances: 50,

@@ -8,9 +8,9 @@
  * checked is not used either: the call throws, and the caller's upload
  * failure handling takes it from there.
  */
-import { httpsCallable } from "firebase/functions";
+import { assertAccount, callForAccount } from "./accountCall";
 import type { ActivityMediaRef } from "./activityMedia";
-import { getFirebaseFunctions } from "./firebaseFunctions";
+import type { RouteCoordinate } from "./routeSegments";
 
 export const PHOTO_REFUSED_MESSAGE =
   "This photo can’t be used. Photos with nudity aren’t allowed.";
@@ -23,8 +23,13 @@ export class PhotoRefusedError extends Error {
   }
 }
 
-/** Where a photo goes: a post's own photo or map, a Space post, a profile. */
-export type PhotoPlace = ActivityMediaRef | { kind: "space" | "profile" };
+/** Where a photo goes: a post's own photo or map, a Space post, a profile.
+ *  A map comes with the line it was drawn from, which the server holds to
+ *  the author's privacy settings before it keeps the picture. */
+export type PhotoPlace =
+  | (ActivityMediaRef & { kind: "photo" })
+  | (ActivityMediaRef & { kind: "map"; line: readonly RouteCoordinate[] })
+  | { kind: "space" | "profile" };
 
 async function base64Of(photo: Blob): Promise<string> {
   const bytes = new Uint8Array(await photo.arrayBuffer());
@@ -35,20 +40,23 @@ async function base64Of(photo: Blob): Promise<string> {
 }
 
 /**
- * Sends a JPEG to be checked and kept. Resolves to the address to store and
+ * Sends a JPEG of the account `uid` to be checked and kept. Resolves to the address to store and
  * the file's path, and rejects with `PhotoRefusedError` when it may not be
  * used. A post's address names its file and opens nothing
  * (`useActivityMedia` draws it); a Space's or a profile's is a link.
+ * Rejects with `AccountChangedError` once `uid` is not signed in.
  */
 export async function uploadCheckedPhoto(
+  uid: string,
   place: PhotoPlace,
   photo: Blob
 ): Promise<{ url: string; path: string }> {
-  const upload = httpsCallable<
+  // Not worth reading for an account that has gone.
+  assertAccount(uid);
+  const data = await callForAccount<
     PhotoPlace & { base64: string },
     { ok: false } | { ok: true; url: string; path: string }
-  >(getFirebaseFunctions(), "uploadPhoto");
-  const { data } = await upload({ ...place, base64: await base64Of(photo) });
+  >(uid, "uploadPhoto", { ...place, base64: await base64Of(photo) });
   if (!data.ok) throw new PhotoRefusedError();
   return { url: data.url, path: data.path };
 }

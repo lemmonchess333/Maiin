@@ -68,7 +68,13 @@ function memoryBucket(name, objects = {}) {
     };
     return self;
   };
-  return { name, file, files, events, hooks };
+  const deleteFiles = async ({ prefix }) => {
+    if (hooks.beforeDeleteFiles) hooks.beforeDeleteFiles(prefix);
+    events.push(["deleteFiles", prefix]);
+    for (const path of [...files.keys()])
+      if (path.startsWith(prefix)) files.delete(path);
+  };
+  return { name, file, deleteFiles, files, events, hooks };
 }
 
 module.exports = { memoryBucket };

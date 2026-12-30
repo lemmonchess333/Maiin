@@ -793,13 +793,12 @@ suite("storage.rules", () => {
     // this emulator ignores: photoUpload.test.js holds it, and the release
     // plan asks it of a real bucket.
     it("a map is made again under its own name", async () => {
-      await setPost({
-        routePreview: [
-          { lat: 1, lon: 1 },
-          { lat: 1, lon: 2 },
-        ],
-      });
-      const map = { kind: "map", activityId: "post-1", id: "light" };
+      const line = [
+        { lat: 1, lon: 1 },
+        { lat: 1, lon: 2 },
+      ];
+      await setPost({ routePreview: line, routeEnds: "hidden" });
+      const map = { kind: "map", activityId: "post-1", id: "light", line };
       const first = await upload(map);
       expect(await upload(map)).toEqual(first);
     });

@@ -126,6 +126,7 @@ describe("PostPhotosSheet", () => {
     const b = file("b.jpg");
     await pick([a, b]);
     expect(addPostPhotos).toHaveBeenCalledWith({
+      uid: "maya",
       activityId: "post-1",
       current: [photo(1)],
       files: [a, b],

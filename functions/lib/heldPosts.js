@@ -20,7 +20,10 @@
  *   - one the filter refuses, or one past the size limit, is flagged as a
  *     direct post is, and loses its request;
  *   - an account restricted or being deleted since publishes nothing;
- *   - an account kept out of discovery shares with its followers only.
+ *   - an account kept out of discovery shares with its followers only;
+ *   - a run's route is cut again by its author's privacy settings as they
+ *     are now (lib/sharedRoute.js): the post may have waited in the phone's
+ *     queue since before a zone was added.
  * It can run any number of times: the request is taken off with the answer,
  * so a second run finds nothing to decide.
  *
@@ -32,6 +35,11 @@
 const { flaggedActivityField } = require("./activityModeration");
 const { transactionAccountsLive } = require("./deletionTransactionGuard");
 const discoveryHidden = require("./discoveryHidden");
+const {
+  activityRouteChanges,
+  readRoutePrivacy,
+  sharesRoute,
+} = require("./sharedRoute");
 
 /** The audiences a post may ask for. firestore.rules takes the same two. */
 const AUDIENCES = Object.freeze(["public", "followers"]);
@@ -76,10 +84,28 @@ async function settleHeldPost({ firestore, ref, deleteField, serverTimestamp }) 
     const audience = heldAudience(data);
     if (!audience) return { outcome: "none", data };
 
+    const { authorId } = data;
+    const authored = typeof authorId === "string" && authorId !== "";
+    // Whatever else is decided: a post kept private now can be given its
+    // audience back by a moderator later.
+    const route =
+      authored && sharesRoute(data)
+        ? activityRouteChanges(
+            data,
+            await readRoutePrivacy({ firestore, tx, uid: authorId }),
+            deleteField
+          )
+        : null;
+
     const settle = (outcome, changes, extra = {}) => {
-      tx.update(ref, { ...changes, requestedVisibility: deleteField() });
-      const after = { ...data, ...changes };
+      tx.update(ref, {
+        ...route,
+        ...changes,
+        requestedVisibility: deleteField(),
+      });
+      const after = { ...data, ...route, ...changes };
       delete after.requestedVisibility;
+      if (after.routeMapOff === true) delete after.routeMap;
       return { outcome, data: after, ...extra };
     };
 
@@ -96,8 +122,7 @@ async function settleHeldPost({ firestore, ref, deleteField, serverTimestamp }) 
         { field }
       );
 
-    const { authorId } = data;
-    if (typeof authorId !== "string" || !authorId) return settle("withheld", {});
+    if (!authored) return settle("withheld", {});
     const restricted = await tx.get(
       firestore.collection("globalRestrictedUids").doc(authorId)
     );

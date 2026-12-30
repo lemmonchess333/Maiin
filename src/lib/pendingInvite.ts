@@ -10,9 +10,11 @@
  * starts from it, and People offers it to a new account that finished
  * setup without using it.
  *
- * Per device, not per account: there is no account when it is written. It
- * is kept for the 14 days an account may use an invite and cleared once
- * used or refused, so a second account on the phone does not find it.
+ * A link's code is per device, not per account: there is no account when it
+ * is written. It is kept for the 14 days an account may use an invite and
+ * cleared once used or refused. A code an account tried and could not use
+ * yet (`keepTriedInvite`) is that account's, and goes when it signs out, so
+ * the next person's setup does not open on it.
  *
  * Installed iPhone builds can receive the same code through Universal
  * Links. Installing the app does not transfer browser storage: copy the
@@ -67,6 +69,8 @@ function notifyPendingInvite(): void {
 interface StoredInvite {
   code?: unknown;
   savedAt?: unknown;
+  /** An account tried it: it waits for that account's next try alone. */
+  tried?: unknown;
 }
 
 // A native link should still fill the current screen when storage is blocked.
@@ -93,17 +97,34 @@ export function readPendingInvite(now = Date.now()): string | null {
   return code;
 }
 
+function store(invite: StoredInvite): boolean {
+  const saved = writeJson(PENDING_INVITE_KEY, invite);
+  volatileInvite = saved ? undefined : invite;
+  notifyPendingInvite();
+  return saved;
+}
+
 /** Keep `code` for setup. False when it is not a code, or storage refused. */
 export function savePendingInvite(code: string, now = Date.now()): boolean {
   const normalised = normaliseInviteCode(code);
-  if (!normalised) return false;
-  const saved = writeJson(PENDING_INVITE_KEY, {
-    code: normalised,
-    savedAt: now,
-  });
-  volatileInvite = saved ? undefined : { code: normalised, savedAt: now };
-  notifyPendingInvite();
-  return saved;
+  return !!normalised && store({ code: normalised, savedAt: now });
+}
+
+/** Keep a code the signed-in account tried and could not use yet. */
+export function keepTriedInvite(code: string, now = Date.now()): void {
+  const normalised = normaliseInviteCode(code);
+  if (normalised) store({ code: normalised, savedAt: now, tried: true });
+}
+
+/** The account signed out: its unused code goes with it. A link's code,
+ *  opened by whoever holds the phone, waits for the next setup. */
+export function forgetTriedInvite(): void {
+  const stored =
+    volatileInvite !== undefined
+      ? volatileInvite
+      : readJson<StoredInvite | null>(PENDING_INVITE_KEY, null);
+  if (stored && typeof stored === "object" && stored.tried === true)
+    clearPendingInvite();
 }
 
 /** Forget the waiting code: it was used, or the server refused it. */

@@ -57,10 +57,11 @@ it, and what it must never show. Its contracts, in its order:
   lift boards; runs added from Apple Health; a goal-race run's race id;
   the answer about each swap; the marathon behind a race plan; a calf
   raise taken out; a pace kept under resting burn.
-- **People:** blocks; reports filed once; photos checked and handed out; health details on agreement; email verified after
-  the plan; public text read first; verified email for public writes;
-  restricted accounts;
-  followers you accept; shared cards; follow counts.
+- **People:** blocks; reports filed once; health details on agreement;
+  email verified after the plan; public text read first; photos checked and
+  handed out; shared routes cut by today's privacy zones; one person's saves
+  kept off the next person's account; verified email for public writes;
+  restricted accounts; followers you accept; shared cards; follow counts.
 - **Messages:** notification switches and the pushes that follow them;
   the push budget and reminders that stay on; one switch and time per
   reminder; email updates and their consent.

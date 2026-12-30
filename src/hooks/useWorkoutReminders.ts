@@ -146,6 +146,7 @@ export function useWorkoutRemindersInternal(
         if (!at) continue;
         await scheduleNotification({
           id: WORKOUT_NOTIFICATION_IDS[day],
+          uid,
           ...workoutReminderCopy(day, schedule, liftName),
           scheduleAt: at,
           // Weekly repeat anchored on this weekday — the OS re-arms

@@ -134,6 +134,7 @@ afterEach(async () => {
 describe("addPostPhotos", () => {
   it("encodes, uploads beside the post, screens each, then names the whole list in one update", async () => {
     const result = await addPostPhotos({
+      uid: "maya",
       activityId: POST,
       current: [onPost("Existing01")],
       files: [file("a.heic"), file("b.jpg")],
@@ -156,7 +157,12 @@ describe("addPostPhotos", () => {
     expect(ids).toHaveLength(2);
     for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9]{20}$/);
     expect(H.places).toEqual(
-      ids.map((id) => ({ kind: "photo", activityId: POST, id }))
+      ids.map((id) => ({
+        kind: "photo",
+        activityId: POST,
+        id,
+        expectedUid: "maya",
+      }))
     );
 
     expect(updates()).toHaveLength(1);
@@ -188,6 +194,7 @@ describe("addPostPhotos", () => {
     const dropped = file("dropped.jpg");
     const unchecked = file("unchecked.jpg");
     const result = await addPostPhotos({
+      uid: "maya",
       activityId: POST,
       current: [],
       files: [file("good.jpg"), file("refused.jpg"), dropped, unchecked],
@@ -207,6 +214,7 @@ describe("addPostPhotos", () => {
     H.screen["a.jpg"] = "refused";
     H.screen["b.jpg"] = "refused";
     const result = await addPostPhotos({
+      uid: "maya",
       activityId: POST,
       current: [onPost("Existing01")],
       files: [file("a.jpg"), file("b.jpg")],
@@ -223,6 +231,7 @@ describe("addPostPhotos", () => {
     H.upload["slow.jpg"] = "hang";
     const slow = file("slow.jpg");
     const pending = addPostPhotos({
+      uid: "maya",
       activityId: POST,
       current: [],
       files: [slow, file("quick.jpg")],
@@ -239,6 +248,7 @@ describe("addPostPhotos", () => {
 
   it("adds no more than four, the first picked first", async () => {
     const result = await addPostPhotos({
+      uid: "maya",
       activityId: POST,
       current: [
         onPost("Existing01"),
@@ -253,6 +263,7 @@ describe("addPostPhotos", () => {
 
     H.encoded = [];
     const full = await addPostPhotos({
+      uid: "maya",
       activityId: POST,
       current: photosOnPost(),
       files: [file("five.jpg")],
@@ -266,6 +277,7 @@ describe("addPostPhotos", () => {
     const a = file("a.jpg");
     const b = file("b.jpg");
     const result = await addPostPhotos({
+      uid: "maya",
       activityId: "post-1",
       current: [onPost("Existing01")],
       files: [a, b],
@@ -339,6 +351,7 @@ describe("removePostPhoto", () => {
 describe("encodeJpeg is the one encoder", () => {
   it("is what the uploader calls, so no photo leaves as the file picked", async () => {
     await addPostPhotos({
+      uid: "maya",
       activityId: POST,
       current: [],
       files: [file("a.jpg")],

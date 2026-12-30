@@ -43,10 +43,12 @@ function routeLine(hidden: PostRoute["hidden"]): {
 
 function PostPreview({ preview }: { preview: ActivityPreview }) {
   const { route } = preview;
-  const line = route && routeLine(route.hidden);
+  const drawn = !!route && route.routePreview.length > 1;
+  const line =
+    route && (drawn || route.hidden === "all") && routeLine(route.hidden);
   return (
     <Card tone="flat" padded={false} className="overflow-hidden">
-      {route && route.routePreview.length > 1 && <PostRouteMap route={route} />}
+      {drawn && <PostRouteMap route={route} />}
       <div className="px-[14px] pb-3 pt-2.5">
         <p className="text-base font-bold leading-snug break-words">
           {preview.title}

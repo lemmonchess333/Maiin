@@ -95,6 +95,7 @@ export default function PostPhotosSheet({
     setOutcome(null);
     setAdding(files.length);
     const result = await addPostPhotos({
+      uid,
       activityId,
       current: photos,
       files,

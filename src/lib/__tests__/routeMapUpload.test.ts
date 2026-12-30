@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const H = vi.hoisted(() => ({
   events: [] as string[],
+  lines: [] as unknown[],
   render: null as null | ((line: unknown) => Promise<unknown>),
   screen: "ok" as "ok" | "refused" | "unavailable",
 }));
@@ -35,7 +36,14 @@ vi.mock("../firebase", () => ({
 vi.mock("firebase/functions", () => ({
   httpsCallable:
     (_functions: unknown, name: string) =>
-    async ({ kind, activityId, id, base64 }: Record<string, string>) => {
+    async ({
+      line,
+      ...sent
+    }: Record<"kind" | "activityId" | "id" | "base64", string> & {
+      line: unknown;
+    }) => {
+      const { kind, activityId, id, base64 } = sent;
+      H.lines.push(line);
       H.events.push(`${name} ${kind} ${activityId}/${id} ${base64.length}`);
       if (H.screen === "unavailable") throw new Error("unavailable");
       if (H.screen === "refused") return { data: { ok: false } };
@@ -75,6 +83,7 @@ let online: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   resetFirestore();
   H.events = [];
+  H.lines = [];
   H.screen = "ok";
   H.render = async () => ({ light: jpeg(), dark: jpeg() });
   vi.mocked(renderRouteMapImages).mockClear();
@@ -108,6 +117,9 @@ describe("attachRouteMap", () => {
       `uploadPhoto map ${postId}/light ${sent}`,
       `uploadPhoto map ${postId}/dark ${sent}`,
     ]);
+    // The line they were drawn from goes with each, for the server to hold
+    // to the author's privacy settings.
+    expect(H.lines).toEqual([SHARED.mapLine, SHARED.mapLine]);
     const routeMap = readDoc(`activities/${postId}`)?.routeMap as Record<
       string,
       string

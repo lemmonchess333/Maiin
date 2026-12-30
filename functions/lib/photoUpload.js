@@ -22,10 +22,15 @@
  * request), again before the file is written, and again after: a post or an
  * account deleted meanwhile has already had its folder emptied, so a file
  * landing then would outlive it.
+ *
+ * A map comes with the line it was drawn from (`line`), and is held to its
+ * author's privacy settings the same three times (lib/sharedRoute.js): the
+ * phone drew it with the zones it knew, before the server had the post.
  */
 
 const { randomUUID } = require("node:crypto");
 const { refusesPhoto } = require("./photoScreen");
+const { lineMayBeShown, readRoutePrivacy, sharesRoute } = require("./sharedRoute");
 const {
   MEDIA_LIMITS,
   MediaError,
@@ -41,6 +46,10 @@ const LINKED_FOLDERS = Object.freeze({
   space: "space-photos",
   profile: "profile-photos",
 });
+
+/** The most points a map's line may come with. The app draws 400
+ *  (ROUTE_MAP_POINTS in src/lib/runCompletion.ts). */
+const MAP_LINE_MAX = 1000;
 
 /** SafeSearch's likelihoods that let a photo through. Anything else it
  *  might answer ("UNKNOWN", a word it gains) is a photo it did not read. */
@@ -71,11 +80,15 @@ function normaliseUpload(data, uid) {
       bytes: decodeJpeg(base64, LINKED_LIMIT),
     };
   const request = normaliseMediaRequest(data);
+  const { line } = data;
+  if (kind === "map" && !(Array.isArray(line) && line.length <= MAP_LINE_MAX))
+    throw new MediaError("invalid-argument");
   return {
     kind,
     activityId: request.activityId,
     path: mediaPath(uid, request),
     bytes: decodeJpeg(base64, MEDIA_LIMITS[kind]),
+    ...(kind === "map" && { line }),
   };
 }
 
@@ -95,7 +108,13 @@ async function assertMayUpload({ firestore, uid, emailVerified, upload }) {
       if (activity?.authorId !== uid) refuse();
       if (
         kind === "map" &&
-        !(Array.isArray(activity.routePreview) && activity.routePreview.length > 1)
+        (!sharesRoute(activity) ||
+          activity.routeMapOff === true ||
+          !lineMayBeShown(
+            upload.line,
+            activity.routeEnds,
+            await readRoutePrivacy({ firestore, tx, uid })
+          ))
       )
         refuse();
       seenByOthers = activity.visibility !== "private";
@@ -200,4 +219,4 @@ async function uploadPhoto({
   };
 }
 
-module.exports = { LINKED_LIMIT, normaliseUpload, uploadPhoto };
+module.exports = { LINKED_LIMIT, MAP_LINE_MAX, normaliseUpload, uploadPhoto };
