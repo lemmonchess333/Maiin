@@ -5,16 +5,18 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
-import { toast as appToast } from "@/lib/toast";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { restoreRealTimers } from "@/test/fakeTimers";
+import { groupText } from "@/test/localeGrouping";
 import type { Meal } from "@/hooks/useMeals";
 
 const api = vi.hoisted(() => ({
+  isPro: true,
   createMealEntry: vi.fn(),
   notifyMealsLogged: vi.fn(),
   addFavourite: vi.fn(),
@@ -45,7 +47,7 @@ vi.mock("@/lib/auth", () => ({
   }),
 }));
 vi.mock("@/lib/subscription", () => ({
-  useSubscription: () => ({ isPro: true }),
+  useSubscription: () => ({ isPro: api.isPro }),
 }));
 vi.mock("@/lib/mealEntry", () => ({
   createMealEntry: api.createMealEntry,
@@ -104,6 +106,7 @@ vi.mock("@/components/ManualFoodLogger", () => ({
 
 import Food from "../Food";
 import { localDateString } from "@/lib/dateHelpers";
+import { __resetOffSearchForTests } from "@/lib/offSearch";
 
 const parsedMeal = {
   items: [
@@ -120,6 +123,8 @@ const parsedMeal = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  __resetOffSearchForTests();
+  api.isPro = true;
   api.createMealEntry.mockResolvedValue({ id: "m1" });
   api.saveLog.mockResolvedValue(undefined);
   api.diaryMeals = [];
@@ -676,13 +681,12 @@ describe("a typed meal, kept and recovered", () => {
   });
 
   /* The list under the box is the focused field's. A kept meal used to
-     search the food database as the page opened, and a "No matches
-     found" list covered the page (the usual row's Log among it) before
-     the person had touched anything. */
-  it("searches for it only once the box is focused again", async () => {
+     open it over the page (the usual row's Log among it) before the
+     person had touched anything. */
+  it("opens its list only once the box is focused again, and searches nothing", async () => {
     const fetchMock = vi.fn(async (_url: string) => ({
       ok: true,
-      json: async () => ({ products: [] }),
+      json: async () => ({ hits: [] }),
     }));
     vi.stubGlobal("fetch", fetchMock);
     const first = render(
@@ -693,25 +697,23 @@ describe("a typed meal, kept and recovered", () => {
     const typed = screen.getByLabelText("What did you eat");
     fireEvent.focus(typed);
     fireEvent.change(typed, { target: { value: "Oatmeal & Banana" } });
-    await screen.findByText("No matches found");
+    const offer = "Search online for “Oatmeal & Banana”";
+    await screen.findByText(offer);
     first.unmount();
-    fetchMock.mockClear();
 
     render(
       <MemoryRouter>
         <Food />
       </MemoryRouter>
     );
-    // Past the search's 400 ms wait: nothing asked, nothing drawn.
     await act(() => new Promise((done) => setTimeout(done, 600)));
-    const searched = () =>
-      fetchMock.mock.calls.some(([url]) => url.includes("openfoodfacts"));
-    expect(searched()).toBe(false);
-    expect(screen.queryByText("No matches found")).not.toBeInTheDocument();
+    expect(screen.queryByText(offer)).not.toBeInTheDocument();
 
     fireEvent.focus(screen.getByLabelText("What did you eat"));
-    expect(await screen.findByText("No matches found")).toBeInTheDocument();
-    expect(searched()).toBe(true);
+    expect(await screen.findByText(offer)).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some(([url]) => url.includes("openfoodfacts"))
+    ).toBe(false);
   });
 
   it("offers to log it manually when a food can't be read", async () => {
@@ -778,7 +780,7 @@ describe("a typed meal once the day's AI reads are used", () => {
       expect(api.notifyMealsLogged).toHaveBeenCalledWith(
         "u1",
         ["m1"],
-        "1 item logged",
+        "Logged Eggs (x2), 156 kcal",
         { path: "nl" },
         WHY
       )
@@ -949,71 +951,274 @@ describe("food daily log consistency", () => {
   });
 });
 
-/* The online search failing said "Couldn’t search foods" in a toast across
-   the top foods the phone had just found. With foods to pick it is a line
-   under them; with none it is the toast, whose Log manually is the way on. */
-describe("the online search failing", () => {
-  const search = async (text: string, fetchMock: typeof fetch) => {
-    sessionStorage.clear();
-    vi.stubGlobal("fetch", fetchMock);
+/* The page with the box focused: a free account's, where the phone reads the
+   words itself, unless said otherwise. */
+function openFood(
+  answer: (url: string) => unknown = () => ({ hits: [] }),
+  isPro = false
+) {
+  sessionStorage.clear();
+  api.isPro = isPro;
+  const fetchMock = vi.fn(async (url: string) => ({
+    ok: true,
+    json: async () => answer(url),
+  }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(
+    <MemoryRouter>
+      <Food />
+    </MemoryRouter>
+  );
+  const box = screen.getByLabelText("What did you eat");
+  fireEvent.focus(box);
+  return {
+    box,
+    type: (value: string) => fireEvent.change(box, { target: { value } }),
+    enter: () => fireEvent.keyDown(box, { key: "Enter" }),
+    searches: () =>
+      fetchMock.mock.calls
+        .map(([url]) => url)
+        .filter((url) => url.includes("openfoodfacts")),
+  };
+}
+
+const PARTY_RINGS = {
+  product_name: "Party Rings",
+  brands: ["Fox's"],
+  serving_size: "15 g",
+  unique_scans_n: 100,
+  nutriments: {
+    "energy-kcal_100g": 475,
+    proteins_100g: 7,
+    carbohydrates_100g: 62,
+    fat_100g: 21,
+  },
+};
+
+/* It ran on every pause in the typing, which Open Food Facts forbids, and
+   asked for food from a country that does not exist. */
+describe("the online search", () => {
+  it("runs from its row and never from typing", async () => {
+    const food = openFood(() => ({ hits: [PARTY_RINGS] }));
+    for (const text of ["pa", "party ri", "2 party rings"]) food.type(text);
+    await act(() => new Promise((done) => setTimeout(done, 700)));
+    expect(food.searches()).toEqual([]);
+
+    // The amount is not part of the food.
+    fireEvent.click(screen.getByText("Search online for “party rings”"));
+    expect(screen.getByText("Searching online…")).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Party Rings\b/ })
+    );
+    expect(food.searches()).toHaveLength(1);
+    expect(food.searches()[0]).toMatch(
+      /^https:\/\/search\.openfoodfacts\.org\/search\?q=party%20rings&/
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "Party Rings" })
+    ).toHaveTextContent("Fox's · per 15 g");
+  });
+
+  it("keeps the foods written before the one that was found", async () => {
+    const food = openFood(() => ({ hits: [PARTY_RINGS] }));
+    food.type("2 eggs, party rings");
+    fireEvent.click(screen.getByText("Search online for “party rings”"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Party Rings\b/ })
+    );
+    expect(food.box).toHaveValue("2 eggs");
+  });
+
+  it("shows an answer only for the words it was for", async () => {
+    let finish!: (body: unknown) => void;
+    const food = openFood(() => new Promise((done) => (finish = done)));
+    food.type("party rings");
+    fireEvent.click(screen.getByText("Search online for “party rings”"));
+    await waitFor(() => expect(finish).toBeDefined());
+    food.type("party rings choc");
+    await act(async () => finish({ hits: [PARTY_RINGS] }));
+    expect(screen.queryByRole("button", { name: /^Party Rings\b/ })).toBeNull();
+    expect(
+      screen.getByText("Search online for “party rings choc”")
+    ).toBeInTheDocument();
+    // Back to them, and it is there without asking again.
+    food.type("party rings");
+    expect(
+      screen.getByRole("button", { name: /^Party Rings\b/ })
+    ).toBeInTheDocument();
+    expect(food.searches()).toHaveLength(1);
+  });
+
+  it("says in the list when it failed, over no food and in no toast", async () => {
+    const error = vi.spyOn(toast, "error");
+    try {
+      let up = false;
+      const food = openFood(() => {
+        if (!up) throw new Error("down");
+        return { hits: [] };
+      });
+      food.type("banana");
+      fireEvent.click(screen.getByText("Search online for “banana”"));
+      expect(
+        await screen.findByText("Couldn’t search online.")
+      ).toBeInTheDocument();
+      expect(screen.getByText("Banana")).toBeInTheDocument();
+      expect(error).not.toHaveBeenCalled();
+      up = true;
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(await screen.findByText("No matches online")).toBeInTheDocument();
+      expect(food.searches()).toHaveLength(2);
+    } finally {
+      error.mockRestore();
+    }
+  });
+});
+
+describe("Return in the meal box", () => {
+  it("logs a meal the phone can read, first time", async () => {
+    const food = openFood();
+    food.type("beans on toast");
+    expect(
+      screen.getByRole("button", { name: "Log Beans, Toast" })
+    ).toBeInTheDocument();
+    food.enter();
+    await waitFor(() => expect(api.createMealEntry).toHaveBeenCalledOnce());
+    expect(food.searches()).toEqual([]);
+  });
+
+  it("looks up a food nothing here can read, and says so if asked again", async () => {
+    const warning = vi.spyOn(toast, "warning");
+    try {
+      const food = openFood();
+      food.type("2 eggs, zzqxv");
+      food.enter();
+      expect(await screen.findByText("No matches online")).toBeInTheDocument();
+      expect(food.searches()).toHaveLength(1);
+      expect(food.searches()[0]).toContain("q=zzqxv&");
+      expect(warning).not.toHaveBeenCalled();
+      food.enter();
+      await waitFor(() =>
+        expect(warning).toHaveBeenCalledWith(
+          expect.stringMatching(/couldn’t find macros for: zzqxv/i),
+          expect.anything()
+        )
+      );
+      expect(food.searches()).toHaveLength(1);
+      expect(food.box).toHaveValue("2 eggs, zzqxv");
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
+  it("names the food it could not read when that is not the last one", async () => {
+    const warning = vi.spyOn(toast, "warning");
+    try {
+      const food = openFood();
+      food.type("zzqxv, partyringz");
+      food.enter();
+      await waitFor(() => expect(warning).toHaveBeenCalled());
+      expect(food.searches()).toEqual([]);
+    } finally {
+      warning.mockRestore();
+    }
+  });
+});
+
+/* "6 chicken nuggets" was saved as six chicken breasts, 1,488 kcal, and the
+   only word about it was "1 item logged". */
+describe("a typed meal the phone is not sure of", () => {
+  const send = (food: ReturnType<typeof openFood>, text: string) => {
+    food.type(text);
+    fireEvent.click(screen.getByLabelText("Log meal"));
+  };
+
+  it("is shown with its calories before anything is saved", async () => {
+    const food = openFood();
+    send(food, "6 chicken bites");
+    const question = await screen.findByRole("alertdialog", {
+      name: "Is this right?",
+    });
+    expect(question).toHaveTextContent(
+      `“Chicken bites (x6)” was read as 900g of chicken, ${groupText(1488)} kcal. “bites” wasn’t counted.`
+    );
+    expect(api.createMealEntry).not.toHaveBeenCalled();
+    expect(api.addFavourite).not.toHaveBeenCalled();
+  });
+
+  it("is saved on Log, without the working behind it", async () => {
+    const food = openFood();
+    send(food, "6 chicken bites");
+    const question = await screen.findByRole("alertdialog");
+    fireEvent.click(within(question).getByRole("button", { name: "Log" }));
+    await waitFor(() => expect(api.createMealEntry).toHaveBeenCalledOnce());
+    const saved = api.createMealEntry.mock.calls[0][1];
+    expect(saved.totalCalories).toBe(1488);
+    expect(JSON.stringify(saved)).not.toContain("readAs");
+    expect(food.box).toHaveValue("");
+  });
+
+  it("goes back to the words on Edit, with nothing saved", async () => {
+    const food = openFood();
+    send(food, "6 chicken bites");
+    const question = await screen.findByRole("alertdialog");
+    fireEvent.click(within(question).getByRole("button", { name: "Edit" }));
+    await waitFor(() => expect(food.box).toHaveFocus());
+    expect(food.box).toHaveValue("6 chicken bites");
+    expect(api.createMealEntry).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Log meal")).toBeEnabled();
+  });
+
+  it("is not asked about when every word was read, and the toast says what was", async () => {
+    const food = openFood();
+    send(food, "6 chicken nuggets");
+    await waitFor(() => expect(api.notifyMealsLogged).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(api.notifyMealsLogged.mock.calls[0][2]).toBe(
+      "Logged Chicken nuggets (x6), 261 kcal"
+    );
+  });
+
+  it("counts a decimal comma as part of its number, not as a second food", async () => {
+    const food = openFood();
+    send(food, "1,5 bananas");
+    await waitFor(() => expect(api.notifyMealsLogged).toHaveBeenCalledOnce());
+    expect(api.notifyMealsLogged.mock.calls[0][2]).toBe(
+      "Logged Bananas (x1.5), 158 kcal"
+    );
+  });
+
+  it.each([
+    ["a guess", false, "6 chicken bites", true],
+    ["words the AI reads", true, "chicken and party rings bake", true],
+    ["words nothing here can read", false, "zzqxv", false],
+  ])("tells VoiceOver whether %s can be logged", async (_, pro, text, can) => {
+    openFood(undefined, pro).type(text);
+    expect(
+      await screen.findByText(
+        can
+          ? "No match in the list. Log meal logs what you typed."
+          : "No foods found",
+        {},
+        { timeout: 2000 }
+      )
+    ).toHaveAttribute("role", "status");
+  });
+
+  it("is asked about for a Pro account too, when the phone read it", async () => {
+    const food = openFood(() => ({ items: [] }));
+    cleanup();
+    api.isPro = true;
     render(
       <MemoryRouter>
         <Food />
       </MemoryRouter>
     );
-    const input = screen.getByLabelText("What did you eat");
-    fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: text } });
-    return input;
-  };
-  const down = () => vi.fn(async () => Promise.reject(new Error("down")));
-
-  it("is a line under the foods found, and never a toast over them", async () => {
-    const error = vi.spyOn(toast, "error");
-    try {
-      const fetchMock = down();
-      await search("banana", fetchMock);
-      const line = await screen.findByText("Couldn’t search online for more.");
-      expect(screen.getByText("Banana")).toBeInTheDocument();
-      expect(error).not.toHaveBeenCalled();
-
-      // Retry asks again, says so, and the line goes once it works.
-      fetchMock.mockImplementation(
-        async () =>
-          ({ ok: true, json: async () => ({ products: [] }) }) as never
-      );
-      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-      expect(line).toHaveTextContent("Searching online…");
-      await waitFor(() => expect(line).not.toBeInTheDocument());
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(screen.getByText("Banana")).toBeInTheDocument();
-    } finally {
-      error.mockRestore();
-    }
-  });
-
-  it("is a toast with both ways on when nothing was found", async () => {
-    const error = vi.spyOn(toast, "error");
-    const dismiss = vi.spyOn(appToast, "dismiss");
-    try {
-      const input = await search("zzqxv", down());
-      await waitFor(() =>
-        expect(error).toHaveBeenCalledWith(
-          "Couldn’t search foods.",
-          expect.objectContaining({
-            action: expect.objectContaining({ label: "Retry" }),
-            cancel: expect.objectContaining({ label: "Log manually" }),
-          })
-        )
-      );
-      expect(screen.queryByText("Couldn’t search online for more.")).toBeNull();
-      // The next words are another search: the old one's error goes.
-      dismiss.mockClear();
-      fireEvent.change(input, { target: { value: "banana" } });
-      expect(dismiss).toHaveBeenCalledWith("food-off-error");
-    } finally {
-      error.mockRestore();
-      dismiss.mockRestore();
-    }
+    const box = screen.getByLabelText("What did you eat");
+    fireEvent.change(box, { target: { value: "6 chicken bites" } });
+    fireEvent.click(screen.getByLabelText("Log meal"));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "900g of chicken"
+    );
+    expect(food.searches()).toEqual([]);
   });
 });

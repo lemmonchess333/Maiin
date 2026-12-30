@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { UserProfile } from "../auth";
 import {
   buildGoalWeightPersistPayload,
+  buildKeptGoalPayload,
   type GoalWeightProfileInputs,
 } from "../goalWeightPlan";
 import {
@@ -275,6 +276,30 @@ describe("the words", () => {
       `You would eat ${group(offer.nextTarget)} kcal a day and lose 0.25 kg a week in place of 0.5 kg.`
     );
     expect([words.accept, words.keep]).toEqual(["Slow it down", "Keep it"]);
+  });
+
+  it("name the pace the lowest target gives, not the one picked", () => {
+    // 50 kg and 155 cm on a level she chose: 0.75 a week would take her
+    // under 1,200 kcal, and 1,200 loses a third of a kilo.
+    const body = runner({
+      runKm: 45,
+      rate: 0.75,
+      over: { weightKg: 50, heightCm: 155 },
+    });
+    const small: UserProfile = {
+      ...body,
+      activityLevel: "light",
+      goalWeightKg: 46,
+      weeklyRateKg: -0.75,
+      program: { ...body.program!, goal: "cut" },
+    };
+    small.targetCalories = buildKeptGoalPayload(small).payload.targetCalories;
+    expect(small.targetCalories).toBe(1200);
+    const offer = slow(small, { next: build(45) })!;
+    expect(offer.from).toBe(0.75);
+    expect(raceCutWords(offer, "kg").target).toBe(
+      `You would eat ${group(offer.nextTarget)} kcal a day and lose 0.25 kg a week in place of about 0.3 kg.`
+    );
   });
 
   it("give the pace in pounds to a reader in pounds or stone", () => {

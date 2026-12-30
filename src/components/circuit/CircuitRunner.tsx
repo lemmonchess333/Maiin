@@ -142,7 +142,10 @@ export default function CircuitRunner({
         </div>
       )}
 
-      <main className="flex flex-1 flex-col items-center justify-center gap-[12px] py-[16px] text-center">
+      <main
+        id="main-content"
+        className="flex flex-1 flex-col items-center justify-center gap-[12px] py-[16px] text-center"
+      >
         <p
           className={cn(
             "text-h2 font-extrabold",

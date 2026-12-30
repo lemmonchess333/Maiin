@@ -62,7 +62,12 @@ describe("Routine's load states", () => {
 
   it("still says not found for a routine that is gone", async () => {
     renderRoutine();
-    expect(await screen.findByText("Routine not found")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Routine not found",
+      })
+    ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

@@ -71,6 +71,7 @@ function finished(run: StoredRun): StoredRun {
       distance: 5000,
       elapsed: 1800,
       splits: [],
+      mileSplits: [],
       elevationGain: 0,
       routeQuality: null,
       workPortion: null,

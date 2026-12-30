@@ -487,7 +487,7 @@ export function getQueueLength(uid?: string): number {
  * (`invalid-argument`). Anything else (offline, a timeout, a token being
  * refreshed, a contended transaction) can land on a later flush.
  */
-function refusedForGood(e: unknown): boolean {
+export function refusedForGood(e: unknown): boolean {
   const code = (e as { code?: unknown } | null)?.code;
   return code === "permission-denied" || code === "invalid-argument";
 }

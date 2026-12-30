@@ -77,6 +77,26 @@ function renderCard(post: SpacePostDoc) {
 }
 
 describe("SpacePostCard — author badge", () => {
+  it("is an article headed by its author, a step under the heading it follows", () => {
+    const view = renderCard(makePost());
+    expect(screen.getByRole("article", { name: "Priya S." })).toContainElement(
+      screen.getByRole("heading", { level: 2, name: "Priya S." })
+    );
+    view.unmount();
+    render(
+      <SpacePostCard
+        spaceId="runners"
+        postId="p1"
+        post={makePost({ official: true, authorName: "Tropos Team" })}
+        onRemoved={() => {}}
+        headingLevel={3}
+      />
+    );
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Tropos Team" })
+    ).toBeInTheDocument();
+  });
+
   it("marks an official post as Tropos Team", () => {
     renderCard(makePost({ official: true, authorName: "Ops" }));
     expect(screen.getByText("Tropos Team")).toBeInTheDocument();

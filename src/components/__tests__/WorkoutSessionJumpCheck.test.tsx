@@ -179,6 +179,29 @@ describe("a set far past today's plan", () => {
     ).toMatchObject([{ completed: true }, { completed: true }]);
   });
 
+  it("logs a decimal comma as the half kilo it is, not ten times it", async () => {
+    const complete = openSession();
+    tick("Warm-up 1");
+    tick("Warm-up 2");
+    // As the keypad of a phone whose region uses a comma types it. The
+    // number box this was dropped the comma: 15,5 became 155.
+    const weight = setField("Set 1", "weight");
+    for (const typed of ["1", "15", "15,", "15,5"]) {
+      fireEvent.change(weight, { target: { value: typed } });
+      expect(weight).toHaveValue(typed);
+    }
+    tick("Set 1");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    tick("Set 2");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Save workout" })
+    );
+    await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    expect(
+      complete.mock.calls[0][1].setLogs[0].filter((set) => set.weight === 15.5)
+    ).toHaveLength(1);
+  });
+
   it("logs a heavier set within twice the plan without asking", () => {
     openSession();
     typeWeight("Set 1", 25);
@@ -204,7 +227,7 @@ describe("a set far past today's plan", () => {
       expect(screen.queryByLabelText("Weight (kg)")).toBeNull()
     );
     expect(doneChip("Set 1")).toBeInTheDocument();
-    expect(setField("Set 1", "weight")).toHaveValue(125);
+    expect(setField("Set 1", "weight")).toHaveValue("125");
   });
 });
 
@@ -213,11 +236,11 @@ describe("a lifter who lifts in lb (Lift18)", () => {
     const complete = openSession("lbs");
     // 12.5 kg (27.6 lb) dumbbell snaps to the loadable 30 lb rack step on screen.
     expect(screen.getByText(/ × .* · 30 lb$/)).toBeInTheDocument();
-    expect(setField("Set 1", "weight")).toHaveValue(30);
+    expect(setField("Set 1", "weight")).toHaveValue("30");
     tick("Warm-up 1");
     tick("Warm-up 2");
     typeWeight("Set 1", 135);
-    expect(setField("Set 1", "weight")).toHaveValue(135);
+    expect(setField("Set 1", "weight")).toHaveValue("135");
     tick("Set 1");
     const question = await screen.findByRole("alertdialog", {
       name: "135 lb?",
@@ -251,6 +274,6 @@ describe("a lifter who lifts in lb (Lift18)", () => {
       expect(screen.queryByLabelText("Weight (lb)")).toBeNull()
     );
     expect(doneChip("Set 1")).toBeInTheDocument();
-    expect(setField("Set 1", "weight")).toHaveValue(35);
+    expect(setField("Set 1", "weight")).toHaveValue("35");
   });
 });

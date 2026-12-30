@@ -12,7 +12,7 @@ import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 
 export type WeightTrendDirection = "down" | "up" | "flat" | null;
 
-/** Compact 7-day SVG sparkline in neutral chrome (DS10). */
+/** Compact SVG sparkline in neutral chrome (DS10). */
 function WeightSparkline({ points }: { points: readonly number[] }) {
   const width = 52;
   const height = 16;
@@ -92,9 +92,9 @@ export default function WeightTile({
   /* Trend direction derived from logged weight history. null = we
      have a weight but not enough history to call a direction. */
   weightTrend?: WeightTrendDirection;
-  /** Up to the last 7 chronological kg weigh-ins for the mini trend line. */
+  /** The trend at each of the last weigh-ins (up to 7), in kg, oldest first. */
   sparklinePoints?: readonly number[];
-  /** Net kg change across the sparkline window (latest minus oldest). */
+  /** The trend's change across that line, in kg: the last less the first. */
   deltaKg?: number | null;
   /** Compact span label for deltaKg, e.g. "7d", "3w", "2mo". */
   deltaPeriod?: string | null;

@@ -301,7 +301,13 @@ describe("WorkoutDetail", () => {
     // Deep-linkable route: a deleted session, or another account's id.
     renderAt("does-not-exist");
 
-    expect(await screen.findByText("Workout not found")).toBeTruthy();
+    // The page's heading, for focus to go to.
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Workout not found",
+      })
+    ).toBeTruthy();
   });
 
   it("offers a feed share for a session that hasn't been posted", async () => {

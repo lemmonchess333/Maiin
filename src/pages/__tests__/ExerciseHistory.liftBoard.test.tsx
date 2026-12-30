@@ -25,6 +25,7 @@ const H = vi.hoisted(() => ({
   workouts: [] as unknown[],
 }));
 
+vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({
   db: {},
   functions: {},

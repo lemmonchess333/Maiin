@@ -100,16 +100,19 @@ describe("mobile-native platform layer", () => {
     expect(base![1]).toMatch(/user-select:\s*none/);
   });
 
-  it("lifts small fields to 16px on a touch screen", () => {
+  it("lifts small fields to 16px on a touch screen, and lets them grow past it", () => {
     const coarse = css.slice(css.indexOf("@media (pointer: coarse)"));
-    for (const tag of ["input", "textarea", "select"]) {
-      const lifted = new RegExp(
-        `${tag}:is\\(${LIFTED.map((c) => `\\.${c}`).join(",\\s*")}\\)`
-      );
-      expect(coarse, `${tag} is not lifted`).toMatch(lifted);
+    for (const size of LIFTED) {
+      const rule = new RegExp(
+        `:is\\(input, textarea, select\\)\\.${size}\\s*\\{([^}]*)\\}`
+      ).exec(coarse);
+      expect(rule, `.${size} is not lifted`).not.toBeNull();
+      // The size's own token, in rem: 14px reads 16px, and at double text
+      // 28px. A plain 16px held it there.
+      expect(rule![1].trim()).toBe(`font-size: max(16px, var(--${size}));`);
     }
-    expect(coarse).toMatch(/font-size:\s*16px/);
     expect(coarse).toMatch(/font-size:\s*max\(16px,\s*1em\)/);
+    expect(coarse).not.toMatch(/font-size:\s*16px/);
   });
 
   it("every field's own size class is one the rule lifts, or 16px and up", () => {

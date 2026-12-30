@@ -27,8 +27,11 @@ import { loadWordFilter } from "@/lib/wordFilter";
 import { useWordFilter } from "@/hooks/useWordFilter";
 import { flushQueuedWeights, queueWeightEntry } from "@/lib/weightQueue";
 import { localDateString } from "@/lib/dateHelpers";
+import { readDecimal } from "@/lib/decimalText";
 import { toast } from "@/lib/toast";
-import { buildGoalWeightPersistPayload } from "@/lib/goalWeightPlan";
+import { buildKeptGoalPayload } from "@/lib/goalWeightPlan";
+import { getNutritionPhase } from "@/lib/nutritionPhase";
+import { mirrorProgramGoal } from "@/lib/resolveProgramGoalMirror";
 import {
   BIRTH_YEAR_MESSAGES,
   birthYearProblem,
@@ -58,10 +61,7 @@ const NO_ANSWER_GENDER = "unspecified";
 const CM_PER_INCH = 2.54;
 
 /** Accepts a comma decimal as well as a point. */
-function parseNumber(text: string): number {
-  const t = text.trim().replace(",", ".");
-  return /^\d+(?:\.\d+)?$/.test(t) ? Number(t) : NaN;
-}
+const parseNumber = (text: string): number => readDecimal(text) ?? NaN;
 
 /** A stored weight as the field shows it: one decimal at most. */
 function weightText(kg: number, unit: BodyWeightUnit): string {
@@ -185,12 +185,24 @@ export default function ProfileInfoSection({
   );
 
   const sexShown: SexChoice = isSex(profile.sex) ? profile.sex : "unset";
-  /* A new sex changes the targets, which are stored, so they are worked
-     out again with it through the recipe Settings → Nutrition saves
-     (`buildGoalWeightPersistPayload`), as a change of age there does. An
-     account with no goal weight keeps its targets until it sets one: the
-     recipe would read it as maintaining and could undo a cut set up
-     before goal weights existed. */
+  /* A new sex, year of birth or height changes the targets, which are
+     stored, so they are worked out again with it through the recipe Settings
+     → Nutrition saves for anything but the goal itself
+     (`buildKeptGoalPayload`). An account with no goal weight keeps its
+     targets until it sets one: the recipe would read it as maintaining and
+     could undo a cut set up before goal weights existed. */
+  function targetsWith(change: Partial<UserProfile>): Partial<UserProfile> {
+    if (profile.goalWeightKg == null) return {};
+    return buildKeptGoalPayload({ ...profile, ...change }).payload;
+  }
+
+  /** The lifting plan's copy of the goal, where a save above moved it. */
+  function mirrorGoal(patch: Partial<UserProfile>) {
+    const goal = patch.program?.goal;
+    if (goal && goal !== getNutritionPhase(profile))
+      void mirrorProgramGoal(profile.uid, goal);
+  }
+
   async function saveSex(next: SexChoice) {
     if (next === sexShown) return;
     const sex = next === "unset" ? undefined : next;
@@ -204,27 +216,16 @@ export default function ProfileInfoSection({
               remove: ["sex"],
             }
           );
-    if (profile.goalWeightKg == null) {
-      await save({});
-      return;
-    }
-    const currentKg = profile.weightKg || 70;
-    const { payload } = buildGoalWeightPersistPayload({
-      profile: { ...profile, sex },
-      currentKg,
-      targetKg: profile.goalWeightKg,
-      rateKgPerWeek: Math.abs(profile.weeklyRateKg ?? 0) || 0.5,
-    });
-    await save(payload);
+    const targets = targetsWith({ sex });
+    const result = await save(targets);
+    if (result.ok) mirrorGoal(targets);
   }
 
   /* The year of birth replaces the age range (App1, grill Q57; the owner
      chose the year over a full date, 13 November 2026), which wrote a
      field nothing reads. The age the calorie maths and the heart-rate zones
-     use is worked out from it (`profileAge`), and a new one changes the
-     targets, which are stored, so they are worked out again with it, as
-     `saveSex` does above and for the same reason: an account with no goal
-     weight writes only the year. `age` and `ageRange` are never written
+     use is worked out from it (`profileAge`), and the targets with it
+     (`targetsWith`). `age` and `ageRange` are never written
      here (Q21). The limits are setup's: this year less 120 up to this
      year less 16. An account set up before the year was asked shows the
      field empty, and its old `age` is used until it adds one. */
@@ -232,17 +233,6 @@ export default function ProfileInfoSection({
   const legacyAge = profileAge(profile);
   const [yearText, setYearText] = useState(savedYear);
   const [yearError, setYearError] = useState<string | null>(null);
-
-  function birthYearPatch(next: number): Partial<UserProfile> {
-    if (profile.goalWeightKg == null) return { birthYear: next };
-    const { payload } = buildGoalWeightPersistPayload({
-      profile: { ...profile, birthYear: next },
-      currentKg: profile.weightKg || 70,
-      targetKg: profile.goalWeightKg,
-      rateKgPerWeek: Math.abs(profile.weeklyRateKg ?? 0) || 0.5,
-    });
-    return { ...payload, birthYear: next };
-  }
 
   async function commitBirthYear() {
     const submitted = ++yearRevision.current;
@@ -265,9 +255,10 @@ export default function ProfileInfoSection({
     }
     setYearError(null);
     setYearText(String(year));
-    const result = await saveField("year", birthYearPatch(year));
-    if (!result.ok && yearRevision.current === submitted)
-      setYearText(savedYear);
+    const targets = targetsWith({ birthYear: year });
+    const result = await saveField("year", { ...targets, birthYear: year });
+    if (result.ok) mirrorGoal(targets);
+    else if (yearRevision.current === submitted) setYearText(savedYear);
   }
 
   async function commitWeight() {
@@ -338,17 +329,6 @@ export default function ProfileInfoSection({
     }
   }
 
-  function heightPatch(nextCm: number): Partial<UserProfile> {
-    if (profile.goalWeightKg == null) return { heightCm: nextCm };
-    const { payload } = buildGoalWeightPersistPayload({
-      profile: { ...profile, heightCm: nextCm },
-      currentKg: profile.weightKg || 70,
-      targetKg: profile.goalWeightKg,
-      rateKgPerWeek: Math.abs(profile.weeklyRateKg ?? 0) || 0.5,
-    });
-    return { ...payload, heightCm: nextCm };
-  }
-
   /** The bounds are profileSanitizer.js's heightCm range (bodyMetrics),
    *  so the client and the Cloud-Function write path agree on what's
    *  plausible. */
@@ -372,8 +352,13 @@ export default function ProfileInfoSection({
       return;
     }
     const roundedCm = unchanged ? savedCm : Number(next.toFixed(1));
-    const result = await saveField("height", heightPatch(roundedCm));
-    if (!result.ok && heightRevision.current === submitted) restore();
+    const targets = targetsWith({ heightCm: roundedCm });
+    const result = await saveField("height", {
+      ...targets,
+      heightCm: roundedCm,
+    });
+    if (result.ok) mirrorGoal(targets);
+    else if (heightRevision.current === submitted) restore();
   }
 
   function commitFeetInches(e: FocusEvent<HTMLDivElement>) {
@@ -481,8 +466,9 @@ export default function ProfileInfoSection({
                   className={SHORT_FIELD}
                 />
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
+                  autoComplete="off"
                   aria-label="Weight, pounds"
                   value={stonePounds}
                   onChange={(e) => setStonePounds(e.target.value)}
@@ -502,8 +488,9 @@ export default function ProfileInfoSection({
             trailing={
               <input
                 id="profile-weight"
-                type="number"
+                type="text"
                 inputMode="decimal"
+                autoComplete="off"
                 value={weight}
                 onChange={(e) => setWeight(e.target.value)}
                 onBlur={() => void commitWeight()}
@@ -549,8 +536,9 @@ export default function ProfileInfoSection({
             trailing={
               <input
                 id="profile-height"
-                type="number"
+                type="text"
                 inputMode="decimal"
+                autoComplete="off"
                 value={heightCmText}
                 onChange={(e) => {
                   heightRevision.current++;

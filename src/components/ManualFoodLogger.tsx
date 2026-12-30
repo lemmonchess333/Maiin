@@ -45,6 +45,9 @@ interface Props {
    *  pantry", on by default, files the product under it so the next scan
    *  of the same pack finds it. */
   barcode?: string | null;
+  /** The product's name, where the database knew it and only its figures
+   *  were missing. */
+  productName?: string;
 }
 
 export function ManualFoodLogger({
@@ -54,6 +57,7 @@ export function ManualFoodLogger({
   onClose,
   onSaved,
   barcode = null,
+  productName = "",
 }: Props) {
   const uid = useUid();
   const { addFavourite } = useFoodFavourites();
@@ -62,6 +66,13 @@ export function ManualFoodLogger({
   const [protein, setProtein] = useState("");
   const [carbs, setCarbs] = useState("");
   const [fat, setFat] = useState("");
+  /* The sheet stays mounted, so a product brings its name as its code
+     arrives and takes it away again, unless the person has written one. */
+  const [filled, setFilled] = useState({ barcode: "", name: "" });
+  if ((barcode ?? "") !== filled.barcode) {
+    setFilled({ barcode: barcode ?? "", name: productName });
+    if (productName || name === filled.name) setName(productName);
+  }
   const [saving, setSaving] = useState(false);
   /* Every manual log goes into the pantry. A typed-in product offers the
      switch, because a one-off pack is common there and unticking it is
@@ -178,10 +189,18 @@ export function ManualFoodLogger({
     numOrZero(carbs) > 0 ||
     numOrZero(fat) > 0;
   const blankQuickAdd = !nameRequired && !name.trim() && !hasPositiveFigure;
+  /* A product is typed in for its figures. With its name filled in for the
+     person, a form left blank would log it as 0 kcal and offer that zero
+     at the next scan. A 0 that was typed is an answer. */
+  const blankProduct =
+    nameRequired &&
+    [calories, protein, carbs, fat].every((figure) => figure.trim() === "");
+  const incomplete =
+    (nameRequired && !name.trim()) || blankQuickAdd || blankProduct;
   const entryName = () => name.trim() || QUICK_ADD_NAME;
 
   const handleSave = async () => {
-    if (!uid || (nameRequired && !name.trim()) || blankQuickAdd) return;
+    if (!uid || incomplete) return;
 
     const entry: FoodEntry = {
       name: entryName(),
@@ -317,7 +336,7 @@ export function ManualFoodLogger({
             fullWidth
             size="lg"
             onClick={handleSave}
-            disabled={saving || (nameRequired && !name.trim()) || blankQuickAdd}
+            disabled={saving || incomplete}
             loading={saving}
           >
             {saving ? "Saving…" : "Log meal"}

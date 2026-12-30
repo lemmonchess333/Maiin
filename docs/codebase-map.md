@@ -37,6 +37,7 @@ here describes, change the row in the same pull request.
 - **Offline support:** `src/lib/offlineQueue.ts` queues writes when offline
 - **Error boundaries:** `RouteErrorBoundary` (page-level) and `SectionErrorBoundary` (card-level)
 - **Tab preloading:** `BottomNavigation` calls `preloadTab()` (`src/lib/preloadTab.ts`) to load a tab's page as the person reaches for it
+- **Focus follows what opens** (`src/lib/focusPlace.ts`), as VoiceOver and a keyboard do. A page gives it to its h1, and one gone back to gives it to the row it was left by (`RouteFocus`, beside the routes in App.tsx); `useScreenFocus` does the same where one screen replaces another at the same address. `BottomSheet` and `useFocusTrap` (dialogs, full-screen panels) take it as they open and give it back as they close. A new page needs one h1, a new route outside Layout `id="main-content"` for the skip link (`fullScreenSafeArea.test.ts`), and a page that is only an error or an empty state `pageTitle`. Held on the real app by `e2e/focusFollows.auth.spec.ts`
 - **The tab bar on iPhone is UIKit's** (`NativeTabBar` → `ios/App/App/TroposTabBarPlugin.swift`, DESIGN_DECISIONS §14z): the page decides, the phone draws. The web, Android and every capture keep `BottomNavigation`. Change a tab icon in `TabIcons.tsx`, then redraw the phone's with `npx tsx --tsconfig tsconfig.app.json scripts/ios/tab-icons.ts`
 - **Train's one engine:** `/program` is a layout route (`ProgramEngineRoute`) holding one `useProgram()` for Train and a session's own page (`/program/lift/:day`, `/program/run/:date`, TrainWk1 call 2), read through `useProgramEngine`. `Layout` keys the three alike (`layoutKey`, `src/lib/sessionPages.ts`), so the engine stays mounted between them and a change made on a session's page is the one Train shows
 - **Auth routing:** Four route sets — unauthenticated (Login, and setup at `/setup`: A6 puts sign-up at the end of setup, so a signed-out person answers its questions with the answers kept on the phone, and Save your plan makes the account), onboarding incomplete (Onboarding; a sign-in from Save your plan takes the phone's answers and builds the plan at once, `src/lib/setupSave.ts`; any other account and a sign-out delete them, and answers picked up cold ask for the health agreement again, as does setup left open two days after I agree or two hours in the background), set up without the health-details agreement (`HealthConsentRoutes`: the agreement, Account for Delete account, and the legal and support pages; Priv1 call 1), authenticated (full app). Route on `profileLoad` (`auth.tsx`), not on `profile === null`: an account with no profile yet is `missing` and goes to Onboarding, while one whose profile could not be read is `failed` and gets `ProfileUnavailable` (Try again, Sign out), because finishing setup replaces the programme. An account that already has a plan is never set up again: a sign-in from Save your plan that reaches one keeps its plan, drops the answers and says so on Home, setup reads the account from the server before it writes, and `completeOnboarding` refuses an account with a plan (`already-exists`), which the app takes as keeping it. The agreement's routes read the account once more before asking, so a copy on the device from before the person agreed elsewhere never flashes the question
@@ -131,9 +132,9 @@ its test: add the row with the route, and remove it with the page.
 | `settings/SettingsHiddenPosts.tsx`     | `/settings/hidden-posts`           | Hidden posts — the posts hidden from your feed, each with Unhide (App1 Q38)                 |
 | `settings/SettingsCoachVoice.tsx`      | `/settings/coach-voice`            | Who the coach is, and whether they speak on runs and in workouts                            |
 | `settings/SettingsUnitsAppearance.tsx` | `/settings/units-appearance`       | Units and theme                                                                             |
-| `settings/SettingsSupportLegal.tsx`    | `/settings/support-legal`          | Support, legal links, app version, and for an admin the moderation queue                    |
+| `settings/SettingsSupportLegal.tsx`    | `/settings/support-legal`          | Support, legal links, app version, and the moderation queue for who may moderate            |
 | `settings/SettingsCredits.tsx`         | `/settings/credits`                | Credits: maps, elevation, food, weather, and the open-source licences the build writes      |
-| `AdminModeration.tsx`                  | `/admin/moderation`                | Admin report queue, off Support & legal — client gate `VITE_ADMIN_UIDS`, callables re-check |
+| `AdminModeration.tsx`                  | `/admin/moderation`                | Moderation, for the owner and the moderators the owner adds; its callables check again      |
 | `Diagnostics.tsx`                      | `/diagnostics`                     | Operator diagnostics (push, SW update, App Check state) — hidden, unlinked                  |
 | `dev/*.tsx`                            | `/dev/*`                           | Developer labs (brand bake-off, form-motion lab) — not product surfaces                     |
 | `Onboarding.tsx`                       | `/setup`, `*` (fallback)           | Setup: signed out at `/setup`, ending on Save your plan (A6); signed in, `*`                |
@@ -173,6 +174,9 @@ Support & legal.
 | `exercises.ts`          | Exercise database                                              |
 | `workoutTemplates.ts`   | Workout template library                                       |
 | `nlFoodParser.ts`       | Natural language food parsing                                  |
+| `everydayFoods.ts`      | UK foods, piece weights and packs, with where values come from |
+| `typedMealCheck.ts`     | A typed meal: when to ask before it saves, and what to ask     |
+| `offSearch.ts`          | Open Food Facts search: asked for, spaced out, both platforms  |
 | `socialApi.ts`          | Firestore social operations (feed, kudos, follow)              |
 | `fillingUp.ts`          | Social at small numbers: a small room says it is filling up    |
 | `shareCardGenerator.ts` | Share card image generation (html-to-image)                    |
@@ -214,6 +218,7 @@ Support & legal.
 | `types.ts`              | Shared TypeScript type definitions                             |
 | `performanceTypes.ts`   | Performance engine type definitions                            |
 | `macroConstants.ts`     | Macro/nutrition constants                                      |
+| `accountList.ts`        | A list a person adds to, kept in the account with a phone copy |
 | `export.ts`             | The CSV exports and the Tropos backup                          |
 | `backupFormat.ts`       | What a Tropos backup holds, for the export and the restore     |
 | `importExisting.ts`     | What an import finds in the account already, to leave alone    |
@@ -316,7 +321,7 @@ its `exercises` stay empty (Circ1 (B)). v1 runs timed intervals only.
 `useFoodAnalysis`, `useMealReminders`
 
 **UI & UX:**
-`useGuideHint`, `useCountUp`, `useReducedMotion`, `useFocusTrap`, `useOnlineStatus`, `useRememberedHeight` (the height a block last had, for the placeholder that holds its place: DESIGN_GUIDE §10a)
+`useGuideHint`, `useCountUp`, `useReducedMotion`, `useFocusTrap`, `useScreenFocus`, `useOnlineStatus`, `useRememberedHeight` (the height a block last had, for the placeholder that holds its place: DESIGN_GUIDE §10a)
 
 **Payments:**
 `useProCheckout`

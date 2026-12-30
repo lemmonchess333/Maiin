@@ -92,6 +92,11 @@ def source_targets():
     circle_paths = ["index.js", "package-lock.json", "lib/goalSpaceMembership.js",
                     "lib/restriction.js", "lib/accountDeletionLocks.js"]
     report_paths = ["index.js", "lib/reportTargets.js", "lib/postPhotos.js", "lib/routeMapFiles.js"]
+    moderator_paths = ["adminAuth.js", "lib/moderators.js", "lib/accountLookup.js"]
+    # What a moderator's decision does past its own commit: what is locked and
+    # kept, the links that are closed, and who is told.
+    decision_paths = ["lib/moderationHold.js", "lib/decisionFinish.js", "lib/decisionNotices.js",
+                      "lib/hiddenPostLinks.js", "lib/keptReports.js"]
     # A feed post held until the word filter has read it.
     held_post_paths = ["lib/heldPosts.js", "lib/activityModeration.js", "profanityFilter.js",
                        "lib/hateTerms.js", "lib/deletionTransactionGuard.js",
@@ -149,8 +154,11 @@ def source_targets():
         # A reported post's preview carries its photos (Soc15 call 2), so the
         # queue's reader and the hide action read back the same resolver.
         "createReport": report_paths + ["lib/reportAlert.js"],
-        "listPendingReports": report_paths,
-        "resolveReport": report_paths,
+        "listPendingReports": report_paths + ["adminAuth.js"],
+        "resolveReport": report_paths + moderator_paths + decision_paths,
+        "decideHiddenContent": ["index.js", "adminAuth.js"] + decision_paths,
+        "removeProfileIdentity": ["index.js", "adminAuth.js", "lib/profileRemoval.js"] + decision_paths,
+        "onReportAuthorityDeleted": ["index.js", "lib/moderationHold.js", "lib/keptReports.js"],
         "onSpacePostWritten": ["index.js", "lib/spacePostModeration.js", "lib/spacePostPhoto.js"],
         # Text read before anyone else sees it (App Review 1.2).
         "publishSpacePostCallable": ["index.js", "package-lock.json", "lib/spacePostPublish.js",
@@ -246,7 +254,10 @@ def source_targets():
         # S4e: a restriction refuses props and comments; the moderation page lifts one.
         "toggleKudosCallable": ["index.js", "lib/restriction.js", "lib/socialCounters.js",
                                 "lib/engagementRejection.js", "lib/documentId.js"],
-        "liftRestriction": ["index.js"],
+        "liftRestriction": ["index.js", "adminAuth.js", "lib/decisionNotices.js"],
+        # Who may moderate: the owner's list, and what nobody may do to the owner.
+        "listModerators": ["index.js"] + moderator_paths,
+        "setModerator": ["index.js"] + moderator_paths,
         # Race day: the daily no-show and recovery checks, and the recovery
         # entry a saved race run makes.
         "onRunCreated": challenge_paths + ["lib/raceReconciliation.js", "lib/raceDayCompletion.js"]
@@ -303,12 +314,12 @@ def source_targets():
                               "lib/discoveryHidden.js"] + held_post_paths,
         # The posts it did not reach, settled each hour.
         "hourlyHeldPostSweep": ["index.js", "package-lock.json", "lib/socialFanout.js", "lib/feedIndex.js",
-                                "lib/discoveryHidden.js", "lib/jobRuns.js"] + held_post_paths,
+                                "lib/discoveryHidden.js", "lib/jobRuns.js"] + held_post_paths + decision_paths,
         # A deleted post leaves the feeds, and its map files, photos and the
         # pages of the cards shared from it go with it.
         "onActivityDeleted": ["index.js", "package-lock.json", "lib/socialFanout.js",
                               "lib/routeMapFiles.js", "lib/postPhotos.js", "lib/sharedCards.js",
-                              "lib/cardArt.js"],
+                              "lib/cardArt.js", "lib/keptReports.js"],
         "onGoalSpaceEventCreated": ["index.js", "package-lock.json", "rateLimiter.js", "lib/socialFanout.js"],
         "onFollowerCreated": ["index.js", "package-lock.json", "lib/socialFanout.js",
                               "lib/followBackfill.js", "lib/feedIndex.js"],

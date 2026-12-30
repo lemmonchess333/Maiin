@@ -26,7 +26,7 @@ const CREDIT = "Food data from Open Food Facts";
 const PRODUCTS = [
   {
     product_name: "Porridge Oats",
-    brands: "Mornflake",
+    brands: ["Mornflake"],
     serving_size: "40 g",
     nutriments: {
       "energy-kcal_100g": 375,
@@ -37,7 +37,7 @@ const PRODUCTS = [
   },
   {
     product_name: "Porridge Oats with Golden Syrup",
-    brands: "Ready Brek",
+    brands: ["Ready Brek"],
     nutriments: {
       "energy-kcal_100g": 380,
       proteins_100g: 8.5,
@@ -105,15 +105,13 @@ test.describe("Open Food Facts credit on a small phone", () => {
       const profile = db.doc(`users/${user.uid}`);
       try {
         await profile.set({ ...seed, uid: user.uid, email });
-        await page.route(
-          "https://world.openfoodfacts.org/cgi/search.pl**",
-          (route) =>
-            route.fulfill({
-              status: 200,
-              contentType: "application/json",
-              headers: { "Access-Control-Allow-Origin": "*" },
-              body: JSON.stringify({ count: 2, products: PRODUCTS }),
-            })
+        await page.route("https://search.openfoodfacts.org/**", (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers: { "Access-Control-Allow-Origin": "*" },
+            body: JSON.stringify({ count: 2, hits: PRODUCTS }),
+          })
         );
         await page.addInitScript(() =>
           document.addEventListener("DOMContentLoaded", () => {
@@ -137,8 +135,12 @@ test.describe("Open Food Facts credit on a small phone", () => {
         await page
           .getByRole("textbox", { name: "What did you eat", exact: true })
           .fill("porridge oats");
+        // Nothing is asked until the person asks.
+        await page
+          .getByRole("button", { name: "Search online for “porridge oats”" })
+          .click();
         const row = page.getByRole("button", {
-          name: new RegExp(`^${product.product_name} ${product.brands} `),
+          name: new RegExp(`^${product.product_name} ${product.brands[0]} `),
         });
         await expect(row).toBeVisible({ timeout: 10_000 });
         // The search results carry the credit too, under the rows.

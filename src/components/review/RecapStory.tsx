@@ -8,6 +8,7 @@ import {
 } from "react";
 import { ChevronLeft, X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
+import { isCovered } from "@/lib/focusPlace";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
@@ -156,6 +157,8 @@ export default function RecapStory({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The keys are for the Share sheet while it is open over the story.
+      if (isCovered(root.current)) return;
       if (e.key === "Escape") {
         e.preventDefault();
         haptic("light");

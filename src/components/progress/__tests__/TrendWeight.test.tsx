@@ -29,6 +29,10 @@ vi.mock("recharts", function () {
 
 const profileRef: { current: any } = { current: null };
 const updateProfile = vi.hoisted(() => vi.fn());
+const mirrorProgramGoal = vi.fn();
+vi.mock("@/lib/resolveProgramGoalMirror", () => ({
+  mirrorProgramGoal: (...args: unknown[]) => mirrorProgramGoal(...args),
+}));
 vi.mock("@/lib/auth", function () {
   return {
     useAuth: function () {
@@ -210,6 +214,104 @@ describe("TrendWeight — the goal is the user's own", function () {
     expect(screen.queryByText(/to go\b/)).toBeNull();
     expect(screen.queryByText(/Goal:/)).toBeNull();
     expect(screen.queryByText(/at this rate/i)).toBeNull();
+  });
+});
+
+describe("TrendWeight — a goal already met", () => {
+  /** Twelve weigh-ins whose trend ends at `trend`, `step` kg each on. */
+  const ending = (trend: number, step: number) =>
+    descendingSeries().map(({ date }, i) => ({
+      date,
+      actual: trend + (i - 11) * step,
+      trend: Math.round((trend + (i - 11) * step) * 10) / 10,
+    }));
+  const plan = (goalWeightKg: number, weeklyRateKg: number) => ({
+    preferredWeightUnit: "kg",
+    hideWeightNumber: false,
+    weightKg: 60,
+    heightCm: 165,
+    age: 35,
+    sex: "female",
+    activityLevel: "moderate",
+    goalWeightKg,
+    weeklyRateKg,
+    program: { goal: weeklyRateKg < 0 ? "cut" : "lean bulk" },
+  });
+  const line = () => screen.getByTestId("weight-line").textContent;
+
+  beforeEach(() => {
+    updateProfile.mockReset().mockResolvedValue({});
+    mirrorProgramGoal.mockReset().mockResolvedValue(undefined);
+  });
+
+  it.each([
+    ["losing", 51, -0.2, 54, -0.4],
+    ["gaining", 82, 0.2, 80, 0.25],
+  ])(
+    "says so to someone %s who has gone past it, and never a figure to go",
+    (_way, trend, step, goal, rate) => {
+      profileRef.current = plan(goal, rate);
+      render(<TrendWeight points={ending(trend, step)} />);
+      expect(line()).toBe("Trend weight. Goal reached");
+      expect(
+        screen.queryByText(/to go\b|at this rate|for a goal date/i)
+      ).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Switch to maintenance" })
+      ).toBeInTheDocument();
+    }
+  );
+
+  it("keeps the figure to go, and no switch, until the trend is there", () => {
+    profileRef.current = plan(54, -0.4);
+    render(<TrendWeight points={ending(54.6, -0.2)} />);
+    expect(line()).toMatch(/0\.6 kg to go/);
+    expect(
+      screen.queryByRole("button", { name: "Switch to maintenance" })
+    ).toBeNull();
+  });
+
+  it("says it without a figure where the number is hidden", () => {
+    profileRef.current = { ...plan(54, -0.4), hideWeightNumber: true };
+    const { container } = render(<TrendWeight points={ending(51, -0.2)} />);
+    expect(line()).toBe("Goal reached");
+    // Not "Trending away from goal", which a kilo past it would be.
+    expect(screen.getByText("Trending down")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\d+(\.\d)? kg/);
+  });
+
+  it("reads a weight that wandered 0.3 kg over weeks as steady", () => {
+    profileRef.current = { hideWeightNumber: true, preferredWeightUnit: "kg" };
+    const { unmount } = render(<TrendWeight points={ending(60.3, 0.3 / 11)} />);
+    expect(screen.getByText("Holding steady")).toBeInTheDocument();
+    unmount();
+    render(<TrendWeight points={ending(61.3, 1.3 / 11)} />);
+    expect(screen.getByText("Trending up")).toBeInTheDocument();
+  });
+
+  it("switches to maintenance at today's weight, the lift plan's copy too", async () => {
+    profileRef.current = plan(62, -0.4);
+    render(<TrendWeight points={ending(60, -0.2)} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Switch to maintenance" })
+    );
+    await waitFor(() => expect(mirrorProgramGoal).toHaveBeenCalled());
+    const saved = updateProfile.mock.calls[0][0];
+    expect(saved).toMatchObject({ goalWeightKg: 60, weeklyRateKg: 0 });
+    expect(mirrorProgramGoal).toHaveBeenCalledWith("u1", saved.program.goal);
+  });
+
+  it("says when the switch did not save, and stays to try again", async () => {
+    profileRef.current = plan(62, -0.4);
+    updateProfile.mockRejectedValue(new Error("offline"));
+    render(<TrendWeight points={ending(60, -0.2)} />);
+    const button = screen.getByRole("button", {
+      name: "Switch to maintenance",
+    });
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(updateProfile).toHaveBeenCalledTimes(1);
+    expect(mirrorProgramGoal).not.toHaveBeenCalled();
   });
 });
 

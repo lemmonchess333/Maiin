@@ -38,7 +38,7 @@ describe("GhostDeltaChip (Run32 step 2)", () => {
         liveGhost={{ onRoute: true, gapSec: -14, choice: "best" }}
       />
     );
-    const chip = screen.getByRole("status", {
+    const chip = screen.getByRole("img", {
       name: "14 s ahead of your best",
     });
     expect(chip).toHaveTextContent("14 s ahead");
@@ -53,7 +53,7 @@ describe("GhostDeltaChip (Run32 step 2)", () => {
         liveGhost={{ onRoute: true, gapSec: 65, choice: "last" }}
       />
     );
-    const chip = screen.getByRole("status", {
+    const chip = screen.getByRole("img", {
       name: "1 min 5 s behind last time",
     });
     expect(chip).toHaveTextContent("1 min 5 s behind");
@@ -68,7 +68,7 @@ describe("GhostDeltaChip (Run32 step 2)", () => {
         liveGhost={{ onRoute: true, gapSec: 1, choice: "best" }}
       />
     );
-    const chip = screen.getByRole("status", { name: "Level with your best" });
+    const chip = screen.getByRole("img", { name: "Level with your best" });
     expect(chip).toHaveTextContent("Level");
   });
 

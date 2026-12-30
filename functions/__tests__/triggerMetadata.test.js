@@ -571,6 +571,9 @@ const EXPECTED = {
     secrets: [],
     timeoutSeconds: 120,
   },
+  // The owner's: who the moderators are, and adding or removing one.
+  listModerators: { kind: "callable", maxInstances: 10, secrets: [] },
+  setModerator: { kind: "callable", maxInstances: 10, secrets: [] },
   // Survey item 18: the public name held to the word filter on the server.
   // A name, published once the word filter has read it.
   onUserNameWritten: {

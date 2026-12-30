@@ -16,7 +16,9 @@ import type {
  * A league result opens the league, and a Circle's meet-up opens Together,
  * where the Circle shows it, as does a meet-up's reminder, whose sender is
  * the meet-up and never a profile to open. A post that stayed private to
- * its author opens itself.
+ * its author opens itself, and what a moderator decided opens Support &
+ * legal, where the person can ask for another look. The answer to a report
+ * opens nothing: it names nobody, and what was reported may be gone.
  */
 
 /** What the post page is handed: who to show when the post can't be
@@ -34,7 +36,11 @@ export interface SpacePostState {
 /** Backing is anonymous in the tray — a profile deep-link would name
  *  the backer, so the row stays a non-navigating acknowledgement. */
 function navigatesToActor(type: NotificationType): boolean {
-  return type !== "circle_focus_backed" && type !== "league_result";
+  return (
+    type !== "circle_focus_backed" &&
+    type !== "league_result" &&
+    type !== "report_outcome"
+  );
 }
 
 /** The page for one Space post, with its comments open when asked. */
@@ -51,6 +57,8 @@ export function notificationTarget(
   n: NotificationItem
 ): { to: string; state?: ActivityPostState | SpacePostState } | null {
   if (n.type === "league_result") return { to: "/league" };
+  if (n.type === "moderation_decision")
+    return { to: "/settings/support-legal" };
   if (
     n.type === "circle_meetup" ||
     n.type === "circle_meetup_cancelled" ||

@@ -13,6 +13,7 @@ import {
   overshootFill,
   ringFill,
   VIEW_SWITCH_SEC,
+  COMPACT_WHEEL_WIDTH,
   WHEEL_SIZE,
   WHEEL_START_DEG,
   WHEEL_STROKE,
@@ -257,7 +258,7 @@ export default function CalorieRing({
         "relative aspect-square block rounded-full active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         hero
           ? "@container w-[264px] max-w-full mx-auto"
-          : "@container w-[112px] max-w-full shrink-0"
+          : cn("@container max-w-full shrink-0", COMPACT_WHEEL_WIDTH)
       )}
     >
       <svg

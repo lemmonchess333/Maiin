@@ -396,6 +396,8 @@ describe("warmupNeed", () => {
             weighIns: weighIns / minWeighIns,
             food: food / minTrustedDays,
             time: span / minSpanDays,
+            // Only of days already counted (`partLogged`), never of too few.
+            wholeDays: NaN,
           }[need(food, weighIns, span)!];
           const { fraction } = computeWarmupProgress({
             ready: false,
@@ -405,6 +407,18 @@ describe("warmupNeed", () => {
           });
           expect(Math.min(ratio, 0.99)).toBeCloseTo(fraction, 10);
         }
+  });
+
+  it("is whole days once the logs come to less than rest", () => {
+    expect(
+      warmupNeed({
+        ready: false,
+        partLogged: true,
+        trustedDays: 21,
+        weighInCount: 21,
+        spanDays: 20,
+      })
+    ).toBe("wholeDays");
   });
 
   it("is nothing once the estimate is ready", () => {

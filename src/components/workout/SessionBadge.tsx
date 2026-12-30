@@ -1,8 +1,9 @@
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { useStreaks } from "@/features/streaks/useStreaks";
 import { BadgeEarnedContent } from "@/features/streaks/BadgeEarnedModal";
+import type { EarnedBadge } from "@/features/streaks/badges";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 /**
@@ -13,16 +14,28 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
  *
  * Its dismissal folds it away, so the screen below closes the gap under
  * the finger rather than jumping up ~300 px in one frame.
+ *
+ * It is seen once its seal is broken, however the screen is left: most
+ * people press the screen's own Done, and only "Nice" took it off the
+ * waiting list, so the next session ended with the same badge sealed again,
+ * in front of the one it had earned.
  */
 export default function SessionBadge({ className }: { className?: string }) {
   const { newBadge, dismissNewBadge } = useStreaks();
+  /* The badge opened here. It has left the waiting list, and stays on
+     screen until "Nice" or until the screen closes. */
+  const [opened, setOpened] = useState<EarnedBadge | null>(null);
+  const badge = opened ?? newBadge;
+  useEffect(() => {
+    if (opened && newBadge?.id === opened.id) dismissNewBadge();
+  }, [opened, newBadge, dismissNewBadge]);
   const reduce = useReducedMotion();
   const fold = useRef<HTMLDivElement>(null);
   return (
     <AnimatePresence initial={false}>
-      {newBadge && (
+      {badge && (
         <m.div
-          key={newBadge.id}
+          key={badge.id}
           className={className}
           variants={{ folded: { height: 0, opacity: 0 } }}
           exit={reduce ? undefined : "folded"}
@@ -36,8 +49,9 @@ export default function SessionBadge({ className }: { className?: string }) {
           ref={fold}
         >
           <BadgeEarnedContent
-            badge={newBadge}
-            onDismiss={dismissNewBadge}
+            badge={badge}
+            onRevealed={() => setOpened(badge)}
+            onDismiss={() => setOpened(null)}
             inline
           />
         </m.div>

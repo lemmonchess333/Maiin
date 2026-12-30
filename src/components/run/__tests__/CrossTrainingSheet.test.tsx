@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  auth: { currentUser: { uid: "u1" } },
+}));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -10,19 +15,15 @@ vi.mock("@/hooks/useDistanceUnit", () => ({
 }));
 
 import CrossTrainingSheet from "../CrossTrainingSheet";
-import { resetCrossTrainingCache } from "@/lib/crossTraining";
+import { resetFirestore } from "@/test/firestoreHarness";
 
 describe("CrossTrainingSheet", () => {
   beforeEach(() => {
+    resetFirestore();
     window.localStorage.clear();
-    resetCrossTrainingCache();
   });
 
-  afterEach(() => {
-    cleanup();
-    window.localStorage.clear();
-    resetCrossTrainingCache();
-  });
+  afterEach(cleanup);
 
   it("logs a cross-training session, lists it in recent sessions, and deletes it", () => {
     render(

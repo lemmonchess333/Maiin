@@ -117,15 +117,13 @@ async function toggleKudos({
     // Enforce the parent activity's visibility (public / owner / accepted
     // follower) INSIDE the txn — a former follower or stranger must not kudos
     // content they can no longer view. Also covers the non-existent-activity
-    // integrity case (throws activity-not-accessible).
-    const activity = await assertCanInteractWithActivity({
-      tx: txn,
-      firestore,
-      activityRef,
-      uid,
-    });
-
-    const kudosSnap = await txn.get(kudosRef);
+    // integrity case (throws activity-not-accessible). What giving needs is
+    // read alongside, and used only once the gate has let them through.
+    const [activity, kudosSnap, giver] = await Promise.all([
+      assertCanInteractWithActivity({ tx: txn, firestore, activityRef, uid }),
+      txn.get(kudosRef),
+      propsGiver(txn, firestore, uid),
+    ]);
     const givers = storedGivers(activity);
     if (kudosSnap.exists) {
       // A retry after a lost acknowledgement must never undo the original
@@ -164,7 +162,6 @@ async function toggleKudos({
       return { kudosed: false, activityAuthorId: activity.authorId };
     }
     if (refuseAdd) throw refusedAddError();
-    const giver = await propsGiver(txn, firestore, uid);
     txn.set(kudosRef, { createdAt: serverTimestamp() });
     txn.update(activityRef, {
       kudosCount: increment(1),
@@ -241,23 +238,20 @@ async function addComment({
   return firestore.runTransaction(async (txn) => {
     // Same visibility gate as kudos — a stranger/former-follower must not be
     // able to comment on (and notify the author of) content they can't view.
-    const activity = await assertCanInteractWithActivity({
-      tx: txn,
-      firestore,
-      activityRef,
-      uid,
-    });
+    // The rest is read alongside, and used only once the gate has let them by.
+    const [activity, previous, parent, photo] = await Promise.all([
+      assertCanInteractWithActivity({ tx: txn, firestore, activityRef, uid }),
+      clientId ? txn.get(commentRef) : null,
+      parentCommentId ? txn.get(commentsRef.doc(parentCommentId)) : null,
+      profilePhotoUrl(txn, firestore, uid),
+    ]);
     const activityAuthorId = activity.authorId;
-    if (clientId) {
-      const previous = await txn.get(commentRef);
-      if (previous.exists) {
-        const old = previous.data();
-        if (old.authorId !== uid || old.text !== trimmed || old.parentCommentId !== parentCommentId) throw notAccessible();
-        return { commentId: commentRef.id, activityAuthorId, alreadyPosted: true };
-      }
+    if (previous && previous.exists) {
+      const old = previous.data();
+      if (old.authorId !== uid || old.text !== trimmed || old.parentCommentId !== parentCommentId) throw notAccessible();
+      return { commentId: commentRef.id, activityAuthorId, alreadyPosted: true };
     }
-    if (parentCommentId) {
-      const parent = await txn.get(commentsRef.doc(parentCommentId));
+    if (parent) {
       const writer = parent.exists && parent.data().authorId;
       if (!writer || await isBlockedBetweenInTransaction(txn, firestore, writer, uid)) throw notAccessible();
     }
@@ -268,7 +262,6 @@ async function addComment({
       text: trimmed,
       createdAt: serverTimestamp(),
     };
-    const photo = await profilePhotoUrl(txn, firestore, uid);
     if (photo) data.authorPhotoURL = photo;
     txn.set(commentRef, data);
     txn.update(activityRef, { commentCount: increment(1) });

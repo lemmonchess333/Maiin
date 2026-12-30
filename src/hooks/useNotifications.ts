@@ -100,6 +100,13 @@ export const TRAY_NOTIFICATION_TYPES = [
   // The recipient has shared the day's most posts, so one stayed private to
   // them. From Tropos: no sender, and the row opens the post.
   "post_kept_private",
+  // What a moderator decided about something the recipient wrote, their
+  // profile or their account. From Tropos: no sender, and the row opens
+  // Support & legal, where support's address is.
+  "moderation_decision",
+  // That a report the recipient made is settled. From Tropos: no sender and
+  // nobody named, and the row opens nothing.
+  "report_outcome",
 ] as const;
 
 export type NotificationType = (typeof TRAY_NOTIFICATION_TYPES)[number];

@@ -74,6 +74,20 @@ test.describe("a Space post and its edit", () => {
       const card = page.locator("article").filter({ hasText: "Sunday" });
       await expect(card).toContainText(FIRST);
       await expect(card).toContainText("Sam Lee");
+      // The author's name is 21px tall, with a finger's 44 around it.
+      const tall = await card
+        .getByRole("link", { name: "Sam Lee", exact: true })
+        .evaluate((link) => {
+          link.scrollIntoView({ block: "center", behavior: "instant" });
+          const { left, top, bottom } = link.getBoundingClientRect();
+          const isLink = (y: number) =>
+            link.contains(document.elementFromPoint(left + 4, y));
+          let [from, to] = [top, bottom];
+          while (isLink(from - 1)) from--;
+          while (isLink(to + 1)) to++;
+          return to - from;
+        });
+      expect(tall).toBeGreaterThanOrEqual(44);
       const [posted] = await mine();
       // As others leave it: props and a comment the edit must not touch.
       await posted.ref.update({ likeCount: 3, commentCount: 1 });

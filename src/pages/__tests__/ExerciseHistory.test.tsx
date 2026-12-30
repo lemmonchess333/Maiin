@@ -55,6 +55,12 @@ vi.mock("@/hooks/useWorkouts", () => ({
 vi.mock("@/components/ExerciseFormContent", () => ({
   default: () => <div>Exercise guidance ready</div>,
 }));
+vi.mock("firebase/firestore");
+// Whoever is signed in can add to their own exercises, and to no one else's.
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  auth: { currentUser: { uid: "history-owner" } },
+}));
 import ExerciseHistory from "../ExerciseHistory";
 import { localDateString } from "@/lib/dateHelpers";
 import { AuthUidContext } from "@/lib/auth";

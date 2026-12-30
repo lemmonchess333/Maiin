@@ -73,7 +73,9 @@ export default function BackToStartChip({
   return (
     <div
       className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs text-white/90 backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-black"
-      role="status"
+      /* One thing to touch and hear. Not a live region: the distance moves
+         every 10 m, all the way round an outdoor run. */
+      role="img"
       aria-label={`${nearDistanceLabel(dist, unit, "to start")}${
         relative != null ? `, bearing ${Math.round(relative)} degrees` : ""
       }`}

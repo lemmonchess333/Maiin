@@ -101,11 +101,16 @@ vi.mock("@/components/ManualFoodLogger", () => ({
   ManualFoodLogger: (props: {
     open: boolean;
     barcode?: string | null;
+    productName?: string;
     onClose: () => void;
     onSaved?: () => void;
   }) =>
     props.open ? (
-      <div data-testid="stub-manual" data-barcode={props.barcode ?? ""}>
+      <div
+        data-testid="stub-manual"
+        data-barcode={props.barcode ?? ""}
+        data-name={props.productName ?? ""}
+      >
         <button onClick={() => props.onClose()}>stub-manual-back</button>
         <button
           onClick={() => {
@@ -119,24 +124,37 @@ vi.mock("@/components/ManualFoodLogger", () => ({
     ) : null,
 }));
 
+const NAMED = {
+  barcode: "5012345678900",
+  noNutrition: true as const,
+  name: "Corner shop flapjack",
+};
 vi.mock("@/components/FoodAnalyzer", () => ({
   default: (props: {
-    notFoundBarcode?: string | null;
+    notFoundProduct?: ScannedProduct | null;
     onDescribeProduct?: () => void;
-    onTypeProductDetails?: (code: string) => void;
+    onTypeProductDetails?: (product: ScannedProduct) => void;
   }) => (
     <div
       data-testid="stub-analyzer"
-      data-not-found={props.notFoundBarcode ?? ""}
+      data-not-found={JSON.stringify(props.notFoundProduct ?? null)}
     >
       <button onClick={() => props.onDescribeProduct?.()}>stub-describe</button>
-      <button onClick={() => props.onTypeProductDetails?.("5012345678900")}>
+      <button
+        onClick={() =>
+          props.onTypeProductDetails?.({ barcode: "5012345678900" })
+        }
+      >
         stub-details
+      </button>
+      <button onClick={() => props.onTypeProductDetails?.(NAMED)}>
+        stub-named-details
       </button>
     </div>
   ),
 }));
 
+import type { ScannedProduct } from "@/components/FoodAnalyzer";
 import Food from "../Food";
 
 afterEach(() => {
@@ -182,7 +200,22 @@ describe("Food — a barcode with no match", () => {
       fireEvent.click(screen.getByText("stub-manual-back"));
     });
     const analyzer = await screen.findByTestId("stub-analyzer");
-    expect(analyzer.dataset.notFound).toBe("5012345678900");
+    expect(JSON.parse(analyzer.dataset.notFound!)).toEqual({
+      barcode: "5012345678900",
+    });
+  });
+
+  it("takes a known product's name to the form, and back to its own choice", async () => {
+    await openScanner();
+    fireEvent.click(screen.getByText("stub-named-details"));
+    const form = await screen.findByTestId("stub-manual");
+    expect(form.dataset.barcode).toBe(NAMED.barcode);
+    expect(form.dataset.name).toBe(NAMED.name);
+    await act(async () => {
+      fireEvent.click(screen.getByText("stub-manual-back"));
+    });
+    const analyzer = await screen.findByTestId("stub-analyzer");
+    expect(JSON.parse(analyzer.dataset.notFound!)).toEqual(NAMED);
   });
 
   it("stays closed once the product is saved", async () => {

@@ -4025,6 +4025,29 @@ describe("RUN-RESCHEDULE-01 — moveRunDay", () => {
       active.mockRestore();
     }
   });
+
+  it.each([
+    ["finished", "Save or discard your last run before moving this one."],
+    ["paused", "Finish or discard the active run before moving it."],
+  ])("says what holds the move while its run is %s", async (phase, words) => {
+    vi.mocked(toast.error).mockClear();
+    const storage = await import("@/lib/runResumeStorage");
+    const stored = vi.spyOn(storage, "readStoredRunSummary").mockReturnValue({
+      phase,
+      config: { planMetadata: { scheduledRunId: "runday_move_1" } },
+    } as never);
+    try {
+      await run([plannedToday()], (api) =>
+        api.moveRunDay("runday_move_1", target)
+      );
+      expect(vi.mocked(toast.error).mock.calls.map(([text]) => text)).toEqual([
+        `${words} Refreshing.`,
+      ]);
+      expect(sentCommands.filter((c) => c.kind === "moveRunDay")).toEqual([]);
+    } finally {
+      stored.mockRestore();
+    }
+  });
 });
 
 /* ─── D1 · the lift week rolls over on the calendar ─────────────────────

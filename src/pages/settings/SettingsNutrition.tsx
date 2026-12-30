@@ -9,23 +9,22 @@
  * program.goal isn't silently flipped until they actually edit the goal).
  */
 import { useState, useMemo, useRef, useEffect } from "react";
-import { doc, getDoc } from "firebase/firestore";
 import {
   useAuth,
   type UpdateProfileResult,
   type UserProfile,
 } from "@/lib/auth";
 import { useSubscription } from "@/lib/subscription";
-import { db } from "@/lib/firebase";
-import { setDocGuarded } from "@/lib/firestoreWrite";
-import type { ActivityLevel, FitnessGoal } from "@/lib/tdee";
-import { buildGoalWeightPersistPayload } from "@/lib/goalWeightPlan";
+import type { ActivityLevel } from "@/lib/tdee";
+import {
+  buildGoalWeightPersistPayload,
+  buildKeptGoalPayload,
+} from "@/lib/goalWeightPlan";
 import { profileAge } from "@/lib/age";
-import { logger } from "@/lib/logger";
 import { loggedTrainingWeek } from "@/lib/targetEvidence";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { useTrainingFuelData } from "@/hooks/useTrainingFuelData";
-import { resolveProgramGoalMirror } from "./resolveProgramGoalMirror";
+import { mirrorProgramGoal } from "@/lib/resolveProgramGoalMirror";
 import SettingsSection from "@/components/settings/SettingsSection";
 import NutritionSection from "@/components/settings/NutritionSection";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
@@ -103,16 +102,20 @@ function SettingsNutritionForm({
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>(
     (profile.activityLevel as ActivityLevel) ?? "moderate"
   );
-  // Goal weight owns nutrition direction. Seed from the stored goal weight
-  // (falls back to current → "maintain"); rate magnitude seeds from the stored
-  // signed rate, defaulting to 0.5 kg/wk so a freshly-set target has a sensible
-  // pace.
-  const [goalWeightKg, setGoalWeightKg] = useState<number>(
-    profile.goalWeightKg ?? currentKg
-  );
-  const [weeklyRateKg, setWeeklyRateKg] = useState<number>(
-    Math.abs(profile.weeklyRateKg ?? 0) || 0.5
-  );
+  // Goal weight owns nutrition direction. It is the stored goal weight (or
+  // current → "maintain") and the stored rate's size, 0.5 kg/wk where there is
+  // none so a freshly-set target has a sensible pace, until either is changed
+  // here. Read from the profile and not copied from it: a plan that ends at
+  // maintenance moves the stored goal, and a copy left behind would read as a
+  // goal just set.
+  const storedGoalKg = profile.goalWeightKg ?? currentKg;
+  const storedRateKg = Math.abs(profile.weeklyRateKg ?? 0) || 0.5;
+  const [goalEditKg, setGoalWeightKg] = useState<number | null>(null);
+  const [rateEditKg, setWeeklyRateKg] = useState<number | null>(null);
+  const goalWeightKg = goalEditKg ?? storedGoalKg;
+  const weeklyRateKg = rateEditKg ?? storedRateKg;
+  const goalEdited =
+    goalWeightKg !== storedGoalKg || weeklyRateKg !== storedRateKg;
 
   // Target weight + rate → direction → fitnessGoal + calorie targets +
   // the exact profile patch to persist. ONE recipe, shared with the Home
@@ -120,20 +123,31 @@ function SettingsNutritionForm({
   // two surfaces cannot drift on what a goal change persists. The
   // rate-derived deficit/surplus OWNS the target (NUTR-M2); the age /
   // activityLevel edited in this session override the stored profile copy.
+  // Only a goal or pace changed here may turn the plan round
+  // (`buildKeptGoalPayload`).
   const {
     payload,
     plan: goalPlan,
     tdee,
-  } = useMemo(
-    () =>
-      buildGoalWeightPersistPayload({
-        profile: { ...profile, age, activityLevel },
-        currentKg,
-        targetKg: goalWeightKg,
-        rateKgPerWeek: weeklyRateKg,
-      }),
-    [profile, age, activityLevel, currentKg, goalWeightKg, weeklyRateKg]
-  );
+  } = useMemo(() => {
+    const body = { ...profile, age, activityLevel };
+    return goalEdited
+      ? buildGoalWeightPersistPayload({
+          profile: body,
+          currentKg,
+          targetKg: goalWeightKg,
+          rateKgPerWeek: weeklyRateKg,
+        })
+      : buildKeptGoalPayload(body);
+  }, [
+    profile,
+    age,
+    activityLevel,
+    currentKg,
+    goalWeightKg,
+    weeklyRateKg,
+    goalEdited,
+  ]);
 
   // Reactive persistence — auto-save derived values when inputs change,
   // debounced so rapid 0.5 kg stepper taps collapse into a single profile
@@ -141,14 +155,10 @@ function SettingsNutritionForm({
   // The mount write is skipped (migration-safe: an existing user's stored
   // program.goal / targets are untouched until they actually change the goal).
   // Told by the inputs, not by a first-run flag: development runs an effect
-  // twice on mount, and the second run saved over the target in use.
-  const inputs = [
-    goalWeightKg,
-    weeklyRateKg,
-    tdee.targetCalories,
-    age,
-    activityLevel,
-  ].join("|");
+  // twice on mount, and the second run saved over the target in use. Only
+  // what is changed here is one: a target that moved because the weight or
+  // the override did is not an edit, and saving it would move the plan.
+  const inputs = [goalEditKg, rateEditKg, age, activityLevel].join("|");
   const savedInputsRef = useRef(inputs);
   const pendingPersistRef = useRef<(() => void) | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -167,44 +177,22 @@ function SettingsNutritionForm({
     };
   }, []);
 
+  const persistNow = () => {
+    // The whole patch comes from the shared builder — signed rate, carried
+    // program fields, custom-override precedence and all. See
+    // buildGoalWeightPersistPayload for the derivation rules.
+    void updateProfile(payload);
+    // Mirror the derived nutrition phase into programState.goal in the same
+    // logical operation (`resolveProgramGoalMirror`). Without this the
+    // profile copy (macros) and the programState copy (lift rep scheme / header
+    // / regenerate preference) drift after a goal-weight change. Workouts and
+    // the rest of programState are left untouched (Pgm5: no silent restructure).
+    if (uid) void mirrorProgramGoal(uid, goalPlan.fitnessGoal);
+  };
+
   useEffect(() => {
     if (savedInputsRef.current === inputs) return;
     savedInputsRef.current = inputs;
-
-    const persistNow = () => {
-      // The whole patch comes from the shared builder — signed rate, carried
-      // program fields, custom-override precedence and all. See
-      // buildGoalWeightPersistPayload for the derivation rules.
-      updateProfile(payload);
-
-      // Mirror the derived nutrition phase into programState.goal in the same
-      // logical operation (see resolveProgramGoalMirror above). Without this the
-      // profile copy (macros) and the programState copy (lift rep scheme / header
-      // / regenerate preference) drift after a goal-weight change. Only the scalar
-      // `goal` field is merged — workouts and the rest of programState are left
-      // untouched (Pgm5: no silent restructure). Read-then-merge so we only write
-      // when a plan already exists and the phase actually changed; fire-and-forget
-      // with the same error discipline as the profile write.
-      if (!uid) return;
-      const derivedPhase = goalPlan.fitnessGoal;
-      const programRef = doc(db, "users", uid, "programState", "current");
-      void (async () => {
-        try {
-          const snap = await getDoc(programRef);
-          const storedGoal = snap.exists()
-            ? (snap.data().goal as FitnessGoal | undefined)
-            : undefined;
-          const mirror = resolveProgramGoalMirror(derivedPhase, storedGoal);
-          if (mirror === null) return;
-          await setDocGuarded(programRef, { goal: mirror }, { merge: true });
-        } catch (error) {
-          logger.error(
-            "[SettingsNutrition] programState goal mirror failed:",
-            error
-          );
-        }
-      })();
-    };
 
     pendingPersistRef.current = persistNow;
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
@@ -213,7 +201,7 @@ function SettingsNutritionForm({
       pendingPersistRef.current = null;
       persistNow();
     }, 400);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on the inputs the persisted plan derives from; `uid`, `updateProfile` and the derived payload/goalPlan follow them, and re-running on their identities would rewrite the profile on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on the inputs the persisted plan derives from; `persistNow` follows them, and re-running on its identity would rewrite the profile on every render
   }, [inputs]);
 
   return (
@@ -237,10 +225,11 @@ function SettingsNutritionForm({
         setGoalWeightKg={setGoalWeightKg}
         weeklyRateKg={weeklyRateKg}
         setWeeklyRateKg={setWeeklyRateKg}
+        goalEdited={goalEdited}
         goalPlan={goalPlan}
         tdee={tdee}
         updateProfile={updateProfile}
-        onRecalculate={() => updateProfile(payload)}
+        onRecalculate={persistNow}
         program={program}
         logged={loggedTrainingWeek(sessions, today)}
         isPro={isPro}

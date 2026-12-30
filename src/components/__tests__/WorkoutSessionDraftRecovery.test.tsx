@@ -787,7 +787,7 @@ it("keeps entered values before completing the first set", async () => {
   expect(draft().setLogs[0][0]).toMatchObject({ reps: 6, completed: false });
   session.unmount();
   await open({ resumeDraft: true });
-  expect(setField("Set 1", "weight")).toHaveValue(12.5);
+  expect(setField("Set 1", "weight")).toHaveValue("12.5");
   expect(setField("Set 1", "reps")).toHaveValue(6);
   expect(screen.queryByRole("dialog", { name: /^Resume .+\?$/ })).toBeNull();
 });
@@ -869,7 +869,7 @@ it("keeps entered values after undoing the last completion, and Start fresh stil
   fireEvent.click(screen.getByRole("button", { name: "Resume workout" }));
   expect(setField("Set 1", "reps")).toBeEnabled();
   expect(setField("Set 1", "reps")).toHaveValue(6);
-  expect(setField("Set 1", "weight")).toHaveValue(12.5);
+  expect(setField("Set 1", "weight")).toHaveValue("12.5");
   expect(screen.getByRole("textbox", { name: "Exercise notes" })).toHaveValue(
     "Machine pin 4"
   );
@@ -877,7 +877,7 @@ it("keeps entered values after undoing the last completion, and Start fresh stil
   await open();
   startFresh();
   expect(draft()).toBeNull();
-  expect(setField("Set 1", "weight")).toHaveValue(null);
+  expect(setField("Set 1", "weight")).toHaveValue("");
   expect(setField("Set 1", "weight")).toHaveAttribute("placeholder", "0");
   expect(setField("Set 1", "reps")).toHaveValue(8);
   expect(screen.getByRole("textbox", { name: "Exercise notes" })).toHaveValue(

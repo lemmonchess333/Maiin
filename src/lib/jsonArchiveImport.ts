@@ -217,7 +217,7 @@ export async function restoreBackup(
       writes.push({
         collectionPath: `users/${uid}/${kind.collection}`,
         docId: id,
-        data: kind.unpack?.(data, uid, here) ?? data,
+        data: kind.unpack?.(data, uid, here, id) ?? data,
         ...(saved ? { merge: true } : {}),
       });
     }

@@ -31,7 +31,11 @@ import * as wordFilter from "@/lib/wordFilter";
 import { toast } from "@/lib/toast";
 import { DISPLAY_NAME_LENGTH_MESSAGE } from "@/lib/displayName";
 import { localDateString } from "@/lib/dateHelpers";
-import { buildGoalWeightPersistPayload } from "@/lib/goalWeightPlan";
+import {
+  buildGoalWeightPersistPayload,
+  buildMaintenancePayload,
+} from "@/lib/goalWeightPlan";
+import { mirrorProgramGoal } from "@/lib/resolveProgramGoalMirror";
 
 afterEach(() => cleanup());
 
@@ -42,6 +46,9 @@ const { queueWeightEntry, flushQueuedWeights } = vi.hoisted(() => ({
 // The real filter, unless a test holds its load.
 vi.mock("@/lib/wordFilter", { spy: true });
 vi.mock("@/lib/weightQueue", () => ({ queueWeightEntry, flushQueuedWeights }));
+vi.mock("@/lib/resolveProgramGoalMirror", () => ({
+  mirrorProgramGoal: vi.fn(async () => {}),
+}));
 beforeEach(() => {
   queueWeightEntry.mockClear();
   flushQueuedWeights.mockClear();
@@ -706,7 +713,7 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
       pending.resolve({ ok: false, error: new Error("offline") });
       await pending.promise;
     });
-    expect(input).toHaveValue(181);
+    expect(input).toHaveValue("181");
     await act(async () => fireEvent.blur(input));
     expect(updateProfile).toHaveBeenLastCalledWith({ heightCm: 181 });
   });
@@ -720,7 +727,7 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
       pending.resolve({ ok: false, error: new Error("offline") });
       await pending.promise;
     });
-    expect(input).toHaveValue(175);
+    expect(input).toHaveValue("175");
     await act(async () => fireEvent.blur(input));
     expect(updateProfile).toHaveBeenCalledOnce();
   });
@@ -742,7 +749,7 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
       await second.promise;
     });
     expect(updateProfile).toHaveBeenNthCalledWith(2, { heightCm: 175 });
-    expect(input).toHaveValue(175);
+    expect(input).toHaveValue("175");
   });
 
   it("writes nothing when a field is left as it was", async () => {
@@ -769,6 +776,41 @@ describe("ProfileInfoSection — weight and height in the chosen units", () => {
     fireEvent.blur(input);
     await Promise.resolve();
     expect(queueWeightEntry.mock.calls[0][2]).toBeCloseTo(72.57, 2);
+  });
+
+  it.each([
+    ["kg", "Weight (kg)", "72,5", 72.5],
+    ["lbs", "Weight (lb)", "160,5", 72.8],
+  ] as const)(
+    "reads a decimal comma typed in %s",
+    async (preferredWeightUnit, label, typed, kg) => {
+      renderSection(makeProfile({ preferredWeightUnit, weightKg: 75 }));
+      const input = screen.getByLabelText(label) as HTMLInputElement;
+      // A number box drops the comma on a phone in English: 72,5 became 725.
+      expect(input).toHaveAttribute("type", "text");
+      fireEvent.change(input, { target: { value: typed } });
+      fireEvent.blur(input);
+      await Promise.resolve();
+      expect(queueWeightEntry.mock.calls[0][2]).toBeCloseTo(kg, 2);
+    }
+  );
+
+  it("reads a decimal comma in the pounds beside stone, and in centimetres", async () => {
+    const { updateProfile } = renderSection(
+      makeProfile({ preferredWeightUnit: "st", weightKg: 75 })
+    );
+    const pounds = screen.getByLabelText("Weight, pounds");
+    expect(pounds).toHaveAttribute("type", "text");
+    fireEvent.change(pounds, { target: { value: "3,5" } });
+    fireEvent.blur(pounds);
+    const height = screen.getByLabelText("Height (cm)");
+    expect(height).toHaveAttribute("type", "text");
+    fireEvent.change(height, { target: { value: "180,5" } });
+    fireEvent.blur(height);
+    await Promise.resolve();
+    // 11 st 3.5 lb.
+    expect(queueWeightEntry.mock.calls[0][2]).toBeCloseTo(71.44, 2);
+    expect(updateProfile).toHaveBeenCalledWith({ heightCm: 180.5 });
   });
 
   it("does not write back a rounded conversion when pounds are left alone", async () => {
@@ -1164,5 +1206,64 @@ describe("ProfileInfoSection — the display name", () => {
       await pending.promise;
     });
     expect(setName).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProfileInfoSection — a weight past the goal", () => {
+  /** Set out to lose to 70 kg, and 1.2 kg past it. */
+  const past = makeProfile({
+    weightKg: 68.8,
+    heightCm: 178,
+    birthYear: 1996,
+    sex: "male",
+    activityLevel: "moderate",
+    goalWeightKg: 70,
+    weeklyRateKg: -0.5,
+    program: { goal: "cut", currentPhase: "base" },
+  } as Partial<UserProfile>);
+  const field = (name: RegExp | string, value: string) => {
+    const input = screen.getByLabelText(name);
+    fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+  };
+
+  it.each<[string, () => void, Partial<UserProfile>]>([
+    ["a height", () => field("Height (cm)", "180"), { heightCm: 180 }],
+    [
+      "a year of birth",
+      () => field(/year of birth/i, "1980"),
+      { birthYear: 1980 },
+    ],
+    [
+      "a sex",
+      () => fireEvent.click(screen.getByRole("radio", { name: "Female" })),
+      { sex: "female", gender: "female" },
+    ],
+  ])(
+    "%s corrected gives maintenance, not a surplus",
+    async (_n, act, change) => {
+      vi.mocked(mirrorProgramGoal).mockClear();
+      const { updateProfile } = renderSection(past);
+      act();
+      await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
+      expect(updateProfile.mock.calls[0][0]).toEqual({
+        ...buildMaintenancePayload({ ...past, ...change } as never),
+        ...change,
+      });
+      // The lifting plan's copy of the goal goes with it.
+      await waitFor(() =>
+        expect(mirrorProgramGoal).toHaveBeenCalledWith("u-1", "recomp")
+      );
+    }
+  );
+
+  it("leaves the lifting plan alone while the plan is still theirs", async () => {
+    vi.mocked(mirrorProgramGoal).mockClear();
+    const { updateProfile } = renderSection({ ...past, weightKg: 76 });
+    field("Height (cm)", "180");
+    await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
+    expect(updateProfile.mock.calls[0][0].program?.goal).toBe("cut");
+    await Promise.resolve();
+    expect(mirrorProgramGoal).not.toHaveBeenCalled();
   });
 });

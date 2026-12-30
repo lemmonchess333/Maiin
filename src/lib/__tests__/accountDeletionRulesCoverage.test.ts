@@ -73,6 +73,10 @@ const PROTECTED_PATHS: ProtectedPath[] = [
   // client-writable rule remains, so it leaves PROTECTED_PATHS (the
   // crews-retirement precedent). The executor's devices sweep is Admin
   // SDK and unaffected.
+  // What a person adds for themselves (src/lib/accountList.ts).
+  { pathPattern: "match /users/{uid}/customExercises/{id}", sides: ["owner"] },
+  { pathPattern: "match /users/{uid}/crossTraining/{id}", sides: ["owner"] },
+  { pathPattern: "match /users/{uid}/customIntervals/{id}", sides: ["owner"] },
   { pathPattern: "match /users/{uid}/shoes/{shoeId}", sides: ["owner"] },
   { pathPattern: "match /users/{uid}/logs/{date}", sides: ["owner"] },
   { pathPattern: "match /users/{uid}/stats/{doc}", sides: ["owner"] },
@@ -312,7 +316,7 @@ describe("static rules coverage — every protected path has the write-freeze", 
     expect(block).toMatch(/allow read,\s*write:\s*if\s+false/);
   });
 
-  it("PROTECTED_PATHS list matches the canonical count (30 paths)", () => {
+  it("PROTECTED_PATHS list matches the canonical count (33 paths)", () => {
     // Was 27 pre-PR-2; /groups/{crewId}/members/{userId} moved to
     // server-only (→26); push #961 added /users/{uid}/devices/{token} (→27);
     // SOCIAL S3 added /partnerBonds/{bondId} (→28); saved-routes library
@@ -333,6 +337,8 @@ describe("static rules coverage — every protected path has the write-freeze", 
     // App1 Q38 (2026-11-13) added /users/{uid}/hiddenPosts (→31).
     // Compat1 (2026-12-19) removed /users/{uid}/weights, which nothing
     // reads or writes, to the default deny (→30).
-    expect(PROTECTED_PATHS.length).toBe(30);
+    // What a person adds for themselves (2026-12-30): customExercises,
+    // crossTraining and customIntervals (→33).
+    expect(PROTECTED_PATHS.length).toBe(33);
   });
 });

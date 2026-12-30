@@ -136,6 +136,67 @@ describe("useAdaptiveTdee — active assembly", () => {
     expect(updateProfileMock).not.toHaveBeenCalled();
   });
 
+  /** Someone whose resting burn and BMI are known, on a 0.5 kg a week loss. */
+  const cutter = (weightKg: number) => {
+    subMock.mockReturnValue({ isPro: false });
+    authMock.mockReturnValue({
+      user: { uid: "u1" },
+      profile: {
+        targetCalories: 2200,
+        weightKg,
+        heightCm: 170,
+        age: 30,
+        sex: "female",
+        weeklyRateKg: -0.5,
+        program: { goal: "cut" },
+      },
+      updateProfile: updateProfileMock,
+    });
+    seedWeights(recentDays(21), weightKg);
+  };
+
+  it("holds the target back when the logs come to less than rest", async () => {
+    cutter(70);
+    seedMeals(recentDays(21), 950);
+    const { result } = renderHook(() => useAdaptiveTdee());
+    await waitFor(() => expect(result.current.warmupNeed).toBe("wholeDays"));
+    expect(result.current.personalTarget).toBeNull();
+    expect(result.current.value).toBe(2200);
+  });
+
+  it("takes a target learned from days like that off the profile, once", async () => {
+    cutter(70);
+    subMock.mockReturnValue({ isPro: true });
+    const auth = authMock();
+    authMock.mockReturnValue({
+      ...auth,
+      profile: {
+        ...auth.profile,
+        adaptiveCapState: {
+          lastApplied: 1450,
+          lastAppliedAt: "2026-01-01T00:00:00.000Z",
+          maintenance: 1000,
+        },
+      },
+    });
+    seedMeals(recentDays(21), 950);
+    const { result } = renderHook(() => useAdaptiveTdee());
+    await waitFor(() => expect(result.current.warmupNeed).toBe("wholeDays"));
+    expect(result.current).toMatchObject({ source: "formula", value: 2200 });
+    await flushSnapshots();
+    expect(updateProfileMock.mock.calls).toEqual([
+      [{ adaptiveCapState: null }],
+    ]);
+  });
+
+  it("takes no deficit off the learned target under a BMI of 18.5", async () => {
+    cutter(52);
+    seedMeals(recentDays(21), 1900);
+    const { result } = renderHook(() => useAdaptiveTdee());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(result.current.personalTarget).toBe(1900);
+  });
+
   it("Pro user with a full window: assembles → gate ready → warmup hidden", async () => {
     const ds = recentDays(21);
     seedMeals(ds, 2500);

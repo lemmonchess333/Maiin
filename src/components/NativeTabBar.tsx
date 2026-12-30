@@ -6,6 +6,7 @@ import { SOCIAL_NEW_ACTIVITY } from "@/components/BottomNavigation";
 import { activeTabForPath } from "@/lib/activeTab";
 import { preloadTab } from "@/lib/preloadTab";
 import { markTabSwitchStart } from "@/lib/perfTelemetry";
+import { markTabBarTap } from "@/lib/tabBarTap";
 import { retapTab } from "@/lib/tabRetap";
 import { NATIVE_TAB_BAR_ATTRIBUTE, troposTabBar } from "@/lib/nativeTabBar";
 import { nativeTabBarState, placeCovered } from "@/lib/nativeTabBarState";
@@ -114,6 +115,7 @@ export default function NativeTabBar({
           preloadTab(id);
         }
         if (now.pathname === id) retapTab(id, now.reducedMotion);
+        else markTabBarTap(id);
         now.navigate(id, { replace: `${now.pathname}${now.search}` === id });
       })
       .then((added) => {

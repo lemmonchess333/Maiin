@@ -10,6 +10,7 @@ import { useYearRecap, type TrainingYear } from "@/hooks/useYearRecap";
 import { isWebStore, storeSubscriptionsUrl } from "@/lib/subscriptionTrial";
 import type { YearRecapDue } from "@/lib/proReport";
 import { formatDayMonthLong, formatDayMonthYear } from "@/utils/formatters";
+import RecapOverlay from "@/components/review/RecapOverlay";
 import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
 import StatRow from "@/components/review/StatRow";
 import { ProLines } from "@/components/review/ProMonthCard";
@@ -258,7 +259,7 @@ export default function YearRecap({
   }
 
   return (
-    <div className="fixed inset-0 z-50">
+    <RecapOverlay name="Your year">
       <RecapStory
         eyebrow={`Since ${since}`}
         slides={slides}
@@ -281,6 +282,6 @@ export default function YearRecap({
           }}
         />
       )}
-    </div>
+    </RecapOverlay>
   );
 }

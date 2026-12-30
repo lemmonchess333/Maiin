@@ -20,7 +20,12 @@ import type { TodaySession, NextSession } from "@/lib/todaySession";
 import type { WeekSummaryCounts } from "@/lib/weekSummary";
 import { weekDone, type WeekRun } from "@/lib/trainingWeek";
 import type { RunTemplate } from "@/lib/workoutTemplates";
-import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
+import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
+import {
+  formatTargetLoad,
+  kitLoadIn,
+  targetLoadIn,
+} from "@/features/program/loadSteps";
 import { blockWeekOf } from "@/features/program/trainingBlock";
 import { easingWeekPosition } from "@/lib/easyWeeksAfterRace";
 import { racePlanWeek, racePlanWeekLabel } from "@/lib/racePlanWeek";
@@ -287,10 +292,12 @@ function repsAgainst(
 export function liftHeroLine(
   exercises: readonly HeroExercise[],
   unit: LiftUnit,
-  lastSetsOf: LastSetsOf
+  lastSetsOf: LastSetsOf,
+  /** The plan's own setting, as Train's rows take it (`targetLoadIn`). */
+  smallPlates = false
 ): HeroLine | null {
   const lead = heroLeadExercise(exercises);
-  return lead && liftLine(lead, exercises, unit, lastSetsOf).line;
+  return lead && liftLine(lead, exercises, unit, lastSetsOf, smallPlates).line;
 }
 
 /**
@@ -304,11 +311,41 @@ export function liftHeroLine(
 export function liftCardNote(
   exercises: readonly HeroExercise[],
   unit: LiftUnit,
-  lastSetsOf: LastSetsOf
+  lastSetsOf: LastSetsOf,
+  smallPlates = false
 ): string | null {
   if (exercises.length === 0) return null;
-  const { line, note } = liftLine(exercises[0], exercises, unit, lastSetsOf);
+  const { line, note } = liftLine(
+    exercises[0],
+    exercises,
+    unit,
+    lastSetsOf,
+    smallPlates
+  );
   return note ? line.detail : null;
+}
+
+/**
+ * How much heavier the plan's weight is than last time's, in the lifter's
+ * unit and from the weights as they read. A kg plan read in lb is put on the
+ * lb plates (`targetLoadIn`), so a last time from before the switch
+ * ("165.3 lb") goes on them too, or the two differ by the rounding alone.
+ * One lifted in lb is already a weight of its own, off the plates or not.
+ */
+function loadStep(
+  weight: number,
+  last: number,
+  exerciseId: string | undefined,
+  unit: LiftUnit,
+  smallPlates: boolean
+): number {
+  if (weight === last) return 0;
+  const asLifted = kitLoadIn(last, unit, exerciseId);
+  const from = Number.isInteger(asLifted * 2)
+    ? asLifted
+    : targetLoadIn(last, unit, exerciseId, smallPlates);
+  const to = targetLoadIn(weight, unit, exerciseId, smallPlates);
+  return Math.round((to - from) * 100) / 100;
 }
 
 /** One lift's line, and whether its detail is a step or a reason (`note`)
@@ -317,7 +354,8 @@ function liftLine(
   lead: HeroExercise,
   exercises: readonly HeroExercise[],
   unit: LiftUnit,
-  lastSetsOf: LastSetsOf
+  lastSetsOf: LastSetsOf,
+  smallPlates: boolean
 ): { line: HeroLine; note: boolean } {
   const last = lead.exerciseId
     ? lastTimeOf(
@@ -333,7 +371,7 @@ function liftLine(
   const dose = timed ? `${reps} s` : `× ${reps}`;
   const title =
     weight > 0
-      ? `${lead.name} ${formatLoad(weight, unit)} ${dose}`
+      ? `${lead.name} ${formatTargetLoad(weight, unit, lead.exerciseId, smallPlates)} ${dose}`
       : `${lead.name} ${dose}`;
   if (!last || !finite(last.reps) || !(last.reps > 0) || reps === null) {
     if (weight > 0 && reps !== null)
@@ -361,7 +399,7 @@ function liftLine(
   }
   const lastWeight =
     finite(last.weightKg) && last.weightKg > 0 ? last.weightKg : 0;
-  const diff = Math.round((weight - lastWeight) * 100) / 100;
+  const diff = loadStep(weight, lastWeight, lead.exerciseId, unit, smallPlates);
   if (weight > 0 && lastWeight > 0 && diff !== 0) {
     // After a session the plan had lighter, a race's half weight say, the
     // difference is the plan's doing and no gain: "42.5 kg more than last
@@ -370,7 +408,15 @@ function liftLine(
     const own = last.lighterThan;
     if (own && !own.climbing && diff > 0)
       return {
-        line: { title, ...backTowards(weight, reps, own, unit) },
+        line: {
+          title,
+          ...backTowards(
+            weight,
+            reps,
+            own,
+            formatTargetLoad(own.weightKg, unit, lead.exerciseId, smallPlates)
+          ),
+        },
         note: true,
       };
     // The plan has the lift down on purpose while it keeps the weight to go
@@ -380,7 +426,7 @@ function liftLine(
     return {
       line: {
         title,
-        detail: `${formatLoad(Math.abs(diff), unit)} ${diff > 0 ? "more" : "less"} than last time${planned ? ", as planned" : ""}`,
+        detail: `${Math.abs(diff)} ${liftUnitLabel(unit)} ${diff > 0 ? "more" : "less"} than last time${planned ? ", as planned" : ""}`,
         mark: diff > 0 ? "up" : "down",
       },
       note: false,
@@ -399,13 +445,14 @@ function backTowards(
   weight: number,
   reps: number,
   own: LighterThan,
-  unit: LiftUnit
+  /** The lift's own weight as it reads. */
+  ownLoad: string
 ): Pick<HeroLine, "detail" | "mark"> {
   if (weight >= own.weightKg)
     return { detail: "Back at your usual weight", mark: "same" };
   return reps === own.reps
     ? {
-        detail: `Climbing back to ${formatLoad(own.weightKg, unit)}`,
+        detail: `Climbing back to ${ownLoad}`,
         mark: "up",
       }
     : { detail: "Last time was a lighter session", mark: "same" };

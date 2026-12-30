@@ -1,6 +1,6 @@
 import { Toaster } from "sonner";
 import { TOAST_DURATION_MS } from "@/lib/toastDurations";
-import { SHEET_CLEARANCE_VAR } from "@/lib/toastClearance";
+import { RUN_CONTROLS_VAR, SHEET_CLEARANCE_VAR } from "@/lib/toastClearance";
 import { useSheetClearance } from "@/hooks/useSheetClearance";
 
 /** Clears the bottom tab bar (~64px), any active-session mini bar, plus a
@@ -17,9 +17,12 @@ const ABOVE_TAB_BAR =
  *  handle, never its action row. */
 const ABOVE_SHEET = `min(calc(var(${SHEET_CLEARANCE_VAR}, 0px) + 8px), calc(100dvh - env(safe-area-inset-top, 0px) - 72px))`;
 
-/** The higher of the two: the tab bar with no sheet open, the sheet's
- *  top edge with one. */
-const TOAST_BOTTOM = `max(${ABOVE_TAB_BAR}, ${ABOVE_SHEET})`;
+/** Over a live run, clear of its buttons (`RUN_CONTROLS_VAR`). */
+const ABOVE_RUN_CONTROLS = `calc(var(${RUN_CONTROLS_VAR}, 0px) + 8px)`;
+
+/** The highest of them: the tab bar with nothing else open, a live run's
+ *  buttons, or an open sheet's top edge. */
+const TOAST_BOTTOM = `max(${ABOVE_TAB_BAR}, ${ABOVE_RUN_CONTROLS}, ${ABOVE_SHEET})`;
 
 export function ToastProvider() {
   useSheetClearance();

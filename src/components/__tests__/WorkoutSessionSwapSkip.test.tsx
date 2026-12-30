@@ -314,7 +314,7 @@ describe("Swap for today", () => {
     // This profile has no bodyweight to seed the swapped-in lift from, so
     // it starts with no weight, and a loaded lift needs one to be logged.
     completeCurrent(() => {
-      for (const field of screen.getAllByRole("spinbutton", {
+      for (const field of screen.getAllByRole("textbox", {
         name: /weight$/,
       }) as HTMLInputElement[]) {
         if (!field.value && !field.disabled)
@@ -529,7 +529,7 @@ describe("Swap for today", () => {
         expect(readsAt(`users/${uid}/workouts`).length).toBeGreaterThan(0)
       );
       await swapBench();
-      for (const field of screen.getAllByRole("spinbutton", {
+      for (const field of screen.getAllByRole("textbox", {
         name: /weight$/,
       }) as HTMLInputElement[]) {
         if (!field.value && !field.disabled)
@@ -674,12 +674,12 @@ describe("Swap for today", () => {
       });
       openSession(own);
       await vi.waitFor(() =>
-        expect(setField("Set 2", "weight")).toHaveValue(own - 5)
+        expect(setField("Set 2", "weight")).toHaveValue(String(own - 5))
       );
       await swapBench();
       await menu("Dumbbell Bench Press");
       await choose(/^Back to Bench Press/);
-      expect(setField("Set 2", "weight")).toHaveValue(own - 5);
+      expect(setField("Set 2", "weight")).toHaveValue(String(own - 5));
       expect(setField("Set 2", "reps")).toHaveValue(8);
     }
   );
@@ -704,7 +704,9 @@ describe("Swap for today", () => {
       },
     });
     openSession(40);
-    await vi.waitFor(() => expect(setField("Set 2", "weight")).toHaveValue(35));
+    await vi.waitFor(() =>
+      expect(setField("Set 2", "weight")).toHaveValue("35")
+    );
     const before = readsAt("users/read-once/workouts").length;
     expect(before).toBeGreaterThan(0);
 
@@ -712,7 +714,7 @@ describe("Swap for today", () => {
     await menu("Dumbbell Bench Press");
     await choose(/^Back to Bench Press/);
     // Back on the planned lift, its sets still start from last time.
-    expect(setField("Set 2", "weight")).toHaveValue(35);
+    expect(setField("Set 2", "weight")).toHaveValue("35");
     expect(readsAt("users/read-once/workouts")).toHaveLength(before);
   });
 
@@ -818,7 +820,7 @@ describe("Swap for today", () => {
     await swapBench();
     expect(
       screen
-        .getAllByRole("spinbutton", { name: /weight$/ })
+        .getAllByRole("textbox", { name: /weight$/ })
         .map((field) => (field as HTMLInputElement).value)
     ).toContain("32");
   });
@@ -848,7 +850,7 @@ describe("Swap for today", () => {
       expect(readsAt("users/lb-user/workouts").length).toBeGreaterThan(0)
     );
     await swapBench();
-    expect(setField("Set 1", "weight")).toHaveValue(35);
+    expect(setField("Set 1", "weight")).toHaveValue("35");
   });
 
   it("is offered only before a set of the exercise is done", async () => {

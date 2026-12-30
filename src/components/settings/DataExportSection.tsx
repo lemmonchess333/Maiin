@@ -37,7 +37,7 @@ const EXPORTS: readonly {
     name: "Backup",
     // What `BACKUP_KINDS` holds, and what a person could take it to hold.
     description:
-      "One file with your workouts, runs, food, weight, water, routines, routes, shoes and weekly check-ins. Photos, goals, your plan and your posts aren’t in it",
+      "One file with your workouts, runs, cross-training, food, weight, water, routines, custom exercises, saved intervals, routes, shoes and weekly check-ins. Photos, goals, your plan and your posts aren’t in it",
   },
 ];
 

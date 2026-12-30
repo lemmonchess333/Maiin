@@ -46,6 +46,7 @@ import {
 } from "@/components/icons/TroposIcons";
 import { useAuth } from "@/lib/auth";
 import { useSubscription } from "@/lib/subscription";
+import { appliedLearnedTarget } from "@/lib/adaptiveTarget";
 import {
   useMealReminders,
   useReviewReminder,
@@ -255,7 +256,7 @@ function HealthValue() {
 
 export default function SettingsIndex() {
   const { user, profile } = useAuth();
-  const { isInTrial, trialDaysLeft, tier } = useSubscription();
+  const { isInTrial, isPro, trialDaysLeft, tier } = useSubscription();
 
   const plan =
     tier === "pro" ? (
@@ -315,11 +316,10 @@ export default function SettingsIndex() {
       profile.customCalorieTarget > 0
         ? profile.customCalorieTarget
         : null;
+    // A free account's target is the formula's, whatever Pro left behind.
     const adaptedKcal =
-      !customKcal &&
-      typeof profile.adaptiveCapState?.lastApplied === "number" &&
-      profile.adaptiveCapState.lastApplied > 0
-        ? profile.adaptiveCapState.lastApplied
+      !customKcal && isPro
+        ? appliedLearnedTarget(profile.adaptiveCapState)
         : null;
     const displayKcal =
       customKcal ??

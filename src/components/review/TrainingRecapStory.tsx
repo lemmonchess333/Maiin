@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Share, Trophy } from "lucide-react";
+import RecapOverlay from "@/components/review/RecapOverlay";
 import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
 import StatRow from "@/components/review/StatRow";
 import RecapCalendar, { RecapMonths } from "@/components/review/RecapCalendar";
@@ -424,7 +425,7 @@ export function TrainingRecapPages({
       ? period.name
       : formatMonthYear(parseLocalDate(period.start));
   return (
-    <div className="fixed inset-0 z-50">
+    <RecapOverlay name={`Your ${period.name}`}>
       <RecapStory
         eyebrow={period.kind === "year" ? "Your year" : when}
         slides={slides}
@@ -447,7 +448,7 @@ export function TrainingRecapPages({
           }}
         />
       )}
-    </div>
+    </RecapOverlay>
   );
 }
 
@@ -482,7 +483,7 @@ export default function TrainingRecapStory({
       <TrainingRecapPages period={period} recap={recap} onClose={onClose} />
     );
   return (
-    <div className="fixed inset-0 z-50">
+    <RecapOverlay name={`Your ${period.name}`}>
       <RecapStory
         eyebrow={`Your ${period.name}`}
         onClose={onClose}
@@ -523,6 +524,6 @@ export default function TrainingRecapStory({
               },
         ]}
       />
-    </div>
+    </RecapOverlay>
   );
 }

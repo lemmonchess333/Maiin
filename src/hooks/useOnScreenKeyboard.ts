@@ -24,11 +24,12 @@ export function useOnScreenKeyboard(): boolean {
       // Moving from one field to the next keeps the keyboard up.
       setUp(bringsKeyboard(event.relatedTarget as Element | null));
     update();
-    document.addEventListener("focusin", update);
-    document.addEventListener("focusout", onFocusOut);
+    // On the way down: a dialog's trap stops them on the way up.
+    document.addEventListener("focusin", update, true);
+    document.addEventListener("focusout", onFocusOut, true);
     return () => {
-      document.removeEventListener("focusin", update);
-      document.removeEventListener("focusout", onFocusOut);
+      document.removeEventListener("focusin", update, true);
+      document.removeEventListener("focusout", onFocusOut, true);
     };
   }, []);
   return up;

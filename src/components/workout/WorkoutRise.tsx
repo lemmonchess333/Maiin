@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import {
   cssEase,
@@ -28,9 +29,12 @@ function scrolledParts(screen: HTMLElement): [Element, number][] {
  * go of them. Holding the component for the length of an exit animation
  * would hold what its unmount does (the draft is flushed, "Workout kept"
  * is said, the page behind is woken), and Train reads the draft at once.
+ *
+ * Focus goes to the workout's name, and back to what started it: it stayed
+ * on Start, under the workout.
  */
 export default function WorkoutRise({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useFocusTrap<HTMLDivElement>(true, "heading");
   const reduce = useReducedMotion();
   const reduceRef = useRef(reduce);
   useLayoutEffect(() => {
@@ -72,7 +76,7 @@ export default function WorkoutRise({ children }: { children: ReactNode }) {
         void leaving.finished.then(drop, drop);
       });
     };
-  }, []);
+  }, [ref]);
 
   return (
     <div ref={ref} data-workout-rise className="fixed inset-0 z-50">

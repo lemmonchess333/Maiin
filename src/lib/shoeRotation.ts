@@ -4,10 +4,12 @@
  *
  * Lets runners tag each active shoe in their rotation (Daily trainer, Speed &
  * tempo, Race day, Trail, Recovery) and automatically recommends the right pair
- * for today's run type without changing the Firestore `shoes` schema.
+ * for today's run type.
+ *
+ * A pair's role is `role` on its document (`users/{uid}/shoes/{shoeId}`). No
+ * field is a pair never given one; null is a role taken off, kept so another
+ * phone's old one cannot come back in its place (`phoneListsCopyUp.ts`).
  */
-import { useCallback, useSyncExternalStore } from "react";
-import { readString, writeString } from "@/lib/localStore";
 import type { ActivityType } from "@/types/run";
 
 export const SHOE_ROLES = [
@@ -36,95 +38,8 @@ export const SHOE_ROLE_SHORT: Record<ShoeRole, string> = {
   recovery: "Recovery",
 };
 
-export type ShoeRoleMap = Record<string, ShoeRole>;
-
-const STORAGE_KEY_BASE = "tropos.running.shoeRoles";
-
-export function shoeRolesStorageKey(uid: string | null | undefined): string {
-  return `${uid || "anon"}:${STORAGE_KEY_BASE}`;
-}
-
-function isShoeRole(v: unknown): v is ShoeRole {
-  return (
-    typeof v === "string" && (SHOE_ROLES as readonly string[]).includes(v)
-  );
-}
-
-export function readShoeRoles(uid: string | null | undefined): ShoeRoleMap {
-  const raw = readString(shoeRolesStorageKey(uid));
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return {};
-    }
-    const out: ShoeRoleMap = {};
-    for (const [shoeId, role] of Object.entries(
-      parsed as Record<string, unknown>
-    )) {
-      if (shoeId && isShoeRole(role)) out[shoeId] = role;
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-const cacheByUid = new Map<string, ShoeRoleMap>();
-const listeners = new Set<() => void>();
-
-function notifyAll(): void {
-  listeners.forEach((fn) => fn());
-}
-
-function loadMap(uid: string | null | undefined): ShoeRoleMap {
-  const uidKey = uid || "anon";
-  const cached = cacheByUid.get(uidKey);
-  if (cached) return cached;
-  const loaded = readShoeRoles(uidKey);
-  cacheByUid.set(uidKey, loaded);
-  return loaded;
-}
-
-export function setShoeRole(
-  uid: string | null | undefined,
-  shoeId: string,
-  role: ShoeRole | null
-): ShoeRoleMap {
-  const uidKey = uid || "anon";
-  const next: ShoeRoleMap = { ...loadMap(uidKey) };
-  if (!role) {
-    delete next[shoeId];
-  } else {
-    next[shoeId] = role;
-  }
-  writeString(shoeRolesStorageKey(uidKey), JSON.stringify(next));
-  cacheByUid.set(uidKey, next);
-  notifyAll();
-  return next;
-}
-
-export function resetShoeRolesCache(): void {
-  cacheByUid.clear();
-}
-
-export function useShoeRoles(uid: string | null | undefined) {
-  const uidKey = uid || "anon";
-  const subscribe = useCallback((listener: () => void) => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, []);
-  const getSnapshot = useCallback(() => loadMap(uidKey), [uidKey]);
-  const roles = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-
-  const assignRole = useCallback(
-    (shoeId: string, role: ShoeRole | null) => setShoeRole(uidKey, shoeId, role),
-    [uidKey]
-  );
-
-  return { roles, assignRole };
+export function isShoeRole(v: unknown): v is ShoeRole {
+  return typeof v === "string" && (SHOE_ROLES as readonly string[]).includes(v);
 }
 
 /** Ordered role preferences per run activity type. */
@@ -150,11 +65,15 @@ export interface ShoeRotationMatch {
  * falling back cleanly to the user's default shoe.
  */
 export function recommendedShoeForActivity<
-  T extends { id: string; retired?: boolean; isDefault?: boolean },
+  T extends {
+    id: string;
+    retired?: boolean;
+    isDefault?: boolean;
+    role?: ShoeRole | null;
+  },
 >(
   shoes: readonly T[],
   defaultShoe: T | null,
-  roles: ShoeRoleMap,
   activityType?: ActivityType | null
 ): ShoeRotationMatch | null {
   const active = shoes.filter((s) => !s.retired);
@@ -163,7 +82,7 @@ export function recommendedShoeForActivity<
   if (activityType) {
     const priorities = ACTIVITY_ROLE_PRIORITY[activityType] ?? [];
     for (const wanted of priorities) {
-      const match = active.find((s) => roles[s.id] === wanted);
+      const match = active.find((s) => s.role === wanted);
       if (match) {
         return { shoeId: match.id, matchedRole: wanted };
       }

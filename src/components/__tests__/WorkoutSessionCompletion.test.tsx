@@ -1376,7 +1376,7 @@ describe("completed-set corrections", () => {
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // Set 1 stays done, at its corrected figures; set 2 is untouched.
     expect(doneChip("Set 1")).toBeInTheDocument();
-    expect(setField("Set 1", "weight")).toHaveValue(12.5);
+    expect(setField("Set 1", "weight")).toHaveValue("12.5");
     expect(setField("Set 1", "reps")).toHaveValue(6);
     expect(setField("Set 2", "reps")).toHaveValue(8);
     expect(setField("Set 2", "reps")).toBeEnabled();
@@ -1701,20 +1701,20 @@ describe("WorkoutSession — Previous shows the same set last time", () => {
     const reps = setField("Set 2", "reps");
     fireEvent.change(weight, { target: { value: "50" } });
     fireEvent.change(reps, { target: { value: "3" } });
-    expect(weight).toHaveValue(50);
+    expect(weight).toHaveValue("50");
     const lastTime = () =>
       screen.getByRole("button", {
         name: "Last time 62.5 × 6. Use it for set 2",
       });
     fireEvent.click(lastTime());
-    expect(weight).toHaveValue(62.5);
+    expect(weight).toHaveValue("62.5");
     expect(reps).toHaveValue(6);
 
     // A done set is the record of what was lifted: last time no longer
     // offers to write over it, and it keeps its figures.
     logOutstandingSet(1);
     expect(doneChip("Set 2")).toBeInTheDocument();
-    expect(setField("Set 2", "weight")).toHaveValue(62.5);
+    expect(setField("Set 2", "weight")).toHaveValue("62.5");
     expect(setField("Set 2", "reps")).toHaveValue(6);
     expect(
       screen.queryByRole("button", { name: /^Last time .*Use it for set 2$/ })
@@ -1779,9 +1779,9 @@ describe("WorkoutSession — Previous shows the same set last time", () => {
     expect(lastTimeFor("Set 2", "85 × 5")).toBeInTheDocument();
     // The plan's step for the sets lifted at 85, the lighter last set as
     // lifted: never the light day's 65 × 9.
-    expect(setField("Set 2", "weight")).toHaveValue(87.5);
+    expect(setField("Set 2", "weight")).toHaveValue("87.5");
     expect(setField("Set 2", "reps")).toHaveValue(5);
-    expect(setField("Set 3", "weight")).toHaveValue(80);
+    expect(setField("Set 3", "weight")).toHaveValue("80");
     expect(setField("Set 3", "reps")).toHaveValue(5);
   });
 
@@ -1814,7 +1814,7 @@ describe("WorkoutSession — Previous shows the same set last time", () => {
     );
     // The working sets carry last time's figure...
     expect(lastTimeFor("Set 1", "100 × 5")).toBeInTheDocument();
-    expect(setField("Warm-up 1", "weight")).toHaveValue(20);
+    expect(setField("Warm-up 1", "weight")).toHaveValue("20");
     // ...and the three warm-ups carry none.
     for (const warmup of ["Warm-up 1", "Warm-up 2", "Warm-up 3"]) {
       const row = setField(warmup, "weight").closest<HTMLElement>(
@@ -1897,8 +1897,8 @@ describe("WorkoutSession — warm-ups are optional", () => {
         (row) => row.querySelector("[data-set-type]")?.textContent
       )
     ).toEqual(["W", "W", "W", "1", "2", "3"]);
-    expect(setField("Set 1", "weight")).toHaveValue(100);
-    expect(setField("Warm-up 1", "weight")).toHaveValue(20);
+    expect(setField("Set 1", "weight")).toHaveValue("100");
+    expect(setField("Warm-up 1", "weight")).toHaveValue("20");
   });
 
   it("moves on from a skipped ramp instead of going back to it", () => {

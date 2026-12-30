@@ -365,6 +365,19 @@ describe("SessionCompleteScreen — saved (Pol1)", () => {
     expect(document.activeElement).toBe(screen.getAllByRole("heading")[0]);
   });
 
+  it("says the review has opened, and says the saved heading again once it changes", () => {
+    const view = render(<SessionCompleteScreen {...screenProps()} />);
+    const title = screen.getByRole("heading", { name: "Review workout" });
+    expect(title).toHaveFocus();
+    // The same heading, renamed under the focus, would say nothing.
+    const focused = vi.fn();
+    title.addEventListener("focus", focused);
+    view.rerender(<SessionCompleteScreen {...screenProps({ saved: true })} />);
+    expect(title).toHaveFocus();
+    expect(title).toHaveTextContent("done");
+    expect(focused).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves focus where it is when something else on the screen holds it", () => {
     const view = render(<SessionCompleteScreen {...screenProps()} />);
     const details = screen.getByText("Session details");

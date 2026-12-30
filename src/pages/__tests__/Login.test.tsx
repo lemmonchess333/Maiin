@@ -230,6 +230,17 @@ describe("Login — who sees which screen", () => {
     ).toBeInTheDocument();
   });
 
+  it("gives focus to the form's heading, whose button has gone with the welcome", () => {
+    show();
+    expect(document.activeElement).toBe(document.body);
+    const signIn = screen.getByRole("button", { name: "Sign in" });
+    act(() => signIn.focus());
+    fireEvent.click(signIn);
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 1, name: "Welcome back" })
+    );
+  });
+
   it("lets the sign-in screen return to Welcome via Back to welcome", () => {
     showSignIn();
     expect(

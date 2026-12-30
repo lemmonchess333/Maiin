@@ -15,6 +15,7 @@ import {
 } from "@/test/firestoreHarness";
 import { saveCroppedRun } from "../runCropSave";
 import type { CroppedRunStats } from "../runCrop";
+import { epochMsOf } from "../runElapsed";
 
 const RUN = "users/u1/runs/r1";
 const SHOE = "users/u1/shoes/s1";
@@ -118,6 +119,46 @@ describe("saveCroppedRun", () => {
     const run = readDoc(RUN);
     expect(run).not.toHaveProperty("lapSplits");
     expect(run?.workPortion).toEqual({ seconds: 900, meters: 3200 });
+  });
+
+  it("writes the mile rows the crop left, and none for a run without them", async () => {
+    const rows = [
+      {
+        km: 1,
+        time: 480,
+        pace: "4:58",
+        paceSeconds: 298,
+        elevationGain: 0,
+        elevationLoss: 0,
+      },
+    ];
+    seedFirestore({
+      [RUN]: savedRun({ mileSplits: [...rows, ...rows] }),
+      [SHOE]: { totalKm: 50, maxKm: 600 },
+    });
+    await saveCroppedRun("u1", "r1", cropped({ mileSplits: rows }));
+    expect(readDoc(RUN)?.mileSplits).toEqual(rows);
+
+    seedFirestore({ [RUN]: savedRun(), [SHOE]: { totalKm: 50, maxKm: 600 } });
+    await saveCroppedRun("u1", "r1", cropped());
+    expect(readDoc(RUN)).not.toHaveProperty("mileSplits");
+  });
+
+  it("writes the start and end the crop left, and adds none", async () => {
+    seedFirestore({ [RUN]: savedRun(), [SHOE]: { totalKm: 50, maxKm: 600 } });
+    await saveCroppedRun("u1", "r1", cropped());
+    expect(readDoc(RUN)).not.toHaveProperty("recordingStartedAt");
+    expect(readDoc(RUN)).not.toHaveProperty("recordingEndedAt");
+
+    const start = Date.now() - 1_500_000;
+    await saveCroppedRun(
+      "u1",
+      "r1",
+      cropped({ recordingStartedAtMs: start, recordingEndedAtMs: start + 9000 })
+    );
+    const run = readDoc(RUN);
+    expect(epochMsOf(run?.recordingStartedAt)).toBe(start);
+    expect(epochMsOf(run?.recordingEndedAt)).toBe(start + 9000);
   });
 
   it("leaves a retired shoe's history alone", async () => {

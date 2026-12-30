@@ -9,7 +9,7 @@
  * photoUrl renders when present (written by the PR4 photo slice).
  */
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { doc, type Timestamp } from "firebase/firestore";
 import {
   Ban,
@@ -67,6 +67,7 @@ export default function SpacePostCard({
   commentDelta = 0,
   onOpenComments,
   spaceContext,
+  headingLevel = 2,
 }: {
   spaceId: string;
   postId: string;
@@ -88,7 +89,11 @@ export default function SpacePostCard({
   onOpenComments?: () => void;
   /** In the joined feed, links to the Space and its post in the author row. */
   spaceContext?: ReactNode;
+  /** The author's name is the post's heading, one step under the heading
+   *  the post comes after. */
+  headingLevel?: 2 | 3;
 }) {
+  const nameId = useId();
   const unit = useDistanceUnit();
   // Lift18: the poster's volume, stored in kg, in the reader's unit.
   const liftUnit = useLiftUnit();
@@ -297,6 +302,7 @@ export default function SpacePostCard({
 
   return (
     <article
+      aria-labelledby={nameId}
       className={cn(
         "relative rounded-2xl bg-card surface-flat touch-manipulation",
         menu.open ? "overflow-visible z-10" : "overflow-hidden"
@@ -323,18 +329,29 @@ export default function SpacePostCard({
           </ProfileLink>
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-              {post.official ? (
-                <p className="max-w-full text-sm font-semibold text-foreground truncate">
-                  {post.authorName}
-                </p>
-              ) : (
-                <ProfileLink
-                  uid={post.authorId}
-                  className="block max-w-full text-sm font-semibold text-foreground truncate hover:underline"
-                >
-                  {post.authorName}
-                </ProfileLink>
-              )}
+              <p
+                id={nameId}
+                role="heading"
+                aria-level={headingLevel}
+                className={cn(
+                  "max-w-full text-sm font-semibold text-foreground",
+                  post.official && "truncate"
+                )}
+              >
+                {post.official ? (
+                  post.authorName
+                ) : (
+                  /* The name is 21px tall; the link takes a finger's 44
+                     around it. The cut to one line is on the words: on the
+                     link it would cut that room off too. */
+                  <ProfileLink
+                    uid={post.authorId}
+                    className="relative block hover:underline before:absolute before:inset-x-0 before:-inset-y-[12px] before:min-w-[44px] before:content-['']"
+                  >
+                    <span className="block truncate">{post.authorName}</span>
+                  </ProfileLink>
+                )}
+              </p>
               {post.official && (
                 /* The success tint with its AA text step: the fixed green
                    as ink measured 2.24:1 on the light card. */

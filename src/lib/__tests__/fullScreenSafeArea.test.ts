@@ -63,6 +63,25 @@ const OUTSIDE_LAYOUT: Record<string, string> = {
   "/settings/account": "App.tsx",
 };
 
+/** The same pages, where the frame that pads one is not the page itself,
+ *  or it has more than one screen; and the screens the gates put up. */
+const PAGES_OUTSIDE_LAYOUT = [
+  ...Object.values(OUTSIDE_LAYOUT).filter(
+    (file) =>
+      file !== "components/review/RecapStory.tsx" &&
+      file !== "pages/PublicPost.tsx"
+  ),
+  "pages/WeeklyReview.tsx",
+  "components/share/SharedLanding.tsx",
+  "components/circuit/CircuitPicker.tsx",
+  "components/circuit/CircuitFinish.tsx",
+  "pages/Login.tsx",
+  "components/MinVersionGate.tsx",
+  "components/ProfileUnavailable.tsx",
+  "components/healthConsent/HealthConsentGate.tsx",
+  "components/healthConsent/HealthConsentRoutes.tsx",
+];
+
 /**
  * Where the `<Route>` opened at `start` closes: its `</Route>`, past the
  * routes nested in it (Train's session pages sit inside `/program`).
@@ -148,9 +167,11 @@ describe("full-screen layers clear the status bar", () => {
     expect(run).toMatch(
       /className=\{`fixed inset-0 z-50 flex flex-col pt-\[var\(--safe-top\)\] pl-\[var\(--safe-left\)\] pr-\[var\(--safe-right\)\]/
     );
-    // On the full-bleed map: the GPS chip, the banners, the zoom stack
-    // and the credit start inside the column.
-    expect(run).toContain("left-[calc(var(--safe-left)+1rem)]");
+    // On the full-bleed map: the GPS chip and the banners (one stack), the
+    // zoom stack and the credit start inside the column.
+    expect(run).toContain(
+      "absolute left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] z-30"
+    );
     expect(run).toContain('"--map-overlay-right": "var(--safe-right)"');
     expect(read("components/run/RunMap.tsx")).toContain(
       "right-[calc(var(--map-overlay-right,0px)+0.75rem)]"
@@ -196,6 +217,14 @@ describe("full-screen layers clear the status bar", () => {
     expect(auth.slice(0, auth.indexOf("}"))).toMatch(
       /--safe-left[\s\S]*--safe-right|--safe-right[\s\S]*--safe-left/
     );
+  });
+
+  it("gives the skip link somewhere to land on every one of them", () => {
+    const link = readFileSync(resolve(src, "../index.html"), "utf8");
+    expect(link).toContain('href="#main-content"');
+    expect(read("components/Layout.tsx")).toContain('id="main-content"');
+    for (const file of PAGES_OUTSIDE_LAYOUT)
+      expect(read(file), file).toContain('id="main-content"');
   });
 
   it("starts the live run's map controls and banners below the status bar", () => {

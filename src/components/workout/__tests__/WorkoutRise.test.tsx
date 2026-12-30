@@ -65,6 +65,32 @@ describe("WorkoutRise", () => {
     expect(layer()).toBeNull();
   });
 
+  it("takes focus from Start to the workout's name, and gives it back", () => {
+    const page = (training: boolean) => (
+      <main>
+        <h1>Pull B</h1>
+        <button type="button">Start workout</button>
+        {training && (
+          <WorkoutRise>
+            <p role="heading" aria-level={1}>
+              Workout
+            </p>
+            <button type="button">Log set</button>
+          </WorkoutRise>
+        )}
+      </main>
+    );
+    const view = render(page(false));
+    const start = screen.getByRole("button", { name: "Start workout" });
+    act(() => start.focus());
+    view.rerender(page(true));
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Workout" })
+    );
+    view.rerender(page(false));
+    expect(document.activeElement).toBe(start);
+  });
+
   it("fades with Reduce Motion", () => {
     reduced.current = true;
     render(<WorkoutRise>Workout</WorkoutRise>);

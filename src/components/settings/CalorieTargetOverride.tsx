@@ -7,6 +7,9 @@ import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 interface Props {
   value?: number;
   calculatedTarget: number;
+  /** The target learned from the person's own logs, where that and not the
+   *  calculated one is what a blank box gives. */
+  learnedTarget?: number;
   onSave: (value: number | undefined) => Promise<UpdateProfileResult>;
 }
 
@@ -15,8 +18,10 @@ interface Props {
 export default function CalorieTargetOverride({
   value,
   calculatedTarget,
+  learnedTarget,
   onSave,
 }: Props) {
+  const blankGives = learnedTarget ?? calculatedTarget;
   const [draft, setDraft] = useState<string | null>(null);
   const revision = useRef(0);
 
@@ -55,9 +60,10 @@ export default function CalorieTargetOverride({
         id="tdee-custom-target-help"
         className="text-xs text-muted-foreground mt-0.5 mb-2"
       >
-        Leave blank to use calculated target of{" "}
+        Leave blank to use{" "}
+        {learnedTarget === undefined ? "calculated" : "your learned"} target of{" "}
         <span className="font-mono tabular-nums">
-          {formatCalories(calculatedTarget)}
+          {formatCalories(blankGives)}
         </span>{" "}
         {CALORIE_UNIT}.
       </p>
@@ -83,7 +89,7 @@ export default function CalorieTargetOverride({
           const next = draft === "" ? undefined : Number(draft) || undefined;
           void save(next);
         }}
-        placeholder={String(calculatedTarget)}
+        placeholder={String(blankGives)}
         className="ds-input w-full font-mono tabular-nums"
       />
       {/* Preserve the owner-approved warning, not clamping, below the

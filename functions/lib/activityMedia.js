@@ -114,11 +114,11 @@ function postNames(activity, request, path) {
 /** Both accounts exist and neither is being deleted. An account's document
  *  goes with it, and stays gone after the deletion's own record lapses. */
 async function accountsLive({ firestore, tx, uids }) {
-  if (!(await transactionAccountsLive({ firestore, tx, uids }))) return false;
-  const accounts = await Promise.all(
-    [...new Set(uids)].map((uid) => tx.get(firestore.doc(`users/${uid}`)))
-  );
-  return accounts.every((snap) => snap.exists);
+  const [live, ...accounts] = await Promise.all([
+    transactionAccountsLive({ firestore, tx, uids }),
+    ...[...new Set(uids)].map((uid) => tx.get(firestore.doc(`users/${uid}`))),
+  ]);
+  return live && accounts.every((snap) => snap.exists);
 }
 
 async function maySee({ firestore, tx, activity, uid }) {
@@ -161,10 +161,10 @@ async function reportedActivityId({ firestore, tx, reportId }) {
  *  the same one whether the post is missing, private or names no such file.
  *  Read-only, so the photos of one post, asked for together, take no lock
  *  on the post or the accounts and none waits for another. */
-async function authoriseRead({ firestore, uid, request, reportId, assertAdmin }) {
+async function authoriseRead({ firestore, uid, request, reportId, assertModerator }) {
   const ask = async (tx) => {
     if (reportId) {
-      assertAdmin(uid);
+      await assertModerator(firestore, uid, tx);
       request = {
         ...request,
         activityId: await reportedActivityId({ firestore, tx, reportId }),
@@ -175,12 +175,14 @@ async function authoriseRead({ firestore, uid, request, reportId, assertAdmin })
     if (!activity || !isId(activity.authorId))
       throw new MediaError("permission-denied");
     const path = mediaPath(activity.authorId, request);
-    if (
-      !postNames(activity, request, path) ||
-      !(await accountsLive({ firestore, tx, uids: [uid, activity.authorId] })) ||
-      !(reportId || (await maySee({ firestore, tx, activity, uid })))
-    )
+    if (!postNames(activity, request, path))
       throw new MediaError("permission-denied");
+    // Asked together: this runs twice for every photo someone opens.
+    const [live, seen] = await Promise.all([
+      accountsLive({ firestore, tx, uids: [uid, activity.authorId] }),
+      reportId ? true : maySee({ firestore, tx, activity, uid }),
+    ]);
+    if (!live || !seen) throw new MediaError("permission-denied");
     return path;
   };
   return firestore.runTransaction(ask, { readOnly: true });
@@ -205,8 +207,8 @@ async function readBytes(bucket, path, limit) {
   return bytes;
 }
 
-async function read({ firestore, bucket, uid, request, reportId, assertAdmin }) {
-  const who = { firestore, uid, request, reportId, assertAdmin };
+async function read({ firestore, bucket, uid, request, reportId, assertModerator }) {
+  const who = { firestore, uid, request, reportId, assertModerator };
   const path = await authoriseRead(who);
   let bytes;
   try {
@@ -229,7 +231,7 @@ async function readActivityMedia({ firestore, bucket, uid, data }) {
 }
 
 /** One photo of the post a pending report is about, for a moderator. */
-async function readReportedMedia({ firestore, bucket, uid, data, assertAdmin }) {
+async function readReportedMedia({ firestore, bucket, uid, data, assertModerator }) {
   const { reportId, id } = data && typeof data === "object" ? data : {};
   if (!isId(reportId)) throw new MediaError("invalid-argument");
   return read({
@@ -237,7 +239,7 @@ async function readReportedMedia({ firestore, bucket, uid, data, assertAdmin }) 
     bucket,
     uid,
     reportId,
-    assertAdmin,
+    assertModerator,
     request: normaliseMediaRequest({
       activityId: "reported",
       kind: "photo",

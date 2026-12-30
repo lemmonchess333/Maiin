@@ -8,7 +8,6 @@
  * fiction.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
 import {
   resolveTargetDrift,
   shouldShowTargetDrift,
@@ -141,11 +140,17 @@ describe("resolveTargetDrift", () => {
 
 describe("shouldShowTargetDrift", () => {
   const material = resolveTargetDrift(HELD_TARGET, maintenanceAt(78), -0.5);
+  /** Worked out again today, the target is another one. */
+  const moves = {
+    storedTargetCalories: HELD_TARGET,
+    freshTargetCalories: HELD_TARGET - 186,
+  };
 
   it("shows a material drift to an ordinary user", () => {
     expect(
       shouldShowTargetDrift({
         drift: material,
+        ...moves,
         isManualOverride: false,
         isAdaptiveEngaged: false,
       })
@@ -158,6 +163,7 @@ describe("shouldShowTargetDrift", () => {
     expect(
       shouldShowTargetDrift({
         drift: material,
+        ...moves,
         isManualOverride: true,
         isAdaptiveEngaged: false,
       })
@@ -169,6 +175,7 @@ describe("shouldShowTargetDrift", () => {
     expect(
       shouldShowTargetDrift({
         drift: material,
+        ...moves,
         isManualOverride: false,
         isAdaptiveEngaged: true,
       })
@@ -180,6 +187,7 @@ describe("shouldShowTargetDrift", () => {
     expect(
       shouldShowTargetDrift({
         drift: none,
+        ...moves,
         isManualOverride: false,
         isAdaptiveEngaged: false,
       })
@@ -187,38 +195,30 @@ describe("shouldShowTargetDrift", () => {
     expect(
       shouldShowTargetDrift({
         drift: null,
+        ...moves,
         isManualOverride: false,
         isAdaptiveEngaged: false,
       })
     ).toBe(false);
   });
-});
 
-describe("SettingsNutrition wires the recalculation to the persist recipe", () => {
-  /* Found by mutation: replacing the page's `onRecalculate` with a no-op left
-     every component test green, because those assert only that the callback
-     fires. The button's whole value is that it writes the SAME payload the
-     reactive save writes — a bespoke write here would be a second copy of
-     "what does a goal change persist?", which is the drift this codebase
-     keeps paying for. */
-  const SOURCE = readFileSync(
-    new URL("../../pages/settings/SettingsNutrition.tsx", import.meta.url),
-    "utf8"
-  );
-
-  it("hands the shared payload straight to updateProfile", () => {
-    expect(SOURCE).toMatch(
-      /onRecalculate=\{\(\)\s*=>\s*updateProfile\(payload\)\}/
-    );
-  });
-
-  it("does not hand-roll a target write alongside it", () => {
-    // The payload builder is the only thing that should produce these fields.
-    const call = SOURCE.slice(
-      SOURCE.indexOf("onRecalculate="),
-      SOURCE.indexOf("onRecalculate=") + 200
-    );
-    expect(call).not.toContain("targetCalories:");
-    expect(call).not.toContain("targetProtein:");
+  it("says nothing where Recalculate would save the same target", () => {
+    /* 155 cm, 55 kg, 45 and lightly active burns 1,558: every pace down to
+       0.33 gives 1,200 kcal, so the pace picked and the pace given are apart
+       from the first day with no body changed. */
+    const floored = {
+      drift: resolveTargetDrift(1200, 1558, -0.75),
+      isManualOverride: false,
+      isAdaptiveEngaged: false,
+      storedTargetCalories: 1200,
+    };
+    expect(floored.drift!.material).toBe(true);
+    expect(
+      shouldShowTargetDrift({ ...floored, freshTargetCalories: 1200 })
+    ).toBe(false);
+    // One set before the body changed still has somewhere to go.
+    expect(
+      shouldShowTargetDrift({ ...floored, freshTargetCalories: 1240 })
+    ).toBe(true);
   });
 });

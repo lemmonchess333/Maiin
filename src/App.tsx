@@ -20,6 +20,7 @@ import { logger } from "@/lib/logger";
 import { holdForFirstScreen } from "@/lib/firstScreen";
 import { initialPathIsHome } from "@/lib/perfTelemetry";
 import { flushOnAppResume } from "@/lib/flushOnAppResume";
+import { PLAN_MOVED_EVENT } from "@/lib/deficitStopped";
 import { CONNECTED_TRAINING_RELEASED } from "@/lib/connectedTrainingRelease";
 import { DistanceUnitProvider } from "@/hooks/useDistanceUnit";
 import { LiftUnitProvider } from "@/hooks/useLiftUnit";
@@ -85,10 +86,11 @@ const OneTimeMaintenance = lazyRetry(
 /* The signed-in shell, outermost first: the motion root, three providers,
    the layout, Home. They nest, and React starts a lazy component's import
    only when it renders, so left to that, each would wait for the one above
-   it to load: six round trips in series before Home paints.
-   `prefetchSignedInShell` starts all six once the session is known, and
+   it to load: six round trips in series before Home paints. The account's
+   lists sit beside them and hold the first screen too.
+   `prefetchSignedInShell` starts all seven once the session is known, and
    the module map hands each lazy() below the same promise. Not `loadAhead`,
-   as the tabs use: all six drawn in one render is a block of work two and a
+   as the tabs use: all of them drawn in one render is a block of work two and a
    half times as long, for a launch measured no faster. */
 const loadMotionRoot = () => import("@/components/MotionRoot");
 const loadStreaks = () =>
@@ -103,6 +105,7 @@ const loadDailyLogs = () =>
   import("@/hooks/DailyLogsProvider").then((m) => ({
     default: m.DailyLogsProvider,
   }));
+const loadAccountLists = () => import("@/components/AccountListsRoot");
 const loadLayout = () => import("@/components/Layout");
 
 function prefetchSignedInShell(): void {
@@ -110,6 +113,7 @@ function prefetchSignedInShell(): void {
   for (const load of [
     loadMotionRoot,
     loadStreaks,
+    loadAccountLists,
     loadReminders,
     loadDailyLogs,
     loadLayout,
@@ -131,10 +135,14 @@ if (hasSignedInOnThisDevice()) {
    signed out animates with framer, so Login paints without it. */
 const MotionRoot = lazyRetry(loadMotionRoot);
 const StreaksProvider = lazyRetry(loadStreaks);
+const AccountListsRoot = lazyRetry(loadAccountLists);
 const RemindersProvider = lazyRetry(loadReminders);
 const DailyLogsProvider = lazyRetry(loadDailyLogs);
 
 // Lazy-loaded pages & layout for code splitting
+/* Focus moves at the first change of page, so it stays out of the code the
+   first screen waits for. */
+const RouteFocus = lazyRetry(() => import("@/components/RouteFocus"));
 const ShareComposerSheet = lazyRetry(
   () => import("@/components/social/ShareComposerSheet")
 );
@@ -224,10 +232,10 @@ const ExerciseHistory = lazyRetry(pageCode.ExerciseHistory);
 // direct URL (/diagnostics) so the support flow is "open this URL
 // and screenshot it" without exposing it to the average user.
 const Diagnostics = lazyRetry(() => import("@/pages/Diagnostics"));
-// Admin moderation queue — hidden behind the client-side admin
-// allowlist (VITE_ADMIN_UIDS). Non-admin signed-in users see a
-// 403 placeholder; the underlying callable also re-checks admin
-// server-side so the route gate is UX only, not a trust boundary.
+// The moderation page, for the owner and the moderators the owner adds
+// (useModeratorAccess). Anyone else is told it is not theirs; its
+// callables check again on the server, so this gate is UX only, not a
+// trust boundary.
 const AdminModeration = lazyRetry(() => import("@/pages/AdminModeration"));
 
 // Dev-only brand bake-off comparison route. `import.meta.env.MODE` is
@@ -499,6 +507,18 @@ function AppRoutes() {
     };
   }, [uid]);
 
+  // A weigh-in that ends a loss writes the new plan on the server, not in
+  // the app's copy, so the copy is read again (`deficitStopped.ts`).
+  useEffect(() => {
+    const readAgain = () => {
+      refreshProfile().catch((err: unknown) =>
+        logger.warn("[App] profile refresh after a weigh-in failed", err)
+      );
+    };
+    window.addEventListener(PLAN_MOVED_EVENT, readAgain);
+    return () => window.removeEventListener(PLAN_MOVED_EVENT, readAgain);
+  }, [refreshProfile]);
+
   // Keep one splash mounted across the three branches. Only look for
   // Home if the router can actually show it. A consent or deletion
   // screen at "/" has no Home header and must never wait for one.
@@ -632,6 +652,7 @@ function SignedInRoutes({
     return (
       <Suspense fallback={<PageLoader />}>
         <main
+          id="main-content"
           className="min-h-dvh bg-background text-foreground px-4 py-6 max-w-lg mx-auto"
           style={{
             paddingTop: "max(1.5rem, env(safe-area-inset-top))",
@@ -666,6 +687,7 @@ function SignedInRoutes({
             element={
               <RouteErrorBoundary>
                 <main
+                  id="main-content"
                   key={user.uid}
                   className="min-h-dvh bg-background text-foreground px-4 py-6 max-w-lg mx-auto"
                   style={{
@@ -714,6 +736,10 @@ function SignedInRoutes({
           from context instead of each spawning their own 4 Firestore
           subscriptions. */}
             <StreaksProvider>
+              {/* The exercises the person made, known before a screen below
+            names one: first, and with no Suspense of its own, so the
+            screens wait for it. Draws nothing. */}
+              <AccountListsRoot />
               {/* Single session-wide writer for the per-day macro-target snapshot
             (users/{uid}/dailyNutrition/{date}) the nutrition badges read. */}
               <Suspense fallback={null}>
@@ -1167,10 +1193,8 @@ function SignedInRoutes({
                             </RouteErrorBoundary>
                           }
                         />
-                        {/* Admin moderation queue. Client gate via VITE_ADMIN_UIDS,
-            server gate via listPendingReports callable's ADMIN_UIDS
-            check — non-admin signed-in users see a 403 placeholder
-            from the page itself. */}
+                        {/* The moderation page says itself whom it is for
+            (useModeratorAccess), and its callables check again. */}
                         <Route
                           path="/admin/moderation"
                           element={
@@ -1328,6 +1352,9 @@ function App() {
               <SignedInRootOverlays />
               <RevenueCatIdentity />
               <AppRoutes />
+              <Suspense fallback={null}>
+                <RouteFocus />
+              </Suspense>
             </BackDismissProvider>
           </AuthProvider>
         </MinVersionGate>

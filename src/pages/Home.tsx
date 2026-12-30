@@ -100,6 +100,9 @@ import { startDayKey } from "@/lib/startDay";
 import { loggedAgo } from "@/lib/loggedAgo";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
 import { goalReachedOffer } from "@/lib/goalWeightPlan";
+import { getNutritionPhase } from "@/lib/nutritionPhase";
+import { markDeficitStopSaid } from "@/lib/deficitStopped";
+import { useDeficitStopped } from "@/hooks/useDeficitStopped";
 import {
   addLocalDays,
   localDateString,
@@ -190,6 +193,9 @@ const BadgeEarnedModal = lazyRetry(() =>
 );
 const GoalReachedSheet = lazyRetry(
   () => import("@/components/home/GoalReachedSheet")
+);
+const DeficitStoppedSheet = lazyRetry(
+  () => import("@/components/home/DeficitStoppedSheet")
 );
 const FellBehindSheet = lazyRetry(
   () => import("@/components/program/FellBehindSheet")
@@ -1083,6 +1089,15 @@ export default function Home() {
     eligible: !!goalOffer && !goalReachedDismissed,
     suppressedBy: ["fell-behind", "trial-expired"],
   });
+  // A weigh-in that ended a loss under a BMI of 18.5 is said once, whatever
+  // was answered above, and once the app has read the new plan.
+  const deficitStopped = useDeficitStopped(user?.uid);
+  const deficitStoppedSurface = useSurface({
+    id: "deficit-stopped",
+    priority: 29,
+    eligible: deficitStopped && getNutritionPhase(profile) === "recomp",
+    suppressedBy: ["fell-behind", "trial-expired"],
+  });
   const stepsPrimingSurface = useSurface({
     id: "steps-priming",
     priority: 4,
@@ -1674,6 +1689,7 @@ export default function Home() {
                       unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
                       todayKey={todayKey}
                       liftUnit={resolveLiftUnit(profile?.liftingWeightUnit)}
+                      smallPlates={programState?.settings?.smallPlates === true}
                       freeRunLine={freeRunLine}
                       lastSetsOf={lastSetsOf}
                       isPro={isPro}
@@ -2066,6 +2082,20 @@ export default function Home() {
             onResolved={() => {
               dismissGoalReached();
               goalReachedSurface.dismiss();
+            }}
+          />
+        )}
+      </Suspense>
+
+      <Suspense fallback={null}>
+        {deficitStopped && user && (
+          <DeficitStoppedSheet
+            open={deficitStoppedSurface.active}
+            target={effectiveTargets.everydayTarget}
+            manual={!!profile?.customCalorieTarget}
+            onClose={() => {
+              markDeficitStopSaid(user.uid);
+              deficitStoppedSurface.dismiss();
             }}
           />
         )}

@@ -28,7 +28,7 @@ export async function openTrainsLift(page: Page): Promise<void> {
 
 /** Focuses the set named ("Set 2", "Warm-up 1") so it becomes the active row. */
 export async function chooseSet(page: Page, name: string): Promise<void> {
-  const weight = page.getByRole("spinbutton", {
+  const weight = page.getByRole("textbox", {
     name: `${name} weight`,
     exact: true,
   });
