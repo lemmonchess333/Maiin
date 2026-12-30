@@ -38,7 +38,7 @@ export default function BackupRestoreSheet({
     ...Object.entries(NAMES).map(
       ([collection, name]) => [name, held.get(collection) ?? 0] as const
     ),
-    ["Tape check-ins", measurements.length] as const,
+    ["Days of measurements", measurements.length] as const,
   ].filter(([, count]) => count > 0);
   const onlyMeasurements = rows.length === 1 && measurements.length > 0;
 
