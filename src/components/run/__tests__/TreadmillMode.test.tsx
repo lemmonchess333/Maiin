@@ -47,6 +47,7 @@ it("distinguishes elapsed time from a matching session countdown", () => {
 describe("typed run distance", () => {
   it.each([
     ["km", "3.1", 3100, "0.04", "0.05"],
+    ["km", "5,2", 5200, "0,04", "0,05"],
     ["mi", "3.1", 4988.9664, "0.03", "0.04"],
   ] as const)(
     "enters %s and hands the run metres with the same 50m floor",
@@ -70,6 +71,11 @@ describe("typed run distance", () => {
       fireEvent.change(input, { target: { value: tooShort } });
       expect(save).toBeDisabled();
       expect(input).toHaveAttribute("aria-invalid", "true");
+      // "5," on the way to "5,2" is not a wrong distance yet.
+      fireEvent.change(input, { target: { value: value.slice(0, 2) } });
+      expect(input).not.toHaveAttribute("aria-invalid");
+      expect(screen.queryByText(/must be between/)).not.toBeInTheDocument();
+      expect(save).toBeDisabled();
       fireEvent.change(input, { target: { value: validMinimum } });
       expect(save).toBeEnabled();
       fireEvent.change(input, { target: { value } });
@@ -108,7 +114,7 @@ it("keeps one coral-filled action on screen at a time when paused (§14x)", () =
 
   // Before a distance is typed, Save is disabled and Resume carries the coral fill.
   expect(save).toBeDisabled();
-  expect(resume.style.background).toBe("rgb(212, 99, 122)");
+  expect(resume.style.background).toBe("hsl(var(--running-fill))");
 
   // Once a valid distance is entered, Save takes the coral fill and Resume
   // steps back to the quiet grey so two filled buttons never compete.

@@ -208,6 +208,7 @@ import {
 } from "@/lib/runResumeStorage";
 import { DEFAULT_CONFIG } from "@/components/run/runConfigDefaults";
 import { localDateString } from "@/lib/dateHelpers";
+import { formatTimeOfDay } from "@/utils/formatters";
 import {
   appendHeartRateSample,
   beginMoving,
@@ -244,6 +245,7 @@ function savedRun(notes = "") {
     distance: 5000,
     elapsed: 1500,
     splits: [],
+    mileSplits: [],
     elevationGain: 0,
     runConfig: {
       activityType: "freerun",
@@ -784,6 +786,7 @@ describe("RunSummary — Save", () => {
           distance: 5000,
           elapsed: 1500,
           splits: [],
+          mileSplits: [],
           elevationGain: 0,
           routeQuality: null,
           workPortion: null,
@@ -807,6 +810,80 @@ describe("RunSummary — Save", () => {
     expect(queued()[0].id).toBe("recovered-run");
     expect(queued()[0].data).toMatchObject({ date: startLocalDate });
     expect(readStoredRun("runner")).toBeNull();
+  });
+
+  it("offers a run the app closed during, and saves it with what the phone kept", async () => {
+    // Nobody opened Tropos for eight hours after the phone died.
+    const lastWriteAt = Date.now() - 8 * 3_600_000;
+    const startedAt = lastWriteAt - 3_000_000;
+    const startLocalDate = localDateString(new Date(startedAt));
+    // A little over 9 km at 3 m/s.
+    const points = Array.from({ length: 3001 }, (_, i) => ({
+      lat: 51.5 + (i * 3.01) / 111_195,
+      lon: -0.12,
+      rawLat: 51.5 + (i * 3.01) / 111_195,
+      rawLon: -0.12,
+      altitude: 10,
+      accuracy: 5,
+      speed: 3,
+      timestamp: startedAt + i * 1000,
+    }));
+    writeStoredRun("runner", {
+      v: RUN_RESUME_SCHEMA_VERSION,
+      config: { ...DEFAULT_CONFIG, activityType: "freerun" },
+      identity: {
+        uid: "runner",
+        sessionId: "cut-off-run",
+        runId: "cut-off-run",
+        scheduledRunId: null,
+        startedAt,
+        startLocalDate,
+        originTimeZone: "UTC",
+      },
+      startedAt,
+      recordingStartedAt: startedAt,
+      accumulatedSeconds: 3000,
+      isRunning: true,
+      phase: "active",
+      points,
+      lastWriteAt,
+    });
+    render(
+      <MemoryRouter initialEntries={["/run-summary"]}>
+        <Routes>
+          <Route path="/run-summary" element={<RunSummary />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(
+      await screen.findByText("Tropos closed during this run")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `It ends at ${formatTimeOfDay(new Date(lastWriteAt))}, the last moment kept on this phone.`
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: RUN.save }));
+    expect(
+      await screen.findByRole("button", { name: RUN.done })
+    ).toBeInTheDocument();
+    expect(queued()).toHaveLength(1);
+    expect(queued()[0].id).toBe("cut-off-run");
+    const saved = queued()[0].data as {
+      date: string;
+      duration: number;
+      distance: number;
+      splits: unknown[];
+      mileSplits: unknown[];
+    };
+    expect(saved.date).toBe(startLocalDate);
+    expect(saved.duration).toBe(3000);
+    expect(Math.round(saved.distance / 100)).toBe(90);
+    expect(saved.splits).toHaveLength(9);
+    // Kept beside the kilometres, for a reader who runs in miles.
+    expect(saved.mileSplits).toHaveLength(5);
+    expect(readStoredRun("runner")).toBeNull();
+    expect(screen.queryByText("Tropos closed during this run")).toBeNull();
   });
 
   it("pins Save run to the bottom of the screen, where Done takes its place", async () => {
@@ -1492,6 +1569,7 @@ describe("RunSummary — a planned run on the treadmill (Pgm8)", () => {
       distance: 5000,
       elapsed: 25 * 60,
       splits: [],
+      mileSplits: [],
       elevationGain: 0,
       runConfig: {
         activityType: "easy",
@@ -1911,6 +1989,7 @@ describe("RunSummary — results", () => {
               distance: 1334,
               elapsed: 360,
               splits: [],
+              mileSplits: [],
               elevationGain: 0,
               runConfig: { activityType: "freerun" },
             },

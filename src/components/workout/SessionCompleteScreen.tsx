@@ -120,6 +120,12 @@ interface SessionCompleteScreenProps {
   /** Says it started earlier, for a lift recorded late (Mob2 call 12).
    *  Absent once the save is under way. */
   onChangeStart?: (startedAt: number) => void;
+  /** The workout ran on long past its last ticked set
+   *  (`minutesToLastSet`): its length in minutes as the clock has it, and
+   *  to that set. Null when it did not, and once the save is under way. */
+  leftOpen?: { minutes: number; toLastSet: number } | null;
+  /** Ends it at one of the two. */
+  onChangeLength?: (minutes: number) => void;
   /** A programme day: its start stays in the plan's week, and, as a
    *  planned session, it can be shared to a Circle once saved
    *  (CIRCLE-SESSION-01, as a planned run can). */
@@ -162,6 +168,8 @@ export default function SessionCompleteScreen({
   onLogFood,
   startedAt,
   onChangeStart,
+  leftOpen = null,
+  onChangeLength,
   planWeek = false,
   accountStart = null,
   onRename,
@@ -204,27 +212,32 @@ export default function SessionCompleteScreen({
   const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
   const detailsOpen = detailsToggled ?? saved;
 
-  /* Saving swaps the review's Save for the saved screen's Done, pinned at
-     the bottom (Pol1). Reset scroll to the top so the celebration hero lands
-     cleanly below the status bar, and move focus to the heading, so
-     VoiceOver says what was done and reads on from there. It went to Done,
-     which read "Done" before the result and drew a black double ring round
-     the button of every finish. */
+  /* The screen moves focus to its heading as the review opens, so
+     VoiceOver says the workout is not saved yet and reads on from there,
+     and again once it is saved, when Save gives way to Done, pinned at the
+     bottom (Pol1). Saved, it also scrolls to the top, so the celebration
+     hero lands cleanly below the status bar. Focus went to Done, which read
+     "Done" before the result and drew a black double ring round the button
+     of every finish. */
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (!saved) return;
-    if (typeof scrollRef.current?.scrollTo === "function") {
+    if (saved && typeof scrollRef.current?.scrollTo === "function") {
       scrollRef.current.scrollTo({ top: 0 });
     }
     const active = document.activeElement;
-    if (!active || active === document.body)
-      titleRef.current?.focus({ preventScroll: true });
+    const title = titleRef.current;
+    if (active && active !== document.body && active !== title) return;
+    // A heading that already has the focus says nothing when it changes.
+    title?.blur();
+    title?.focus({ preventScroll: true });
   }, [saved]);
 
   /* The three figures are written by `liftFigures`, the rule the saved
      session's page uses too, so the page you come back to says what the
      finish said. */
   const durationWords = formatDuration(sessionDurationMinutes * 60);
+  /* Left open after its last set, and ended there because they said so. */
+  const endsAtLastSet = leftOpen?.toLastSet === sessionDurationMinutes;
 
   /* Timed exercises contribute no tonnage — a hold's `reps` is a
      DURATION, so weight × reps is not a weight moved. Every writer
@@ -555,9 +568,9 @@ export default function SessionCompleteScreen({
           <div className="space-y-6 pt-6 pb-6">
             {/* Before saving, the decision comes before the session's
               detail. First what the save says about the session that can
-              still be changed: when it started, and an empty workout's
-              name. */}
-            {!saved && (onChangeStart || onRename) && (
+              still be changed: when it started, its length when it was left
+              open, and an empty workout's name. */}
+            {!saved && (onChangeStart || onRename || leftOpen) && (
               <Card padded={false} tone="flat">
                 {onRename && (
                   <DetailRow
@@ -580,6 +593,25 @@ export default function SessionCompleteScreen({
                     onClick={() => {
                       haptic("light");
                       setChanging("start");
+                    }}
+                  />
+                )}
+                {leftOpen && onChangeLength && (
+                  <DetailRow
+                    label="Length"
+                    value={
+                      endsAtLastSet
+                        ? `${durationWords}, to your last set`
+                        : `${durationWords}, with your last set at ${formatDuration(leftOpen.toLastSet * 60)}`
+                    }
+                    action={endsAtLastSet ? "Undo" : "End at last set"}
+                    inPlace
+                    disabled={completing}
+                    onClick={() => {
+                      haptic("select");
+                      onChangeLength(
+                        endsAtLastSet ? leftOpen.minutes : leftOpen.toLastSet
+                      );
                     }}
                   />
                 )}
@@ -1017,12 +1049,15 @@ function DetailRow({
   label,
   value,
   action,
+  inPlace = false,
   disabled,
   onClick,
 }: {
   label: string;
   value: string;
   action: string;
+  /** The tap changes the row itself and opens nothing: no arrow. */
+  inPlace?: boolean;
   disabled: boolean;
   onClick: () => void;
 }) {
@@ -1042,7 +1077,9 @@ function DetailRow({
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-1 text-sm font-semibold text-foreground">
         {action}
-        <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+        {!inPlace && (
+          <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+        )}
       </span>
     </button>
   );

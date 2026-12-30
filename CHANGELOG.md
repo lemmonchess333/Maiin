@@ -206,6 +206,21 @@ follows [Semantic Versioning](https://semver.org/).
   another Tropos account says so, and no longer says the purchase failed.
 - Photos and names a moderator takes down go from old posts and comments too.
 - A new name is saved when you go straight back.
+- A run cut short by a crash or a flat battery waits up to 7 days for you to
+  save it, and a very long run saves.
+- Trimming a run takes off only what you trim, also when it passes a place you
+  keep private, and splits in miles are right.
+- Weights and distances take a comma or a point, whatever the phone's language.
+- With Precise Location off, a run says which phone setting to change.
+- A workout finished long after its last set offers to end at that set.
+- VoiceOver reads the figures on a live run, says GPS lost and found once each,
+  and no longer reaches the page under a finished workout.
+- Run messages stay above the buttons, and the labels at the top of the map no
+  longer cover each other.
+- Text boxes and the run's captions grow with the phone's text size, and the
+  coral buttons are easier to read.
+- Home and Train give the same weight in pounds, and a badge you opened on the
+  finish screen does not come back.
 
 - **Typed food portions log the right amount.** 36 built-in foods held
   per-100 g figures under a smaller serving, so a typed portion scaled

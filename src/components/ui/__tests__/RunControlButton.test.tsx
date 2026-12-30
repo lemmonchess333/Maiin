@@ -63,12 +63,15 @@ describe("RunControlButton — sizes", () => {
 });
 
 describe("RunControlButton — variants", () => {
-  it("primary variant applies the run's coral background via inline style", () => {
+  it("primary is white on the coral made for white text, not the run's bright one", () => {
+    // `--running-fill` holds 4.5:1 under white in both themes
+    // (tokenContrast.test.ts); the bright coral was 3.58:1.
     render(
       <RunControlButton aria-label="Resume" icon={<svg />} variant="primary" />
     );
-    const style = screen.getByRole("button").getAttribute("style") || "";
-    expect(style).toContain("rgb(212, 99, 122)");
+    const { background, color } = screen.getByRole("button").style;
+    expect(background).toBe("hsl(var(--running-fill))");
+    expect(color).toBe("white");
   });
 
   it("neutral (default) variant has translucent white background", () => {
