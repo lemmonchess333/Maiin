@@ -35,12 +35,27 @@ const { MAX_DISPLAY_NAME_LENGTH } = require("../profileSanitizer");
 const { refusedAddError } = require("./restriction");
 const { MAX_COMMENT_LENGTH } = require("./commentLimit");
 
-async function assertNoPostBlock(tx, firestore, authorId, uid) {
-  if (await isBlockedBetweenInTransaction(tx, firestore, authorId, uid)) {
-    const err = new Error("Post unavailable.");
-    err.code = POST_NOT_ACCESSIBLE;
-    throw err;
-  }
+function notAccessible() {
+  const err = new Error("Post unavailable.");
+  err.code = POST_NOT_ACCESSIBLE;
+  return err;
+}
+
+/** Both accounts live and neither blocking the other, with what else the
+ *  caller needs (`reads`) asked for in the same trip and handed back only
+ *  once they are let through. */
+async function readPastGate({ firestore, txn, uid, authorId, reads }) {
+  const [, blocked, ...rest] = await Promise.all([
+    assertTransactionAccountsLive({
+      firestore,
+      tx: txn,
+      uids: [uid, authorId],
+    }),
+    isBlockedBetweenInTransaction(txn, firestore, authorId, uid),
+    ...reads,
+  ]);
+  if (blocked) throw notAccessible();
+  return rest;
 }
 
 async function toggleSpacePostLike({
@@ -67,14 +82,14 @@ async function toggleSpacePostLike({
 
   return firestore.runTransaction(async (txn) => {
     const postSnap = await txn.get(postRef);
-    if (!postSnap.exists) {
-      const err = new Error("Post unavailable.");
-      err.code = POST_NOT_ACCESSIBLE;
-      throw err;
-    }
-    await assertTransactionAccountsLive({ firestore, tx: txn, uids: [uid, postSnap.data().authorId] });
-    await assertNoPostBlock(txn, firestore, postSnap.data().authorId, uid);
-    const likeSnap = await txn.get(likeRef);
+    if (!postSnap.exists) throw notAccessible();
+    const [likeSnap] = await readPastGate({
+      firestore,
+      txn,
+      uid,
+      authorId: postSnap.data().authorId,
+      reads: [txn.get(likeRef)],
+    });
     if (likeSnap.exists) {
       txn.delete(likeRef);
       txn.update(postRef, { likeCount: increment(-1) });
@@ -152,24 +167,22 @@ async function addSpacePostComment({
 
   return firestore.runTransaction(async (txn) => {
     const postSnap = await txn.get(postRef);
-    if (!postSnap.exists) {
-      const err = new Error("Post unavailable.");
-      err.code = POST_NOT_ACCESSIBLE;
-      throw err;
-    }
+    if (!postSnap.exists) throw notAccessible();
     const postAuthorId = postSnap.data().authorId;
-    await assertNoPostBlock(txn, firestore, postAuthorId, uid);
-    if (clientId) {
-      const previous = await txn.get(commentRef);
-      if (previous.exists) {
-        const old = previous.data() || {};
-        if (old.authorId !== uid || old.text !== trimmed) {
-          const err = new Error("Post unavailable.");
-          err.code = POST_NOT_ACCESSIBLE;
-          throw err;
-        }
-        return { commentId: commentRef.id, postAuthorId, alreadyPosted: true };
-      }
+    const [photo, previous] = await readPastGate({
+      firestore,
+      txn,
+      uid,
+      authorId: postAuthorId,
+      reads: [
+        profilePhotoUrl(txn, firestore, uid),
+        clientId ? txn.get(commentRef) : null,
+      ],
+    });
+    if (previous && previous.exists) {
+      const old = previous.data() || {};
+      if (old.authorId !== uid || old.text !== trimmed) throw notAccessible();
+      return { commentId: commentRef.id, postAuthorId, alreadyPosted: true };
     }
     const data = {
       authorId: uid,
@@ -177,9 +190,7 @@ async function addSpacePostComment({
       text: trimmed,
       createdAt: serverTimestamp(),
     };
-    const photo = await profilePhotoUrl(txn, firestore, uid);
     if (photo) data.authorPhotoURL = photo;
-    await assertTransactionAccountsLive({ firestore, tx: txn, uids: [uid, postSnap.data().authorId] });
     txn.set(commentRef, data);
     txn.update(postRef, { commentCount: increment(1) });
     return { commentId: commentRef.id, postAuthorId };
@@ -214,11 +225,7 @@ async function deleteSpacePostComment({
 
   await firestore.runTransaction(async (txn) => {
     const postSnap = await txn.get(postRef);
-    if (!postSnap.exists) {
-      const err = new Error("Post unavailable.");
-      err.code = POST_NOT_ACCESSIBLE;
-      throw err;
-    }
+    if (!postSnap.exists) throw notAccessible();
     const commentSnap = await txn.get(commentRef);
     if (!commentSnap.exists) {
       throw new Error(`deleteSpacePostComment: comment ${commentId} not found`);
