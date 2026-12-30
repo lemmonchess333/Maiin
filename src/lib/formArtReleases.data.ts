@@ -126,8 +126,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "bicycle-crunch": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
+    folder: "2026-12-30-crunch-arms",
+    version: "anatomy-v3-2026-12-30-crunch-arms-v1",
     width: 1536,
     height: 1024,
     reference: 3,
@@ -886,8 +886,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "reverse-grip-cable-pushdown": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
+    folder: "2026-12-30-pushdown-stack",
+    version: "anatomy-v3-2026-12-30-pushdown-stack-v1",
     width: 1024,
     height: 1536,
     reference: 3,
