@@ -254,9 +254,10 @@ const { pastRetryWindow, triggerSteps } = require("./lib/triggerRetry");
 // Each scheduled job's last run, in jobRuns/{name} (lib/jobRuns.js).
 const jobRuns = lazyMod("./lib/jobRuns");
 const { sendViaResend } = require("./email/accountEmails");
-// Admin-uid allowlist for moderation callables. Trust boundary for
-// the listPendingReports / resolveReport / hideActivity surfaces.
+// Who may use the moderation page: the owner, from ADMIN_UIDS, and the
+// moderators the owner added. Trust boundary for every moderation callable.
 const adminAuth = lazyMod("./adminAuth");
+const moderators = lazyMod("./lib/moderators");
 
 // Payment endpoints use a tighter cors config keyed off the same
 // origin allowlist as Stripe return URLs. See helpers.getAppCorsOptions
@@ -7540,21 +7541,24 @@ exports.recreditMyLiftVolume = functions
 //   4. createReport — files a report and emails the owner
 //      (MODERATION_ALERT_EMAIL) that one is waiting.
 //
-//   5. listPendingReports — admin-only callable. Returns reports
+//   5. listPendingReports — moderators' callable. Returns reports
 //      with `status: 'pending'` plus their target content for
 //      review.
 //
-//   6. resolveReport — admin-only callable. Marks a report as
+//   6. resolveReport — moderators' callable. Marks a report as
 //      resolved + optionally hides the reported content (any of
 //      reportTargets.HIDEABLE_TARGET_TYPES) in one atomic write.
 //
-//   7. listHiddenContent, decideHiddenContent — admin-only callables.
+//   7. listHiddenContent, decideHiddenContent — moderators' callables.
 //      What the filter holds and what a moderator hid lately, and
 //      putting it back (lib/moderationHold.js).
 //
-// The admin gate is env-var driven via adminAuth.isAdminUid — a
-// proper custom-claims rollout is a separate piece of work, this
-// gets us a working queue without sinking that sprint first.
+//   8. listModerators, setModerator — the owner's callables. Who may do
+//      all of that (lib/moderators.js).
+//
+// The gate is adminAuth: the owner from ADMIN_UIDS, and each moderator's
+// own record, read on every call. A custom claim would keep working for up
+// to an hour after a moderator was removed, until their sign-in renewed.
 
 /** No file is kept of a map image that was taken off its post
  *  (lib/sharedRoute.js). */
@@ -8070,7 +8074,7 @@ exports.onSpacePostWritten = functions
   });
 
 /**
- * Admin-only: fetch pending reports for the moderation queue.
+ * For moderators: fetch pending reports for the moderation queue.
  * Joins each report with its target content so the reviewer
  * doesn't have to chase doc references. Returns a sanitised
  * subset of the target (no full HTML / nothing executable).
@@ -8349,12 +8353,16 @@ exports.readActivityMedia = functions
 exports.readReportedActivityMedia = functions
   .runWith(ADMIN_HTTP_CAP)
   .https.onCall(async (data, context) => {
-    if (context.auth) adminAuth.assertAdminCallable(context.auth.uid);
+    if (context.auth)
+      await adminAuth.assertModeratorCallable(
+        admin.firestore(),
+        context.auth.uid
+      );
     return mediaReadCall("readReportedActivityMedia", context, (deps) =>
       activityMedia.readReportedMedia({
         ...deps,
         data,
-        assertAdmin: adminAuth.assertAdminCallable,
+        assertModerator: adminAuth.assertModeratorCallable,
       })
     );
   });
@@ -8567,7 +8575,10 @@ exports.listPendingReports = functions
         "Sign-in required."
       );
     }
-    adminAuth.assertAdminCallable(context.auth.uid);
+    await adminAuth.assertModeratorCallable(
+      admin.firestore(),
+      context.auth.uid
+    );
 
     const firestore = admin.firestore();
     const pending = firestore
@@ -8612,6 +8623,14 @@ exports.listPendingReports = functions
         const authority = authoritySnap.exists
           ? authoritySnap.data() || {}
           : null;
+        // A moderator is not shown a report about themselves.
+        if (
+          !adminAuth.mayDecideAbout(
+            context.auth.uid,
+            (authority || report).targetUid
+          )
+        )
+          return null;
         let target = null;
         // Never use report.targetType/targetId to select an actionable target.
         // A missing authority is an intentionally non-actionable legacy report.
@@ -8640,7 +8659,10 @@ exports.listPendingReports = functions
 
         return {
           reportId: reportDoc.id,
-          reporterId: nullableString(report.reporterId),
+          // Who reported is the owner's to know, and no moderator's.
+          reporterId: adminAuth.isAdminUid(context.auth.uid)
+            ? nullableString(report.reporterId)
+            : null,
           // Canonical values that control the UI.
           targetType: target ? target.targetType : null,
           targetId: target ? target.targetId : null,
@@ -8652,7 +8674,11 @@ exports.listPendingReports = functions
           targetHideable:
             target !== null &&
             !target.removed &&
+            !adminAuth.isAdminUid(target.targetUid) &&
             reportTargets.HIDEABLE_TARGET_TYPES.includes(target.targetType),
+          // The owner's own: nothing but Dismiss applies (lib/moderators.js).
+          targetOwner:
+            target !== null && adminAuth.isAdminUid(target.targetUid),
           // Gone since it was reported: `target` holds the words kept.
           targetRemoved: !!(target && target.removed),
           // A removal of this profile's photo and name that stopped part
@@ -8689,11 +8715,15 @@ exports.listPendingReports = functions
       })
     );
 
-    return { reports, waiting: total.data().count };
+    const theirs = reports.filter(Boolean);
+    return {
+      reports: theirs,
+      waiting: total.data().count - (reports.length - theirs.length),
+    };
   });
 
 /**
- * Admin-only: mark a report as resolved. Optional `hideActivity`
+ * For moderators: mark a report as resolved. Optional `hideActivity`
  * flag takes the reported content out of the app in the same call so
  * a moderator can dismiss + hide in one click: an activity becomes
  * `flagged: true, visibility: 'private'`; a comment (activity or space
@@ -8719,7 +8749,10 @@ exports.resolveReport = functions
         "Sign-in required."
       );
     }
-    adminAuth.assertAdminCallable(context.auth.uid);
+    await adminAuth.assertModeratorCallable(
+      admin.firestore(),
+      context.auth.uid
+    );
 
     if (!data || typeof data !== "object" || Array.isArray(data)) {
       throw invalidReportInput();
@@ -8757,6 +8790,14 @@ exports.resolveReport = functions
       const authority = authoritySnap.exists
         ? authoritySnap.data() || {}
         : null;
+      if (
+        !adminAuth.mayDecideAbout(
+          context.auth.uid,
+          (authority || report).targetUid
+        )
+      )
+        throw new functions.https.HttpsError("permission-denied", OWN_REPORT);
+
       // The words a dismissed report was made about go with it. Something
       // done about it keeps them while that can be put back
       // (lib/moderationHold.js).
@@ -8826,6 +8867,17 @@ exports.resolveReport = functions
         );
       }
 
+      if (hideActivity) moderators.assertNotOwners(target.targetUid);
+      // Read here, before the first write, as a transaction asks.
+      const endRole = restrictUser
+        ? await moderators.readRestrictable({
+            firestore,
+            tx: transaction,
+            uid: target.targetUid,
+            byUid: context.auth.uid,
+          })
+        : null;
+
       // Activities are flagged and made private; comments and space posts
       // are deleted (reportTargets.queueContentHide says why).
       const hideOutcome = hideActivity
@@ -8880,6 +8932,7 @@ exports.resolveReport = functions
           },
           { merge: true }
         );
+        endRole();
       }
     });
 
@@ -8888,6 +8941,9 @@ exports.resolveReport = functions
 
 /** What the moderation page says when something cannot be put back
  *  (moderationHold.HoldError's reasons). */
+/** What a moderator reads about their own (adminAuth.mayDecideAbout). */
+const OWN_REPORT = "This is about you, so someone else has to decide it.";
+
 const HOLD_REFUSALS = Object.freeze({
   gone: "This isn’t here any more. The person who wrote it may have deleted it.",
   "account-gone": "The account that wrote this has been deleted.",
@@ -8896,11 +8952,12 @@ const HOLD_REFUSALS = Object.freeze({
   restricted:
     "This account is restricted, so nothing new of theirs goes up. Lift the restriction first.",
   "put-back": "This has already been put back.",
+  own: OWN_REPORT,
 });
 
 /**
- * Admin-only: the posts the word filter is holding, and what a moderator
- * hid in the last 30 days (lib/moderationHold.js).
+ * For moderators: the posts the word filter is holding, and what a
+ * moderator hid in the last 30 days (lib/moderationHold.js).
  */
 exports.listHiddenContent = functions
   .runWith(ADMIN_HTTP_CAP)
@@ -8911,20 +8968,26 @@ exports.listHiddenContent = functions
         "Sign-in required."
       );
     }
-    adminAuth.assertAdminCallable(context.auth.uid);
+    await adminAuth.assertModeratorCallable(
+      admin.firestore(),
+      context.auth.uid
+    );
+    const hidden = await moderationHold.listHeld({
+      firestore: admin.firestore(),
+      now: Date.now(),
+      logger: functions.logger,
+    });
     return {
-      hidden: await moderationHold.listHeld({
-        firestore: admin.firestore(),
-        now: Date.now(),
-        logger: functions.logger,
-      }),
+      hidden: hidden.filter((row) =>
+        adminAuth.mayDecideAbout(context.auth.uid, row.targetUid)
+      ),
     };
   });
 
 /**
- * Admin-only: decide about something out of sight. `decision` is "put-back",
- * which restores it as it stood, or "keep-hidden", which agrees with the
- * filter. Asked twice, each answers the same.
+ * For moderators: decide about something out of sight. `decision` is
+ * "put-back", which restores it as it stood, or "keep-hidden", which agrees
+ * with the filter. Asked twice, each answers the same.
  */
 exports.decideHiddenContent = functions
   .runWith(ADMIN_HTTP_CAP)
@@ -8935,7 +8998,10 @@ exports.decideHiddenContent = functions
         "Sign-in required."
       );
     }
-    adminAuth.assertAdminCallable(context.auth.uid);
+    await adminAuth.assertModeratorCallable(
+      admin.firestore(),
+      context.auth.uid
+    );
 
     const { id, decision } = data && typeof data === "object" ? data : {};
     if (
@@ -8949,6 +9015,7 @@ exports.decideHiddenContent = functions
       firestore,
       id,
       adminUid: context.auth.uid,
+      mayDecideAbout: adminAuth.mayDecideAbout,
       serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
     };
     try {
@@ -9024,11 +9091,11 @@ exports.onReportAuthorityDeleted = functions
 
 /* The restricted accounts and the undo (S4e, STATUS 2026-10-06). Once a
    restriction refuses posts, comments, props and follows, a mistaken one
-   needs a way back that is not the Firebase console. Admin-only, like the
-   queue: the page's VITE_ADMIN_UIDS gate is a convenience, ADMIN_UIDS here
-   is the check. */
+   needs a way back that is not the Firebase console. For moderators, like
+   the queue: the page's own gate is a convenience, adminAuth here is the
+   check. */
 
-/** Admin-only: accounts under a restriction, most recent first. */
+/** For moderators: accounts under a restriction, most recent first. */
 exports.listRestrictedUsers = functions
   .runWith(ADMIN_HTTP_CAP)
   .https.onCall(async (_data, context) => {
@@ -9038,7 +9105,10 @@ exports.listRestrictedUsers = functions
         "Sign-in required."
       );
     }
-    adminAuth.assertAdminCallable(context.auth.uid);
+    await adminAuth.assertModeratorCallable(
+      admin.firestore(),
+      context.auth.uid
+    );
 
     const firestore = admin.firestore();
     const snap = await firestore
@@ -9081,7 +9151,7 @@ exports.listRestrictedUsers = functions
   });
 
 /**
- * Admin-only: lift a restriction. Deletes globalRestrictedUids/{uid} and
+ * For moderators: lift a restriction. Deletes globalRestrictedUids/{uid} and
  * records who lifted it, and when, on the report that caused it — the
  * report already holds who restricted (`resolvedBy`), so the two ends of
  * one restriction sit together. Lifting an account that is not restricted
@@ -9099,7 +9169,10 @@ exports.liftRestriction = functions
         "Sign-in required."
       );
     }
-    adminAuth.assertAdminCallable(context.auth.uid);
+    await adminAuth.assertModeratorCallable(
+      admin.firestore(),
+      context.auth.uid
+    );
 
     const uid = data && typeof data === "object" ? data.uid : undefined;
     if (!isDocumentId(uid)) {
@@ -9152,7 +9225,7 @@ exports.liftRestriction = functions
   });
 
 /**
- * Admin-only: take a person's photo and name down (lib/profileRemoval.js),
+ * For moderators: take a person's photo and name down (lib/profileRemoval.js),
  * from both documents that hold them, their files and the copies beside
  * what they wrote. `reportId`, when the moderator came from a report about
  * them, records who did it and when on that report once all of it is done;
@@ -9169,7 +9242,10 @@ exports.removeProfileIdentity = functions
         "Sign-in required."
       );
     }
-    adminAuth.assertAdminCallable(context.auth.uid);
+    await adminAuth.assertModeratorCallable(
+      admin.firestore(),
+      context.auth.uid
+    );
 
     const { uid, reportId } = data && typeof data === "object" ? data : {};
     if (
@@ -9181,6 +9257,8 @@ exports.removeProfileIdentity = functions
         "Which account? Send its uid."
       );
     }
+
+    moderators.assertNotOwners(uid);
 
     const firestore = admin.firestore();
     const { removed, finished, copies } =
@@ -9216,6 +9294,99 @@ exports.removeProfileIdentity = functions
       copies,
     });
     return { ok: true, removed, finished };
+  });
+
+/**
+ * Owner-only: who the moderators are, the newest first (lib/moderators.js).
+ */
+exports.listModerators = functions
+  .runWith(ADMIN_HTTP_CAP)
+  .https.onCall(async (_data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Sign-in required."
+      );
+    }
+    adminAuth.assertOwnerCallable(context.auth.uid);
+    return {
+      moderators: await moderators.listModerators({
+        firestore: admin.firestore(),
+      }),
+    };
+  });
+
+/**
+ * Owner-only: add a moderator, or remove one (lib/moderators.js).
+ *
+ *   { action: "find", who }    whose email address or profile link it is,
+ *                              answered with their name and photo so the app
+ *                              can ask first; saves nothing
+ *   { action: "add", uid }     makes them a moderator; answers their row
+ *   { action: "remove", uid }  ends it
+ *
+ * It works from their next call: nothing is released and no app is updated.
+ */
+exports.setModerator = functions
+  .runWith(ADMIN_HTTP_CAP)
+  .https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Sign-in required."
+      );
+    }
+    const ownerUid = context.auth.uid;
+    adminAuth.assertOwnerCallable(ownerUid);
+
+    const { action, who, uid } = data && typeof data === "object" ? data : {};
+    if (
+      !["find", "add", "remove"].includes(action) ||
+      (action !== "find" && !isDocumentId(uid))
+    ) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Which account? Send its uid."
+      );
+    }
+
+    const firestore = admin.firestore();
+    await accountDeletionLocks.assertCallableActorNotDeleting(
+      firestore,
+      ownerUid
+    );
+    // Both answer about an account that is not the caller's. Removing one
+    // never waits.
+    if (
+      action !== "remove" &&
+      (await isRateLimited(ownerUid, "setModerator", 30, 600_000))
+    ) {
+      throw new functions.https.HttpsError(
+        "resource-exhausted",
+        "Too many tries. Wait a few minutes and try again."
+      );
+    }
+
+    if (action === "find")
+      return {
+        person: await moderators.findModerator({
+          firestore,
+          auth: admin.auth(),
+          who,
+        }),
+      };
+    const moderator =
+      action === "add"
+        ? await moderators.addModerator({
+            firestore,
+            auth: admin.auth(),
+            uid,
+            ownerUid,
+            now: Date.now(),
+          })
+        : await moderators.removeModerator({ firestore, uid });
+    functions.logger.info("setModerator", { adminUid: ownerUid, uid, action });
+    return moderator ? { moderator } : { ok: true };
   });
 
 /**

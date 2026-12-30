@@ -1234,6 +1234,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    /* Whether the account is a moderator (functions/lib/moderators.js). The
+       person reads their own, so the moderation page opens the moment the
+       owner adds them; the callables read it again on every call. Written by
+       the server alone, or anyone could make themselves one. Nothing else in
+       `_engine` is any client's to read. */
+    match /users/{uid}/_engine/moderator {
+      allow get: if isOwner(uid);
+      allow list, write: if false;
+    }
+
     // ========================================
     // Latent subcollections — owner-only, write-frozen during deletion
     // ========================================

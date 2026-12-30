@@ -92,6 +92,7 @@ def source_targets():
     circle_paths = ["index.js", "package-lock.json", "lib/goalSpaceMembership.js",
                     "lib/restriction.js", "lib/accountDeletionLocks.js"]
     report_paths = ["index.js", "lib/reportTargets.js", "lib/postPhotos.js", "lib/routeMapFiles.js"]
+    moderator_paths = ["adminAuth.js", "lib/moderators.js", "lib/accountLookup.js"]
     # A feed post held until the word filter has read it.
     held_post_paths = ["lib/heldPosts.js", "lib/activityModeration.js", "profanityFilter.js",
                        "lib/hateTerms.js", "lib/deletionTransactionGuard.js",
@@ -149,8 +150,8 @@ def source_targets():
         # A reported post's preview carries its photos (Soc15 call 2), so the
         # queue's reader and the hide action read back the same resolver.
         "createReport": report_paths + ["lib/reportAlert.js"],
-        "listPendingReports": report_paths,
-        "resolveReport": report_paths,
+        "listPendingReports": report_paths + ["adminAuth.js"],
+        "resolveReport": report_paths + moderator_paths,
         "onSpacePostWritten": ["index.js", "lib/spacePostModeration.js", "lib/spacePostPhoto.js"],
         # Text read before anyone else sees it (App Review 1.2).
         "publishSpacePostCallable": ["index.js", "package-lock.json", "lib/spacePostPublish.js",
@@ -246,7 +247,10 @@ def source_targets():
         # S4e: a restriction refuses props and comments; the moderation page lifts one.
         "toggleKudosCallable": ["index.js", "lib/restriction.js", "lib/socialCounters.js",
                                 "lib/engagementRejection.js", "lib/documentId.js"],
-        "liftRestriction": ["index.js"],
+        "liftRestriction": ["index.js", "adminAuth.js"],
+        # Who may moderate: the owner's list, and what nobody may do to the owner.
+        "listModerators": ["index.js"] + moderator_paths,
+        "setModerator": ["index.js"] + moderator_paths,
         # Race day: the daily no-show and recovery checks, and the recovery
         # entry a saved race run makes.
         "onRunCreated": challenge_paths + ["lib/raceReconciliation.js", "lib/raceDayCompletion.js"]

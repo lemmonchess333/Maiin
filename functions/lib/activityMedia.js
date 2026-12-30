@@ -161,10 +161,10 @@ async function reportedActivityId({ firestore, tx, reportId }) {
  *  the same one whether the post is missing, private or names no such file.
  *  Read-only, so the photos of one post, asked for together, take no lock
  *  on the post or the accounts and none waits for another. */
-async function authoriseRead({ firestore, uid, request, reportId, assertAdmin }) {
+async function authoriseRead({ firestore, uid, request, reportId, assertModerator }) {
   const ask = async (tx) => {
     if (reportId) {
-      assertAdmin(uid);
+      await assertModerator(firestore, uid, tx);
       request = {
         ...request,
         activityId: await reportedActivityId({ firestore, tx, reportId }),
@@ -205,8 +205,8 @@ async function readBytes(bucket, path, limit) {
   return bytes;
 }
 
-async function read({ firestore, bucket, uid, request, reportId, assertAdmin }) {
-  const who = { firestore, uid, request, reportId, assertAdmin };
+async function read({ firestore, bucket, uid, request, reportId, assertModerator }) {
+  const who = { firestore, uid, request, reportId, assertModerator };
   const path = await authoriseRead(who);
   let bytes;
   try {
@@ -229,7 +229,7 @@ async function readActivityMedia({ firestore, bucket, uid, data }) {
 }
 
 /** One photo of the post a pending report is about, for a moderator. */
-async function readReportedMedia({ firestore, bucket, uid, data, assertAdmin }) {
+async function readReportedMedia({ firestore, bucket, uid, data, assertModerator }) {
   const { reportId, id } = data && typeof data === "object" ? data : {};
   if (!isId(reportId)) throw new MediaError("invalid-argument");
   return read({
@@ -237,7 +237,7 @@ async function readReportedMedia({ firestore, bucket, uid, data, assertAdmin }) 
     bucket,
     uid,
     reportId,
-    assertAdmin,
+    assertModerator,
     request: normaliseMediaRequest({
       activityId: "reported",
       kind: "photo",

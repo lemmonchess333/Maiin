@@ -1,9 +1,19 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { deleteDoc, doc } from "firebase/firestore";
 import { MemoryRouter } from "react-router-dom";
 import SupportLegalSection from "../SupportLegalSection";
+import { db } from "@/lib/firebase";
+import {
+  flushSnapshots,
+  resetFirestore,
+  seedFirestore,
+} from "@/test/firestoreHarness";
 
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {} }));
 vi.mock("@/lib/auth", () => ({ useUid: () => "me" }));
+beforeEach(() => resetFirestore());
 afterEach(() => vi.unstubAllEnvs());
 
 describe("SupportLegalSection", () => {
@@ -36,7 +46,7 @@ describe("SupportLegalSection", () => {
   });
 
   /* The iPhone app has no address bar, so the moderation page had no way in. */
-  it("shows a moderator the queue, and nobody else", () => {
+  it("shows the owner the queue, and nobody else", async () => {
     const section = (
       <MemoryRouter>
         <SupportLegalSection inline />
@@ -44,6 +54,7 @@ describe("SupportLegalSection", () => {
     );
     vi.stubEnv("VITE_ADMIN_UIDS", "someone");
     const { unmount } = render(section);
+    await flushSnapshots();
     expect(screen.queryByText("Moderation queue")).toBeNull();
     unmount();
 
@@ -52,6 +63,26 @@ describe("SupportLegalSection", () => {
     expect(
       screen.getByRole("link", { name: "Moderation queue" })
     ).toHaveAttribute("href", "/admin/moderation");
+  });
+
+  it("shows it to a moderator the moment the owner adds them, until they're removed", async () => {
+    render(
+      <MemoryRouter>
+        <SupportLegalSection inline />
+      </MemoryRouter>
+    );
+    await flushSnapshots();
+    const row = () => screen.queryByRole("link", { name: "Moderation queue" });
+    expect(row()).toBeNull();
+
+    const path = "users/me/_engine/moderator";
+    seedFirestore({ [path]: { role: "moderator" } });
+    await flushSnapshots();
+    expect(row()).toHaveAttribute("href", "/admin/moderation");
+
+    await act(() => deleteDoc(doc(db, path)));
+    await flushSnapshots();
+    expect(row()).toBeNull();
   });
 
   /* Its "Show me around" replayed Home's first-visit walk, which went with

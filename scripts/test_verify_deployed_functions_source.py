@@ -185,6 +185,17 @@ class ChallengeSourceTargetsTest(unittest.TestCase):
             with self.subTest(function=name):
                 self.assertEqual(len(targets[name]), len(set(targets[name])))
 
+    def test_moderation_callables_read_back_who_may_use_them(self):
+        targets = verifier.source_targets()
+        for name in ("listPendingReports", "resolveReport", "liftRestriction",
+                     "readReportedActivityMedia", "listModerators", "setModerator"):
+            with self.subTest(function=name):
+                self.assertIn("adminAuth.js", targets[name])
+                self.assertEqual(len(targets[name]), len(set(targets[name])))
+        for name in ("resolveReport", "listModerators", "setModerator"):
+            with self.subTest(function=name):
+                self.assertIn("lib/moderators.js", targets[name])
+
     def test_plan_group_counts_read_back_their_one_writer(self):
         targets = verifier.source_targets()
         for name in ("onRaceGoalWritten", "dailyRaceCohortRecount"):

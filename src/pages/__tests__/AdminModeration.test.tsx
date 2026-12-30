@@ -17,6 +17,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { deleteDoc, doc } from "firebase/firestore";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const h = vi.hoisted(() => ({
@@ -28,12 +29,17 @@ const h = vi.hoisted(() => ({
   removeIdentity: vi.fn(),
   hidden: vi.fn(),
   decide: vi.fn(),
+  moderators: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({ useUid: () => h.uid }));
 vi.mock("@/lib/adminAuth", () => ({
   isAdminUid: (uid: string | null) => uid === "admin-1",
 }));
-vi.mock("@/lib/firebase", () => ({ functions: {} }));
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ functions: {}, db: {} }));
+vi.mock("@/hooks/useBlockedUsers", () => ({
+  useBlockedUsers: () => ({ blocked: new Set() }),
+}));
 vi.mock("@/lib/activityMedia", async (original) =>
   (await import("@/test/activityMedia")).answeredMedia(await original())
 );
@@ -47,6 +53,7 @@ vi.mock("firebase/functions", () => ({
       removeProfileIdentity: h.removeIdentity,
       listHiddenContent: h.hidden,
       decideHiddenContent: h.decide,
+      listModerators: h.moderators,
     })[name] ?? vi.fn(),
 }));
 vi.mock("@/lib/toast", () => ({
@@ -56,6 +63,14 @@ vi.mock("@/lib/toast", () => ({
 import { toast } from "@/lib/toast";
 import AdminModeration from "../AdminModeration";
 import { mediaServer } from "@/test/activityMedia";
+import { db } from "@/lib/firebase";
+import {
+  delayListeners,
+  flushSnapshots,
+  resetFirestore,
+  seedFirestore,
+  setSnapshotMetadata,
+} from "@/test/firestoreHarness";
 
 function report(reportId: string, caption: string) {
   return {
@@ -102,6 +117,9 @@ const answer = (reports: unknown[]) => ({ data: { reports } });
 
 beforeEach(() => {
   h.uid = "admin-1";
+  resetFirestore();
+  h.moderators.mockReset();
+  h.moderators.mockResolvedValue({ data: { moderators: [] } });
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.error).mockReset();
   h.list.mockReset();
@@ -129,6 +147,95 @@ describe("AdminModeration — the way back", () => {
       screen.getByRole("button", { name: "Back to Support & legal" })
     );
     expect(screen.getByText("Support page")).toBeInTheDocument();
+  });
+});
+
+describe("AdminModeration — who it is for", () => {
+  const RECORD = "users/mod-1/_engine/moderator";
+  const asModerator = () => {
+    h.uid = "mod-1";
+    seedFirestore({ [RECORD]: { role: "moderator" } });
+  };
+  beforeEach(() => h.list.mockResolvedValue(answer([])));
+
+  it("gives a moderator all of it but who the moderators are", async () => {
+    asModerator();
+    renderPage();
+    expect(await screen.findByText("All clear.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Restricted accounts" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Moderators" })).toBeNull();
+    expect(h.moderators).not.toHaveBeenCalled();
+  });
+
+  it("gives the owner the moderators too, at the end", async () => {
+    renderPage();
+    expect(
+      (await screen.findAllByRole("heading", { level: 2 })).at(-1)
+    ).toHaveTextContent("Moderators");
+    await act(async () => {});
+    expect(h.moderators).toHaveBeenCalledTimes(1);
+    // Refresh reads them again.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    });
+    expect(h.moderators).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells a moderator removed with it open that they are one no longer", async () => {
+    asModerator();
+    h.list.mockResolvedValue(answer([report("r1", "First caption")]));
+    renderPage();
+    expect(await screen.findByText("First caption")).toBeInTheDocument();
+
+    await act(() => deleteDoc(doc(db, RECORD)));
+    await flushSnapshots();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "You’re no longer a moderator"
+    );
+    expect(screen.queryByText("First caption")).toBeNull();
+  });
+
+  it("asks nothing for anyone else", async () => {
+    h.uid = "someone";
+    delayListeners();
+    renderPage();
+    expect(screen.getByText("Checking your account…")).toBeInTheDocument();
+    expect(
+      await screen.findByText("This page is for Tropos moderators only.")
+    ).toBeInTheDocument();
+    for (const read of [h.list, h.restricted, h.hidden, h.moderators])
+      expect(read).not.toHaveBeenCalled();
+  });
+
+  it("says when it couldn't check, and not that they are no moderator", async () => {
+    h.uid = "mod-1";
+    setSnapshotMetadata(RECORD, { fromCache: true });
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "your account couldn’t be checked"
+    );
+  });
+
+  it("offers Dismiss alone on a report about the owner", async () => {
+    asModerator();
+    h.list.mockResolvedValue(
+      answer([
+        {
+          ...report("r1", ""),
+          targetType: "user",
+          target: { displayName: "Sam", photos: [] },
+          targetOwner: true,
+          targetHideable: false,
+        },
+      ])
+    );
+    renderPage();
+    expect(await screen.findByText(/^This is the owner’s/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeEnabled();
+    for (const name of [/^Restrict user/, /^Hide/, /^Remove photo/])
+      expect(screen.queryByRole("button", { name })).toBeNull();
   });
 });
 
