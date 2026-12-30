@@ -3,7 +3,7 @@
  * (Soc15 call 5): `route-maps/{uid}/{activityId}/{light|dark}.jpg`.
  *
  * Six things name it, and each can drift on its own without the others
- * noticing: the app's upload (routeMapUpload.ts), storage.rules (who may
+ * noticing: the server's upload (functions/lib/activityMedia.js), storage.rules (who may
  * write there), firestore.rules (the URLs a post may name), the photo
  * screen (functions/lib/photoScreen.js), the post's delete trigger
  * (functions/lib/routeMapFiles.js) and the account-deletion sweep
@@ -18,23 +18,28 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ROUTE_MAP_THEMES } from "../routeMapGeometry";
+import { ROUTE_MAP_MAX_BYTES } from "../routeMapUpload";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../..");
 const read = (file: string) => readFileSync(resolve(repoRoot, file), "utf8");
 const require = createRequire(import.meta.url);
 
-const upload = read("src/lib/routeMapUpload.ts");
+const serverMedia = require("../../../functions/lib/activityMedia.js");
 const storageRules = read("storage.rules");
 const firestoreRules = read("firestore.rules");
 
 describe("route-maps/{uid}/{activityId}/{theme}.jpg, named the same everywhere", () => {
-  it("is where the app uploads, a JPEG for each theme", () => {
-    expect(upload).toContain(
-      "ref(storage, `route-maps/${uid}/${activityId}/${theme}.jpg`)"
-    );
-    expect(upload).toContain('contentType: "image/jpeg"');
+  it("is where the server keeps what the app sends, one for each theme", () => {
     expect([...ROUTE_MAP_THEMES].sort()).toEqual(["dark", "light"]);
+    for (const id of ROUTE_MAP_THEMES) {
+      const sent = { kind: "map", activityId: "post-1", id };
+      expect(
+        serverMedia.mediaPath("u1", serverMedia.normaliseMediaRequest(sent))
+      ).toBe(`route-maps/u1/post-1/${id}.jpg`);
+    }
+    // The app's own ceiling sits under the server's.
+    expect(ROUTE_MAP_MAX_BYTES).toBeLessThan(serverMedia.MEDIA_LIMITS.map);
   });
 
   it("is what storage.rules lets the owner write: those two names, a JPEG, beside their own post", () => {
@@ -42,7 +47,7 @@ describe("route-maps/{uid}/{activityId}/{theme}.jpg, named the same everywhere",
       storageRules.indexOf("match /route-maps/{uid}/{activityId}/{name}"),
       storageRules.indexOf("// Profile photos")
     );
-    expect(block).toContain("allow get: if canReadActivityMedia(uid, activityId);");
+    expect(block).toContain("allow get: if isUploader(uid);");
     expect(block).not.toMatch(/allow (read|list)/);
     expect(block).toContain("isOwnerAndWritable(uid)");
     expect(block).toContain("name in ['light.jpg', 'dark.jpg']");

@@ -403,4 +403,57 @@ describe("useSteps foreground refresh", () => {
     await waitFor(() => expect(result.current.status).toBe("unprompted"));
     expect(result.current.steps).toBeNull();
   });
+
+  it("an answer to Apple's sheet after a switch connects nothing for the next account", async () => {
+    isHealthAvailable.mockResolvedValue(true);
+    let answer!: (result: "granted") => void;
+    requestStepsReadPermission.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    getTodayStepTotal.mockResolvedValue(7500);
+    const { result, rerender } = renderHook(() => useSteps());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    let connecting!: Promise<void>;
+    act(() => {
+      connecting = result.current.connect();
+    });
+    auth.user = { uid: "u2" };
+    rerender();
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    await act(async () => {
+      answer("granted");
+      await connecting;
+    });
+    expect(result.current.status).toBe("unprompted");
+    expect(result.current.steps).toBeNull();
+    expect(getTodayStepTotal).not.toHaveBeenCalled();
+    expect(setDocGuarded).not.toHaveBeenCalled();
+  });
+
+  it("a step count read for one account is not shown to the next", async () => {
+    isHealthAvailable.mockResolvedValue(true);
+    seedFirestore({ [FLAG_DOC]: { connected: true, primingShown: true } });
+    const { result, rerender } = renderHook(() => useSteps());
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    let count!: (total: number) => void;
+    getTodayStepTotal.mockReturnValueOnce(
+      new Promise((resolve) => {
+        count = resolve;
+      })
+    );
+    let reading!: Promise<void>;
+    act(() => {
+      reading = result.current.refresh();
+    });
+    auth.user = { uid: "u2" };
+    rerender();
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    await act(async () => {
+      count(7500);
+      await reading;
+    });
+    expect(result.current.steps).toBeNull();
+  });
 });

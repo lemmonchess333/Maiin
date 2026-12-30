@@ -115,6 +115,7 @@ export function useMealRemindersInternal(activity?: ReminderActivity) {
           nextAt.setDate(nextAt.getDate() + 1);
         await scheduleNotification({
           id: MEAL_NOTIFICATION_IDS[key],
+          uid,
           title,
           body: "Quick log keeps your day accurate.",
           scheduleAt: nextAt,

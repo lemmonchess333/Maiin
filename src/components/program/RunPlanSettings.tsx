@@ -156,8 +156,7 @@ import {
   profileNewRunnerUntil,
 } from "@/features/program/newRunner";
 import { getNutritionPhase } from "@/lib/nutritionPhase";
-import { httpsCallable } from "firebase/functions";
-import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
+import { AccountChangedError, callForAccount } from "@/lib/accountCall";
 import {
   localDateString,
   parseLocalDate,
@@ -1407,11 +1406,7 @@ export default function RunPlanSettings({
       // ONE atomic commit: configurePlan batches the profile merge and the
       // programState set together (functions/index.js). The old two-write
       // path could land the goal and lose the plan.
-      const configurePlanCallable = httpsCallable(
-        getFirebaseFunctions(),
-        "configurePlan"
-      );
-      await configurePlanCallable({
+      await callForAccount(profile.uid, "configurePlan", {
         baseProgramState: programState ?? null,
         // Switching to free running can end the pause in the new plan.
         ...(programState?.runPlan?.pause && { supportsTrainingPause: true }),
@@ -1453,6 +1448,7 @@ export default function RunPlanSettings({
         { id: "run-plan" }
       );
     } catch (e) {
+      if (e instanceof AccountChangedError) return;
       logger.error("[RunPlanSettings] save failed", e);
       const conflict = (e as { code?: string })?.code?.endsWith(
         "failed-precondition"
@@ -1550,6 +1546,7 @@ export default function RunPlanSettings({
       }
       toast.success("Running stopped", { id: "run-plan" });
     } catch (e) {
+      if (e instanceof AccountChangedError) return;
       logger.error("[RunPlanSettings] stop running failed", e);
       const conflict = (e as { code?: string })?.code?.endsWith(
         "failed-precondition"

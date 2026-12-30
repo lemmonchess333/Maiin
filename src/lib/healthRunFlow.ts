@@ -30,10 +30,11 @@
 import { isNativePlatform } from "./platform";
 import {
   addedHealthRuns,
+  answerHere,
+  answersHere,
   askedHealthRunsHere,
   dropAddedHealthRuns,
   foundHealthRunsHere,
-  rememberChoiceHere,
   rememberFoundHealthRuns,
   runImportChoiceHere,
   subscribeAddedHealthRuns,
@@ -204,12 +205,15 @@ export function turnOffHealthRuns(uid: string) {
     setHealthRuns(uid, { phase: "unavailable", found: [] });
     return;
   }
-  /* This phone knows at once; the account as soon as its module is in. */
-  rememberChoiceHere(uid, "off");
+  /* This phone knows at once, and holds it until the account does; the
+     account as soon as its module is in. */
+  answerHere(uid, "off");
   setHealthRuns(uid, { phase: "off", found: [] });
-  void loadAccountMemory().then(({ saveRunImportChoice }) =>
-    saveRunImportChoice(uid, "off")
-  );
+  const told = answersHere();
+  void loadAccountMemory().then(({ saveRunImportChoice }) => {
+    // Unless they have changed their mind while it loaded.
+    if (answersHere() === told) saveRunImportChoice(uid, "off");
+  });
 }
 
 /** Home has said the added runs. */

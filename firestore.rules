@@ -1564,7 +1564,7 @@ service cloud.firestore {
           'muscleGroups', 'exercises',
           'prHit', 'prExercise', 'prWeight', 'prCount',
           'challengeMilestone', 'badgeEarned',
-          'routePreview', 'routeMap', 'caption', 'moments',
+          'routePreview', 'routeEnds', 'routeMap', 'caption', 'moments',
           'circuit'
         ])
         // Required fields + types
@@ -1604,6 +1604,13 @@ service cloud.firestore {
           !('routePreview' in request.resource.data.keys())
           || (request.resource.data.routePreview is list
               && request.resource.data.routePreview.size() <= 100)
+        )
+        // Whether the route's start and finish are off it already. The
+        // server reads it when the author's settings change
+        // (functions/lib/sharedRoute.js).
+        && (
+          !('routeEnds' in request.resource.data.keys())
+          || request.resource.data.routeEnds in ['hidden', 'shown']
         )
         // The map image (Soc15 call 5) is named by the author's app once
         // the post exists (the update below); a create may carry only the
@@ -1800,6 +1807,9 @@ service cloud.firestore {
             // This post's own two images, of a route it shares
             // (src/lib/routeMapUpload.ts). Never taken off once named.
             && sharesRoute(resource.data)
+            // Its route was cut on the server since: the author's phone
+            // drew the image from the one it posted.
+            && !('routeMapOff' in resource.data)
             && isRouteMap(request.resource.data.routeMap,
                           resource.data.authorId, activityId)
             // A restricted account adds nothing others see (S4e), as a

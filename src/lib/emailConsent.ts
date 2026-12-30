@@ -22,9 +22,8 @@
  * and you add a version; emailConsentWording.test.ts fails on an edited
  * one.
  */
-import { httpsCallable } from "firebase/functions";
 import type { FieldValue, Timestamp } from "firebase/firestore";
-import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
+import { callForAccount } from "@/lib/accountCall";
 
 export type EmailKind = "weeklyReview" | "winBack";
 
@@ -95,20 +94,20 @@ export function emailConsentAnswered(
 
 export type EmailConsentChanges = Partial<Record<EmailKind, boolean>>;
 
-/** Turn one or both emails on or off. Resolves to both answers as the
- *  server now holds them. */
+/** Turn one or both emails on or off for the account `uid`. Resolves to
+ *  both answers as the server now holds them. */
 export async function setEmailConsent(
+  uid: string,
   changes: EmailConsentChanges
 ): Promise<Record<EmailKind, boolean>> {
-  const call = httpsCallable<
+  const { emailConsent } = await callForAccount<
     EmailConsentChanges & { wording: number },
     { emailConsent: Record<EmailKind, boolean> }
-  >(getFirebaseFunctions(), "setEmailConsent");
-  const result = await call({
+  >(uid, "setEmailConsent", {
     ...changes,
     wording: CURRENT_EMAIL_CONSENT_WORDING,
   });
-  return result.data.emailConsent;
+  return emailConsent;
 }
 
 /** Settings' footer under the switches: where the email goes, and that an

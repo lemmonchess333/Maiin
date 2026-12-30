@@ -1,3 +1,4 @@
+import { AccountChangedError } from "@/lib/accountCall";
 import { cn } from "@/lib/utils";
 import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { DURATION_FAST, DURATION_INSTANT, EASE_OUT } from "@/lib/motion";
@@ -609,6 +610,7 @@ export default function LiftSessionView({
       }
       toast.success(`Lift days rebuilt for ${String(length)} min`);
     } catch (err) {
+      if (err instanceof AccountChangedError) return;
       logger.error("[Program] rebuild for length failed:", err);
       const { planSaveRejection } =
         await import("@/features/program/liftPlanRebuild");

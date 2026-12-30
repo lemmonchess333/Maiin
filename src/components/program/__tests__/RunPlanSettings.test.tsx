@@ -47,10 +47,14 @@ const configureSpy = vi.fn(async (..._args: unknown[]) => ({ data: {} }));
 vi.mock("firebase/functions", () => ({
   httpsCallable: () => configureSpy,
 }));
+/** Whose account is signed in: the profile the page is drawn for. */
+const auth = vi.hoisted(() => ({
+  currentUser: null as { uid: string } | null,
+}));
 vi.mock("@/lib/firebase", () => ({
   functions: {},
   db: {},
-  auth: {},
+  auth,
   storage: {},
 }));
 
@@ -148,6 +152,7 @@ function renderPage(
   programme: Programme = {}
 ) {
   const refreshProfile = vi.fn().mockResolvedValue(undefined);
+  auth.currentUser = { uid: profile.uid };
   const page = ({ readiness = "ready", programState = null }: Programme) => (
     <MemoryRouter initialEntries={[path]}>
       <RunPlanSettings
