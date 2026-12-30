@@ -9825,3 +9825,29 @@ Known and left:
 - `unit` could run over two machines. It is the required check, and GitHub
   counts a job skipped because another failed as passed, so the joining job
   needs `if: always()` and must fail unless every part passed.
+
+## VoiceOver follows the app (30 December 2026)
+
+Focus was tested by keyboard in Chromium (`e2e/focusFollows.auth.spec.ts`).
+What VoiceOver says, and whether the keyboard or a ring appears, needs an
+iPhone.
+
+- [ ] **Sheets.** With VoiceOver on, open Water, Quick start and Notifications.
+      Passing: it reads the sheet's name first, and on close is back on the
+      button.
+- [ ] **Pages.** Open Settings, then Units & appearance, then go back. Passing:
+      it reads the page's heading, then lands on the row.
+- [ ] **The tab bar.** Change tabs on the iPhone's own bar. Passing: VoiceOver
+      stays on the bar.
+- [ ] **A workout.** Start one and close it. Passing: it reads the workout's
+      name, then is back on Start.
+- [ ] **The feed.** Set the rotor to Headings. Passing: one swipe moves one
+      post, by its author's name.
+- [ ] **By finger, VoiceOver off.** Close several sheets. Passing: no ring shows
+      on anything and the keyboard stays down.
+
+Known and left:
+
+- The live run's screens (countdown, running, paused, locked) have no heading,
+  so focus stays on the page after Start.
+- A dialog still opens on its first control, not on its title.

@@ -196,6 +196,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- VoiceOver goes into a sheet as it opens and back to the button you pressed
+  as it closes. A new page starts at its heading, going back returns you to
+  the row you left by, and the feed can be read a post at a time.
 - Changing your running days keeps a long run or faster session you have
   already done, a race always shows on its own day, and the week you join counts
   a workout done on a rest day.
