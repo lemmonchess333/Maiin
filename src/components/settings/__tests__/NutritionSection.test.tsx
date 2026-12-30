@@ -689,14 +689,15 @@ describe("NutritionSection — target drift notice", () => {
     renderDrift({});
     const notice = screen.getByText(/Your body has changed since this target/);
     expect(notice.textContent).toContain("\u22120.33 kg/wk"); // what it now is
-    expect(notice.textContent).toContain("\u22120.50 kg/wk"); // what was picked
+    // What was picked, as the pace picker on this screen says it.
+    expect(notice.textContent).toContain("not the 0.5 kg a week you picked");
   });
 
   it("uses pounds for both drift paces and the recalculation action", () => {
     renderDrift({ preferredWeightUnit: "lbs" });
     const notice = screen.getByText(/Your body has changed since this target/);
     expect(notice.textContent).toContain("\u22120.73 lb/wk");
-    expect(notice.textContent).toContain("\u22121.10 lb/wk");
+    expect(notice.textContent).toContain("not the 1 lb a week you picked");
     expect(
       screen.getByRole("button", { name: "Recalculate for 172.0 lb" })
     ).toBeInTheDocument();
@@ -985,7 +986,7 @@ describe("NutritionSection — body-weight units", () => {
     expect(screen.getByText("168.7")).toBeInTheDocument();
     expect(screen.getByText("lb target")).toBeInTheDocument();
     expect(
-      screen.getByRole("radio", { name: /Steady 1.10 lb\/wk/ })
+      screen.getByRole("radio", { name: "Steady 1 lb" })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Raise goal weight" }));
     expect(screen.getByText("169.7")).toBeInTheDocument();
@@ -993,7 +994,7 @@ describe("NutritionSection — body-weight units", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lower goal weight" }));
     expect(screen.getByText("168.7")).toBeInTheDocument();
     expect(onGoal).toHaveBeenLastCalledWith(lbToKg(168.7));
-    fireEvent.click(screen.getByRole("radio", { name: /Fast 1.65 lb\/wk/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Fast 1.5 lb" }));
     expect(onRate).toHaveBeenCalledWith(0.75);
   });
 
@@ -1005,7 +1006,7 @@ describe("NutritionSection — body-weight units", () => {
     expect(onGoal).toHaveBeenLastCalledWith(77);
     fireEvent.click(screen.getByRole("button", { name: "Lower goal weight" }));
     expect(onGoal).toHaveBeenLastCalledWith(76.5);
-    fireEvent.click(screen.getByRole("radio", { name: /Fast 0.75 kg\/wk/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Fast 0.75 kg" }));
     expect(onRate).toHaveBeenCalledWith(0.75);
   });
 

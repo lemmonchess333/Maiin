@@ -30,6 +30,8 @@
  * speculative helpers are exactly what it refuses.
  */
 
+import { US_REGIONS, deviceRegion } from "@/lib/deviceRegion";
+
 /** The unit a user reads distances and paces in. Storage is always metric. */
 export type DistanceUnit = "km" | "mi";
 
@@ -103,6 +105,17 @@ export function resolveDistanceUnit(
   preferred: string | null | undefined
 ): DistanceUnit {
   return preferred === "mi" ? "mi" : "km";
+}
+
+/**
+ * The unit setup starts on, from the phone's region: miles in the US and
+ * its territories, kilometres everywhere else. Setup asks a runner, who can
+ * tap the other; a phone in the UK starts on kilometres, as every account
+ * did before setup asked.
+ */
+export function deviceDistanceUnit(): DistanceUnit {
+  const region = deviceRegion();
+  return region !== null && US_REGIONS.has(region) ? "mi" : "km";
 }
 
 /** Distance in the display unit, from metres. */

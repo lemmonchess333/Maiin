@@ -1,241 +1,377 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+/**
+ * The Tropos backup, out and back: what `exportBackupJson` writes and
+ * `importBackupJson` puts back, against the one Firestore fake.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  commitBulkImportWrites: vi.fn().mockResolvedValue(0),
-}));
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 
-vi.mock("@/lib/bulkImportWrite", () => ({
-  commitBulkImportWrites: (...args: unknown[]) =>
-    mocks.commitBulkImportWrites(...args),
-}));
-
+import { Timestamp } from "firebase/firestore";
+import {
+  allPaths,
+  batchLog,
+  failNextFirestore,
+  readDoc,
+  resetFirestore,
+  seedFirestore,
+  writeLog,
+} from "@/test/firestoreHarness";
+import { savedRunDoc, savedWorkoutDoc } from "@/test/sessionFixtures";
+import { builtInCircuit } from "@/features/circuit/builtInCircuits";
+import { BACKUP_KINDS } from "@/lib/backupFormat";
+import { circuitWorkoutFields } from "@/lib/circuitCompletion";
+import { exportBackupJson } from "@/lib/export";
+import { ImportConnectionError } from "@/lib/importExisting";
 import {
   JsonArchiveImportError,
-  importFullBackupJson,
-  parseFullBackupJson,
+  importBackupJson,
+  parseBackupJson,
 } from "@/lib/jsonArchiveImport";
 
+const ME = "users/me";
+const NEW = "users/new";
 const TODAY = "2026-10-25";
+const at = (iso: string) => Timestamp.fromDate(new Date(iso));
 
-function buildSampleArchive() {
-  return JSON.stringify({
-    schemaVersion: 1,
-    exportedAt: "2026-10-25T10:00:00.000Z",
-    workouts: [
-      {
-        date: "2026-10-20",
-        exercises: [
-          {
-            name: "Bench Press",
-            sets: [
-              { set: 1, weightKg: 80, reps: 8, type: "working", rpe: 8 },
-              { set: 2, weightKg: 80, reps: 8, type: "working", rpe: 8.5 },
-            ],
-          },
-          {
-            name: "Custom Cable Fly",
-            sets: [{ set: 1, weightKg: 15, reps: 12, type: "working" }],
-          },
-        ],
+type Docs = Record<string, Record<string, unknown>>;
+
+/** One of everything a backup holds, as the app saves it. */
+function everything(): Docs {
+  return {
+    "workouts/bench": savedWorkoutDoc("2026-10-20", {
+      notes: "Felt strong",
+      totalVolume: 800,
+      programmeCompletion: { context: { dayIndex: 1 }, policy: {} },
+    }),
+    "workouts/circuit": circuitWorkoutFields({
+      uid: "me",
+      completionId: "c1",
+      startedAt: new Date(2026, 8, 7, 7).getTime(),
+      circuit: builtInCircuit({ kit: "minimal", minutes: 10 }),
+      outcome: {
+        intervalsDone: 10,
+        roundsDone: 2,
+        workSecondsDone: 400,
+        activeSeconds: 580,
+        finished: true,
+        effort: "hard",
       },
-      {
-        date: "2026-10-21",
-        exercises: [],
-        circuit: { name: "Quick 10", roundsDone: 3, activeSeconds: 540 },
-      },
-    ],
-    runs: [
-      {
-        date: "2026-10-21",
-        distanceKm: 8.5,
-        durationSec: 2550,
-        avgPaceSecPerKm: 300,
-        elevationGainM: 65,
-        activityType: "tempo",
-      },
-      {
-        date: "2026-10-22",
-        distanceKm: 5,
-        durationSec: 1650,
-        avgPaceSecPerKm: 330,
-        elevationGainM: 0,
-        activityType: "easy",
-        place: "treadmill",
-      },
-    ],
-    meals: [
-      {
-        date: "2026-10-22",
-        name: "Oats and whey",
-        calories: 520,
-        proteinG: 42,
-        carbsG: 62,
-        fatG: 10,
-      },
-    ],
-    bodyweight: [
-      { date: "2026-10-20", weightKg: 76.2 },
-      { date: "2026-10-20", weightKg: 76.0 },
-      { date: "2026-10-21", weightKg: 75.8 },
-      { date: "2026-11-15", weightKg: 75.0 }, // future: ignored
-    ],
-  });
+      bodyweightKg: 70,
+    }),
+    "runs/morning": savedRunDoc("2026-10-21", {
+      notes: "Canal and back",
+      relativeEffort: "harder",
+      heartRate: { avg: 148, max: 171, source: "watch" },
+      healthImport: { recordedByDevice: true, workoutId: "hk-1" },
+      splits: [{ km: 1, seconds: 301.5 }],
+      startedAt: at("2026-10-21T06:30:00.250Z"),
+      points: [
+        { lat: 51.507351, lon: -0.127758, altitude: 12.5, timestamp: 1.7e12 },
+        { lat: 51.508, lon: -0.128, altitude: null, timestamp: 1.7e12 + 4000 },
+      ],
+      isInvalid: false,
+      savedAnyway: false,
+    }),
+    "meals/oats": {
+      date: "2026-10-22",
+      foodName: "Oats and whey",
+      meal: "breakfast",
+      items: [{ name: "Oats", calories: 380 }],
+      totalCalories: 520,
+      totalProtein: 42,
+      totalCarbs: 62,
+      totalFat: 10,
+      totalFiber: 9,
+      totalMicros: { iron: 4.2 },
+      createdAt: at("2026-10-22T07:10:00Z"),
+      deletedAt: null,
+    },
+    "dailyNutrition/2026-10-22": {
+      date: "2026-10-22",
+      targetCalories: 2400,
+      targetProtein: 150,
+      targetCarbs: 260,
+      targetFat: 80,
+    },
+    "bodyweightLogs/2026-10-20": {
+      date: "2026-10-20",
+      weight: 76.2,
+      source: "manual",
+      updatedAt: at("2026-10-20T07:00:00Z"),
+    },
+    "waterLog/2026-10-20": { ml: 2250, targetMl: 2500 },
+    "savedRoutines/push": {
+      name: "Push day",
+      sourceAuthorId: "me",
+      sourceAuthorName: "Sam",
+      exercises: [
+        {
+          exerciseId: "bench-press",
+          summary: "3 × 8 × 60 kg",
+          setCount: 3,
+          targetReps: 8,
+          targetWeightKg: 60,
+        },
+      ],
+      createdAt: at("2026-10-01T09:00:00Z"),
+    },
+    "savedRoutes/canal": {
+      name: "Canal loop",
+      distanceMeters: 5120,
+      source: "run",
+      coords: [-0.127758, 51.507351, -0.128, 51.508],
+      createdAt: at("2026-10-02T09:00:00Z"),
+    },
+    "foodFavourites/flat-white": {
+      name: "Flat white",
+      calories: 120,
+      protein: 6.5,
+      carbs: 9,
+      fat: 6,
+      pinned: true,
+      lastUsed: at("2026-10-23T09:00:00Z"),
+      useCount: 14,
+    },
+    "shoes/daily": {
+      name: "Daily",
+      brand: "Asics",
+      totalKm: 412.4,
+      maxKm: 800,
+      isDefault: true,
+      retired: false,
+      addedAt: at("2026-05-01T09:00:00Z"),
+    },
+    "checkins/2026-10-12": {
+      weekKey: "2026-10-12",
+      feel: "good_fit",
+      focus: "runs",
+      createdAt: 1.79e12,
+    },
+  };
 }
 
+const under = (root: string, docs: Docs): Docs =>
+  Object.fromEntries(
+    Object.entries(docs).map(([path, data]) => [`${root}/${path}`, data])
+  );
+
+/** An account's documents, by collection and id. */
+function account(root: string): Docs {
+  return Object.fromEntries(
+    allPaths()
+      .filter((path) => path.startsWith(`${root}/`))
+      .map((path) => [path.slice(root.length + 1), readDoc(path)!])
+      .filter(([path]) => !String(path).startsWith("stats/"))
+  );
+}
+
+const online = (onLine: boolean) =>
+  Object.defineProperty(globalThis, "navigator", {
+    value: { onLine },
+    configurable: true,
+  });
+
 beforeEach(() => {
-  vi.clearAllMocks();
+  resetFirestore();
+  online(true);
 });
+afterEach(() => online(true));
 
-describe("parseFullBackupJson", () => {
-  it("parses workouts, runs, meals, and bodyweight from a schemaVersion 1 Tropos backup", () => {
-    const parsed = parseFullBackupJson(buildSampleArchive(), {
-      weightKg: 76,
-      todayKey: TODAY,
+describe("a Tropos backup", () => {
+  it("holds one of everything here, so nothing it names is untested", () => {
+    const kinds = new Set(
+      Object.keys(everything()).map((p) => p.split("/")[0])
+    );
+    expect([...kinds].sort()).toEqual(
+      BACKUP_KINDS.map((kind) => kind.collection).sort()
+    );
+  });
+
+  it("puts every record back as it was, under its own id, in an empty account", async () => {
+    seedFirestore(under(ME, everything()));
+    const file = await exportBackupJson("me");
+
+    const count = Object.keys(everything()).length;
+    expect(await importBackupJson("new", file, { todayKey: TODAY })).toEqual({
+      restored: count,
+      alreadyHere: 0,
+      unread: 0,
     });
-
-    expect(parsed.workouts).toHaveLength(1);
-    expect(parsed.runs).toHaveLength(2);
-    expect(parsed.meals).toHaveLength(1);
-    expect(parsed.bodyweight).toHaveLength(2);
-    expect(parsed.totalItems).toBe(6);
-
-    expect(parsed.workouts[0].docId).toMatch(/^json-[0-9a-f]{8}$/);
-    expect(parsed.workouts[0].data.totalVolume).toBe(1460);
-
-    expect(parsed.runs[0].data.activityType).toBe("tempo");
-    expect(parsed.runs[0].data.distance).toBe(8500);
-    expect(parsed.runs[1].data.place).toBe("treadmill");
-
-    expect(parsed.meals[0].data.foodName).toBe("Oats and whey");
-    expect(parsed.meals[0].data.totalCalories).toBe(520);
-
-    expect(parsed.bodyweight.map((b) => [b.date, b.weightKg])).toEqual([
-      ["2026-10-20", 76],
-      ["2026-10-21", 75.8],
-    ]);
+    const back = everything();
+    // The person's own routine is theirs on the new account too, so its
+    // loads still show.
+    back["savedRoutines/push"].sourceAuthorId = "new";
+    expect(account(NEW)).toStrictEqual(back);
   });
 
-  it("produces deterministic IDs so re-importing a backup is idempotent", () => {
-    const raw = buildSampleArchive();
-    const first = parseFullBackupJson(raw, { todayKey: TODAY });
-    const second = parseFullBackupJson(raw, { todayKey: TODAY });
+  it("adds nothing to the account it came from", async () => {
+    seedFirestore(under(ME, everything()));
+    const file = await exportBackupJson("me");
 
-    expect(first.workouts[0].docId).toBe(second.workouts[0].docId);
-    expect(first.runs.map((r) => r.docId)).toEqual(
-      second.runs.map((r) => r.docId)
-    );
-    expect(first.meals[0].docId).toBe(second.meals[0].docId);
-    expect(first.bodyweight.map((b) => b.docId)).toEqual(
-      second.bodyweight.map((b) => b.docId)
-    );
+    const count = Object.keys(everything()).length;
+    expect(await importBackupJson("me", file, { todayKey: TODAY })).toEqual({
+      restored: 0,
+      alreadyHere: count,
+      unread: 0,
+    });
+    expect(writeLog()).toEqual([]);
+    expect(account(ME)).toEqual(everything());
   });
 
-  it("throws typed JsonArchiveImportError for invalid JSON, unsupported schema, or empty backups", () => {
-    expect(() => parseFullBackupJson("{bad json")).toThrowError(
-      JsonArchiveImportError
+  it("brings back what was deleted since, and leaves later edits alone", async () => {
+    seedFirestore(under(ME, everything()));
+    const file = await exportBackupJson("me");
+
+    resetFirestore();
+    const now = everything();
+    delete now["runs/morning"];
+    now["workouts/bench"].notes = "Edited since";
+    // A deleted meal is kept a while, marked.
+    now["meals/oats"].deletedAt = at("2026-10-24T08:00:00Z");
+    seedFirestore(under(ME, now));
+
+    expect(
+      await importBackupJson("me", file, { todayKey: TODAY })
+    ).toMatchObject({ restored: 2 });
+    expect(account(ME)).toEqual({
+      ...everything(),
+      "workouts/bench": now["workouts/bench"],
+    });
+  });
+
+  it("leaves out what was deleted, and what only means something where it is", async () => {
+    const docs = everything();
+    docs["workouts/bench"].sharedActivityId = "post-1";
+    docs["bodyweightLogs/2026-10-20"].editReceipt = { before: null };
+    docs["waterLog/2026-10-20"].waterReceipts = { a: { ml: 250 } };
+    docs["meals/gone"] = {
+      ...docs["meals/oats"],
+      deletedAt: at("2026-10-24T08:00:00Z"),
+    };
+    docs["runs/thrown-away"] = savedRunDoc("2026-10-19", {
+      isInvalid: true,
+      savedAnyway: false,
+    });
+    // Someone else's session, kept as a routine before loads were left out.
+    docs["savedRoutines/push"].sourceAuthorId = "someone";
+    seedFirestore(under(ME, docs));
+
+    const file = await exportBackupJson("me");
+    expect(file).not.toMatch(
+      /post-1|editReceipt|waterReceipts|"gone"|thrown-away|60 kg/
     );
-    try {
-      parseFullBackupJson(JSON.stringify({ schemaVersion: 2 }));
-    } catch (err) {
-      expect(err).toBeInstanceOf(JsonArchiveImportError);
-      expect((err as JsonArchiveImportError).code).toBe(
-        "ARCHIVE_UNSUPPORTED_SCHEMA"
-      );
-    }
-    try {
-      parseFullBackupJson(
-        JSON.stringify({
-          schemaVersion: 1,
-          workouts: [],
-          runs: [],
-          meals: [],
-          bodyweight: [],
-        })
-      );
-    } catch (err) {
-      expect(err).toBeInstanceOf(JsonArchiveImportError);
-      expect((err as JsonArchiveImportError).code).toBe("ARCHIVE_EMPTY");
-    }
+    expect(JSON.parse(file).savedRoutines[0]).toMatchObject({
+      sourceAuthorId: "someone",
+      exercises: [{ summary: "3 × 8", targetWeightKg: 0 }],
+    });
+    expect(JSON.parse(file).meals).toHaveLength(1);
+    expect(JSON.parse(file).runs).toHaveLength(1);
+  });
+
+  it("keeps the account’s own default shoe the default", async () => {
+    seedFirestore(under(ME, everything()));
+    const file = await exportBackupJson("me");
+    seedFirestore({
+      [`${NEW}/shoes/race`]: { ...everything()["shoes/daily"], name: "Race" },
+    });
+    await importBackupJson("new", file, { todayKey: TODAY });
+    expect(readDoc(`${NEW}/shoes/daily`)).toMatchObject({ isDefault: false });
+    expect(readDoc(`${NEW}/shoes/race`)).toMatchObject({ isDefault: true });
+  });
+
+  it("sends no more than a commit can carry when the runs hold their routes", async () => {
+    const points = Array.from({ length: 500 }, (_, i) => ({
+      lat: 51.5 + i / 1e5,
+      lon: -0.12 - i / 1e5,
+      altitude: 12.345678901234,
+      accuracy: 5.4321,
+      speed: 2.987654321,
+      timestamp: 1.7e12 + i * 4000,
+      rawLat: 51.5 + i / 1e5,
+      rawLon: -0.12 - i / 1e5,
+    }));
+    seedFirestore(
+      Object.fromEntries(
+        Array.from({ length: 60 }, (_, i) => [
+          `${ME}/runs/r${i}`,
+          savedRunDoc("2026-10-20", { points }),
+        ])
+      )
+    );
+    const file = await exportBackupJson("me");
+    expect(
+      await importBackupJson("new", file, { todayKey: TODAY })
+    ).toMatchObject({ restored: 60 });
+    expect(batchLog().length).toBeGreaterThan(1);
+    for (const batch of batchLog()) expect(batch.length).toBeLessThan(25);
+  });
+
+  it("is all of it or nothing: no file without the server’s answer", async () => {
+    seedFirestore(under(ME, everything()));
+    failNextFirestore("getDocs", { path: `${ME}/runs`, code: "unavailable" });
+    await expect(exportBackupJson("me")).rejects.toThrow(ImportConnectionError);
+    online(false);
+    await expect(exportBackupJson("me")).rejects.toThrow(ImportConnectionError);
+  });
+
+  it("does not restore offline, where it could not see what is here", async () => {
+    seedFirestore(under(ME, everything()));
+    const file = await exportBackupJson("me");
+    online(false);
+    await expect(
+      importBackupJson("me", file, { todayKey: TODAY })
+    ).rejects.toThrow(ImportConnectionError);
+    expect(writeLog()).toEqual([]);
   });
 });
 
-describe("restoring a hold's unit", () => {
-  it("reads a hold as seconds from a backup written before the unit was", () => {
-    const parsed = parseFullBackupJson(
-      JSON.stringify({
-        schemaVersion: 1,
-        workouts: [
-          {
-            date: "2026-10-20",
-            exercises: [
-              { name: "Plank", sets: [{ weightKg: 0, reps: 60 }] },
-              { name: "Bench Press", sets: [{ weightKg: 80, reps: 5 }] },
-            ],
-          },
+describe("parseBackupJson", () => {
+  const backup = (kinds: Record<string, unknown>) =>
+    JSON.stringify({ schemaVersion: 2, ...kinds });
+  const code = (text: string) => {
+    try {
+      parseBackupJson(text, TODAY);
+    } catch (error) {
+      return (error as JsonArchiveImportError).code;
+    }
+    return null;
+  };
+
+  it("counts the records it cannot read, and keeps the rest", () => {
+    const { kinds, unread } = parseBackupJson(
+      backup({
+        bodyweightLogs: [
+          { id: "2026-10-20", date: "2026-10-20", weight: 76 },
+          { id: "2026-10-21", date: "2026-10-20", weight: 76 },
+          { id: "2026-10-22", date: "2026-10-22", weight: 7600 },
+          // Dated after today.
+          { id: "2026-11-20", date: "2026-11-20", weight: 76 },
         ],
+        workouts: [
+          { date: "2026-10-20", exercises: [] },
+          { id: "a/meals/b", date: "2026-10-20", exercises: [] },
+          { id: "ok", date: "2026-10-20", exercises: [] },
+          { id: "bad", date: "2026-10-20", exercises: ["Bench"] },
+          null,
+        ],
+        runs: [{ id: "r", distance: 5000, duration: 1500, completedAt: "now" }],
       }),
-      { todayKey: TODAY }
+      TODAY
     );
-    const exercises = parsed.workouts[0].data.exercises as {
-      exerciseId: string;
-      repUnit?: string;
-    }[];
-    expect(exercises.map((ex) => [ex.exerciseId, ex.repUnit])).toEqual([
-      ["plank", "seconds"],
-      ["bench-press", undefined],
+    expect(kinds.flatMap(({ records }) => [...records.keys()])).toEqual([
+      "ok",
+      "2026-10-20",
     ]);
+    expect(unread).toBe(8);
   });
-});
 
-describe("importFullBackupJson", () => {
-  it("queues durable writes across all four collections and flushes when online", async () => {
-    const summary = await importFullBackupJson("user-1", buildSampleArchive(), {
-      weightKg: 76,
-      todayKey: TODAY,
-    });
-
-    expect(summary).toEqual({
-      workouts: 1,
-      runs: 2,
-      meals: 1,
-      bodyweight: 2,
-      totalItems: 6,
-    });
-    expect(mocks.commitBulkImportWrites).toHaveBeenCalledOnce();
-    const [uid, writes] = mocks.commitBulkImportWrites.mock.calls[0];
-    expect(uid).toBe("user-1");
-    expect(writes).toHaveLength(6);
-    expect(writes).toContainEqual(
-      expect.objectContaining({
-        collectionPath: "users/user-1/workouts",
-        docId: expect.stringMatching(/^json-[0-9a-f]{8}$/),
-        data: expect.objectContaining({ date: "2026-10-20" }),
-      })
+  it("says why a file is not one it can restore", () => {
+    expect(code("{bad json")).toBe("ARCHIVE_INVALID_JSON");
+    expect(code("[]")).toBe("ARCHIVE_UNSUPPORTED_SCHEMA");
+    expect(code(JSON.stringify({ schemaVersion: 1, workouts: [] }))).toBe(
+      "ARCHIVE_UNSUPPORTED_SCHEMA"
     );
-    expect(writes).toContainEqual(
-      expect.objectContaining({
-        collectionPath: "users/user-1/runs",
-        docId: expect.stringMatching(/^json-[0-9a-f]{8}$/),
-        data: expect.objectContaining({ date: "2026-10-21", distance: 8500 }),
-      })
-    );
-    expect(writes).toContainEqual(
-      expect.objectContaining({
-        collectionPath: "users/user-1/meals",
-        docId: expect.stringMatching(/^json-[0-9a-f]{8}$/),
-        data: expect.objectContaining({
-          date: "2026-10-22",
-          totalCalories: 520,
-        }),
-      })
-    );
-    expect(writes).toContainEqual(
-      expect.objectContaining({
-        collectionPath: "users/user-1/bodyweightLogs",
-        docId: "2026-10-21",
-        merge: true,
-        data: expect.objectContaining({ date: "2026-10-21", weight: 75.8 }),
-      })
-    );
+    expect(code(backup({ workouts: [], runs: [] }))).toBe("ARCHIVE_EMPTY");
   });
 });

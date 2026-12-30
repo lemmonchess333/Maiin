@@ -26,7 +26,7 @@ vi.mock("@/lib/auth", () => ({
   useUid: () => mockUid,
 }));
 
-import { useShoes } from "../useShoes";
+import { useShoes, type MileageRecount } from "../useShoes";
 import {
   seedFirestore,
   resetFirestore,
@@ -41,8 +41,11 @@ import {
   releaseRead,
 } from "@/test/firestoreHarness";
 import { savedRunDoc } from "@/test/sessionFixtures";
+import { Timestamp } from "firebase/firestore";
+import { parseLocalDate } from "@/lib/dateHelpers";
 
 const DAY = "2026-06-01";
+const addedOn = (day: string) => Timestamp.fromDate(parseLocalDate(day));
 
 function shoe(name: string, over: Record<string, unknown> = {}) {
   return {
@@ -52,6 +55,7 @@ function shoe(name: string, over: Record<string, unknown> = {}) {
     maxKm: 600,
     isDefault: false,
     retired: false,
+    addedAt: addedOn("2026-01-10"),
     alert85Shown: false,
     alert100Shown: false,
     ...over,
@@ -74,7 +78,7 @@ describe("loading", () => {
   it("sorts retired shoes to the bottom and defaults missing fields", async () => {
     seedFirestore({
       "users/u1/shoes/old": shoe("Old", { retired: true }),
-      "users/u1/shoes/new": { name: "New" }, // sparse legacy doc
+      "users/u1/shoes/new": { name: "New" },
     });
     const result = await mounted();
 
@@ -216,6 +220,39 @@ describe("setDefault / retireShoe", () => {
   });
 });
 
+describe("unretireShoe", () => {
+  it("puts a retired pair back into use with its mileage, beside the default", async () => {
+    seedFirestore({
+      "users/u1/shoes/a": shoe("A", { isDefault: true }),
+      "users/u1/shoes/old": shoe("Old", { retired: true, totalKm: 742.5 }),
+    });
+    const result = await mounted();
+    await act(async () => {
+      await result.current.unretireShoe("old");
+    });
+    await flushSnapshots();
+    expect(result.current.activeShoes.map((s) => s.id)).toContain("old");
+    expect(readDoc("users/u1/shoes/old")).toMatchObject({
+      retired: false,
+      isDefault: false,
+      totalKm: 742.5,
+    });
+    expect(result.current.defaultShoe?.id).toBe("a");
+  });
+
+  it("makes it the default when no other pair is in use", async () => {
+    seedFirestore({ "users/u1/shoes/old": shoe("Old", { retired: true }) });
+    const result = await mounted();
+    await act(async () => {
+      await result.current.unretireShoe("old");
+    });
+    expect(readDoc("users/u1/shoes/old")).toMatchObject({
+      retired: false,
+      isDefault: true,
+    });
+  });
+});
+
 describe("updateMileage", () => {
   it("accrues to one decimal and fires each threshold once", async () => {
     seedFirestore({
@@ -252,7 +289,7 @@ describe("updateMileage", () => {
 });
 
 describe("reconcileMileageFromRuns", () => {
-  it("rebuilds totals from run history, attributing legacy runs to the default", async () => {
+  it("rebuilds totals from run history, a run with no shoe saved counting for the default pair", async () => {
     seedFirestore({
       "users/u1/shoes/a": shoe("A", { isDefault: true, totalKm: 999 }),
       "users/u1/shoes/b": shoe("B", { totalKm: 999 }),
@@ -273,14 +310,57 @@ describe("reconcileMileageFromRuns", () => {
     });
     const result = await mounted();
 
-    let summary: { updated: number; totalRuns: number } | undefined;
+    let summary: MileageRecount | undefined;
     await act(async () => {
       summary = await result.current.reconcileMileageFromRuns();
     });
 
-    expect(summary).toEqual({ updated: 2, totalRuns: 3 });
+    expect(summary).toEqual({ totalRuns: 3, counted: 3, olderWithoutShoe: 0 });
     expect(readDoc("users/u1/shoes/b")).toMatchObject({ totalKm: 15 });
     expect(readDoc("users/u1/shoes/a")).toMatchObject({ totalKm: 3 });
+  });
+
+  it("gives a new first pair no run from before the day it was added", async () => {
+    // Two years of runs, then the first pair: a recalculation put all of
+    // them on it, and the pair was due for replacement that evening.
+    seedFirestore({
+      "users/u1/shoes/a": shoe("A", {
+        isDefault: true,
+        addedAt: addedOn("2026-06-10"),
+      }),
+      "users/u1/runs/before1": savedRunDoc("2024-05-01", {
+        distance: 900_000,
+        duration: 300_000,
+      }),
+      "users/u1/runs/before2": savedRunDoc("2026-06-09", {
+        distance: 12_000,
+        duration: 3600,
+      }),
+      "users/u1/runs/thatDay": savedRunDoc("2026-06-10", {
+        distance: 5000,
+        duration: 1500,
+      }),
+      "users/u1/runs/after": savedRunDoc("2026-06-12", {
+        distance: 4000,
+        duration: 1200,
+      }),
+      // Chosen for the run by hand, so its own date does not matter.
+      "users/u1/runs/chosen": savedRunDoc("2026-06-01", {
+        distance: 1000,
+        duration: 300,
+        shoeId: "a",
+      }),
+    });
+    const result = await mounted();
+    let summary: MileageRecount | undefined;
+    await act(async () => {
+      summary = await result.current.reconcileMileageFromRuns();
+    });
+    expect(readDoc("users/u1/shoes/a")).toMatchObject({
+      totalKm: 10,
+      alert85Shown: false,
+    });
+    expect(summary).toEqual({ totalRuns: 5, counted: 3, olderWithoutShoe: 2 });
   });
 
   it("excludes invalid and saved-anyway runs from the rebuild", async () => {
@@ -363,14 +443,18 @@ describe("reconcileMileageFromRuns", () => {
   });
 });
 
-
 describe("account ownership", () => {
   it("never exposes the previous rack while the next account loads or fails", async () => {
-    seedFirestore({ "users/u1/shoes/a": shoe("Private shoe", { isDefault: true }) });
+    seedFirestore({
+      "users/u1/shoes/a": shoe("Private shoe", { isDefault: true }),
+    });
     const observations: { ids: string[]; loading: boolean }[] = [];
     const { result, rerender } = renderHook(() => {
       const value = useShoes();
-      observations.push({ ids: value.shoes.map((s) => s.id), loading: value.loading });
+      observations.push({
+        ids: value.shoes.map((s) => s.id),
+        loading: value.loading,
+      });
       return value;
     });
     await waitFor(() => expect(result.current.defaultShoe?.id).toBe("a"));
@@ -398,7 +482,11 @@ describe("account ownership", () => {
   it("does not write a mileage rebuild when its history read outlives the account", async () => {
     seedFirestore({
       "users/u1/shoes/a": shoe("A", { isDefault: true, totalKm: 123 }),
-      "users/u1/runs/r1": savedRunDoc(DAY, { distance: 5000, duration: 1500, shoeId: "a" }),
+      "users/u1/runs/r1": savedRunDoc(DAY, {
+        distance: 5000,
+        duration: 1500,
+        shoeId: "a",
+      }),
     });
     const { result, rerender } = renderHook(() => useShoes());
     await waitFor(() => expect(result.current.defaultShoe?.id).toBe("a"));
@@ -430,7 +518,10 @@ describe("account ownership", () => {
       await previous.updateMileage("a", 10);
       await previous.reconcileMileageFromRuns();
     });
-    expect(readDoc("users/u1/shoes/a")).toMatchObject({ retired: false, totalKm: 0 });
+    expect(readDoc("users/u1/shoes/a")).toMatchObject({
+      retired: false,
+      totalKm: 0,
+    });
     expect(batchLog()).toEqual([]);
     expect(writeLog()).toEqual([]);
   });

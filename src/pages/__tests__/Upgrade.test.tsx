@@ -20,7 +20,7 @@
 import { keepHyphens } from "@/utils/formatters";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
-import { formatWeekdayDayMonth } from "@/utils/formatters";
+import { formatDayMonth, formatWeekdayDayMonth } from "@/utils/formatters";
 import {
   render,
   screen,
@@ -58,6 +58,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const purchaseMock = vi.fn();
 const manageSubscriptionMock = vi.fn();
+const restoreMock = vi.fn();
 const isNativeIOSMock = vi.fn();
 const canSellMock = vi.fn();
 
@@ -65,7 +66,7 @@ const syncAfterWebPurchaseMock = vi.fn(async () => {});
 vi.mock("@/lib/purchaseProvider", () => ({
   syncAfterWebPurchase: () => syncAfterWebPurchaseMock(),
   purchase: (...args: unknown[]) => purchaseMock(...args),
-  restorePurchases: vi.fn(),
+  restorePurchases: (...args: unknown[]) => restoreMock(...args),
   manageSubscription: (...args: unknown[]) => manageSubscriptionMock(...args),
   isNativeIOS: () => isNativeIOSMock(),
   canSellInThisBuild: () => canSellMock(),
@@ -147,6 +148,8 @@ import {
 import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
 import { group } from "@/test/localeGrouping";
 import { PRO_PLANS, localizePlans, type ProPlan } from "@/lib/proPlans";
+import { toast } from "sonner";
+import { PENDING_MESSAGE } from "@/lib/checkoutFlow";
 
 function renderPage(entry = "/upgrade", state?: Record<string, unknown>) {
   return render(
@@ -777,6 +780,45 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
   });
 
+  /* The sentence names an address to write to, and a toast went before it
+     could be copied. */
+  it.each(["the offer", "the plans"])(
+    "keeps where Pro is on the page when Restore finds it on another account: %s",
+    async (page) => {
+      isNativeIOSMock.mockReturnValue(true);
+      restoreMock.mockResolvedValueOnce({
+        success: false,
+        error: PENDING_MESSAGE["other-account"],
+        otherAccount: true,
+      });
+      renderPage();
+      if (page === "the plans")
+        fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+      expect(
+        await screen.findByText(PENDING_MESSAGE["other-account"])
+      ).toHaveAttribute("role", "status");
+      expect(toast.error).not.toHaveBeenCalled();
+    }
+  );
+
+  it("says any other Restore that turned nothing on as a toast", async () => {
+    isNativeIOSMock.mockReturnValue(true);
+    restoreMock.mockResolvedValueOnce({
+      success: false,
+      error: "No prior purchases found.",
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "No prior purchases found.",
+        expect.anything()
+      )
+    );
+    expect(screen.queryByText("No prior purchases found.")).toBeNull();
+  });
+
   /* An iPhone build without the store (one made without RevenueCat's
      VITE_REVENUECAT_IOS_KEY secret) can only refuse a
      purchase. Showing prices and a button there is a Guideline 2.1
@@ -1240,6 +1282,44 @@ describe("Upgrade — Sub1 P2 cross-platform Pro guard", () => {
         screen.getByText(/^Then £3\.99 a month, unless you cancel by /)
       ).toBeInTheDocument();
       view.unmount();
+    }
+  });
+
+  it("a paid plan says what it is and when it renews or ends, in the app and on the web", () => {
+    const ends = new Date(Date.now() + 10 * 86_400_000);
+    useSubscriptionMock.mockReturnValue({
+      tier: "pro",
+      isInTrial: false,
+      trialDaysLeft: 0,
+      isPro: true,
+    });
+    for (const native of [true, false]) {
+      for (const willRenew of [true, false]) {
+        isNativeIOSMock.mockReturnValue(native);
+        authProfileMock.mockReturnValue({
+          hasUsedTrial: true,
+          subscriptionTier: "pro",
+          subscriptionSource: "ios_iap",
+          subscriptionExpiresAt: ends.toISOString(),
+          revenueCat: {
+            entitlementActive: true,
+            store: "app_store",
+            period: "year",
+            expiresAt: ends.toISOString(),
+            willRenew,
+          },
+        });
+        const view = renderPage();
+        expect(
+          screen.getByText(
+            new RegExp(
+              `^Yearly plan · ${willRenew ? "Renews" : "Pro until"} ${formatDayMonth(ends)}`
+            )
+          ),
+          `${native} ${willRenew}`
+        ).toBeInTheDocument();
+        view.unmount();
+      }
     }
   });
 

@@ -64,7 +64,7 @@ vi.mock("@/lib/export", () => ({
   exportRunsCSV: vi.fn().mockResolvedValue(""),
   exportMealsCSV: vi.fn().mockResolvedValue(""),
   exportBodyweightCSV: vi.fn().mockResolvedValue(""),
-  exportAllDataJSON: vi.fn().mockResolvedValue("{}"),
+  exportBackupJson: vi.fn().mockResolvedValue("{}"),
   csvFile: vi.fn(),
   jsonFile: vi.fn(),
   downloadCSV: vi.fn(),
@@ -95,7 +95,7 @@ const EXPORTS = [
   /^export runs/i,
   /^export meals/i,
   /^export bodyweight/i,
-  /^export all data/i,
+  /^export a tropos backup/i,
   // The answers to the two emails a person can choose (App1 Q55).
   /^export email choices/i,
 ];

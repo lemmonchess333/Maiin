@@ -8,6 +8,9 @@
  * queues idempotent date-keyed durable writes into
  * `users/{uid}/bodyweightLogs/{YYYY-MM-DD}` so Trend Weight and Adaptive TDEE
  * warm up immediately from existing history.
+ *
+ * A day someone weighed in on in Tropos keeps their own weigh-in; a day an
+ * earlier import filled takes the file's.
  */
 import { Timestamp } from "firebase/firestore";
 import {
@@ -16,6 +19,17 @@ import {
   type BulkImportProgress,
 } from "@/lib/bulkImportWrite";
 import { localDateString } from "@/lib/dateHelpers";
+import {
+  importDateReader,
+  type DateOrderSource,
+  type ImportDateOptions,
+} from "@/lib/importDates";
+import { accountDocs } from "@/lib/importExisting";
+import {
+  ImportError,
+  nothingFound,
+  type ImportCounts,
+} from "@/lib/importResult";
 import {
   lbToKg,
   stonePoundsToKg,
@@ -26,11 +40,14 @@ export const MAX_BODYWEIGHT_CSV_BYTES = 5 * 1024 * 1024;
 export const MAX_IMPORTED_WEIGH_INS = 1500;
 const MIN_WEIGHT_KG = 20;
 const MAX_WEIGHT_KG = 350;
+/** Two weigh-ins this close say the same weight: a file writes it to a tenth
+ *  of a kilo or a pound. */
+const SAME_WEIGHT_KG = 0.051;
 
 export type BodyweightCsvImportErrorCode =
   "CSV_TOO_LARGE" | "CSV_EMPTY" | "CSV_UNRECOGNIZED_FORMAT" | "CSV_NO_ENTRIES";
 
-export class BodyweightCsvImportError extends Error {
+export class BodyweightCsvImportError extends ImportError {
   readonly code: BodyweightCsvImportErrorCode;
   constructor(code: BodyweightCsvImportErrorCode, message: string) {
     super(message);
@@ -39,11 +56,9 @@ export class BodyweightCsvImportError extends Error {
   }
 }
 
-export interface ParseBodyweightCsvOptions {
+export interface ParseBodyweightCsvOptions extends ImportDateOptions {
   /** Fallback unit when neither header nor value specifies kg/lb/st. */
   defaultWeightUnit?: BodyWeightUnit;
-  /** Local "YYYY-MM-DD" upper bound; future dates are ignored. */
-  todayKey?: string;
   /** Optional progress callback as write batches commit. */
   onProgress?: (progress: BulkImportProgress) => void;
 }
@@ -55,43 +70,21 @@ export interface ParsedBodyweightEntry {
 }
 
 export interface ParsedBodyweightCsvResult {
+  /** One a day, oldest first. */
   entries: ParsedBodyweightEntry[];
   earliestDate: string;
   latestDate: string;
+  /** Weigh-ins left out because they are dated after today. */
+  futureRows: number;
+  /** Weigh-ins left out because their date could not be read. */
+  unreadRows: number;
+  dateOrderFrom: DateOrderSource;
 }
 
-export interface ImportedBodyweightSummary {
-  importedCount: number;
+export interface ImportedBodyweightSummary extends ImportCounts {
   earliestDate: string;
   latestDate: string;
 }
-
-const MONTH_INDEX: Record<string, number> = {
-  jan: 0,
-  january: 0,
-  feb: 1,
-  february: 1,
-  mar: 2,
-  march: 2,
-  apr: 3,
-  april: 3,
-  may: 4,
-  jun: 5,
-  june: 5,
-  jul: 6,
-  july: 6,
-  aug: 7,
-  august: 7,
-  sep: 8,
-  sept: 8,
-  september: 8,
-  oct: 9,
-  october: 9,
-  nov: 10,
-  november: 10,
-  dec: 11,
-  december: 11,
-};
 
 function detectDelimiter(headerLine: string): "," | ";" {
   let inQuotes = false;
@@ -151,141 +144,6 @@ function parseCsvRows(raw: string): string[][] {
   row.push(field);
   if (row.some((cell) => cell.trim() !== "")) rows.push(row);
   return rows;
-}
-
-function buildLocalDate(
-  y: number,
-  monthZero: number,
-  d: number,
-  hh = 12,
-  mm = 0,
-  ss = 0
-): { date: string; ms: number } | null {
-  if (y < 1970 || y > 2100) return null;
-  const dt = new Date(y, monthZero, d, hh, mm, ss);
-  if (
-    dt.getFullYear() !== y ||
-    dt.getMonth() !== monthZero ||
-    dt.getDate() !== d
-  ) {
-    return null;
-  }
-  return { date: localDateString(dt), ms: dt.getTime() };
-}
-
-function applyMeridiem(hour: number, meridiemLead: string | undefined): number {
-  if (!meridiemLead) return hour;
-  const lead = meridiemLead.toLowerCase();
-  if (lead === "a") return hour === 12 ? 0 : hour;
-  if (lead === "p") return hour === 12 ? 12 : hour + 12;
-  return hour;
-}
-
-function parseWeighInDate(raw: string): { date: string; ms: number } | null {
-  const s = raw.trim();
-  if (!s) return null;
-
-  // YYYY-MM-DD or YYYY/MM/DD with optional time and optional 12-hour suffix
-  const isoLocal =
-    /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:([ap])\.?m\.?)?)?$/i.exec(
-      s
-    );
-  if (isoLocal) {
-    const hh =
-      isoLocal[4] !== undefined
-        ? applyMeridiem(Number(isoLocal[4]), isoLocal[7])
-        : 12;
-    const mm = isoLocal[5] !== undefined ? Number(isoLocal[5]) : 0;
-    const ss = isoLocal[6] !== undefined ? Number(isoLocal[6]) : 0;
-    return buildLocalDate(
-      Number(isoLocal[1]),
-      Number(isoLocal[2]) - 1,
-      Number(isoLocal[3]),
-      hh,
-      mm,
-      ss
-    );
-  }
-
-  // Renpho / US month-first: "Oct 12, 2026 7:15:00 ..." or "Oct 12, 2026"
-  const monthFirst =
-    /^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:([ap])\.?m\.?)?)?$/i.exec(
-      s
-    );
-  if (monthFirst) {
-    const mo = MONTH_INDEX[monthFirst[1].toLowerCase()];
-    if (mo !== undefined) {
-      const hh =
-        monthFirst[4] !== undefined
-          ? applyMeridiem(Number(monthFirst[4]), monthFirst[7])
-          : 12;
-      const mm = monthFirst[5] !== undefined ? Number(monthFirst[5]) : 0;
-      const ss = monthFirst[6] !== undefined ? Number(monthFirst[6]) : 0;
-      return buildLocalDate(
-        Number(monthFirst[3]),
-        mo,
-        Number(monthFirst[2]),
-        hh,
-        mm,
-        ss
-      );
-    }
-    return null;
-  }
-
-  // Day-first named month: "12 Oct 2026, 07:15"
-  const dayFirst =
-    /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:([ap])\.?m\.?)?)?$/i.exec(
-      s
-    );
-  if (dayFirst) {
-    const mo = MONTH_INDEX[dayFirst[2].toLowerCase()];
-    if (mo !== undefined) {
-      const hh =
-        dayFirst[4] !== undefined
-          ? applyMeridiem(Number(dayFirst[4]), dayFirst[7])
-          : 12;
-      const mm = dayFirst[5] !== undefined ? Number(dayFirst[5]) : 0;
-      const ss = dayFirst[6] !== undefined ? Number(dayFirst[6]) : 0;
-      return buildLocalDate(
-        Number(dayFirst[3]),
-        mo,
-        Number(dayFirst[1]),
-        hh,
-        mm,
-        ss
-      );
-    }
-    return null;
-  }
-
-  // Slash date: MM/DD/YYYY (or DD/MM/YYYY when first component > 12)
-  const slash =
-    /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:([ap])\.?m\.?)?)?$/i.exec(
-      s
-    );
-  if (slash) {
-    const a = Number(slash[1]);
-    const b = Number(slash[2]);
-    const y = Number(slash[3]);
-    const hh =
-      slash[4] !== undefined ? applyMeridiem(Number(slash[4]), slash[7]) : 12;
-    const mm = slash[5] !== undefined ? Number(slash[5]) : 0;
-    const ss = slash[6] !== undefined ? Number(slash[6]) : 0;
-    if (a > 12 && b <= 12) {
-      return buildLocalDate(y, b - 1, a, hh, mm, ss);
-    }
-    return buildLocalDate(y, a - 1, b, hh, mm, ss);
-  }
-
-  // ISO with explicit Z or timezone offset
-  if (/[Zz]|[+-]\d{2}:?\d{2}$/.test(s)) {
-    const ms = Date.parse(s);
-    if (Number.isFinite(ms)) {
-      return { date: localDateString(new Date(ms)), ms };
-    }
-  }
-  return null;
 }
 
 type DetectedWeightUnit = "kg" | "lbs" | "stone";
@@ -456,14 +314,29 @@ export function parseBodyweightCsv(
 
   const today = options.todayKey ?? localDateString();
   const byDate = new Map<string, ParsedBodyweightEntry>();
+  let futureRows = 0;
+  let unreadRows = 0;
 
-  for (let i = 1; i < rows.length; i++) {
-    const row = rows[i];
-    const parsedDate = parseWeighInDate(row[cols.dateIdx] ?? "");
-    if (!parsedDate || parsedDate.date > today) continue;
-
+  const weighIns = rows.slice(1).flatMap((row) => {
     const weightKg = parseWeightToKg(row[cols.weightIdx] ?? "", cols.unit);
-    if (weightKg === null) continue;
+    const written = (row[cols.dateIdx] ?? "").trim();
+    return weightKg === null || !written ? [] : [{ written, weightKg }];
+  });
+  const dates = importDateReader(
+    weighIns.map(({ written }) => written),
+    options
+  );
+
+  for (const { written, weightKg } of weighIns) {
+    const parsedDate = dates.read(written);
+    if (!parsedDate) {
+      unreadRows += 1;
+      continue;
+    }
+    if (parsedDate.date > today) {
+      futureRows += 1;
+      continue;
+    }
 
     const existing = byDate.get(parsedDate.date);
     if (!existing || parsedDate.ms >= existing.timestampMs) {
@@ -478,27 +351,31 @@ export function parseBodyweightCsv(
   if (byDate.size === 0) {
     throw new BodyweightCsvImportError(
       "CSV_NO_ENTRIES",
-      "No valid weigh-ins were found in this CSV file."
+      nothingFound("No valid weigh-ins were found in this CSV file.", {
+        futureRows,
+        unreadRows,
+      })
     );
   }
 
-  let entries = [...byDate.values()].sort((a, b) =>
+  const entries = [...byDate.values()].sort((a, b) =>
     a.date.localeCompare(b.date)
   );
-  if (entries.length > MAX_IMPORTED_WEIGH_INS) {
-    entries = entries.slice(-MAX_IMPORTED_WEIGH_INS);
-  }
 
   return {
     entries,
     earliestDate: entries[0].date,
     latestDate: entries[entries.length - 1].date,
+    futureRows,
+    unreadRows,
+    dateOrderFrom: dates.orderFrom,
   };
 }
 
 /**
  * Parses a bodyweight CSV and queues idempotent date-keyed durable writes
- * into `users/{uid}/bodyweightLogs/{YYYY-MM-DD}`.
+ * into `users/{uid}/bodyweightLogs/{YYYY-MM-DD}`: the newest
+ * `MAX_IMPORTED_WEIGH_INS` of the days it would change.
  */
 export async function importBodyweightCsv(
   uid: string,
@@ -506,8 +383,22 @@ export async function importBodyweightCsv(
   options: ParseBodyweightCsvOptions = {}
 ): Promise<ImportedBodyweightSummary> {
   const parsed = parseBodyweightCsv(csvText, options);
+  const saved = await accountDocs(uid, "bodyweightLogs", {
+    from: parsed.earliestDate,
+    to: parsed.latestDate,
+  });
+  const fresh: ParsedBodyweightEntry[] = [];
+  let different = 0;
+  for (const entry of parsed.entries) {
+    const log = saved.get(entry.date);
+    const apart = log ? Math.abs(log.weight - entry.weightKg) : Infinity;
+    // Under a hundredth of a kilo apart is the same weight, rounded.
+    if (!log || (log.source === "import" && !(apart < 0.01))) fresh.push(entry);
+    else if (!(apart <= SAME_WEIGHT_KG)) different += 1;
+  }
+  const entries = fresh.slice(-MAX_IMPORTED_WEIGH_INS);
 
-  const writes: BulkImportEntry[] = parsed.entries.map((entry) => {
+  const writes: BulkImportEntry[] = entries.map((entry) => {
     const ts = Timestamp.fromMillis(entry.timestampMs);
     return {
       collectionPath: `users/${uid}/bodyweightLogs`,
@@ -525,9 +416,19 @@ export async function importBodyweightCsv(
 
   await commitBulkImportWrites(uid, writes, options.onProgress);
 
+  const earliestDate = entries[0]?.date ?? parsed.earliestDate;
+  const latestDate = entries.at(-1)?.date ?? parsed.latestDate;
   return {
-    importedCount: parsed.entries.length,
-    earliestDate: parsed.earliestDate,
-    latestDate: parsed.latestDate,
+    importedCount: entries.length,
+    newCount: fresh.length,
+    alreadyHere: parsed.entries.length - fresh.length - different,
+    different,
+    futureRows: parsed.futureRows,
+    unreadRows: parsed.unreadRows,
+    ...(parsed.dateOrderFrom === "region"
+      ? { readAs: { from: earliestDate, to: latestDate } }
+      : {}),
+    earliestDate,
+    latestDate,
   };
 }

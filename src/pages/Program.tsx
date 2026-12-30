@@ -935,7 +935,9 @@ function ProgramInner() {
     } else {
       parts.push(liftWeekText);
       if (hasStructuredRuns && runsTarget > 0) {
-        parts.push(`${liftDayCount} lift · ${runsTarget} run`);
+        parts.push(
+          `${liftDayCount} ${liftDayCount === 1 ? "lift" : "lifts"} · ${runsTarget} ${runsTarget === 1 ? "run" : "runs"}`
+        );
       } else {
         parts.push(
           liftDayCount === 1
