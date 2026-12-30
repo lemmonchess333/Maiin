@@ -47,6 +47,7 @@ function videoSize(src: string): [number, number] {
 const LONG_REPS: Readonly<Record<string, number>> = {
   "man-maker": 5,
   "muscle-ups": 5,
+  "sled-push-pull": 7,
   "turkish-get-up": 7,
   "zottman-curl": 6,
 };

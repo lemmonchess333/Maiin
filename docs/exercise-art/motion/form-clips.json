@@ -1354,8 +1354,17 @@
     },
     {
       "id": "sled-push-pull",
-      "tier": "still",
-      "note": "Two exercises in one set, a push and then a rope pull, and the three push drawings barely differ."
+      "tier": 3,
+      "first": "form-frames/sled-push-pull/1.webp",
+      "via": ["form-frames/sled-push-pull/2.webp"],
+      "last": "form-frames/sled-push-pull/3.webp",
+      "aspect": "16:9",
+      "down": [
+        "A person leans into a heavy sled and pushes it, walking on the spot behind it, one single driving step: the far leg, which starts stretched out behind, bends and swings forward past the other with its foot just off the floor and lands in front under the hips, while the near leg, which starts in front, presses back along the floor until it is stretched out straight behind with its heel lifted, stops exactly there as in the last picture and goes no further. Both arms stay long and both hands stay closed on the two upright handles. The trunk keeps its forward lean and does not bob. The sled, its weight plate, the floor mat and the person stay in the same place in the picture. Exactly two legs and two feet; the near leg always passes in front of the far one.",
+        "A person leans into a heavy sled and pushes it, walking on the spot behind it, one single driving step: the near leg, which starts stretched out behind, bends and swings forward past the other with its foot just off the floor and lands in front under the hips, while the far leg, which starts in front, presses back along the floor until it is stretched out straight behind with its heel lifted, stops exactly there as in the last picture and goes no further. Both arms stay long and both hands stay closed on the two upright handles. The trunk keeps its forward lean and does not bob. The sled, its weight plate, the floor mat and the person stay in the same place in the picture. Exactly two legs and two feet; the near leg always passes in front of the far one."
+      ],
+      "up": null,
+      "note": "The push, two strides. The pull is two more clips, 4 to 5 and 5 to 6: one hand draws the rope to the ribs as the other reaches along it, and the sled slides in. form-clips.py makes the push only; the two halves were joined in code."
     },
     {
       "id": "weighted-plank",

@@ -1030,8 +1030,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "sled-push-pull": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
+    folder: "2026-12-30-sled",
+    version: "anatomy-v3-2026-12-30-sled-v1",
     width: 1536,
     height: 1024,
     reference: 1,
