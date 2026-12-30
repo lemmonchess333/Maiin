@@ -223,6 +223,19 @@ def source_targets():
         # Ship1: the photos other people see, screened for nudity.
         "screenPhoto": ["index.js", "lib/photoScreen.js"],
         "screenUploadedPhoto": ["index.js", "lib/photoScreen.js"],
+        # A photo checked before it is kept, and a post's photos and maps handed
+        # only to someone who may see the post.
+        "uploadPhoto": ["index.js", "lib/photoUpload.js", "lib/photoScreen.js",
+                        "lib/activityMedia.js", "lib/routeMapFiles.js",
+                        "lib/deletionTransactionGuard.js", "lib/accountDeletionStatus.js",
+                        "lib/restriction.js", "rateLimiter.js"],
+        "readActivityMedia": ["index.js", "lib/activityMedia.js", "lib/routeMapFiles.js",
+                              "lib/deletionTransactionGuard.js",
+                              "lib/accountDeletionStatus.js", "rateLimiter.js"],
+        "readReportedActivityMedia": ["index.js", "lib/activityMedia.js", "lib/routeMapFiles.js",
+                                      "lib/deletionTransactionGuard.js",
+                                      "lib/accountDeletionStatus.js", "adminAuth.js",
+                                      "rateLimiter.js"],
         # S4e: a restriction refuses props and comments; the moderation page lifts one.
         "toggleKudosCallable": ["index.js", "lib/restriction.js", "lib/socialCounters.js",
                                 "lib/engagementRejection.js", "lib/documentId.js"],

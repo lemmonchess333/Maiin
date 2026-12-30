@@ -2,7 +2,7 @@
  * A shared session's photos (Soc15 call 2): one to four on a feed post.
  *
  * A post's `photos` is a list of `{ id, url, w, h }`, set only by its
- * author's update once each photo is uploaded beside the post and screened
+ * author's update once each photo is checked and kept beside the post
  * (postPhotoUpload.ts). firestore.rules holds every entry to this shape,
  * and the url to this post's own upload of that id; a reader still reads
  * the list whole, so a malformed entry draws nothing rather than a broken
@@ -16,8 +16,8 @@
 /** The most photos a post carries; firestore.rules checks the same four. */
 export const POST_PHOTO_MAX = 4;
 
-/** One photo on a post: its id (its file's name), its download URL and its
- *  size in pixels, which the card reads to lay it out before it loads. */
+/** One photo on a post: its id (its file's name), the address that names
+ *  the file (`useActivityMedia` draws it) and its size in pixels, which the card reads to lay it out before it loads. */
 export interface PostPhoto {
   id: string;
   url: string;
@@ -74,9 +74,9 @@ export function postPhotosOf(value: unknown): PostPhoto[] {
 const ID_ALPHABET =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-/** A new photo's id: 20 random letters and digits. Never an index: a
- *  photo's URL is cached as immutable, so a photo added after another was
- *  taken off must never take its name. */
+/** A new photo's id: 20 random letters and digits. Never an index: the
+ *  server never writes over a photo, so one added after another was taken
+ *  off must never take its name. */
 export function newPostPhotoId(): string {
   const bytes = new Uint8Array(20);
   crypto.getRandomValues(bytes);

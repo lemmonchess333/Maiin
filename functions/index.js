@@ -104,6 +104,8 @@ const socialCounters = lazyMod("./lib/socialCounters");
 const commentReactions = lazyMod("./lib/commentReactions");
 const reportTargets = lazyMod("./lib/reportTargets");
 const photoScreen = lazyMod("./lib/photoScreen");
+const photoUpload = lazyMod("./lib/photoUpload");
+const activityMedia = lazyMod("./lib/activityMedia");
 const socialFanout = lazyMod("./lib/socialFanout");
 // Push (FCM) — epic #961. Pure decision helpers; the cron below is the I/O shell.
 const {
@@ -7952,6 +7954,35 @@ function queueCategory(value) {
   return reportTargets.REPORT_CATEGORIES.includes(value) ? value : null;
 }
 
+const dayOfPhotoChecksSpent = () =>
+  new functions.https.HttpsError(
+    "resource-exhausted",
+    "That's as many photos as can be checked in a day. Try again later."
+  );
+
+/** Every check is a paid Cloud Vision request, and the same photo can be
+ *  sent again and again, so `screenPhoto` and `uploadPhoto` spend one
+ *  allowance: thirty in ten minutes, far past any real upload pace, and a
+ *  day's worth (photoScreen.js says why the number). */
+async function assertPhotoChecksLeft(uid) {
+  if (await isRateLimited(uid, "screenPhoto", 30, 600_000)) {
+    throw new functions.https.HttpsError(
+      "resource-exhausted",
+      "Too many photos checked at once. Wait a few minutes and try again."
+    );
+  }
+  if (
+    await isRateLimited(
+      uid,
+      "screenPhotoDay",
+      photoScreen.CALLABLE_SCREENS_PER_DAY,
+      photoScreen.SCREEN_BUDGET_WINDOW_MS
+    )
+  ) {
+    throw dayOfPhotoChecksSpent();
+  }
+}
+
 /**
  * Screens a photo the caller just uploaded for other people to see, a
  * Space post's, a shared session's or their profile's, before the app
@@ -7983,31 +8014,7 @@ exports.screenPhoto = functions
         "Which photo? Send the path of one you uploaded."
       );
     }
-    // Every call is a paid Cloud Vision request, and the same photo can be
-    // sent again and again. Thirty in ten minutes is far past any real
-    // upload pace; the upload trigger screens every file either way.
-    if (await isRateLimited(context.auth.uid, "screenPhoto", 30, 600_000)) {
-      throw new functions.https.HttpsError(
-        "resource-exhausted",
-        "Too many photos checked at once. Wait a few minutes and try again."
-      );
-    }
-    const dayOfChecksSpent = () =>
-      new functions.https.HttpsError(
-        "resource-exhausted",
-        "That's as many photos as can be checked in a day. Try again later."
-      );
-    // And a day's worth (photoScreen.js says why the number).
-    if (
-      await isRateLimited(
-        context.auth.uid,
-        "screenPhotoDay",
-        photoScreen.CALLABLE_SCREENS_PER_DAY,
-        photoScreen.SCREEN_BUDGET_WINDOW_MS
-      )
-    ) {
-      throw dayOfChecksSpent();
-    }
+    await assertPhotoChecksLeft(context.auth.uid);
     let screened;
     try {
       const accessToken = await admin.credential
@@ -8047,8 +8054,151 @@ exports.screenPhoto = functions
     }
     // The upload trigger got there first and dropped this file on the
     // owner's day of upload screens: it is gone, so the app must not post it.
-    if (!screened.recorded) throw dayOfChecksSpent();
+    if (!screened.recorded) throw dayOfPhotoChecksSpent();
     return { ok: true };
+  });
+
+/** A photo refusal (lib/activityMedia.js MediaError) as the client hears it;
+ *  anything else is logged and answered "unavailable". */
+function photoCallError(err, name, uid) {
+  if (err instanceof activityMedia.MediaError) {
+    if (err.reason === "email-unverified")
+      return new functions.https.HttpsError(
+        "failed-precondition",
+        "Verify your email to add a photo."
+      );
+    if (err.reason === "restricted")
+      return restriction.restrictedError(functions);
+    if (err.code === "resource-exhausted") return dayOfPhotoChecksSpent();
+    return new functions.https.HttpsError(err.code, err.message);
+  }
+  if (err instanceof functions.https.HttpsError) return err;
+  functions.logger.error(`${name}.failed`, {
+    uid,
+    message: String(err && err.message),
+  });
+  return new functions.https.HttpsError(
+    "unavailable",
+    "Couldn't do that with this photo. Try again."
+  );
+}
+
+/**
+ * A photo other people will see, checked before it is kept anywhere
+ * (lib/photoUpload.js). Answers { ok: false } for one refused as nudity and
+ * { ok: true, url, path } for one the app may use.
+ */
+exports.uploadPhoto = functions
+  .runWith(DEFAULT_HTTP_CAP)
+  .https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Sign-in required."
+      );
+    }
+    const uid = context.auth.uid;
+    const firestore = admin.firestore();
+    await accountDeletionLocks.assertCallableActorNotDeleting(firestore, uid);
+    try {
+      const upload = photoUpload.normaliseUpload(data, uid);
+      await assertPhotoChecksLeft(uid);
+      const answer = await photoUpload.uploadPhoto({
+        firestore,
+        bucket: admin.storage().bucket(),
+        uid,
+        emailVerified: context.auth.token?.email_verified === true,
+        upload,
+        screen: async (bytes) => {
+          const { access_token: accessToken } = await admin.credential
+            .applicationDefault()
+            .getAccessToken();
+          return photoScreen.safeSearch(bytes, accessToken);
+        },
+        recordPass: ({ path, generation }) =>
+          photoScreen.recordCallablePass(firestore, {
+            owner: uid,
+            path,
+            generation,
+          }),
+      });
+      if (!answer.ok)
+        functions.logger.warn("uploadPhoto.refused", {
+          uid,
+          kind: upload.kind,
+        });
+      return answer;
+    } catch (err) {
+      throw photoCallError(err, "uploadPhoto", uid);
+    }
+  });
+
+/** How many of a post's photos and maps one account may be sent a minute.
+ *  A Tropos heuristic: a page of the feed is a dozen, and a fast scroll
+ *  through four pages of posts full of photos is under this. */
+const MEDIA_READS_PER_MINUTE = 240;
+
+async function mediaReadCall(name, context, readMedia) {
+  if (!context.auth) {
+    throw new functions.https.HttpsError(
+      "unauthenticated",
+      "Sign-in required."
+    );
+  }
+  const uid = context.auth.uid;
+  await accountDeletionLocks.assertCallableActorNotDeleting(
+    admin.firestore(),
+    uid
+  );
+  // A page's photos ask together, so the count never makes one wait for
+  // another (rateLimiter.js).
+  if (
+    await rateLimiter.isOverCount(
+      admin.firestore(),
+      uid,
+      name,
+      MEDIA_READS_PER_MINUTE,
+      60_000
+    )
+  ) {
+    throw new functions.https.HttpsError(
+      "resource-exhausted",
+      "Too many photos at once. Wait a minute and try again."
+    );
+  }
+  try {
+    return await readMedia({
+      firestore: admin.firestore(),
+      bucket: admin.storage().bucket(),
+      uid,
+    });
+  } catch (err) {
+    throw photoCallError(err, name, uid);
+  }
+}
+
+/** One photo or map of a post, for someone who may see the post now
+ *  (lib/activityMedia.js). */
+exports.readActivityMedia = functions
+  .runWith(DEFAULT_HTTP_CAP)
+  .https.onCall((data, context) =>
+    mediaReadCall("readActivityMedia", context, (deps) =>
+      activityMedia.readActivityMedia({ ...deps, data })
+    )
+  );
+
+/** One photo of the post a pending report is about, for a moderator. */
+exports.readReportedActivityMedia = functions
+  .runWith(ADMIN_HTTP_CAP)
+  .https.onCall(async (data, context) => {
+    if (context.auth) adminAuth.assertAdminCallable(context.auth.uid);
+    return mediaReadCall("readReportedActivityMedia", context, (deps) =>
+      activityMedia.readReportedMedia({
+        ...deps,
+        data,
+        assertAdmin: adminAuth.assertAdminCallable,
+      })
+    );
   });
 
 /**

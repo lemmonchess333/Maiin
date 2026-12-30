@@ -38,6 +38,7 @@ import { addPostPhotos, removePostPhoto } from "@/lib/postPhotoUpload";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
+import PostPhotoImage from "./PostPhotoImage";
 import { POST_PHOTOS_COPY } from "./postPhotosCopy";
 
 const photosWord = (n: number) => (n === 1 ? "1 photo" : `${n} photos`);
@@ -94,7 +95,6 @@ export default function PostPhotosSheet({
     setOutcome(null);
     setAdding(files.length);
     const result = await addPostPhotos({
-      uid,
       activityId,
       current: photos,
       files,
@@ -169,15 +169,9 @@ export default function PostPhotosSheet({
                 key={photo.id}
                 className="relative aspect-square overflow-hidden rounded-xl bg-muted"
               >
-                <img
-                  src={photo.url}
+                <PostPhotoImage
+                  photo={photo}
                   alt={`${i + 1} of ${photos.length} on this post`}
-                  width={photo.w}
-                  height={photo.h}
-                  loading="lazy"
-                  decoding="async"
-                  draggable={false}
-                  className="absolute inset-0 size-full object-cover"
                 />
                 {/* The whole 44px corner is the target; the circle in it
                     is what shows, so a small tile keeps its photo. */}
