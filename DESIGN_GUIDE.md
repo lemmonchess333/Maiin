@@ -466,6 +466,10 @@ reference at `/dev/ui`):
   cannot: the muscles at work. Another day's photograph fades in over the one
   before it (240 ms) while its words come in from the side; the card itself
   stays up.
+- **Run finishes** lead with the route when there is one. A run without a
+  map and the final reward of a plan use the same short photo card as Train.
+  Keep the date, time and title on the photograph, with the result immediately
+  below. A plan reward keeps its route below the reward.
 - **Weekly Review** uses three distinct session photographs, in the same
   order on Home and in the review. Keep a later session's own photograph
   available when choosing an alternative for a repeated lift or run.

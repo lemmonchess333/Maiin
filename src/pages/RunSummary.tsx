@@ -54,7 +54,7 @@ import { postedActivityId, type SessionShareAction } from "../lib/sessionPost";
 import type { GPSPoint, Split } from "../lib/gps";
 import type { RunConfig } from "../components/run/RunSetupModal";
 import RunMap from "../components/run/RunMapLazy";
-import FinishFigure from "@/components/workout/FinishFigure";
+import { finishedRunPhoto } from "@/lib/homePhotos";
 import FinishHero from "@/components/workout/FinishHero";
 import {
   finishKicker,
@@ -63,7 +63,6 @@ import {
   rewardSentence,
   type RewardLineContext,
 } from "@/lib/finishMoment";
-import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
 import { formatClock, joinFacts } from "@/utils/formatters";
 import { haptic } from "@/lib/haptic";
 import { goBackOr } from "@/lib/backNavigation";
@@ -2291,7 +2290,7 @@ export default function RunSummary() {
       ) : (
         <>
           {/* DS4 (§14m rules 23 and 29-31): the finish opens on the run's
-              map as a full-bleed band, or on the runner without one; then
+              map as a full-bleed band, or on the session photo without one; then
               the date and time, the run done, the distance as the one
               display figure, and one line. A first, a new best or a streak
               milestone is the reward, in its own colour; any other run is
@@ -2338,23 +2337,10 @@ export default function RunSummary() {
                     </div>
                   ) : undefined
                 }
-                picture={
-                  routeBand ? undefined : (
-                    <FinishFigure
-                      src={runPoseUrl(
-                        runPoseFor(
-                          activityType === "tempo" ||
-                            activityType === "intervals" ||
-                            activityType === "race"
-                            ? activityType
-                            : undefined
-                        )
-                      )}
-                      // The plan's reward draws its runner at the mockup's
-                      // 220 px, so its weeks and next goals fit under it.
-                      className={finishPlan ? "max-h-[13.75rem]" : undefined}
-                    />
-                  )
+                photo={
+                  routeBand
+                    ? undefined
+                    : finishedRunPhoto(activityType, summaryDay)
                 }
                 title={heroCopy}
                 titleLevel={1}
@@ -2439,7 +2425,7 @@ export default function RunSummary() {
             </div>
           </div>
 
-          {/* The plan's reward stands on the runner, as a lift's reward on
+          {/* The plan's reward stands on the photo, as a lift's reward on
               its lift: the run's route comes under it. */}
           {finishPlan && points.length > 1 && (
             <div

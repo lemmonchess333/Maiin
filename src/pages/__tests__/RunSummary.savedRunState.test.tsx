@@ -199,6 +199,7 @@ vi.mock("@/components/social/SavedSessionKudos", () => ({
 }));
 
 import RunSummary from "../RunSummary";
+import { runPhoto } from "@/lib/homePhotos";
 import { benchmarkEffortOf, type EffortRun } from "@/lib/benchmarkEfforts";
 import { pendingDocumentWrites, queueDurableWrite } from "@/lib/offlineQueue";
 import {
@@ -697,6 +698,39 @@ describe("RunSummary — Save", () => {
     online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
   });
   afterEach(() => online.mockRestore());
+
+  it("keeps a route-free run’s photograph, title and result through Save", async () => {
+    renderUnsaved({
+      runConfig: {
+        ...DEFAULT_CONFIG,
+        activityType: "tempo",
+        place: "treadmill",
+      },
+    });
+    const save = await screen.findByRole("button", { name: RUN.save });
+    const expectCard = () => {
+      const card = document.querySelector('[data-finish-photo="run"]')!;
+      expect(card.querySelector("img")).toHaveAttribute(
+        "src",
+        runPhoto("tempo", localDateString())
+      );
+      expect(card.querySelector("img")).toHaveAttribute("alt", "");
+      expect(card.querySelector("h1")).toHaveTextContent(/.+/);
+      expect(document.querySelectorAll("h1")).toHaveLength(1);
+      expect(document.querySelector("[data-finish-figure]")).toHaveTextContent(
+        "5.00"
+      );
+      expect(document.querySelector("[data-finish-caption]")).toHaveTextContent(
+        "km in 25:00"
+      );
+      expect(document.querySelector("[data-finish-band]")).toBeNull();
+    };
+    await waitFor(expectCard);
+    fireEvent.click(save);
+    await screen.findByRole("button", { name: RUN.done });
+    await waitFor(expectCard);
+    expect(queued()).toHaveLength(1);
+  });
 
   it("queues the run, then shows it saved", async () => {
     renderUnsaved();
@@ -1232,6 +1266,7 @@ describe("RunSummary — splits, best efforts and the route key", () => {
     });
     expect(screen.getByRole("img", { name: /^Route pace/ })).toBeVisible();
     expect(document.querySelector("[data-finish-band]")).not.toBeNull();
+    expect(document.querySelector("[data-finish-photo]")).toBeNull();
   });
 });
 
