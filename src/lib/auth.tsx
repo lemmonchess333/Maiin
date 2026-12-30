@@ -40,7 +40,7 @@ import {
   getGoogleCredentialNative,
   getAppleSignInNative,
 } from "@/lib/nativeAuth";
-import { setErrorReportingUid } from "./errorReporting";
+import { captureError, setErrorReportingUid } from "./errorReporting";
 import { readString, writeString } from "@/lib/localStore";
 import {
   applyTheme,
@@ -1132,23 +1132,51 @@ const WATCH_CLEANUP_RETRY_MS = 400;
  * the caller holds the account back. Stops retrying once the account
  * changes again, so a stale attempt can never bind the wrong account.
  */
-/** Firebase's half of a native sign-in, timed for the step list a failed
- *  sign-in can show (bootTrace.ts). */
-async function traceSignIn<T>(work: Promise<T>): Promise<T> {
-  const started = Date.now();
-  traceBoot("Firebase: signing in");
-  try {
-    const result = await work;
-    traceBoot(`Firebase: signed in after ${Date.now() - started} ms`);
-    return result;
-  } catch (error) {
-    const code =
-      (error as { code?: unknown })?.code ??
-      (error instanceof Error ? error.message : String(error));
-    traceBoot(
-      `Firebase: failed after ${Date.now() - started} ms (${String(code)})`
-    );
-    throw error;
+/** The waits before a sign-in the network dropped is sent again. */
+const SIGN_IN_WAITS_MS = [600, 1800];
+
+/**
+ * Firebase's half of a sign-in, sent again by itself when the network drops
+ * it, and timed for the error report (bootTrace.ts). On the iPhone the app
+ * has just come back from Google's or Apple's own screen, and the first
+ * request on a connection iOS closed meanwhile fails at once with the
+ * network fine (owner's phone, 30 December 2026).
+ */
+async function signInThroughDrops<T>(send: () => Promise<T>): Promise<T> {
+  let dropped: unknown = null;
+  for (let tries = 0; ; tries++) {
+    const started = Date.now();
+    traceBoot("Firebase: signing in");
+    try {
+      const result = await send();
+      traceBoot(`Firebase: signed in after ${Date.now() - started} ms`);
+      return result;
+    } catch (error) {
+      const code =
+        (error as { code?: unknown })?.code ??
+        (error instanceof Error ? error.message : String(error));
+      traceBoot(
+        `Firebase: failed after ${Date.now() - started} ms (${String(code)})`
+      );
+      if (code === "auth/network-request-failed") {
+        dropped = error;
+        if (tries < SIGN_IN_WAITS_MS.length) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, SIGN_IN_WAITS_MS[tries])
+          );
+          continue;
+        }
+        if (error instanceof Error)
+          captureError(error, "network", { surface: "signIn" });
+        throw error;
+      }
+      /* Apple's answer can be used once. When the dropped request did reach
+         Firebase, the next is refused as a second use, which says nothing
+         to the person: what happened is that the network dropped it. */
+      throw dropped && code === "auth/missing-or-invalid-nonce"
+        ? dropped
+        : error;
+    }
   }
 }
 
@@ -1625,7 +1653,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string) => {
       await revokeOutgoingAccountDeviceState();
-      await signInWithEmailAndPassword(auth, email, password);
+      await signInThroughDrops(() =>
+        signInWithEmailAndPassword(auth, email, password)
+      );
       clearEmailChange();
     },
     [revokeOutgoingAccountDeviceState]
@@ -1744,7 +1774,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const credential = await getGoogleCredentialNative();
       traceBoot("Google: account chosen");
       await revokeOutgoingAccountDeviceState();
-      const cred = await traceSignIn(signInWithCredential(auth, credential));
+      const cred = await signInThroughDrops(() =>
+        signInWithCredential(auth, credential)
+      );
       await finishOAuthSignIn(cred, "google");
       return;
     }
@@ -1780,7 +1812,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { credential, displayName } = await getAppleSignInNative();
       traceBoot("Apple: account chosen");
       await revokeOutgoingAccountDeviceState();
-      const cred = await traceSignIn(signInWithCredential(auth, credential));
+      const cred = await signInThroughDrops(() =>
+        signInWithCredential(auth, credential)
+      );
       // The name Apple shares on the first sign-in, kept before the new
       // profile is made from the account. Never over a name it has.
       if (displayName && !cred.user.displayName) {

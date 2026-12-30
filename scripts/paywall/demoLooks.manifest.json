@@ -27,7 +27,7 @@
     },
     "src/components/FoodCameraModal.tsx": {
       "draws": "the camera and its reading",
-      "look": "a91cbd7f05fa34ca"
+      "look": "48a8ce632a019ba8"
     },
     "src/components/FoodAnalyzer.tsx": {
       "draws": "the result sheet",

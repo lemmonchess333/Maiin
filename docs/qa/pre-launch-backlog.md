@@ -9913,3 +9913,29 @@ Known and left:
 - After "Edit workout", focus goes to the top of the page.
 - `largeText.capture.spec.ts` fails at 320 px on Social's "Bronze" and on Circle
   invite codes, and the notifications sheet can fail while its rows load.
+
+## Signing in and carrying on with a run (30 December 2026)
+
+From the owner's phone on 30 December: a Google sign-in failed as its sheet
+closed with the network fine, the account would not load until it was asked
+again, a run screen broke, and the run left behind could only be carried on
+without its coaching. The app now sends a dropped sign-in again, reads an
+account again by itself, starts itself afresh when a screen breaks twice or
+its code did not arrive, and always carries on a session's coaching. The
+steps it took are no longer listed on any screen a person uses; they go with
+the error report and stand on the hidden `/diagnostics` page.
+
+- [ ] **Sign in with Google and with Apple, three times each.** Sign out
+      between them, and once stay on Google's sheet for a minute. Passing:
+      Home opens every time with no "Network issue" and no list of steps.
+- [ ] **Sign in as the signal comes and goes.** Turn aeroplane mode on as
+      the Google sheet closes and off a few seconds later. Passing: it signs
+      in by itself, or says "Network issue" and the next try works; the
+      account opens without "Couldn't load your account", or that message
+      goes by itself once the signal is back.
+- [ ] **Close a run as it starts.** Start a planned run and swipe the app
+      away during the countdown or at 0:00, then open it. Passing: Home's
+      card says "In progress" on one row with Resume, and Resume goes on
+      with the run's steps and the coach's voice.
+- [ ] **Close an interval run in its third repeat, and Resume.** Passing: it
+      goes on in that repeat, and finishing says how the repeats went.

@@ -100,8 +100,8 @@ async function setUpForRead(appUserID?: string | null): Promise<boolean> {
 const TIMED_OUT = Symbol("timed out");
 
 /**
- * One RevenueCat call, timed into the step list a stalled or failed
- * purchase shows on the iPhone (bootTrace.ts). The first TestFlight
+ * One RevenueCat call, timed into the steps that go with an error report
+ * (bootTrace.ts). The first TestFlight
  * purchase sat on "Starting checkout…" with no Apple sheet
  * and nothing to say which call never answered.
  */
