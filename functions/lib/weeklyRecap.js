@@ -19,6 +19,7 @@ async function reviewWaits(db, uid, weekEnd) {
         .collection(`users/${uid}/${name}`)
         .where("date", "<=", weekEnd)
         .limit(1)
+        .select("date")
         .get()
         .then((snap) => !snap.empty)
     )

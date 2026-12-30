@@ -529,6 +529,61 @@ describe("Home — tells the launch animation when its content is in", () => {
   });
 });
 
+describe("Home — a free run already run today", () => {
+  it("is the day's card, done, and opens on a tap with another still to start", () => {
+    pinClock(WEDNESDAY);
+    h.profile = {
+      ...profileWith({}),
+      runMode: "freeform",
+      weeklyWorkoutsTarget: 0,
+    };
+    renderHome();
+    expect(screen.getByRole("button", { name: "Start run" })).toBeVisible();
+
+    cleanup();
+    const today = localDateString(WEDNESDAY);
+    h.runs = [
+      { id: "r1", day: today, date: today, distance: 7900, duration: 2760 },
+    ];
+    renderHome();
+    expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Start another run" })
+    ).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "View your 7.9 km run" })
+    );
+    expect(screen.getByTestId("location")).toHaveTextContent("/run/r1");
+  });
+
+  it("on a treadmill with no distance typed in, is done and asks for no other", () => {
+    pinClock(WEDNESDAY);
+    h.profile = {
+      ...profileWith({}),
+      runMode: "freeform",
+      weeklyWorkoutsTarget: 0,
+    };
+    const today = localDateString(WEDNESDAY);
+    h.runs = [
+      {
+        id: "r1",
+        day: today,
+        date: today,
+        distance: 0,
+        duration: 1800,
+        place: "treadmill",
+        isInvalid: true,
+        savedAnyway: true,
+      },
+    ];
+    renderHome();
+    expect(
+      screen.getByRole("button", { name: "Start another run" })
+    ).toBeVisible();
+    expect(screen.queryByText(/run and it counts here/)).toBeNull();
+  });
+});
+
 describe("Home — Sunday's long run (D4)", () => {
   const long = runDay(SUNDAY, {
     id: "long",

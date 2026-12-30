@@ -3,6 +3,7 @@
  * (`homePhotos.ts`): a tempo, intervals, a long run and a race each have
  * their own, and an easy or a free run takes one of the easy set.
  */
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import RunCTACard from "../RunCTACard";
@@ -148,6 +149,81 @@ describe("RunCTACard — the run's photograph", () => {
       />
     );
     expect(screen.queryByRole("img")).toBeNull();
+  });
+});
+
+describe("RunCTACard — a free run already done today", () => {
+  const card = (extra: Partial<ComponentProps<typeof RunCTACard>> = {}) => {
+    const navigate = vi.fn();
+    render(
+      <RunCTACard
+        unit="km"
+        todayRun={null}
+        startTarget={runStartTarget(null)}
+        navigate={navigate}
+        doneRun={{ target: "/run/r1", distanceM: 7900, duration: 2760 }}
+        freeLine={{
+          title: "7.9 km this week",
+          detail: "26.9 km last week",
+          mark: "run",
+        }}
+        {...extra}
+      />
+    );
+    return navigate;
+  };
+
+  it("is that run, with its time, done, and opens it", () => {
+    const navigate = card();
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(
+      "7.9 km run"
+    );
+    // Figures are set in their own spans (`InlineNumerals`).
+    expect(document.body).toHaveTextContent("46 min");
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "View your 7.9 km run" })
+    );
+    expect(navigate).toHaveBeenCalledWith("/run/r1");
+  });
+
+  it("keeps a smaller way to start another", () => {
+    const navigate = card();
+    const another = screen.getByRole("button", { name: "Start another run" });
+    expect(another).not.toHaveClass("w-full");
+    fireEvent.click(another);
+    expect(navigate).toHaveBeenCalledWith(runStartTarget(null));
+  });
+
+  it("only says it is done where a lift leads", () => {
+    card({ variant: "compact" });
+    expect(document.body).toHaveTextContent("7.9 km run");
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Start another run" })
+    ).toBeNull();
+  });
+});
+
+describe("RunCTACard — race day", () => {
+  it("says Start race, on the hero and beside a lift", () => {
+    const race = {
+      unit: "km" as const,
+      todayRun: runDay("10k_race", "race"),
+      startTarget: runStartTarget(runDay("10k_race", "race")),
+      startLabel: "Start race",
+      navigate: vi.fn(),
+    };
+    render(<RunCTACard {...race} />);
+    expect(
+      screen.getByRole("button", { name: "Start race" })
+    ).toHaveTextContent("Start race");
+    cleanup();
+    render(<RunCTACard {...race} variant="compact" />);
+    expect(
+      screen.getByRole("button", { name: "Start race" })
+    ).toBeInTheDocument();
   });
 });
 

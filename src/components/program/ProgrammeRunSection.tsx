@@ -302,6 +302,7 @@ import { ROLLING_GOAL_NAMES } from "@/features/program/rollingPlan";
 import { useRollingSessionContexts } from "@/features/program/useRollingSessionContexts";
 import {
   goalDayName,
+  goalDayStart,
   goalDayQuestion,
   raceGoalEntry,
 } from "@/lib/raceGoalEntry";
@@ -1347,6 +1348,9 @@ export default function ProgrammeRunSection({
   };
   const selectedTemplate = selectedRun.template;
   const selectedIsRace = selectedTemplate?.type === "race";
+  // Once the race is recorded its day is for rest: the card opens the race
+  // and starts nothing.
+  const raceDone = selectedIsRace && selectedRun.isCompleted;
   // Run21 (2): a long run that finishes at race pace says so, by the
   // launch's own gate.
   const selectedRacePace = racePaceWorkFor(
@@ -2301,9 +2305,7 @@ export default function ProgrammeRunSection({
               );
             }}
           >
-            {ownGoal
-              ? `Start ${goalDay.replace(/^Your/, "your")}`
-              : "Start race"}
+            {goalDayStart(raceGoal)}
           </Button>
         </div>
       )}
@@ -2623,8 +2625,9 @@ export default function ProgrammeRunSection({
                   ) : (
                     // No startable run on the selected day: done, skipped, or
                     // nothing planned. The same card as a planned run, so every
-                    // day is drawn at one size, as the Lift tab's are; it always
-                    // offers a free run.
+                    // day is drawn at one size, as the Lift tab's are; it
+                    // offers a free run, except once the race is run or while
+                    // the runs are off.
                     <SessionCommandCard
                       sport="run"
                       turn={{
@@ -2668,23 +2671,27 @@ export default function ProgrammeRunSection({
                             : "Rest day"
                       }
                       description={
-                        selectedRun.isCompleted
-                          ? "Add another whenever you like."
-                          : selectedRun.status === "skipped"
-                            ? "You can still head out."
-                            : selectedDay.scheduleType === "lift"
-                              ? runsOff
-                                ? "No run on this day."
-                                : (selectedRestLine ??
-                                  "Head out for a free run if you like.")
-                              : runsOff
-                                ? "Nothing to do today."
-                                : (selectedRestLine ??
-                                  "Head out whenever you like.")
+                        raceDone
+                          ? selectedIsToday
+                            ? "Rest now and let your legs recover."
+                            : undefined
+                          : selectedRun.isCompleted
+                            ? "Add another whenever you like."
+                            : selectedRun.status === "skipped"
+                              ? "You can still head out."
+                              : selectedDay.scheduleType === "lift"
+                                ? runsOff
+                                  ? "No run on this day."
+                                  : (selectedRestLine ??
+                                    "Head out for a free run if you like.")
+                                : runsOff
+                                  ? "Nothing to do today."
+                                  : (selectedRestLine ??
+                                    "Head out whenever you like.")
                       }
                       meta={[]}
                       primaryActionLabel={
-                        runsOff && !selectedRun.isCompleted
+                        raceDone || (runsOff && !selectedRun.isCompleted)
                           ? undefined
                           : "Start free run"
                       }
@@ -2721,16 +2728,18 @@ export default function ProgrammeRunSection({
                             >
                               View this run
                             </Button>
-                            <Button
-                              variant="ghost"
-                              fullWidth
-                              onClick={() => {
-                                haptic();
-                                navigate(FREE_RUN_URL);
-                              }}
-                            >
-                              Start free run
-                            </Button>
+                            {!raceDone && (
+                              <Button
+                                variant="ghost"
+                                fullWidth
+                                onClick={() => {
+                                  haptic();
+                                  navigate(FREE_RUN_URL);
+                                }}
+                              >
+                                Start free run
+                              </Button>
+                            )}
                           </div>
                         ) : undefined
                       }

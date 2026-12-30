@@ -32,6 +32,10 @@ const admin = require("./lib/adminSdk");
  * `failOpen` is an opt-in for callers that may proceed without a durable
  * quota decision; the default stays fail-closed.
  *
+ * `throwOnError` is for a retried trigger that drops something for good
+ * when it is over the limit: a count that could not be read is thrown, so
+ * the delivery is tried again and the drop only ever follows a real count.
+ *
  * `receiptRef` is for an immutable, server-marked source event: reserving
  * its allowance and setting `_rateLimitAccepted` happen atomically. A
  * redelivery reads that fresh document and never consumes allowance twice,
@@ -53,7 +57,7 @@ const admin = require("./lib/adminSdk");
  * @param {string} action
  * @param {number} maxCalls
  * @param {number} windowMs
- * @param {{ failOpen?: boolean, receiptRef?: FirebaseFirestore.DocumentReference, now?: number }} [options]
+ * @param {{ failOpen?: boolean, throwOnError?: boolean, receiptRef?: FirebaseFirestore.DocumentReference, now?: number }} [options]
  * @returns {Promise<boolean>} true if rate-limited (should block)
  */
 async function isRateLimited(
@@ -62,7 +66,7 @@ async function isRateLimited(
   action,
   maxCalls,
   windowMs,
-  { failOpen = false, receiptRef, now = Date.now() } = {}
+  { failOpen = false, throwOnError = false, receiptRef, now = Date.now() } = {}
 ) {
   const rl = db.collection("rateLimits").doc(`${uid}_${action}`);
   try {
@@ -97,7 +101,7 @@ async function isRateLimited(
     });
   } catch (err) {
     console.error(`Rate limiter error for ${uid}/${action}:`, err.message);
-    if (receiptRef) throw err;
+    if (receiptRef || throwOnError) throw err;
     return !failOpen;
   }
 }

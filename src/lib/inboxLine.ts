@@ -21,6 +21,7 @@ const FROM_NOBODY: ReadonlySet<NotificationType> = new Set([
   "circle_meetup_reminder",
   "circle_handed_on",
   "league_result",
+  "post_kept_private",
 ]);
 
 export function isFromPerson(n: NotificationItem): boolean {
@@ -71,6 +72,8 @@ function fallbackMessage(n: NotificationItem): string {
       return `${who} joined from your invite. You follow each other now`;
     case "league_result":
       return "Your league week is over";
+    case "post_kept_private":
+      return "One of your sessions stayed private to you";
     default:
       return who;
   }

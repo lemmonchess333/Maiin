@@ -235,6 +235,7 @@ function buildWeeklyReviewEmail({
 }
 
 module.exports = {
+  isCircuit,
   reviewedWeek,
   foodDaysIn,
   weekFigures,

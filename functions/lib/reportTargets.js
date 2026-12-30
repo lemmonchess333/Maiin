@@ -19,6 +19,7 @@
 
 const { isDocumentId } = require("./documentId");
 const { postPhotoUrls } = require("./postPhotos");
+const { publicPhotoUrl } = require("./publicPhotoUrl");
 const { spacePostPhotoUrls } = require("./spacePostPhoto");
 
 /* Ids on the wire:
@@ -40,8 +41,9 @@ const TARGET_TYPES = Object.freeze([
   "segment",
 ]);
 
-/* What "Hide content" can act on in the moderation queue. A user report
- * has no content of its own; its action is Restrict user. */
+/* What "Hide content" can act on in the moderation queue. A user report's
+ * content is the photo and the name, which removeProfileIdentity takes
+ * down (lib/profileRemoval.js); its other action is Restrict user. */
 const HIDEABLE_TARGET_TYPES = Object.freeze([
   "activity",
   "comment",
@@ -57,6 +59,27 @@ const REPORT_CATEGORIES = Object.freeze([
   "impersonation",
   "other",
 ]);
+
+/* The two reasons a moderator acts on first: someone is being hurt for as
+ * long as the picture is up. The alert says so in its subject, it is not
+ * held back by the reporter's other reports, and the queue lists it above
+ * the rest. As the form words them (src/lib/reportCategories.ts, pinned by
+ * reportTargets.cross.test.ts). */
+const INTIMATE_IMAGE = "Intimate image shared without consent";
+const URGENT_SUB_REASONS = Object.freeze(["Child safety", INTIMATE_IMAGE]);
+
+function isUrgentReport(report) {
+  return !!report && URGENT_SUB_REASONS.includes(report.subReason);
+}
+
+/** The moderation queue's order, over reports as it answers with them: the
+ *  urgent ones above the rest, each part newest first. */
+function queueOrder(a, b) {
+  return (
+    Number(isUrgentReport(b)) - Number(isUrgentReport(a)) ||
+    (b.createdAt || 0) - (a.createdAt || 0)
+  );
+}
 
 const ALLOWED_CREATE_KEYS = new Set([
   "targetType",
@@ -382,6 +405,9 @@ async function resolveReportTarget({
   if (target.targetType === "user") {
     const ref = firestore.doc("users/" + target.uid + "/public/profile");
     const data = await readExisting(reader, ref);
+    // The photo is what a profile is most often reported for, so the queue
+    // shows it, held to where a photo other people see may come from.
+    const photo = publicPhotoUrl(data.photoURL);
     return {
       targetType: target.targetType,
       targetId: target.targetId,
@@ -390,6 +416,7 @@ async function resolveReportTarget({
       preview: {
         uid: target.uid,
         displayName: previewString(data.displayName),
+        photos: photo ? [photo] : [],
       },
     };
   }
@@ -473,6 +500,10 @@ module.exports = {
   TARGET_TYPES,
   HIDEABLE_TARGET_TYPES,
   REPORT_CATEGORIES,
+  INTIMATE_IMAGE,
+  URGENT_SUB_REASONS,
+  isUrgentReport,
+  queueOrder,
   ReportTargetError,
   isReportTargetError,
   normalizeCreateReportInput,

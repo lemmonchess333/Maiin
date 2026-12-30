@@ -33,7 +33,8 @@ export interface FollowListPerson {
 
 export interface FollowListPage {
   people: FollowListPerson[];
-  /** Where the next page starts, or null when this was the last. */
+  /** Where the next page starts, or null when this was the last: only the
+   *  server can say so. */
   next: QueryDocumentSnapshot | null;
 }
 
@@ -58,6 +59,12 @@ export async function getFollowListPage(
         )
       : query(edges, orderBy("followedAt", "desc"), limit(size))
   );
+  // With no signal the phone answers from the follows it happens to hold.
+  // None of them is a read that failed, as for a post's comments
+  // (getComments), and a few of them are not the end of the list.
+  const { fromCache } = snap.metadata;
+  if (fromCache && snap.empty)
+    throw new Error("The list could not be read: no connection");
   const people = await Promise.all(
     snap.docs.map(async (edge) => {
       const profile = await getDoc(
@@ -78,7 +85,10 @@ export async function getFollowListPage(
   );
   return {
     people,
-    next: snap.docs.length === size ? (snap.docs.at(-1) ?? null) : null,
+    next:
+      fromCache || snap.docs.length === size
+        ? (snap.docs.at(-1) ?? null)
+        : null,
   };
 }
 

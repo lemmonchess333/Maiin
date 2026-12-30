@@ -42,6 +42,7 @@ where):
 | `REVENUECAT_SANDBOX_UIDS` | `<your uid>,<demo uid>` (comma, no spaces)                                |
 | `ADMIN_UIDS`              | `<your uid>` (opens the moderation page for you)                          |
 | `MODERATION_ALERT_EMAIL`  | the inbox report alerts should reach, e.g. your own email                 |
+| `MODERATION_PAGE_URL`     | leave unset: alerts then link to the preview's moderation page            |
 | `RESEND_FROM`             | `Tropos <no-reply@troposfit.com>` (**only after Part 2.1 says Verified**) |
 | `PUBLIC_APP_BASE_URL`     | `https://troposfit.com/` (only once Part 3 works; skip it until then)     |
 

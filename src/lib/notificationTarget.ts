@@ -15,7 +15,8 @@ import type {
  * profile of whoever acted, except a Circle backing, which is anonymous.
  * A league result opens the league, and a Circle's meet-up opens Together,
  * where the Circle shows it, as does a meet-up's reminder, whose sender is
- * the meet-up and never a profile to open.
+ * the meet-up and never a profile to open. A post that stayed private to
+ * its author opens itself.
  */
 
 /** What the post page is handed: who to show when the post can't be
@@ -79,6 +80,8 @@ export function notificationTarget(
       state: n.fromUserId ? { fallbackUserId: n.fromUserId } : undefined,
     };
   }
+  if (n.type === "post_kept_private" && n.activityId)
+    return { to: `/activity/${encodeURIComponent(n.activityId)}` };
   if (n.fromUserId && navigatesToActor(n.type)) {
     return { to: `/user/${n.fromUserId}` };
   }

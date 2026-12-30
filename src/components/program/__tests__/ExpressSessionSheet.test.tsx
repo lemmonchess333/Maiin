@@ -8,6 +8,12 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import ExpressSessionSheet from "../ExpressSessionSheet";
+import SessionLengthPreview from "../SessionLengthPreview";
+import { generateProgram } from "@/features/program/programEngine";
+import {
+  buildExpressSession,
+  sessionLengthChoices,
+} from "@/features/program/expressSession";
 // The E2E journeys pick the full session by this (src/test/journeyScreens.ts).
 import { WORKOUT } from "@/test/journeyScreens";
 import type {
@@ -103,5 +109,101 @@ describe("ExpressSessionSheet", () => {
     cleanup();
     setup(); // no recommendation prop at all
     expect(screen.queryByText(/Recommended/i)).toBeNull();
+  });
+
+  /** What the sheet's shorter versions say, top to bottom. */
+  const shorterRows = () =>
+    screen
+      .getAllByRole("button")
+      .map((button) => button.textContent ?? "")
+      .filter((text) => /^~?\d+ min/.test(text));
+
+  it("gives each shorter version the minutes it takes, not the budget it was cut to", () => {
+    // Cut to the 30-minute budget, this day still takes 42.
+    const day: WorkoutDay = {
+      ...shortDay(),
+      exercises: [
+        ex("Bench Press", 4, false),
+        ex("Overhead Press", 4, false),
+        ex("Incline Press", 3, true),
+        ex("Lateral Raise", 3, true),
+        ex("Pushdown", 3, true),
+      ],
+    };
+    const plan = buildExpressSession(day, "express30");
+    expect(plan.estimatedMinutes).toBe(42);
+    const { onStart } = setup({ day });
+    expect(shorterRows()).toEqual([
+      `~${plan.estimatedMinutes} min · 2 accessories trimmed`,
+    ]);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: new RegExp(`^~${plan.estimatedMinutes} min`),
+      })
+    );
+    expect(onStart).toHaveBeenCalledWith("express30");
+  });
+
+  it("offers the lengths the session's own card offers, day for day", () => {
+    let days = 0;
+    let withNone = 0;
+    for (const perWeek of [2, 4, 6]) {
+      for (const goal of ["hypertrophy", "strength"] as const) {
+        for (const day of generateProgram(perWeek, undefined, goal).workouts) {
+          for (const rest of [{}, { fixedRest: 60 }]) {
+            setup({ day, rest });
+            const sheet = shorterRows().map((text) => parseInt(text.slice(1)));
+            cleanup();
+            render(
+              <SessionLengthPreview
+                day={day}
+                rest={rest}
+                usual={null}
+                onStart={vi.fn()}
+              />
+            );
+            const card = screen
+              .queryAllByRole("radio")
+              .map((option) => option.textContent ?? "")
+              .filter((text) => text !== "Full")
+              .map((text) => parseInt(text));
+            cleanup();
+            expect(sheet).toEqual(card);
+            days++;
+            if (!sheet.length) withNone++;
+          }
+        }
+      }
+    }
+    // Some days have a shorter version and some have none worth choosing.
+    expect(withNone).toBeGreaterThan(0);
+    expect(withNone).toBeLessThan(days);
+  });
+
+  it("leads a lighter block with the shorter version there is, when the 30 minute cut is not one", () => {
+    // The 30 minute cut would split the pair, so only the 45 is offered.
+    const slot = (name: string, isAccessory: boolean) => ({
+      ...ex(name, 4, isAccessory),
+      instanceId: name,
+    });
+    const day: WorkoutDay = {
+      ...shortDay(),
+      exercises: [
+        slot("Bench Press", false),
+        slot("Overhead Press", false),
+        { ...slot("Fly", true), supersetWith: "Lateral Raise" },
+        slot("Lateral Raise", true),
+        slot("Pushdown", true),
+        slot("Curl", true),
+      ],
+    };
+    const rest = { fixedRest: 60 };
+    expect(
+      sessionLengthChoices(day, rest, null).map((plan) => plan.variant)
+    ).toEqual(["full", "express45"]);
+    setup({ day, rest, blockPrefersShorter: true });
+    expect(screen.getByRole("button", { name: /^~\d+ min/ })).toHaveTextContent(
+      "Your block is running lighter sessions."
+    );
   });
 });

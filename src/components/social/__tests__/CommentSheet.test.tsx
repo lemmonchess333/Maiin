@@ -116,11 +116,11 @@ beforeEach(() => {
   H.deleteComment.mockResolvedValue(undefined);
 });
 
-function openSheet(commentCount = 3) {
+function openSheet(commentCount = 3, activityAuthorId = "author") {
   return render(
     <CommentSheet
       activityId="post-1"
-      activityAuthorId="author"
+      activityAuthorId={activityAuthorId}
       open
       onOpenChange={vi.fn()}
       commentCount={commentCount}
@@ -549,5 +549,42 @@ describe("a restricted account (S4e)", () => {
     expect(onCountChange).toHaveBeenCalledWith(1);
     expect(input.value).toBe("");
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("a comment on your own post", () => {
+  const optionsForPriya = () =>
+    fireEvent.click(
+      screen.getByRole("button", { name: "More options for Priya’s comment" })
+    );
+
+  it("can be deleted from its options, whoever wrote it", async () => {
+    openSheet(3, "me");
+    await act(async () =>
+      H.reads[0].resolve({ comments: [PRIYA], hasMore: false })
+    );
+    optionsForPriya();
+    fireEvent.click(screen.getByRole("button", { name: "Delete comment" }));
+    expect(
+      screen.getByText(/It comes off your post for everyone\./)
+    ).toBeInTheDocument();
+    expect(H.deleteComment).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    });
+    expect(H.deleteComment).toHaveBeenCalledWith("post-1", "c1");
+    await waitFor(() => expect(screen.queryByText("Strong finish")).toBeNull());
+  });
+
+  it("cannot be deleted from someone else’s post", async () => {
+    openSheet();
+    await act(async () =>
+      H.reads[0].resolve({ comments: [PRIYA], hasMore: false })
+    );
+    optionsForPriya();
+    expect(
+      screen.getByRole("button", { name: "Report comment" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete comment" })).toBeNull();
   });
 });

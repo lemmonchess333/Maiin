@@ -1,8 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import SupportLegalSection from "../SupportLegalSection";
 import { reportHref } from "@/lib/reportMail";
+
+vi.mock("@/lib/auth", () => ({ useUid: () => "me" }));
+afterEach(() => vi.unstubAllEnvs());
 
 describe("SupportLegalSection", () => {
   it("offers help, reporting and the legal pages", () => {
@@ -34,6 +37,25 @@ describe("SupportLegalSection", () => {
     expect(
       screen.getByRole("link", { name: "Credits and licences" })
     ).toHaveAttribute("href", "/settings/credits");
+  });
+
+  /* The iPhone app has no address bar, so the moderation page had no way in. */
+  it("shows a moderator the queue, and nobody else", () => {
+    const section = (
+      <MemoryRouter>
+        <SupportLegalSection inline />
+      </MemoryRouter>
+    );
+    vi.stubEnv("VITE_ADMIN_UIDS", "someone");
+    const { unmount } = render(section);
+    expect(screen.queryByText("Moderation queue")).toBeNull();
+    unmount();
+
+    vi.stubEnv("VITE_ADMIN_UIDS", "someone,me");
+    render(section);
+    expect(
+      screen.getByRole("link", { name: "Moderation queue" })
+    ).toHaveAttribute("href", "/admin/moderation");
   });
 
   /* Its "Show me around" replayed Home's first-visit walk, which went with

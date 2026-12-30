@@ -131,7 +131,7 @@ suite("firestore.rules — community spaces", () => {
 
   const join = (uid: string, space = SPACE, client = db(uid)) =>
     setDoc(doc(client, `spaces/${space}/members/${uid}`), {
-      joinedAt: new Date(),
+      joinedAt: serverTimestamp(),
       displayName: "Test",
       uid,
     });
@@ -140,7 +140,7 @@ suite("firestore.rules — community spaces", () => {
   const seedMember = (uid: string, space = SPACE) =>
     env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), `spaces/${space}/members/${uid}`), {
-        joinedAt: new Date(),
+        joinedAt: serverTimestamp(),
       });
     });
 
@@ -216,7 +216,7 @@ suite("firestore.rules — community spaces", () => {
     it("rejects writing someone else's membership", async () => {
       await assertFails(
         setDoc(doc(db(OTHER), `spaces/${SPACE}/members/${MEMBER}`), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
         })
       );
     });
@@ -224,7 +224,7 @@ suite("firestore.rules — community spaces", () => {
     it("rejects a mirrored uid that doesn't match the path", async () => {
       await assertFails(
         setDoc(doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
           uid: OTHER,
         })
       );
@@ -233,9 +233,31 @@ suite("firestore.rules — community spaces", () => {
     it("rejects unexpected fields on the membership doc", async () => {
       await assertFails(
         setDoc(doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
           role: "admin",
         })
+      );
+    });
+
+    it("takes no joining date but now: not one ahead, past or a device's own", async () => {
+      const ref = doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`);
+      for (const joinedAt of [
+        new Date("2099-01-01T00:00:00Z"),
+        new Date("2020-01-01T00:00:00Z"),
+        new Date(),
+      ]) {
+        await assertFails(setDoc(ref, { joinedAt, uid: MEMBER }));
+      }
+      await assertSucceeds(
+        setDoc(ref, { joinedAt: serverTimestamp(), uid: MEMBER })
+      );
+      // Nor changed once they are in.
+      await assertFails(
+        setDoc(
+          ref,
+          { joinedAt: new Date("2099-01-01T00:00:00Z") },
+          { merge: true }
+        )
       );
     });
 
@@ -248,7 +270,7 @@ suite("firestore.rules — community spaces", () => {
       );
       await assertFails(
         setDoc(doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
           displayName: "Unscreened Alias",
           uid: MEMBER,
         })
@@ -261,12 +283,16 @@ suite("firestore.rules — community spaces", () => {
       // field when there is none.
       const ref = doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`);
       for (const photoURL of ALLOWED_PHOTO_URLS) {
-        await assertSucceeds(setDoc(ref, { joinedAt: new Date(), photoURL }));
+        await assertSucceeds(
+          setDoc(ref, { joinedAt: serverTimestamp(), photoURL })
+        );
         // Leave so the next iteration is a fresh join, not an update.
         await assertSucceeds(deleteDoc(ref));
       }
       for (const photoURL of [...REJECTED_PHOTO_URLS, 42]) {
-        await assertFails(setDoc(ref, { joinedAt: new Date(), photoURL }));
+        await assertFails(
+          setDoc(ref, { joinedAt: serverTimestamp(), photoURL })
+        );
       }
     }, 30_000);
 
@@ -641,14 +667,14 @@ suite("firestore.rules — community spaces", () => {
       });
       await assertFails(
         setDoc(doc(db(MEMBER), member), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
           displayName: "a".repeat(DISPLAY_NAME_MAX + 1),
           uid: MEMBER,
         })
       );
       await assertSucceeds(
         setDoc(doc(db(MEMBER), member), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
           displayName: maxName,
           uid: MEMBER,
         })
@@ -660,7 +686,7 @@ suite("firestore.rules — community spaces", () => {
         setDoc(
           doc(db(MEMBER, UNVERIFIED), `spaces/${SPACE}/members/${MEMBER}`),
           {
-            joinedAt: new Date(),
+            joinedAt: serverTimestamp(),
             displayName: "Test",
             uid: MEMBER,
           }

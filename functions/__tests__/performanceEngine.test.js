@@ -44,13 +44,14 @@ const {
   _internal,
 } = require("../performanceEngine");
 const perfScoring = require("../lib/perfScoring");
+const { aggregateSaved } = require("./helpers/windowRows.cjs");
+const aggregateWindow = aggregateSaved(_internal);
 
 const {
   dateKeyMinusN,
   personTodayKey,
   currentWindow,
   baselineWindow,
-  aggregateWindow,
   computeBaselineFromAgg,
   computeLiftLoadScore,
   computeRunLoadScore,
@@ -287,12 +288,14 @@ describe("the person's own week", () => {
         date: "2026-05-14",
         completedAt: { toDate: () => new Date("2026-05-15T01:40:00Z") },
         distance: 5000,
+        duration: 1800,
       },
       // The evening before the window: Thursday in UTC.
       {
         date: "2026-05-13",
         completedAt: { toDate: () => new Date("2026-05-14T01:40:00Z") },
         distance: 5000,
+        duration: 1800,
       },
     ];
     const agg = aggregateWindow(start, end, workouts, runs, [], []);
@@ -430,10 +433,12 @@ describe("aggregateWindow", () => {
       {
         completedAt: { toDate: () => new Date("2026-05-14T08:00:00Z") },
         distance: 5000,
+        duration: 1800,
       },
       {
         completedAt: { toDate: () => new Date("2026-05-16T18:00:00Z") },
         distance: 12000,
+        duration: 4200,
       },
     ];
     const agg = aggregateWindow(start, end, [], runs, [], []);
@@ -799,7 +804,7 @@ describe("computeSignals", () => {
        `30`; nothing anywhere connected those fixtures to what the writer
        can emit, so a perfect-attendance gate read as "fewer than four weeks
        of history" for months. */
-    const { aggregateWindow, baselineWindow, BASELINE_DAYS } = _internal;
+    const { BASELINE_DAYS } = _internal;
     expect(BASELINE_DAYS).toBe(28);
 
     const { start, end } = baselineWindow("2026-05-19");

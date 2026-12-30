@@ -266,8 +266,9 @@ export default function LiftCTACard({
     )
   ) : (
     // HOME-ACTION-01: a completed lift is not launchable —
-    // say what happened. The hero behind still opens the day.
-    <p className="pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent">
+    // say what happened. The hero behind still opens the day. Padding in px,
+    // as on the run's card.
+    <p className="pointer-events-none inline-flex min-h-11 items-center gap-[6px] rounded-full bg-muted px-[16px] text-sm font-semibold text-foreground chip-edge dark:border-transparent">
       {state === "completed" && (
         <Check className="size-4 shrink-0" aria-hidden="true" />
       )}

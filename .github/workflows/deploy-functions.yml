@@ -85,6 +85,7 @@ jobs:
         env:
           ADMIN_UIDS: ${{ vars.ADMIN_UIDS }}
           MODERATION_ALERT_EMAIL: ${{ vars.MODERATION_ALERT_EMAIL }}
+          MODERATION_PAGE_URL: ${{ vars.MODERATION_PAGE_URL }}
           RESEND_FROM: ${{ vars.RESEND_FROM }}
           PUBLIC_APP_BASE_URL: ${{ vars.PUBLIC_APP_BASE_URL }}
           REVENUECAT_SANDBOX_UIDS: ${{ vars.REVENUECAT_SANDBOX_UIDS }}

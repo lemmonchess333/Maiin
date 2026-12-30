@@ -1108,6 +1108,7 @@ export default function History() {
     return goDeeperRows({
       lifting: liftingRow({
         progress: liftingInsight.progress,
+        moved: liftingInsight.moved,
         musclesOnTarget,
         weeklySets,
       }),
@@ -1132,6 +1133,7 @@ export default function History() {
     });
   }, [
     liftingInsight.progress,
+    liftingInsight.moved,
     musclesOnTarget,
     weeklySets,
     runningInsight.pace.rows,
@@ -1947,6 +1949,7 @@ export default function History() {
                     <SectionErrorBoundary sectionName="lift-progress">
                       <LiftProgressCard
                         rows={liftingInsight.progress}
+                        moved={liftingInsight.moved}
                         subtitle={rollingRangeLabel(timeRange)}
                         hasSessions={liftingData.liftCount > 0}
                       />
@@ -1987,6 +1990,7 @@ export default function History() {
                     <SectionErrorBoundary sectionName="muscle-week">
                       <MuscleWeekCard
                         rows={liftingInsight.muscles}
+                        noTarget={liftingInsight.musclesNoTarget}
                         weeks={liftingInsight.muscleWeeks}
                         firstWeek={liftingInsight.muscleFirstWeek}
                         soFar={liftingInsight.musclesSoFar}

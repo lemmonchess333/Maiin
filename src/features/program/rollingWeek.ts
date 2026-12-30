@@ -30,7 +30,7 @@ import type {
   RunPlan,
   ScheduledRunDay,
 } from "./programTypes";
-import { raceWeekFromToday } from "./racePlanContinuation";
+import { raceWeekFromToday, type KeptWeek } from "./racePlanContinuation";
 import { rebuiltForReturn, returnWeekOf } from "./returnWeek";
 import { plannedMinutes } from "./sessionDose";
 import type { RollingGoal } from "./rollingPlan";
@@ -344,8 +344,9 @@ export function regenerateRollingPlan(input: {
   goal: RollingGoal;
   /** The plan's week `weekStart` is: 0 for a plan made now. */
   planWeek: number;
-  /** A plan made now: when this week has no run day left, the plan's first
-   *  week is next week's, still `planWeek`. */
+  /** A plan made now, or one whose first week is still to come: when this
+   *  week has no run day left, the plan's first week is next week's, still
+   *  `planWeek`. */
   fresh?: boolean;
   weekSchedule: ScheduleDay[];
   weeklyRunDays: number;
@@ -358,10 +359,7 @@ export function regenerateRollingPlan(input: {
   recentRunsAsOf?: string;
   /** Required, as on `regenerateRacePlan`: the programme as it stands. */
   record: PlannedRunsRecord | null;
-  prior?: {
-    runDays: readonly ScheduledRunDay[];
-    manualCompletions?: Record<string, ManualCompletion>;
-  };
+  prior?: Omit<KeptWeek, "days">;
   plannedFrom?: string;
   /** Eng1 call 14: the plan's run-walk ladder as it stands
    *  (`RunPlan.runWalk`), moved on here by the weeks done; absent on a plan
@@ -438,18 +436,15 @@ export function regenerateRollingPlan(input: {
       { currentDate: input.currentDate, weekStart: input.weekStart },
       input.plannedFrom,
       input.prior && {
-        // This week's days: a week the rollover left behind isn't this one.
-        runDays: input.prior.runDays.filter(
-          (day) => !day.date || day.date >= input.weekStart
-        ),
-        manualCompletions: input.prior.manualCompletions,
+        ...input.prior,
+        days: { weekSchedule: input.weekSchedule, comingBack },
       }
     ));
     // The days kept keep their ids, so their completions stay keyed to them.
     if (input.prior)
       manualCompletions = input.prior.manualCompletions ?? undefined;
     // Coming back, what a rebuilt week makes of the days kept.
-    if (input.prior && comingBack)
+    if (input.prior && !input.prior.isNewPlan && comingBack)
       runDays = rebuiltForReturn(runDays, {
         generated: plan.weeks[0] ?? [],
         previous: input.prior.runDays,

@@ -1,7 +1,7 @@
 /**
  * Searching Spaces by name (Run27 call 11): every word of the query found
- * in a Space's name or its race's city, whatever the case, the accents or
- * the apostrophes, run over the app's own list of Spaces.
+ * in a Space's name, its race's city or its line, whatever the case, the
+ * accents or the apostrophes, run over the app's own list of Spaces.
  */
 import { describe, expect, it } from "vitest";
 import { SPACE_DEFS, spaceDef, type SpaceDef } from "../spaceDefs";
@@ -56,11 +56,24 @@ describe("finding a Space by name", () => {
     expect(spaceMatches(greatNorth, city.toLowerCase())).toBe(true);
   });
 
+  it("finds a race by the place its line names, which its card has no room for", () => {
+    const king = spaceDef("race-to-the-king-100k")!;
+    expect(king.event!.city).toBe("West Dean");
+    expect(names(searchSpaces(SPACE_DEFS, "south downs"))).toEqual([king.name]);
+  });
+
+  it("puts a Space only its line finds after the names and cities", () => {
+    const found = searchSpaces(SPACE_DEFS, "marathon");
+    const named = found.map((def) => def.name.includes("Marathon"));
+    expect(named).toContain(false);
+    expect(named.indexOf(false)).toBeGreaterThan(named.lastIndexOf(true));
+  });
+
   it("puts names that start with the query first, then the directory's order", () => {
     const defs = [
       spaceDef("london-marathon")!,
-      spaceDef("runners")!,
       spaceDef("trail-running")!,
+      spaceDef("runners")!,
     ];
     // "Runners" starts with "run"; the others only hold it.
     expect(names(searchSpaces(defs, "run"))).toEqual([

@@ -9,6 +9,7 @@ import {
 } from "../goDeeperLines";
 import type { TrendRow } from "../trendRows";
 import type { LiftProgressRow } from "@/lib/liftProgress";
+import type { LiftsMoved } from "@/lib/progressStory";
 import type { InsightRun, PaceByKindRow } from "@/lib/runInsights";
 
 /* A figure and its unit stay on one line when the tile wraps. */
@@ -29,13 +30,33 @@ const lift = (over: Partial<LiftProgressRow> = {}): LiftProgressRow => ({
   ...over,
 });
 
+/** `up` lifts that went up in the last four weeks, and one that held. */
+const moved = (up: number): LiftsMoved => ({
+  sinceFirst: false,
+  changes: Array.from({ length: up + 1 }, (_, i) => ({
+    exerciseId: `lift-${i}`,
+    name: `Lift ${i}`,
+    before: set,
+    now: set,
+    direction: i < up ? "up" : "level",
+  })),
+});
+
 describe("liftingRow", () => {
   const row = (
     progress: LiftProgressRow[],
-    over: { musclesOnTarget?: string | null; weeklySets?: number[] } = {}
+    {
+      up = 0,
+      ...over
+    }: {
+      up?: number;
+      musclesOnTarget?: string | null;
+      weeklySets?: number[];
+    } = {}
   ) =>
     liftingRow({
       progress,
+      moved: moved(up),
       musclesOnTarget: null,
       weeklySets: [],
       ...over,
@@ -59,17 +80,22 @@ describe("liftingRow", () => {
   });
 
   it("otherwise figures the lifts going up, with the ones holding beside them", () => {
-    const some = row([
-      lift({ direction: "up" }),
-      lift({ direction: "up" }),
-      lift({ holding: { best: set, sessionsSince: 4 }, direction: "up" }),
-    ]);
+    // The headline above the tile gives the same number, so an easy last
+    // session, which sends a lift's row down, takes nothing off it.
+    const some = row(
+      [
+        lift({ direction: "up" }),
+        lift({ direction: "down" }),
+        lift({ holding: { best: set, sessionsSince: 4 } }),
+      ],
+      { up: 2 }
+    );
     expect(some).toMatchObject({
       detail: "1 holding",
       value: "2",
       unit: "lifts up",
     });
-    expect(row([lift({ direction: "up" })])).toMatchObject({
+    expect(row([lift({ direction: "up" })], { up: 1 })).toMatchObject({
       detail: null,
       value: "1",
       unit: "lift up",

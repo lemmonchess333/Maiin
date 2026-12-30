@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import LiftProgressCard from "../LiftProgressCard";
 import type { LiftProgressRow, TopSet } from "@/lib/liftProgress";
+import type { LiftChange, LiftsMoved } from "@/lib/progressStory";
 import { epley1RMExact } from "@/lib/analytics";
 
 /**
@@ -35,10 +36,22 @@ function row(over: Partial<LiftProgressRow> = {}): LiftProgressRow {
   };
 }
 
-const renderCard = (rows: LiftProgressRow[]) =>
+/** Lifts that went `ways`, as the story counts them. */
+const moved = (...ways: LiftChange["direction"][]): LiftsMoved => ({
+  sinceFirst: false,
+  changes: ways.map((direction, i) => ({
+    exerciseId: `lift-${i}`,
+    name: `Lift ${i}`,
+    before: set(75, 6, "2026-08-28"),
+    now: set(82.5, 6, "2026-09-25"),
+    direction,
+  })),
+});
+
+const renderCard = (rows: LiftProgressRow[], counted = moved("up")) =>
   render(
     <MemoryRouter>
-      <LiftProgressCard rows={rows} subtitle="Last 30 days" />
+      <LiftProgressCard rows={rows} moved={counted} subtitle="Last 30 days" />
     </MemoryRouter>
   );
 
@@ -138,7 +151,12 @@ describe("how many it lists", () => {
   it("says what it is waiting for before any lift's second session", () => {
     render(
       <MemoryRouter>
-        <LiftProgressCard rows={[]} subtitle="Last 7 days" hasSessions />
+        <LiftProgressCard
+          rows={[]}
+          moved={moved("up")}
+          subtitle="Last 7 days"
+          hasSessions
+        />
       </MemoryRouter>
     );
     expect(screen.getByText("Repeat a lift to see progress")).toBeVisible();
@@ -146,22 +164,26 @@ describe("how many it lists", () => {
 });
 
 describe("the card's reading", () => {
-  it("counts every lift whose top set went up, the hidden ones too", () => {
-    renderCard([
-      ...Array.from({ length: 6 }, (_, i) =>
-        row({ name: `Lift ${i}`, exerciseId: `lift-${i}` })
-      ),
-      row({ name: "Row", exerciseId: "row", direction: "level" }),
-    ]);
+  it("is Progress's own count, whatever the last session of each lift was", () => {
+    // One easy day: every row is down on where the range began.
+    renderCard(
+      [row({ direction: "down" }), row({ name: "Row", direction: "down" })],
+      moved("up", "up", "level")
+    );
     expect(screen.getByTestId("chart-reading")).toHaveTextContent(
-      "Your top set went up on 6 of 7 lifts in the last 30 days."
+      "Your best sets went up on 2 of 3 lifts in the last 4 weeks."
     );
   });
 
   it("is absent while no lift has a second session", () => {
     render(
       <MemoryRouter>
-        <LiftProgressCard rows={[]} subtitle="Last 7 days" hasSessions />
+        <LiftProgressCard
+          rows={[]}
+          moved={moved("up")}
+          subtitle="Last 7 days"
+          hasSessions
+        />
       </MemoryRouter>
     );
     expect(screen.queryByTestId("chart-reading")).not.toBeInTheDocument();

@@ -38,6 +38,8 @@ loaderHost._load = realLoad;
 
 const server = serverEngine._internal as {
   isCircuitWorkout: (workout: unknown) => boolean;
+  /** What the server keeps of a saved workout, before it adds them up. */
+  WINDOW_READS: { workouts: { take: (workout: unknown) => unknown } };
   aggregateWindow: (
     start: Date,
     end: Date,
@@ -78,7 +80,8 @@ describe("the circuit marker, app and server (Circ1 (4), (6))", () => {
     const day = saved.date as string;
     const start = new Date(`${day}T00:00:00Z`);
     const end = new Date(start.getTime() + 86400000);
-    const agg = server.aggregateWindow(start, end, [saved], [], [], []);
+    const row = server.WINDOW_READS.workouts.take(saved);
+    const agg = server.aggregateWindow(start, end, [row], [], [], []);
     expect(agg).toMatchObject({ circuitSessions: 1, liftSessions: 0 });
   });
 });

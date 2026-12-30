@@ -98,10 +98,8 @@ async function rebuildFastestEffortInChallenge(
     const inc = challengeBackfill
       .runChallengeIncrements(data)
       .find((i) => i.metric === "fastest_effort");
-    if (!inc) continue;
-    if (inc.meters < target) continue;
-    const seconds = Math.round(inc.seconds);
-    if (!(seconds > 0)) continue;
+    const seconds = challengeBackfill.fastestEffortSeconds(inc, target);
+    if (seconds === null) continue;
     best = best === 0 ? seconds : Math.min(best, seconds);
   }
 

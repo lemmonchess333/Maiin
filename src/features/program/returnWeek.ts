@@ -320,6 +320,8 @@ interface PlanOnReturn {
   weekRuns: (weekKey: string) => readonly ScheduledRunDay[];
   /** An ultra's back-to-back weekends as the plan builds them, in order. */
   weekends?: () => readonly { weekKey: string; templateId: string }[];
+  /** The race it builds to, "YYYY-MM-DD". */
+  raceDate?: string;
 }
 
 /** What was done lately, as the climb from it reads it. */
@@ -368,7 +370,7 @@ const inDateOrder = (week: readonly ScheduledRunDay[]) =>
 
 /** An easy run without its strides or pick-ups, and with strides where it
  *  has them and is long enough on the way back (`STRIDES_RUN_MINUTES`). */
-const plainEasy = (id: string) => id.replace(/_(strides|pickups)$/, "");
+export const plainEasy = (id: string) => id.replace(/_(strides|pickups)$/, "");
 const withStrides = (id: string) => {
   const strided = `${plainEasy(id)}_strides`;
   return (templateOf(strided)?.estimatedDuration ?? 0) >= STRIDES_RUN_MINUTES
@@ -492,6 +494,15 @@ export const easyInPlaceOf = (templateId: string) =>
  *  back holds one: the day after it is easy too. A Tropos heuristic. */
 const CLEAR_OF_FIRST_RUN_DAYS = 2;
 
+/** The days from a session a return moves to the race: the day before one is
+ *  easy too. Only a race early in its week has the week before it reach that
+ *  day. A Tropos heuristic. */
+const CLEAR_OF_RACE_DAYS = 2;
+export const clearOfRace = (
+  day: string | undefined,
+  raceDate: string | undefined
+) => !day || !raceDate || dayAfter(day, CLEAR_OF_RACE_DAYS) <= raceDate;
+
 /** The back-to-back weekend as an easy day before its long run. */
 const withoutWeekend = (week: readonly ScheduledRunDay[]) =>
   week.map((run) =>
@@ -502,10 +513,10 @@ const withoutWeekend = (week: readonly ScheduledRunDay[]) =>
  * A week with the hard sessions a return leaves it: one, or none. The one
  * is on its first step, and falls no sooner than the easy weeks before it
  * take: a session planned sooner changes places with a later easy run that
- * has a day clear of the long run, and with none the week holds no hard
- * session. Nor does it where the person had run none before the break. Each
- * of the rest is an easy run no longer than its own first step, so a week
- * with fewer never holds more running.
+ * has a day clear of the long run and of the race, and with none the week
+ * holds no hard session. Nor does it where the person had run none before
+ * the break. Each of the rest is an easy run no longer than its own first
+ * step, so a week with fewer never holds more running.
  */
 function withFewerHard(
   week: readonly ScheduledRunDay[],
@@ -513,7 +524,7 @@ function withFewerHard(
   comingBack: ComingBack,
   /** The day of the first run back, where this week holds it. */
   firstRun: string | undefined,
-  sessions: HardSessions
+  { sessions, raceDate }: Pick<PlanOnReturn, "sessions" | "raceDate">
 ): ScheduledRunDay[] {
   const { back, before } = comingBack;
   const easy = easyWeeks(comingBack);
@@ -539,7 +550,8 @@ function withFewerHard(
       (run) =>
         isPlainEasy(run) &&
         (run.date ?? "") >= from &&
-        clearOf(run.dayIndex, longDays)
+        clearOf(run.dayIndex, longDays) &&
+        clearOfRace(run.date, raceDate)
     );
     if (later) {
       const moved = as(session, session.templateId, later);
@@ -658,6 +670,29 @@ const ranLongOn = (runs: readonly DatedRun[], day: string) =>
       (run.templateId ? templateOf(run.templateId)?.type : run.activityType) ===
         "long"
   );
+
+/**
+ * The first day the long run may be on for someone coming back: after
+ * `firstRun`, the day of their first run back where the week holds it, and
+ * clear of a low start. "" where it may be on any.
+ */
+export function longRunFrom(
+  comingBack: ComingBack,
+  runs: readonly DatedRun[],
+  firstRun: string | undefined
+): string {
+  const { back, lastRun, daysOff, pausedFrom, startsLow } = comingBack;
+  // Someone who ran last week's long run and missed the runs since keeps
+  // this week's on its day: a week apart is how far apart they always are.
+  // Not after something hurt or an illness: the first run is an easy one.
+  const keepsLongRun =
+    !pausedFrom && daysOff < SHORT_BREAK_DAYS && ranLongOn(runs, lastRun);
+  if (ranLongOn(runs, back) || keepsLongRun) return "";
+  return [
+    firstRun ? dayAfter(firstRun, 1) : "",
+    startsLow ? dayAfter(back, CLEAR_OF_LOW_START_DAYS) : "",
+  ].sort()[1];
+}
 
 /* ─── The week ──────────────────────────────────────────────────── */
 
@@ -999,18 +1034,8 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
     weekKey: string,
     firstRun: string | undefined
   ) => {
-    const from = [
-      firstRun ? dayAfter(firstRun, 1) : "",
-      longFrom ?? "",
-    ].sort()[1];
-    // Someone who ran last week's long run and missed the runs since keeps
-    // this week's on its day: a week apart is how far apart they always are.
-    // Not after something hurt or an illness: the first run is an easy one.
-    const keepsLongRun =
-      !comingBack.pausedFrom &&
-      daysOff < SHORT_BREAK_DAYS &&
-      ranLongOn(runs, lastRun);
-    return from <= weekKey || ranLongOn(runs, back) || keepsLongRun
+    const from = longRunFrom(comingBack, runs, firstRun);
+    return from <= weekKey
       ? rows
       : longRunNotFirst(rows, firstRun ?? back, from);
   };
@@ -1048,7 +1073,7 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
       // A week off is over in the week they are back.
       (at.of === 1 && before.ranHard && !startsLow && !comingBack.fromPain) ||
       !last.some(isHard) ||
-      withFewerHard(last, at, comingBack, undefined, plan.sessions).some(isHard)
+      withFewerHard(last, at, comingBack, undefined, plan).some(isHard)
     );
   };
 
@@ -1107,7 +1132,7 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
               { week: 0, of: 0, share: 1, hard: 1 },
               { ...comingBack, before: { ...before, ranHard: true } },
               undefined,
-              plan.sessions
+              plan
             );
       const after = held(
         daysBack(before.backToBack ? sessions : withoutWeekend(sessions)).map(
@@ -1120,13 +1145,7 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
       );
     }
 
-    const fewer = withFewerHard(
-      planned,
-      at,
-      comingBack,
-      firstRun,
-      plan.sessions
-    );
+    const fewer = withFewerHard(planned, at, comingBack, firstRun, plan);
     const rows = daysBack(longRunLater(fewer, weekKey, firstRun));
 
     // Strides on the run the plan has them on, else in place of a session,
