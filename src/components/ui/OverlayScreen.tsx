@@ -17,6 +17,7 @@ import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
+import { isCovered } from "@/lib/focusPlace";
 import { cn } from "@/lib/utils";
 
 /** The exit's length, `.overlay-screen-out`'s in animations.css. */
@@ -50,7 +51,8 @@ export default function OverlayScreen({
   useEffect(() => {
     if (!present) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") escape();
+      // The key is for whatever is open over this screen, if anything is.
+      if (e.key === "Escape" && !isCovered(trap.current)) escape();
     };
     document.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
@@ -59,7 +61,7 @@ export default function OverlayScreen({
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
     };
-  }, [present]);
+  }, [present, trap]);
   const left = useRef(onLeft);
   useEffect(() => {
     left.current = onLeft;

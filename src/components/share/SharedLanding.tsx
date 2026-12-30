@@ -44,7 +44,7 @@ export function SharedLanding({
 }) {
   return (
     <div className="ds-auth-shell">
-      <main className="ds-auth-page">
+      <main id="main-content" className="ds-auth-page">
         <AuthLockup small />
         {line ? (
           <h1 className="mt-7 text-base font-medium leading-6 text-muted-foreground">

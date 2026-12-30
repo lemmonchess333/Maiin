@@ -2594,6 +2594,7 @@ export default function Onboarding() {
   );
   return (
     <div
+      id="main-content"
       className={cn(
         "setup-page h-dvh flex flex-col overflow-y-auto bg-background text-foreground px-[16px] max-w-lg mx-auto",
         agreementAsked && "@container"

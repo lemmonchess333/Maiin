@@ -48,6 +48,7 @@ import {
 import type { Circuit as CircuitShape } from "@/features/circuit/circuitTypes";
 import { useAudioCues } from "@/hooks/useAudioCues";
 import { useRunTimer } from "@/hooks/useRunTimer";
+import { useScreenFocus } from "@/hooks/useScreenFocus";
 import { useSessionPlayer } from "@/hooks/useSessionPlayer";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { createWorkoutCompletionId } from "@/hooks/useWorkoutDraft";
@@ -504,7 +505,15 @@ export default function Circuit() {
     }
   };
 
-  if (!circuit || phase === "picking")
+  const picking = !circuit || phase === "picking";
+  const finishing =
+    phase === "finish" ||
+    phase === "discarding" ||
+    phase === "saving" ||
+    phase === "saved";
+  useScreenFocus(picking ? "picker" : finishing ? "finish" : "runner");
+
+  if (picking)
     return (
       <CircuitPicker
         offers={offers}
@@ -517,12 +526,7 @@ export default function Circuit() {
       />
     );
 
-  if (
-    phase === "finish" ||
-    phase === "discarding" ||
-    phase === "saving" ||
-    phase === "saved"
-  )
+  if (finishing)
     return (
       <>
         <CircuitFinish

@@ -16,23 +16,40 @@
  *                    title is Drawer.Title (aria-labelledby is wired by
  *                    vaul)
  *
- * vaul already provides the heavy lifting (focus trap, escape-to-
- * close, backdrop dismiss, body scroll lock, drag-to-dismiss). The
- * Sprint 3 value is consistency: every bottom sheet looks and behaves
- * the same and uses Drawer.Title so the title is announced as the
- * accessible name. Pre-Sprint-3 several call sites omitted
- * Drawer.Title — vaul still renders, but screen readers announce
- * "dialog" with no name.
+ * vaul already provides the heavy lifting (escape-to-close, backdrop
+ * dismiss, body scroll lock, drag-to-dismiss). The Sprint 3 value is
+ * consistency: every bottom sheet looks and behaves the same and uses
+ * Drawer.Title so the title is announced as the accessible name.
+ * Pre-Sprint-3 several call sites omitted Drawer.Title — vaul still
+ * renders, but screen readers announce "dialog" with no name.
+ *
+ * Focus is this file's: vaul leaves it on the button behind the sheet, and
+ * its trap holds only focus that has come in. It goes to the sheet's name
+ * as the sheet opens, unless a field of the sheet's own has it, and back
+ * to what opened the sheet once it has gone (`lib/focusPlace`).
  *
  * Children compose the body content below the header (drag handle +
  * title strip). Callers add their own padding inside the children
  * because layouts vary (lists, forms, full-bleed maps, etc.).
  */
 import { Drawer } from "vaul";
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { X, type LucideIcon } from "lucide-react";
 import { useBackDismiss } from "@/lib/backDismiss";
+import { useFocusPlace } from "@/hooks/useFocusPlace";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
+import {
+  focusOverlayName,
+  giveFocusBack,
+  isCovered,
+  rememberPlace,
+} from "@/lib/focusPlace";
 import { cn } from "@/lib/utils";
 import { BackButton } from "./BackButton";
 import IconButton from "./IconButton";
@@ -171,6 +188,16 @@ export function BottomSheet({
    * running off the top.
    */
   const keyboardInset = useKeyboardInset(open);
+  const cameFrom = useFocusPlace(open);
+  const panel = useRef<HTMLDivElement | null>(null);
+  const takePanel = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node) return;
+      panel.current = node;
+      if (cameFrom) rememberPlace(node, cameFrom);
+    },
+    [cameFrom]
+  );
   /* A tab left for another page is kept, hidden, with its effects cleaned
      up (Layout's <Activity>), but React does not hide what a portal drew.
      A sheet whose choice both closes it and goes somewhere had its way out
@@ -208,6 +235,23 @@ export function BottomSheet({
              console warning; when a description IS supplied, vaul wires
              aria-describedby automatically and this spread adds nothing. */
           {...(description ? {} : { "aria-describedby": undefined })}
+          ref={takePanel}
+          onOpenAutoFocus={() => {
+            if (panel.current) focusOverlayName(panel.current);
+          }}
+          /* Told once the sheet is off the page, when the page under it is
+             no longer hidden from a screen reader. Still on it, Strict Mode
+             ran the effect twice. */
+          onCloseAutoFocus={() => {
+            if (!cameFrom || !panel.current || panel.current.isConnected)
+              return;
+            giveFocusBack(cameFrom, panel.current);
+            panel.current = null;
+          }}
+          onEscapeKeyDown={(event) => {
+            // The key answers the question over the sheet, not the sheet.
+            if (isCovered(panel.current)) event.preventDefault();
+          }}
           onPointerDownOutside={keepUnderDialog}
           className={cn(
             "fixed bottom-0 left-0 right-0 z-50 sm:max-w-lg sm:mx-auto",

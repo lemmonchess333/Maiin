@@ -80,7 +80,7 @@ export default function CircuitPicker({
         paddingBottom: "calc(var(--safe-bottom) + 24px)",
       }}
     >
-      <div className="mx-auto max-w-lg">
+      <div id="main-content" className="mx-auto max-w-lg">
         <IconButton
           aria-label="Close"
           variant="ghost"
