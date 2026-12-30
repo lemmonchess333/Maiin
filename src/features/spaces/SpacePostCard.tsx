@@ -4,13 +4,21 @@
  * hero grammar as the feed's ActivityCard (RouteScene glow for runs,
  * the lead lift's drawing for lifts, or the muscle figure on a post that
  * names no lead lift) — read-only engagement counts, and the
- * moderation kit: author delete, or report/block for everyone else.
+ * moderation kit: author edit and delete, or report/block for everyone
+ * else.
  * photoUrl renders when present (written by the PR4 photo slice).
  */
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { doc, type Timestamp } from "firebase/firestore";
-import { Ban, Flag, MessageCircle, MoreHorizontal, Trash2 } from "lucide-react";
+import {
+  Ban,
+  Flag,
+  MessageCircle,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { PropsIcon } from "@/components/icons/TroposIcons";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
@@ -34,6 +42,8 @@ import { IconButton } from "@/components/ui/IconButton";
 import RollingNumber from "@/components/ui/RollingNumber";
 import SectionLabel from "@/components/ui/SectionLabel";
 import type { SpacePostDoc } from "./spaceTypes";
+import type { SpacePostEdited } from "./publishSpacePost";
+import SpacePostComposer from "./SpacePostComposer";
 import { distanceValue, paceMinSec } from "@/lib/runLabels";
 import { distanceUnitLabel, paceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -48,6 +58,8 @@ export default function SpacePostCard({
   postId,
   post,
   onRemoved,
+  onEdited,
+  onStale,
   liked = false,
   likeDelta = 0,
   onToggleLike,
@@ -59,6 +71,10 @@ export default function SpacePostCard({
   postId: string;
   post: SpacePostDoc;
   onRemoved: (postId: string) => void;
+  /** The author changed the words, or tried to once they had changed
+   *  elsewhere. Without both the menu offers no Edit. */
+  onEdited?: (postId: string, now: SpacePostEdited) => void;
+  onStale?: () => void;
   /** SOC-P2c — viewer's like state + optimistic count delta + toggle.
    *  When onToggleLike is absent the count renders read-only (the
    *  pre-P2c behaviour). */
@@ -81,6 +97,7 @@ export default function SpacePostCard({
   const [showReport, setShowReport] = useState(false);
   const [showBlockConfirm, setShowBlockConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
   const [propsCelebrating, setPropsCelebrating] = useState(false);
   const propsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -325,13 +342,15 @@ export default function SpacePostCard({
                 </span>
               )}
             </div>
-            {/* Pinned rides the time line, not the name row: beside the
-                name and the Team badge it squeezed the name to "Tropos T…". */}
+            {/* Pinned and Edited ride the time line, not the name row:
+                beside the name and the Team badge Pinned squeezed the name
+                to "Tropos T…". */}
             <p className="text-micro text-muted-foreground">
               {[
                 (post.createdAt as Timestamp)?.toDate
                   ? getTimeAgo((post.createdAt as Timestamp).toDate())
                   : "",
+                post.editedAt ? "Edited" : "",
                 post.pinned ? "Pinned" : "",
               ]
                 .filter(Boolean)
@@ -363,18 +382,34 @@ export default function SpacePostCard({
                     className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right rounded-xl border border-transparent dark:border-border bg-card py-1 elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                   >
                     {isAuthor ? (
-                      <button
-                        type="button"
-                        {...menu.itemProps}
-                        onClick={menu.choose(() => {
-                          haptic("warning");
-                          setShowDeleteConfirm(true);
-                        })}
-                        className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
-                      >
-                        <Trash2 className="size-4" />
-                        Delete post
-                      </button>
+                      <>
+                        {onEdited && onStale && (
+                          <button
+                            type="button"
+                            {...menu.itemProps}
+                            onClick={menu.choose(() => {
+                              haptic("light");
+                              setShowEdit(true);
+                            })}
+                            className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
+                          >
+                            <Pencil className="size-4 text-muted-foreground" />
+                            Edit post
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          {...menu.itemProps}
+                          onClick={menu.choose(() => {
+                            haptic("warning");
+                            setShowDeleteConfirm(true);
+                          })}
+                          className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
+                        >
+                          <Trash2 className="size-4" />
+                          Delete post
+                        </button>
+                      </>
                     ) : (
                       <>
                         <button
@@ -535,6 +570,20 @@ export default function SpacePostCard({
           );
         })()}
       </div>
+
+      {showEdit && onEdited && onStale && (
+        <SpacePostComposer
+          spaceId={spaceId}
+          open
+          onOpenChange={setShowEdit}
+          editing={{
+            postId,
+            body: post.body,
+            onEdited: (now) => onEdited(postId, now),
+            onStale,
+          }}
+        />
+      )}
 
       {showReport && (
         <ReportModal

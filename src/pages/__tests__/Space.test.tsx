@@ -74,8 +74,25 @@ vi.mock("@/features/spaces/useSpacePostLikes", () => ({
 // The card and the composer have their own suites; here they only need to
 // say which post rendered and how the composer was opened.
 vi.mock("@/features/spaces/SpacePostCard", () => ({
-  default: ({ post }: { post: { authorName: string; body: string } }) => (
-    <article data-testid="space-post">
+  default: ({
+    post,
+    postId,
+    onEdited,
+    onStale,
+  }: {
+    post: { authorName: string; body: string; editedAt?: unknown };
+    postId: string;
+    onEdited: (postId: string, now: { body: string; edited: boolean }) => void;
+    onStale: () => void;
+  }) => (
+    <article
+      data-testid="space-post"
+      data-edited={post.editedAt ? "true" : undefined}
+      onDoubleClick={() =>
+        onEdited(postId, { body: "New words.", edited: true })
+      }
+      onContextMenu={onStale}
+    >
       {post.authorName}: {post.body}
     </article>
   ),
@@ -338,6 +355,25 @@ describe("Space page", () => {
       "data-attach-latest",
       "true"
     );
+  });
+
+  it("shows an edit at once, and reads the posts again when one had changed elsewhere", async () => {
+    seedFirestore({
+      [`${SPACE}/posts/p1`]: { ...PRIYA, body: "First." },
+      [`${SPACE}/posts/p2`]: { ...PRIYA, body: "Another." },
+    });
+    renderSpace();
+    const card = (await screen.findByText(/First\./)) as HTMLElement;
+    fireEvent.doubleClick(card);
+    expect(card).toHaveTextContent("New words.");
+    expect(card).toHaveAttribute("data-edited", "true");
+    expect(screen.getByText(/Another\./)).not.toHaveAttribute("data-edited");
+
+    seedFirestore({
+      [`${SPACE}/posts/p1`]: { ...PRIYA, body: "From the iPad." },
+    });
+    fireEvent.contextMenu(card);
+    expect(await screen.findByText(/From the iPad\./)).toBe(card);
   });
 
   it("says the posts couldn’t load, rather than that there are none, and tries again", async () => {

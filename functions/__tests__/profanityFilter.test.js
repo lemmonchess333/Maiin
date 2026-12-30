@@ -48,7 +48,9 @@ describe("containsProfanity", () => {
     // every PR-celebration post.
     expect(containsProfanity("Smashed my deadlift PR today!")).toBe(false);
     expect(containsProfanity("Killer workout, totally ripped")).toBe(false);
-    expect(containsProfanity("5k under 25 min, feeling beast mode")).toBe(false);
+    expect(containsProfanity("5k under 25 min, feeling beast mode")).toBe(
+      false
+    );
     expect(containsProfanity("Crushed leg day")).toBe(false);
   });
 
@@ -71,6 +73,90 @@ describe("containsProfanity", () => {
   });
 });
 
+/* Ways round a filter that compared whole words between spaces, full stops
+   and commas only. Each of these was published until this test. */
+const DODGES = [
+  "shit!",
+  "shit?",
+  "(shit)",
+  '"shit"',
+  "#shit",
+  "shit\u2026",
+  "well\nshit",
+  "well\tshit",
+  "shit\u00a0run",
+  "shit-run",
+  "shit/run",
+  "oh_shit",
+  "shit's",
+  "\u{1F3C3}shit",
+  "sh\u00eft",
+  "\uff53\uff48\uff49\uff54",
+  "sh\u200bit",
+  "sh\u0456t",
+  "sh1t",
+  "sh1t!",
+  "$hit",
+  "a$$",
+  "shiiiit",
+  "sh.it",
+  "s.h.i.t",
+  "s h i t",
+  "s&m",
+];
+
+/* What people who train, cook and live here really type. */
+const ORDINARY = [
+  "Power snatch 3 x 5 at 60 kg",
+  "Butt kicks, high knees, strides",
+  "butt-kicks",
+  "No butt wink today",
+  "Hardcore session",
+  "Nipples survived the marathon",
+  "Well done xx",
+  "Proud of you xxx",
+  "Spotted dick and custard",
+  "Cock-a-leekie soup",
+  "Faggots and peas",
+  "Scunthorpe parkrun",
+  "Penistone parkrun",
+  "Sussex half",
+  "Cocktail night, then a shiitake risotto",
+  "Assisted dips, passed 100 kg",
+  "Up the A55 and back",
+  "A$5 entry",
+  "5x5 at 100 kg, 3x10 rows",
+  "@55 bpm resting",
+  "Class of '69",
+  "Kass\u00f8r 10K",
+  "\u0421\u0435\u0433\u043e\u0434\u043d\u044f 10 \u043a\u043c",
+  "Mishit the last set",
+  "A B C drills",
+];
+
+describe("containsProfanity reads a word the way a person does", () => {
+  it.each(DODGES)("refuses %j", (text) => {
+    expect(containsProfanity(text)).toBe(true);
+  });
+
+  it.each(ORDINARY)("passes %j", (text) => {
+    expect(containsProfanity(text)).toBe(false);
+  });
+
+  it("clears the phrase, not the word in it", () => {
+    expect(containsProfanity("butt kicks")).toBe(false);
+    expect(containsProfanity("butt")).toBe(true);
+    expect(containsProfanity("butt kicks, you butt")).toBe(true);
+  });
+
+  it("reads a post's longest body in well under a second", () => {
+    const body = "Easy 10 km, sh i t weather. ".repeat(150).slice(0, 4000);
+    const from = performance.now();
+    containsProfanity(body);
+    expect(performance.now() - from).toBeLessThan(500);
+  });
+});
+
 describe("findProfaneField", () => {
   it("returns the first profane field in the allow-list order", () => {
     // The trigger uses this to populate `flaggedField` in the
@@ -80,9 +166,9 @@ describe("findProfaneField", () => {
       workoutName: "shit workout",
       runName: "another shit",
     };
-    expect(findProfaneField(record, ["caption", "workoutName", "runName"])).toBe(
-      "workoutName",
-    );
+    expect(
+      findProfaneField(record, ["caption", "workoutName", "runName"])
+    ).toBe("workoutName");
   });
 
   it("returns null when no field is profane", () => {
@@ -115,6 +201,20 @@ describe("findProfaneField", () => {
   it("handles missing fields gracefully (containsProfanity short-circuits)", () => {
     const record = { caption: "clean" };
     expect(findProfaneField(record, ["caption", "workoutName"])).toBeNull();
+  });
+});
+
+describe("the record of a removed comment", () => {
+  it.each(DODGES)("masks %j until nothing trips the filter", (text) => {
+    expect(containsProfanity(cleanProfanity(text))).toBe(false);
+  });
+
+  it("masks the word and leaves the rest", () => {
+    expect(cleanProfanity("Oh sh1t! Nice run")).toBe("Oh ***** Nice run");
+  });
+
+  it("keeps no words of a comment holding a hate term", () => {
+    expect(cleanProfanity("go h1tler")).toBe("** ******");
   });
 });
 

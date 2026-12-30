@@ -30,6 +30,18 @@ vi.mock("@/components/social/MiniMuscleFigure", () => ({
   hasMuscleFigure: () => false,
 }));
 vi.mock("@/components/social/ReportModal", () => ({ default: () => null }));
+// The sheet itself is SpacePostComposer.test.tsx.
+const composer = vi.hoisted(() => ({
+  props: null as null | {
+    editing?: { onEdited: (now: { body: string; edited: boolean }) => void };
+  },
+}));
+vi.mock("../SpacePostComposer", () => ({
+  default: (props: NonNullable<typeof composer.props>) => {
+    composer.props = props;
+    return null;
+  },
+}));
 
 import { createRequire } from "node:module";
 import SpacePostCard from "../SpacePostCard";
@@ -245,7 +257,67 @@ describe("SpacePostCard — an attached circuit (Circ1)", () => {
   });
 });
 
+describe("SpacePostCard — an edited post", () => {
+  const editedAt = { toDate: () => new Date() } as SpacePostDoc["createdAt"];
+
+  it("says Edited on the time line, before Pinned", () => {
+    renderCard(makePost({ editedAt }));
+    expect(screen.getByText(/ · Edited$/)).toBeVisible();
+    renderCard(makePost({ editedAt, pinned: true }));
+    expect(screen.getByText(/ · Edited · Pinned$/)).toBeVisible();
+  });
+
+  it("says nothing on a post never edited", () => {
+    renderCard(makePost());
+    expect(screen.queryByText(/Edited/)).toBeNull();
+  });
+});
+
 describe("SpacePostCard — overflow menu", () => {
+  const openMenu = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Post options" }));
+
+  it("offers the author Edit, which opens with the post's words", () => {
+    const onEdited = vi.fn();
+    render(
+      <SpacePostCard
+        spaceId="runners"
+        postId="p1"
+        post={makePost({ authorId: "viewer-1" })}
+        onRemoved={() => {}}
+        onEdited={onEdited}
+        onStale={() => {}}
+      />
+    );
+    openMenu();
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent)
+    ).toEqual(["Edit post", "Delete post"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit post" }));
+    expect(composer.props).toMatchObject({
+      spaceId: "runners",
+      open: true,
+      editing: { postId: "p1", body: "First 10K done this morning." },
+    });
+    composer.props!.editing!.onEdited({ body: "New.", edited: true });
+    expect(onEdited).toHaveBeenCalledWith("p1", { body: "New.", edited: true });
+  });
+
+  it("offers nobody else Edit", () => {
+    render(
+      <SpacePostCard
+        spaceId="runners"
+        postId="p1"
+        post={makePost()}
+        onRemoved={() => {}}
+        onEdited={() => {}}
+        onStale={() => {}}
+      />
+    );
+    openMenu();
+    expect(screen.queryByRole("menuitem", { name: "Edit post" })).toBeNull();
+  });
+
   it("omits Block user on an official Tropos Team post while keeping Report post", () => {
     renderCard(
       makePost({ official: true, authorId: "ops-uid", authorName: "Ops" })

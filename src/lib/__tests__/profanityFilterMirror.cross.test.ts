@@ -28,18 +28,25 @@
  */
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
+import * as fc from "fast-check";
 import {
+  HARMLESS_PHRASES,
+  MORE_WORDS,
+  UNLISTED_WORDS,
   containsProfanity as clientContains,
   cleanProfanity as clientClean,
   OBJECTIONABLE_COMMENT_MESSAGE,
   OBJECTIONABLE_NAME_MESSAGE,
 } from "@/lib/profanityFilter";
+import { OBJECTIONABLE_POST_MESSAGE } from "@/lib/objectionableMessages";
 import { validateDisplayName } from "@/lib/displayName";
+import { assertProperty } from "@/test/property";
 import { HATE_PHRASES, HATE_SPELLINGS, HATE_WORDS } from "@/lib/hateTerms";
 
 const require = createRequire(import.meta.url);
 const server = require("../../../functions/profanityFilter.js");
 const serverText = require("../../../functions/lib/objectionableText.js");
+const spacePost = require("../../../functions/lib/spacePostPublish.js");
 
 /* Deliberately mundane. The point is not to enumerate slurs — it is to cover
    the SHAPES where two wrappers around the same library can still disagree:
@@ -80,6 +87,19 @@ const CORPUS: string[] = [
   "Sieg Heil",
   "White Power crew",
   "Jennifer Heil",
+  // What leo-profanity's own comparison let through, and refused.
+  "suck!",
+  "(suck)",
+  "this\nsucks",
+  "sücks",
+  "s\u200bucks",
+  "5ucks",
+  "s.u.c.k.s",
+  "suuuucks",
+  "power snatch",
+  "butt kicks",
+  "cock-a-leekie",
+  "A55 and back",
 ];
 
 const NON_STRINGS: unknown[] = [undefined, null, 0, 42, {}, [], true];
@@ -87,6 +107,49 @@ const NON_STRINGS: unknown[] = [undefined, null, 0, 42, {}, [], true];
 describe("profanity filter — TS and JS copies agree", () => {
   it.each(CORPUS)("containsProfanity(%j)", (text) => {
     expect(server.containsProfanity(text)).toBe(clientContains(text));
+  });
+
+  it("holds the same lists", () => {
+    expect([...server.UNLISTED_WORDS]).toEqual([...UNLISTED_WORDS]);
+    expect([...server.MORE_WORDS]).toEqual([...MORE_WORDS]);
+    expect([...server.HARMLESS_PHRASES]).toEqual([...HARMLESS_PHRASES]);
+  });
+
+  it("agrees on any text, and never leaves a refused word in a record", () => {
+    const piece = fc.constantFrom(
+      "suck",
+      "butt",
+      "kick",
+      "s",
+      "u",
+      "c",
+      "k",
+      "5",
+      "$",
+      "!",
+      ".",
+      "-",
+      " ",
+      "\n",
+      "\u200b",
+      "\u0301",
+      "с",
+      "hitler",
+      "\u{1F3C3}"
+    );
+    const text = fc.oneof(
+      fc.array(piece, { maxLength: 14 }).map((parts) => parts.join("")),
+      fc.string({ unit: "grapheme", maxLength: 40 })
+    );
+    assertProperty(
+      fc.property(text, (t) => {
+        expect(server.containsProfanity(t)).toBe(clientContains(t));
+        const cleaned = clientClean(t);
+        expect(server.cleanProfanity(t)).toBe(cleaned);
+        expect(cleaned.length).toBe(t.length);
+        expect(clientContains(cleaned)).toBe(false);
+      })
+    );
   });
 
   it("agrees on non-string input", () => {
@@ -165,6 +228,10 @@ describe("a refusal reads the same from the app and from the server", () => {
 
   it("display names", () => {
     expect(OBJECTIONABLE_NAME_MESSAGE).toBe(serverText.REFUSALS.displayName);
+  });
+
+  it("Space posts", () => {
+    expect(OBJECTIONABLE_POST_MESSAGE).toBe(spacePost.OBJECTIONABLE_POST);
   });
 
   it("and the two sides refuse the same names", () => {

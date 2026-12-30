@@ -13,7 +13,7 @@ export const OBJECTIONABLE_COMMENT_MESSAGE =
   "This comment contains objectionable language. Reword it and try again.";
 export const OBJECTIONABLE_NAME_MESSAGE =
   "This name contains objectionable language. Choose a different one.";
-/** A space post. Only the app says it: the server takes such a post down
- *  rather than refusing it (functions/lib/spacePostModeration.js). */
+/** A space post. The server says it from functions/lib/spacePostPublish.js,
+ *  which writes the post. */
 export const OBJECTIONABLE_POST_MESSAGE =
   "This post contains objectionable language. Reword it and try again.";

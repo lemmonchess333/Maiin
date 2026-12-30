@@ -10,6 +10,7 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
@@ -120,6 +121,30 @@ describe("a Space post's session — the snapshot and the rules agree", () => {
       }
     }
     expect([...written].sort()).toEqual([...ruleKeys].sort());
+  });
+
+  it("is taken whole by the server, which writes the post", () => {
+    const { normaliseSpacePost } = createRequire(import.meta.url)(
+      "../../../../functions/lib/spacePostPublish.js"
+    ) as {
+      normaliseSpacePost: (
+        data: unknown,
+        who: { uid: string; spaceIds: string[] }
+      ) => { post: { activity: unknown } };
+    };
+    for (const session of [RUN, WORKOUT, CIRCUIT]) {
+      const activity = JSON.parse(
+        JSON.stringify(
+          spacePostSnapshot(session, { keepRouteEnds: true, zones: [] })
+        )
+      );
+      expect(
+        normaliseSpacePost(
+          { spaceId: "runners", postId: "p1", body: "Done.", activity },
+          { uid: "u1", spaceIds: ["runners"] }
+        ).post.activity
+      ).toEqual(activity);
+    }
   });
 
   it("snapshots a circuit (Circ1) by its moves, marked as moves, on the list's keys", () => {

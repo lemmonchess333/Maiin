@@ -5,9 +5,10 @@
  * many members the space has. A tap flips both at once and puts them back
  * if the write is refused, with a toast that says so. A restricted
  * account (S4e) can leave but not join, and a Join tap from one says why
- * instead of writing. The member document carries a name and a photo only
- * when they are real strings, since a null fails the rules' `is string`
- * checks and denies the whole join.
+ * instead of writing. The member document carries the name and photo the
+ * public profile shows, which are the only ones the rules take, and only
+ * when they are real strings: a null fails the rules' `is string` checks and
+ * denies the whole join.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
@@ -16,10 +17,6 @@ import { Timestamp } from "firebase/firestore";
 const H = vi.hoisted(() => ({
   session: {
     user: { uid: "me" } as { uid: string } | null,
-    profile: {
-      displayName: "Sam" as string | null,
-      photoURL: "https://example.invalid/sam.jpg" as string | null,
-    },
   },
   restriction: { isRestricted: false, loading: false },
   haptic: vi.fn(),
@@ -61,6 +58,7 @@ import { RESTRICTED_TOAST } from "@/lib/accountRestriction";
 const SPACE = "runners";
 const OTHER_SPACE = "trail-running";
 const MINE = `spaces/${SPACE}/members/me`;
+const PROFILE = "users/me/public/profile";
 
 /** A member document as a join writes it. */
 const member = (uid: string, displayName = "Someone") => ({
@@ -91,10 +89,12 @@ async function rendered(space = SPACE) {
 beforeEach(() => {
   resetFirestore();
   H.session.user = { uid: "me" };
-  H.session.profile = {
-    displayName: "Sam",
-    photoURL: "https://example.invalid/sam.jpg",
-  };
+  seedFirestore({
+    [PROFILE]: {
+      displayName: "Sam",
+      photoURL: "https://example.invalid/sam.jpg",
+    },
+  });
   H.restriction.isRestricted = false;
   H.haptic.mockReset();
   H.toastError.mockReset();
@@ -223,7 +223,7 @@ describe("useSpaceMembership — joining", () => {
     expect(result.current.joined).toBe(true);
     expect(result.current.memberCount).toBe(3);
     expect(result.current.busy).toBe(true);
-    expect(pendingWrites()).toEqual([MINE]);
+    await waitFor(() => expect(pendingWrites()).toEqual([MINE]));
     expect(H.haptic).toHaveBeenCalledWith("light");
 
     await act(async () => {
@@ -244,7 +244,7 @@ describe("useSpaceMembership — joining", () => {
   });
 
   it("leaves out a name or photo the profile does not have", async () => {
-    H.session.profile = { displayName: null, photoURL: "" };
+    seedFirestore({ [PROFILE]: { displayName: null, photoURL: "" } });
     seedMembers(SPACE, ["a"]);
     const { result } = await rendered();
 
@@ -257,6 +257,20 @@ describe("useSpaceMembership — joining", () => {
     expect(stored?.joinedAt).toBeInstanceOf(Timestamp);
     expect(stored).not.toHaveProperty("displayName");
     expect(stored).not.toHaveProperty("photoURL");
+    expect(result.current.joined).toBe(true);
+  });
+
+  it("joins without a name or photo when the profile cannot be read", async () => {
+    const { result } = await rendered();
+    failNextFirestore("getDoc", { path: PROFILE, code: "unavailable" });
+
+    await act(async () => {
+      await result.current.join();
+    });
+
+    expect(unfiredFailures()).toHaveLength(0);
+    expect(readDoc(MINE)).toMatchObject({ uid: "me" });
+    expect(readDoc(MINE)).not.toHaveProperty("displayName");
     expect(result.current.joined).toBe(true);
   });
 
@@ -342,7 +356,7 @@ describe("useSpaceMembership — a tap that settles after the page moves on", ()
     act(() => {
       joining = result.current.join();
     });
-    expect(pendingWrites()).toEqual([MINE]);
+    await waitFor(() => expect(pendingWrites()).toEqual([MINE]));
 
     rerender({ id: OTHER_SPACE });
     await waitFor(() => expect(result.current.joined).toBe(true));
