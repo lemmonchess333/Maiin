@@ -1,4 +1,6 @@
+import WeekCovers from "@/components/review/WeekCovers";
 import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { HeroTitle, PhotoHeroFrame } from "@/components/home/SessionHero";
 import { JOB_TEXT, type StatJob } from "@/components/review/statJob";
@@ -80,60 +82,40 @@ function Figure({
   );
 }
 
-/** Three tiles across; two for four sessions, so none sits on a row of its
- *  own, and one or two share the row. Fewer where the text is large. */
-function tileColumns(sessions: number): string {
-  if (sessions === 1) return "grid-cols-1";
-  return sessions === 2 || sessions === 4
-    ? "grid-cols-[repeat(auto-fill,minmax(max(5.5em,45%),1fr))]"
-    : "grid-cols-[repeat(auto-fill,minmax(max(5.5em,30%),1fr))]";
-}
-
-/** One session of the week: who it was, when, and the way to its page. */
-function SessionTile({ session }: { session: ReviewSession }) {
+/** A saved session is one readable row, with its actual training result. */
+function SessionRow({ session }: { session: ReviewSession }) {
   const lift = session.sport === "lift";
   const day = parseLocalDate(session.day);
+  const unit = useDistanceUnit();
+  const liftUnit = useLiftUnit();
+  const metric = lift
+    ? `${Math.round(liftVolumeIn(session.total, liftUnit)).toLocaleString()} ${liftUnitLabel(liftUnit)}`
+    : storedKmLabel(session.total / 1000, unit, true, 1);
   return (
-    <li className="flex">
+    <li>
       <Link
         to={session.to}
         onClick={() => haptic("light")}
         className={cn(
-          "flex min-w-0 flex-1 flex-col items-center rounded-xl bg-card px-1.5 pt-2 pb-2.5 text-center surface-flat",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+          "flex min-h-[44px] items-center gap-2 px-3 py-2",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
           PRESS_CARD
         )}
       >
         <span
           aria-hidden="true"
-          className="flex h-[76px] w-full items-end justify-center"
-        >
-          {session.art && (
-            <img
-              src={session.art}
-              alt=""
-              draggable={false}
-              decoding="async"
-              className="exercise-drawing max-h-[74px] w-auto max-w-full object-contain"
-            />
-          )}
-        </span>
-        <span
-          className={cn(
-            "mt-1.5 text-xs font-semibold",
-            lift ? "text-lifting-strong" : "text-running-strong"
-          )}
-        >
+          className={cn("size-2 shrink-0", lift ? "rotate-45 bg-lifting-strong" : "rounded-full bg-running-strong")}
+        />
+        <span className="shrink-0 text-xs text-muted-foreground">
           {formatShortWeekday(day)}
         </span>{" "}
-        <span className="line-clamp-2 w-full text-sm font-semibold leading-tight text-foreground text-balance [overflow-wrap:anywhere]">
-          {/* "Easy run · Treadmill" broke with the dot at the start of a line. */}
-          {session.title.split(" · ").map((part) => (
-            <span key={part} className="block">
-              <InlineNumerals>{part}</InlineNumerals>
-            </span>
-          ))}
+        <span className="min-w-0 flex-1 text-sm font-semibold leading-tight text-foreground [overflow-wrap:anywhere]">
+          <InlineNumerals>{session.title}</InlineNumerals>
+        </span>{" "}
+        <span className="min-w-0 max-w-[40%] text-right text-xs font-semibold text-foreground [overflow-wrap:anywhere]">
+          <InlineNumerals>{metric}</InlineNumerals>
         </span>
+        <ChevronRight size={14} className="shrink-0 text-muted-foreground" aria-hidden />
       </Link>
     </li>
   );
@@ -141,8 +123,8 @@ function SessionTile({ session }: { session: ReviewSession }) {
 
 /**
  * The weekly review's first page for a week with training in it (owner, 26
- * December 2026): the week's name on a photograph, what was done, its three
- * figures, and a tile a session, each the way to that session. What else
+ * December 2026): the week's name and photographs, what was done, its three
+ * figures, and a row a session, each the way to that session. What else
  * the week held is ruled rows under them.
  */
 export default function ReviewOpening({
@@ -163,22 +145,35 @@ export default function ReviewOpening({
   const { lifts, runs, ofPlanned } = training;
   const total = (lifts?.done ?? 0) + (runs?.count ?? 0);
   const before = beforeLine(training.moreThanWeekBefore);
+  const summary = (
+    <>
+      <p className="mt-2 text-base font-semibold text-foreground">
+        <InlineNumerals>{doneLine(training, firstDays)}</InlineNumerals>
+      </p>
+      {before && (
+        <p className="text-sm text-muted-foreground" data-week-before>
+          <InlineNumerals>{before}</InlineNumerals>
+        </p>
+      )}
+    </>
+  );
   return (
     <>
-      <PhotoHeroFrame story photo={photo}>
-        <HeroTitle title={title} oneLine />
-        <p className="mt-2 text-base font-semibold text-foreground">
-          <InlineNumerals>{doneLine(training, firstDays)}</InlineNumerals>
-        </p>
-        {before && (
-          <p className="text-sm text-muted-foreground" data-week-before>
-            <InlineNumerals>{before}</InlineNumerals>
-          </p>
-        )}
-      </PhotoHeroFrame>
+      {sessions.length ? (
+        <div className="@container text-center">
+          <HeroTitle title={title} oneLine />
+          <WeekCovers covers={sessions.slice(0, 3)} />
+          {summary}
+        </div>
+      ) : (
+        <PhotoHeroFrame story photo={photo}>
+          <HeroTitle title={title} oneLine />
+          {summary}
+        </PhotoHeroFrame>
+      )}
       {/* The counts count up as the review opens (DS3), the moment they are
           the news; plain text under Reduce Motion, from the first paint. */}
-      <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(5em,1fr))] gap-x-3 gap-y-2 border-t border-transparent pt-4 dark:border-border">
+      <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(5em,1fr))] gap-x-3 gap-y-2 border-t border-transparent pt-4 text-center dark:border-border">
         <Figure
           value={<AnimatedNumber value={total} duration={COUNT_SECONDS} />}
           label={
@@ -220,10 +215,10 @@ export default function ReviewOpening({
       {sessions.length > 0 && (
         <ul
           aria-label="Your sessions"
-          className={cn("mt-4 grid gap-2", tileColumns(sessions.length))}
+          className="mt-4 overflow-hidden rounded-xl bg-card divide-y divide-border/40 surface-flat"
         >
           {sessions.map((session) => (
-            <SessionTile key={session.key} session={session} />
+            <SessionRow key={session.key} session={session} />
           ))}
         </ul>
       )}
