@@ -15,6 +15,7 @@ import {
   tabStops,
   takesFocus,
 } from "@/lib/focusPlace";
+import { earlyFocus } from "@/lib/earlyFocus";
 import { tabBarTapWentTo } from "@/lib/tabBarTap";
 
 /** How long a page's heading is waited for, and looked after while the
@@ -51,13 +52,16 @@ const rowOf = (el: HTMLElement): Row => ({
 
 function leave(from: string, to: string, action: NavigationType): Left {
   const place = focusPlace();
+  const missed = place.to.length === 0 ? earlyFocus()?.held : null;
+  const held = missed ? [missed] : place.to;
+  const was = missed ? [missed] : place.was;
   return {
     from,
     to,
     back: action === "POP",
-    asked: place.to.length > 0 || place.pressed,
-    held: place.to.map((el) => new WeakRef(el)),
-    rows: place.was.filter((el) => el.tabIndex >= 0).map(rowOf),
+    asked: held.length > 0 || place.pressed,
+    held: held.map((el) => new WeakRef(el)),
+    rows: was.filter((el) => el.tabIndex >= 0).map(rowOf),
   };
 }
 
@@ -106,7 +110,8 @@ export default function RouteFocus(): null {
   const trail = useRef(new Map<string, Left>());
   /** Asked for, and not given yet: a page that sends you on at once. */
   const owed = useRef(false);
-  const [on, setOn] = useState(pathname);
+  // The page may have changed before this was here to see it.
+  const [on, setOn] = useState(() => earlyFocus()?.path ?? pathname);
   const [left, setLeft] = useState<Left | null>(null);
   if (on !== pathname) {
     // While rendering: once the new page is there the old row has gone.

@@ -3,7 +3,15 @@
  * was pressed, and VoiceOver read on from wherever the last page had been.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Activity, StrictMode, useEffect, useRef, useState } from "react";
+import {
+  Activity,
+  lazy,
+  StrictMode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   act,
   cleanup,
@@ -19,6 +27,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 import RouteFocus from "@/components/RouteFocus";
+import RouteFocusWait from "@/components/RouteFocusWait";
 import { markTabBarTap } from "@/lib/tabBarTap";
 
 const pressed = { isActive: false };
@@ -176,6 +185,67 @@ async function tap(el: HTMLElement) {
   fireEvent.click(el);
   await act(async () => {});
 }
+
+/** As the app starts: its first screen is up before RouteFocus's code. */
+function openEarly(at: string) {
+  let come: (code: { default: typeof RouteFocus }) => void = () => {};
+  const Soon = lazy(
+    () => new Promise<{ default: typeof RouteFocus }>((r) => (come = r))
+  );
+  render(
+    <StrictMode>
+      <MemoryRouter initialEntries={[at]}>
+        <Pages />
+        <Suspense fallback={<RouteFocusWait />}>
+          <Soon />
+        </Suspense>
+      </MemoryRouter>
+    </StrictMode>
+  );
+  return () => act(async () => come({ default: RouteFocus }));
+}
+
+describe("a page opened before this code is there", () => {
+  it("has focus on its heading once it is, and gives it back to the row", async () => {
+    const codeCome = openEarly("/settings");
+    await press(link("Profile"));
+    expect(document.activeElement).toBe(document.body);
+    await codeCome();
+    expect(document.activeElement).toBe(heading("Profile"));
+    await press(button("Back"));
+    expect(document.activeElement).toBe(link("Profile"));
+  });
+
+  it("takes focus after a finger's tap too", async () => {
+    const codeCome = openEarly("/settings");
+    await tap(link("Profile"));
+    await codeCome();
+    expect(document.activeElement).toBe(heading("Profile"));
+  });
+
+  it("is left alone if nobody asked for it: a redirect as the app starts", async () => {
+    const codeCome = openEarly("/old");
+    expect(heading("Units")).toBeTruthy();
+    await codeCome();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("leaves focus in a field the page opened on", async () => {
+    const codeCome = openEarly("/");
+    await press(link("Find"));
+    await codeCome();
+    expect(document.activeElement).toBe(screen.getByLabelText("Search"));
+  });
+
+  it("changes nothing when the first page is still there", async () => {
+    const codeCome = openEarly("/settings");
+    act(() => link("Units").focus());
+    await codeCome();
+    expect(document.activeElement).toBe(link("Units"));
+    await press(link("Units"));
+    expect(document.activeElement).toBe(heading("Units"));
+  });
+});
 
 describe("a page that opens", () => {
   it("gives focus to its heading", async () => {
