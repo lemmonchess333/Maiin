@@ -5698,7 +5698,7 @@ account deletes its code. Unit, rules and emulator tests cover each part;
 these need a phone, the deployed rules or the console.
 
 - [ ] **Sharing from the iPhone app.** On a TestFlight build, Social →
-      Find people → Bring a friend shows "Your code" with an eight-character
+      Search → Bring a friend shows "Your code" with an eight-character
       code within a second or two of opening, and Share invite link opens
       the share sheet with "...my invite code K7P4-9M2H..." and
       `https://troposfit.com/?invite=K7P49M2H` (your code). Copy code puts
