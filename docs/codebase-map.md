@@ -214,6 +214,7 @@ Support & legal.
 | `types.ts`              | Shared TypeScript type definitions                             |
 | `performanceTypes.ts`   | Performance engine type definitions                            |
 | `macroConstants.ts`     | Macro/nutrition constants                                      |
+| `accountList.ts`        | A list a person adds to, kept in the account with a phone copy |
 | `export.ts`             | The CSV exports and the Tropos backup                          |
 | `backupFormat.ts`       | What a Tropos backup holds, for the export and the restore     |
 | `importExisting.ts`     | What an import finds in the account already, to leave alone    |

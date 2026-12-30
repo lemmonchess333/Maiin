@@ -8,6 +8,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **What you add comes with you to a new phone.** Exercises you made, interval
+  workouts you saved, rides and swims you logged and what each pair of shoes is
+  for are kept in your account. What a phone already holds goes up by itself.
 - **Report something without an account.** Support has a form by email, with a
   promise to act on intimate images within 48 hours. Settings has a Credits and
   licences page.

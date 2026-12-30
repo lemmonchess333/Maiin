@@ -85,10 +85,11 @@ const OneTimeMaintenance = lazyRetry(
 /* The signed-in shell, outermost first: the motion root, three providers,
    the layout, Home. They nest, and React starts a lazy component's import
    only when it renders, so left to that, each would wait for the one above
-   it to load: six round trips in series before Home paints.
-   `prefetchSignedInShell` starts all six once the session is known, and
+   it to load: six round trips in series before Home paints. The account's
+   lists sit beside them and hold the first screen too.
+   `prefetchSignedInShell` starts all seven once the session is known, and
    the module map hands each lazy() below the same promise. Not `loadAhead`,
-   as the tabs use: all six drawn in one render is a block of work two and a
+   as the tabs use: all of them drawn in one render is a block of work two and a
    half times as long, for a launch measured no faster. */
 const loadMotionRoot = () => import("@/components/MotionRoot");
 const loadStreaks = () =>
@@ -103,6 +104,7 @@ const loadDailyLogs = () =>
   import("@/hooks/DailyLogsProvider").then((m) => ({
     default: m.DailyLogsProvider,
   }));
+const loadAccountLists = () => import("@/components/AccountListsRoot");
 const loadLayout = () => import("@/components/Layout");
 
 function prefetchSignedInShell(): void {
@@ -110,6 +112,7 @@ function prefetchSignedInShell(): void {
   for (const load of [
     loadMotionRoot,
     loadStreaks,
+    loadAccountLists,
     loadReminders,
     loadDailyLogs,
     loadLayout,
@@ -131,6 +134,7 @@ if (hasSignedInOnThisDevice()) {
    signed out animates with framer, so Login paints without it. */
 const MotionRoot = lazyRetry(loadMotionRoot);
 const StreaksProvider = lazyRetry(loadStreaks);
+const AccountListsRoot = lazyRetry(loadAccountLists);
 const RemindersProvider = lazyRetry(loadReminders);
 const DailyLogsProvider = lazyRetry(loadDailyLogs);
 
@@ -714,6 +718,10 @@ function SignedInRoutes({
           from context instead of each spawning their own 4 Firestore
           subscriptions. */}
             <StreaksProvider>
+              {/* The exercises the person made, known before a screen below
+            names one: first, and with no Suspense of its own, so the
+            screens wait for it. Draws nothing. */}
+              <AccountListsRoot />
               {/* Single session-wide writer for the per-day macro-target snapshot
             (users/{uid}/dailyNutrition/{date}) the nutrition badges read. */}
               <Suspense fallback={null}>

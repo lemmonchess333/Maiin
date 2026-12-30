@@ -771,7 +771,8 @@ export class FirestoreFake {
   updateDoc(ref: DocRef, data: Record<string, unknown>): void {
     const prev = this.docs.get(ref.path);
     if (prev === undefined) {
-      throw new Error(
+      throw new FakeFirestoreError(
+        "not-found",
         `[firestoreFake] updateDoc on missing document: ${ref.path} ` +
           `(real Firestore rejects this too — seed it or use setDoc({merge:true}))`
       );

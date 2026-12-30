@@ -1,12 +1,19 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetFirestore } from "@/test/firestoreHarness";
+
+const signedIn = vi.hoisted(() => ({
+  currentUser: { uid: "u1" } as { uid: string } | null,
+}));
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: signedIn }));
+
 import {
   BUILT_IN_INTERVAL_PRESETS,
   deleteCustomInterval,
   formatPaceInput,
   parsePaceInputToSecPerKm,
   readCustomIntervals,
-  resetCustomIntervalsCache,
   resolvePresetSpec,
   saveCustomInterval,
 } from "../customIntervals";
@@ -14,13 +21,9 @@ import type { PaceTable } from "../runPaces";
 
 describe("customIntervals", () => {
   beforeEach(() => {
+    resetFirestore();
     window.localStorage.clear();
-    resetCustomIntervalsCache();
-  });
-
-  afterEach(() => {
-    window.localStorage.clear();
-    resetCustomIntervalsCache();
+    signedIn.currentUser = { uid: "u1" };
   });
 
   it("scales built-in presets from the runner's personalized pace table", () => {
@@ -74,5 +77,13 @@ describe("customIntervals", () => {
 
     deleteCustomInterval("u1", created!.id);
     expect(readCustomIntervals("u1")).toHaveLength(0);
+  });
+
+  it("refuses a twenty-first, and loses none of those there", () => {
+    const spec = { reps: 6, workDistance: 400, restDuration: 60 };
+    for (let n = 1; n <= 20; n += 1)
+      expect(saveCustomInterval("u1", `Track ${n}`, spec)).not.toBeNull();
+    expect(saveCustomInterval("u1", "One more", spec)).toBeNull();
+    expect(readCustomIntervals("u1")).toHaveLength(20);
   });
 });

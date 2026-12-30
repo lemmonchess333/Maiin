@@ -40,6 +40,7 @@ import { useWorkouts } from "@/hooks/useWorkouts";
 import { recentExercises } from "@/lib/recentExercises";
 import { useUidForStorageKey } from "@/lib/auth";
 import {
+  CUSTOM_EXERCISES_MAX,
   isCustomExerciseId,
   useCustomExercises,
   type CustomExercise,
@@ -944,6 +945,10 @@ export default function ExercisePicker({
                 initialName={creatorState.initialName}
                 defaultCategory={
                   selectedCategory === "All" ? undefined : selectedCategory
+                }
+                full={
+                  !creatorState.editing &&
+                  customExercises.length >= CUSTOM_EXERCISES_MAX
                 }
                 onSave={(input) => {
                   if (creatorState.editing) {

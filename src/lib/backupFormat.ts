@@ -8,6 +8,10 @@
  * the server, which counts a session once by its id.
  */
 import { Timestamp, type DocumentData } from "firebase/firestore";
+import type { AccountList } from "@/lib/accountList";
+import { crossTrainingList } from "@/lib/crossTraining";
+import { customExerciseList } from "@/lib/customExercises";
+import { customIntervalList } from "@/lib/customIntervals";
 import { isActiveMealDoc } from "@/lib/mealTotals";
 import { parseCheckin } from "@/lib/momentumCheckin";
 import { isRunDateKey } from "@/lib/runExecutionEvidence";
@@ -17,6 +21,7 @@ import {
 } from "@/lib/savedRoutineWatch";
 import { parseSavedRun } from "@/lib/savedRuns";
 import { parseSavedWorkout } from "@/lib/savedWorkouts";
+import { isShoeRole } from "@/lib/shoeRotation";
 
 export const BACKUP_VERSION = 2;
 /** About 1,800 runs with their routes, and everything else beside them. */
@@ -44,23 +49,45 @@ export interface BackupKind {
   unpack?: (
     data: DocumentData,
     uid: string,
-    here: ReadonlyMap<string, DocumentData>
+    here: ReadonlyMap<string, DocumentData>,
+    id: string
   ) => DocumentData;
   /** Whether the record can be shown once it is back. */
   readable: (id: string, data: DocumentData, today: string) => boolean;
 }
 
-/** In the order a restore writes them: shoes before the runs in them. */
+/** A list the person added to. Deleting from one leaves a mark, which the
+ *  rules let nothing replace that does not say it means to. */
+const personsList = <T extends { id: string }>(
+  collection: string,
+  { tidy }: AccountList<T>
+): BackupKind => ({
+  collection,
+  drops: ["deletedAt"],
+  removed: (data) => data.deletedAt != null,
+  unpack: (data, _uid, here, id) => ({
+    ...tidy(id, data),
+    ...(here.has(id) ? { deletedAt: null } : {}),
+  }),
+  readable: (id, data) => tidy(id, data) !== null,
+});
+
+/** In the order a restore writes them: shoes before the runs in them, and
+ *  the exercises a person made before the workouts that name them. */
 export const BACKUP_KINDS: readonly BackupKind[] = [
   {
     collection: "shoes",
     // One pair is the default, and one the account has already stays it.
-    unpack: (data, _uid, here) =>
-      [...here.values()].some((shoe) => shoe.isDefault === true)
-        ? { ...data, isDefault: false }
-        : data,
+    unpack: ({ role, ...data }, _uid, here) => ({
+      ...data,
+      ...(isShoeRole(role) || role === null ? { role } : {}),
+      ...([...here.values()].some((shoe) => shoe.isDefault === true)
+        ? { isDefault: false }
+        : {}),
+    }),
     readable: (_id, data) => isName(data.name) && isNumber(data.totalKm),
   },
+  personsList("customExercises", customExerciseList),
   {
     collection: "workouts",
     drops: ["sharedActivityId"],
@@ -147,6 +174,8 @@ export const BACKUP_KINDS: readonly BackupKind[] = [
     collection: "checkins",
     readable: (id, data) => parseCheckin(data)?.weekKey === id,
   },
+  personsList("customIntervals", customIntervalList),
+  personsList("crossTraining", crossTrainingList),
 ];
 
 /** A document's values as the file holds them. A date is written so a

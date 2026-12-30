@@ -63,6 +63,10 @@ const PROTECTED_PATHS = [
   "match /users/{uid}/programState/{doc}",
   "match /users/{uid}/streaks/{doc}",
   "match /users/{uid}/hiddenPosts/{activityId}",
+  // What a person adds for themselves (src/lib/accountList.ts).
+  "match /users/{uid}/customExercises/{id}",
+  "match /users/{uid}/crossTraining/{id}",
+  "match /users/{uid}/customIntervals/{id}",
   "match /users/{uid}/shoes/{shoeId}",
   "match /users/{uid}/logs/{date}",
   "match /users/{uid}/stats/{doc}",
@@ -399,7 +403,7 @@ describe("write-rules snapshot — drift detection", () => {
 });
 
 describe("Blocker E — path-count reconciliation", () => {
-  it("authoritative count is 38 (Compat1 removed /users/{uid}/weights)", () => {
+  it("authoritative count is 41 (a person's own lists added)", () => {
     // History: Chunk 2 prose said "22"; Chunk 2.C reconciled to 27.
     // 2026-05-26 audit PR 2 moved /groups/{crewId}/members/{userId}
     // to server-only (write `if false`), dropping the count to 26.
@@ -446,6 +450,8 @@ describe("Blocker E — path-count reconciliation", () => {
     // (owner-only, freeze via isOwnerAndNotDeleting), → 39.
     // Compat1 (2026-12-19) removed /users/{uid}/weights/{doc}: nothing
     // in the app reads or writes it, so it falls to the default deny, → 38.
-    expect(EXPECTED_PROTECTED_PATH_COUNT).toBe(38);
+    // What a person adds for themselves (2026-12-30): customExercises,
+    // crossTraining and customIntervals, owner-only and frozen, → 41.
+    expect(EXPECTED_PROTECTED_PATH_COUNT).toBe(41);
   });
 });

@@ -40,6 +40,7 @@ function makeShoe(overrides: Partial<Shoe> & { id: string }): Shoe {
     maxKm: 600,
     isDefault: true,
     retired: false,
+    role: null,
     addedAt: new Date("2026-01-01T00:00:00Z"),
     alert85Shown: false,
     alert100Shown: false,

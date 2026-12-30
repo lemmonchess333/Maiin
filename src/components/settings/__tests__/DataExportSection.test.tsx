@@ -209,6 +209,9 @@ describe("DataExportSection", () => {
       savedRoutes: /routes/,
       shoes: /shoes/,
       checkins: /check-ins/,
+      customExercises: /custom exercises/,
+      customIntervals: /saved intervals/,
+      crossTraining: /cross-training/,
     };
     expect(Object.keys(words).sort()).toEqual(
       BACKUP_KINDS.map((kind) => kind.collection).sort()

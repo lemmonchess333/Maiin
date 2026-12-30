@@ -141,6 +141,31 @@ function everything(): Docs {
       isDefault: true,
       retired: false,
       addedAt: at("2026-05-01T09:00:00Z"),
+      role: "race",
+    },
+    "customExercises/custom-belt-squat-1": {
+      name: "Belt Squat",
+      category: "Legs",
+      muscleGroup: "Quadriceps & Glutes",
+      equipment: "Machine",
+      caloriesPerMinute: 6.5,
+      tip: "Feet low",
+      createdAtMs: 1.79e12,
+    },
+    "customIntervals/custom-interval-1": {
+      name: "Track 12 × 400",
+      spec: { reps: 12, workDistance: 400, restDuration: 60 },
+      createdAtMs: 1.79e12,
+    },
+    "crossTraining/xt-1": {
+      date: "2026-10-22",
+      sport: "bike",
+      durationMin: 45,
+      effort: "easy",
+      distanceM: 22000,
+      avgHr: 128,
+      note: "Towpath",
+      createdAtMs: 1.79e12,
     },
     "checkins/2026-10-12": {
       weekKey: "2026-10-12",
@@ -229,15 +254,27 @@ describe("a Tropos backup", () => {
     now["workouts/bench"].notes = "Edited since";
     // A deleted meal is kept a while, marked.
     now["meals/oats"].deletedAt = at("2026-10-24T08:00:00Z");
+    // One of the person's own things leaves a mark, and nothing else.
+    const ride = "crossTraining/xt-1";
+    now[ride] = { deletedAt: at("2026-10-24T08:00:00Z") };
     seedFirestore(under(ME, now));
 
     expect(
       await importBackupJson("me", file, { todayKey: TODAY })
-    ).toMatchObject({ restored: 2 });
-    expect(account(ME)).toEqual({
+    ).toMatchObject({ restored: 3 });
+    const back = {
       ...everything(),
       "workouts/bench": now["workouts/bench"],
-    });
+      // The rules take an item back over its mark only when it says so.
+      [ride]: { ...everything()[ride], deletedAt: null },
+    };
+    expect(account(ME)).toEqual(back);
+
+    // And a second time, nothing more.
+    expect(
+      await importBackupJson("me", file, { todayKey: TODAY })
+    ).toMatchObject({ restored: 0 });
+    expect(account(ME)).toEqual(back);
   });
 
   it("leaves out what was deleted, and what only means something where it is", async () => {
@@ -247,6 +284,9 @@ describe("a Tropos backup", () => {
     docs["waterLog/2026-10-20"].waterReceipts = { a: { ml: 250 } };
     docs["meals/gone"] = {
       ...docs["meals/oats"],
+      deletedAt: at("2026-10-24T08:00:00Z"),
+    };
+    docs["customExercises/custom-dropped-1"] = {
       deletedAt: at("2026-10-24T08:00:00Z"),
     };
     docs["runs/thrown-away"] = savedRunDoc("2026-10-19", {
@@ -259,7 +299,7 @@ describe("a Tropos backup", () => {
 
     const file = await exportBackupJson("me");
     expect(file).not.toMatch(
-      /post-1|editReceipt|waterReceipts|"gone"|thrown-away|60 kg/
+      /post-1|editReceipt|waterReceipts|"gone"|custom-dropped|thrown-away|60 kg/
     );
     expect(JSON.parse(file).savedRoutines[0]).toMatchObject({
       sourceAuthorId: "someone",
@@ -278,6 +318,26 @@ describe("a Tropos backup", () => {
     await importBackupJson("new", file, { todayKey: TODAY });
     expect(readDoc(`${NEW}/shoes/daily`)).toMatchObject({ isDefault: false });
     expect(readDoc(`${NEW}/shoes/race`)).toMatchObject({ isDefault: true });
+  });
+
+  it("restores the exercises a person made before the workouts that name them", () => {
+    const order = BACKUP_KINDS.map((kind) => kind.collection);
+    expect(order.indexOf("customExercises")).toBeLessThan(
+      order.indexOf("workouts")
+    );
+  });
+
+  it("writes nothing the rules would turn the whole restore down for", async () => {
+    const docs = everything();
+    docs["shoes/daily"].role = "slippers";
+    docs["customExercises/custom-belt-squat-1"].madeUp = true;
+    seedFirestore(under(ME, docs));
+    const file = await exportBackupJson("me");
+    await importBackupJson("new", file, { todayKey: TODAY });
+    expect(readDoc(`${NEW}/shoes/daily`)).not.toHaveProperty("role");
+    expect(
+      readDoc(`${NEW}/customExercises/custom-belt-squat-1`)
+    ).not.toHaveProperty("madeUp");
   });
 
   it("sends no more than a commit can carry when the runs hold their routes", async () => {

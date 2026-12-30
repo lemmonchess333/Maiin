@@ -166,8 +166,10 @@ export default function PrivacyPolicy() {
             workouts, sets and personal records, runs, meals, water, weight logs
             over time, your notes, and the training plan you follow. Also the
             routes you save to follow again (a route you import, plan or keep
-            from a run), and the running shoes you add with the distance run in
-            each.
+            from a run), the running shoes you add with the distance run in each
+            and what each pair is for, the exercises and interval workouts you
+            make, and the rides, swims and other cardio you log, with the
+            average heart rate and note if you add them.
           </li>
           <li>
             <strong className="text-foreground">Location During Runs:</strong>{" "}

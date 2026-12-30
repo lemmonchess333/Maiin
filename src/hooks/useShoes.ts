@@ -14,6 +14,8 @@ import { logger } from "@/lib/logger";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { fetchSavedRuns } from "@/lib/savedRuns";
 import { localDateString } from "@/lib/dateHelpers";
+import { isShoeRole, type ShoeRole } from "@/lib/shoeRotation";
+import { dropWaitingShoeRole, waitingShoeRole } from "@/lib/shoeRolesCopyUp";
 
 export interface Shoe {
   id: string;
@@ -26,6 +28,8 @@ export interface Shoe {
   addedAt: Date;
   alert85Shown: boolean;
   alert100Shown: boolean;
+  /** What the pair is for, or null: never said, or taken off it. */
+  role: ShoeRole | null;
 }
 
 /** What a recalculation counted: the runs behind the active pairs' new
@@ -84,6 +88,12 @@ export function useShoes() {
             addedAt: data.addedAt?.toDate?.() ?? new Date(),
             alert85Shown: data.alert85Shown ?? false,
             alert100Shown: data.alert100Shown ?? false,
+            role:
+              "role" in data
+                ? isShoeRole(data.role)
+                  ? data.role
+                  : null
+                : waitingShoeRole(uid, d.id),
           };
         });
         setSnapshot({
@@ -172,6 +182,22 @@ export function useShoes() {
       isDefault: true,
     });
     await settleWrite(batch.commit(), { label: "useShoes.setDefault" });
+  };
+
+  /** Null takes the role off. The field stays, saying so, or a phone that
+   *  still held the old role would put it back. */
+  const setRole = async (shoeId: string, role: ShoeRole | null) => {
+    if (!uid || currentUid.current !== uid) return;
+    dropWaitingShoeRole(uid, shoeId);
+    try {
+      await settleWrite(
+        updateDocGuarded(doc(db, "users", uid, "shoes", shoeId), { role }),
+        { label: "useShoes.setRole" }
+      );
+    } catch (err) {
+      // The pair has gone from the account, and its role with it.
+      if ((err as { code?: string }).code !== "not-found") throw err;
+    }
   };
 
   const updateMileage = async (shoeId: string, addKm: number) => {
@@ -284,6 +310,7 @@ export function useShoes() {
     retireShoe,
     unretireShoe,
     setDefault,
+    setRole,
     updateMileage,
     reconcileMileageFromRuns,
   };

@@ -9825,3 +9825,27 @@ Known and left:
 - `unit` could run over two machines. It is the required check, and GitHub
   counts a job skipped because another failed as passed, so the joining job
   needs `if: always()` and must fail unless every part passed.
+
+## What a person adds is in their account (30 December 2026)
+
+Tested with three browser phones on the emulators
+(`e2e/accountLists.auth.spec.ts`), one of them offline.
+
+- [ ] **Two iPhones, one account.** On the first make an exercise, save an
+      interval workout, log a swim and set a shoe's role. Passing: the second
+      shows all four.
+- [ ] **A delete stays.** Put the first in flight mode, delete the exercise on
+      the second, then turn flight mode off. Passing: it goes from the first
+      and does not come back on either.
+- [ ] **An updated phone.** Open the new build on a phone that had these from
+      before. Passing: nothing has gone, and signing in on another phone shows
+      them.
+- [ ] **After the release**, the deployed `accountDeletion.js` lists
+      `customExercises`, `crossTraining` and `customIntervals`.
+
+Known and left:
+
+- Pinned setup cues, gym profiles, the grocery list, rest time per exercise,
+  saved posts, and race target and pacing are still on the phone alone.
+- `phoneListsCopyUp.ts`, `shoeRolesCopyUp.ts` and `owed` in `accountList.ts` go
+  once every phone from before that day has opened a build with them.
