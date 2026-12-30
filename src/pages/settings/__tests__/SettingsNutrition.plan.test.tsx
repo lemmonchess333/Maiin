@@ -135,8 +135,8 @@ describe.each([
 
   it("shows maintenance and why, and saves it on one tap", async () => {
     open(profile);
-    expect(screen.getByText(/Maintaining/)).toBeInTheDocument();
-    expect(screen.queryByText(/^(Gaining|Losing)/)).toBeNull();
+    expect(screen.getByText("To hold your weight")).toBeInTheDocument();
+    expect(screen.queryByText(/^To (gain|lose) weight/)).toBeNull();
     expect(
       screen.getByText(
         "Your last weigh-in is past your goal, so this works out at maintenance."
@@ -154,7 +154,7 @@ describe.each([
     // Saved once: the goal it moved is not read as one set here.
     expect(h.patches).toHaveLength(1);
     expect(screen.queryByText(/works out at maintenance/)).toBeNull();
-    expect(screen.getByText(/Maintaining/)).toBeInTheDocument();
+    expect(screen.getByText("To hold your weight")).toBeInTheDocument();
   });
 
   it("gives maintenance at the new level when the activity level changes", async () => {
@@ -221,7 +221,7 @@ it("holds a weight that has moved from the one it was set at", async () => {
     program: { goal: "recomp", currentPhase: "base" },
     targetCalories: 2550,
   });
-  expect(screen.getByText(/Maintaining/)).toBeInTheDocument();
+  expect(screen.getByText("To hold your weight")).toBeInTheDocument();
   expect(screen.queryByText(/works out at maintenance/)).toBeNull();
   fireEvent.click(screen.getByText("Daily burn calculator"));
   fireEvent.click(screen.getByRole("radio", { name: /^Light\b/ }));
