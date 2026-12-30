@@ -32,6 +32,8 @@ export default function SetWeightInput({
   "aria-label": string;
 }) {
   const [typed, setTyped] = useState<string | null>(null);
+  // Ticking the set turns the box off under the keypad, with no blur.
+  if (disabled && typed !== null) setTyped(null);
   const toKg = (text: string) =>
     kitLoadToKg(readDecimal(text) ?? 0, unit, exerciseId);
   return (

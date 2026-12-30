@@ -246,6 +246,7 @@ describe("importRunFile (GPX)", () => {
     expect(payload.isInvalid).toBe(false);
     expect(payload.notes).toBe("Imported from GPX");
     expect(payload.points.length).toBeGreaterThan(0);
+    expect(payload.mileSplits).toHaveLength(1);
     expect(mocks.flushQueue).toHaveBeenCalledOnce();
   });
 });

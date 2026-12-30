@@ -47,7 +47,7 @@ function Signal({
       </span>
       {accuracy !== null && (
         <span className="font-mono text-base font-semibold leading-none tabular-nums text-muted-foreground">
-          {`±${Math.round(accuracy)} m`}
+          {`±${Math.round(accuracy).toLocaleString()} m`}
         </span>
       )}
     </span>

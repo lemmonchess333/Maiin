@@ -17,7 +17,12 @@
  * A transaction needs the server: a crop made offline fails and says so,
  * where the queue would have replayed it against a total read before it.
  */
-import { deleteField, doc, runTransaction } from "firebase/firestore";
+import {
+  deleteField,
+  doc,
+  runTransaction,
+  Timestamp,
+} from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { stripUndefined } from "@/lib/firestoreGuards";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
@@ -91,6 +96,20 @@ export async function saveCroppedRun(
         routePreview: cropped.routePreview,
         lapSplits:
           cropped.lapSplits.length > 0 ? cropped.lapSplits : deleteField(),
+        ...(cropped.recordingStartedAtMs !== undefined
+          ? {
+              recordingStartedAt: Timestamp.fromMillis(
+                cropped.recordingStartedAtMs
+              ),
+            }
+          : {}),
+        ...(cropped.recordingEndedAtMs !== undefined
+          ? {
+              recordingEndedAt: Timestamp.fromMillis(
+                cropped.recordingEndedAtMs
+              ),
+            }
+          : {}),
         ...(heartRateRemoved ? { heartRate: deleteField() } : {}),
         ...(cropped.workPortion !== undefined
           ? { workPortion: cropped.workPortion }

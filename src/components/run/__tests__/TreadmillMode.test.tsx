@@ -71,6 +71,11 @@ describe("typed run distance", () => {
       fireEvent.change(input, { target: { value: tooShort } });
       expect(save).toBeDisabled();
       expect(input).toHaveAttribute("aria-invalid", "true");
+      // "5," on the way to "5,2" is not a wrong distance yet.
+      fireEvent.change(input, { target: { value: value.slice(0, 2) } });
+      expect(input).not.toHaveAttribute("aria-invalid");
+      expect(screen.queryByText(/must be between/)).not.toBeInTheDocument();
+      expect(save).toBeDisabled();
       fireEvent.change(input, { target: { value: validMinimum } });
       expect(save).toBeEnabled();
       fireEvent.change(input, { target: { value } });

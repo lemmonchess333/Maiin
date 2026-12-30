@@ -75,6 +75,18 @@ describe("EditDistance", () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
+  it.each(["2,", "2."])(
+    "says nothing of the range at %s, mid number",
+    (value) => {
+      open(5);
+      const input = screen.getByLabelText(/Distance \(km\)/i);
+      fireEvent.change(input, { target: { value } });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      fireEvent.change(input, { target: { value: "0,02" } });
+      expect(screen.getByRole("alert")).toHaveTextContent("between 0.05 km");
+    }
+  );
+
   it("commits nothing when cancelled", () => {
     const onCommit = open(5);
     fireEvent.change(screen.getByLabelText(/Distance \(km\)/i), {

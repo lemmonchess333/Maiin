@@ -124,6 +124,44 @@ describe("cropRun takes off only what was trimmed", () => {
     );
   });
 
+  /* A race is timed from the run's start to its end, so a walk to the car
+     trimmed off has to come off that too. */
+  it("moves the run’s start and end in by the wall time trimmed", () => {
+    // Six minutes of it paused, in the part trimmed off the front.
+    const points = trace(3000, outAndBack(9000)).map((p, i) =>
+      i < 400
+        ? p
+        : { ...p, timestamp: p.timestamp + 360_000, pausedMs: 360_000 }
+    );
+    const ended = points[points.length - 1].timestamp + 4000;
+    const run = {
+      ...saved(points),
+      duration: 3000,
+      recordingEndedAtMs: ended,
+    };
+    const last = run.points.length - 1;
+    const cropped = crop(run, 150, last - 20);
+    expect(cropped.recordingStartedAtMs).toBe(run.points[150].timestamp);
+    expect(cropped.recordingEndedAtMs).toBe(
+      ended - (run.points[last].timestamp - run.points[last - 20].timestamp)
+    );
+    const elapsed =
+      (cropped.recordingEndedAtMs! - cropped.recordingStartedAtMs!) / 1000;
+    // The pause went with the front: what is left is moving time.
+    expect(Math.abs(elapsed - cropped.duration)).toBeLessThanOrEqual(5);
+    expect(crop(run, 0, last)).toMatchObject({
+      recordingStartedAtMs: START,
+      recordingEndedAtMs: ended,
+    });
+  });
+
+  it("gives no start or end to a run saved without them", () => {
+    const run = saved(trace(1667, outAndBack(5001)));
+    const cropped = crop({ ...run, recordingStartedAtMs: null }, 10, 300);
+    expect(cropped).not.toHaveProperty("recordingStartedAtMs");
+    expect(cropped).not.toHaveProperty("recordingEndedAtMs");
+  });
+
   it("takes half of a thinned run for half of its distance", () => {
     const run = saved(trace(7000, grid));
     const half = Math.round((run.points.length - 1) / 2);

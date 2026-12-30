@@ -27,3 +27,9 @@ export function readDecimal(text: string): number | null {
 export function isDecimalTyping(text: string): boolean {
   return /^\d*[.,]?\d*$/.test(text);
 }
+
+/** Whether the last key was the decimal mark ("5,"): its digits are still to
+ *  come, so it is too soon to say the number is wrong. */
+export function awaitsDecimals(text: string): boolean {
+  return /^\d*[.,]$/.test(text.trim());
+}

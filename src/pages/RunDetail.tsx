@@ -123,7 +123,12 @@ import {
   type PointRange,
 } from "@/lib/segments";
 import { parseGoalRaceRecord } from "@/lib/racePrediction";
-import { elapsedSecondsOf, raceSeconds, runTimeStat } from "@/lib/runElapsed";
+import {
+  elapsedSecondsOf,
+  epochMsOf,
+  raceSeconds,
+  runTimeStat,
+} from "@/lib/runElapsed";
 import {
   detectBestEfforts,
   movingClockMs,
@@ -1358,11 +1363,8 @@ function RunDetailContent() {
                 mileSplits: run.mileSplits,
                 bestEfforts,
                 lapSplits,
-                recordingStartedAtMs:
-                  (
-                    run.recordingStartedAt as
-                      { toMillis?: () => number } | undefined
-                  )?.toMillis?.() ?? null,
+                recordingStartedAtMs: epochMsOf(run.recordingStartedAt),
+                recordingEndedAtMs: epochMsOf(run.recordingEndedAt),
               }}
               weightKg={profileWeightKg || 70}
               unit={unit}

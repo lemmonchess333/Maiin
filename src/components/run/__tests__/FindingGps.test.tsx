@@ -10,6 +10,7 @@ import { AnimatePresence } from "framer-motion";
 import type { ComponentProps } from "react";
 import FindingGps from "../FindingGps";
 import { restoreRealTimers } from "@/test/fakeTimers";
+import { group } from "@/test/localeGrouping";
 
 type Props = ComponentProps<typeof FindingGps>;
 const spies = {
@@ -112,6 +113,7 @@ describe("FindingGps", () => {
     expect(screen.queryByRole("button", { name: "Open Settings" })).toBeNull();
 
     rerender(<FindingGps {...props({ accuracy: 5000, seconds: 15 })} />);
+    expect(screen.getByText(`±${group(5000)} m`)).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
       "Precise Location looks off"
     );

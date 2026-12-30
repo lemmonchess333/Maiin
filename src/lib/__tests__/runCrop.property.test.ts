@@ -18,6 +18,13 @@ import { KEPT_ROUTE_POINTS, sampleRoute } from "../routeSegments";
 
 const START = 1_700_000_000_000;
 
+/** A figure spread evenly between two, in thousandths of the way: a plain
+ *  `fc.double` from 0 is nearly always next to 0. */
+const between = (low: number, high: number) =>
+  fc
+    .integer({ min: 0, max: 1000 })
+    .map((part) => low + ((high - low) * part) / 1000);
+
 /** A run of `legs`, each some seconds at a speed on a heading, a fix every
  *  other second; then its route with a stretch cut out, and thinned. */
 const savedRun: fc.Arbitrary<RunToCrop> = fc
@@ -25,8 +32,8 @@ const savedRun: fc.Arbitrary<RunToCrop> = fc
     legs: fc.array(
       fc.record({
         seconds: fc.integer({ min: 60, max: 900 }),
-        speed: fc.double({ min: 1.2, max: 5.5, noNaN: true }),
-        heading: fc.double({ min: 0, max: 2 * Math.PI, noNaN: true }),
+        speed: between(1.2, 5.5),
+        heading: between(0, 2 * Math.PI),
         pausedMs: fc.constantFrom(0, 0, 45_000),
       }),
       { minLength: 1, maxLength: 8 }
@@ -34,8 +41,8 @@ const savedRun: fc.Arbitrary<RunToCrop> = fc
     /** The share of the route a zone takes, and where it starts. */
     zone: fc.option(
       fc.record({
-        from: fc.double({ min: 0, max: 0.9, noNaN: true }),
-        share: fc.double({ min: 0.01, max: 0.4, noNaN: true }),
+        from: between(0, 0.9),
+        share: between(0.01, 0.4),
       }),
       { nil: null }
     ),
@@ -103,10 +110,11 @@ const savedRun: fc.Arbitrary<RunToCrop> = fc
         paceSecondsPerKm: split.paceSeconds,
       })),
       recordingStartedAtMs: START,
+      recordingEndedAtMs: last.timestamp + 2000,
     };
   });
 
-const share = fc.double({ min: 0, max: 1, noNaN: true });
+const share = between(0, 1);
 
 /** Two ends as shares of the route, the first before the second. */
 function ends(run: RunToCrop, a: number, b: number): [number, number] {
@@ -196,6 +204,37 @@ describe("a crop", () => {
         expect(run.distance - cropped.distance).toBeLessThanOrEqual(
           trimmed * 5.5 * 1.6 + 5
         );
+      })
+    );
+  });
+
+  it("comes to the same trimmed in two goes as in one", () => {
+    assertProperty(
+      fc.property(savedRun, share, share, (run, a, b) => {
+        const [from, to] = ends(run, a, b);
+        const once = crop(run, [from, to]);
+        const start = crop(run, [from, run.points.length - 1]);
+        if (!once || !start) return;
+        const twice = crop({ ...run, ...start }, [0, to - from]);
+        if (!twice) return;
+        // What a zone hides is counted at the average pace of the run it is
+        // cropped from, which the first go changes. All of the route seen,
+        // each go rounds to the metre.
+        if (totalDistance([...run.points]) > run.distance * 0.995)
+          expect(Math.abs(twice.distance - once.distance)).toBeLessThanOrEqual(
+            10
+          );
+        // Each go rounds to the second.
+        expect(Math.abs(twice.duration - once.duration)).toBeLessThanOrEqual(1);
+        expect(twice.recordingStartedAtMs).toBe(once.recordingStartedAtMs);
+        expect(twice.recordingEndedAtMs).toBe(once.recordingEndedAtMs);
+        expect(twice.lapSplits.length).toBe(once.lapSplits.length);
+        twice.lapSplits.forEach((lap, i) => {
+          const same = once.lapSplits[i];
+          expect(
+            Math.abs(lap.durationSeconds - same.durationSeconds)
+          ).toBeLessThanOrEqual(2);
+        });
       })
     );
   });

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { awaitsDecimals } from "@/lib/decimalText";
 import { distanceIn, type DistanceUnit } from "@/lib/distanceUnits";
 import { manualDistanceMetres } from "@/lib/manualDistanceDraft";
 
@@ -64,11 +65,13 @@ export default function EditDistance({
         onChange={(e) => setEditValue(e.target.value)}
         className="ds-input text-sm text-center font-mono tabular-nums"
       />
-      {editMeters === null && editValue !== "" && (
-        <p className="text-xs text-running-strong" role="alert">
-          Distance must be between {minimum} {unit} and {maximum} {unit}.
-        </p>
-      )}
+      {editMeters === null &&
+        editValue !== "" &&
+        !awaitsDecimals(editValue) && (
+          <p className="text-xs text-running-strong" role="alert">
+            Distance must be between {minimum} {unit} and {maximum} {unit}.
+          </p>
+        )}
       <div className="flex gap-2">
         <Button
           variant="secondary"

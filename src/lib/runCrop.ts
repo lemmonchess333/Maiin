@@ -10,7 +10,8 @@
  * than the run: measured from it, a 5 km run past a home zone came back as
  * about 4.1 km for two points trimmed off its end, with no way back. The
  * saved distance, time, climb and calories lose what the trimmed ends held,
- * and the saved splits and best efforts outside them stand as they are.
+ * the run's start and end move in by them, and the saved splits and best
+ * efforts outside them stand as they are.
  *
  * The heart-rate summary is the one derived figure a crop cannot redo: the
  * readings it was made from never leave the phone (`heartRateSession.ts`),
@@ -23,6 +24,7 @@ import {
   detectBestEfforts,
   estimateRunCalories,
   movingClockMs,
+  pausedMsOf,
   segmentMetres,
   type GPSPoint,
   type Split,
@@ -57,6 +59,9 @@ export interface RunToCrop {
   /** When the run's clock started, ms (`recordingStartedAt`): the laps'
    *  elapsed times count from it. */
   recordingStartedAtMs?: number | null;
+  /** When it was finished, ms (`recordingEndedAt`): the two are the run's
+   *  elapsed time. */
+  recordingEndedAtMs?: number | null;
 }
 
 export interface CroppedRunStats {
@@ -76,6 +81,11 @@ export interface CroppedRunStats {
   /** The work segments' time and distance over the kept stretch, read from
    *  its work laps; undefined when the run kept no laps to read it from. */
   workPortion?: { seconds: number; meters: number } | null;
+  /** The run's start and end moved in by the ends trimmed, so its elapsed
+   *  time, which a race is timed on, loses them too. Undefined for a run
+   *  saved without them. */
+  recordingStartedAtMs?: number;
+  recordingEndedAtMs?: number;
 }
 
 /** The shortest piece of a lap a crop keeps, in ms: under it, the lap is
@@ -241,11 +251,7 @@ export function cropRun(
       );
   const share = run.distance > 0 ? distance / run.distance : 1;
 
-  const sliced: GPSPoint[] = points
-    .slice(from, to + 1)
-    .map((pt, idx) =>
-      idx === 0 && pt.breakBefore ? { ...pt, breakBefore: false } : { ...pt }
-    );
+  const sliced = keptPoints(points, from, to);
   const kept: KeptPart = {
     from,
     to,
@@ -292,7 +298,44 @@ export function cropRun(
       })),
       lapSplits,
       ...(hadWork ? { workPortion: workPortionOf(lapSplits) } : {}),
+      ...croppedStamps(run, from, to),
     },
+  };
+}
+
+/** The kept stretch of the route, its paused time counted from where it now
+ *  starts: the moving clock then starts with the run, as it did before. */
+function keptPoints(
+  points: readonly GPSPoint[],
+  from: number,
+  to: number
+): GPSPoint[] {
+  const paused = pausedMsOf(points[from]) - pausedMsOf(points[0]);
+  return points.slice(from, to + 1).map((pt, idx) => ({
+    ...pt,
+    ...(idx === 0 && pt.breakBefore ? { breakBefore: false } : {}),
+    ...(paused > 0 ? { pausedMs: pausedMsOf(pt) - paused } : {}),
+  }));
+}
+
+/** The run's own start and end, moved in by the wall time trimmed at each. */
+function croppedStamps(
+  { points, recordingStartedAtMs, recordingEndedAtMs }: RunToCrop,
+  from: number,
+  to: number
+): Pick<CroppedRunStats, "recordingStartedAtMs" | "recordingEndedAtMs"> {
+  const between = (a: number, b: number) =>
+    Math.max(0, points[b].timestamp - points[a].timestamp);
+  return {
+    ...(typeof recordingStartedAtMs === "number"
+      ? { recordingStartedAtMs: recordingStartedAtMs + between(0, from) }
+      : {}),
+    ...(typeof recordingEndedAtMs === "number"
+      ? {
+          recordingEndedAtMs:
+            recordingEndedAtMs - between(to, points.length - 1),
+        }
+      : {}),
   };
 }
 

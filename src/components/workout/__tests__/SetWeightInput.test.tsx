@@ -18,6 +18,7 @@ function Row({
   onWeight?: (kg: number) => void;
 }) {
   const [kg, setKg] = useState(start);
+  const [ticked, setTicked] = useState(false);
   return (
     <>
       <SetWeightInput
@@ -26,7 +27,7 @@ function Row({
         exerciseId="bench-press"
         placeholder="–"
         aria-label="Set 1 weight"
-        disabled={false}
+        disabled={ticked}
         className=""
         onFocus={() => {}}
         onWeight={(next) => {
@@ -36,6 +37,9 @@ function Row({
       />
       <button type="button" onClick={() => setKg(80)}>
         Last time
+      </button>
+      <button type="button" onClick={() => setTicked((was) => !was)}>
+        Tick
       </button>
     </>
   );
@@ -105,5 +109,17 @@ describe("SetWeightInput", () => {
     press(input, "72,");
     fireEvent.click(screen.getByRole("button", { name: "Last time" }));
     expect(input).toHaveValue("80");
+  });
+
+  it("reads as a weight once its set is ticked, with no blur", () => {
+    render(<Row />);
+    const input = screen.getByRole("textbox");
+    const tick = screen.getByRole("button", { name: "Tick" });
+    press(input, "72,");
+    fireEvent.click(tick);
+    expect(input).toHaveValue("72");
+    // Unticked to be corrected, it still does.
+    fireEvent.click(tick);
+    expect(input).toHaveValue("72");
   });
 });

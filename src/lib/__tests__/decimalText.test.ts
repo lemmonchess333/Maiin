@@ -5,7 +5,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { decimalPoint, isDecimalTyping, readDecimal } from "../decimalText";
+import {
+  awaitsDecimals,
+  decimalPoint,
+  isDecimalTyping,
+  readDecimal,
+} from "../decimalText";
 
 describe("readDecimal", () => {
   it.each([
@@ -42,6 +47,13 @@ describe("isDecimalTyping", () => {
   it.each(["72,,", "1.2,3", "-", "7 2", "72kg", "1e"])("refuses %j", (text) =>
     expect(isDecimalTyping(text)).toBe(false)
   );
+});
+
+describe("awaitsDecimals", () => {
+  it("is true only while the mark is the last key", () => {
+    expect(["5,", "5.", ","].map(awaitsDecimals)).toEqual([true, true, true]);
+    expect(["", "5", "5,2", "1,2,", "5a."].some(awaitsDecimals)).toBe(false);
+  });
 });
 
 /* WebKit reads a number box by the phone's language and drops a decimal mark
