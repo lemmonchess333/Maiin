@@ -116,6 +116,8 @@ export interface DatedRun extends RunRecord {
   date?: string;
   /** What was run, as the saved run names it (`SavedRun.templateId`). */
   templateId?: string;
+  /** The planned run it was started from (`SavedRun.scheduledRunId`). */
+  scheduledRunId?: string;
   /** The run's work was at a pace the plan pinned (`SavedRun
    *  .workPacePinned`): a goal-pace tempo, a long run's race-pace work. */
   workPacePinned?: boolean;
@@ -441,6 +443,7 @@ export interface PlannedRunsRecord {
 interface PlannedRunDay {
   id?: string;
   date?: string;
+  weekKey?: string;
   templateId?: string;
   userOverride?: string | null;
   completed?: boolean;

@@ -245,6 +245,21 @@ describe("the kicker beside the date", () => {
       )
     ).toBe("Run when it suits you");
   });
+
+  it("does not say so once today's run is done", () => {
+    expect(
+      heroKicker(
+        day({
+          rest: {
+            kind: "free-run",
+            startTarget: runStartTarget(null),
+            done: { target: "/run/r1", distanceM: 7900, duration: 2760 },
+          },
+        }),
+        null
+      )
+    ).toBeNull();
+  });
 });
 
 describe("the lift line: today's lead lift against last time", () => {
@@ -753,6 +768,22 @@ describe("the free run line: this week's distance against last week's", () => {
         first: false,
       })?.detail
     ).toBe("Finish a run and it counts here");
+  });
+
+  it("asks for no run beside one just done with no distance typed in", () => {
+    const input = { todayKey: TODAY, unit: "km" as const, first: false };
+    const treadmill = run(TODAY, 0);
+    expect(
+      freeRunHeroLine({ ...input, runs: [treadmill], doneToday: true })
+    ).toBeNull();
+    // Last week's distance is still worth having beside it.
+    expect(
+      freeRunHeroLine({
+        ...input,
+        runs: [run("2026-09-15", 9_000), treadmill],
+        doneToday: true,
+      })
+    ).toMatchObject({ title: "0 km this week", detail: "9.0 km last week" });
   });
 
   it("speaks the reader's unit", () => {

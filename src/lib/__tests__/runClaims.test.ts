@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   claimableRuns,
   claimMapFor,
+  doneRunIds,
   earlierRunToPair,
   type SavedRunDoc,
 } from "../runClaims";
 import type { SavedRun } from "../savedRuns";
+import { isRunDayComplete } from "../scheduledRunCompletion";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 
 /* The claim map as a pure call, the way the simulator reads it. The rules
@@ -157,6 +160,60 @@ describe("claimMapFor", () => {
       "2027-03-25"
     );
     expect(claims.get("d1")?.claimedSavedRunId).toBe("r1");
+  });
+});
+
+/* A week laid again reads what is done from the runs as the plan has them
+   (`DatedRun`), and Home from the saved runs. The two must agree, or the
+   plan asks again for a run Home shows done. */
+describe("doneRunIds", () => {
+  const MONDAY = "2026-09-07";
+  const TUESDAY = "2026-09-08";
+  const WEDNESDAY = "2026-09-09";
+  const days = [
+    { ...runDay("tempo", TUESDAY, "tempo_30", "tempo"), weekKey: MONDAY },
+    { ...runDay("long", WEDNESDAY, "long_12k", "long"), weekKey: MONDAY },
+  ];
+  it.each<[string, SavedRun[], string[]]>([
+    [
+      "a fast run on its day",
+      [run("r1", TUESDAY, { avgPace: 255 })],
+      ["tempo"],
+    ],
+    ["one too slow for the day's tempo", [run("r1", TUESDAY)], []],
+    [
+      "a tempo on the treadmill, by its type",
+      [run("r1", TUESDAY, { activityType: "tempo", place: "treadmill" })],
+      ["tempo"],
+    ],
+    [
+      "one started from a later day's run",
+      [
+        run("r1", TUESDAY, {
+          distance: 12_000,
+          scheduledRunId: "long",
+          templateId: "long_12k",
+        }),
+      ],
+      ["long"],
+    ],
+    ["one saved anyway", [run("r1", TUESDAY, { savedAnyway: true })], []],
+    ["none", [], []],
+  ])("answers as Home's claim map does: %s", (_what, saved, done) => {
+    const claims = claimMapFor(days, claimableRuns(saved), {}, WEDNESDAY);
+    const home = days
+      .map((day) => day.id!)
+      .filter((id) => isRunDayComplete(id, claims));
+    expect(home).toEqual(done);
+    expect([...doneRunIds(days, datedRuns(saved), {}, WEDNESDAY)]).toEqual(
+      home
+    );
+  });
+
+  it("keeps the marks by hand when the runs could not be read", () => {
+    const marks = { tempo: { completedAt: new Date(`${TUESDAY}T08:00:00`) } };
+    for (const runs of [null, undefined])
+      expect([...doneRunIds(days, runs, marks, WEDNESDAY)]).toEqual(["tempo"]);
   });
 });
 

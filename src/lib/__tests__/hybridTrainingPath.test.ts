@@ -19,6 +19,7 @@ function makeDay(
     isToday: false,
     beforeStart: false,
     plannedLift: false,
+    restsForRace: false,
     activities: [],
     isEmpty: true,
     ...overrides,

@@ -23,6 +23,7 @@ import {
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Link, useNavigate } from "react-router-dom";
 import { usePageSearchParams } from "@/hooks/usePageSearchParams";
+import { canStartNextWeek } from "@/features/program/programEngine";
 import { useProgramEngine } from "@/features/program/useProgramEngine";
 import { useLiftSession } from "@/features/program/useLiftSession";
 import { lightLegsBeforeLine } from "@/features/program/beforeRace";
@@ -65,7 +66,8 @@ import {
   liftDayNameIn,
   liftWeekDayNames,
 } from "@/lib/liftDayLabel";
-import { deloadDismissKey } from "@/lib/programNotices";
+import { deloadDismissKey, levelSuggestionWaits } from "@/lib/programNotices";
+import { isRunDayComplete } from "@/lib/scheduledRunCompletion";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import TrainingBlockCard from "@/components/program/TrainingBlockCard";
 import ExperienceSuggestionCard from "@/components/program/ExperienceSuggestionCard";
@@ -88,7 +90,7 @@ import {
   type LayoutDay,
   type SessionUnderWay,
 } from "@/lib/layOutWeek";
-import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { isScheduledRaceRunDay, RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { runSessionName } from "@/lib/runSessionAbout";
 import {
   CalendarPlus,
@@ -479,6 +481,7 @@ function ProgramInner() {
   const liftDayCount = displayWorkouts.length;
   const allComplete =
     liftDayCount > 0 && displayWorkouts.every((d) => d.completed || d.skipped);
+  const canStartNext = canStartNextWeek(programState);
   const history = programState.weekHistory ?? [];
   const viewedWeekLighter =
     isViewingHistory && history[viewingHistoryIndex]?.lighter === true;
@@ -1048,10 +1051,21 @@ function ProgramInner() {
   // section's own banner (`easyWeeksBanner`).
   const easyWeeksShown =
     easyWeeksBanner(programState.runPlan, todayKey) !== null;
+  // Race week's card says why there is no lifting before the race: once the
+  // race is run it has nothing left to say.
+  const raceRun =
+    programState.raceWeek === "race" &&
+    (programState.runDays ?? []).some(
+      (runDay) =>
+        isScheduledRaceRunDay(runDay) &&
+        !!runDay.id &&
+        isRunDayComplete(runDay.id, claims.claimMap)
+    );
   const deloadBannerNode =
-    liftDayCount === 0 &&
-    easyWeeksShown &&
-    programState.raceWeek === "after" ? null : (
+    raceRun ||
+    (liftDayCount === 0 &&
+      easyWeeksShown &&
+      programState.raceWeek === "after") ? null : (
       <TrackProgrammeSectionView section="deload_banner">
         <DeloadBanner
           visible={showDeloadSuggest && !noWeekToEase}
@@ -1289,8 +1303,8 @@ function ProgramInner() {
         }
       />
 
-      {/* ── Advance Week (all lifts done, current week) ── */}
-      {allComplete && !isViewingHistory && liftDayCount > 0 && (
+      {/* ── Advance Week (all lifts done, current week, never race week) ── */}
+      {canStartNext && !isViewingHistory && liftDayCount > 0 && (
         <div className="pt-2 pb-1">
           <Button
             fullWidth
@@ -1392,7 +1406,11 @@ function ProgramInner() {
               <>
                 {deloadBannerNode}
                 <ExperienceSuggestionCard
-                  suppressed={deloadAdvice}
+                  suppressed={levelSuggestionWaits({
+                    weekNotice: deloadAdvice,
+                    raceWeek: programState.raceWeek,
+                    inRecovery: resolvedRunPlan.inRecovery,
+                  })}
                   workouts={programState?.workouts}
                   context={{
                     weekNumber: programState?.weekNumber,

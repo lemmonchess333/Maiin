@@ -7,7 +7,8 @@ import Collapse from "@/components/ui/Collapse";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import Sparkline from "./Sparkline";
 import ChartReading from "./ChartReading";
-import { liftProgressReading } from "@/lib/historyReadings";
+import type { LiftsMoved } from "@/lib/progressStory";
+import { liftsMovedLine } from "@/lib/progressStoryWords";
 import { NewRecordChip } from "./PRCard";
 import { LIFT_PROGRESS_SHOWN, type LiftProgressRow } from "@/lib/liftProgress";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -57,10 +58,14 @@ function statusLine(row: LiftProgressRow, unit: LiftUnit): string {
  */
 export default function LiftProgressCard({
   rows,
+  moved,
   subtitle,
   hasSessions = false,
 }: {
   rows: readonly LiftProgressRow[];
+  /** How the lifts moved in the last four weeks, as Progress's headline
+   *  counts them. */
+  moved: LiftsMoved;
   /** The range: "Last 30 days". */
   subtitle: string;
   /** Sessions in the range, none of them a lift's second: the card says
@@ -75,7 +80,7 @@ export default function LiftProgressCard({
   const primaryRows = rows.slice(0, LIFT_PROGRESS_SHOWN);
   const extraRows = rows.slice(LIFT_PROGRESS_SHOWN);
   const hidden = extraRows.length;
-  const readingText = liftProgressReading(rows, subtitle);
+  const readingText = rows.length > 0 ? liftsMovedLine(moved) : null;
   const reading = readingText ? { text: readingText, waiting: false } : null;
 
   const renderRow = (row: LiftProgressRow) => (
@@ -147,9 +152,9 @@ export default function LiftProgressCard({
         <p className="text-sm text-muted-foreground">
           Each session’s top set · {subtitle}
         </p>
-        {/* Every lift in the range, the ones under "Show all" too, in one
-            line: "Your top set went up on 4 of 14 lifts in the last 30
-            days." */}
+        {/* The count the page before this one opened with, and what it is a
+            count of: "Your best sets went up on 9 of 14 lifts in the last
+            4 weeks." */}
         <ChartReading line={reading} className="mt-1" />
       </div>
       {rows.length === 0 && (

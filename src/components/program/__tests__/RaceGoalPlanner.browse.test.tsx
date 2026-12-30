@@ -154,6 +154,27 @@ describe("race picker browsing", () => {
       expect.objectContaining({ id: "chiltern-50" })
     );
   });
+  it("gives each distance's length in the reader's own unit, an ultra's too", () => {
+    const lengths = () =>
+      within(screen.getByRole("radiogroup", { name: "Race distance" }))
+        .getAllByRole("radio")
+        .map((card) => /[\d.]+ (?:km|mi)\b/.exec(card.textContent ?? "")?.[0]);
+    const { rerender } = render(
+      <RaceGoalPlanner {...base} {...callbacks()} unit="km" />
+    );
+    expect(lengths()).toEqual(["5 km", "10 km", "21.1 km", "42.2 km"]);
+
+    rerender(<RaceGoalPlanner {...base} {...callbacks()} unit="mi" />);
+    expect(lengths()).toEqual(["3.1 mi", "6.2 mi", "13.1 mi", "26.2 mi"]);
+
+    rerender(
+      <RaceGoalPlanner {...base} {...callbacks()} distance="100k" unit="mi" />
+    );
+    expect(screen.getByText(/No 100-mile plan yet/)).toHaveTextContent(
+      /^62\.1 mi · \d+\+ weeks/
+    );
+  });
+
   it("does not offer the elapsed day of a two-day race", () => {
     render(
       <RaceGoalPlanner

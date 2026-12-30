@@ -59,12 +59,16 @@ vi.mock("@/lib/firebase", () => ({
 }));
 
 /** The runs recorded in the last four weeks, as the page reads them. */
-const recorded: { runs: RunSummaryItem[] } = { runs: [] };
+const recorded: {
+  runs: RunSummaryItem[];
+  /** How the read of them stands. */
+  read: "loading" | "failed" | "done";
+} = { runs: [], read: "done" };
 vi.mock("@/hooks/useRunningStats", () => ({
   useRunningStats: () => ({
     runs: recorded.runs,
-    loading: false,
-    failed: false,
+    loading: recorded.read === "loading",
+    failed: recorded.read === "failed",
     refresh: vi.fn(),
   }),
 }));
@@ -1566,6 +1570,99 @@ describe("RunPlanSettings", () => {
         rollingWeekKey: localWeekKey(),
       },
     } as unknown as ProgramState;
+
+    /* A save lays the week again around what is done in it, which the
+       recent runs say. Before they were read it dropped today's finished
+       run and asked for the long run a second time. */
+    describe("over a week with runs in it, and for the recent runs", () => {
+      const today = localDateString();
+      const WITH_RUNS = {
+        ...ROLLING,
+        runDays: [
+          {
+            id: "long-today",
+            dayIndex: new Date().getDay(),
+            date: today,
+            weekKey: localWeekKey(),
+            templateId: "long_10k",
+            type: "long_run",
+            status: "planned",
+            completed: false,
+          },
+        ],
+      } as unknown as ProgramState;
+      const ran = {
+        id: "ran-today",
+        day: today,
+        distance: 10_000,
+        duration: 3600,
+        completedAt: new Date(),
+        avgPace: 360,
+        elevationGain: 0,
+        calories: 0,
+        activityType: "long_run",
+        relativeEffort: null,
+      } as unknown as RunSummaryItem;
+      const open = (uid: string) => {
+        const page = renderPage({ ...baseProfile, uid }, "/settings/run-plan", {
+          programState: WITH_RUNS,
+        });
+        fireEvent.click(screen.getByRole("radio", { name: "Gentler" }));
+        return page;
+      };
+      const saveButton = () => screen.getByRole("button", { name: /^Save/ });
+      afterEach(() => {
+        recorded.runs = [];
+        recorded.read = "done";
+      });
+
+      it("a tap while they load sends nothing; loaded, it keeps the run done", async () => {
+        recorded.read = "loading";
+        const page = open("slow-runs");
+        expect(saveButton()).toHaveAttribute("aria-busy", "true");
+        expect(saveButton()).toBeDisabled();
+        fireEvent.click(saveButton());
+        await act(async () => {});
+        expect(configureSpy).not.toHaveBeenCalled();
+
+        recorded.read = "done";
+        recorded.runs = [ran];
+        page.load({ programState: WITH_RUNS });
+        expect(saveButton()).not.toHaveAttribute("aria-busy");
+        fireEvent.click(saveButton());
+        await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+        const week = sentPayload().programState.runDays!.filter(
+          (run) => run.date <= localDateString(addLocalDays(new Date(), 6))
+        ) as unknown as { id: string; type: string }[];
+        expect(week.filter((run) => run.type === "long_run")).toEqual([
+          expect.objectContaining({ id: "long-today" }),
+        ]);
+      });
+
+      it("not read, it says so in one line and Save sends nothing", async () => {
+        recorded.read = "failed";
+        open("failed-runs");
+        const line = screen.getByText(
+          "Couldn’t load your recent runs. Reopen this page to try again."
+        );
+        expect(saveButton()).toHaveAccessibleDescription(
+          line.textContent ?? ""
+        );
+        expect(saveButton()).toBeDisabled();
+        fireEvent.click(saveButton());
+        await act(async () => {});
+        expect(configureSpy).not.toHaveBeenCalled();
+      });
+
+      it("just logging runs lays no week, so it waits for none", async () => {
+        recorded.read = "failed";
+        open("log-runs");
+        fireEvent.click(screen.getByRole("radio", { name: "Just log runs" }));
+        setWeeklyGoal();
+        fireEvent.click(saveButton());
+        await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+      });
+    });
 
     it("signals an understood pause even when moving to just logging runs", async () => {
       const paused: ProgramState = {

@@ -83,6 +83,27 @@ describe("race event blocks (Races & Events plan, locked 2026-07-19)", () => {
     }
   });
 
+  it("one city has one flag: the country's, as the Location filter draws it", () => {
+    const flags = new Map<string, Set<string>>();
+    for (const { id, event } of SPACE_DEFS) {
+      if (!event) continue;
+      const country = event.countryCode.replace(/[A-Z]/g, (letter) =>
+        String.fromCodePoint(0x1f1e6 + letter.charCodeAt(0) - 65)
+      );
+      expect(event.countryFlag, `${id}, ${event.city}`).toBe(country);
+      flags.set(
+        event.city,
+        (flags.get(event.city) ?? new Set()).add(event.countryFlag)
+      );
+    }
+    expect([...flags].filter(([, seen]) => seen.size > 1)).toEqual([]);
+  });
+
+  it("a race's place is short enough for its card, which cuts a long one off", () => {
+    for (const { id, event } of SPACE_DEFS)
+      if (event) expect(event.city.length, id).toBeLessThanOrEqual(18);
+  });
+
   it("race spaces are coral (running accent) — the closed-palette sport code", () => {
     for (const d of SPACE_DEFS) {
       if (d.kind === "race") expect(d.accent, d.id).toBe("running");

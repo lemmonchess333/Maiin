@@ -97,6 +97,8 @@ export default function StackedCTACards({
         todayRun={run.runDay}
         racePace={run.racePace}
         completed={run.completed}
+        doneRun={run.done}
+        startLabel={run.startLabel}
         locked={run.locked}
         navigate={navigate}
         dose={run.dose}
@@ -247,6 +249,7 @@ export default function StackedCTACards({
               unit={unit}
               todayKey={todayKey}
               inProgress={rest.inProgress}
+              doneRun={rest.done}
               startTarget={rest.startTarget}
               freeLine={freeRunLine}
             />
