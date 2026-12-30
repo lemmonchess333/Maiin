@@ -1,7 +1,9 @@
 /**
  * What the server does to a feed post before other people see it
- * (lib/sharedPosts.js), driven through onActivityCreated and
- * onActivitySpaceRows against the in-memory database:
+ * (lib/sharedPosts.js), driven through onActivityCreated,
+ * onActivitySpaceRows and the hourly sweep against the in-memory database,
+ * for a post held private until it is read, as the app writes one
+ * (lib/heldPosts.js), and for one written with its audience already:
  *
  *   - its author's name and photo are the ones on their public profile,
  *     whatever the post was written with;
@@ -24,7 +26,11 @@ const {
   POST_KEPT_PRIVATE_MESSAGE,
 } = require("../lib/sharedPosts");
 const { NOTIFICATION_RETENTION_DAYS } = require("../lib/socialFanout");
-const { onActivityCreated, onActivitySpaceRows } = require("../index");
+const {
+  hourlyHeldPostSweep,
+  onActivityCreated,
+  onActivitySpaceRows,
+} = require("../index");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PHOTO =
@@ -32,6 +38,9 @@ const PHOTO =
 const real = admin.firestore();
 const NOTICE = "notifications/ann/items/post_kept_private";
 let db;
+/** Whether posts are written held, and the events each one's create fired. */
+let writtenHeld;
+let events;
 
 function open(seed = {}) {
   db = memoryFirestore({
@@ -52,6 +61,8 @@ function open(seed = {}) {
 }
 
 beforeEach(() => {
+  writtenHeld = true;
+  events = new Map();
   open();
   const { FieldValue } = admin.firestore;
   vi.spyOn(FieldValue, "serverTimestamp").mockImplementation(() => Date.now());
@@ -71,8 +82,8 @@ const inFeed = (id) =>
       path.startsWith("feeds/bo/items/") && path.endsWith(id) && !!row
   );
 
-/** The app's write of a post, and the trigger it fires. */
-async function post(id, more = {}) {
+/** A post as it is written: held, it is private and asks for its audience. */
+function write(id, more = {}) {
   const data = {
     authorId: "ann",
     authorName: "Ann",
@@ -84,17 +95,29 @@ async function post(id, more = {}) {
     commentCount: 0,
     ...more,
   };
+  if (writtenHeld && data.visibility !== "private") {
+    data.requestedVisibility = data.visibility;
+    data.visibility = "private";
+  }
   db.data.set(`activities/${id}`, data);
-  await deliver(id, data);
+  events.set(id, structuredClone(data));
 }
 
-function deliver(id, data) {
+/** The app's write of a post, and the trigger it fires. */
+async function post(id, more) {
+  write(id, more);
+  await deliver(id);
+}
+
+/** The create event of a post, delivered: once more is a retry, with the
+ *  post as it was written, not as it is now. */
+function deliver(id) {
   return onActivityCreated.run(
     {
       id,
       ref: db.doc(`activities/${id}`),
       exists: true,
-      data: () => structuredClone(data),
+      data: () => structuredClone(events.get(id)),
     },
     {
       eventId: `create-${id}`,
@@ -129,7 +152,16 @@ async function fillTheDay(more = {}) {
   for (let i = 0; i < SHARED_POSTS_PER_DAY; i++) await post(`p${i}`, more);
 }
 
-describe("whose name and photo a post carries", () => {
+const WAYS = [
+  ["held until it is read", true],
+  ["written with its audience", false],
+];
+
+describe.each(WAYS)("whose name and photo a post carries: %s", (_way, held) => {
+  beforeEach(() => {
+    writtenHeld = held;
+  });
+
   it("is its author's public name and photo, not what it was written with", async () => {
     await post("p", {
       authorName: "Someone else",
@@ -165,120 +197,216 @@ describe("whose name and photo a post carries", () => {
   });
 });
 
-describe("how many posts one account shares in a day", () => {
-  it("keeps the thirty-first private, out of every feed, and tells its author once", async () => {
-    await fillTheDay();
-    expect(at(`p${SHARED_POSTS_PER_DAY - 1}`).visibility).toBe("public");
-    expect(db.data.has(NOTICE)).toBe(false);
+describe.each(WAYS)(
+  "how many posts one account shares in a day: %s",
+  (_way, held) => {
+    beforeEach(() => {
+      writtenHeld = held;
+    });
 
+    it("keeps the thirty-first private, out of every feed, and tells its author once", async () => {
+      await fillTheDay();
+      expect(at(`p${SHARED_POSTS_PER_DAY - 1}`).visibility).toBe("public");
+      expect(db.data.has(NOTICE)).toBe(false);
+
+      await post("over");
+      expect(at("over").visibility).toBe("private");
+      expect(at("over")).not.toHaveProperty("flagged");
+      expect(inFeed("over")).toBe(false);
+      const notice = db.data.get(NOTICE);
+      expect(notice).toMatchObject({
+        type: "post_kept_private",
+        activityId: "over",
+        message: POST_KEPT_PRIVATE_MESSAGE,
+        read: false,
+      });
+      expect(notice).not.toHaveProperty("fromUserId");
+
+      // One more the same day adds nothing to the inbox.
+      await post("over2");
+      expect(at("over2").visibility).toBe("private");
+      expect(db.data.get(NOTICE)).toEqual(notice);
+    });
+
+    it("counts a followers-only post, and not a private one", async () => {
+      for (let i = 0; i < 40; i++)
+        await post(`quiet${i}`, { visibility: "private" });
+      await fillTheDay({ visibility: "followers" });
+      expect(at(`p${SHARED_POSTS_PER_DAY - 1}`).visibility).toBe("followers");
+      await post("over", { visibility: "followers" });
+      expect(at("over").visibility).toBe("private");
+    });
+
+    it("counts a post once however often its event is delivered", async () => {
+      await post("p0");
+      for (let i = 0; i < 40; i++) await deliver("p0");
+      await post("p1");
+      expect(at("p1").visibility).toBe("public");
+      expect(
+        Object.keys(db.data.get("rateLimits/ann_sharedPosts").posts)
+      ).toEqual(["p0", "p1"]);
+    });
+
+    it("leaves the day's last post up when its event comes again on a full day", async () => {
+      await fillTheDay();
+      const last = `p${SHARED_POSTS_PER_DAY - 1}`;
+      await deliver(last);
+      expect(at(last).visibility).toBe("public");
+      expect(inFeed(last)).toBe(true);
+      expect(db.data.has(NOTICE)).toBe(false);
+    });
+
+    it("tells the author on the retry when the first attempt could not", async () => {
+      await fillTheDay();
+      write("over");
+      db.failures.set(`set:${NOTICE}`, new Error("unavailable"));
+      await expect(deliver("over")).rejects.toThrow("unavailable");
+      expect(at("over").visibility).toBe("private");
+      expect(inFeed("over")).toBe(false);
+
+      db.failures.clear();
+      await deliver("over");
+      expect(db.data.get(NOTICE)).toMatchObject({ activityId: "over" });
+      expect(at("over").visibility).toBe("private");
+    });
+
+    it("makes room as each post passes a day old", async () => {
+      await fillTheDay();
+      vi.useFakeTimers({ now: Date.now() + DAY_MS + 1000, toFake: ["Date"] });
+      await post("next");
+      expect(at("next").visibility).toBe("public");
+      // Only what still counts is kept, and the record goes a day later.
+      const record = db.data.get("rateLimits/ann_sharedPosts");
+      expect(Object.keys(record.posts)).toEqual(["next"]);
+      expect(record.expiresAt.getTime()).toBe(Date.now() + DAY_MS);
+    });
+
+    it("counts each account on its own", async () => {
+      await fillTheDay();
+      open({
+        "rateLimits/ann_sharedPosts": db.data.get("rateLimits/ann_sharedPosts"),
+        "users/bo/public/profile": { displayName: "Bo" },
+      });
+      await post("theirs", { authorId: "bo", authorName: "Bo" });
+      expect(at("theirs").visibility).toBe("public");
+    });
+
+    it("holds a post made private and widened afterwards to the same day and name", async () => {
+      await fillTheDay();
+      await post("later", {
+        visibility: "private",
+        authorName: "Someone else",
+      });
+      await setAudience("later", "public");
+      expect(at("later").visibility).toBe("private");
+      expect(db.data.get(NOTICE)).toMatchObject({ activityId: "later" });
+
+      // The next day it can be shared, under the author's own name.
+      vi.useFakeTimers({ now: Date.now() + DAY_MS + 1000, toFake: ["Date"] });
+      await setAudience("later", "public");
+      expect(at("later")).toMatchObject({
+        visibility: "public",
+        authorName: "Ann",
+      });
+      expect(at("later")).not.toHaveProperty("keptPrivate");
+    });
+
+    it("says so again, for that post, when its author gives a kept one an audience", async () => {
+      await fillTheDay();
+      await post("over");
+      await post("over2");
+      const read = () => db.doc(NOTICE).update({ read: true });
+      await read();
+      await setAudience("over2", "public");
+      expect(at("over2").visibility).toBe("private");
+      expect(db.data.get(NOTICE)).toMatchObject({
+        activityId: "over2",
+        read: false,
+      });
+      await read();
+      await setAudience("over2", "public");
+      expect(db.data.get(NOTICE).read).toBe(false);
+    });
+
+    it("asks nothing when a post is narrowed or left as it was", async () => {
+      await post("p");
+      await fillTheDay();
+      const before = structuredClone(db.data.get("rateLimits/ann_sharedPosts"));
+      await setAudience("p", "followers");
+      expect(at("p").visibility).toBe("followers");
+      expect(db.data.get("rateLimits/ann_sharedPosts")).toEqual(before);
+    });
+
+    it("says so in words that match the number and stay while the notice does", () => {
+      expect(POST_KEPT_PRIVATE_MESSAGE).toContain(
+        `${SHARED_POSTS_PER_DAY} sessions`
+      );
+      expect(POST_KEPT_PRIVATE_MESSAGE.length).toBeLessThanOrEqual(200);
+      expect(NOTIFICATION_RETENTION_DAYS).toBeGreaterThan(1);
+    });
+  }
+);
+
+describe("a held post past its author's day", () => {
+  /** What anyone but its author could have read of a post, at any moment. */
+  function watchShown(id) {
+    const shown = [];
+    const { runTransaction } = db;
+    vi.spyOn(real, "runTransaction").mockImplementation(async (fn) => {
+      const value = await runTransaction(fn);
+      if (at(id)?.visibility !== "private") shown.push(at(id)?.authorName);
+      return value;
+    });
+    return shown;
+  }
+
+  it("is never public, not for a moment", async () => {
+    await fillTheDay();
+    const shown = watchShown("over");
     await post("over");
-    expect(at("over").visibility).toBe("private");
-    expect(at("over")).not.toHaveProperty("flagged");
-    expect(inFeed("over")).toBe(false);
-    const notice = db.data.get(NOTICE);
-    expect(notice).toMatchObject({
-      type: "post_kept_private",
-      activityId: "over",
-      message: POST_KEPT_PRIVATE_MESSAGE,
-      read: false,
+    expect(shown).toEqual([]);
+    expect(at("over")).toMatchObject({
+      visibility: "private",
+      keptPrivate: "daily-limit",
     });
-    expect(notice).not.toHaveProperty("fromUserId");
-
-    // One more the same day adds nothing to the inbox.
-    await post("over2");
-    expect(at("over2").visibility).toBe("private");
-    expect(db.data.get(NOTICE)).toEqual(notice);
+    expect(at("over")).not.toHaveProperty("requestedVisibility");
   });
 
-  it("counts a followers-only post, and not a private one", async () => {
-    for (let i = 0; i < 40; i++)
-      await post(`quiet${i}`, { visibility: "private" });
-    await fillTheDay({ visibility: "followers" });
-    expect(at(`p${SHARED_POSTS_PER_DAY - 1}`).visibility).toBe("followers");
-    await post("over", { visibility: "followers" });
-    expect(at("over").visibility).toBe("private");
+  it("goes out under its author's own name from the first moment", async () => {
+    const shown = watchShown("p");
+    await post("p", { authorName: "Tropos Team" });
+    expect(new Set(shown)).toEqual(new Set(["Ann"]));
   });
 
-  it("counts a post once however often its event is delivered", async () => {
-    await post("p0");
-    for (let i = 0; i < 40; i++) await deliver("p0", at("p0"));
-    await post("p1");
-    expect(at("p1").visibility).toBe("public");
-    expect(
-      Object.keys(db.data.get("rateLimits/ann_sharedPosts").posts)
-    ).toEqual(["p0", "p1"]);
-  });
-
-  it("tells the author on the retry when the first attempt could not", async () => {
+  it("is kept back, and its author told, by the sweep as by the trigger", async () => {
     await fillTheDay();
-    const written = {
-      authorId: "ann",
-      authorName: "Ann",
-      type: "run",
-      visibility: "public",
-    };
-    db.data.set("activities/over", { ...written });
+    // Long enough ago for the sweep to take them.
+    write("over", { createdAt: 1 });
+    write("over2", { createdAt: 1 });
+    // The first try at the notice fails.
+    let failed = false;
     db.failures.set(`set:${NOTICE}`, new Error("unavailable"));
-    await expect(deliver("over", written)).rejects.toThrow("unavailable");
-    expect(at("over").visibility).toBe("private");
-
-    db.failures.clear();
-    await deliver("over", written);
-    expect(db.data.get(NOTICE)).toMatchObject({ activityId: "over" });
-  });
-
-  it("makes room as each post passes a day old", async () => {
-    await fillTheDay();
-    vi.useFakeTimers({ now: Date.now() + DAY_MS + 1000, toFake: ["Date"] });
-    await post("next");
-    expect(at("next").visibility).toBe("public");
-    // Only what still counts is kept, and the record goes a day later.
-    const record = db.data.get("rateLimits/ann_sharedPosts");
-    expect(Object.keys(record.posts)).toEqual(["next"]);
-    expect(record.expiresAt.getTime()).toBe(Date.now() + DAY_MS);
-  });
-
-  it("counts each account on its own", async () => {
-    await fillTheDay();
-    open({
-      "rateLimits/ann_sharedPosts": db.data.get("rateLimits/ann_sharedPosts"),
-      "users/bo/public/profile": { displayName: "Bo" },
+    vi.spyOn(db.failures, "get").mockImplementation(() => {
+      failed = true;
+      db.failures.clear();
+      return new Error("unavailable");
     });
-    await post("theirs", { authorId: "bo", authorName: "Bo" });
-    expect(at("theirs").visibility).toBe("public");
-  });
-
-  it("holds a post made private and widened afterwards to the same day and name", async () => {
-    await fillTheDay();
-    await post("later", { visibility: "private", authorName: "Someone else" });
-    await setAudience("later", "public");
-    expect(at("later").visibility).toBe("private");
-    expect(db.data.get(NOTICE)).toMatchObject({ activityId: "later" });
-
-    // The next day it can be shared, under the author's own name.
-    vi.useFakeTimers({ now: Date.now() + DAY_MS + 1000, toFake: ["Date"] });
-    await setAudience("later", "public");
-    expect(at("later")).toMatchObject({
-      visibility: "public",
-      authorName: "Ann",
+    await hourlyHeldPostSweep.run({});
+    expect(failed).toBe(true);
+    for (const id of ["over", "over2"]) {
+      expect(at(id)).toMatchObject({
+        visibility: "private",
+        keptPrivate: "daily-limit",
+      });
+      expect(inFeed(id)).toBe(false);
+    }
+    expect(db.data.get(NOTICE)).toMatchObject({ read: false });
+    expect(db.data.get("jobRuns/hourlyHeldPostSweep").lastSummary).toEqual({
+      published: 0,
+      flagged: 0,
+      withheld: 0,
+      over: 2,
+      failed: 0,
     });
-    expect(at("later")).not.toHaveProperty("keptPrivate");
-  });
-
-  it("asks nothing when a post is narrowed or left as it was", async () => {
-    await post("p");
-    await fillTheDay();
-    const before = structuredClone(db.data.get("rateLimits/ann_sharedPosts"));
-    await setAudience("p", "followers");
-    expect(at("p").visibility).toBe("followers");
-    expect(db.data.get("rateLimits/ann_sharedPosts")).toEqual(before);
-  });
-
-  it("says so in words that match the number and stay while the notice does", () => {
-    expect(POST_KEPT_PRIVATE_MESSAGE).toContain(
-      `${SHARED_POSTS_PER_DAY} sessions`
-    );
-    expect(POST_KEPT_PRIVATE_MESSAGE.length).toBeLessThanOrEqual(200);
-    expect(NOTIFICATION_RETENTION_DAYS).toBeGreaterThan(1);
   });
 });

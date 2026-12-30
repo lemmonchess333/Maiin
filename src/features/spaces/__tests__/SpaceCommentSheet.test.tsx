@@ -60,13 +60,14 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 const B = vi.hoisted(() => ({
+  ready: true,
   blocked: new Set<string>(),
   addBlocked: vi.fn(),
 }));
 vi.mock("@/hooks/useBlockedUsers", () => ({
   useBlockedUsers: () => ({
     blocked: B.blocked,
-    ready: true,
+    ready: B.ready,
     addBlocked: B.addBlocked,
     removeBlocked: vi.fn(),
   }),
@@ -108,6 +109,7 @@ const page = (comments: unknown[], earlier: unknown = null) => ({
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
+  B.ready = true;
   B.blocked = new Set<string>();
   B.addBlocked.mockImplementation((uid: string) => B.blocked.add(uid));
   H.getSpacePostComments.mockResolvedValue(page([PRIYA, MINE]));
@@ -118,20 +120,22 @@ beforeEach(() => {
 
 async function openSheet(postAuthorId = "author") {
   const onCountChange = vi.fn();
+  const sheet = () => (
+    <SpaceCommentSheet
+      spaceId="runners"
+      postId="p1"
+      postAuthorId={postAuthorId}
+      open
+      onOpenChange={vi.fn()}
+      commentCount={2}
+      onCountChange={onCountChange}
+    />
+  );
+  let rerender!: (ui: ReactNode) => void;
   await act(async () => {
-    render(
-      <SpaceCommentSheet
-        spaceId="runners"
-        postId="p1"
-        postAuthorId={postAuthorId}
-        open
-        onOpenChange={vi.fn()}
-        commentCount={2}
-        onCountChange={onCountChange}
-      />
-    );
+    ({ rerender } = render(sheet()));
   });
-  return { onCountChange };
+  return { onCountChange, redraw: () => act(async () => rerender(sheet())) };
 }
 
 describe("the sheet, as the feed's", () => {
@@ -209,6 +213,34 @@ describe("a post with more comments than one read", () => {
     expect(
       screen.queryByRole("button", { name: "Show earlier comments" })
     ).toBeNull();
+  });
+
+  it("opens at its end, where the newest are, and a short one at its top", async () => {
+    // Each row makes the list 40 px longer.
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(
+      function (this: Element) {
+        return this.querySelectorAll("[data-comment]").length * 40;
+      }
+    );
+    const list = () =>
+      screen.getByText("Thanks").closest("[data-comment]")!.parentElement!;
+    H.getSpacePostComments.mockResolvedValueOnce(page([PRIYA, MINE], {}));
+    // Until the blocks are known no comment is listed.
+    B.ready = false;
+    const { redraw } = await openSheet();
+    expect(screen.queryByText("Thanks")).toBeNull();
+    B.ready = true;
+    await redraw();
+    expect(list().scrollTop).toBe(80);
+    // Once: it is the reader's to move from there.
+    list().scrollTop = 7;
+    await redraw();
+    expect(list().scrollTop).toBe(7);
+
+    cleanup();
+    await openSheet();
+    expect(list().scrollTop).toBe(0);
+    vi.restoreAllMocks();
   });
 
   it("keeps the comment being read where it was as rows go in above it", async () => {

@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
-import { cn } from "@/lib/utils";
 import type { GoalSpaceMember } from "@/features/goalSpace/goalSpaceTypes";
-import { SHEET_ROW } from "./circleSheetRow";
+import CircleSheetRow from "./CircleSheetRow";
 
 /**
  * The owner's way to take someone out of their Circle: a row of the sheet's
@@ -28,20 +27,33 @@ export default function CircleRemoveMember({
     "closed"
   );
   const [removing, setRemoving] = useState(false);
+  /* The button that was pressed goes with its step. Focus follows to the
+     next one, or VoiceOver starts again from the top of the sheet. */
+  const placeRef = useRef<HTMLElement | null>(null);
+  const takePlace = (el: HTMLElement | null) => {
+    placeRef.current = el;
+  };
+  const headingId = useId();
+  const shownRef = useRef(step);
+  useEffect(() => {
+    if (shownRef.current === step) return;
+    shownRef.current = step;
+    placeRef.current?.focus();
+  }, [step]);
 
   if (members.length === 0) return null;
   if (step === "closed") {
     return (
-      <button
-        type="button"
-        className={cn(SHEET_ROW, "row-divider [--row-end:0px]")}
+      <CircleSheetRow
+        ref={takePlace}
+        className="row-divider [--row-end:0px]"
         onClick={() => {
           haptic("light");
           setStep("choosing");
         }}
       >
         Remove someone
-      </button>
+      </CircleSheetRow>
     );
   }
   if (step === "choosing") {
@@ -49,8 +61,11 @@ export default function CircleRemoveMember({
       <div
         className="row-divider py-3 [--row-end:0px]"
         role="group"
-        aria-label="Remove someone"
+        aria-labelledby={headingId}
       >
+        <h3 ref={takePlace} id={headingId} tabIndex={-1} className="sr-only">
+          Remove someone
+        </h3>
         <ul>
           {members.map((m) => (
             <li
@@ -97,9 +112,13 @@ export default function CircleRemoveMember({
       role="group"
       aria-label={`Remove ${step.displayName}`}
     >
-      <p className="text-sm break-words text-foreground">
+      <h3
+        ref={takePlace}
+        tabIndex={-1}
+        className="text-sm break-words text-foreground"
+      >
         Remove <span dir="auto">{step.displayName}</span> from the circle?
-      </p>
+      </h3>
       <p className="text-xs text-muted-foreground">
         They lose access to its members, check-ins and meet-ups.
         {active &&

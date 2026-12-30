@@ -207,23 +207,30 @@ export function useGoalSpaces(uid: string | undefined) {
   // together give the "own the index by uid + generation" property.
   const genRef = useRef(0);
 
-  const reload = useCallback((): Promise<void> => {
-    if (!uid) return Promise.resolve();
+  /** Reads the list again, and resolves to what it holds; null when it
+   *  could not be read. */
+  const readList = useCallback((): Promise<CircleSummary[] | null> => {
+    if (!uid) return Promise.resolve(null);
     const myGen = ++genRef.current;
     const isCurrent = () => genRef.current === myGen;
     return readCircleIndex(uid).then(
       (circles) => {
         // Superseded by a newer reload / account switch — drop this result.
-        if (!isCurrent()) return;
-        setListing({ uid, circles, failed: false });
+        if (isCurrent()) setListing({ uid, circles, failed: false });
+        return circles;
       },
       (err: unknown) => {
-        if (!isCurrent()) return;
-        logger.error("goalSpaces: list failed", err);
-        setListing({ uid, circles: [], failed: true });
+        if (isCurrent()) {
+          logger.error("goalSpaces: list failed", err);
+          setListing({ uid, circles: [], failed: true });
+        }
+        return null;
       }
     );
   }, [uid]);
+  const reload = useCallback(async (): Promise<void> => {
+    await readList();
+  }, [readList]);
 
   useEffect(() => {
     void reload();
@@ -369,9 +376,10 @@ export function useGoalSpaces(uid: string | undefined) {
 
   /** Who is in a Circle and what has happened in it, or null when it could
    *  not be read. Never an empty Circle for a failed read: the sheet would
-   *  say nobody else is in it. */
+   *  say nobody else is in it. "left" when its owner has taken this person
+   *  out: the read is refused, and the list, read again, no longer has it. */
   const loadDetail = useCallback(
-    async (spaceId: string): Promise<CircleDetail | null> => {
+    async (spaceId: string): Promise<CircleDetail | "left" | null> => {
       try {
         const ownCheckInRef = uid
           ? doc(db, "goalSpaces", spaceId, "events", `${uid}_${localWeekKey()}`)
@@ -423,11 +431,17 @@ export function useGoalSpaces(uid: string | undefined) {
         }
         return { members, events, meetups };
       } catch (err) {
+        // A refusal alone could be the connection's or the sign-in's fault.
+        if ((err as { code?: string } | null)?.code === "permission-denied") {
+          const listed = await readList();
+          if (listed && !listed.some((c) => c.space.id === spaceId))
+            return "left";
+        }
         logger.error("goalSpaces: detail failed", err);
         return null;
       }
     },
-    [uid]
+    [uid, readList]
   );
 
   /** Publish a summary-only event. The privacy fence runs CLIENT-side

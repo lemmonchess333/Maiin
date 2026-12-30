@@ -1,7 +1,7 @@
 /**
  * AdminModeration's queue read: on mount for an admin, on Refresh, and
  * when the callable fails. And its restricted accounts, each with Lift
- * (S4e).
+ * (S4e), and the way back from it.
  *
  * The mount read commits only when the callable answers — the page starts
  * in its loading state, so there is nothing to clear first. Refresh clears
@@ -17,16 +17,17 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const h = vi.hoisted(() => ({
+  uid: "admin-1" as string | null,
   list: vi.fn(),
   resolve: vi.fn(),
   restricted: vi.fn(),
   lift: vi.fn(),
   removeIdentity: vi.fn(),
 }));
-vi.mock("@/lib/auth", () => ({ useUid: () => "admin-1" }));
+vi.mock("@/lib/auth", () => ({ useUid: () => h.uid }));
 vi.mock("@/lib/adminAuth", () => ({
   isAdminUid: (uid: string | null) => uid === "admin-1",
 }));
@@ -68,14 +69,31 @@ function report(reportId: string, caption: string) {
 /** The page links to what was reported, so it needs a router. */
 const renderPage = () =>
   render(
-    <MemoryRouter>
-      <AdminModeration />
+    <MemoryRouter initialEntries={["/admin/moderation"]}>
+      <Routes>
+        <Route path="/admin/moderation" element={<AdminModeration />} />
+        <Route path="/settings/support-legal" element={<p>Support page</p>} />
+      </Routes>
     </MemoryRouter>
   );
+
+/** Presses Remove in the question the page asks first. */
+async function confirmRemove() {
+  await act(async () => {
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Remove",
+      })
+    );
+  });
+}
+
+const UNFINISHED = /older posts and comments still show the photo or name/;
 
 const answer = (reports: unknown[]) => ({ data: { reports } });
 
 beforeEach(() => {
+  h.uid = "admin-1";
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.error).mockReset();
   h.list.mockReset();
@@ -83,6 +101,25 @@ beforeEach(() => {
   h.restricted.mockResolvedValue({ data: { restricted: [] } });
 });
 afterEach(() => cleanup());
+
+describe("AdminModeration — the way back", () => {
+  it.each([
+    ["the queue loads", "admin-1", () => new Promise(() => {})],
+    ["the queue is on screen", "admin-1", async () => answer([])],
+    ["the queue could not be read", "admin-1", () => Promise.reject("no")],
+    ["the account is no moderator's", "someone", async () => answer([])],
+    ["nobody is signed in", null, async () => answer([])],
+  ])("is there while %s", async (_when, uid, queue) => {
+    h.uid = uid;
+    h.list.mockImplementation(queue);
+    renderPage();
+    await act(async () => {});
+    fireEvent.click(
+      screen.getByRole("button", { name: "Back to Support & legal" })
+    );
+    expect(screen.getByText("Support page")).toBeInTheDocument();
+  });
+});
 
 describe("AdminModeration — the pending queue", () => {
   it("reads the queue once on mount, showing loading until it answers", async () => {
@@ -222,7 +259,7 @@ describe("a Space post reworded since it was reported", () => {
         },
       ])
     );
-    render(<AdminModeration />);
+    renderPage();
     expect(await screen.findByText("Lovely run")).toBeInTheDocument();
     expect(
       screen.getByText("When it was reported").nextElementSibling
@@ -356,15 +393,15 @@ describe("AdminModeration — a reported profile", () => {
 
   it("removes both once confirmed, and keeps the report to act on", async () => {
     h.list.mockResolvedValue(answer([withPhoto()]));
-    h.removeIdentity.mockResolvedValue({ data: { ok: true, removed: true } });
+    h.removeIdentity.mockResolvedValue({
+      data: { ok: true, removed: true, finished: true },
+    });
     renderPage();
     expect(await screen.findByText("Dana")).toBeInTheDocument();
+    expect(screen.queryByText(UNFINISHED)).toBeNull();
     fireEvent.click(removeButton());
     expect(h.removeIdentity).not.toHaveBeenCalled();
-    const dialog = screen.getByRole("alertdialog");
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
-    });
+    await confirmRemove();
     expect(h.removeIdentity).toHaveBeenCalledWith({
       uid: "u9",
       reportId: "r-user",
@@ -381,6 +418,55 @@ describe("AdminModeration — a reported profile", () => {
     expect(h.resolve).not.toHaveBeenCalled();
   });
 
+  it("says older posts are left and keeps the button when the server ran out of time", async () => {
+    h.list.mockResolvedValue(answer([withPhoto()]));
+    h.removeIdentity.mockResolvedValueOnce({
+      data: { ok: true, removed: true, finished: false },
+    });
+    renderPage();
+    expect(await screen.findByText("Dana")).toBeInTheDocument();
+    fireEvent.click(removeButton());
+    await confirmRemove();
+    // The profile is empty, and the page does not call it done.
+    expect(screen.queryByText("Dana")).toBeNull();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.error).mock.calls[0][0]).toMatch(/not from all/);
+    expect(screen.getByText(UNFINISHED)).toBeInTheDocument();
+
+    h.removeIdentity.mockResolvedValueOnce({
+      data: { ok: true, removed: true, finished: true },
+    });
+    fireEvent.click(removeButton());
+    await confirmRemove();
+    expect(h.removeIdentity).toHaveBeenCalledTimes(2);
+    expect(toast.success).toHaveBeenCalledOnce();
+    expect(screen.queryByText(UNFINISHED)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Remove photo and name" })
+    ).toBeNull();
+  });
+
+  it("offers it on an empty profile whose last removal stopped part way", async () => {
+    const empty = { uid: "u9", displayName: null, photos: [] };
+    h.list.mockResolvedValue(
+      answer([
+        { ...withPhoto(), target: empty, identityUnfinished: true },
+        {
+          ...withPhoto(),
+          reportId: "r-done",
+          target: empty,
+          identityUnfinished: false,
+        },
+      ])
+    );
+    renderPage();
+    expect(await screen.findByText(UNFINISHED)).toBeInTheDocument();
+    // On the first of the two, and not on the one that is finished.
+    expect(
+      screen.getAllByRole("button", { name: "Remove photo and name" })
+    ).toHaveLength(1);
+  });
+
   it.each([
     ["the call fails", null],
     ["there was no profile to change", { data: { ok: true, removed: false } }],
@@ -391,13 +477,7 @@ describe("AdminModeration — a reported profile", () => {
     renderPage();
     expect(await screen.findByText("Dana")).toBeInTheDocument();
     fireEvent.click(removeButton());
-    await act(async () => {
-      fireEvent.click(
-        within(screen.getByRole("alertdialog")).getByRole("button", {
-          name: "Remove",
-        })
-      );
-    });
+    await confirmRemove();
     expect(screen.getByText("Dana")).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
@@ -520,6 +600,8 @@ describe("AdminModeration — restricted accounts (S4e)", () => {
   const sam = {
     uid: "sam-uid",
     displayName: "Sam",
+    hasPhoto: true,
+    identityUnfinished: false,
     restrictedAt: null,
     lastActionedReport: "r1",
   };
@@ -558,6 +640,57 @@ describe("AdminModeration — restricted accounts (S4e)", () => {
       fireEvent.click(screen.getByRole("button", { name: "Lift" }));
     });
     expect(screen.getByText("Sam")).toBeInTheDocument();
+  });
+
+  it("opens a restricted account's profile, and takes its photo and name down", async () => {
+    h.removeIdentity.mockReset();
+    h.removeIdentity.mockResolvedValue({
+      data: { ok: true, removed: true, finished: true },
+    });
+    h.restricted.mockResolvedValue({ data: { restricted: [sam] } });
+    renderPage();
+    expect(
+      await screen.findByRole("link", { name: "Open profile" })
+    ).toHaveAttribute("href", "/user/sam-uid");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove photo and name from Sam" })
+    );
+    expect(h.removeIdentity).not.toHaveBeenCalled();
+    await confirmRemove();
+    // Its report is settled, so none is named.
+    expect(h.removeIdentity).toHaveBeenCalledWith({ uid: "sam-uid" });
+    expect(screen.queryByText("Sam")).toBeNull();
+    // Still restricted, with nothing left to take down.
+    expect(screen.getByText("sam-uid")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Remove photo and name/ })
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /^Lift the restriction/ })
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a photo alone", { displayName: null }, 1],
+    ["a name alone", { hasPhoto: false }, 1],
+    [
+      "a removal part way",
+      { displayName: null, hasPhoto: false, identityUnfinished: true },
+      1,
+    ],
+    ["neither", { displayName: null, hasPhoto: false }, 0],
+  ])("offers it for %s", async (_what, fields, buttons) => {
+    h.restricted.mockResolvedValue({
+      data: { restricted: [{ ...sam, ...fields }] },
+    });
+    renderPage();
+    expect(await screen.findByText("sam-uid")).toBeInTheDocument();
+    expect(
+      screen.queryAllByRole("button", { name: /^Remove photo and name/ })
+    ).toHaveLength(buttons);
+    expect(screen.queryAllByText(UNFINISHED)).toHaveLength(
+      "identityUnfinished" in fields ? 1 : 0
+    );
   });
 
   it("reads the list again after Restrict user, so the account shows", async () => {

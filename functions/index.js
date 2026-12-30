@@ -40,6 +40,7 @@ const healthWorkoutLedger = lazyMod("./lib/healthWorkoutLedger");
 const weeklyRecap = lazyMod("./lib/weeklyRecap");
 const reminderChoices = lazyMod("./lib/reminderChoices");
 const reminderReach = lazyMod("./lib/reminderReach");
+const boundedReads = lazyMod("./lib/boundedReads");
 const activationBilling = lazyMod("./lib/activationBilling");
 const emailConsent = lazyMod("./lib/emailConsent");
 const { activationSport } = require("./lib/firstWeekActivation");
@@ -374,9 +375,10 @@ const BILLING_PREVIOUS_HMAC_SECRET = defineSecret(
 // from overlapping the next tick. Re-tune (or shard the sweep) if 540s is ever
 // approached at higher scale.
 const SCHEDULED_CAP = { maxInstances: 1, timeoutSeconds: 540 };
-/** The two performance sweeps hold ten people's five weeks of sessions and
- *  meals at once, which the 256 MB default is too small for. */
-const PERFORMANCE_SWEEP_CAP = { ...SCHEDULED_CAP, memory: "1GB" };
+/** The sweeps that read people's workouts or meals, a few documents at a
+ *  time (lib/boundedReads.js). A person may save one large enough that the
+ *  256 MB default is too small. */
+const SESSION_SWEEP_CAP = { ...SCHEDULED_CAP, memory: "1GB" };
 
 // 2026-05-26 audit PR 4 (finding #10) — Vertex AI response redactor.
 // Logs structural metadata only; never the actual user-facing text /
@@ -3142,7 +3144,7 @@ exports._sweepActiveUsers = sweepActiveUsers;
 // ── 2) Scheduled: weekly rollup (Sundays 23:15 UTC) ──
 
 exports.weeklyPerformanceRollup = functions
-  .runWith(PERFORMANCE_SWEEP_CAP)
+  .runWith(SESSION_SWEEP_CAP)
   .pubsub.schedule("15 23 * * 0")
   .timeZone("Etc/UTC")
   .onRun(() =>
@@ -3207,7 +3209,7 @@ exports.discoveryHiddenSweep = functions
   );
 
 exports.dailyPerformanceRefresh = functions
-  .runWith(PERFORMANCE_SWEEP_CAP)
+  .runWith(SESSION_SWEEP_CAP)
   .pubsub.schedule("10 2 * * *")
   .timeZone("Etc/UTC")
   .onRun(() =>
@@ -3695,41 +3697,11 @@ async function maybeSendStreakNudge(uid, now, profile, sharedPushConsent) {
   const windowKey =
     localDateKeyInTz(new Date(windowMs), timezone) || "0000-00-00";
   const windowTs = admin.firestore.Timestamp.fromMillis(windowMs);
-  const [workoutsSnap, runsSnap, mealsSnap] = await Promise.all([
-    db.collection(`users/${uid}/workouts`).where("date", ">=", windowKey).get(),
-    db
-      .collection(`users/${uid}/runs`)
-      .where("completedAt", ">=", windowTs)
-      .get(),
-    db.collection(`users/${uid}/meals`).where("date", ">=", windowKey).get(),
-  ]);
   const activeDateKeys = activeDateKeysFromLogs(
-    {
-      workouts: workoutsSnap.docs.map((d) => ({ date: d.data().date })),
-      // Eligibility fields ride along so activeDates can apply the same
-      // isVolumeEligibleRun gate the client applies at its snapshot
-      // boundary — a junk run must not read as an active day.
-      runs: runsSnap.docs.map((d) => {
-        const data = d.data();
-        const c = data.completedAt;
-        return {
-          // Lift3: the run's day is the day it started.
-          date: data.date,
-          completedAtMs: c && c.toMillis ? c.toMillis() : NaN,
-          isInvalid: data.isInvalid,
-          savedAnyway: data.savedAnyway,
-          distance: data.distance,
-          duration: data.duration,
-        };
-      }),
-      meals: mealsSnap.docs.map((d) => ({
-        date: d.data().date,
-        items: d.data().items,
-        // Soft-deleted meals ride along so activeDates can skip them, as
-        // the client does at its snapshot boundary.
-        deletedAt: d.data().deletedAt,
-      })),
-    },
+    await boundedReads.readLogsSince(db.doc(`users/${uid}`), {
+      from: windowKey,
+      fromTimestamp: windowTs,
+    }),
     timezone
   );
 
@@ -3958,12 +3930,11 @@ async function maybeSendWeeklyRecap(uid, now, profile, sharedPushConsent) {
   let priorWeekRuns = [];
   if (ctx) {
     try {
-      const runsSnap = await ctx.userRef
-        .collection("runs")
-        .where("date", ">=", range.weekStart)
-        .where("date", "<=", range.weekEnd)
-        .get();
-      priorWeekRuns = runsSnap.docs.map((d) => d.data() || {});
+      priorWeekRuns = await boundedReads.readRunsDated(
+        ctx.userRef,
+        range.weekStart,
+        range.weekEnd
+      );
     } catch (e) {
       console.warn(
         `maybeSendWeeklyRecap: runs query failed for ${uid}: ${e.message}`
@@ -4055,7 +4026,7 @@ async function maybeSendWeeklyRecap(uid, now, profile, sharedPushConsent) {
 }
 
 exports.hourlyStreakNudge = functions
-  .runWith(SCHEDULED_CAP)
+  .runWith(SESSION_SWEEP_CAP)
   .pubsub.schedule("0 * * * *")
   .timeZone("Etc/UTC")
   .onRun(() =>
@@ -4712,11 +4683,12 @@ async function _runDailyRaceReconciliationForUser(uid) {
   if (_needsRaceNoShowEvaluation(profile, programState, nowMs)) {
     const raceDate = programState.runPlan.raceGoal.targetDate;
     try {
-      const runsSnap = await userRef
-        .collection("runs")
-        .where("date", "==", raceDate)
-        .get();
-      savedRunsForRaceDate = runsSnap.docs.map((d) => d.data() || {});
+      savedRunsForRaceDate = await boundedReads.readDated(userRef, "runs", {
+        from: raceDate,
+        to: raceDate,
+        fields: raceDayCompletion.RACE_RUN_FIELDS,
+        take: raceDayCompletion.takeRaceRun,
+      });
     } catch (err) {
       console.warn(
         `dailyRaceReconciliationSweep: runs query failed for ${uid}: ${err.message}`
@@ -4971,7 +4943,7 @@ exports.onActivitySpaceRows = functions
     const after = change.after.exists ? change.after.data() : null;
     if (!spaceFeed.activityWriteMayMoveRows(before, after)) return null;
     if (before && !sharedPosts.isShared(before) && sharedPosts.isShared(after))
-      await postMayBeShared(change.after.ref, after.authorId);
+      await postMayBeShared(change.after.ref, after, { asked: true });
     await spaceFeed.syncActivityRows(db, context.params.activityId);
     return null;
   });
@@ -7524,28 +7496,38 @@ exports.recreditMyLiftVolume = functions
 // gets us a working queue without sinking that sprint first.
 
 /**
- * A post with an audience, checked before it goes any further: its author's
- * own name and photo, and room in their day (lib/sharedPosts.js). Resolves
- * to false when it is one too many; it is then private, and its author has
- * been told. A failure is thrown, so the caller's trigger is retried.
+ * Tells the author of `data` that this post stayed private: it is past what
+ * one account shares in a day (lib/sharedPosts.js). A failure is thrown, so
+ * the caller's trigger is retried. `asked`: they gave it its audience by
+ * hand just now, so the notice comes back unread, for this post.
  */
-async function postMayBeShared(ref, authorId) {
-  const outcome = await sharedPosts.checkSharedPost({
-    firestore: admin.firestore(),
-    ref,
-    deleteField: admin.firestore.FieldValue.delete,
-  });
-  if (outcome !== "over") return true;
-  functions.logger.info("postMayBeShared.over_daily_limit", {
-    activityId: ref.id,
-    authorId,
+async function tellKeptPrivate(postRef, data, { asked = false } = {}) {
+  functions.logger.info("sharedPosts.over_daily_limit", {
+    activityId: postRef.id,
+    authorId: data.authorId,
   });
   await sharedPosts.tellAuthor({
     firestore: admin.firestore(),
-    uid: authorId,
-    activityId: ref.id,
+    uid: data.authorId,
+    activityId: postRef.id,
     serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+    asked,
   });
+}
+
+/**
+ * A post that already has an audience, checked before it goes any further:
+ * its author's own name and photo, and room in their day. Resolves to false
+ * when it is one too many; it is then private, and its author has been told.
+ */
+async function postMayBeShared(postRef, data, options) {
+  const outcome = await sharedPosts.checkSharedPost({
+    firestore: admin.firestore(),
+    ref: postRef,
+    deleteField: admin.firestore.FieldValue.delete,
+  });
+  if (outcome !== "over") return true;
+  await tellKeptPrivate(postRef, data, options);
   return false;
 }
 
@@ -7613,6 +7595,7 @@ exports.hourlyHeldPostSweep = functions
         firestore: db,
         now: Date.now(),
         deliver: deliverPostToFeeds,
+        tellAuthor: tellKeptPrivate,
         deleteField: admin.firestore.FieldValue.delete,
         serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
         logger: functions.logger,
@@ -7694,7 +7677,9 @@ exports.onActivityCreated = functions
         outcome: settled.outcome,
         field: settled.field || null,
       });
-      if (heldPosts.isShown(settled.data))
+      if (settled.outcome === "over")
+        await tellKeptPrivate(snap.ref, settled.data);
+      else if (heldPosts.isShown(settled.data))
         await deliverPostToFeeds(snap.ref, settled.data);
       return;
     }
@@ -7751,7 +7736,7 @@ exports.onActivityCreated = functions
     }
 
     if (!authorId) return;
-    if (!(await postMayBeShared(snap.ref, authorId))) return;
+    if (!(await postMayBeShared(snap.ref, data))) return;
     await deliverPostToFeeds(snap.ref, data);
   });
 
@@ -10120,12 +10105,11 @@ async function _runWeeklyFellBehindCheckForUser(uid, range) {
   // Bounded query — only the prior week, never the full subscription.
   let priorWeekRuns = [];
   try {
-    const runsSnap = await userRef
-      .collection("runs")
-      .where("date", ">=", range.weekStart)
-      .where("date", "<=", range.weekEnd)
-      .get();
-    priorWeekRuns = runsSnap.docs.map((d) => d.data() || {});
+    priorWeekRuns = await boundedReads.readRunsDated(
+      userRef,
+      range.weekStart,
+      range.weekEnd
+    );
   } catch (err) {
     console.warn(
       `weeklyFellBehindCheck: runs query failed for ${uid}: ${err.message}`

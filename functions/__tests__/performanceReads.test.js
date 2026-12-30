@@ -1,13 +1,13 @@
 /**
  * What one person's performance compute reads.
  *
- * The daily and weekly jobs hold ten people's reads in memory at once, so
- * each read is bounded, newest first, and leaves out what the compute never
- * looks at: a run's recorded route, a meal's items. The answer is the one
- * the whole documents gave.
+ * The daily and weekly jobs compute ten people at once in one process, and
+ * a person may save any document up to Firestore's one megabyte. So each
+ * read names its fields, takes a few documents at a time, newest first, and
+ * keeps only totals of them. The answer is the one the whole documents gave.
  *
  * Driven through `computeAndWritePerformanceForUser` over a small database
- * that orders, limits and selects as Firestore does.
+ * that orders, limits, pages and selects as Firestore does.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
@@ -19,8 +19,9 @@ if (!admin.apps.length) admin.initializeApp();
 const real = admin.firestore();
 const {
   computeAndWritePerformanceForUser,
-  _internal: { WINDOW_READ_LIMITS },
+  _internal: { WINDOW_READ_LIMITS, WINDOW_READS },
 } = require("../performanceEngine");
+const { PAGE_SIZE } = require("../lib/boundedReads");
 
 const TODAY = "2026-10-14";
 const ts = (iso) => admin.firestore.Timestamp.fromDate(new Date(iso));
@@ -29,11 +30,14 @@ const comparable = (v) => (v && v.toMillis ? v.toMillis() : v);
 afterEach(() => vi.restoreAllMocks());
 
 /** `rows` is `{ workouts: [...], runs: [...], ... }`. Returns the document
- *  written, every field each collection handed over, and the most documents
- *  any one read of it returned. */
+ *  written, every field each collection handed over, how many documents
+ *  were read of each, and the most of the person's documents in memory at
+ *  once: a page is let go when the next one is asked for. */
 async function compute(rows, { select = true } = {}) {
   const handedOver = {};
-  const mostRead = {};
+  const read = {};
+  const inMemory = {};
+  let mostInMemory = 0;
   let written = null;
   const query = (name, ops = {}) => ({
     where: (field, op, value) =>
@@ -44,6 +48,7 @@ async function compute(rows, { select = true } = {}) {
     orderBy: (field, direction = "asc") =>
       query(name, { ...ops, order: [field, direction] }),
     limit: (n) => query(name, { ...ops, limit: n }),
+    startAfter: (doc) => query(name, { ...ops, after: doc.at }),
     select: (...fields) =>
       select ? query(name, { ...ops, fields }) : query(name, ops),
     count: () => ({
@@ -56,7 +61,7 @@ async function compute(rows, { select = true } = {}) {
       },
     }),
     get: async () => {
-      let found = (rows[name] || []).filter((row) =>
+      const found = (rows[name] || []).filter((row) =>
         (ops.where || []).every(([field, op, value]) => {
           const a = comparable(row[field]);
           const b = comparable(value);
@@ -64,22 +69,38 @@ async function compute(rows, { select = true } = {}) {
         })
       );
       const [field, direction] = ops.order || ["date", "asc"];
-      found = [...found].sort((x, y) => {
-        const by = comparable(x[field]) < comparable(y[field]) ? -1 : 1;
+      found.sort((x, y) => {
+        const a = comparable(x[field]);
+        const b = comparable(y[field]);
+        const by = a < b ? -1 : a > b ? 1 : 0;
         return direction === "desc" ? -by : by;
       });
-      found = found.slice(0, ops.limit ?? Infinity);
-      const docs = found.map((row, i) => {
-        const data = ops.fields
-          ? Object.fromEntries(
-              ops.fields.filter((f) => f in row).map((f) => [f, row[f]])
-            )
-          : row;
-        for (const key of Object.keys(data))
-          (handedOver[name] ||= new Set()).add(key);
-        return { id: `${name}${i}`, data: () => data };
-      });
-      mostRead[name] = Math.max(mostRead[name] || 0, docs.length);
+      const from = (ops.after ?? -1) + 1;
+      const docs = found
+        .slice(from, from + (ops.limit ?? Infinity))
+        .map((row, i) => {
+          const data = ops.fields
+            ? Object.fromEntries(
+                ops.fields.filter((f) => f in row).map((f) => [f, row[f]])
+              )
+            : row;
+          for (const key of Object.keys(data))
+            (handedOver[name] ||= new Set()).add(key);
+          return { id: `${name}${from + i}`, at: from + i, data: () => data };
+        });
+      // The window's reads are the ones with a range; the last session's
+      // day is a read of one.
+      if (ops.where) {
+        read[name] = (read[name] || 0) + docs.length;
+        inMemory[name] = docs.length;
+        mostInMemory = Math.max(
+          mostInMemory,
+          Object.values(inMemory).reduce((a, b) => a + b, 0)
+        );
+        // Not answered at once, so reads made together would overlap here.
+        await Promise.resolve();
+        inMemory[name] = 0;
+      }
       return { docs, size: docs.length, empty: docs.length === 0 };
     },
   });
@@ -90,7 +111,7 @@ async function compute(rows, { select = true } = {}) {
     }),
   });
   await computeAndWritePerformanceForUser("ann", TODAY);
-  return { written, handedOver, mostRead };
+  return { written, handedOver, read, mostInMemory };
 }
 
 const run = (day, more = {}) => ({
@@ -129,18 +150,39 @@ const WEEK = {
     {
       date: "2026-10-13",
       totalVolume: 4000,
+      notes: "Felt strong",
       exercises: [{ category: "chest", sets: [{ reps: 5, weightKg: 100 }] }],
     },
+    // Saved before a workout stated its volume: added up from its sets.
+    {
+      date: "2026-10-12",
+      exercises: [
+        {
+          category: "back",
+          sets: [
+            { reps: 10, weightKg: 100 },
+            { reps: 5, weightKg: 100 },
+          ],
+        },
+        { category: "Cardio", sets: [{ reps: 1 }] },
+        { category: "arms", sets: [] },
+      ],
+    },
   ],
-  bodyweightLogs: [{ date: "2026-10-13", weight: 80 }],
+  bodyweightLogs: [
+    { date: "2026-10-13", weight: 80 },
+    { date: "2026-10-05", weight: 82 },
+    { date: "2026-10-12", weight: "eighty" },
+  ],
 };
 
 describe("what one compute reads", () => {
-  it("takes neither a run's route nor a meal's items", async () => {
+  it("takes neither a run's route, a meal's items nor a workout's notes", async () => {
     const { handedOver } = await compute(WEEK);
     expect([...handedOver.runs]).not.toContain("routePoints");
     expect([...handedOver.runs]).not.toContain("splits");
     expect([...handedOver.meals]).not.toContain("items");
+    expect([...handedOver.workouts]).not.toContain("notes");
   });
 
   it("comes to the same answer as reading each document whole", async () => {
@@ -154,8 +196,58 @@ describe("what one compute reads", () => {
       runKm: 17,
       runQualityCount: 2,
       mealDaysLogged: 2,
-      liftSessions: 1,
+      liftSessions: 2,
+      liftTonnage: 4000 + 1500,
+      liftHardSets: 2,
+      bwCurrent7dAvg: 80,
+      bwPrevious7dAvg: 82,
     });
+    expect(trimmed.baseline).toMatchObject({ weeksUsed: 1, runKm: 8 });
+  });
+
+  it("holds one page of a person's documents at a time, however many they have", async () => {
+    const busy = (row) => Array.from({ length: 60 }, () => row);
+    const { mostInMemory, read, written } = await compute({
+      workouts: busy(WEEK.workouts[0]),
+      runs: busy(run("2026-10-13")),
+      meals: busy(meal("2026-10-13")),
+      bodyweightLogs: busy({ date: "2026-10-13", weight: 80 }),
+    });
+    expect(mostInMemory).toBe(PAGE_SIZE);
+    expect(read).toEqual({
+      workouts: 60,
+      runs: 60,
+      meals: 60,
+      bodyweightLogs: 60,
+    });
+    expect(written.aggregates).toMatchObject({
+      liftSessions: 60,
+      runSessions: 60,
+      avgDailyCalories: 60 * 2200,
+      bwCurrent7dAvg: 80,
+    });
+  });
+
+  it("keeps the same few plain values of a document, whatever was put in it", () => {
+    // A document as large as Firestore takes, in every field a read names.
+    const deep = Array.from({ length: 2000 }, (_, i) => ({
+      a: { b: [i, "x"] },
+    }));
+    const text = "x".repeat(100_000);
+    for (const [name, { fields, take }] of Object.entries(WINDOW_READS))
+      for (const value of [deep, { deep }, text])
+        for (const field of fields) {
+          const plain = {
+            date: "2026-10-13",
+            distance: 5000,
+            duration: 1800,
+            weight: 80,
+          };
+          const row = take({ ...plain, [field]: value });
+          expect(JSON.stringify(row).length, `${name}.${field}`).toBeLessThan(
+            200
+          );
+        }
   });
 
   it("stops at its limit, keeps the newest, and says so", async () => {
@@ -178,17 +270,15 @@ describe("what one compute reads", () => {
     async (name) => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const row = {
-        date: "2026-10-01",
-        completedAt: ts("2026-10-01T09:00:00Z"),
+        date: "2026-10-13",
+        completedAt: ts("2026-10-13T09:00:00Z"),
         weight: 80,
       };
       const limit = WINDOW_READ_LIMITS[name];
       await compute({ [name]: Array(limit - 1).fill(row) });
       expect(warn).not.toHaveBeenCalled();
-      const { mostRead } = await compute({
-        [name]: Array(limit + 1).fill(row),
-      });
-      expect(mostRead[name]).toBe(limit);
+      const { read } = await compute({ [name]: Array(limit + 1).fill(row) });
+      expect(read[name]).toBe(limit);
       expect(warn).toHaveBeenCalledWith(
         "fetchWindowData: read limit reached",
         expect.objectContaining({ collection: name })

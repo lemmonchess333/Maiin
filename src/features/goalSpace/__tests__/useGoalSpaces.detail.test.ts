@@ -3,7 +3,8 @@ import { renderHook, act } from "@testing-library/react";
 
 /**
  * What a Circle's sheet is told: a failed read is null, never a Circle with
- * nobody in it (the owner's Leave then said it would end), and a removal
+ * nobody in it (the owner's Leave then said it would end), a Circle its
+ * reader has been taken out of is one they have left, and a removal
  * comes back with the Circle as it now stands, its new code included.
  */
 
@@ -21,7 +22,11 @@ vi.mock("firebase/functions", () => ({
 }));
 vi.mock("firebase/firestore");
 
-import { useGoalSpaces, type RemoveOutcome } from "../useGoalSpaces";
+import {
+  useGoalSpaces,
+  type CircleDetail,
+  type RemoveOutcome,
+} from "../useGoalSpaces";
 import {
   failNextFirestore,
   resetFirestore,
@@ -75,8 +80,48 @@ describe("useGoalSpaces.loadDetail", () => {
   it("reads who is in it, first to join first", async () => {
     seedCircle();
     const hook = await mounted();
-    const detail = await hook.current.loadDetail("c1");
-    expect(detail?.members.map((m) => m.uid)).toEqual(["me", "sam"]);
+    const detail = (await hook.current.loadDetail("c1")) as CircleDetail;
+    expect(detail.members.map((m) => m.uid)).toEqual(["me", "sam"]);
+  });
+
+  /** Reads the Circle, whose members the rules now refuse. */
+  async function refused(
+    hook: Awaited<ReturnType<typeof mounted>>
+  ): Promise<unknown> {
+    failNextFirestore("getDocs", {
+      path: "goalSpaces/c1/members",
+      code: "permission-denied",
+    });
+    let detail: unknown;
+    await act(async () => {
+      detail = await hook.current.loadDetail("c1");
+    });
+    expect(unfiredFailures()).toEqual([]);
+    return detail;
+  }
+
+  it("is left once its owner has taken the reader out, and the list lets it go", async () => {
+    seedCircle();
+    const hook = await mounted();
+    expect(hook.current.circles).toHaveLength(1);
+    // removeGoalSpaceMember deletes the membership and this link to it.
+    resetFirestore();
+    seedFirestore({ "goalSpaces/c1": SPACE });
+    expect(await refused(hook)).toBe("left");
+    expect(hook.current.circles).toEqual([]);
+  });
+
+  it("is null when the read is refused and the list still has it, or can’t be read", async () => {
+    seedCircle();
+    const hook = await mounted();
+    expect(await refused(hook)).toBeNull();
+    expect(hook.current.circles).toHaveLength(1);
+
+    failNextFirestore("getDocs", {
+      path: "users/me/journeys",
+      code: "unavailable",
+    });
+    expect(await refused(hook)).toBeNull();
   });
 
   it.each(["goalSpaces/c1/members", "goalSpaces/c1/events"])(
@@ -104,9 +149,9 @@ describe("useGoalSpaces.loadDetail", () => {
       path: "goalSpaces/c1/events/me_2026-07-13",
       code: "unavailable",
     });
-    const detail = await hook.current.loadDetail("c1");
+    const detail = (await hook.current.loadDetail("c1")) as CircleDetail;
     expect(unfiredFailures()).toEqual([]);
-    expect(detail?.members).toHaveLength(2);
+    expect(detail.members).toHaveLength(2);
   });
 });
 

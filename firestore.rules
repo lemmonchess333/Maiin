@@ -2149,9 +2149,12 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
             'joinedAt', 'displayName', 'photoURL', 'uid'
           ])
+          // When they joined, by the server's clock: People to follow shows
+          // a Space's newest members first, so a date of the account's own
+          // choosing would keep it at the top for everyone there.
           && (
             !('joinedAt' in request.resource.data)
-            || request.resource.data.joinedAt is timestamp
+            || request.resource.data.joinedAt == request.time
           )
           && (
             !('uid' in request.resource.data)

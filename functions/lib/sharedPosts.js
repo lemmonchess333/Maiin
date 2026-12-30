@@ -13,7 +13,8 @@
  *   inbox. A post only its author reads is never counted.
  *
  * Everything that gives a post an audience goes through `readShare`, inside
- * its own transaction: onActivityCreated for a new post, and
+ * its own transaction: heldPosts.settleHeldPost for a new post, before it is
+ * published; onActivityCreated for one written with its audience already; and
  * onActivitySpaceRows for one whose author widens it later. The posts let
  * through are remembered by id, so a retry, or a second pass over the same
  * post, counts it once.
@@ -140,15 +141,23 @@ async function checkSharedPost({ firestore, ref, deleteField, now }) {
   });
 }
 
-/** One row a day, which opens the post that stayed private. */
-async function tellAuthor({ firestore, uid, activityId, serverTimestamp }) {
+/** One row a day, which opens the post that stayed private. A post its author
+ *  has just given an audience by hand (`asked`) brings the row back, unread:
+ *  they would otherwise see it go back to private with nothing said. */
+async function tellAuthor({
+  firestore,
+  uid,
+  activityId,
+  serverTimestamp,
+  asked = false,
+}) {
   return createNotification({
     firestore,
     fromUid: POSTS_SENDER,
     toUid: uid,
     anonymous: true,
     notificationId: POST_KEPT_PRIVATE_TYPE,
-    quietForMs: DAY_MS,
+    quietForMs: asked ? 0 : DAY_MS,
     data: {
       type: POST_KEPT_PRIVATE_TYPE,
       activityId,

@@ -1,7 +1,8 @@
 /**
  * A Circle's owner can take someone out of it (the server always could,
- * and no screen offered it), and a Circle that could not be read says so
- * instead of showing nobody in it and a Leave that ends it.
+ * and no screen offered it), a Circle that could not be read says so
+ * instead of showing nobody in it and a Leave that ends it, and someone who
+ * has been taken out is told that.
  */
 import {
   afterEach,
@@ -131,7 +132,6 @@ function hookValue(overrides: Record<string, unknown> = {}) {
 function renderSection(
   blocks: {
     blockedUsers?: ReadonlySet<string>;
-    youBlocked?: ReadonlySet<string>;
   } = {}
 ) {
   render(
@@ -253,14 +253,44 @@ describe("removing someone from a Circle you own", () => {
     ).toBeInTheDocument();
   });
 
-  it("offers someone the owner blocked, and not someone who blocked them", async () => {
+  it("offers someone either side of a block, who the rest of the sheet leaves out", async () => {
     mockUseGoalSpaces.mockReturnValue(hookValue());
-    renderSection({
-      blockedUsers: new Set(["sam", "maya"]),
-      youBlocked: new Set(["sam"]),
-    });
+    // Whoever did the blocking: the set the sheet is given holds both.
+    renderSection({ blockedUsers: new Set(["sam"]) });
     const sheet = await openSheet();
-    expect(offered(sheet)).toEqual(["SSam"]);
+    const faces = within(sheet.getByRole("list", { name: "Members" }));
+    expect(faces.queryByText("Sam")).toBeNull();
+    expect(faces.getByText("Maya")).toBeInTheDocument();
+    expect(offered(sheet)).toEqual(["SSam", "MMaya"]);
+    expect(sheet.queryByText(/block/i)).toBeNull();
+  });
+
+  it("takes focus along with each step, and back to the row", async () => {
+    mockUseGoalSpaces.mockReturnValue(hookValue());
+    renderSection();
+    const sheet = await openSheet();
+    const press = (name: string) =>
+      fireEvent.click(sheet.getByRole("button", { name }));
+    const list = () => sheet.getByRole("heading", { name: "Remove someone" });
+    const row = () => sheet.getByRole("button", { name: "Remove someone" });
+    // Opening the sheet does not send focus down to it.
+    expect(row()).not.toHaveFocus();
+
+    press("Remove someone");
+    expect(list()).toHaveFocus();
+    press("Remove Sam");
+    expect(
+      sheet.getByRole("heading", { name: "Remove Sam from the circle?" })
+    ).toHaveFocus();
+    press("Cancel");
+    expect(list()).toHaveFocus();
+    press("Cancel");
+    expect(row()).toHaveFocus();
+
+    press("Remove someone");
+    press("Remove Sam");
+    press("Remove");
+    await waitFor(() => expect(row()).toHaveFocus());
   });
 
   it("says nothing of a code for a Circle that has ended", async () => {
@@ -289,6 +319,24 @@ describe("removing someone from a Circle you own", () => {
       sheet.getByRole("button", { name: "Leave circle" })
     ).toBeInTheDocument();
     expect(sheet.queryByRole("button", { name: "Remove someone" })).toBeNull();
+  });
+});
+
+describe("a Circle its owner has taken the reader out of", () => {
+  it("closes, and says they are no longer in it", async () => {
+    const loadDetail = vi.fn(async () => "left" as unknown);
+    mockUseGoalSpaces.mockReturnValue(hookValue({ loadDetail }));
+    renderSection();
+    fireEvent.click(screen.getByRole("button", { name: /Spring half/ }));
+    await waitFor(() =>
+      expect(toastMock.error).toHaveBeenCalledWith(
+        "You’re no longer in this circle."
+      )
+    );
+    expect(toastMock.error).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Couldn’t load this circle")).toBeNull();
+    // jsdom runs no closing animation, so the closed sheet stays mounted.
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-state", "closed");
   });
 });
 

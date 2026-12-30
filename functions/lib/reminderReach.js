@@ -36,6 +36,7 @@ async function loggedLately(db, uid, profile, now) {
     .collection(`users/${uid}/meals`)
     .where("date", ">=", fromKey)
     .limit(1)
+    .select("date")
     .get();
   return !meals.empty;
 }

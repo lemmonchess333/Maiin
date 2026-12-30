@@ -56,7 +56,8 @@ import {
  *
  * Reads are tap-gated by construction: the sheet only mounts its fetch
  * when opened. It lists the newest comments, oldest first, and reads the
- * ones before them on a tap. Adds/deletes report a count delta up so the
+ * ones before them on a tap; with some to read, it opens at its end, where
+ * the newest are. Adds/deletes report a count delta up so the
  * card's commentCount stays truthful without refetching the post.
  */
 export default function SpaceCommentSheet({
@@ -70,7 +71,9 @@ export default function SpaceCommentSheet({
 }: {
   spaceId: string;
   postId: string;
-  postAuthorId?: string;
+  /** Who wrote the post: they may delete anyone's comment on it. Asked of
+   *  every caller, so none leaves it out unseen. */
+  postAuthorId: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The count the post's card shows, for the sheet's title. */
@@ -92,6 +95,8 @@ export default function SpaceCommentSheet({
   /** The comment at the top of the list and where it stood, while earlier
    *  ones go in above it. */
   const keepPlaceRef = useRef<{ id: string; top: number } | null>(null);
+  /** A long thread has landed and has not been shown yet. */
+  const openAtEndRef = useRef(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
@@ -129,6 +134,7 @@ export default function SpaceCommentSheet({
     try {
       const page = await getSpacePostComments(spaceId, postId);
       if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
+      openAtEndRef.current = page.earlier !== null;
       setComments(page.comments);
       setEarlier(page.earlier);
     } catch (err) {
@@ -176,6 +182,15 @@ export default function SpaceCommentSheet({
     if (kept && typeof now === "number" && listRef.current)
       listRef.current.scrollTop += now - kept.top;
   }, [comments]);
+
+  // Someone told of a new comment is here for the last one, which would
+  // otherwise be a few screens down. The list waits for the blocks.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!openAtEndRef.current || !blockedReady || !list) return;
+    openAtEndRef.current = false;
+    list.scrollTop = list.scrollHeight;
+  }, [comments, blockedReady]);
 
   // The word filter loads with the sheet, so Send rarely waits for it.
   useEffect(() => {

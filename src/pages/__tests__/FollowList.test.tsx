@@ -58,6 +58,7 @@ import {
   readsAt,
   resetFirestore,
   seedFirestore,
+  setSnapshotMetadata,
 } from "@/test/firestoreHarness";
 
 const at = (minutes: number) =>
@@ -268,6 +269,23 @@ describe("searching a list longer than one page", () => {
     expect(toast.error).toHaveBeenCalledWith(
       "Couldn’t search the rest. Try again."
     );
+    fireEvent.click(screen.getByRole("button", { name: "Keep searching" }));
+    expect(await screen.findByRole("link", { name: "Zadie" })).toBeVisible();
+  });
+
+  it("does not say no one matches with no signal, and finds them once it is back", async () => {
+    seedFollowers(80, { 0: "Zadie" });
+    renderAt("/followers");
+    await screen.findByLabelText("Search followers");
+    // The phone holds the page on screen and none of the next, and answers
+    // with nothing rather than failing.
+    resetFirestore();
+    setSnapshotMetadata("followers/me/users", { fromCache: true });
+    await search("zadie");
+    expect(await screen.findByText("No match so far")).toBeVisible();
+    expect(screen.queryByText("No matching people")).toBeNull();
+
+    seedFollowers(80, { 0: "Zadie" });
     fireEvent.click(screen.getByRole("button", { name: "Keep searching" }));
     expect(await screen.findByRole("link", { name: "Zadie" })).toBeVisible();
   });

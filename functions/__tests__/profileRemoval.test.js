@@ -270,9 +270,11 @@ describe("Remove photo and name", () => {
 
   it("stops when it is out of time, says so, and gets further each press", async () => {
     const db = world(prolific());
+    let took;
     const press = (msPerWrite) => {
       // Each transaction takes a while on this clock.
-      let clock = 1_800_000_000_000;
+      const start = 1_800_000_000_000;
+      let clock = start;
       vi.spyOn(Date, "now").mockImplementation(() => clock);
       const real = db.runTransaction;
       const slow = {
@@ -289,11 +291,16 @@ describe("Remove photo and name", () => {
           getBucket: () => ({ deleteFiles }),
           deleteField: fieldDelete,
         })
-        .finally(() => vi.restoreAllMocks());
+        .finally(() => {
+          vi.restoreAllMocks();
+          took = clock - start;
+        });
     };
     const before = stillNamed(db);
-    const first = await press(10_000);
+    const first = await press(8_000);
     expect(first).toMatchObject({ removed: true, finished: false });
+    // Within a page of its rewrites too: the app waits 70 seconds.
+    expect(took).toBeLessThan(70_000);
     expect(first.copies.truncated).toEqual(
       expect.arrayContaining(["comment", "notification"])
     );
@@ -305,12 +312,27 @@ describe("Remove photo and name", () => {
     ).toBe(true);
 
     let last = first;
-    for (let i = 0; i < 10 && !last.finished; i++) last = await press(10_000);
+    for (let i = 0; i < 10 && !last.finished; i++) last = await press(8_000);
     expect(last.finished).toBe(true);
     expect(stillNamed(db)).toBe(0);
     expect(
       await profileRemoval.removalUnfinished({ firestore: db, uid: "ann" })
     ).toBe(false);
+  });
+
+  it("is out of time while it only reads, too", async () => {
+    const db = world();
+    const press = (timeLimitMs) =>
+      profileRemoval.removeProfileIdentity({
+        firestore: db,
+        uid: "ann",
+        getBucket: () => ({ deleteFiles }),
+        deleteField: fieldDelete,
+        timeLimitMs,
+      });
+    expect((await press(undefined)).finished).toBe(true);
+    // Nothing left to rewrite, and no time to find that out.
+    expect((await press(0)).finished).toBe(false);
   });
 
   it("reaches someone who has no public profile left", async () => {

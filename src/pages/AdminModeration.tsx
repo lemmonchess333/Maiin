@@ -25,11 +25,15 @@
  *     its maker and links to its page.
  *   - "Remove photo and name", on a profile — both go from the profile and
  *     from what the person wrote (`removeProfileIdentity`). The report stays
- *     open after it: the person may still be restricted for it.
+ *     open after it: the person may still be restricted for it. On someone
+ *     who wrote a great deal the server stops for time: the button then stays
+ *     and says what is left, until a press finishes it.
  *   - "Restrict user" — mark resolved AND restrict the target's author
  *   - Restricted accounts, each with Lift (S4e, STATUS 2026-10-06). Once a
  *     restriction stops posts, comments, props and follows, a mistaken one
- *     needs an undo that is not the Firebase console. Through the
+ *     needs an undo that is not the Firebase console. Restricting settles
+ *     the report and leaves the photo and name up, so each links to its
+ *     profile and offers to remove them too. Through the
  *     `listRestrictedUsers` and `liftRestriction` callables, which re-check
  *     admin like the queue's.
  *
@@ -37,8 +41,9 @@
  * (pending/resolved), ban-user flow. Each is a small follow-up.
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useUid } from "@/lib/auth";
+import { goBackOr } from "@/lib/backNavigation";
 import { isAdminUid } from "@/lib/adminAuth";
 import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { httpsCallable } from "firebase/functions";
@@ -46,6 +51,7 @@ import { toast } from "@/lib/toast";
 import type { ReportCategory, ReportTargetType } from "@/lib/socialApi";
 import { REPORT_CATEGORY_OPTIONS } from "@/lib/reportCategories";
 import { formatDayMonthYear } from "@/utils/formatters";
+import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -107,6 +113,8 @@ interface Report {
   details: string | null;
   createdAt: number | null;
   target: ReportTarget | null;
+  /** On a profile: a removal of its photo and name stopped part way. */
+  identityUnfinished?: boolean;
   /** A Space post reworded since it was reported: what it said then. */
   reportedBody?: string | null;
 }
@@ -150,20 +158,32 @@ function canHide(report: Report): boolean {
   return report.targetHideable ?? report.targetType === "activity";
 }
 
-/** Whether a reported profile still has a photo or a name to take down. */
+/** Whether a reported profile, or something its person wrote, still has a
+ *  photo or a name to take down. */
 function hasIdentity(report: Report): boolean {
   return (
     report.targetType === "user" &&
     report.targetActionable &&
     !!report.targetUid &&
-    (!!report.target?.displayName || targetPhotos(report).length > 0)
+    (!!report.target?.displayName ||
+      targetPhotos(report).length > 0 ||
+      report.identityUnfinished === true)
   );
+}
+
+/** Whose photo and name to remove, and the report it is for, if one. */
+interface IdentityTarget {
+  uid: string;
+  reportId?: string;
 }
 
 /** An account under a restriction, as `listRestrictedUsers` returns it. */
 interface RestrictedAccount {
   uid: string;
   displayName: string | null;
+  hasPhoto: boolean;
+  /** A removal of its photo and name stopped part way. */
+  identityUnfinished: boolean;
   restrictedAt: number | null;
   lastActionedReport: string | null;
 }
@@ -230,6 +250,40 @@ function targetPreview(report: Report): ReactNode {
   );
 }
 
+/** The page's frame, with the way back to Support & legal, which links here.
+ *  It stands outside the tab bar, so every state of it needs one. */
+function Frame({
+  className,
+  children,
+}: {
+  className: string;
+  children: ReactNode;
+}) {
+  const navigate = useNavigate();
+  return (
+    <div
+      className={`pl-[calc(var(--safe-left)+1rem)] pr-[calc(var(--safe-right)+1rem)] pt-[calc(var(--safe-top)+0.75rem)] mx-auto ${className}`}
+    >
+      <BackButton
+        label="Support & legal"
+        quiet
+        onClick={() => goBackOr(navigate, "/settings/support-legal")}
+      />
+      {children}
+    </div>
+  );
+}
+
+/** Said beside the button while a removal has more to do. */
+function RemovalUnfinished() {
+  return (
+    <p className="text-xs text-muted-foreground basis-full">
+      Some of their older posts and comments still show the photo or name.
+      Remove again to finish.
+    </p>
+  );
+}
+
 export default function AdminModeration() {
   const uid = useUid();
   const [reports, setReports] = useState<Report[] | null>(null);
@@ -241,8 +295,11 @@ export default function AdminModeration() {
   const [restrictedError, setRestrictedError] = useState<string | null>(null);
   const [liftTarget, setLiftTarget] = useState<RestrictedAccount | null>(null);
   const [liftingUid, setLiftingUid] = useState<string | null>(null);
-  /** The profile report whose photo and name are about to be removed. */
-  const [identityTarget, setIdentityTarget] = useState<Report | null>(null);
+  const [identityTarget, setIdentityTarget] = useState<IdentityTarget | null>(
+    null
+  );
+  /** The account whose photo and name are being removed. */
+  const [removingUid, setRemovingUid] = useState<string | null>(null);
 
   const isAdmin = isAdminUid(uid);
 
@@ -314,35 +371,56 @@ export default function AdminModeration() {
     }
   };
 
-  const removeIdentity = async (report: Report) => {
+  const removeIdentity = async (target: IdentityTarget) => {
     setIdentityTarget(null);
-    setBusyReportId(report.reportId);
+    setRemovingUid(target.uid);
     try {
       const callable = httpsCallable<
-        { uid: string | null; reportId: string },
-        { ok: boolean; removed: boolean }
+        IdentityTarget,
+        { ok: boolean; removed: boolean; finished: boolean }
       >(getFirebaseFunctions(), "removeProfileIdentity");
-      const { data } = await callable({
-        uid: report.targetUid,
-        reportId: report.reportId,
-      });
+      const { data } = await callable(target);
       if (!data.removed) {
         toast.error("Nothing was removed. The account may have been deleted.");
         return;
       }
-      toast.success("Photo and name removed.");
+      if (data.finished) toast.success("Photo and name removed.");
+      else
+        toast.error(
+          "Removed from their profile, but not from all their posts and comments yet. Remove again to finish."
+        );
+      // Wherever the page shows them: they may be reported more than once,
+      // and restricted as well.
+      const identityUnfinished = !data.finished;
       setReports(
         (prev) =>
           prev?.map((r) =>
-            r.reportId === report.reportId
-              ? { ...r, target: { ...r.target, displayName: null, photos: [] } }
+            r.targetType === "user" && r.targetUid === target.uid
+              ? {
+                  ...r,
+                  identityUnfinished,
+                  target: { ...r.target, displayName: null, photos: [] },
+                }
+              : r
+          ) ?? prev
+      );
+      setRestricted(
+        (prev) =>
+          prev?.map((r) =>
+            r.uid === target.uid
+              ? {
+                  ...r,
+                  identityUnfinished,
+                  displayName: null,
+                  hasPhoto: false,
+                }
               : r
           ) ?? prev
       );
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Removal failed.");
     } finally {
-      setBusyReportId(null);
+      setRemovingUid(null);
     }
   };
 
@@ -390,15 +468,15 @@ export default function AdminModeration() {
 
   if (!uid) {
     return (
-      <div className="pl-[calc(var(--safe-left)+1rem)] pr-[calc(var(--safe-right)+1rem)] pt-[calc(var(--safe-top)+2rem)] pb-8 max-w-md md:max-w-lg mx-auto">
+      <Frame className="pb-8 max-w-md md:max-w-lg">
         <h1 className="text-h1 font-extrabold mb-2">Moderation</h1>
         <p className="text-sm text-muted-foreground">Sign in to continue.</p>
-      </div>
+      </Frame>
     );
   }
   if (!isAdmin) {
     return (
-      <div className="pl-[calc(var(--safe-left)+1rem)] pr-[calc(var(--safe-right)+1rem)] pt-[calc(var(--safe-top)+2rem)] pb-8 max-w-md md:max-w-lg mx-auto">
+      <Frame className="pb-8 max-w-md md:max-w-lg space-y-2">
         <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <ShieldAlert className="size-8 text-muted-foreground mx-auto mb-3" />
           <h1 className="text-h1 font-extrabold">Not authorised</h1>
@@ -406,12 +484,12 @@ export default function AdminModeration() {
             This page is for Tropos moderators only.
           </p>
         </div>
-      </div>
+      </Frame>
     );
   }
 
   return (
-    <div className="pl-[calc(var(--safe-left)+1rem)] pr-[calc(var(--safe-right)+1rem)] pt-[calc(var(--safe-top)+1.5rem)] pb-6 max-w-2xl mx-auto space-y-4">
+    <Frame className="pb-6 max-w-2xl space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-h1 font-extrabold">Moderation queue</h1>
         <Button variant="secondary" onClick={refreshReports}>
@@ -451,7 +529,9 @@ export default function AdminModeration() {
       {reports && reports.length > 0 && (
         <ul className="space-y-3">
           {reports.map((report) => {
-            const busy = busyReportId === report.reportId;
+            const busy =
+              busyReportId === report.reportId ||
+              (removingUid !== null && removingUid === report.targetUid);
             return (
               <li
                 key={report.reportId}
@@ -606,11 +686,16 @@ export default function AdminModeration() {
                         : "Hide content"}
                     </Button>
                   )}
-                  {hasIdentity(report) && (
+                  {hasIdentity(report) && report.targetUid && (
                     <Button
                       variant="destructive"
                       disabled={busy}
-                      onClick={() => setIdentityTarget(report)}
+                      onClick={() =>
+                        setIdentityTarget({
+                          uid: report.targetUid!,
+                          reportId: report.reportId,
+                        })
+                      }
                       className="flex-1 min-w-fit px-[16px]"
                     >
                       Remove photo and name
@@ -633,6 +718,7 @@ export default function AdminModeration() {
                       Restrict user
                     </Button>
                   )}
+                  {report.identityUnfinished && <RemovalUnfinished />}
                   {canHide(report) && report.targetType === "segment" && (
                     <p className="text-micro text-muted-foreground basis-full">
                       Remove segment deletes it for everyone, with every time
@@ -692,6 +778,9 @@ export default function AdminModeration() {
                       {formatDayMonthYear(new Date(account.restrictedAt))}
                     </p>
                   )}
+                  <Link to={`/user/${account.uid}`} className={OPEN_LINK}>
+                    Open profile
+                  </Link>
                 </div>
                 <Button
                   variant="outline"
@@ -701,6 +790,20 @@ export default function AdminModeration() {
                 >
                   Lift
                 </Button>
+                {(account.displayName ||
+                  account.hasPhoto ||
+                  account.identityUnfinished) && (
+                  <Button
+                    variant="destructive-tinted"
+                    loading={removingUid === account.uid}
+                    onClick={() => setIdentityTarget({ uid: account.uid })}
+                    aria-label={`Remove photo and name from ${account.displayName ?? account.uid}`}
+                    className="basis-full min-w-fit px-[16px]"
+                  >
+                    Remove photo and name
+                  </Button>
+                )}
+                {account.identityUnfinished && <RemovalUnfinished />}
               </li>
             ))}
           </ul>
@@ -728,6 +831,6 @@ export default function AdminModeration() {
         }}
         onCancel={() => setIdentityTarget(null)}
       />
-    </div>
+    </Frame>
   );
 }

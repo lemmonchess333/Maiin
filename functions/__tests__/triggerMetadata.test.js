@@ -1072,10 +1072,11 @@ describe("functions trigger metadata snapshot", () => {
     expect(fns.analyzeFood.__endpoint.availableMemoryMb).toBe(512);
   });
 
-  it.each(["weeklyPerformanceRollup", "dailyPerformanceRefresh"])(
-    "%s has 1 GB, for ten people's weeks at once",
-    (name) => {
-      expect(fns[name].__endpoint.availableMemoryMb).toBe(1024);
-    }
-  );
+  it.each([
+    "weeklyPerformanceRollup",
+    "dailyPerformanceRefresh",
+    "hourlyStreakNudge",
+  ])("%s has 1 GB, for ten people's sessions at once", (name) => {
+    expect(fns[name].__endpoint.availableMemoryMb).toBe(1024);
+  });
 });

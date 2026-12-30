@@ -445,7 +445,8 @@ describe("DS ratchets — surface-level drift", () => {
   // Adjust this week adds two controls: Adjust this week's two pickers (December 2026): how many runs fit,
   // whose row wraps, and what hurts, a two-line option card, the shape
   // `SegmentedControl` says it is not for.
-  const RAW_BUTTON_BASELINE = 223;
+  // 223 → 222: a Circle sheet's four plain rows are one `CircleSheetRow`.
+  const RAW_BUTTON_BASELINE = 222;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

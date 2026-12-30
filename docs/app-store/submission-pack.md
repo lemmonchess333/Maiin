@@ -318,7 +318,7 @@ Live Activities and widgets
 A run or a lift shows on the Lock Screen and in the Dynamic Island while under way (switch in Settings > Notifications). The Today, Streak and Today's food widgets show the session, the streak and calories left.
 
 Shared spaces
-The feed, follows, Circles, Spaces and challenges work from the first account; a small Space or challenge says "Filling up". The weekly league says the league starts once 10 people have joined, and runs from the Monday after. Two operator pages, /diagnostics and /admin/moderation, are linked from nowhere; the second is for our moderators only.
+The feed, follows, Circles, Spaces and challenges work from the first account; a small Space or challenge says "Filling up". The weekly league says the league starts once 10 people have joined, and runs from the Monday after. Of two operator pages, /diagnostics is linked from nowhere, and /admin/moderation is linked in Settings > Support & legal for our moderators only.
 
 Moderation
 Signing up or in means agreeing to the Terms, which allow no objectionable content or abusive users. Posts, comments, names and photos are filtered, photos by Google Cloud Vision SafeSearch. Reports email us and join a review queue, and we act within 24 hours by removing the content and, where needed, restricting the account so it can't post, comment or follow anyone.

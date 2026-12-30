@@ -14,6 +14,7 @@ process.env.GCLOUD_PROJECT ||= "tropos-unit-test";
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
 const pushTokenOwnership = require("../lib/pushTokenOwnership");
 const { loggedLately } = require("../lib/reminderReach");
+const { PAGE_SIZE } = require("../lib/boundedReads");
 const fns = require("../index");
 const admin = require("../lib/adminSdk");
 const db = admin.firestore();
@@ -153,6 +154,71 @@ describe("the hourly reminders", () => {
     });
     expect(sentTo).toEqual(["zoe"]);
   });
+});
+
+describe("what the hourly job reads of one person", () => {
+  /** Every read of sessions or meals the job made: which, and how many
+   *  documents it could have brought back. */
+  async function readsAt(now, docs) {
+    vi.setSystemTime(new Date(now));
+    const memory = memoryFirestore(docs);
+    const reads = [];
+    const watched = (query, ask) => ({
+      ...query,
+      where: (...a) => watched(query.where(...a), ask),
+      orderBy: (...a) => watched(query.orderBy(...a), ask),
+      startAfter: (...a) => watched(query.startAfter(...a), ask),
+      limit: (n) => watched(query.limit(n), { ...ask, limit: n }),
+      select: (...fields) => watched(query, { ...ask, fields }),
+      get: () => {
+        reads.push(ask);
+        return query.get();
+      },
+    });
+    const sessions = /^users\/[^/]+\/(workouts|runs|meals)$/;
+    const collection = (path) => {
+      const found = memory.collection(path);
+      const name = sessions.exec(path)?.[1];
+      return name ? watched(found, { name, limit: Infinity }) : found;
+    };
+    const doc = (path) => ({
+      ...memory.doc(path),
+      collection: (name) => collection(`${path}/${name}`),
+    });
+    vi.spyOn(db, "doc").mockImplementation(doc);
+    vi.spyOn(db, "collection").mockImplementation((path) =>
+      path === "users"
+        ? { ...memory.collection(path), doc: (uid) => doc(`users/${uid}`) }
+        : collection(path)
+    );
+    vi.spyOn(db, "runTransaction").mockImplementation(memory.runTransaction);
+    await fns.hourlyStreakNudge.run({});
+    return reads;
+  }
+
+  it.each([
+    ["the evening reminder", EVENING],
+    ["Monday's review", MONDAY_9],
+  ])(
+    "is a few documents at a time, with the fields it uses: %s",
+    async (_push, now) => {
+      const reads = await readsAt(now, {
+        ...person("busy", Array(12).fill("2026-11-11"), {
+          anchorDate: "2026-11-11",
+        }),
+        "users/busy": { timezone: "Europe/London", runMode: "race_prep" },
+        "users/busy/programState/current": { runPlan: {} },
+      });
+      expect(sentTo).toEqual(["busy"]);
+      expect(new Set(reads.map((r) => r.name))).toEqual(
+        new Set(["workouts", "runs", "meals"])
+      );
+      for (const read of reads) {
+        expect(read.limit, read.name).toBeLessThanOrEqual(PAGE_SIZE);
+        expect(read.fields, read.name).toBeDefined();
+      }
+    }
+  );
 });
 
 describe("whether someone has logged lately", () => {

@@ -52,7 +52,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cardClasses } from "@/components/ui/cardClasses";
 import CircleRow from "./CircleRow";
 import CircleRemoveMember from "./CircleRemoveMember";
-import { SHEET_ROW } from "./circleSheetRow";
+import CircleSheetRow from "./CircleSheetRow";
 import ProfileLink from "./ProfileLink";
 import Avatar from "@/components/Avatar";
 import {
@@ -326,7 +326,6 @@ export type CirclesSectionState = "loading" | "none" | "solo" | "live";
 export default function CirclesSection({
   uid,
   blockedUsers,
-  youBlocked,
   distanceUnit,
   onStateChange,
   refreshRef,
@@ -336,9 +335,6 @@ export default function CirclesSection({
    *  hide blocked co-members. Optional so isolated mounts stay decoupled
    *  from AuthProvider. */
   blockedUsers?: ReadonlySet<string>;
-  /** The people the reader blocked. The sheet hides them, and an owner can
-   *  still take them out of the Circle. */
-  youBlocked?: ReadonlySet<string>;
   /** Reader's preferred distance unit for Circle meet-up placeholders. */
   distanceUnit?: DistanceUnit;
   /** Reports whether the user has a LIVE (multi-member) circle, a solo
@@ -571,7 +567,12 @@ export default function CirclesSection({
     let cancelled = false;
     void loadDetail(featuredId).then((detail) => {
       if (!cancelled)
-        setFeaturedRead({ key: featuredKey, detail, at: Date.now() });
+        setFeaturedRead({
+          key: featuredKey,
+          // Taken out of it: the list has been read again without it.
+          detail: detail === "left" ? null : detail,
+          at: Date.now(),
+        });
     });
     return () => {
       cancelled = true;
@@ -700,6 +701,13 @@ export default function CirclesSection({
     setConfirmingLeave(false);
     const detail = await loadDetail(c.space.id);
     if (gen !== detailGenRef.current) return false;
+    if (detail === "left") {
+      // Its owner took them out since the list was read, and the list no
+      // longer has it.
+      setDetailOf(null);
+      toast.error("You’re no longer in this circle.");
+      return false;
+    }
     if (!detail) {
       setDetailFailed(true);
       return false;
@@ -1080,7 +1088,8 @@ export default function CirclesSection({
         if (
           gen === detailGenRef.current &&
           detailSpaceIdRef.current === spaceId &&
-          detail
+          detail &&
+          detail !== "left"
         ) {
           setEvents(detail.events);
         }
@@ -2012,9 +2021,8 @@ export default function CirclesSection({
                     <div className="row-divider flex flex-wrap items-center gap-x-3 py-1 [--row-end:0px]">
                       <span className="min-w-0 flex-1 basis-[9em]">
                         {!detailCodeExpired && !leadsWithInvite(detailOf) && (
-                          <button
-                            type="button"
-                            className={cn(SHEET_ROW, "gap-2")}
+                          <CircleSheetRow
+                            className="gap-2"
                             onClick={() => {
                               void navigator.clipboard
                                 ?.writeText(
@@ -2038,7 +2046,7 @@ export default function CirclesSection({
                           >
                             <Copy className="size-4" aria-hidden="true" />
                             Copy invite code
-                          </button>
+                          </CircleSheetRow>
                         )}
                         <span className="block pb-2 text-xs text-muted-foreground first:pt-2">
                           {inviteCodeExpiryLine(
@@ -2064,9 +2072,8 @@ export default function CirclesSection({
                   {detailOf.space.ownerId === uid &&
                     detailOf.space.active &&
                     (renameDraft === null ? (
-                      <button
-                        type="button"
-                        className={cn(SHEET_ROW, "row-divider [--row-end:0px]")}
+                      <CircleSheetRow
+                        className="row-divider [--row-end:0px]"
                         onClick={() => {
                           if (refused()) return;
                           haptic("light");
@@ -2076,7 +2083,7 @@ export default function CirclesSection({
                         }}
                       >
                         Rename circle
-                      </button>
+                      </CircleSheetRow>
                     ) : (
                       <div
                         className="row-divider space-y-2 py-3 [--row-end:0px]"
@@ -2115,15 +2122,13 @@ export default function CirclesSection({
                       </div>
                     ))}
 
-                  {/* Someone the owner blocked is out of the sheet and
-                    still in the circle, so they are offered here. */}
+                  {/* Everyone but the owner. Someone either side of a
+                    block is out of the rest of the sheet and still in the
+                    circle, so leaving them out here would leave them in it
+                    for good: blocking the owner would be enough. */}
                   {detailOf.space.ownerId === uid && members && (
                     <CircleRemoveMember
-                      members={members.filter(
-                        (m) =>
-                          m.uid !== uid &&
-                          (!isBlockedOther(m.uid) || youBlocked?.has(m.uid))
-                      )}
+                      members={members.filter((m) => m.uid !== uid)}
                       active={detailOf.space.active}
                       onRemove={removeFromCircle}
                     />
@@ -2169,9 +2174,7 @@ export default function CirclesSection({
                       </div>
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      className={SHEET_ROW}
+                    <CircleSheetRow
                       onClick={() => {
                         if (
                           detailOf.space.ownerId === uid &&
@@ -2186,7 +2189,7 @@ export default function CirclesSection({
                       }}
                     >
                       Leave circle
-                    </button>
+                    </CircleSheetRow>
                   )}
                 </div>
               </>

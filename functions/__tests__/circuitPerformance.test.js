@@ -27,8 +27,10 @@ if (!admin.apps.length) {
 const { _internal } = require("../performanceEngine");
 const perfScoring = require("../lib/perfScoring");
 
+const { aggregateSaved } = require("./helpers/windowRows.cjs");
+const aggregateWindow = aggregateSaved(_internal);
+
 const {
-  aggregateWindow,
   baselineWindow,
   computeBaselineFromAgg,
   computeConfidence,
@@ -90,8 +92,9 @@ const circuit = (date) => ({
 });
 
 const run = (date, km) => ({
-  runDay: date,
+  date,
   distance: km * 1000,
+  duration: km * 360,
   activityType: "easy",
 });
 
@@ -101,24 +104,14 @@ const day = (n) => dateKeyMinusN(COMPUTE_KEY, n);
 function score({ workouts = [], runs = [] }) {
   const cur = currentWindow(COMPUTE_KEY);
   const base = baselineWindow(COMPUTE_KEY);
-  const runDay = (r) => r.runDay;
-  const agg = aggregateWindow(
-    cur.start,
-    cur.end,
-    workouts,
-    runs,
-    [],
-    [],
-    runDay
-  );
+  const agg = aggregateWindow(cur.start, cur.end, workouts, runs, [], []);
   const baselineAgg = aggregateWindow(
     base.start,
     base.end,
     workouts,
     runs,
     [],
-    [],
-    runDay
+    []
   );
   const bl = computeBaselineFromAgg(baselineAgg);
   return {
