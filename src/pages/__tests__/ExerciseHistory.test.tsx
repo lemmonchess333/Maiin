@@ -57,6 +57,9 @@ vi.mock("@/components/ExerciseFormContent", () => ({
 }));
 import ExerciseHistory from "../ExerciseHistory";
 import { localDateString } from "@/lib/dateHelpers";
+import { AuthUidContext } from "@/lib/auth";
+import { createCustomExercise } from "@/lib/customExercises";
+import { categoryFigureUri } from "@/lib/muscleFigureSvg";
 
 /**
  * A session date inside the page's DEFAULT range pill.
@@ -78,7 +81,7 @@ const RECENT_SESSION_DATE = localDateString(
   new Date(Date.now() - 7 * 86_400_000)
 );
 
-function renderAt(name: string, tab?: "form") {
+function renderAt(name: string, tab?: "form", uid?: string) {
   return render(
     <MemoryRouter
       initialEntries={[
@@ -89,7 +92,14 @@ function renderAt(name: string, tab?: "form") {
       ]}
     >
       <Routes>
-        <Route path="/history/exercise/:name" element={<ExerciseHistory />} />
+        <Route
+          path="/history/exercise/:name"
+          element={
+            <AuthUidContext.Provider value={uid}>
+              <ExerciseHistory />
+            </AuthUidContext.Provider>
+          }
+        />
       </Routes>
     </MemoryRouter>
   );
@@ -109,6 +119,65 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
   it("requests COMPLETE lifetime workout coverage (packet 16)", () => {
     renderAt("Bench Press");
     expect(workoutsMock.spy).toHaveBeenCalledWith({ coverage: "complete" });
+  });
+
+  it("uses a renamed lift's verified muscles only for the account that created it", () => {
+    const lift = createCustomExercise("history-owner", {
+      name: "Low cable pull",
+      category: "Back",
+      equipment: "Cable Machine",
+    });
+    expect(lift).not.toBeNull();
+    const name = "My old row";
+    workoutsMock.value = {
+      loading: false,
+      workouts: [
+        {
+          id: "w1",
+          date: RECENT_SESSION_DATE,
+          exercises: [
+            {
+              exerciseName: name,
+              exerciseId: lift?.id,
+              category: "Full Body",
+              sets: [{ weightKg: 30, reps: 8 }],
+            },
+          ],
+        },
+      ],
+    } as any;
+    const owner = renderAt(name, undefined, "history-owner");
+    const figure = 'img[src^="data:image/svg+xml"]';
+    expect(owner.container.querySelector(figure)).toHaveAttribute(
+      "src",
+      categoryFigureUri("Back")
+    );
+    owner.unmount();
+    const other = renderAt(name, undefined, "different-account");
+    expect(other.container.querySelector(figure)).toBeNull();
+  });
+
+  it("keeps released artwork for a catalogue lift logged under another name", () => {
+    workoutsMock.value = {
+      loading: false,
+      workouts: [
+        {
+          id: "w1",
+          date: RECENT_SESSION_DATE,
+          exercises: [
+            {
+              exerciseName: "Back Squat",
+              exerciseId: "squat",
+              sets: [{ weightKg: 60, reps: 8 }],
+            },
+          ],
+        },
+      ],
+    } as any;
+    const { container } = renderAt("Back Squat");
+    expect(
+      container.querySelector('img[src$="form-art/squat.webp"]')
+    ).toBeTruthy();
   });
 
   it("not-found: a name absent from logs AND the DB renders the hexagon EmptyState with a Browse-exercises action", () => {

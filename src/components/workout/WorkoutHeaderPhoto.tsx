@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { clearLiftPhoto, liftPhotoFrame } from "@/lib/liftHeaderPhoto";
-import { DURATION_SLOW, EASE_MOVE_CSS } from "@/lib/motion";
+import { EASE_MOVE_CSS } from "@/lib/motion";
 
 /** Only a launch from a visible, loaded Home hero has a photo to contract.
  * The fixed slot keeps Finish and Close still. Change the clipping box
@@ -31,7 +31,7 @@ export default function WorkoutHeaderPhoto({ dayName }: { dayName: string }) {
           height: `${to.height}px`,
         },
       ],
-      { duration: DURATION_SLOW * 1000, easing: EASE_MOVE_CSS }
+      { duration: 500, easing: EASE_MOVE_CSS }
     );
     return () => slide.cancel();
   }, [frame, reduced]);

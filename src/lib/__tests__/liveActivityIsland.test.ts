@@ -195,17 +195,21 @@ describe("the island shared with music", () => {
 });
 
 describe("the Lock Screen card, which an iPhone without an island shows", () => {
-  it("keeps Wid2's figures, not the island's", async () => {
+  it("keeps the set and run figures and fits rest inside the segmented rim", async () => {
     const run = await startedRun();
     const runFigure = walk(run.layout).find(
       (el) => prop(el, "text") === "{{distanceValue}}"
     )!;
     expect(prop(runFigure, "fontSize")).toBe(34);
-    // Wid2 call 2: the rest is the lift's card at the run's size, where the
-    // rest-only card drew it at 28.
+    // Section 30 keeps the native clock inside the 90 pt segmented frame.
+    // The 68 pt centre must leave room for the outer marks.
     const rest = await startedRest();
     const restFigure = walk(rest.layout).find((el) => el.type === "timer")!;
-    expect(prop(restFigure, "fontSize")).toBe(34);
+    expect(prop(restFigure, "fontSize")).toBe(23);
+    expect(prop(restFigure, "width")).toBe(68);
+    expect(
+      walk(rest.layout).some((el) => prop(el, "asset") === "rest-dial")
+    ).toBe(true);
     // A set's weight and reps is longer than a countdown, so a little
     // smaller.
     const set = await startedSet();

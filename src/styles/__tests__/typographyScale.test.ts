@@ -215,7 +215,7 @@ describe("typography scale contracts", () => {
       "styles/components.css",
     ]);
     const SETS_IT =
-      /["']@fontsource-variable\/archivo|["']@\/styles\/archivo-cover|["']Archivo (?:Variable|Cover)["']|--font-arena/;
+      /["']@fontsource-variable\/archivo|["']@\/styles\/archivo-cover|["']Archivo (?:Variable|Cover)["']|font-arena/;
     const found: string[] = [];
     const visit = (dir: string) => {
       for (const name of readdirSync(dir)) {

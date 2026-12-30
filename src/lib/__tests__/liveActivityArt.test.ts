@@ -49,7 +49,12 @@ describe("the Live Activity's drawings", () => {
       .filter((entry) => entry.endsWith(".imageset"))
       .map((entry) => entry.replace(/\.imageset$/, ""))
       .sort();
-    expect(sets).toEqual([...names].sort());
+    expect(sets).toEqual([...names, "rest-dial"].sort());
+    const dial = readFileSync(
+      resolve(catalog, "rest-dial.imageset/rest-dial.svg"),
+      "utf8"
+    );
+    expect(dial.match(/<path /g)).toHaveLength(48);
   });
 
   it("draws each pose at 2x and 3x of one height, inside the card", () => {

@@ -10,7 +10,9 @@ import Collapse from "@/components/ui/Collapse";
 import PageShell from "@/components/ui/PageShell";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { useWorkouts } from "@/hooks/useWorkouts";
-import { EXERCISES } from "@/lib/exercises";
+import { EXERCISES, findCatalogueExercise } from "@/lib/exercises";
+import { useUidForStorageKey } from "@/lib/auth";
+import { useCustomExercises } from "@/lib/customExercises";
 import { epley1RMExact } from "@/lib/analytics";
 import {
   formatDayMonth,
@@ -83,6 +85,7 @@ type Metric = "1RM" | "Max Weight" | "Volume";
 interface SessionSummary {
   /** The saved workout this session is part of: its row opens it. */
   workoutId: string;
+  exerciseId?: string;
   /** What that workout is called: "Push". */
   title: string;
   date: string;
@@ -163,6 +166,9 @@ export default function ExerciseHistory() {
     () => EXERCISES.find((e) => e.name === decodedName),
     [decodedName]
   );
+  const { exercises: customExercises } = useCustomExercises(
+    useUidForStorageKey()
+  );
   const isBodyweight = exercise?.equipment === "Bodyweight";
   // A barbell lift has a board of the people you follow (Run30 call 3).
   const boardId = hasLiftBoard(exercise?.id) ? exercise?.id : undefined;
@@ -228,6 +234,7 @@ export default function ExerciseHistory() {
       }
       out.push({
         workoutId: w.id,
+        exerciseId: entries[0].exerciseId,
         title: workoutTitle(w),
         date: w.date,
         loggedAtMs: createdAtMs(w.createdAt),
@@ -426,8 +433,18 @@ export default function ExerciseHistory() {
   const shownSets =
     shown?.topSet &&
     sessionSetsLine(shown.sets, shown.topSet, isTimed, liftUnit, exercise?.id);
-  const cutout = getFormArtCutout(exercise?.id ?? decodedName);
-  const muscles = cutout ? null : categoryFigureUri(exercise?.category ?? "");
+  // A custom lift can be renamed. Prefer its saved ID and use only this
+  // account's registry. Unknown imports can carry a placeholder "Full Body"
+  // category, so the workout row alone cannot tell us which muscles to draw.
+  const drawing = shown?.exerciseId
+    ? (customExercises.find((item) => item.id === shown.exerciseId) ??
+      findCatalogueExercise(shown.exerciseId) ??
+      exercise)
+    : (exercise ??
+      customExercises.find((item) => item.name === decodedName) ??
+      findCatalogueExercise(decodedName));
+  const cutout = getFormArtCutout(drawing?.id ?? decodedName);
+  const muscles = cutout ? null : categoryFigureUri(drawing?.category ?? "");
 
   return (
     <PageShell

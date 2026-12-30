@@ -28,10 +28,15 @@ vi.mock("recharts", function () {
 });
 
 const profileRef: { current: any } = { current: null };
+const updateProfile = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth", function () {
   return {
     useAuth: function () {
-      return { user: { uid: "u1" }, profile: profileRef.current };
+      return {
+        user: { uid: "u1" },
+        profile: profileRef.current,
+        updateProfile,
+      };
     },
     useUid: function () {
       return "u1";
@@ -90,6 +95,25 @@ describe("TrendWeight — #984 hide the number", function () {
     });
     // A kg figure is rendered in the header (the non-hidden path).
     expect(screen.getAllByText(/kg/).length).toBeGreaterThan(0);
+  });
+
+  it("hides the numbers from the chart itself, and says so when that isn’t saved", async function () {
+    profileRef.current = { preferredWeightUnit: "kg", hideWeightNumber: false };
+    updateProfile.mockResolvedValue({ ok: false });
+    const { rerender } = render(<TrendWeight />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Hide weight numbers" })
+    );
+    expect(updateProfile).toHaveBeenCalledWith({ hideWeightNumber: true });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t change weight visibility. Try again."
+    );
+    profileRef.current = { preferredWeightUnit: "kg", hideWeightNumber: true };
+    rerender(<TrendWeight timeRange="1M" />);
+    expect(
+      screen.getByRole("button", { name: "Show weight numbers" })
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("weight-figure")).toBeNull();
   });
 
   it("renders stone and pounds in the header when preferredWeightUnit is st", async function () {

@@ -177,7 +177,11 @@ describe("DataExportSection", () => {
     render(<DataExportSection user={USER} />);
     fireEvent.click(screen.getByRole("button", { name: /export all data/i }));
 
-    await waitFor(() => expect(exportAllDataJSON).toHaveBeenCalledWith("u1"));
+    await waitFor(() =>
+      expect(exportAllDataJSON).toHaveBeenCalledWith("u1", {
+        includeMeasurements: false,
+      })
+    );
     await waitFor(() => expect(shareFile).toHaveBeenCalledOnce());
     const file = sharedFile();
     expect(file.name).toMatch(/^tropos-all-data-\d{4}-\d{2}-\d{2}\.json$/);
@@ -186,6 +190,22 @@ describe("DataExportSection", () => {
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith("All data exported")
     );
+  });
+
+  it("includes private tape history for one full export only", async () => {
+    render(<DataExportSection user={USER} />);
+    const toggle = screen.getByRole("switch", {
+      name: "Include tape measurements",
+    });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("button", { name: /export all data/i }));
+    await waitFor(() =>
+      expect(exportAllDataJSON).toHaveBeenCalledWith("u1", {
+        includeMeasurements: true,
+      })
+    );
+    expect(toggle).toHaveAttribute("aria-checked", "false");
   });
 
   it("routes each button to its OWN exporter", async () => {

@@ -370,6 +370,8 @@ durations (pinned by `motionCurves.test.ts`):
 - **Under a finger** (`buttonClasses.ts`, all in 120 ms): a card gives 2%
   (`PRESS_CARD`), a button 3% (`PRESS_BUTTON`), a round button 5% (`PRESS_ROUND`),
   and a card that is a photograph also darkens by 12% (`PRESS_PHOTO`).
+  Settings' pills ask for a lighter one, 1.5% in 80 ms (`refinedPress` on
+  `SegmentedControl`).
 
 **Motion rules:**
 
@@ -390,6 +392,15 @@ mixed and rest days. Never add a loading delay for the animation.
 Fade in place with Reduce Motion. A screen that cannot show Home never
 waits for the mark. The diary can finish loading after the training card
 is visible. Keep the original full-page timing for comparisons.
+
+### Rest, recovery and progress
+
+- **Between sets** uses the 26 v2 clock. At 390 × 844 the face is 336 px with figures up to 82 px. Use the paired `--ds-dial-*` tokens for the surface, lilac halo, ticks and transport. The compact bar opens in 460 ms and closes in 380 ms. The marker follows the deadline. The last of 90 rays goes dark at zero. Only the clock reveals the presets and Undo in the full view. The logged row opens Edit. The Lock Screen uses a static segmented rim and a system clock.
+- **Shorter lift** keeps the drawings in place while the set bars and selector travel for 335 ms. The solid pill clips a second copy of its labels so they stay legible as it moves. Only the original labels enter the accessibility tree. Wrapped controls keep their usual layout.
+- **Rest day** keeps the Home photograph. Take a minute starts six breaths on the theme’s default landscape. Changing scenery pauses the exercise and offers four scenes. Leave the words, time and controls available with reduced motion.
+- **Progress → Body** keeps dated chest, waist and hip entries private to the account. Only draw bands for readings the person entered. A chart selection sticks to a date until changed. Latest returns to the most recent reading. Respect the hidden weight preference throughout.
+- **First week** uses the first lift medal after a successful save. Its 540 ms reveal and 850 ms reflection play once per appearance. Weekly review fans out the actual session covers over 610 ms with 55 ms between starts, then settles them into the row in 550 ms.
+- **Social** uses event photography on the ticket. Keep member photos on their own posts. Open the ticket in 450 ms and change its tab in 300 ms. Use the hand for Props and keep Cheer anonymous. With reduced motion, show the result immediately.
 
 ### Training, diary and sharing interactions
 

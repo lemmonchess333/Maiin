@@ -34,8 +34,8 @@ import {
 } from "firebase/firestore";
 import {
   formatDayMonthYear,
+  formatShortWeekdayDayMonth,
   joinFacts,
-  formatWeekdayDayMonthYear,
 } from "@/utils/formatters";
 import {
   ChevronLeft,
@@ -87,7 +87,7 @@ import {
   raceEventPlanDistance,
   type SpaceEventInfo,
 } from "@/features/spaces/spaceDefs";
-import { raceDistanceLabel } from "@/features/spaces/raceBrowse";
+import RaceTicket from "@/features/spaces/RaceTicket";
 import { raceEntryLink } from "@/features/spaces/raceEntry";
 import {
   raceEventDates,
@@ -187,8 +187,16 @@ function RaceEventHeader({
   const shortDay = formatRaceEventDate(event);
   const entry = raceEntryLink(event, todayKey);
 
+  // The countdown and circle share one finish date. Before assignment,
+  // use the first day still ahead. The ticket keeps the full weekend.
+  const goalDate = isYourRace && profile?.raceGoal?.targetDate;
+  const targetDate =
+    goalDate && dates.includes(goalDate)
+      ? goalDate
+      : trainingDate || dates.find((date) => date >= todayKey) || event.dateKey;
   const daysToGo = Math.round(
-    (parseLocalDate(dates[0]).getTime() - parseLocalDate(todayKey).getTime()) /
+    (parseLocalDate(targetDate).getTime() -
+      parseLocalDate(todayKey).getTime()) /
       86_400_000
   );
   const elevation = event.elevation && ELEVATION_LABEL[event.elevation];
@@ -201,6 +209,10 @@ function RaceEventHeader({
         {past ? (
           <p className="text-h3 font-bold text-foreground">
             Next date to be announced
+          </p>
+        ) : daysToGo < 0 ? (
+          <p className="text-h3 font-bold text-foreground">
+            Your race day has passed
           </p>
         ) : daysToGo > 0 ? (
           <p data-testid="race-days-to-go" className="text-foreground">
@@ -229,12 +241,12 @@ function RaceEventHeader({
             value={trainingDate}
             onChange={(e) => setChosenDay(e.target.value)}
           >
-            <option value="">Choose the day on your entry</option>
+            <option value="">Choose a day</option>
             {dates
               .filter((d) => d >= todayKey)
               .map((d) => (
                 <option key={d} value={d}>
-                  {formatWeekdayDayMonthYear(parseLocalDate(d))}
+                  {formatShortWeekdayDayMonth(parseLocalDate(d))}
                 </option>
               ))}
           </Select>
@@ -312,13 +324,13 @@ function RaceEventHeader({
               <ExternalLink className="size-4 shrink-0" aria-hidden />
             </a>
           )}
-          {!past && (
+          {targetDate >= todayKey && (
             <Button
               variant="secondary"
               onClick={() => {
                 haptic("light");
                 navigate(
-                  `/social?tab=together&circleCreate=race&circleTitle=${encodeURIComponent(name)}&circleDate=${encodeURIComponent(event.dateKey)}`
+                  `/social?tab=together&circleCreate=race&circleTitle=${encodeURIComponent(name)}&circleDate=${encodeURIComponent(targetDate)}`
                 );
               }}
             >
@@ -473,7 +485,7 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
     searchParams.get("view") === "sessions" ? "sessions" : "posts";
   const showMembersView = (view: MembersView) => {
     const next = new URLSearchParams(searchParams);
-    if (view === "sessions") next.set("view", "sessions");
+    if (view === "sessions" || def?.kind === "race") next.set("view", view);
     else next.delete("view");
     setSearchParams(next, { replace: true });
   };
@@ -501,8 +513,9 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
     if (!composeReady) return;
     const next = new URLSearchParams(searchParams);
     next.delete("compose");
+    if (def?.kind === "race") next.set("view", "posts");
     setSearchParams(next, { replace: true });
-  }, [composeReady, searchParams, setSearchParams]);
+  }, [composeReady, def?.kind, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!def || !spaceId) return;
@@ -657,6 +670,12 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
     capped: week.capped,
   });
 
+  // Keep the race tab in the URL so opening a session and coming back
+  // restores the discussion. Compose links land on the discussion as well.
+  const raceDiscussion =
+    composeRequested ||
+    searchParams.get("view") === "posts" ||
+    membersView === "sessions";
   const renderPost = (post: PostItem) => (
     <div key={post.id} className="ds-cv-feed-item [--feed-gap:16px]">
       <SpacePostCard
@@ -675,12 +694,90 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
     </div>
   );
 
+  const heroWords = (
+    <div
+      ref={heroLinesPending ? undefined : measureHeroWords}
+      className="flex flex-wrap items-end gap-x-3 gap-y-2 pt-6 [&_button]:pointer-events-auto"
+      style={heroHeld ? { minHeight: heroWordsHeight } : undefined}
+    >
+      <div
+        className={cn(
+          "@container min-w-[min(100%,10em)] flex-1",
+          heroHeld && "self-start"
+        )}
+      >
+        <HeroTitle as="h1" title={def.name} />
+        {resolvedEvent && (
+          <p className="mt-2 text-sm font-semibold text-white">
+            {resolvedEvent.city} {resolvedEvent.countryFlag}
+          </p>
+        )}
+        <p
+          className={cn(
+            "text-sm font-medium text-white",
+            resolvedEvent ? "mt-0.5" : "mt-2"
+          )}
+        >
+          {meta}
+        </p>
+        {/* The Space's week, in figures that name no one (Run27
+                call 11). Only once enough members trained. */}
+        {weekLine && (
+          <p
+            className="mt-0.5 text-sm font-semibold text-white"
+            data-testid="space-week"
+          >
+            {weekLine}
+          </p>
+        )}
+        {/* Your plan group: the people training for your race. */}
+        {planGroupLine && (
+          <p
+            className="mt-0.5 text-sm font-semibold text-white"
+            data-testid="plan-group-hero"
+          >
+            {planGroupLine}
+          </p>
+        )}
+      </div>
+      {/* Join is a generic action, so it is neutral (DS4 call 1). On a
+              race's space the race's own "Train for this race" is the
+              page's one filled button, so Join there is the quiet chip
+              Joined is drawn as. */}
+      {joined === false && (
+        <Button
+          variant={isRace ? "ghost" : "neutral"}
+          className={cn("rounded-full px-5 shrink-0", isRace && PHOTO_CHIP)}
+          style={isRace ? { background: THEME.scrim } : undefined}
+          loading={busy}
+          onClick={join}
+        >
+          Join
+        </Button>
+      )}
+      {joined === true && (
+        <Button
+          variant="ghost"
+          className={cn("shrink-0 rounded-full px-4", PHOTO_CHIP)}
+          style={{ background: THEME.scrim }}
+          leftIcon={<Check className="size-4" />}
+          aria-label={`Joined. Leave ${def.name}`}
+          aria-haspopup="dialog"
+          disabled={busy}
+          onClick={() => {
+            haptic("light");
+            setConfirmLeave(true);
+          }}
+        >
+          Joined
+        </Button>
+      )}
+    </div>
+  );
   return (
     <div className="pb-6">
-      {/* The photograph runs from the top of the screen, behind Back and
-          Share, down to the Space's name, as Home's does: this is the
-          Space's picture. It was a card inside the margins, half the
-          height. Back and Share are the discs a run's map has. */}
+      {/* Keep the controls above race tickets and over the full-bleed
+          photo in interest spaces. */}
       <div className="flex items-center justify-between">
         <MapDisc
           icon={ChevronLeft}
@@ -698,108 +795,55 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
           data-testid="space-share"
         />
       </div>
-      <PhotoHeroFrame
-        photo={photo}
-        short
-        preview={
-          photo ? undefined : (
-            <Icon
-              size={140}
-              className="absolute -right-4 -bottom-8 -rotate-10 opacity-20"
-              style={{ color: accent }}
-              aria-hidden
-            />
-          )
-        }
-      >
-        {/* Join or Joined drops under the name where the two do not fit
-            side by side (larger text), rather than squeezing the name
-            out of its column. The page's own taps are off on the
-            photograph's words, so the button takes its back. */}
-        <div
-          ref={heroLinesPending ? undefined : measureHeroWords}
-          className="flex flex-wrap items-end gap-x-3 gap-y-2 pt-6 [&_button]:pointer-events-auto"
-          style={heroHeld ? { minHeight: heroWordsHeight } : undefined}
+      {resolvedEvent ? (
+        <RaceTicket event={resolvedEvent} photo={photo}>
+          {heroWords}
+        </RaceTicket>
+      ) : (
+        <PhotoHeroFrame
+          photo={photo}
+          short
+          preview={
+            photo ? undefined : (
+              <Icon
+                size={140}
+                className="absolute -right-4 -bottom-8 -rotate-10 opacity-20"
+                style={{ color: accent }}
+                aria-hidden
+              />
+            )
+          }
         >
-          <div
-            className={cn(
-              "@container min-w-[min(100%,10em)] flex-1",
-              heroHeld && "self-start"
-            )}
-          >
-            <HeroTitle as="h1" title={def.name} />
-            {resolvedEvent && (
-              <p className="mt-2 text-sm font-semibold text-white">
-                {joinFacts([
-                  raceDistanceLabel(resolvedEvent),
-                  `${resolvedEvent.city} ${resolvedEvent.countryFlag}`,
-                ])}
-              </p>
-            )}
-            <p
-              className={cn(
-                "text-sm font-medium text-white",
-                resolvedEvent ? "mt-0.5" : "mt-2"
-              )}
-            >
-              {meta}
-            </p>
-            {/* The Space's week, in figures that name no one (Run27
-                call 11). Only once enough members trained. */}
-            {weekLine && (
-              <p
-                className="mt-0.5 text-sm font-semibold text-white"
-                data-testid="space-week"
-              >
-                {weekLine}
-              </p>
-            )}
-            {/* Your plan group: the people training for your race. */}
-            {planGroupLine && (
-              <p
-                className="mt-0.5 text-sm font-semibold text-white"
-                data-testid="plan-group-hero"
-              >
-                {planGroupLine}
-              </p>
-            )}
-          </div>
-          {/* Join is a generic action, so it is neutral (DS4 call 1). On a
-              race's space the race's own "Train for this race" is the
-              page's one filled button, so Join there is the quiet chip
-              Joined is drawn as. */}
-          {joined === false && (
-            <Button
-              variant={isRace ? "ghost" : "neutral"}
-              className={cn("rounded-full px-5 shrink-0", isRace && PHOTO_CHIP)}
-              style={isRace ? { background: THEME.scrim } : undefined}
-              loading={busy}
-              onClick={join}
-            >
-              Join
-            </Button>
-          )}
-          {joined === true && (
-            <Button
-              variant="ghost"
-              className={cn("shrink-0 rounded-full px-4", PHOTO_CHIP)}
-              style={{ background: THEME.scrim }}
-              leftIcon={<Check className="size-4" />}
-              aria-label={`Joined. Leave ${def.name}`}
-              aria-haspopup="dialog"
-              disabled={busy}
-              onClick={() => {
-                haptic("light");
-                setConfirmLeave(true);
-              }}
-            >
-              Joined
-            </Button>
-          )}
-        </div>
-      </PhotoHeroFrame>
+          {heroWords}
+        </PhotoHeroFrame>
+      )}
 
-      <div className="space-y-4 pt-6">
+      <div
+        className={cn(
+          "space-y-4",
+          resolvedEvent ? "pt-4 race-ticket-details" : "pt-6"
+        )}
+      >
+        {resolvedEvent && (
+          <SegmentedControl
+            ariaLabel="Race space"
+            options={[
+              { value: "race", label: "Race day" },
+              { value: "discussion", label: "Discussion" },
+            ]}
+            value={raceDiscussion ? "discussion" : "race"}
+            onChange={(value) => {
+              haptic("light");
+              if (value === "discussion") showMembersView("posts");
+              else {
+                const next = new URLSearchParams(searchParams);
+                next.delete("view");
+                next.delete("compose");
+                setSearchParams(next, { replace: true });
+              }
+            }}
+          />
+        )}
         <p className="text-sm text-muted-foreground">{def.tagline}</p>
 
         {/* A restricted account can read a Space and leave it, but not
@@ -807,7 +851,7 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
         {restricted && <RestrictedNotice />}
 
         {def.kind === "race" && resolvedEvent && (
-          <>
+          <div hidden={raceDiscussion} className="space-y-4">
             <RaceEventHeader
               spaceId={def.id}
               name={def.name}
@@ -816,106 +860,107 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
             {/* SOC-P2f — opt-in public race identity; renders only when
                 this space is bound to the viewer's own race goal. */}
             <RaceIdentityToggle spaceId={def.id} />
-          </>
+          </div>
         )}
 
-        {(posts === null && !postsFailed) || !blockedReady ? (
-          MEMBERS_PLACEHOLDER
-        ) : (
-          <>
-            {pinnedPosts.map(renderPost)}
+        {(!resolvedEvent || raceDiscussion) &&
+          ((posts === null && !postsFailed) || !blockedReady ? (
+            MEMBERS_PLACEHOLDER
+          ) : (
+            <>
+              {pinnedPosts.map(renderPost)}
 
-            <section className="space-y-2">
-              <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2">
-                <SectionHeading>From members</SectionHeading>
-                {membersView === "posts" &&
-                  joined === true &&
-                  memberPosts.length > 0 && (
-                    <Button
-                      variant="secondary"
-                      className="rounded-full"
-                      leftIcon={<PenLine className="size-4" />}
-                      onClick={() => openComposer(false)}
-                    >
-                      Write a post
-                    </Button>
-                  )}
-              </div>
-              <SegmentedControl
-                ariaLabel="Members’ posts or sessions"
-                size="sm"
-                options={MEMBERS_VIEWS}
-                value={membersView}
-                onChange={(view) => {
-                  haptic("light");
-                  showMembersView(view);
-                }}
-              />
-              {membersView === "sessions" ? (
-                <SectionErrorBoundary sectionName="space-sessions">
-                  <Suspense fallback={SESSIONS_PLACEHOLDER}>
-                    <SpaceSessionList
-                      spaceId={def.id}
-                      accent={accent}
-                      followAuthor={!restricted}
-                    />
-                  </Suspense>
-                </SectionErrorBoundary>
-              ) : posts === null && postsFailed ? (
-                <ErrorState
-                  title="Couldn’t load posts"
-                  description="Check your connection and try again."
-                  retry={{
-                    onClick: () => {
-                      setPostsFailed(false);
-                      setReloadNonce((n) => n + 1);
-                    },
+              <section className="space-y-2">
+                <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2">
+                  <SectionHeading>From members</SectionHeading>
+                  {membersView === "posts" &&
+                    joined === true &&
+                    memberPosts.length > 0 && (
+                      <Button
+                        variant="secondary"
+                        className="rounded-full"
+                        leftIcon={<PenLine className="size-4" />}
+                        onClick={() => openComposer(false)}
+                      >
+                        Write a post
+                      </Button>
+                    )}
+                </div>
+                <SegmentedControl
+                  ariaLabel="Members’ posts or sessions"
+                  size="sm"
+                  options={MEMBERS_VIEWS}
+                  value={membersView}
+                  onChange={(view) => {
+                    haptic("light");
+                    showMembersView(view);
                   }}
                 />
-              ) : memberPosts.length === 0 && !hasMore ? (
-                <EmptyState
-                  icon={MessagesSquare}
-                  headline="No posts from members yet"
-                  sub={
-                    joined === true
-                      ? "Share a session, ask a question, or say what you’re training for."
-                      : joined === false
-                        ? "Join to post here."
-                        : undefined
-                  }
-                  accent={accent}
-                  compact
-                  // A visitor's one action is Join, at the top of the page.
-                  action={
-                    joined !== true
-                      ? undefined
-                      : sessions.length > 0
-                        ? {
-                            label: "Share your last session",
-                            onClick: () => openComposer(true),
-                          }
-                        : {
-                            label: "Write a post",
-                            onClick: () => openComposer(false),
-                          }
-                  }
-                />
-              ) : (
-                memberPosts.map(renderPost)
-              )}
-              {membersView === "posts" && posts !== null && hasMore && (
-                <Button
-                  variant="ghost"
-                  fullWidth
-                  loading={loadingMore}
-                  onClick={() => void loadMore()}
-                >
-                  Load more posts
-                </Button>
-              )}
-            </section>
-          </>
-        )}
+                {membersView === "sessions" ? (
+                  <SectionErrorBoundary sectionName="space-sessions">
+                    <Suspense fallback={SESSIONS_PLACEHOLDER}>
+                      <SpaceSessionList
+                        spaceId={def.id}
+                        accent={accent}
+                        followAuthor={!restricted}
+                      />
+                    </Suspense>
+                  </SectionErrorBoundary>
+                ) : posts === null && postsFailed ? (
+                  <ErrorState
+                    title="Couldn’t load posts"
+                    description="Check your connection and try again."
+                    retry={{
+                      onClick: () => {
+                        setPostsFailed(false);
+                        setReloadNonce((n) => n + 1);
+                      },
+                    }}
+                  />
+                ) : memberPosts.length === 0 && !hasMore ? (
+                  <EmptyState
+                    icon={MessagesSquare}
+                    headline="No posts from members yet"
+                    sub={
+                      joined === true
+                        ? "Share a session, ask a question, or say what you’re training for."
+                        : joined === false
+                          ? "Join to post here."
+                          : undefined
+                    }
+                    accent={accent}
+                    compact
+                    // A visitor's one action is Join, at the top of the page.
+                    action={
+                      joined !== true
+                        ? undefined
+                        : sessions.length > 0
+                          ? {
+                              label: "Share your last session",
+                              onClick: () => openComposer(true),
+                            }
+                          : {
+                              label: "Write a post",
+                              onClick: () => openComposer(false),
+                            }
+                    }
+                  />
+                ) : (
+                  memberPosts.map(renderPost)
+                )}
+                {membersView === "posts" && posts !== null && hasMore && (
+                  <Button
+                    variant="ghost"
+                    fullWidth
+                    loading={loadingMore}
+                    onClick={() => void loadMore()}
+                  >
+                    Load more posts
+                  </Button>
+                )}
+              </section>
+            </>
+          ))}
       </div>
 
       <ConfirmDialog

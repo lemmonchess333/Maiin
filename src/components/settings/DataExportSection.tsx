@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Download, Ruler } from "lucide-react";
+import { Toggle } from "@/components/ui/Toggle";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
 import { toast } from "@/lib/toast";
 import { shareFile } from "@/lib/shareFile";
@@ -58,6 +59,8 @@ export default function DataExportSection({
   emailConsent,
   emailsLive = EMAIL_UPDATES_LIVE,
 }: DataExportSectionProps) {
+  const [includeFor, setIncludeFor] = useState<string | null>(null);
+  const includeMeasurements = !!user && user.uid === includeFor;
   const [exporting, setExporting] = useState<string | null>(null);
   /* The email answers are part of the person's data (App1 Q55): when, how
      and to which words they said yes or no. Offered once the emails can be
@@ -67,6 +70,22 @@ export default function DataExportSection({
 
   return (
     <SettingsGroup title="Export">
+      <SettingsRow
+        icon={Ruler}
+        tone="body"
+        label="Include tape measurements"
+        description="For the next full backup only. Anyone with the file can read your measurements."
+        trailing={
+          <Toggle
+            label="Include tape measurements"
+            checked={includeMeasurements}
+            disabled={!user || exporting !== null}
+            onChange={() =>
+              setIncludeFor(includeMeasurements ? null : (user?.uid ?? null))
+            }
+          />
+        }
+      />
       {EXPORTS.map(({ label, key, name }) => (
         <SettingsRow
           key={key}
@@ -77,11 +96,14 @@ export default function DataExportSection({
           disabled={exporting !== null}
           onClick={async () => {
             if (!user) return;
+            if (key === "all") setIncludeFor(null);
             setExporting(key);
             try {
               const exp = await import("@/lib/export");
               if (key === "all") {
-                const json = await exp.exportAllDataJSON(user.uid);
+                const json = await exp.exportAllDataJSON(user.uid, {
+                  includeMeasurements,
+                });
                 await deliver(
                   exp.jsonFile(
                     json,

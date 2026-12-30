@@ -211,6 +211,7 @@ describe("the lift's Live Activity", () => {
       name: "Push",
       // The bench press leads the day and has a flipbook.
       art: "bench-press",
+      nextArt: "bench-press",
       set: {
         exerciseName: "Bench Press",
         setLabel: "Set 1 of 2",

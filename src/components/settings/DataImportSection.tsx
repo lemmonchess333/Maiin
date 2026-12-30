@@ -8,8 +8,11 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FileJson } from "lucide-react";
 import type { User } from "firebase/auth";
+import type { ParsedJsonArchive } from "@/lib/jsonArchiveImport";
+import BackupRestoreSheet from "./BackupRestoreSheet";
 import RunImportSheet from "./RunImportSheet";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
+import { AccountChangedError } from "@/lib/accountCall";
 import { haptic } from "@/lib/haptic";
 import {
   importedRunsPath,
@@ -51,6 +54,10 @@ export default function DataImportSection({
   const [csvStatus, setCsvStatus] = useState<string | null>(null);
   const [weightStatus, setWeightStatus] = useState<string | null>(null);
   const [nutritionStatus, setNutritionStatus] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{
+    uid: string;
+    archive: ParsedJsonArchive;
+  } | null>(null);
   const [archiveStatus, setArchiveStatus] = useState<string | null>(null);
   /** Each run file of the last import and what came of it. */
   const [runResults, setRunResults] = useState<RunFileResult[]>([]);
@@ -312,30 +319,61 @@ export default function DataImportSection({
       return;
     }
 
-    setArchiveStatus("Restoring…");
+    setArchiveStatus("Checking backup…");
     try {
       const jsonText = await file.text();
-      const { JsonArchiveImportError, importFullBackupJson } =
+      const { JsonArchiveImportError, parseFullBackupJson } =
         await import("@/lib/jsonArchiveImport");
       try {
-        const result = await importFullBackupJson(user.uid, jsonText, {
-          weightKg,
-          onProgress: ({ written, total }) =>
-            setArchiveStatus(formatProgress("Restoring", written, total)),
-        });
-        const unit = result.totalItems === 1 ? "record" : "records";
-        toast.success(`Restored ${result.totalItems} ${unit} from backup`);
+        const archive = parseFullBackupJson(jsonText, { weightKg });
+        setPreview({ uid: user.uid, archive });
       } catch (err) {
-        if (err instanceof JsonArchiveImportError) {
-          toast.error(err.message);
-        } else {
-          toast.error("Couldn’t restore this backup file. Try again.");
-          logger.error(err);
-        }
+        if (err instanceof JsonArchiveImportError) toast.error(err.message);
+        else throw err;
       }
     } catch (err) {
       toast.error("Couldn’t read this file. Try again.");
       logger.error(err);
+    } finally {
+      setArchiveStatus(null);
+    }
+  };
+
+  const restoreBackup = async (includeMeasurements: boolean) => {
+    if (!preview || preview.uid !== user?.uid || archiveStatus) return;
+    setPreview(null);
+    setArchiveStatus("Restoring…");
+    try {
+      const { JsonArchiveImportError, restoreParsedBackup } =
+        await import("@/lib/jsonArchiveImport");
+      try {
+        const { totalItems, existingMeasurements } = await restoreParsedBackup(
+          preview.uid,
+          preview.archive,
+          {
+            includeMeasurements,
+            onProgress: ({ written, total }) =>
+              setArchiveStatus(formatProgress("Restoring", written, total)),
+          }
+        );
+        if (!totalItems) {
+          toast.success("These measurements are already in your account.");
+          return;
+        }
+        const unit = totalItems === 1 ? "record" : "records";
+        const kept = existingMeasurements
+          ? ". Kept your existing measurements."
+          : "";
+        toast.success(`Restored ${totalItems} ${unit} from backup${kept}`);
+      } catch (err) {
+        if (err instanceof JsonArchiveImportError) toast.error(err.message);
+        else throw err;
+      }
+    } catch (err) {
+      // The next account did not ask for this restore.
+      if (err instanceof AccountChangedError) return;
+      logger.error(err);
+      toast.error("Couldn’t finish restoring this backup. Try again.");
     } finally {
       setArchiveStatus(null);
     }
@@ -443,13 +481,20 @@ export default function DataImportSection({
           icon={FileJson}
           label="Tropos backup"
           description={
-            archiveStatus ?? "JSON with your workouts, runs, meals and weight"
+            archiveStatus ?? "Review a JSON backup before restoring it"
           }
           chevron={false}
           disabled={archiveStatus !== null || !user}
           onClick={() => archiveInputRef.current?.click()}
         />
       </SettingsGroup>
+      {preview && preview.uid === user?.uid && (
+        <BackupRestoreSheet
+          archive={preview.archive}
+          onClose={() => setPreview(null)}
+          onRestore={restoreBackup}
+        />
+      )}
       <RunImportSheet
         open={sheetOpen}
         results={runResults}

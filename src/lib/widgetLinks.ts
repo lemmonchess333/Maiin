@@ -18,6 +18,7 @@ import {
   HOME_WIDGET_LINK_ORIGIN,
   HOME_WIDGET_PATHS,
 } from "@/lib/homeWidgetContract";
+import { LIFT_ACTIVITY_LINK } from "@/lib/liftActivityLink";
 import { isNativePlatform } from "@/lib/platform";
 
 /** The parameter that marks an address as a widget's. */
@@ -81,24 +82,31 @@ let launchConsumed = false;
 /** Calls `onRoute` with the route of each widget tap, the one that started
  *  the app included. Resolves to the way to stop listening. */
 export async function listenForWidgetLinks(
-  onRoute: (route: string) => void
+  onRoute: (route: string) => void,
+  onLift?: () => void
 ): Promise<() => void> {
   if (!isNativePlatform()) return () => {};
   const { App } = await import("@capacitor/app");
   let live = true;
-  const listener = await App.addListener("appUrlOpen", ({ url }) => {
+  const receive = (url: unknown) => {
+    if (!live) return;
+    if (onLift && url === LIFT_ACTIVITY_LINK) {
+      launchConsumed = true;
+      onLift();
+      return;
+    }
     const route = widgetRoute(url);
-    if (!live || !route) return;
+    if (!route) return;
     launchConsumed = true;
     onRoute(route);
-  });
+  };
+  const listener = await App.addListener("appUrlOpen", ({ url }) =>
+    receive(url)
+  );
   if (!launchConsumed) {
     void App.getLaunchUrl()
       .then((launch) => {
-        const route = widgetRoute(launch?.url);
-        if (!live || launchConsumed || !route) return;
-        launchConsumed = true;
-        onRoute(route);
+        if (!launchConsumed) receive(launch?.url);
       })
       .catch(() => {});
   }

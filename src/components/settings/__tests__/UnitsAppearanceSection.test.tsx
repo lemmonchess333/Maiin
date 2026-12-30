@@ -99,17 +99,11 @@ describe("distance & pace unit toggle", () => {
   });
 
   it("names what it actually changes", () => {
-    /* "Distance & pace" rather than "Distance": the pace converts the
-       opposite way and is the half a user is most likely to be surprised
-       by. The example above shows the figures move, and the line under the
-       group names what it cannot show, the spoken cues —
-       because those all move too, and a user who flips this should not
-       have to discover that mid-run. */
     renderSection();
-    expect(screen.getByText("Distance & pace")).toBeTruthy();
+    expect(screen.getByText("Running")).toBeTruthy();
     expect(
       screen.getByText(
-        "Only how figures read. Your sessions stay the same, and spoken cues follow Distance & pace."
+        "Running changes distance, pace and spoken cues. Your saved sessions stay the same."
       )
     ).toBeTruthy();
   });

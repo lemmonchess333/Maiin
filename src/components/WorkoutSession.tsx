@@ -223,9 +223,9 @@ import { useScrollEdges } from "@/hooks/useScrollEdges";
 import WorkoutHeaderPhoto from "@/components/workout/WorkoutHeaderPhoto";
 import WorkoutProgress from "@/components/workout/WorkoutProgress";
 import {
-  adjustedRestTarget,
+  adjustRest,
   restEnd,
-  restLeft,
+  restartRestClock,
   toggleRest,
   type LiftRest,
 } from "@/lib/liftRest";
@@ -281,6 +281,7 @@ import ResumeWorkoutSheet, {
 } from "@/components/workout/ResumeWorkoutSheet";
 import { otherUnfinished, unfinishedWorkout } from "@/lib/unfinishedWorkout";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { returningToLift } from "@/lib/liftActivityLink";
 import { useLiftLiveActivity } from "@/hooks/useLiftLiveActivity";
 import { useWatchLiftCompanion } from "@/hooks/useWatchLiftCompanion";
 import { liftArtFor } from "@/lib/liveActivityArt";
@@ -1143,15 +1144,22 @@ export default function WorkoutSession({
       restTarget: target,
       restPausedAt: pausedAt,
     } = initialDraft;
+    const returning =
+      resumeDraft && returningToLift(user?.uid, initialDraft.completionId);
     if (
       typeof pausedAt === "number" &&
       pausedAt >= startedAt &&
       pausedAt < startedAt + target * 1000
     ) {
-      return { id: 1, startedAt, target, pausedAt };
+      return { id: 1, startedAt, target, pausedAt, expandOnStart: returning };
     }
     if (Date.now() - startedAt < target * 1000 + 60_000)
-      return { id: 1, startedAt, target };
+      return {
+        id: 1,
+        startedAt,
+        target,
+        expandOnStart: returning && Date.now() < startedAt + target * 1000,
+      };
     return null;
   });
   const isResting = rest !== null;
@@ -1677,6 +1685,9 @@ export default function WorkoutSession({
       : {
           name: dayLabel ?? liftDayLine(sessionName),
           art: leadArt,
+          nextArt: cursorSet
+            ? liftArtFor(sessionLeadArt([cursorSet.exercise])?.cutout.src)
+            : null,
           set:
             cursorSet && restNext
               ? {
@@ -1689,7 +1700,9 @@ export default function WorkoutSession({
                 }
               : null,
           setsDone: totalSetsCompleted,
-        }
+        },
+    user?.uid,
+    initialCompletionId
   );
 
   /* The exercise after this one that still has sets left (DS3 "Up next"):
@@ -1783,26 +1796,18 @@ export default function WorkoutSession({
   );
 
   const stopRest = useCallback(() => setRest(null), []);
+  const restartRest = useCallback((target: number) => {
+    const startedAt = Date.now();
+    // Keep the same saved set and the open dial, but reset the shared deadline.
+    setRest((prev) => prev && restartRestClock(prev, target, startedAt));
+  }, []);
   const toggleRestPause = useCallback(() => {
     const now = Date.now();
     setRest((prev) => prev && toggleRest(prev, now));
   }, []);
-  const extendRestFromWatch = useCallback((deltaSeconds: number) => {
+  const extendRest = useCallback((deltaSeconds: number) => {
     const now = Date.now();
-    setRest(
-      (prev) =>
-        prev && { ...prev, target: adjustedRestTarget(prev, deltaSeconds, now) }
-    );
-  }, []);
-  const syncRestTarget = useCallback((target: number) => {
-    const now = Date.now();
-    setRest((prev) => {
-      if (!prev || prev.target === target) return prev;
-      const updated = { ...prev, target };
-      if (prev.pausedAt !== undefined && restLeft(updated, now) === 0)
-        return toggleRest(updated, now);
-      return updated;
-    });
+    setRest((prev) => prev && adjustRest(prev, deltaSeconds, now));
   }, []);
 
   /* What the rest timer says to a screen reader (`RestAnnouncer`). */
@@ -2455,7 +2460,7 @@ export default function WorkoutSession({
         reps,
       }),
     onSkipRest: stopRest,
-    onExtendRest: extendRestFromWatch,
+    onExtendRest: extendRest,
   });
 
   /* Supersets (Mob1 call 2), from an exercise's menu: with the exercise
@@ -2568,21 +2573,21 @@ export default function WorkoutSession({
     return undefined;
   };
 
-  /* Undo is there for 4 seconds, or for as long as the set's rest runs:
+  /* Undo is there for 4 seconds, or for as long as the rest is on screen:
      leaving part way through it, Undo widened Log under the thumb about to
-     press it. */
+     press it. A rest that has reached zero stays until the next set or a
+     skip, and its clock still offers Undo and its saved row still opens
+     Edit, so neither goes at zero. */
   const undoSince = lastCompleted?.at;
-  const restEndsAt = rest ? restEnd(rest) : 0;
-  const restPaused = rest?.pausedAt !== undefined;
+  const resting = rest !== null;
   useEffect(() => {
-    if (undoSince === undefined || restPaused) return;
-    const until = Math.max(undoSince + 4000, restEndsAt);
+    if (undoSince === undefined || resting) return;
     const timer = setTimeout(
       () => setLastCompleted(null),
-      Math.max(0, until - Date.now())
+      Math.max(0, undoSince + 4000 - Date.now())
     );
     return () => clearTimeout(timer);
-  }, [undoSince, restEndsAt, restPaused]);
+  }, [undoSince, resting]);
 
   const handleUndo = () => {
     if (!lastCompleted) return;
@@ -4606,6 +4611,7 @@ export default function WorkoutSession({
                   initialTarget={rest.target}
                   pausedAt={rest.pausedAt}
                   onToggle={toggleRestPause}
+                  onRestart={restartRest}
                   title={dayLabel ?? liftDayLine(sessionName)}
                   saved={savedSet}
                   expandOnStart={rest.expandOnStart}
@@ -4626,7 +4632,7 @@ export default function WorkoutSession({
                   exerciseName={day.exercises[currentExIndex]?.name}
                   next={restNext}
                   onStop={stopRest}
-                  onTargetChange={syncRestTarget}
+                  onExtend={extendRest}
                   onAnnounce={announceRest}
                   coach={coach.rest}
                 />

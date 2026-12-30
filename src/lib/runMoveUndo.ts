@@ -3,8 +3,8 @@ import type { SavedRun } from "./savedRuns";
 import type { ScheduleDay } from "./scheduleUtils";
 import {
   canRescheduleRun,
-  computeRunMove,
   resolveRunMoveOptions,
+  runDaysAfterMove,
   runMoveCompletionEvidence,
   runMoveSourceSignature,
 } from "./runReschedule";
@@ -14,15 +14,22 @@ export type MoveSnapshot = {
   runs: ScheduledRunDay[];
   logged: readonly SavedRun[];
   layout: ScheduleDay[];
+  /** The planned runs already done: one done since a swap stays put. */
+  doneIds?: ReadonlySet<string>;
 };
-export function planUndo(snapshot: MoveSnapshot, id: string, target: number) {
+export function planUndo(
+  snapshot: MoveSnapshot,
+  id: string,
+  target: number,
+  /** The run it changed places with (D4), which goes back with it. */
+  swapWith?: ScheduledRunDay
+) {
   const { todayKey, runs, logged, layout } = snapshot;
   const source = runs.find((r) => r.id === id);
   if (!source?.date || source.date < todayKey) return null;
-  const patch = computeRunMove(source, target, layout);
-  if (!patch || patch.date === source.date) return null;
-  const moved = { ...source, ...patch };
-  const after = runs.map((r) => (r.id === id ? moved : r));
+  const after = runDaysAfterMove(runs, source, target, layout, swapWith);
+  const moved = after?.find((r) => r.id === id);
+  if (!after || !moved || moved.date === source.date) return null;
   return {
     id,
     day: source.dayIndex,
@@ -39,10 +46,11 @@ export function planUndo(snapshot: MoveSnapshot, id: string, target: number) {
 }
 export type UndoRunMove = NonNullable<ReturnType<typeof planUndo>>;
 export function canUndoMove(receipt: UndoRunMove, snapshot: MoveSnapshot) {
-  const { todayKey, runs, logged, layout } = snapshot;
+  const { todayKey, runs, logged, layout, doneIds } = snapshot;
   const source = runs.find((r) => r.id === receipt.id);
   if (
     !source ||
+    doneIds?.has(receipt.id) ||
     !canRescheduleRun(source) ||
     todayKey !== receipt.expected.todayKey ||
     JSON.stringify(layout) !== receipt.layout ||
@@ -58,6 +66,7 @@ export function canUndoMove(receipt: UndoRunMove, snapshot: MoveSnapshot) {
     runDays: runs,
     weekSchedule: layout,
     todayKey,
+    doneIds,
   }).some(
     (o) => o.available && o.dayIndex === receipt.day && o.date === receipt.from
   );

@@ -1,6 +1,7 @@
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import { useId, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { Eye, EyeOff, RotateCcw } from "lucide-react";
+import IconButton from "@/components/ui/IconButton";
 import { Button } from "@/components/ui/Button";
 import RangeInput from "@/components/ui/RangeInput";
 import { useSlideChoice } from "@/hooks/useSlideChoice";
@@ -157,7 +158,7 @@ export function TrendWeight({
   /** Pre-loaded trend points from History so Body avoids a duplicate fetch. */
   points?: WeightTrendPoint[];
 } = {}) {
-  const { profile } = useAuth();
+  const { profile, updateProfile } = useAuth();
   const todayKey = useLocalDateKey();
   /* One reading per day, invalid weights dropped, then the EMA — shared
      with the Analytics overview's Body weight row, so the row quotes the
@@ -181,6 +182,8 @@ export function TrendWeight({
     return { chartData: data, fellBackToAll: true };
   })();
   const [chosenDate, setChosenDate] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [failed, setFailed] = useState(false);
   const gradient = useId();
   const hideNumber = !!profile?.hideWeightNumber;
   // Persist a calendar date rather than an array offset. If a narrower
@@ -205,6 +208,18 @@ export function TrendWeight({
     left: hideNumber ? 8 : AXIS_WIDTH,
     right: 8,
   });
+  async function changeVisibility() {
+    setChanging(true);
+    setFailed(false);
+    try {
+      const result = await updateProfile({ hideWeightNumber: !hideNumber });
+      setFailed(!result.ok);
+    } catch {
+      setFailed(true);
+    } finally {
+      setChanging(false);
+    }
+  }
   /* The weigh-ins land one after another, then the trend draws through
      them, once a visit. Recharts' own entrance stays off on both series
      (`isAnimationActive={false}`): it is a requestAnimationFrame loop. */
@@ -365,8 +380,29 @@ export function TrendWeight({
       <div className="space-y-1">
         <div className="flex flex-wrap gap-2 items-center justify-between">
           <h2 className="text-h3 font-bold">Weight</h2>
-          <span className="text-sm text-muted-foreground">{dateLabel}</span>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">{dateLabel}</span>
+            <IconButton
+              icon={
+                hideNumber ? (
+                  <Eye className="size-5" />
+                ) : (
+                  <EyeOff className="size-5" />
+                )
+              }
+              loading={changing}
+              aria-label={
+                hideNumber ? "Show weight numbers" : "Hide weight numbers"
+              }
+              onClick={() => void changeVisibility()}
+            />
+          </div>
         </div>
+        {failed && (
+          <p role="alert" className="text-sm">
+            Couldn’t change weight visibility. Try again.
+          </p>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           {hideNumber ? (
             <p className="text-h2 font-extrabold text-foreground">

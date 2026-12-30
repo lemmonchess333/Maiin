@@ -79,6 +79,7 @@ describe("ActivityCard — calm 1-tap props without guilt prompts", () => {
     fireEvent.click(screen.getByRole("button", { name: /give props/i }));
     expect(hand()).toHaveClass("text-foreground");
     expect(hand().querySelector('[fill="currentColor"]')).not.toBeNull();
+    expect(document.querySelectorAll(".reaction-rays > span")).toHaveLength(6);
     // Gold is for a best, so the ring round it is ink too.
     expect(document.querySelector("[data-props-halo]")).toHaveClass(
       "border-foreground"

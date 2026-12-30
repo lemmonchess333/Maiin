@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   importWorkoutsCsv: vi.fn(),
   importBodyweightCsv: vi.fn(),
   importNutritionCsv: vi.fn(),
-  importFullBackupJson: vi.fn(),
+  restoreParsedBackup: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   navigate: vi.fn(),
@@ -58,8 +58,8 @@ vi.mock("@/lib/jsonArchiveImport", async (importOriginal) => {
     await importOriginal<typeof import("@/lib/jsonArchiveImport")>();
   return {
     ...actual,
-    importFullBackupJson: (...args: unknown[]) =>
-      mocks.importFullBackupJson(...args),
+    restoreParsedBackup: (...args: unknown[]) =>
+      mocks.restoreParsedBackup(...args),
   };
 });
 
@@ -71,11 +71,11 @@ vi.mock("@/lib/toast", () => ({
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 
+import { AccountChangedError } from "@/lib/accountCall";
 import { GpxImportError } from "@/lib/gpxImport";
 import { WorkoutCsvImportError } from "@/lib/workoutCsvImport";
 import { BodyweightCsvImportError } from "@/lib/bodyweightCsvImport";
 import { NutritionCsvImportError } from "@/lib/nutritionCsvImport";
-import { JsonArchiveImportError } from "@/lib/jsonArchiveImport";
 import DataImportSection from "../DataImportSection";
 
 const USER = { uid: "u-1" } as User;
@@ -510,51 +510,107 @@ describe("DataImportSection", () => {
     );
   });
 
-  it("restores a selected backup JSON file and reports total record count", async () => {
-    mocks.importFullBackupJson.mockResolvedValue({
-      workouts: 4,
-      runs: 3,
-      meals: 12,
-      bodyweight: 7,
-      totalItems: 26,
-    });
-
+  function pickBackup(body: object) {
     const { container } = render(
       <DataImportSection user={USER} weightKg={78} />
     );
     const input = container.querySelector(
       'input[data-import-kind="archive-json"]'
     ) as HTMLInputElement;
-    const file = new File(['{"schemaVersion":1}'], "backup.json", {
-      type: "application/json",
-    });
+    const file = new File(
+      [JSON.stringify({ schemaVersion: 1, ...body })],
+      "backup.json",
+      {
+        type: "application/json",
+      }
+    );
     fireEvent.change(input, { target: { files: [file] } });
+  }
 
+  const meals = [{ date: "2024-02-01", name: "Banana", calories: 80 }];
+  const measurements = [{ date: "2024-02-01", cm: { Waist: 88.5 } }];
+
+  it("previews the selected backup and restores only after confirmation", async () => {
+    mocks.restoreParsedBackup.mockResolvedValue({ totalItems: 1 });
+    pickBackup({ meals });
+    const confirm = await screen.findByRole("button", {
+      name: "Restore 1 record",
+    });
+    expect(mocks.restoreParsedBackup).not.toHaveBeenCalled();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    fireEvent.click(confirm);
     await waitFor(() =>
-      expect(mocks.importFullBackupJson).toHaveBeenCalledWith(
+      expect(mocks.restoreParsedBackup).toHaveBeenCalledWith(
         "u-1",
-        '{"schemaVersion":1}',
+        expect.objectContaining({ totalItems: 1 }),
         expect.objectContaining({
-          weightKg: 78,
+          includeMeasurements: false,
           onProgress: expect.any(Function),
         })
       )
     );
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(
+      "Restored 1 record from backup"
+    );
+  });
+
+  it("says nothing when another account signed in during the restore", async () => {
+    mocks.restoreParsedBackup.mockRejectedValue(new AccountChangedError());
+    pickBackup({ meals, measurements });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Restore 1 record" })
+    );
+    await waitFor(() => expect(mocks.restoreParsedBackup).toHaveBeenCalled());
+    // The row goes back to its own words once the restore has settled.
+    expect(
+      await screen.findByText("Review a JSON backup before restoring it")
+    ).toBeInTheDocument();
+    expect(mocks.toastError).not.toHaveBeenCalled();
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("leaves tape history out of a mixed restore unless requested", async () => {
+    mocks.restoreParsedBackup.mockResolvedValue({ totalItems: 1 });
+    pickBackup({ meals, measurements, includeMeasurements: true });
+    const confirm = await screen.findByRole("button", {
+      name: "Restore 1 record",
+    });
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.queryByText(/88\.5/)).not.toBeInTheDocument();
+    fireEvent.click(confirm);
     await waitFor(() =>
-      expect(mocks.toastSuccess).toHaveBeenCalledWith(
-        "Restored 26 records from backup"
+      expect(mocks.restoreParsedBackup).toHaveBeenCalledWith(
+        "u-1",
+        expect.anything(),
+        expect.objectContaining({ includeMeasurements: false })
       )
     );
   });
 
-  it("surfaces JsonArchiveImportError messages directly to the user", async () => {
-    mocks.importFullBackupJson.mockRejectedValue(
-      new JsonArchiveImportError(
-        "ARCHIVE_INVALID_JSON",
-        "This file isn’t a valid JSON backup."
+  it("requires fresh agreement for tape-only backups", async () => {
+    mocks.restoreParsedBackup.mockResolvedValue({
+      totalItems: 0,
+      existingMeasurements: 1,
+    });
+    pickBackup({ measurements });
+    expect(
+      await screen.findByRole("button", { name: "Restore measurements" })
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Restore 1 record" }));
+    await waitFor(() =>
+      expect(mocks.restoreParsedBackup).toHaveBeenCalledWith(
+        "u-1",
+        expect.anything(),
+        expect.objectContaining({ includeMeasurements: true })
       )
     );
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(
+      "These measurements are already in your account."
+    );
+  });
 
+  it("surfaces JsonArchiveImportError messages directly to the user", async () => {
     const { container } = render(<DataImportSection user={USER} />);
     const input = container.querySelector(
       'input[data-import-kind="archive-json"]'

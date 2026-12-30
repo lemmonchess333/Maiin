@@ -96,3 +96,50 @@ describe("RecapStory — a page on a photograph", () => {
     expect(document.documentElement.dataset.cover).toBeUndefined();
   });
 });
+
+it("keeps a cover transition on its destination and hands the next swipe back to the reader", () => {
+  const moved = vi.fn();
+  render(
+    <RecapStory
+      showPrevious
+      eyebrow="Last week"
+      slides={[slide("week"), slide("muscles"), slide("ahead")]}
+      onSlideChange={moved}
+      onClose={vi.fn()}
+    />
+  );
+  const strip = screen.getByRole("region", { name: "Weekly recap" });
+  Object.defineProperty(strip, "clientWidth", { value: 390 });
+  fireEvent.click(screen.getByRole("button", { name: /Jump to muscles/ }));
+  // The first few scroll events still round to the page we're leaving.
+  strip.scrollLeft = 12;
+  fireEvent.scroll(strip);
+  strip.scrollLeft = 390;
+  fireEvent.scroll(strip);
+  expect(moved.mock.calls).toEqual([[1]]);
+  fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
+  expect(moved).toHaveBeenLastCalledWith(0);
+  fireEvent.pointerDown(strip);
+  strip.scrollLeft = 780;
+  fireEvent.scroll(strip);
+  expect(moved).toHaveBeenLastCalledWith(2);
+});
+
+it("still follows a screen reader's scroll after a tap on the page already open", () => {
+  const moved = vi.fn();
+  render(
+    <RecapStory
+      eyebrow="Last week"
+      slides={[slide("week"), slide("muscles"), slide("ahead")]}
+      onSlideChange={moved}
+      onClose={vi.fn()}
+    />
+  );
+  const strip = screen.getByRole("region", { name: "Weekly recap" });
+  Object.defineProperty(strip, "clientWidth", { value: 390 });
+  fireEvent.click(screen.getByRole("button", { name: /Jump to week/ }));
+  // VoiceOver scrolls the page with no finger or wheel on it.
+  strip.scrollLeft = 390;
+  fireEvent.scroll(strip);
+  expect(moved).toHaveBeenLastCalledWith(1);
+});

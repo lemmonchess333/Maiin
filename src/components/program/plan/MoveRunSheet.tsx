@@ -276,7 +276,12 @@ export default function MoveRunSheet({
       if (result.status === "applied" || result.status === "queued") {
         const message =
           plannedRunName(source, unit) + " moved to " + dateLabel(option.date);
-        if (result.status === "applied" && days) {
+        // A carry into next week has its own undo on Monday.
+        if (
+          result.status === "applied" &&
+          days &&
+          option.dayIndex !== TOMORROW
+        ) {
           onResult(
             result,
             message,
@@ -288,7 +293,8 @@ export default function MoveRunSheet({
                 layout: weekSchedule,
               },
               source.id,
-              option.dayIndex
+              option.dayIndex,
+              option.swapWith
             )
           );
         } else onResult(result, message);

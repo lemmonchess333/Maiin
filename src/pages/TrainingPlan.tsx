@@ -321,6 +321,7 @@ export default function TrainingPlan() {
     runs: programState?.runDays ?? [],
     logged: claims.runs,
     layout: profile?.weekSchedule ?? [],
+    doneIds: doneRunIds,
   };
   const receipt = visibleNotice?.undo;
   const undoAllowed =

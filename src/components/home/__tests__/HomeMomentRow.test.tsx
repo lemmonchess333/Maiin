@@ -68,6 +68,18 @@ describe("the line at the head of Home's week card", () => {
     expect(container.querySelector("img")).toHaveAttribute("alt", "");
   });
 
+  it("links the quiet first-lift medal to its own session", () => {
+    const container = show({
+      kind: "reward",
+      reward: { ...lift, first: true },
+    });
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/workout/w1");
+    expect(container.querySelector("img")?.getAttribute("src")).toContain(
+      "first-lift"
+    );
+    expect(container.querySelector(".first-lift-award")).toBeNull();
+  });
+
   it("opens the session a best was in, with its lift drawn", () => {
     const container = show({ kind: "reward", reward: lift });
     const row = screen.getByRole("link");

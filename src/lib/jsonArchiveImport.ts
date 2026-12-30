@@ -5,8 +5,16 @@
  * Parses and validates `schemaVersion: 1` archives and restores workouts,
  * runs, meals, and bodyweight logs idempotently via deterministic document
  * IDs (`json-<hash>` for workouts/runs/meals, date-keyed `YYYY-MM-DD` for
- * bodyweight) queued through Tropos's durable offline write queue.
+ * bodyweight) queued through Tropos's durable offline write queue. Optional
+ * tape measurements require fresh consent and online, create-only transactions.
  */
+import {
+  commitMeasurement,
+  MeasurementConflict,
+  readTapeValues,
+  type Measurement,
+} from "@/lib/bodyMeasurements";
+import { AccountChangedError } from "@/lib/accountCall";
 import { Timestamp } from "firebase/firestore";
 import {
   commitBulkImportWrites,
@@ -39,7 +47,8 @@ export type JsonArchiveImportErrorCode =
   | "ARCHIVE_TOO_LARGE"
   | "ARCHIVE_INVALID_JSON"
   | "ARCHIVE_UNSUPPORTED_SCHEMA"
-  | "ARCHIVE_EMPTY";
+  | "ARCHIVE_EMPTY"
+  | "MEASUREMENTS_FAILED";
 
 export class JsonArchiveImportError extends Error {
   readonly code: JsonArchiveImportErrorCode;
@@ -55,6 +64,8 @@ export interface ParseJsonArchiveOptions {
   weightKg?: number;
   /** Local "YYYY-MM-DD" upper bound for bodyweight entries. */
   todayKey?: string;
+  /** Explicit, per-restore agreement. Never read it from the file. */
+  includeMeasurements?: boolean;
   /** Optional progress callback as write batches commit. */
   onProgress?: (progress: BulkImportProgress) => void;
 }
@@ -89,6 +100,8 @@ export interface ParsedJsonArchive {
   runs: RestoredRunRecord[];
   meals: RestoredMealRecord[];
   bodyweight: RestoredBodyweightRecord[];
+  measurements: Pick<Measurement, "date" | "cm">[];
+  skippedMeasurements: number;
   totalItems: number;
 }
 
@@ -97,6 +110,8 @@ export interface ImportedJsonArchiveSummary {
   runs: number;
   meals: number;
   bodyweight: number;
+  measurements: number;
+  existingMeasurements: number;
   totalItems: number;
 }
 
@@ -476,9 +491,25 @@ function parseBodyweight(
     : entries;
 }
 
+function parseMeasurements(raw: unknown, todayKey: string) {
+  const byDate = new Map<string, ParsedJsonArchive["measurements"][number]>();
+  if (!Array.isArray(raw)) return [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const day = parseValidDayKey(row.date);
+    if (!day || day.date > todayKey) continue;
+    const cm = readTapeValues(row.cm);
+    if (cm) byDate.set(day.date, { date: day.date, cm });
+  }
+  return [...byDate.values()]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, MAX_ITEMS_PER_DOMAIN);
+}
+
 /**
  * Pure parser: validates and converts a Tropos `FullDataExport` JSON string
- * into deterministic, idempotent Firestore records for all four domains.
+ * into a preview. Nothing is written until the person confirms.
  */
 export function parseFullBackupJson(
   jsonText: string,
@@ -524,8 +555,16 @@ export function parseFullBackupJson(
   const runs = parseRuns(root.runs, bodyweightKg);
   const meals = parseMeals(root.meals);
   const bodyweight = parseBodyweight(root.bodyweight, todayKey);
+  const measurements = parseMeasurements(root.measurements, todayKey);
+  const skippedMeasurements = Array.isArray(root.measurements)
+    ? root.measurements.length - measurements.length
+    : 0;
   const totalItems =
-    workouts.length + runs.length + meals.length + bodyweight.length;
+    workouts.length +
+    runs.length +
+    meals.length +
+    bodyweight.length +
+    measurements.length;
 
   if (totalItems === 0) {
     throw new JsonArchiveImportError(
@@ -534,7 +573,15 @@ export function parseFullBackupJson(
     );
   }
 
-  return { workouts, runs, meals, bodyweight, totalItems };
+  return {
+    workouts,
+    runs,
+    meals,
+    bodyweight,
+    measurements,
+    skippedMeasurements,
+    totalItems,
+  };
 }
 
 /**
@@ -546,8 +593,19 @@ export async function importFullBackupJson(
   jsonText: string,
   options: ParseJsonArchiveOptions = {}
 ): Promise<ImportedJsonArchiveSummary> {
-  const archive = parseFullBackupJson(jsonText, options);
+  return restoreParsedBackup(
+    uid,
+    parseFullBackupJson(jsonText, options),
+    options
+  );
+}
 
+/** Restore the exact records shown for confirmation without parsing twice. */
+export async function restoreParsedBackup(
+  uid: string,
+  archive: ParsedJsonArchive,
+  options: ParseJsonArchiveOptions = {}
+): Promise<ImportedJsonArchiveSummary> {
   const writes: BulkImportEntry[] = [];
   for (const w of archive.workouts) {
     writes.push({
@@ -586,13 +644,46 @@ export async function importFullBackupJson(
     });
   }
 
-  await commitBulkImportWrites(uid, writes, options.onProgress);
+  // Keep measurements out of the general offline queue. Passing null for
+  // the previous entry makes the transaction refuse even a concurrent edit.
+  const selected = options.includeMeasurements ? archive.measurements : [];
+  let measurements = 0;
+  let existingMeasurements = 0;
+  const total = writes.length + selected.length;
+  for (const { date, cm } of selected) {
+    try {
+      await commitMeasurement(uid, date, null, { cm, agreed: true });
+      measurements++;
+    } catch (err) {
+      if (err instanceof MeasurementConflict) {
+        existingMeasurements++;
+      } else if (err instanceof AccountChangedError) {
+        throw err;
+      } else {
+        throw new JsonArchiveImportError(
+          "MEASUREMENTS_FAILED",
+          "Couldn’t finish restoring measurements. Check your connection and health agreement, then try again. Existing measurements are safe."
+        );
+      }
+    }
+    options.onProgress?.({
+      written: measurements + existingMeasurements,
+      total,
+    });
+  }
+  if (writes.length) {
+    await commitBulkImportWrites(uid, writes, ({ written }) =>
+      options.onProgress?.({ written: selected.length + written, total })
+    );
+  }
 
   return {
     workouts: archive.workouts.length,
     runs: archive.runs.length,
     meals: archive.meals.length,
     bodyweight: archive.bodyweight.length,
-    totalItems: archive.totalItems,
+    measurements,
+    existingMeasurements,
+    totalItems: writes.length + measurements,
   };
 }

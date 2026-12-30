@@ -41,7 +41,7 @@ function Track({ fraction }: { fraction: number }) {
         cx={320 * fraction}
         cy={39 + 42 * fraction - 76 * fraction * fraction}
         r="4"
-        className="fill-white stroke-background"
+        className="fill-foreground stroke-background"
         strokeWidth="1.5"
       />
     </svg>
@@ -86,9 +86,16 @@ export default function TimedInterval({
   // the clock cancels it and restores the current instruction.
   const fading = !reduce && !paused && left === 1 && !!next;
   return (
-    <div className="dark text-center text-white" data-timed-interval="">
+    // The run's sheet is dark in both themes, so this is too.
+    <div
+      className="dark on-photo on-stage text-center text-foreground"
+      data-timed-interval=""
+    >
       <div aria-live="polite" aria-atomic="true">
-        <p className="text-sm font-semibold text-white/80" data-step-eyebrow="">
+        <p
+          className="text-sm font-semibold text-muted-foreground"
+          data-step-eyebrow=""
+        >
           {eyebrow}
         </p>
         <m.p
@@ -108,7 +115,7 @@ export default function TimedInterval({
         </m.p>
       </div>
       <p
-        className="font-figure tabular-nums font-bold leading-none text-[length:clamp(52px,24vw,108px)]"
+        className="font-figure tabular-nums font-bold leading-none text-[length:clamp(52px,min(29vw,15dvh),138px)]"
         role="timer"
       >
         {formatClock(left)}
@@ -123,12 +130,12 @@ export default function TimedInterval({
       </div>
       <IntervalRhythm segments={segments} current={state.index} />
       <div className="mt-1 flex items-center justify-between text-left gap-2">
-        <div className="text-sm text-white/80">
+        <div className="text-sm text-muted-foreground">
           {current.paceTarget && <p>{headline}</p>}
           {next ? (
             <p>
               Next{" "}
-              <span className="font-semibold text-white">
+              <span className="font-semibold text-foreground">
                 {phaseName(next)}
                 {next.rep && next.type !== "recovery" ? ` ${next.rep}` : ""}
               </span>
@@ -142,7 +149,7 @@ export default function TimedInterval({
         <Button
           type="button"
           variant="ghost"
-          className="shrink-0 text-sm text-white/80"
+          className="shrink-0 text-sm text-muted-foreground"
           disabled={paused}
           aria-label="Skip to the next step"
           onClick={onSkip}

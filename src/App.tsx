@@ -356,7 +356,7 @@ function AppRoutes() {
   // The Home Screen widgets (Wid1): a tap opens the page it names, and a
   // drink the food widget's "+" queued is saved once, against the
   // person's own water target, so it waits for the profile.
-  useWidgetLinkNavigation(appReady);
+  useWidgetLinkNavigation(appReady, uid);
   useWidgetDrinkReplay(hasProfile ? uid : null, targetWaterGlasses);
   // Signed in: fetch the shell's chunks side by side, while the profile
   // loads, instead of one after another as each layer renders. A device

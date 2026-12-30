@@ -38,6 +38,21 @@ describe("WeekPreview — day order", () => {
     expect(labels).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
   });
 
+  it("announces only the days a plan edit changes", () => {
+    const view = render(<WeekPreview schedule={schedule} compact />);
+    expect(screen.queryByText(/changed from/)).toBeNull();
+    const updated: ScheduleDay[] = schedule.map((entry) =>
+      entry.day === 4 ? { ...entry, type: "run" } : entry
+    );
+    view.rerender(<WeekPreview schedule={updated} compact />);
+    const note = screen.getByText("Thu changed from rest to run.");
+    expect(note.closest('[aria-live="polite"]')).not.toBeNull();
+    view.rerender(<WeekPreview schedule={schedule} compact />);
+    expect(
+      screen.getByText("Thu changed from run to rest.")
+    ).toBeInTheDocument();
+  });
+
   it("keeps each day's own type — ordering never renumbers", () => {
     render(<WeekPreview schedule={schedule} />);
     expect(

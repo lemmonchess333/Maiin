@@ -139,6 +139,9 @@ describe("Preview a shorter lift", () => {
     );
     const full = screen.getByRole("radio", { name: "Full" });
     expect(full).toBeChecked();
+    const originalRows = screen.getAllByRole("listitem");
+    expect(originalRows).toHaveLength(day.exercises.length);
+    expect(within(originalRows[4]).getByText("4 sets")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
       "About 43 min · 20 working sets"
     );
@@ -147,6 +150,7 @@ describe("Preview a shorter lift", () => {
       "About 17 min · 8 working sets"
     );
     const rows = screen.getAllByRole("listitem");
+    expect(rows[4]).toBe(originalRows[4]);
     expect(within(rows[0]).getByText("4 sets")).toBeInTheDocument();
     expect(within(rows[4]).getByText("Skipped")).toBeInTheDocument();
     fireEvent.click(full);
