@@ -669,13 +669,14 @@ export default function LiftSessionView({
   // Last time is the one the rows below list (`lastSetsOf`).
   const toTrain = status !== "completed" && !missed ? selectedWorkout : null;
   const liftUnit = resolveLiftUnit(profile?.liftingWeightUnit);
+  const smallPlates = programState?.settings?.smallPlates === true;
   const sessionLine =
     toTrain && secondarySession
-      ? liftHeroLine(toTrain.exercises, liftUnit, lastSetsOf)
+      ? liftHeroLine(toTrain.exercises, liftUnit, lastSetsOf, smallPlates)
       : null;
   const cardNote =
     toTrain && !secondarySession
-      ? liftCardNote(toTrain.exercises, liftUnit, lastSetsOf)
+      ? liftCardNote(toTrain.exercises, liftUnit, lastSetsOf, smallPlates)
       : null;
 
   /* A new day comes in 16 px from the side it was reached from, over

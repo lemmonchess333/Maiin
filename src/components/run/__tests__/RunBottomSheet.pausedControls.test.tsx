@@ -63,7 +63,7 @@ describe("RunBottomSheet — the paused controls", () => {
     renderPaused();
     const time = screen.getByTestId("run-hud-time");
     const style = time.getAttribute("style") ?? "";
-    expect(style).not.toContain("rgb(212, 99, 122)");
+    expect(style).not.toContain("hsl(var(--running-fill))");
     expect(style).not.toMatch(/text-shadow/);
     expect(screen.getAllByText("Paused").length).toBeGreaterThan(0);
     expect(screen.queryByText("Time")).toBeNull();
@@ -75,9 +75,11 @@ describe("RunBottomSheet — the paused controls", () => {
   it("leaves Resume the one coral fill", () => {
     renderPaused();
     const resume = screen.getByRole("button", { name: "Resume run" });
-    expect(resume.getAttribute("style")).toContain("rgb(212, 99, 122)");
+    expect(resume.getAttribute("style")).toContain("hsl(var(--running-fill))");
     const finish = screen.getByRole("button", { name: FINISH });
-    expect(finish.getAttribute("style")).not.toContain("rgb(212, 99, 122)");
+    expect(finish.getAttribute("style")).not.toContain(
+      "hsl(var(--running-fill))"
+    );
   });
 });
 

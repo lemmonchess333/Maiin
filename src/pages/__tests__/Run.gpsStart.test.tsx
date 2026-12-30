@@ -56,12 +56,15 @@ const h = vi.hoisted(() => ({
   watches: [] as FakeWatch[],
   permission: "granted" as PermissionState,
   spoken: [] as string[],
+  toasts: [] as string[],
   /** The Watch companion on, and what the phone sends it. */
   watchOn: false,
   published: [] as unknown[],
   /** The phone's motion sensors' reading, and each session they ran for. */
   motion: null as import("@/lib/runAutoPause").MotionReading | null,
   motionSessions: [] as (string | null)[],
+  /** The map on screen, and who it tells that its basemap can't load. */
+  map: null as { tell?: (unavailable: boolean) => void } | null,
 }));
 
 vi.mock("@/lib/locationSource", () => ({
@@ -94,6 +97,12 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/firebase", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/firebase")>()),
   auth: { currentUser: { uid: "gps-start-test" } },
+}));
+vi.mock("@/lib/toast", () => ({
+  toast: Object.assign((line: string) => h.toasts.push(line), {
+    success: () => {},
+    error: () => {},
+  }),
 }));
 vi.mock("@/lib/connectedTrainingRelease", () => ({
   CONNECTED_TRAINING_RELEASED: true,
@@ -160,7 +169,16 @@ vi.mock("@/hooks/useAudioCues", () => ({
     checkFinal500: () => {},
   }),
 }));
-vi.mock("@/components/run/RunMapLazy", () => ({ default: () => null }));
+vi.mock("@/components/run/RunMapLazy", () => ({
+  default: ({
+    onTilesUnavailable,
+  }: {
+    onTilesUnavailable?: (unavailable: boolean) => void;
+  }) => {
+    h.map = { tell: onTilesUnavailable };
+    return null;
+  },
+}));
 vi.mock("@/components/run/RunTilePicker", () => ({
   default: ({
     onPickType,
@@ -320,7 +338,9 @@ beforeEach(() => {
   h.watches.length = 0;
   h.permission = "granted";
   h.spoken.length = 0;
+  h.toasts.length = 0;
   h.watchOn = false;
+  h.map = null;
   h.published.length = 0;
   h.motion = null;
   h.motionSessions.length = 0;
@@ -445,6 +465,124 @@ describe(
       deliver(fix(2, 18, T0 + 6000));
       expect(clock()).toBe("0:00");
       expect(storedStart()).toBe(T0 + 6000);
+    });
+
+    it("says Precise Location looks off when 15 s bring only a fix kilometres wide, and what the finish lost", async () => {
+      open();
+      await act(async () => {});
+      await tap("Easy run");
+      await tap("Start now");
+      deliver(fix(0, 5000, T0));
+      wait(14_000);
+      expect(screen.getByText("Finding GPS")).toBeInTheDocument();
+      wait(1000);
+      // The browser's words here: the phone's are FindingGps.test.tsx's.
+      expect(screen.getByText("Only a rough location")).toBeInTheDocument();
+      expect(screen.queryByText(/Stand in the open/)).toBeNull();
+      await tap("Start now");
+      wait(60_000);
+      const run = finish();
+      expect(run.points).toEqual([]);
+      expect(run.elapsed).toBe(60);
+      expect(h.toasts).toEqual([
+        "Your phone gave only a rough location. Your time is saved, with no route or distance.",
+      ]);
+    });
+
+    it("writes the backup as a fix arrives when the phone holds the page's timer back", async () => {
+      open();
+      await act(async () => {});
+      deliver(fix(0, 8, T0));
+      await tap("Easy run");
+      await tap("Start now");
+      for (let k = 1; k <= 3; k++) {
+        wait(1000);
+        deliver(fix(4 * k, 5, T0 + 1000 * k, 4));
+      }
+      wait(2000);
+      const before = readStoredRun(UID, Date.now())!;
+      // The phone is locked: the clock moves on and no timer fires, but the
+      // fixes still come.
+      vi.setSystemTime(T0 + 9000);
+      deliver(fix(36, 5, T0 + 9000, 4));
+      expect(readStoredRun(UID, Date.now())!.lastWriteAt).toBe(
+        before.lastWriteAt
+      );
+      vi.setSystemTime(T0 + 20_000);
+      deliver(fix(80, 5, T0 + 20_000, 4));
+      const after = readStoredRun(UID, Date.now())!;
+      expect(after.lastWriteAt).toBe(T0 + 20_000);
+      expect(after.points.at(-1)!.timestamp).toBe(T0 + 20_000);
+    });
+
+    it("says GPS is lost once and found once, however long it is gone", async () => {
+      open();
+      await act(async () => {});
+      deliver(fix(0, 8, T0));
+      await tap("Easy run");
+      await tap("Start now");
+      const spoken: string[] = [];
+      const listen = () => {
+        const now = screen
+          .getAllByRole("status")
+          .map((region) => region.textContent)
+          .filter((words) => words?.includes("GPS signal"))
+          .join(" ");
+        if (now !== (spoken.at(-1) ?? "")) spoken.push(now);
+      };
+      const run = (seconds: number, withFixes: boolean) => {
+        for (let s = 0; s < seconds; s++) {
+          wait(1000);
+          if (withFixes)
+            deliver(fix(((Date.now() - T0) / 1000) * 3, 8, Date.now()));
+          listen();
+        }
+      };
+      run(5, true);
+      expect(spoken).toEqual([]);
+      run(20, false);
+      expect(screen.getByText(/GPS recovering/)).toHaveTextContent(
+        "GPS recovering · last fix 20 s ago"
+      );
+      expect(spoken).toEqual(["GPS signal lost"]);
+      run(3, true);
+      expect(screen.queryByText(/GPS recovering/)).toBeNull();
+      expect(spoken).toEqual(["GPS signal lost", "GPS signal found"]);
+    });
+
+    it("keeps the GPS chip, the banners and the missing map's note in one stack, so none covers another", async () => {
+      open();
+      await act(async () => {});
+      await tap("Easy run");
+      await tap("Start now");
+      deliver(fix(0, 40, T0));
+      // Nothing is over the map while GPS is found: its own note will do.
+      expect(h.map).toEqual({ tell: undefined });
+      deliver(fix(0, 8, T0));
+      act(() => h.map?.tell?.(true));
+      for (let s = 1; s <= 75; s++) {
+        wait(1000);
+        deliver(fix(s * 3, 8, Date.now()));
+      }
+      for (let s = 0; s < 10; s++) wait(1000);
+      const lost = screen.getByText(/GPS recovering/);
+      const note = screen.getByText("Map unavailable");
+      const stack = note.parentElement!;
+      const placeOf = (el: HTMLElement) =>
+        [...stack.children].findIndex((child) => child.contains(el));
+      const chip = screen.getByText("GPS");
+      const back = screen.getByRole("img", { name: /to start/ });
+      expect(stack).toHaveClass("flex-col");
+      // The chip and the way back share a row that wraps.
+      expect(placeOf(chip)).toBe(0);
+      expect(placeOf(back)).toBe(0);
+      expect(stack.children[0]).toHaveClass("flex-wrap");
+      // The chip is as wide as its words, not as its share of the row.
+      expect(stack.children[0].children[0]).toHaveClass("flex");
+      expect(placeOf(lost)).toBeGreaterThan(0);
+      expect(placeOf(note)).toBe(stack.children.length - 1);
+      act(() => h.map?.tell?.(false));
+      expect(screen.queryByText("Map unavailable")).toBeNull();
     });
 
     it("(5) the session's first step, the saved run's start and the first split all start with the clock", async () => {

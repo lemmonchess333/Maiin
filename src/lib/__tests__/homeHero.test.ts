@@ -32,6 +32,7 @@ import { sessionLeadArt } from "../formArtCutouts";
 import { liftPlanWeek } from "../liftWeekLabel";
 import { RUN_TEMPLATES } from "../workoutTemplates";
 import type { ProgramState } from "@/features/program/programTypes";
+import { lbToKg } from "@/lib/weightUnits";
 
 /**
  * Home's hero, decided without the page. Every date is a key passed in;
@@ -289,10 +290,50 @@ describe("the lift line: today's lead lift against last time", () => {
       mark: "up",
     });
     expect(liftHeroLine([row()], "lbs", rowedAt)).toEqual({
-      title: "Barbell row 77.2 lb × 8",
-      detail: "5.5 lb more than last time",
+      title: "Barbell row 75 lb × 8",
+      detail: "5 lb more than last time",
       mark: "up",
     });
+  });
+
+  it("reads a kg plan in lb as weights the plates make, and compares those", () => {
+    /* Lifting weight changed to lb in Settings: Home said "170.9 lb" where
+       Train's row, and the workout, said 170. */
+    const inLb = (weight: number, last: number, smallPlates?: boolean) => {
+      const line = liftHeroLine(
+        [row({ weight })],
+        "lbs",
+        lastOf({ "barbell-row": sets(last, 8) }),
+        smallPlates
+      );
+      return [line?.title, line?.detail];
+    };
+    expect(inLb(77.5, 75)).toEqual([
+      "Barbell row 170 lb × 8",
+      "5 lb more than last time",
+    ]);
+    // Held at the weight it was: no step, whatever the rounding does to it.
+    expect(inLb(77.5, 77.5)[1]).toBe("Same as last time");
+    expect(inLb(10, 10)).toEqual([
+      "Barbell row 20 lb × 8",
+      "Same as last time",
+    ]);
+    // Then lifted at what it said, 170 lb.
+    expect(inLb(77.5, lbToKg(170))[1]).toBe("Same as last time");
+    expect(inLb(78, 75, true)).toEqual([
+      "Barbell row 172.5 lb × 8",
+      "7.5 lb more than last time",
+    ]);
+    // A weight lifted in lb is what it was, though no plates make it.
+    expect(inLb(lbToKg(75), lbToKg(72))[1]).toBe("3 lb more than last time");
+    // A kettlebell keeps the name on the bell.
+    expect(
+      liftHeroLine(
+        [row({ exerciseId: "kettlebell-swing", name: "Swing", weight: 16 })],
+        "lbs",
+        never
+      )?.title
+    ).toBe("Swing 35 lb × 8");
   });
 
   it("calls no gain what a race's light week gave back", () => {

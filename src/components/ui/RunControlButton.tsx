@@ -24,7 +24,6 @@
  *   - primary   the run's coral: Resume, the go
  */
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
-import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { PRESS_BUTTON } from "./buttonClasses";
 
@@ -68,7 +67,9 @@ function variantStyle(variant: RunControlVariant): React.CSSProperties {
   switch (variant) {
     case "primary":
       return {
-        background: THEME.running,
+        // The coral made for white text: on `--running` the word was
+        // 3.58:1, and this is 4.5:1 or more in both themes.
+        background: "hsl(var(--running-fill))",
         borderColor: "transparent",
         color: "white",
       };

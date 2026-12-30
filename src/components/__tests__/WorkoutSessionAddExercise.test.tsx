@@ -214,7 +214,7 @@ const activeRow = () => {
 
 /** The weight field of the set in hand. */
 const weightField = () =>
-  within(activeRow()).getByRole("spinbutton", {
+  within(activeRow()).getByRole("textbox", {
     name: /weight$/,
   }) as HTMLInputElement;
 
@@ -510,7 +510,7 @@ describe("an exercise added before last time is read", () => {
     fireEvent.change(reps, { target: { value: "11" } });
     resumeReads();
     await act(async () => releaseAllReads());
-    expect(weight).toHaveValue(7);
+    expect(weight).toHaveValue("7");
     expect(reps).toHaveValue(11);
   });
 
@@ -549,7 +549,7 @@ describe("an exercise added before last time is read", () => {
     await act(async () => {
       releaseAllReads();
     });
-    await vi.waitFor(() => expect(firstSet()).toHaveValue(9));
+    await vi.waitFor(() => expect(firstSet()).toHaveValue("9"));
     // The exercise follows it too, as one added after the read does.
     expect(screen.getByText(/^\d+ × .* · 9 kg$/)).toBeInTheDocument();
   });

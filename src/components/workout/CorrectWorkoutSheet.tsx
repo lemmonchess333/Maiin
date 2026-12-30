@@ -10,7 +10,8 @@ import {
 } from "@/lib/workoutCorrection";
 import { createWorkoutCompletionId } from "@/hooks/useWorkoutDraft";
 import { toast } from "@/lib/toast";
-import { liftUnitLabel, loadIn, type LiftUnit } from "@/lib/liftLoad";
+import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
+import { isDecimalTyping, readDecimal } from "@/lib/decimalText";
 import { kitLoadIn, kitLoadToKg } from "@/features/program/loadSteps";
 
 export default function CorrectWorkoutSheet({
@@ -81,7 +82,7 @@ export default function CorrectWorkoutSheet({
             set.weight === shown[i][j]
               ? workout.exercises[i].sets[j].weightKg
               : kitLoadToKg(
-                  number(set.weight),
+                  readDecimal(set.weight) ?? NaN,
                   unit,
                   workout.exercises[i].exerciseId
                 ),
@@ -194,14 +195,14 @@ export default function CorrectWorkoutSheet({
                   Set {j + 1} weight ({liftUnitLabel(unit)})
                   <input
                     id={`correction-${i}-${j}-weight`}
-                    type="number"
-                    min="0"
-                    max={Math.floor(loadIn(500, unit))}
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
                     value={set.weight}
-                    onChange={(event) =>
-                      change(i, j, "weight", event.target.value)
-                    }
+                    onChange={(event) => {
+                      if (isDecimalTyping(event.target.value))
+                        change(i, j, "weight", event.target.value);
+                    }}
                     className="ds-input min-h-11 mt-1 w-full"
                   />
                 </label>

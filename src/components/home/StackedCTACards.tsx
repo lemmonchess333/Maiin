@@ -48,6 +48,7 @@ export default function StackedCTACards({
   unit,
   todayKey,
   liftUnit = "kg",
+  smallPlates = false,
   freeRunLine = null,
   liftReadiness = null,
   runReadiness = null,
@@ -65,6 +66,8 @@ export default function StackedCTACards({
   todayKey: string;
   /** The lifter's unit, for the hero line's loads. */
   liftUnit?: LiftUnit;
+  /** The plan's small plates, for the lift line's loads. */
+  smallPlates?: boolean;
   /** A free run's line, the week's distance (`freeRunHeroLine`), drawn
    *  when the hero is a run with no plan behind it. */
   freeRunLine?: HeroLine | null;
@@ -130,6 +133,7 @@ export default function StackedCTACards({
         status={lift.status}
         inProgress={lift.inProgress}
         unit={liftUnit}
+        smallPlates={smallPlates}
         variant={runLeads ? "compact" : "hero"}
         readiness={runLeads ? null : liftReadiness}
         offerEasier={offerEasier}
@@ -240,6 +244,7 @@ export default function StackedCTACards({
               startTarget={rest.startTarget}
               inProgress={rest.inProgress}
               unit={liftUnit}
+              smallPlates={smallPlates}
               lastSetsOf={lastSetsOf}
             />
           ) : rest.kind === "free-run" ? (

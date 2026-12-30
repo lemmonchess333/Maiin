@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Navigation, AlertTriangle } from "lucide-react";
 import { routeProgress } from "../../lib/gps";
 import type { GPSPoint } from "../../lib/gps";
@@ -14,6 +14,10 @@ interface RouteFollowChipProps {
 
 /** Beyond this perpendicular distance from the route line you're "off route". */
 const OFF_ROUTE_M = 35;
+/** Back within this, a runner said to be off the route is said to be on it.
+ *  Nearer than the line above, so a fix wandering either side of 35 m on
+ *  the next street along is not read out each time it crosses. */
+const BACK_ON_ROUTE_M = 25;
 
 /**
  * Follow-a-route guidance for the live run. Shows distance remaining + percent
@@ -41,15 +45,29 @@ export default function RouteFollowChip({
     wasOffRef.current = off;
   }, [off]);
 
-  if (!p) return null;
+  /* Said once each, in a region that is there before its words. The chip
+     itself is no live region: its distance moves every 10 m. */
+  const [said, setSaid] = useState<"" | "Off route" | "Back on route">("");
+  if (off && said !== "Off route") setSaid("Off route");
+  else if (p && p.offRouteMeters <= BACK_ON_ROUTE_M && said === "Off route")
+    setSaid("Back on route");
+
+  const spoken = (
+    <p role="status" className="sr-only">
+      {said}
+    </p>
+  );
+  if (!p) return <>{spoken}</>;
   const pct = Math.round(p.fraction * 100);
 
   return (
-    <div
-      className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-white bg-(--chip) backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-(--chip-solid)"
-      style={
-        {
-          /* Off-route: near-black ink on the amber chip — white on the
+    <>
+      {spoken}
+      <div
+        className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-white bg-(--chip) backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-(--chip-solid)"
+        style={
+          {
+            /* Off-route: near-black ink on the amber chip — white on the
              warning identity is ~3.2:1 at 12px, and this is the one label
              that exists to be read at a glance mid-run. Dark-on-amber is
              the road-sign register and measures ~5.9:1. Theme-INDEPENDENT
@@ -58,34 +76,35 @@ export default function RouteFollowChip({
              the class's white-on-scrim (color undefined defers to it).
              Each fill has a solid twin for Reduce Transparency, which
              the class switches to (DS6, §14o). */
-          "--chip": off ? `${THEME.warning}e6` : "rgba(0,0,0,0.55)",
-          "--chip-solid": off ? THEME.warning : "rgb(0,0,0)",
-          color: off ? THEME.bg : undefined,
-        } as CSSProperties
-      }
-      role="status"
-      aria-label={
-        off
-          ? `Off route by ${Math.round(p.offRouteMeters)} metres`
-          : `On route, ${nearDistanceLabel(p.remainingMeters, unit, "to go")}, ${pct} percent complete`
-      }
-    >
-      {off ? (
-        <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-      ) : (
-        <Navigation
-          className="size-3.5 shrink-0 text-running"
-          aria-hidden="true"
-        />
-      )}
-      <span
-        className="font-mono font-semibold"
-        style={{ fontVariantNumeric: "tabular-nums" }}
+            "--chip": off ? `${THEME.warning}e6` : "rgba(0,0,0,0.55)",
+            "--chip-solid": off ? THEME.warning : "rgb(0,0,0)",
+            color: off ? THEME.bg : undefined,
+          } as CSSProperties
+        }
+        role="img"
+        aria-label={
+          off
+            ? `Off route by ${Math.round(p.offRouteMeters)} metres`
+            : `On route, ${nearDistanceLabel(p.remainingMeters, unit, "to go")}, ${pct} percent complete`
+        }
       >
-        {off
-          ? `Off route · ${Math.round(p.offRouteMeters)} m`
-          : `${nearDistanceLabel(p.remainingMeters, unit, "to go")} · ${pct}%`}
-      </span>
-    </div>
+        {off ? (
+          <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+        ) : (
+          <Navigation
+            className="size-3.5 shrink-0 text-running"
+            aria-hidden="true"
+          />
+        )}
+        <span
+          className="font-mono font-semibold"
+          style={{ fontVariantNumeric: "tabular-nums" }}
+        >
+          {off
+            ? `Off route · ${Math.round(p.offRouteMeters)} m`
+            : `${nearDistanceLabel(p.remainingMeters, unit, "to go")} · ${pct}%`}
+        </span>
+      </div>
+    </>
   );
 }

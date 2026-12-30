@@ -9835,3 +9835,40 @@ Known and left:
 - `unit` could run over two machines. It is the required check, and GitHub
   counts a job skipped because another failed as passed, so the joining job
   needs `if: always()` and must fail unless every part passed.
+
+### Runs and lifts (30 December 2026)
+
+- [ ] **A long locked run.** Record one, lock the phone for 10 minutes, force
+      quit and reopen. Passing: the distance matches a watch or a second phone.
+- [ ] **A run cut off.** Force quit during a run and open the app more than 6
+      hours later. Passing: Home says "Ready to review" and the run saves.
+- [ ] **A comma for the decimal.** iPhone in English (UK) with region Germany:
+      type 72,5 in a workout, Correct workout and Profile, and 5,2 on a treadmill
+      run. Passing: each saves as typed.
+- [ ] **Precise Location off** for Tropos. Start an outdoor run and wait 15
+      seconds. Passing: it names the setting, and Open Settings opens it.
+- [ ] **A run over 90 km** saves and opens in History.
+- [ ] **A run with VoiceOver.** Each figure is read with its value. "GPS signal
+      lost" and "GPS signal found" are said once each, and so are "Off route" and
+      "Back on route" on a followed route.
+- [ ] **A workout with VoiceOver.** At the review and again once saved, the
+      heading is read and the page underneath can't be reached.
+- [ ] **Large text on the smallest iPhone.** Lower the run panel. Passing: Pause
+      and the captions are whole. Lap's message sits above the buttons.
+- [ ] **A run in aeroplane mode.** "Map unavailable" has its own line, and the map
+      credit's (i) can still be tapped.
+
+Known and left:
+
+- Signing out from setup, or after declining the health agreement, does not
+  name an unsaved run or workout.
+- With the phone's store full the run saves, but its copy to Apple Health may
+  not be queued.
+- The Watch is not told when a cut-off run is saved from the phone.
+- A stretch a privacy zone hides at the very start or end of a run cannot itself
+  be trimmed, and a split the trim cuts through is dropped.
+- At 200% text on a 320 px wide phone with the panel lowered, the pace bar and
+  "GPS recovering" reach over the map's zoom buttons. Pinch still zooms.
+- After "Edit workout", focus goes to the top of the page.
+- `largeText.capture.spec.ts` fails at 320 px on Social's "Bronze" and on Circle
+  invite codes, and the notifications sheet can fail while its rows load.

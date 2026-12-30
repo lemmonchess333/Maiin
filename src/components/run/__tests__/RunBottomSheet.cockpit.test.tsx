@@ -112,6 +112,49 @@ describe("RunBottomSheet — Glanceable Live Run Cockpit", () => {
     expect(screen.getByTestId("run-hero-time")).toBeInTheDocument();
   });
 
+  it("reads each figure's value before what a tap on it does", () => {
+    // The live pace is the last half-minute's: a fix a second at 5:00 /km.
+    const [start] = makePoints([]);
+    const steady = Array.from({ length: 40 }, (_, i) => ({
+      ...start,
+      lat: (i / 300) * DEG_PER_KM,
+      timestamp: start.timestamp + i * 1000,
+    }));
+    const props = {
+      elapsed: 620,
+      distance: 2150,
+      points: steady,
+      pointsVersion: 2,
+      formatTime: (s: number) =>
+        `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`,
+      onPause: vi.fn(),
+      onLock: vi.fn(),
+      isPaused: false,
+      onResume: vi.fn(),
+      onStop: vi.fn(),
+      weightKg: 70,
+      bpm: 162,
+      hrZone: 4 as const,
+    };
+    const { rerender } = render(<RunBottomSheet {...props} />);
+    const name = (key: string) =>
+      screen.getByTestId(`run-metric-tile-${key}`).getAttribute("aria-label");
+    expect(name("distance")).toBe("2.15 km. Pin distance as main figure");
+    expect(name("pace")).toMatch(
+      /^(4:59|5:00) Pace \/km\. Pin live pace as main figure$/
+    );
+    expect(name("hr")).toBe("162 HR Z4. Pin heart rate as main figure");
+
+    // Paused there is no live pace, and "--:--" says nothing aloud.
+    rerender(<RunBottomSheet {...props} isPaused />);
+    expect(name("pace")).toBe(
+      "Pace /km, no reading. Pin live pace as main figure"
+    );
+
+    fireEvent.click(screen.getByTestId("run-metric-tile-distance"));
+    expect(name("time")).toBe("10:20 Paused. Pin elapsed time as main figure");
+  });
+
   it("falls back to Time if persisted hero is HR and no live HR is streaming", () => {
     const props = {
       elapsed: 120,

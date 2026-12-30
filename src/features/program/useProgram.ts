@@ -350,6 +350,22 @@ function finishOutstanding(
   );
 }
 
+/** Why a planned run can't move while the run on this phone may be the one
+ *  that fills it, or null when it can. A run waiting for review is saved or
+ *  discarded; one under way is finished first. */
+function moveHeldByStoredRun(
+  uid: string,
+  runDayId: string | undefined
+): string | null {
+  const stored = readStoredRunSummary(uid);
+  if (!stored) return null;
+  const storedDayId = stored.config.planMetadata?.scheduledRunId;
+  if (storedDayId && storedDayId !== runDayId) return null;
+  return stored.phase === "finished"
+    ? "Save or discard your last run before moving this one."
+    : "Finish or discard the active run before moving it.";
+}
+
 export function useProgram() {
   const { user, profile, updateProfile, refreshProfile } = useAuth();
   const [programState, setProgramState] = useState<ProgramState | null>(null);
@@ -2335,13 +2351,8 @@ export function useProgram() {
       }
       // Read local storage at invocation time: a sheet can stay open while
       // another tab starts a run after its in-flight snapshot was rendered.
-      const active = readStoredRunSummary(user.uid);
-      const activeId = active?.config.planMetadata?.scheduledRunId;
-      if (active && (!activeId || activeId === target.id)) {
-        return declineStale(
-          "Finish or discard the active run before moving it."
-        );
-      }
+      const held = moveHeldByStoredRun(user.uid, target.id);
+      if (held) return declineStale(held);
       if (
         !canRescheduleRun(target) ||
         programState.manualCompletions?.[target.id ?? ""]
@@ -2448,13 +2459,8 @@ export function useProgram() {
       runDayId: string
     ): Promise<ProgramOutcome> => {
       if (!programState || !user) return FAILED;
-      const active = readStoredRunSummary(user.uid);
-      const activeId = active?.config.planMetadata?.scheduledRunId;
-      if (active && (!activeId || activeId === runDayId)) {
-        return declineStale(
-          "Finish or discard the active run before moving it."
-        );
-      }
+      const held = moveHeldByStoredRun(user.uid, runDayId);
+      if (held) return declineStale(held);
       const today = localDateString(new Date());
       const weekSchedule = profile?.weekSchedule ?? [];
       // On the Monday, what the week gives up for it. On the Sunday the week
