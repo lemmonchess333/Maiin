@@ -116,6 +116,14 @@ describe("estimateFoodMicros and summarizeDayAthleteMicros", () => {
     expect(estimateFoodMicros("Potato chips", 200)?.potassium).toBe(760);
   });
 
+  it("does not read a biscuit as a cup of tea or a chocolate bar as milk", () => {
+    expect(estimateFoodMicros("Green tea", 2)?.caffeine).toBe(45);
+    for (const name of ["Rich tea biscuits", "Tea cakes"])
+      expect(estimateFoodMicros(name, 168)?.caffeine).toBeUndefined();
+    for (const name of ["Dairy milk", "Milk chocolate"])
+      expect(estimateFoodMicros(name, 240)?.calcium).toBeUndefined();
+  });
+
   it("supplements saturatedFat-only UK/EU labels with whole-food mineral estimates", () => {
     const summary = summarizeDayAthleteMicros([
       {

@@ -30,6 +30,7 @@ import { AI_CONSENT_COPY } from "@/lib/aiConsent";
 import { redactPageUrl } from "@/lib/analyticsRedaction";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 import { HEALTH_CONSENT_COPY } from "@/lib/healthConsent";
+import { OFF_SEARCH_ORIGIN } from "@/lib/offSearch";
 import {
   USAGE_ANALYTICS_NOTICE,
   USAGE_ANALYTICS_TURN_OFF,
@@ -1028,11 +1029,15 @@ describe("what the policy says about the build, food searches, alerts and errors
   });
 
   it("food searches go from the phone to Open Food Facts, and nothing keeps them", () => {
-    // The search is a fetch from the Food page; no server code asks Open
-    // Food Facts anything, so nothing of ours sees the words. The label
-    // says "not collected" for the same reason.
-    expect(read("../../pages/Food.tsx")).toMatch(
-      /fetch\(\s*`https:\/\/world\.openfoodfacts\.org\/cgi\/search\.pl\?search_terms=/
+    // The phone asks Open Food Facts itself (offSearch.ts); no server code
+    // asks it anything, so nothing of ours sees the words. The label says
+    // "not collected" for the same reason. The answers it remembers are in
+    // memory and go with the visit: nothing here writes them down.
+    expect(OFF_SEARCH_ORIGIN).toBe("https://search.openfoodfacts.org");
+    const search = read("../offSearch.ts");
+    expect(search).toMatch(/return `\$\{OFF_SEARCH_ORIGIN\}\/search\?q=\$\{/);
+    expect(search).not.toMatch(
+      /localStorage|sessionStorage|indexedDB|Preferences|Firestore|DocGuarded/
     );
     const server = readdirSync(resolve(repoRoot, "functions/lib"))
       .filter((f) => f.endsWith(".js"))

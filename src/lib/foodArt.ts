@@ -142,9 +142,22 @@ const FOOD_ART_WORDS: readonly [FoodArtKind, readonly string[]][] = [
       "cortado",
     ],
   ],
-  /* Specific biscuit & sweet names containing drink words ("rich tea", "wine gums"). */
-  ["biscuit", ["rich tea", "custard cream"]],
+  /* Names holding another food's word ("rich tea", "wine gums", "steak and
+     ale pie", "corn flakes"). */
+  ["biscuit", ["rich tea", "custard cream", "custard creams", "ginger nuts"]],
   ["candy", ["wine gums"]],
+  ["pie", ["ale pie"]],
+  ["sausageroll", ["cocktail sausage rolls"]],
+  ["sausage", ["cocktail sausage", "cocktail sausages", "black pudding"]],
+  ["crisps", ["prawn cocktail crisps"]],
+  ["prawns", ["prawn cocktail"]],
+  ["fruit", ["fruit cocktail"]],
+  ["cereal", ["corn flakes", "crunchy nut", "rice krispies"]],
+  ["chocolate", ["creme egg", "creme eggs"]],
+  ["cake", ["victoria sandwich"]],
+  ["bread", ["tea cake", "tea cakes", "teacake", "teacakes"]],
+  ["fish", ["fish cake", "fish cakes", "fishcake", "fishcakes"]],
+  ["grains", ["spag bol", "spag bog"]],
   [
     "tea",
     [

@@ -56,6 +56,10 @@
          post's public figures (src/lib/publicPost.ts). On troposfit.com
          itself that is 'self'.
 
+         connect-src carries two Open Food Facts hosts: world, for a
+         scanned barcode (FoodAnalyzer), and search, for Food's online
+         search (src/lib/offSearch.ts).
+
          img-src carries https://images.openfoodfacts.org for the product
          photo on a barcode result (FoodAnalyzer reads image_url from Open
          Food Facts); without it the result showed a broken image.
@@ -94,6 +98,7 @@
         https://*.appspot.com
         https://*.cloudfunctions.net
         https://world.openfoodfacts.org
+        https://search.openfoodfacts.org
         https://tiles.openfreemap.org
         https://s3.amazonaws.com
         https://raw.githubusercontent.com

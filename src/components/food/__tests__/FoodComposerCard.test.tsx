@@ -1,7 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
-import { act, render, screen, fireEvent } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+} from "@testing-library/react";
+import { restoreRealTimers } from "@/test/fakeTimers";
 import { createRef } from "react";
 
 vi.mock("framer-motion", () => {
@@ -35,6 +42,13 @@ vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 import FoodComposerCard from "../FoodComposerCard";
 
+/** An online search that found nothing: a list with one row in it. */
+const NOTHING_ONLINE = {
+  query: "zzqxv",
+  state: "none" as const,
+  onSearch: vi.fn(),
+};
+
 function renderComposer(over: Record<string, any> = {}) {
   const props = {
     nlInput: "",
@@ -50,8 +64,7 @@ function renderComposer(over: Record<string, any> = {}) {
     suggestions: [],
     offResults: [],
     pantryResults: [],
-    offEmpty: false,
-    offSearchQuery: null,
+    onReturn: vi.fn(),
     onSelectSuggestion: vi.fn(),
     onSelectOff: vi.fn(),
     onSelectPantry: vi.fn(),
@@ -139,12 +152,11 @@ describe("FoodComposerCard — the camera at the end of the field", () => {
   it("the suggestions dropdown sits outside the field, so it cannot stretch a control in it", () => {
     renderComposer({
       showSuggestions: true,
-      offEmpty: true,
-      offSearchQuery: "zzqxv",
+      online: NOTHING_ONLINE,
     });
     const scan = screen.getByRole("button", { name: "Scan a meal" });
     const noMatches = screen.getByRole("button", {
-      name: /no matches found/i,
+      name: /no matches online/i,
     });
     expect(scan.parentElement!.contains(noMatches)).toBe(false);
   });
@@ -330,10 +342,9 @@ describe("FoodComposerCard — visible manual entry", () => {
     renderComposer({
       onManualOpen,
       showSuggestions: true,
-      offEmpty: true,
-      offSearchQuery: "zzqxv",
+      online: NOTHING_ONLINE,
     });
-    fireEvent.click(screen.getByRole("button", { name: /no matches found/i }));
+    fireEvent.click(screen.getByRole("button", { name: /no matches online/i }));
     expect(onManualOpen).toHaveBeenCalledTimes(1);
   });
 
@@ -403,11 +414,10 @@ describe("FoodComposerCard keyboard focus", () => {
   it("keeps suggestions open when focus moves from the field into its rows", async () => {
     const { props } = renderComposer({
       showSuggestions: true,
-      offEmpty: true,
-      offSearchQuery: "zzqxv",
+      online: NOTHING_ONLINE,
     });
     const input = screen.getByRole("textbox", { name: "What did you eat" });
-    const row = screen.getByRole("button", { name: /no matches found/i });
+    const row = screen.getByRole("button", { name: /no matches online/i });
     fireEvent.blur(input, { relatedTarget: row });
     await settleBlur();
     expect(props.setInputFocused).not.toHaveBeenCalledWith(false);
@@ -419,10 +429,9 @@ describe("FoodComposerCard keyboard focus", () => {
   it("closes after focus actually leaves the composer", async () => {
     const { props } = renderComposer({
       showSuggestions: true,
-      offEmpty: true,
-      offSearchQuery: "zzqxv",
+      online: NOTHING_ONLINE,
     });
-    fireEvent.blur(screen.getByRole("button", { name: /no matches found/i }), {
+    fireEvent.blur(screen.getByRole("button", { name: /no matches online/i }), {
       relatedTarget: document.body,
     });
     await settleBlur();
@@ -452,6 +461,132 @@ describe("FoodComposerCard keyboard focus", () => {
   });
 });
 
+describe("FoodComposerCard: Return", () => {
+  const press = (over: Record<string, unknown>) => {
+    const { props } = renderComposer({ inputFocused: true, ...over });
+    fireEvent.keyDown(
+      screen.getByRole("textbox", { name: "What did you eat" }),
+      { key: "Enter" }
+    );
+    return props;
+  };
+
+  it("acts at once with the list open, as Send does", () => {
+    /* The first Return only closed the list, with nothing to say so. */
+    const props = press({
+      nlInput: "beans on toast",
+      showSuggestions: true,
+      online: NOTHING_ONLINE,
+    });
+    expect(props.onReturn).toHaveBeenCalledOnce();
+  });
+
+  it("does nothing while a meal is being read, and closes an empty box's list", () => {
+    expect(
+      press({ nlInput: "toast", nlParsing: true }).onReturn
+    ).not.toHaveBeenCalled();
+    cleanup();
+    const props = press({ nlInput: " ", showSuggestions: true });
+    expect(props.onReturn).not.toHaveBeenCalled();
+    expect(props.setSuggestionsActive).toHaveBeenCalledWith(false);
+  });
+
+  it("typing again opens the list a send had closed", () => {
+    const { props } = renderComposer({ inputFocused: true, nlInput: "toas" });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "What did you eat" }),
+      { target: { value: "toast" } }
+    );
+    expect(props.setNlInput).toHaveBeenCalledWith("toast");
+    expect(props.setSuggestionsActive).toHaveBeenCalledWith(true);
+  });
+});
+
+describe("FoodComposerCard: the list, for someone who cannot see it", () => {
+  /* The matches arrived under the field in silence; only a failed online
+     search was read out. */
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    restoreRealTimers();
+  });
+
+  const match = (name: string) => ({
+    name,
+    serving: "100g",
+    calories: 100,
+    protein: 1,
+    carbs: 1,
+    fat: 1,
+  });
+  const said = () => screen.getByRole("status").textContent;
+  const settle = () => act(() => vi.advanceTimersByTime(700));
+  const online = (state: string) => ({
+    query: "toast",
+    state,
+    onSearch: vi.fn(),
+  });
+
+  it("has its line on the page before there is anything to say", () => {
+    renderComposer();
+    expect(said()).toBe("");
+    expect(screen.getByRole("status")).toHaveClass("sr-only");
+  });
+
+  it("says how many foods there are once the typing pauses", () => {
+    renderComposer({
+      nlInput: "toa",
+      showSuggestions: true,
+      suggestions: [match("Toast"), match("French toast")],
+      online: online("ready"),
+    });
+    act(() => vi.advanceTimersByTime(300));
+    expect(said()).toBe("");
+    settle();
+    expect(said()).toBe("2 foods found");
+  });
+
+  it.each([
+    [{ suggestions: [match("Toast")] }, "1 food found"],
+    [{ typedMeal: { name: "Beans, Toast", calories: 242 } }, "1 food found"],
+    [{ online: online("ready") }, "No foods found"],
+    [{ online: online("searching") }, "Searching online…"],
+    [
+      {
+        online: online("found"),
+        suggestions: [match("Toast")],
+        offResults: [
+          { ...match("Toastie"), brand: "", servingSize: "100g" },
+          { ...match("Toast bites"), brand: "", servingSize: "100g" },
+        ],
+      },
+      "2 foods found online",
+    ],
+    [{ online: online("none") }, "No foods found online"],
+    [{ online: online("failed") }, "Couldn’t search online."],
+    [{ online: online("busy") }, "Too many searches. Try again in a minute."],
+  ])("%j reads %s", (over, words) => {
+    renderComposer({ nlInput: "toast", showSuggestions: true, ...over });
+    settle();
+    expect(said()).toBe(words);
+  });
+
+  it("is silent for the foods to log again, and once the list has gone", () => {
+    renderComposer({ nlInput: "", showSuggestions: true });
+    settle();
+    expect(said()).toBe("");
+    cleanup();
+    renderComposer({
+      nlInput: "toast",
+      showSuggestions: false,
+      suggestions: [match("Toast")],
+    });
+    settle();
+    expect(said()).toBe("");
+  });
+});
+
 describe("FoodComposerCard — voice dictation", () => {
   it("places the mic before the camera when supported and keeps the camera last", () => {
     const onToggle = vi.fn();
@@ -473,6 +608,10 @@ describe("FoodComposerCard — voice dictation", () => {
     });
     const stopBtn = screen.getByRole("button", { name: "Stop voice input" });
     expect(stopBtn).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("status")).toHaveTextContent(/Listening/i);
+    // The other status line is the list's own, with nothing to say here.
+    expect(
+      screen.getAllByRole("status").filter((line) => line.textContent)
+    ).toEqual([expect.objectContaining({ tagName: "P" })]);
+    expect(screen.getByText(/^Listening/)).toHaveAttribute("role", "status");
   });
 });
