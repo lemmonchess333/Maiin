@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import SupportLegalSection from "../SupportLegalSection";
+import { reportHref } from "@/lib/reportMail";
 
 vi.mock("@/lib/auth", () => ({ useUid: () => "me" }));
 afterEach(() => vi.unstubAllEnvs());
@@ -26,13 +27,16 @@ describe("SupportLegalSection", () => {
     );
     expect(
       screen.getByRole("link", { name: /Report objectionable content/ })
-    ).toBeInTheDocument();
+    ).toHaveAttribute("href", reportHref());
     expect(
       screen.getByRole("link", { name: "Privacy Policy" })
     ).toHaveAttribute("href", "/privacy");
     expect(
       screen.getByRole("link", { name: "Terms of Service" })
     ).toHaveAttribute("href", "/terms");
+    expect(
+      screen.getByRole("link", { name: "Credits and licences" })
+    ).toHaveAttribute("href", "/settings/credits");
   });
 
   /* The iPhone app has no address bar, so the moderation page had no way in. */

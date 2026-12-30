@@ -175,6 +175,7 @@ const ROUTE_WORDS = new Set([
   "shoes",
   "subscription",
   "support-legal",
+  "credits",
   "training",
   "coach-voice",
   "units-appearance",

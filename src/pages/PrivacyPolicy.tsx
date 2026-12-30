@@ -623,7 +623,7 @@ export default function PrivacyPolicy() {
         </ul>
       </section>
 
-      <section className="space-y-2">
+      <section className="@container space-y-2">
         <h2 className="text-h3 font-semibold text-foreground">
           6. GDPR Compliance
         </h2>
@@ -635,7 +635,9 @@ export default function PrivacyPolicy() {
           <strong className="text-foreground">Legal basis.</strong> The law
           allows us to use your data for each purpose on one of these grounds:
         </p>
-        <table className="w-full text-left text-xs text-muted-foreground border-collapse">
+        {/* At the largest text a small phone cannot hold two columns of whole
+            words, so there each purpose stands above its reason. */}
+        <table className="w-full text-left text-xs text-muted-foreground border-collapse @max-[16rem]:block @max-[16rem]:[&_*]:block">
           <thead>
             <tr className="border-b border-border">
               <th
@@ -652,7 +654,9 @@ export default function PrivacyPolicy() {
           <tbody>
             {LEGAL_BASES.map(({ purpose, basis }) => (
               <tr key={purpose} className="border-b border-border align-top">
-                <td className="py-1.5 pr-3">{purpose}</td>
+                <td className="py-1.5 pr-3 @max-[16rem]:pb-0 @max-[16rem]:text-foreground">
+                  {purpose}
+                </td>
                 <td className="py-1.5">{basis}</td>
               </tr>
             ))}
@@ -676,7 +680,10 @@ export default function PrivacyPolicy() {
             <strong className="text-foreground">
               Right to data portability:
             </strong>{" "}
-            You can export your data in CSV format through the app’s settings.
+            In Settings you can export your workouts, runs, meals and weight as
+            CSV files, or as one Tropos backup that can be put back into an
+            account. Photos, goals, your plan and your posts are not in either;
+            ask us at support@troposfit.com for a copy of those.
           </li>
           <li>
             <strong className="text-foreground">Right to object:</strong> You
@@ -708,10 +715,12 @@ export default function PrivacyPolicy() {
             Setup answers kept on your phone before you have an account are
             deleted after 2 days (section 1). Deleting your account freezes new
             writes, removes your personal data, then removes your sign-in.
-            Failed cleanup is retried in the background. We retain a minimal
-            deletion record for 30 days and a protection record for 90 days.
-            Non-public comment text and minimised moderation records may be
-            retained for up to 365 days for safety review. Protected billing
+            Failed cleanup is retried in the background. Backups of our
+            database, kept so we can repair it after a fault, can hold what you
+            deleted for up to 14 more days, and are then deleted too. We retain
+            a minimal deletion record for 30 days and a protection record for 90
+            days. Non-public comment text and minimised moderation records may
+            be retained for up to 365 days for safety review. Protected billing
             identifiers are retained for 13 months to prevent purchase theft. If
             a moderator had restricted your account, we keep a coded form of its
             email address and its Apple or Google sign-in for 13 months, which
@@ -882,6 +891,11 @@ export default function PrivacyPolicy() {
             It receives the area of the map being shown and your IP address.
           </li>
           <li>
+            <strong className="text-foreground">Amazon Web Services:</strong>{" "}
+            the shape of the hills in a run’s 3D flyover. It receives the area
+            of the map being shown and your IP address.
+          </li>
+          <li>
             <strong className="text-foreground">MET Norway (weather):</strong>{" "}
             the weather before a run. Our server asks for the forecast at your
             approximate location (to about a kilometre); MET Norway never sees
@@ -900,11 +914,6 @@ export default function PrivacyPolicy() {
             not separately log the request coordinates. When you chose Save
             &amp; follow, the returned route geometry was saved privately to
             your account.
-          </li>
-          <li>
-            <strong className="text-foreground">GitHub:</strong> the exercise
-            demonstration images come from a public library hosted on GitHub,
-            which receives your IP address only.
           </li>
         </ul>
         <p>

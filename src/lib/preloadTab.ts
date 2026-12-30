@@ -40,6 +40,7 @@ export const settingsCode = {
   notifications: () => import("@/pages/settings/SettingsNotifications"),
   health: () => import("@/pages/settings/SettingsHealth"),
   "support-legal": () => import("@/pages/settings/SettingsSupportLegal"),
+  credits: () => import("@/pages/settings/SettingsCredits"),
   account: () => import("@/pages/settings/SettingsAccount"),
   "recently-deleted-meals": () =>
     import("@/pages/settings/SettingsRecentlyDeleted"),

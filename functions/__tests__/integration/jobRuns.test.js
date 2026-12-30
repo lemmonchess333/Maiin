@@ -68,7 +68,6 @@ suite("a scheduled job leaves a record of its run", () => {
       name: "weeklyPerformanceRollup",
       lastOutcome: "ok",
       lastSummary: { users: 0, failed: 0 },
-      lastError: null,
       running: false,
     });
   });

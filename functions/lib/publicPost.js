@@ -76,11 +76,24 @@ const SHELL_TTL_MS = 5 * 1000;
  *  need. A picture of the card itself would need a renderer here. */
 const PREVIEW_IMAGE = `${PUBLIC_ORIGIN}/icons/icon-512x512.png`;
 
-/** Tropos's Apple ID (docs/app-store/listing.md), for Safari's banner: on
- *  an iPhone with Tropos it offers Open, which hands the app this address,
+/** Tropos's Apple ID (docs/app-store/submission-pack.md), for Safari's
+ *  banner: on an iPhone with Tropos it offers Open, which hands the app this address,
  *  and without it Get. Universal links do not fire for an address opened
  *  in Safari itself, so the banner is that case's way into the app. */
 const APP_STORE_ID = "6762416918";
+
+/** In the website's pages until the app is on the App Store
+ *  (scripts/website/pageHtml.ts), where the banner would lead to a listing
+ *  that does not open. The website is built again at the release, and the
+ *  banner comes with it. */
+const BEFORE_RELEASE_TAG = '<meta name="tropos-before-release" content="on" />';
+
+/** Safari's banner for a page at `url`, or nothing before the release. */
+function appBanner(shell, url) {
+  return shell.includes(BEFORE_RELEASE_TAG)
+    ? ""
+    : `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${url}" />\n    `;
+}
 
 /** firebase.json's headers for every Hosting response, sent here too: the
  *  page is the app's own, and Hosting's own list is not relied on for a
@@ -395,7 +408,7 @@ function renderShell(shell, activityId, view) {
     return `${head}${robots}${shell.slice(at)}`;
   if (view) head = head.replace(PREVIEW_META, "");
   const tags = view ? `${previewTags(activityId, view)}\n    ` : "";
-  const banner = `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${PUBLIC_ORIGIN}/activity/${activityId}" />\n    `;
+  const banner = appBanner(shell, `${PUBLIC_ORIGIN}/activity/${activityId}`);
   const data = `<script type="application/json" id="${DATA_ELEMENT_ID}">${jsonForScript(
     answerFor(activityId, view)
   )}</script>`;
@@ -527,6 +540,7 @@ async function servePublicPost(req, res, { db, loadShell, logger }) {
 
 module.exports = {
   APP_STORE_ID,
+  appBanner,
   PUBLIC_ORIGIN,
   DATA_ELEMENT_ID,
   SECURITY_HEADERS,

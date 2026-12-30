@@ -30,6 +30,31 @@ const PREVIEW_META =
 
 const ROOT = '<div id="root"></div>';
 
+/** In every page made before the App Store release. A shared post's page and
+ *  a card's are this page with their own head, made on the server
+ *  (`BEFORE_RELEASE_TAG` in functions/lib/publicPost.js), which reads this
+ *  to leave out Safari's banner. */
+const BEFORE_RELEASE_TAG = '<meta name="tropos-before-release" content="on" />';
+
+const NOSCRIPT = /<noscript[\s\S]*?<\/noscript\s*>/g;
+
+/**
+ * The template for a build made before the App Store release: its line for
+ * a browser without scripts, which every page carries, says the app isn't
+ * out rather than lead to a listing that does not open, and its head says
+ * so to the server. Fails on a template with no such line.
+ */
+export function beforeReleaseTemplate(template: string): string {
+  if (template.match(NOSCRIPT)?.length !== 1)
+    throw new Error("the template has no single <noscript>");
+  return template
+    .replace("</head>", `    ${BEFORE_RELEASE_TAG}\n  </head>`)
+    .replace(
+      NOSCRIPT,
+      '<noscript><div style="padding: 2rem; text-align: center">Tropos is an iPhone app. It is not on the App Store yet.</div></noscript>'
+    );
+}
+
 /**
  * `template` (the built index.html) as the page `page`: its title, its
  * description and preview tags, its canonical address unless it is Home,
@@ -38,13 +63,16 @@ const ROOT = '<div id="root"></div>';
  * marked with the page's key so the browser knows it may take the HTML
  * over (`main.tsx`). Home's HTML is also the page a shared post arrives on,
  * and `publicPostPage` adds a banner of its own there that opens the post
- * (functions/lib/publicPost.js), so Home carries none to double it.
+ * (functions/lib/publicPost.js), so Home carries none to double it. Before
+ * the App Store release (`BEFORE_RELEASE`) no page has one, a post's
+ * included.
  */
 export function fillPage(
   template: string,
   page: SitePage,
   body: string,
-  canonical: string
+  canonical: string,
+  { beforeRelease = false }: { beforeRelease?: boolean } = {}
 ): string {
   if (template.split(ROOT).length !== 2) {
     throw new Error(`the template has no single ${ROOT}`);
@@ -71,7 +99,11 @@ export function fillPage(
       ? []
       : [
           `<link rel="canonical" href="${url}" />`,
-          `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}" />`,
+          ...(beforeRelease
+            ? []
+            : [
+                `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}" />`,
+              ]),
         ]),
   ].join("\n    ");
   return template

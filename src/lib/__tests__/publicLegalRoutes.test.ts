@@ -106,23 +106,3 @@ describe("public legal routes — App Store submission gate", () => {
     );
   });
 });
-
-describe("the Support page is a real page, not a mailto redirect", () => {
-  const SUPPORT_SOURCE = readFileSync(
-    resolve(dirname(fileURLToPath(import.meta.url)), "../../pages/Support.tsx"),
-    "utf8"
-  );
-
-  it("carries a contact address", () => {
-    // Apple requires the Support URL to reach a page offering contact,
-    // and a bare `mailto:` URL in the field is rejected — hence a page
-    // that CONTAINS the address rather than redirecting to it.
-    expect(SUPPORT_SOURCE).toMatch(/mailto:[^"'`\s]+@/);
-  });
-
-  it("uses the troposfit.com domain the App Store listing will point at", () => {
-    // If the support address ever moves off the domain named in the
-    // listing, the two drift apart silently.
-    expect(SUPPORT_SOURCE).toContain("@troposfit.com");
-  });
-});

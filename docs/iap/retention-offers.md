@@ -50,7 +50,7 @@ redemptions through the same `pro` entitlement the app already gates on, so
    Offers on the product page) and **create a win-back offer**:
    - Eligibility: subscribers who cancelled/lapsed (Apple's win-back audience).
    - Offer type: **Pay as you go** or **Pay up front** — pick a discounted
-     price that matches "50% off for 2 months" (≈ £1.99 × 2).
+     price that matches "50% off for 2 months" (≈ £4.49 × 2).
    - Reference name + duration as above.
 3. Repeat on **Tropos Pro Yearly** (`com.tropos.app.pro.yearly`) with the
    "25% off next renewal" figure.
