@@ -281,6 +281,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [36, 55, 57, 1, 14, 25],
     video: { src: "form-art/clips/dips.mp4", frames: 71, fps: 20 },
   },
+  "donkey-calf-raise": {
+    box: { left: 0.0235, top: 0.143, width: 0.9539, height: 0.7155 },
+    beats: [43, 55, 67, 3, 18, 32],
+    video: { src: "form-art/clips/donkey-calf-raise.mp4", frames: 75, fps: 24 },
+  },
   "dragon-flag": {
     box: { left: 0.0657, top: 0.1638, width: 0.7046, height: 0.628 },
     beats: [1, 20, 34, 37, 51, 70],
@@ -739,6 +744,15 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
       fps: 20,
     },
   },
+  "straight-arm-pulldown": {
+    box: { left: 0.1104, top: -0.0005, width: 0.7814, height: 0.9842 },
+    beats: [97, 99, 0, 34, 66, 90],
+    video: {
+      src: "form-art/clips/straight-arm-pulldown.mp4",
+      frames: 123,
+      fps: 34,
+    },
+  },
   "sumo-deadlift": {
     box: { left: 0.0269, top: 0.0542, width: 0.9433, height: 0.9026 },
     beats: [70, 12, 23, 35, 49, 65],
@@ -748,6 +762,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.0002, top: 0.2467, width: 0.9999, height: 0.5062 },
     beats: [31, 46, 0, 10, 17, 22],
     video: { src: "form-art/clips/swimming.mp4", frames: 63, fps: 20 },
+  },
+  "t-bar-row": {
+    box: { left: 0.0215, top: 0.1251, width: 0.9583, height: 0.7254 },
+    beats: [47, 55, 84, 0, 24, 43],
+    video: { src: "form-art/clips/t-bar-row.mp4", frames: 103, fps: 30 },
   },
   thrusters: {
     box: { left: 0.1424, top: 0.0241, width: 0.7161, height: 0.952 },

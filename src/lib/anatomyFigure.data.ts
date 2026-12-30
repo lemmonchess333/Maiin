@@ -1,7 +1,8 @@
 /* Generated from the exercise drawings' own man: do not edit by hand.
    The front is docs/exercise-art/identity/athlete-anatomy-v3.png, the back
-   the straight-arm pulldown's fourth frame with its cable taken out. Each
-   muscle is cut along the drawing's own ink lines. */
+   the straight-arm pulldown's fourth frame with its cable taken out, as it
+   was until 30 December 2026 (seen from behind). Each muscle is cut along the
+   drawing's own ink lines. */
 export const ANATOMY_FIGURE_DATA = {
   front: {
     width: 303,

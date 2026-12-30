@@ -353,12 +353,7 @@
     {
       "id": "donkey-calf-raise",
       "tier": "still",
-      "first": "form-frames/donkey-calf-raise/3.webp",
-      "last": "form-frames/donkey-calf-raise/1.webp",
-      "aspect": "16:9",
-      "down": "A person bent forward on a donkey calf machine, forearms on the padded shelf and the lever's pad on the hips, lowers the heels below the step, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles: the hips, the pad, the lever and the upper weight plates sink a little together. The knees stay straight. The shelf, the step, the frame and the lower plates do not move.",
-      "up": "A person bent forward on a donkey calf machine, forearms on the padded shelf and the lever's pad on the hips, rises onto the toes as high as they go, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles: the hips, the pad, the lever and the upper weight plates rise a little together. The knees stay straight. The shelf, the step, the frame and the lower plates do not move.",
-      "note": "The safety filter refused it four times, in two wordings (25 December 2026), and again on 30 December in a third."
+      "note": "Moves, but not from a video. The safety filter refused it four times, in two wordings (25 December 2026), and again on 30 December in a third, so its clip is drawn in code from its three drawings."
     },
     {
       "id": "hip-adduction-machine",
@@ -1026,12 +1021,12 @@
     {
       "id": "t-bar-row",
       "tier": 1,
-      "first": "form-frames/t-bar-row/4.webp",
-      "last": "form-frames/t-bar-row/1.webp",
+      "first": "form-frames/t-bar-row/1.webp",
+      "last": "form-frames/t-bar-row/4.webp",
       "aspect": "16:9",
-      "down": "A person bent over a T-bar with the handle at the chest lowers the bar until the arms are straight, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
-      "up": "A person doing a T-bar row in a strength training guide, leaning forward with straight arms, pulls the handle up to the chest, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
-      "note": "Refused by the safety filter both ways on 26 December 2026, in two wordings, and again on 30 December in a third."
+      "down": "A person bent over a landmine barbell with a two-handed grip on its collar, arms hanging straight, rows the bar up: both elbows bend and travel back past the ribs and the grips come up to just below the stomach, in one slow, even movement, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move, and the two plates on its end rise with it. Both hands stay closed on their own grips and neither hand turns. The head, back, legs and feet do not move. The bar stays in front of the far leg and behind the near leg. The camera does not move or zoom. The colours stay on the same muscles the whole time: the front of each upper arm stays light purple from start to finish, and the back of the upper arm, the chest and the forearms stay white throughout.",
+      "up": null,
+      "note": "The filter refused the earlier drawings in three wordings. These are new. The colours are named in the prompt: the first take turned the arm white half way up."
     },
     {
       "id": "meadows-row",
@@ -1369,8 +1364,13 @@
     },
     {
       "id": "straight-arm-pulldown",
-      "tier": "still",
-      "note": "The safety filter refused it: drawn from behind, and the figure wears nothing. Refused again on 30 December 2026."
+      "tier": 1,
+      "first": "form-frames/straight-arm-pulldown/1.webp",
+      "last": "form-frames/straight-arm-pulldown/4.webp",
+      "aspect": "9:16",
+      "down": "A person stands side-on at a cable machine, one handle in each hand, both arms straight out at shoulder height, and sweeps both straight arms down in an arc until the hands are in front of the thighs, in one slow, even movement, stops exactly there as in the last picture and goes no further. The elbows do not bend. Both hands stay closed on their own handles. The two cables stay straight and tight, and the top block of weights rises smoothly on its rods as the arms come down. The shoulders draw down a little and the back muscle tightens; the head, legs and feet do not move. The camera does not move or zoom. The colours stay on the same muscles the whole time: the waist and stomach and the back of the near upper arm stay light purple, the back muscle stays dark purple, and the far arm stays white.",
+      "up": null,
+      "note": "The filter refused the earlier drawings, from behind, twice. These are from the side."
     },
     {
       "id": "elliptical",
