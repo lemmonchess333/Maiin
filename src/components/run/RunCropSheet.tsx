@@ -3,30 +3,24 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { RangeInput } from "@/components/ui/RangeInput";
-import { cropRunTrace } from "@/lib/runCrop";
+import { cropMarks, cropRun, type RunToCrop } from "@/lib/runCrop";
 import { saveCroppedRun } from "@/lib/runCropSave";
-import type { RunLapSplit } from "@/lib/runLaps";
-import { metresAlong } from "@/lib/segments";
 import { distanceLabel2, nearDistanceLabel, paceMinSec } from "@/lib/runLabels";
 import { paceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import { formatClock } from "@/utils/formatters";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
-import type { GPSPoint } from "@/lib/gps";
 
 interface RunCropSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   uid: string;
   runId: string;
-  points: readonly GPSPoint[];
+  /** The run as it is saved: the crop comes off its figures. */
+  run: RunToCrop;
   weightKg: number;
   unit: DistanceUnit;
-  /** The laps the run saved, which the crop recomputes. */
-  lapSplits?: readonly RunLapSplit[];
-  /** When the run's clock started, ms: the laps count from it. */
-  recordingStartedAtMs?: number | null;
   /** The run saved a heart-rate summary, which a crop removes. */
   hasHeartRate?: boolean;
   onCropped: () => void;
@@ -37,17 +31,15 @@ export default function RunCropSheet({
   onOpenChange,
   uid,
   runId,
-  points,
+  run,
   weightKg,
   unit,
-  lapSplits,
-  recordingStartedAtMs,
   hasHeartRate = false,
   onCropped,
 }: RunCropSheetProps) {
   const startId = useId();
   const endId = useId();
-  const last = Math.max(1, points.length - 1);
+  const last = Math.max(1, run.points.length - 1);
   const [startIndex, setStartIndex] = useState(0);
   const [endIndex, setEndIndex] = useState(last);
   const [saving, setSaving] = useState(false);
@@ -55,25 +47,18 @@ export default function RunCropSheet({
 
   const clampedStart = Math.min(startIndex, Math.max(0, last - 1));
   const clampedEnd = Math.max(clampedStart + 1, Math.min(endIndex, last));
-  const along = useMemo(() => metresAlong(points), [points]);
+  const marks = useMemo(
+    () => cropMarks(run, clampedStart, clampedEnd),
+    [run, clampedStart, clampedEnd]
+  );
   const preview = useMemo(
-    () =>
-      cropRunTrace(points, clampedStart, clampedEnd, weightKg, {
-        lapSplits,
-        recordingStartedAtMs,
-      }),
-    [
-      points,
-      clampedStart,
-      clampedEnd,
-      weightKg,
-      lapSplits,
-      recordingStartedAtMs,
-    ]
+    () => cropRun(run, clampedStart, clampedEnd, weightKg),
+    [run, clampedStart, clampedEnd, weightKg]
   );
 
   const unchanged = clampedStart === 0 && clampedEnd === last;
-  const at = (index: number) => nearDistanceLabel(along[index] ?? 0, unit);
+  const startMark = nearDistanceLabel(marks.start, unit);
+  const endMark = nearDistanceLabel(marks.end, unit);
 
   const handleSave = async () => {
     if (!preview.ok || unchanged || saving || savingRef.current) return;
@@ -103,7 +88,7 @@ export default function RunCropSheet({
       }}
       dismissible={!saving}
       title="Crop route"
-      description="Trim extra GPS points from the start or end of this run. Splits, laps, pace, and distance recalculate automatically."
+      description="Trim the start or end of this run. What you trim comes off its distance, time and splits. You can’t undo a crop."
     >
       <div className="min-h-0 flex-1 overflow-y-auto space-y-4 px-4 pb-6">
         <div className="space-y-3">
@@ -116,7 +101,7 @@ export default function RunCropSheet({
                 Start
               </label>
               <span className="font-mono tabular-nums text-muted-foreground">
-                {at(clampedStart)} in
+                {startMark} in
               </span>
             </div>
             <RangeInput
@@ -126,7 +111,7 @@ export default function RunCropSheet({
               step={1}
               value={clampedStart}
               disabled={saving}
-              aria-valuetext={`Start at ${at(clampedStart)} into the run`}
+              aria-valuetext={`Start at ${startMark} into the run`}
               onChange={(e) => {
                 const next = Number(e.target.value);
                 setStartIndex(Math.min(next, clampedEnd - 1));
@@ -140,7 +125,7 @@ export default function RunCropSheet({
                 End
               </label>
               <span className="font-mono tabular-nums text-muted-foreground">
-                {at(clampedEnd)} in
+                {endMark} in
               </span>
             </div>
             <RangeInput
@@ -150,7 +135,7 @@ export default function RunCropSheet({
               step={1}
               value={clampedEnd}
               disabled={saving}
-              aria-valuetext={`End at ${at(clampedEnd)} into the run`}
+              aria-valuetext={`End at ${endMark} into the run`}
               onChange={(e) => {
                 const next = Number(e.target.value);
                 setEndIndex(Math.max(next, clampedStart + 1));
@@ -177,7 +162,13 @@ export default function RunCropSheet({
               <div className="pl-2">
                 <p className="text-xs text-muted-foreground">Avg pace</p>
                 <p className="font-mono text-base font-bold text-foreground">
-                  {paceMinSec(preview.data.avgPace, unit)}{" "}
+                  {/* From the distance and time, as the run's page works it
+                      out: `avgPace` is whole seconds a kilometre, which in
+                      miles can land a second out. */}
+                  {paceMinSec(
+                    (preview.data.duration / preview.data.distance) * 1000,
+                    unit
+                  )}{" "}
                   <span className="font-sans text-xs font-medium text-muted-foreground">
                     {paceUnitLabel(unit)}
                   </span>

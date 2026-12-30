@@ -1,5 +1,6 @@
 /**
- * Tests for the admin-uid gate. The gate is the trust boundary
+ * Tests for the moderation gate: the owner, from ADMIN_UIDS, and a
+ * moderator the owner added. The gate is the trust boundary
  * for every moderation callable — a bug here would either lock
  * legitimate moderators out (false negative) or let regular
  * users hit privileged endpoints (false positive). Both are
@@ -12,8 +13,10 @@ const require = createRequire(import.meta.url);
 const {
   isAdminUid,
   getAdminUidAllowlist,
-  assertAdminCallable,
+  assertOwnerCallable,
+  assertModeratorCallable,
 } = require("../adminAuth");
+const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
 
 const originalEnv = { ...process.env };
 
@@ -112,37 +115,87 @@ describe("isAdminUid", () => {
   });
 });
 
-describe("assertAdminCallable", () => {
-  it("does NOT throw for a listed admin uid", () => {
+const REFUSED = {
+  // The error must be a firebase-functions HttpsError so the client SDK
+  // surfaces it as a recognisable code, not a generic 500. Not
+  // 'unauthenticated': that case has its own check in each callable.
+  code: "permission-denied",
+  httpErrorCode: expect.anything(),
+};
+
+describe("assertOwnerCallable", () => {
+  it("lets the owner through and refuses anyone else", () => {
     process.env.ADMIN_UIDS = "uid-alice";
-    expect(() => assertAdminCallable("uid-alice")).not.toThrow();
+    expect(() => assertOwnerCallable("uid-alice")).not.toThrow();
+    for (const uid of ["uid-bob", "", undefined, null])
+      expect(() => assertOwnerCallable(uid)).toThrow(
+        expect.objectContaining(REFUSED)
+      );
   });
 
-  it("throws an HttpsError for a non-admin uid", () => {
-    // The error must be a firebase-functions HttpsError so the
-    // client SDK surfaces it as a recognisable code, not a
-    // generic 500.
+  it("refuses everyone when ADMIN_UIDS is unset (fail-closed)", () => {
+    expect(() => assertOwnerCallable("uid-alice")).toThrow(
+      expect.objectContaining(REFUSED)
+    );
+  });
+});
+
+describe("assertModeratorCallable", () => {
+  const RECORD = "users/uid-bob/_engine/moderator";
+  const added = () => memoryFirestore({ [RECORD]: { role: "moderator" } });
+
+  it("lets the owner through without a read", async () => {
     process.env.ADMIN_UIDS = "uid-alice";
-    expect(() => assertAdminCallable("uid-bob")).toThrow(
-      /moderator privileges/i
+    const db = memoryFirestore({});
+    db.failures.set("get:users/uid-alice/_engine/moderator", new Error("read"));
+    await expect(
+      assertModeratorCallable(db, "uid-alice")
+    ).resolves.toBeUndefined();
+  });
+
+  it("lets a moderator through, and stops them from the call after they are removed", async () => {
+    const db = added();
+    await expect(
+      assertModeratorCallable(db, "uid-bob")
+    ).resolves.toBeUndefined();
+    db.data.delete(RECORD);
+    await expect(assertModeratorCallable(db, "uid-bob")).rejects.toMatchObject(
+      REFUSED
     );
   });
 
-  it("throws with code='permission-denied' (not 'unauthenticated')", () => {
-    // The two codes mean different things. Permission-denied is
-    // for "signed in but not authorised"; the unauth case has
-    // its own preceding check in the callable. Confusing them
-    // would muddle the client UX.
+  it("refuses anyone else, and a record that does not say moderator", async () => {
     process.env.ADMIN_UIDS = "uid-alice";
-    try {
-      assertAdminCallable("uid-bob");
-      expect.fail("should have thrown");
-    } catch (err) {
-      expect(err.code).toBe("permission-denied");
-    }
+    for (const uid of ["uid-carol", "", undefined, null, 7])
+      await expect(assertModeratorCallable(added(), uid)).rejects.toMatchObject(
+        REFUSED
+      );
+    for (const record of [{}, { role: "owner" }, { role: true }])
+      await expect(
+        assertModeratorCallable(
+          memoryFirestore({ [RECORD]: record }),
+          "uid-bob"
+        )
+      ).rejects.toMatchObject(REFUSED);
   });
 
-  it("throws when ADMIN_UIDS is unset (fail-closed)", () => {
-    expect(() => assertAdminCallable("uid-alice")).toThrow();
+  it("lets nobody through on a read that failed", async () => {
+    const db = {
+      doc: () => ({
+        get: async () => {
+          throw new Error("unavailable");
+        },
+      }),
+    };
+    await expect(assertModeratorCallable(db, "uid-bob")).rejects.toThrow(
+      "unavailable"
+    );
+  });
+
+  it("reads with the transaction it is given", async () => {
+    const tx = { get: async () => ({ exists: false, data: () => undefined }) };
+    await expect(
+      assertModeratorCallable(added(), "uid-bob", tx)
+    ).rejects.toMatchObject(REFUSED);
   });
 });

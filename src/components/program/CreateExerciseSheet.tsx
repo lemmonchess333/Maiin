@@ -10,6 +10,7 @@ import { optionTile } from "@/components/ui/buttonClasses";
 import { OptionMark } from "@/components/ui/OptionMark";
 import { FilterChip } from "@/components/ui/FilterChip";
 import {
+  CUSTOM_EXERCISES_MAX,
   CUSTOM_EXERCISE_CATEGORIES,
   CUSTOM_EXERCISE_EQUIPMENT,
   CUSTOM_EXERCISE_NAME_MAX,
@@ -29,6 +30,8 @@ export interface CreateExerciseSheetProps {
   initial?: CustomExercise | null;
   /** Default category matching the picker's active category filter. */
   defaultCategory?: string;
+  /** No room for another, which is then why `onSave` turns one down. */
+  full?: boolean;
   onSave: (input: CustomExerciseInput) => CustomExercise | null;
   onDelete?: (id: string) => void;
 }
@@ -70,6 +73,7 @@ export default function CreateExerciseSheet({
   initialName = "",
   initial = null,
   defaultCategory,
+  full = false,
   onSave,
   onDelete,
 }: CreateExerciseSheetProps) {
@@ -98,9 +102,12 @@ export default function CreateExerciseSheet({
       ...(tip.trim() ? { tip: tip.trim() } : {}),
     });
     if (!saved) {
-      toast.error("An exercise with that name already exists.", {
-        id: "custom-exercise-dup",
-      });
+      toast.error(
+        full
+          ? `You can save up to ${CUSTOM_EXERCISES_MAX} custom exercises. Remove one first.`
+          : "An exercise with that name already exists.",
+        { id: full ? "custom-exercise-limit" : "custom-exercise-dup" }
+      );
       return;
     }
     haptic("light");

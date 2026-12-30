@@ -169,6 +169,11 @@ function setup(extra = {}) {
       weightKg: 60,
       reps: 5,
     },
+    "users/alice/customExercises/custom-belt-squat-1": { name: "Belt Squat" },
+    "users/alice/customExercises/custom-deleted-1": { deletedAt: now },
+    "users/alice/crossTraining/xt-1": { sport: "bike", durationMin: 45 },
+    "users/alice/customIntervals/custom-interval-1": { name: "Track" },
+    "users/bob/customExercises/custom-belt-squat-1": { name: "Belt Squat" },
     "users/bob/liftEfforts/b2_bench-press": {
       uid: "bob",
       exerciseId: "bench-press",
@@ -375,6 +380,9 @@ function setup(extra = {}) {
 // unit::segments.removeSegmentTracesForUser.owners
 // unit::segments.removeSegmentTracesForUser.entries
 // smoke::userSubcollections::liftEfforts
+// smoke::userSubcollections::customExercises
+// smoke::userSubcollections::crossTraining
+// smoke::userSubcollections::customIntervals
 // unit::liftBoards.removeLiftBoardTracesForUser.entries
 /* The billing tombstone's secret, which a restricted account's kept
    identities are hashed with. */
@@ -437,6 +445,11 @@ describe("complete account erasure", () => {
       // Run30 call 3: her entry on a lift's board and her effort.
       "liftBoards/bench-press/lifters/alice",
       "users/alice/liftEfforts/w1_bench-press",
+      // What she added for herself, and the mark where one was deleted.
+      "users/alice/customExercises/custom-belt-squat-1",
+      "users/alice/customExercises/custom-deleted-1",
+      "users/alice/crossTraining/xt-1",
+      "users/alice/customIntervals/custom-interval-1",
       "notifications/bob/items/from-alice",
       "spaces/running/posts/bobs-post/likes/alice",
       "goalSpaces/old/events/event",
@@ -486,6 +499,7 @@ describe("complete account erasure", () => {
       "users/bob/segmentEfforts/b1_seg-bob_1",
       // Bob's entry on the bench board and his effort stay.
       "liftBoards/bench-press/lifters/bob",
+      "users/bob/customExercises/custom-belt-squat-1",
       "users/bob/liftEfforts/b2_bench-press",
       "challenges/weekly/participants/bob/applied/run-4",
       // Her Circle passed to Bob: it goes on, with his meet-up and its

@@ -15,8 +15,11 @@
  *     comments (firestore.rules shows nobody a comment while its post is
  *     gone) and everyone's times on a segment. A Space post's photo is
  *     closed, so its link opens nothing, and opened again with the post. One
- *     reported as a child's or an intimate picture is deleted at once and
- *     does not come back.
+ *     reported as an intimate image is deleted at once and does not come
+ *     back.
+ *   - What was reported as a danger to a child is not deleted at all: it is
+ *     locked and kept for longer (keptReports.js). Only the owner can put it
+ *     back, and its pictures stay locked when they do.
  *   - `expiresAt` is the end. hourlyHeldPostSweep deletes the record then,
  *     and onReportAuthorityDeleted takes away what had been left in place.
  *     Deleting the account of the person who wrote it deletes the record
@@ -26,6 +29,9 @@
  *     list it and the writer's account deletion finds it.
  *   - Putting something back writes documents and nothing else. The notices
  *     a comment or a like sends come from their callables, not from here.
+ *   - What a decision does beyond its own commit, a word to the person who
+ *     wrote it included, is owed on the record as `unfinishedSince`
+ *     (decisionFinish.js).
  */
 
 const { createHash } = require("node:crypto");
@@ -34,6 +40,12 @@ const { refusedTexts } = require("./activityModeration");
 const discoveryHidden = require("./discoveryHidden");
 const { isDocumentId } = require("./documentId");
 const { carriedName } = require("./identityResync");
+const {
+  deleteKept,
+  filesOf,
+  keptFields,
+  lockFiles,
+} = require("./keptReports");
 const { publicPhotoUrl } = require("./publicPhotoUrl");
 const { canBePutBack, wordsPreview } = require("./reportedCopy");
 const {
@@ -55,9 +67,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const LIST_PAGE = 200;
 const SWEEP_PAGE = 200;
 
-/** Reasons whose photo is deleted as the post is hidden. */
-const DELETE_PHOTO_REASONS = Object.freeze(["Child safety", INTIMATE_IMAGE]);
-
 const SHOWN = Object.freeze(["public", "followers"]);
 
 /** Why something cannot be put back. The callable words each. */
@@ -68,6 +77,9 @@ class HoldError extends Error {
     this.reason = reason;
   }
 }
+
+/** The field that says a decision has more to do (decisionFinish.js). */
+const unfinished = (now) => ({ unfinishedSince: new Date(now) });
 
 const endsAt = (now) => new Date(now + PUT_BACK_DAYS * DAY_MS);
 
@@ -94,22 +106,41 @@ function neededPath({ targetType, targetId }) {
 
 /**
  * The fields a hide puts on its report's record. `stored` is the document
- * about to be deleted; a feed post has none, for it stays where it is.
+ * about to be deleted; a feed post stays where it is, so only a kept one,
+ * which its author could delete, is copied.
  */
-function hiddenByModerator({ target, report, adminUid, now }) {
+function hiddenByModerator({ target, record, report, adminUid, now, keep }) {
+  const copied = keep || target.targetType !== "activity";
+  const deletesPhoto =
+    !keep &&
+    target.targetType === "space_post" &&
+    report.subReason === INTIMATE_IMAGE;
   return {
     takenDown: {
       by: "admin",
       uid: adminUid,
       at: new Date(now),
-      ...(target.targetType === "activity" ? {} : { doc: target.stored }),
-      ...(target.targetType === "space_post" &&
-      DELETE_PHOTO_REASONS.includes(report.subReason)
-        ? { photoDeleted: true }
-        : {}),
+      ...(copied ? { doc: target.stored } : {}),
+      ...(deletesPhoto ? { photoDeleted: true } : {}),
     },
-    expiresAt: endsAt(now),
+    ...(keep
+      ? keptByModerator({ target, record, adminUid, now })
+      : { expiresAt: endsAt(now) }),
   };
+}
+
+/** The fields that keep a decision about something, hidden or gone. */
+function keptByModerator({ target, record, adminUid, now }) {
+  return keptFields({
+    record,
+    files: filesOf(target, {
+      stored: target.stored,
+      reported: record.reported,
+    }),
+    adminUid,
+    now,
+    madeAt: millisOf(target.stored?.createdAt),
+  });
 }
 
 const FILTER_PREFIX = "filter-";
@@ -167,23 +198,32 @@ function recordFilterHold({
 
 /**
  * What the moderation page lists under the reports: the posts the filter is
- * holding, and what a moderator hid in the last PUT_BACK_DAYS. Newest first.
+ * holding, what a moderator hid in the last PUT_BACK_DAYS, and what is kept
+ * and locked. Newest first.
  */
 async function listHeld({ firestore, now, logger = console }) {
-  const snap = await firestore
-    .collection("reportAuthority")
-    .where("expiresAt", ">", new Date(now))
-    .orderBy("expiresAt", "desc")
-    .limit(LIST_PAGE)
-    .get();
-  const records = snap.docs
+  // Read apart, so what is kept for a year cannot push out what ends sooner.
+  const soon = endsAt(now);
+  const all = firestore.collection("reportAuthority");
+  const pages = await Promise.all(
+    [
+      all.where("expiresAt", ">", new Date(now)).where("expiresAt", "<=", soon),
+      all.where("expiresAt", ">", soon),
+    ].map((page) => page.orderBy("expiresAt", "desc").limit(LIST_PAGE).get())
+  );
+  const decidedAt = ({ takenDown, kept }) =>
+    millisOf(takenDown ? takenDown.at : kept.at);
+  const records = pages
+    .flatMap((page) => page.docs)
     .map((doc) => ({ id: doc.id, ...doc.data() }))
-    .filter((record) => canBePutBack(record, now))
-    .sort((a, b) => millisOf(b.takenDown.at) - millisOf(a.takenDown.at));
+    .filter((record) => record.kept || canBePutBack(record, now))
+    .sort((a, b) => decidedAt(b) - decidedAt(a));
 
-  // Two reports of one post are two records and one thing to put back.
+  // Two reports of one post are two records and one thing to put back. Each
+  // that keeps something says where.
   const seen = new Set();
-  const once = records.filter(({ targetType, targetId }) => {
+  const once = records.filter(({ targetType, targetId, kept }) => {
+    if (kept) return true;
     const key = `${targetType}:${targetId}`;
     return seen.has(key) ? false : seen.add(key);
   });
@@ -191,7 +231,9 @@ async function listHeld({ firestore, now, logger = console }) {
   const rows = await Promise.all(
     once.map(async (record) => {
       try {
-        return await listedRow({ firestore, record });
+        return record.kept
+          ? keptRow(record)
+          : await listedRow({ firestore, record });
       } catch (err) {
         logger.error("listHiddenContent.row_failed", {
           recordId: record.id,
@@ -202,6 +244,36 @@ async function listHeld({ firestore, now, logger = console }) {
     })
   );
   return rows.filter(Boolean);
+}
+
+/** What is kept and locked: its words, how many pictures, and no picture. */
+function keptRow(record) {
+  const { targetType, targetId, targetUid, takenDown, kept } = record;
+  const doc = takenDown?.doc || kept.doc;
+  return {
+    id: record.id,
+    targetType,
+    targetId,
+    targetUid,
+    target: {
+      ...wordsPreview(record, doc || record.reported),
+      authorName: typeof doc?.authorName === "string" ? doc.authorName : null,
+    },
+    by: "admin",
+    refused: [],
+    hiddenAt: millisOf(kept.at),
+    expiresAt: millisOf(record.expiresAt),
+    photo: null,
+    needsLift: false,
+    kept: {
+      // Null while they are still being locked.
+      pictures: kept.pictures ?? null,
+      // Who can put its words back: a profile, and what its writer had
+      // already deleted, have nothing to put back.
+      putBack: takenDown ? "owner" : null,
+      putBackAt: millisOf(record.putBack?.at),
+    },
+  };
 }
 
 async function listedRow({ firestore, record }) {
@@ -292,7 +364,14 @@ async function liveReactions({ firestore, tx, reactions }) {
 
 /** Reads what a deleted document needs to stand again, and returns the
  *  writes that put it there. */
-async function readRestore({ firestore, tx, record, ref, increment }) {
+async function readRestore({
+  firestore,
+  tx,
+  record,
+  ref,
+  increment,
+  photoLocked,
+}) {
   const { targetType, targetUid, takenDown } = record;
   const needed = neededPath(record);
   const parent = needed ? await tx.get(firestore.doc(needed)) : null;
@@ -320,7 +399,7 @@ async function readRestore({ firestore, tx, record, ref, increment }) {
     };
   }
 
-  if (takenDown.photoDeleted) delete doc.photoUrl;
+  if (takenDown.photoDeleted || photoLocked) delete doc.photoUrl;
   // Nobody could add to these while the post was down, and an account
   // deleted meanwhile took its own away.
   const [likes, comments] = await Promise.all(
@@ -381,6 +460,8 @@ async function putBack({
   firestore,
   id,
   adminUid,
+  mayDecideAbout,
+  isOwner,
   deleteField,
   serverTimestamp,
   increment,
@@ -394,6 +475,8 @@ async function putBack({
       tx.get(reportRef),
     ]);
     const record = recordSnap.exists ? recordSnap.data() || {} : null;
+    if (record && !mayDecideAbout(adminUid, record.targetUid))
+      throw new HoldError("own");
     if (record && record.putBack && !record.takenDown)
       return {
         targetType: record.targetType,
@@ -404,7 +487,10 @@ async function putBack({
     if (!record || !record.takenDown) throw new HoldError("gone");
     if (!canBePutBack(record, now)) throw new HoldError("too-late");
 
-    const { targetType, targetUid, takenDown } = record;
+    const { targetType, targetId, targetUid, takenDown } = record;
+    // Kept through this report or another of the same thing.
+    const { kept } = await holdOn({ firestore, tx, targetType, targetId });
+    if (kept && !isOwner(adminUid)) throw new HoldError("owner-only");
     const ref = firestore.doc(targetPath(record));
     const neverShown = takenDown.neverShown === true;
     if (!(await accountsLive({ firestore, tx, uids: [targetUid] })))
@@ -425,13 +511,26 @@ async function putBack({
       if (post.flagged === true)
         write = await readShow({ firestore, tx, ref, post, deleteField, now });
     } else if (!current.exists) {
-      write = await readRestore({ firestore, tx, record, ref, increment });
+      write = await readRestore({
+        firestore,
+        tx,
+        record,
+        ref,
+        increment,
+        photoLocked: !!kept,
+      });
     }
 
     if (write) write();
     tx.update(recordRef, {
       takenDown: deleteField(),
       putBack: { by: adminUid, at: new Date(now), neverShown },
+      ...unfinished(now),
+      // What it said stays with its pictures until the end of its time. The
+      // owner has judged it, so a later report of it is any other report.
+      ...(record.kept
+        ? { "kept.doc": takenDown.doc, childSafety: deleteField() }
+        : {}),
     });
     if (reportSnap.exists)
       tx.update(reportRef, {
@@ -459,6 +558,7 @@ async function keepHidden({
   firestore,
   id,
   adminUid,
+  mayDecideAbout,
   serverTimestamp,
   now = Date.now(),
 }) {
@@ -470,6 +570,8 @@ async function keepHidden({
       tx.get(reportRef),
     ]);
     const record = recordSnap.exists ? recordSnap.data() || {} : null;
+    if (record && !mayDecideAbout(adminUid, record.targetUid))
+      throw new HoldError("own");
     if (record && record.putBack && !record.takenDown)
       throw new HoldError("put-back");
     if (!record || !record.takenDown) throw new HoldError("gone");
@@ -482,6 +584,7 @@ async function keepHidden({
         at: new Date(now),
       },
       expiresAt: endsAt(now),
+      ...unfinished(now),
     });
     if (reportSnap.exists)
       tx.update(reportRef, {
@@ -493,16 +596,21 @@ async function keepHidden({
 }
 
 /** What the records say of one target: `held` is the record holding it,
- *  `putBack` that a moderator returned it. */
+ *  `kept` the one whose files are locked, `putBack` that a moderator
+ *  returned it. */
 async function holdOn({ firestore, tx, targetType, targetId }) {
   const records = await tx.get(
     firestore.collection("reportAuthority").where("targetId", "==", targetId)
   );
   const mine = records.docs
-    .map((doc) => doc.data() || {})
+    .map((doc) => ({ id: doc.id, ...doc.data() }))
     .filter((record) => record.targetType === targetType);
   return {
     held: mine.find((record) => record.takenDown) || null,
+    kept:
+      mine.find((record) => record.kept && record.takenDown) ||
+      mine.find((record) => record.kept && !record.putBack) ||
+      null,
     putBack: mine.some((record) => record.putBack && !record.takenDown),
   };
 }
@@ -566,11 +674,15 @@ async function settleSpacePost({ firestore, ref, before, after, getBucket }) {
     return true;
   }
   if (!before) return false;
-  const { post, held } = await readSpacePostState({ firestore, ref });
+  const { post, held, kept } = await readSpacePostState({ firestore, ref });
   if (post.exists) return true;
   if (!held) return false;
   if (!before.photoUrl) return true;
   const bucket = getBucket();
+  if (kept) {
+    await lockFiles({ bucket, id: kept.id, record: kept });
+    return true;
+  }
   if (held.takenDown.photoDeleted) {
     const file = photoFile(bucket, before);
     if (file) await onFile(() => file.delete());
@@ -582,32 +694,52 @@ async function settleSpacePost({ firestore, ref, before, after, getBucket }) {
   return true;
 }
 
-/** The records whose time is up. onReportAuthorityDeleted does the rest. */
-async function sweepExpired({ firestore, now }) {
+/** The records whose time is up. onReportAuthorityDeleted does the rest. A
+ *  kept one goes only once its folder has: nothing else would find it. */
+async function sweepExpired({ firestore, now, getBucket, logger = console }) {
   const over = await firestore
     .collection("reportAuthority")
     .where("expiresAt", "<=", new Date(now))
     .limit(SWEEP_PAGE)
     .get();
-  if (over.docs.length === 0) return 0;
-  const batch = firestore.batch();
+  const ended = [];
   for (const doc of over.docs) {
+    try {
+      if (doc.data().kept) await deleteKept({ getBucket, id: doc.id });
+      ended.push(doc);
+    } catch (err) {
+      logger.error("sweepExpired.kept_failed", {
+        id: doc.id,
+        message: err && err.message,
+      });
+    }
+  }
+  if (ended.length === 0) return 0;
+  const batch = firestore.batch();
+  for (const doc of ended) {
     batch.delete(doc.ref);
     // The filter's own entry, which nobody filed. A person's report stays.
     if (doc.id.startsWith(FILTER_PREFIX))
       batch.delete(firestore.doc(`reports/${doc.id}`));
   }
   await batch.commit();
-  return over.docs.length;
+  return ended.length;
 }
 
 /**
  * A record has gone, at its end or with its writer's account: what had been
- * left in place for a put back goes too. A post put back meanwhile keeps
- * everything.
+ * left in place for a put back goes too, and what was locked. A post put
+ * back meanwhile keeps everything it went back with.
  */
-async function finishRemoval({ firestore, record, getBucket, removeSegment }) {
-  const { targetType, takenDown } = record || {};
+async function finishRemoval({
+  firestore,
+  id,
+  record,
+  getBucket,
+  removeSegment,
+}) {
+  const { targetType, takenDown, kept } = record || {};
+  if (kept) await deleteKept({ getBucket, id });
   if (!takenDown || !takenDown.doc) return false;
   if (targetType !== "space_post" && targetType !== "segment") return false;
   const ref = firestore.doc(targetPath(record));
@@ -625,7 +757,6 @@ async function finishRemoval({ firestore, record, getBucket, removeSegment }) {
 }
 
 module.exports = {
-  DELETE_PHOTO_REASONS,
   HoldError,
   LIST_PAGE,
   PUT_BACK_DAYS,
@@ -636,10 +767,13 @@ module.exports = {
   hiddenByModerator,
   holdOn,
   keepHidden,
+  keptByModerator,
   listHeld,
   putBack,
   recordFilterHold,
   settleSpacePost,
   spacePostState,
   sweepExpired,
+  targetPath,
+  unfinished,
 };

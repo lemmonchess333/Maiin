@@ -1,24 +1,28 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetFirestore } from "@/test/firestoreHarness";
+
+const signedIn = vi.hoisted(() => ({
+  currentUser: { uid: "u1" } as { uid: string } | null,
+}));
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: signedIn }));
+
 import {
+  CUSTOM_EXERCISES_MAX,
   createCustomExercise,
   deleteCustomExercise,
   isCustomExerciseId,
   readCustomExercises,
-  resetCustomExercisesCache,
   updateCustomExercise,
 } from "../customExercises";
 import { getExerciseById, isBodyweightExerciseId } from "../exercises";
 
 describe("customExercises", () => {
   beforeEach(() => {
+    resetFirestore();
     window.localStorage.clear();
-    resetCustomExercisesCache();
-  });
-
-  afterEach(() => {
-    window.localStorage.clear();
-    resetCustomExercisesCache();
+    signedIn.currentUser = { uid: "u1" };
   });
 
   it("creates a custom exercise and registers it with getExerciseById", () => {
@@ -84,11 +88,30 @@ describe("customExercises", () => {
     });
     expect(updated?.name).toBe("Dual Cable Y-Raise");
     expect(getExerciseById(created!.id)?.name).toBe("Dual Cable Y-Raise");
-    expect(getExerciseById(created!.id)?.tip).toBe("Cross cables at hip height");
+    expect(getExerciseById(created!.id)?.tip).toBe(
+      "Cross cables at hip height"
+    );
 
     deleteCustomExercise("u1", created!.id);
     expect(readCustomExercises("u1")).toHaveLength(0);
     expect(getExerciseById(created!.id)).toBeUndefined();
+  });
+
+  it("refuses one past the limit, and loses none of those there", () => {
+    for (let n = 0; n < CUSTOM_EXERCISES_MAX; n += 1)
+      createCustomExercise("u1", {
+        name: `Lift ${n}`,
+        category: "Legs",
+        equipment: "Machine",
+      });
+    expect(
+      createCustomExercise("u1", {
+        name: "One more",
+        category: "Legs",
+        equipment: "Machine",
+      })
+    ).toBeNull();
+    expect(readCustomExercises("u1")).toHaveLength(CUSTOM_EXERCISES_MAX);
   });
 
   it("isolates custom exercises per uid", () => {
@@ -97,6 +120,7 @@ describe("customExercises", () => {
       category: "Legs",
       equipment: "Machine",
     });
+    signedIn.currentUser = { uid: "u2" };
     const u2Ex = createCustomExercise("u2", {
       name: "Belt Squat",
       category: "Legs",

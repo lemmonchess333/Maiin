@@ -61,14 +61,10 @@ async function toggleCommentReaction({
   return firestore.runTransaction(async (tx) => {
     // Reacting is an interaction with the parent activity — enforce its
     // visibility before touching the comment (all reads before writes).
-    await assertCanInteractWithActivity({
-      tx,
-      firestore,
-      activityRef,
-      uid,
-    });
-
-    const snap = await tx.get(ref);
+    const [, snap] = await Promise.all([
+      assertCanInteractWithActivity({ tx, firestore, activityRef, uid }),
+      tx.get(ref),
+    ]);
     if (!snap.exists) throw new Error("comment-not-found");
     const data = snap.data() || {};
     if (await isBlockedBetweenInTransaction(tx, firestore, data.authorId, uid)) {

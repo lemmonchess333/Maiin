@@ -8,6 +8,7 @@ import {
   HUD_SECONDARY,
   HUD_MIN_FONT_PX,
   heroFontSize,
+  hudTextSize,
 } from "../runHudTypography";
 
 /**
@@ -93,13 +94,34 @@ function runFiles(dir: string): string[] {
   return out;
 }
 
+/** What a `hudTextSize` size comes to with the phone's text at `scale`. */
+function sizeAt(size: string, scale: number): number {
+  const [, min, rem, max] = /^clamp\((\d+)px, ([\d.]+)rem, (\d+)px\)$/
+    .exec(size)!
+    .map(Number);
+  return Math.min(max, Math.max(min, rem * 16 * scale));
+}
+
 describe("run HUD typography — D18 floors", () => {
   it("both roles clear the 11px floor", () => {
     // SectionLabel's docstring calls 11px "the app-wide minimum text size
     // (accessibility floor)". These are the only two treatments the sheet
     // has left, so the floor holds if they do.
-    expect(HUD_CAPTION.fontSize).toBeGreaterThanOrEqual(HUD_MIN_FONT_PX);
-    expect(HUD_SECONDARY.fontSize).toBeGreaterThanOrEqual(HUD_MIN_FONT_PX);
+    for (const { fontSize } of [HUD_CAPTION, HUD_SECONDARY])
+      expect(sizeAt(fontSize, 1)).toBeGreaterThanOrEqual(HUD_MIN_FONT_PX);
+  });
+
+  it("the words under the figures grow with the phone's text, and stop where three still fit a row", () => {
+    // 14px and 13px at every text setting, once: which small number was the
+    // pace and which the average could not be made bigger.
+    expect([1, 1.25, 2].map((s) => sizeAt(HUD_CAPTION.fontSize, s))).toEqual([
+      14, 17.5, 20,
+    ]);
+    expect([1, 1.25, 2].map((s) => sizeAt(HUD_SECONDARY.fontSize, s))).toEqual([
+      13, 16.25, 19,
+    ]);
+    // Smaller text never takes them under their own size.
+    expect(sizeAt(hudTextSize(12), 0.8)).toBe(12);
   });
 
   it("both roles clear WCAG AA against the sheet's own ground", () => {
@@ -162,7 +184,7 @@ describe("run HUD typography — D18 floors", () => {
     ];
     for (const f of files) {
       const src = readFileSync(f, "utf8");
-      for (const m of src.matchAll(/fontSize:\s*(\d+)/g)) {
+      for (const m of src.matchAll(/fontSize:\s*(?:hudTextSize\()?(\d+)/g)) {
         const px = Number(m[1]);
         if (px >= HUD_MIN_FONT_PX) continue;
         const before = src.slice(Math.max(0, m.index - 40), m.index);

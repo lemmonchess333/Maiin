@@ -601,34 +601,40 @@ describe("calculateSplits — the lap, and splitsForDisplay", () => {
     expect(mi.map((s) => s.km)).toEqual([1, 2, 3]);
   });
 
-  it("splitsForDisplay recomputes mile laps, and says so", () => {
-    const stored = calculateSplits(points, 1000);
-    const metric = splitsForDisplay("km", points, stored);
-    expect(metric.lapUnit).toBe("km");
-    expect(metric.splits).toBe(stored); // untouched — no needless recompute
-
-    const imperial = splitsForDisplay("mi", points, stored);
-    expect(imperial.lapUnit).toBe("mi");
-    expect(imperial.splits.length).toBe(3);
+  it("splitsForDisplay gives the rows the run kept in the reader's unit", () => {
+    const run = {
+      splits: calculateSplits(points, 1000),
+      mileSplits: calculateSplits(points, METRES_PER_MILE),
+    };
+    expect(splitsForDisplay("km", run)).toEqual({
+      splits: run.splits,
+      lapUnit: "km",
+    });
+    expect(splitsForDisplay("mi", run)).toEqual({
+      splits: run.mileSplits,
+      lapUnit: "mi",
+    });
   });
 
-  it("falls back to the stored kilometre rows when there is no trace", () => {
-    /* A treadmill or manual run has no points to recut, and there is no
-       honest way to turn kilometre rows into mile ones. It must report
-       lapUnit "km" so the chart labels what it actually shows rather than
-       relabelling rows nobody recut. */
-    const stored = calculateSplits(points, 1000);
-    const noTrace = splitsForDisplay("mi", [], stored);
-    expect(noTrace.lapUnit).toBe("km");
-    expect(noTrace.splits).toBe(stored);
-    expect(splitsForDisplay("mi", null, stored).lapUnit).toBe("km");
-    // A single point is not a trace either.
-    expect(splitsForDisplay("mi", [points[0]], stored).lapUnit).toBe("km");
+  it("a run under a mile has no mile rows, and does not borrow the kilometre's", () => {
+    const run = { splits: calculateSplits(points, 1000), mileSplits: [] };
+    expect(splitsForDisplay("mi", run)).toEqual({ splits: [], lapUnit: "mi" });
   });
 
-  it("survives a missing stored array", () => {
-    expect(splitsForDisplay("km", points, null).splits).toEqual([]);
-    expect(splitsForDisplay("km", points, undefined).splits).toEqual([]);
+  it("falls back to the kilometre rows, named as such, when it kept no mile ones", () => {
+    /* There is no honest way to turn kilometre rows into mile ones, and the
+       saved route cannot be cut again. It must report lapUnit "km" so the
+       chart labels what it actually shows. */
+    const splits = calculateSplits(points, 1000);
+    expect(splitsForDisplay("mi", { splits })).toEqual({
+      splits,
+      lapUnit: "km",
+    });
+  });
+
+  it("survives missing rows", () => {
+    expect(splitsForDisplay("km", {}).splits).toEqual([]);
+    expect(splitsForDisplay("mi", { splits: null }).splits).toEqual([]);
   });
 });
 
@@ -1513,10 +1519,9 @@ describe("calculateSplits — moving time", () => {
     expect(movingClockMs(pts[7])).toBe(pts[7].timestamp);
   });
 
-  it("survives the saved trace being thinned — mile splits are recut from it", () => {
+  it("reads the same moving time from a thinned trace", () => {
     /* `pausedMs` is cumulative, so any two points left after sampleRoute
-       still subtract to the right moving time. An imperial reader's mile
-       splits are recomputed from the SAVED (sampled) trace. */
+       still subtract to the right moving time. */
     const pts = trace(1010, 5, 1.5, { 430: 600 }); // 5 km, 5:00/km, a 10-minute stop in km 3
     const thinned = sampleRoute(pts, 120);
     expect(thinned.length).toBeLessThan(pts.length);

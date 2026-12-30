@@ -112,6 +112,8 @@ describe("RunBottomSheet — live split milestone banner", () => {
     const banner1 = screen.getByTestId("live-split-banner");
     expect(banner1).toHaveTextContent(/km 1/i);
     expect(banner1).toHaveTextContent(/\/km/i);
+    // The region around it reads the label out, so the pace is in it.
+    expect(banner1).toHaveAccessibleName(/^km 1, \d:\d\d \/km\. Dismiss$/);
     expect(hapticMock).toHaveBeenCalledWith("split");
 
     // Auto-dismisses after 4.5s
@@ -126,6 +128,9 @@ describe("RunBottomSheet — live split milestone banner", () => {
     const banner2 = screen.getByTestId("live-split-banner");
     expect(banner2).toHaveTextContent(/km 2/i);
     expect(banner2).toHaveTextContent("Fastest");
+    expect(banner2).toHaveAccessibleName(
+      /^km 2, 4:\d\d \/km, fastest\. Dismiss$/
+    );
 
     // Complete km 3 slower (305 s) → shows positive signed delta "+20 s"
     const km3Pts = makePoints([300, 285, 305]);
@@ -133,6 +138,7 @@ describe("RunBottomSheet — live split milestone banner", () => {
     const banner3 = screen.getByTestId("live-split-banner");
     expect(banner3).toHaveTextContent(/km 3/i);
     expect(banner3).toHaveTextContent(/\+\d+ s/);
+    expect(banner3).toHaveAccessibleName(/, \d+ s slower\. Dismiss$/);
 
     // Complete km 4 faster than km 3 (295 s) but not fastest overall → shows "−10 s"
     const km4Pts = makePoints([300, 285, 305, 295]);
@@ -140,6 +146,7 @@ describe("RunBottomSheet — live split milestone banner", () => {
     const banner4 = screen.getByTestId("live-split-banner");
     expect(banner4).toHaveTextContent(/km 4/i);
     expect(banner4).toHaveTextContent(/−\d+ s/);
+    expect(banner4).toHaveAccessibleName(/, \d+ s faster\. Dismiss$/);
 
     // Tapping dismisses immediately
     fireEvent.click(banner4);

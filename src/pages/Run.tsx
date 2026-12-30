@@ -1,7 +1,7 @@
 import { LockOpen } from "lucide-react";
 import { hillsOver } from "@/lib/workHills";
 import { firstHardBack } from "@/features/program/returnWeek";
-import { localDateString } from "@/lib/dateHelpers";
+import { parseLocalDate } from "@/lib/dateHelpers";
 import {
   isRecoveryRunDay,
   runSessionPresentation,
@@ -92,7 +92,7 @@ import {
   identityStartedAt,
   type RunSessionIdentity,
 } from "@/lib/runSessionIdentity";
-import { isStartAccuracy } from "@/lib/gpsStart";
+import { isRoughLocation, isStartAccuracy } from "@/lib/gpsStart";
 import type { ManualDistanceDraft } from "@/lib/manualDistanceDraft";
 import { useAudioCues } from "../hooks/useAudioCues";
 import { useSessionPlayer } from "../hooks/useSessionPlayer";
@@ -118,6 +118,9 @@ import { RunControlButton } from "@/components/ui/RunControlButton";
 import BackToStartChip from "../components/run/BackToStartChip";
 import RouteFollowChip from "../components/run/RouteFollowChip";
 import GpsSignalChip from "../components/run/GpsSignalChip";
+import GpsLossNotice from "../components/run/GpsLossNotice";
+import { hudTextSize } from "../components/run/runHudTypography";
+import PaceZoneBar from "../components/run/PaceZoneBar";
 import { useGpsWarmup } from "@/hooks/useGpsWarmup";
 import GhostDeltaChip from "../components/run/GhostDeltaChip";
 import LiveGhostOffer from "../components/run/LiveGhostOffer";
@@ -291,6 +294,7 @@ import { toast } from "../lib/toast";
 import {
   SPLIT_LAP_IS_METRIC,
   distanceUnitLabel,
+  lapMetresFor,
   paceUnitLabel,
   type DistanceUnit,
 } from "@/lib/distanceUnits";
@@ -332,6 +336,10 @@ interface MovingEvidence {
   recoveries: RecoveryWindow[];
   pausedByHand: boolean;
 }
+
+/** How long since the last backup before a new point writes one itself: two
+ *  of the interval's turns, so it writes only when the interval did not. */
+const SNAPSHOT_OVERDUE_MS = 10_000;
 
 function noMovingEvidence(): MovingEvidence {
   return { fixes: [], recoveries: [], pausedByHand: false };
@@ -432,6 +440,13 @@ export default function Run() {
   const profileRunMode: PlanMode = runModeWithPlan(profile, programState);
   const isFreeformUser = profileRunMode === "freeform";
   const [phase, dispatch] = useReducer(runSessionReducer, initialRunPhase);
+  /* The day this page plans for: today's, turning over with it while the
+     page waits (left open overnight, it offered yesterday's run), and the
+     day a run started once one has. */
+  const today = useLocalDateKey();
+  const [openedOn] = useState(today);
+  const [launchToday, setLaunchToday] = useState(today);
+  if (phase === "waiting" && launchToday !== today) setLaunchToday(today);
   // The guide's first-run hint (FV1). Knowing there are no runs means
   // reading every saved one, so the read happens only while the hint is
   // owed: an account that has met the guide and not seen this hint.
@@ -448,6 +463,10 @@ export default function Run() {
   const [panelExpandRequest, setPanelExpandRequest] = useState(0);
   /** How much of the map the run panel covers, in px. */
   const [panelCover, setPanelCover] = useState(0);
+  /** The panel is off its full height, and its figures with it. */
+  const [panelLowered, setPanelLowered] = useState(false);
+  /** The live run's basemap can't load, for the line that says so. */
+  const [mapUnavailable, setMapUnavailable] = useState(false);
   /** The height Finding GPS's sheet had, which the run panel grows from. */
   const [riseFrom, setRiseFrom] = useState(0);
   const onSearchCover = useCallback((px: number) => {
@@ -586,10 +605,10 @@ export default function Run() {
   const todayCatalogueRace = useMemo(() => {
     const goal = profile?.raceGoal;
     if (!goal?.eventSpaceId) return null;
-    const isRaceDay = goal.targetDate === localDateString();
+    const isRaceDay = goal.targetDate === launchToday;
     const isRaceUrl = searchParams.get("type") === "race";
     return isRaceDay || isRaceUrl ? goal : null;
-  }, [profile?.raceGoal, searchParams]);
+  }, [profile?.raceGoal, searchParams, launchToday]);
   const ghostOffer = useLiveGhostOffer({
     uid: runnerUid,
     enabled: phase === "waiting" && launchPlace === "outdoor",
@@ -972,12 +991,23 @@ export default function Run() {
   // post-mount — the URL is read once when Run.tsx mounts, matching
   // pre-B1 behaviour (useSearchParams is stable across renders for
   // the lifetime of the route).
-  const urlTemplateId = searchParams.get("template");
+  /* A card pins the run it starts. One that was the day's own when the page
+     opened goes with that day, or with its week, and the page reads today's
+     plan as the card does by then; a run pinned from another day (a missed
+     one) stays. */
+  const pinnedId = searchParams.get("scheduledRunId");
+  const pinnedDayOver =
+    launchToday !== openedOn &&
+    pinnedId !== null &&
+    !!programState?.runDays &&
+    !programState.runDays.some((d) => d.id === pinnedId && d.date !== openedOn);
+  const urlTemplateId = pinnedDayOver ? null : searchParams.get("template");
   const urlType = searchParams.get("type");
   // P0-6: explicit scheduled-run pin from RunCTACard / Week tab /
   // missed-day flow. Resolved by computePlanMetadata into the
   // planned context regardless of today's date.
-  const urlScheduledRunId = searchParams.get("scheduledRunId");
+  const urlScheduledRunId = pinnedDayOver ? null : pinnedId;
+  const todayDayIndex = parseLocalDate(launchToday).getDay();
   const runFitness = profile?.runFitness;
   const raceGoal = profile?.raceGoal;
   const planDecision = useMemo(() => {
@@ -994,8 +1024,8 @@ export default function Run() {
     const result = computePlanMetadata({
       displayUnit: unit,
       profileRunMode,
-      todayDayIndex: new Date().getDay(),
-      todayDate: localDateString(),
+      todayDayIndex,
+      todayDate: launchToday,
       runPlan: programState?.runPlan,
       runDays: programState?.runDays,
       urlTemplateId,
@@ -1026,9 +1056,7 @@ export default function Run() {
     // startable. Helper restricts to `planned` only.
     const todayDay = programState?.runDays?.find(
       (d) =>
-        (d.date
-          ? d.date === localDateString()
-          : d.dayIndex === new Date().getDay()) &&
+        (d.date ? d.date === launchToday : d.dayIndex === todayDayIndex) &&
         isScheduledRunStartable(getScheduledRunStatus(d))
     );
     if (
@@ -1082,6 +1110,8 @@ export default function Run() {
     programState?.runPlan,
     programState?.runDays,
     programState?.runWeekHistory,
+    launchToday,
+    todayDayIndex,
     urlTemplateId,
     urlType,
     urlScheduledRunId,
@@ -1213,7 +1243,6 @@ export default function Run() {
   ]);
   // Run24 (3): a plan with no race date's weeks, for the pinned run's
   // reason in the plan's terms.
-  const launchToday = useLocalDateKey();
   const rollingContexts = useRollingSessionContexts({
     profile,
     programState,
@@ -1282,8 +1311,8 @@ export default function Run() {
     const result = computePlanMetadata({
       displayUnit: unit,
       profileRunMode,
-      todayDayIndex: new Date().getDay(),
-      todayDate: localDateString(),
+      todayDayIndex,
+      todayDate: launchToday,
       runPlan: programState?.runPlan,
       runDays: programState?.runDays,
       urlTemplateId,
@@ -1308,6 +1337,8 @@ export default function Run() {
     profileRunMode,
     programState?.runPlan,
     programState?.runDays,
+    launchToday,
+    todayDayIndex,
     urlTemplateId,
     urlType,
     urlScheduledRunId,
@@ -1818,6 +1849,7 @@ export default function Run() {
   // phase is waiting/acquiring/finished). The write itself
   // is best-effort — writeStoredRun returns false on quota / private
   // mode but never throws.
+  const lastSnapshotAtRef = useRef(0);
   const writeSnapshot = useCallback(
     (
       phaseOverride?: "active" | "paused",
@@ -1850,6 +1882,7 @@ export default function Run() {
           : {}),
         ...(manualLapAnchors.length > 0 ? { manualLapAnchors } : {}),
       };
+      lastSnapshotAtRef.current = snapshot.lastWriteAt;
       const saved = writeStoredRun(uid, snapshot);
       // A boolean state bails out on repeated failures/successes. Updating a
       // timestamp here would itself re-render and schedule another write.
@@ -1935,6 +1968,15 @@ export default function Run() {
     latestWriteSnapshot();
     return () => clearInterval(id);
   }, [phase, timer.isRunning, player.checkpoint, runConfig, profile?.uid]);
+
+  // With the phone locked, iOS may hold that interval back while fixes still
+  // arrive, so a new point writes too once a write is overdue. While the
+  // interval keeps time it never is.
+  useEffect(() => {
+    if (phase !== "active" || gps.pointsVersion === 0) return;
+    if (Date.now() - lastSnapshotAtRef.current >= SNAPSHOT_OVERDUE_MS)
+      latestWriteSnapshot();
+  }, [phase, gps.pointsVersion]);
 
   // visibilitychange→hidden: write immediately so a backgrounded tab
   // that the OS may suspend at any moment has the freshest possible
@@ -2766,6 +2808,7 @@ export default function Run() {
       distance: finalDistance,
       elapsed: moving.seconds,
       splits: calculateSplits(points, SPLIT_LAP_IS_METRIC),
+      mileSplits: calculateSplits(points, lapMetresFor("mi")),
       elevationGain: totalElevationGain(points),
       intervalData:
         runConfig?.activityType === "intervals"
@@ -2800,7 +2843,9 @@ export default function Run() {
       points.length < 2
     ) {
       toast(
-        "GPS never locked on. Your time is saved, with no route or distance."
+        isRoughLocation(gps.gpsAccuracy)
+          ? "Your phone gave only a rough location. Your time is saved, with no route or distance."
+          : "GPS never locked on. Your time is saved, with no route or distance."
       );
     }
     if (heartRateEligible && identityRef.current && user?.uid)
@@ -2833,11 +2878,11 @@ export default function Run() {
         points,
         distance: finish.distance,
         elapsed: finish.elapsed,
-        /* The stored record stays metric like every other saved quantity —
-           an imperial reader's mile laps are recomputed from the trace at
-           display (splitsForDisplay), so flipping the preference never
-           rewrites a run. */
+        /* Cut in both units here, from the full trace: the saved route is
+           thinned and its zones are cut out, so it cannot be cut again,
+           and flipping the preference never rewrites a run. */
         splits: finish.splits,
+        mileSplits: finish.mileSplits,
         elevationGain: finish.elevationGain,
         runConfig: runConfig ? configAtFinish(runConfig) : runConfig,
         intervalData: finish.intervalData,
@@ -3163,6 +3208,24 @@ export default function Run() {
   const currentDistance = requiresManualDistance(runConfig)
     ? treadmillDistance
     : gps.distance;
+
+  /* The wall clock, read while drawing on purpose: the run's own clock
+     draws this page again every second, so the time since the last fix is
+     at most a second old. */
+  // eslint-disable-next-line react-hooks/purity -- see above
+  const drawnAt = Date.now();
+
+  const paceZone =
+    (runConfig?.activityType === "tempo" ||
+      runConfig?.activityType === "intervals") &&
+    judgingPace &&
+    barPace !== null
+      ? {
+          currentPace: clockHeld ? 0 : (currentRollingPaceSec ?? 0),
+          targetPace: barPace,
+          tolerance: 15,
+        }
+      : null;
 
   /* Single derivation reused by RunBottomSheet's End-dialog (which
      swaps Discard to primary for sub-threshold runs to default the
@@ -3520,17 +3583,6 @@ export default function Run() {
                 } as CSSProperties
               }
             >
-              {phase !== "acquiring" && (
-                <div className="absolute top-[calc(var(--safe-top)+0.75rem)] left-[calc(var(--safe-left)+1rem)] z-30">
-                  <GpsSignalChip
-                    accuracy={gps.gpsAccuracy}
-                    isTracking={gps.isTracking}
-                    pointCount={gps.points.length}
-                    signalQuality={gps.signalQuality}
-                  />
-                </div>
-              )}
-
               {/* With no place yet the map is where the last run started,
                   and faded: it is not where the runner is known to be. With
                   none to go by there is no map, where it opened on London. */}
@@ -3553,6 +3605,9 @@ export default function Run() {
                     interactive={true}
                     liveControls={true}
                     coveredBottom={panelCover}
+                    onTilesUnavailable={
+                      phase === "acquiring" ? undefined : setMapUnavailable
+                    }
                     distanceMarkers={true}
                     markerUnit={unit}
                     targetRoute={targetRoute ?? undefined}
@@ -3611,22 +3666,45 @@ export default function Run() {
                 cause, both symptoms. `inset-x-0` + `items-center` centres
                 the same way while letting each pill size to its content.
 
-                Clear of the left GPS indicator + the tempo/interval
-                PaceZoneBar at top-10. When following a route the route
-                guidance supersedes the generic back-to-start aid. */}
+                The GPS chip opens the stack, for the same reason: beside it
+                the banners started under it on a narrow phone, and at larger
+                text so did the way back to the start. That chip is in the
+                middle of the row while there is room, moves over for a
+                longer "Weak GPS ±35 m", and takes the next line when
+                neither fits. When following a route the route guidance
+                supersedes the generic back-to-start aid. */}
                   <div className="pointer-events-none absolute left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] z-30 flex flex-col items-center gap-1.5 px-4 [&>*]:pointer-events-auto">
-                    {recoveryNotice}
-                    {targetRoute ? (
-                      <RouteFollowChip
-                        targetRoute={targetRoute}
-                        currentPoint={gps.currentPoint}
-                      />
-                    ) : (
-                      <BackToStartChip
-                        points={gps.points}
-                        currentPoint={gps.currentPoint}
-                      />
+                    {/* The row is as wide as the screen; a touch beside its
+                        chips is the map's, whose credit is up there too. */}
+                    <div className="pointer-events-none! flex w-full flex-wrap items-center gap-1.5">
+                      <div className="flex min-w-max flex-1">
+                        <GpsSignalChip
+                          accuracy={gps.gpsAccuracy}
+                          isTracking={gps.isTracking}
+                          pointCount={gps.points.length}
+                          signalQuality={gps.signalQuality}
+                        />
+                      </div>
+                      {targetRoute ? (
+                        <RouteFollowChip
+                          targetRoute={targetRoute}
+                          currentPoint={gps.currentPoint}
+                        />
+                      ) : (
+                        <BackToStartChip
+                          points={gps.points}
+                          currentPoint={gps.currentPoint}
+                        />
+                      )}
+                      <div className="flex-1" />
+                    </div>
+                    {/* In the panel, over the figures, while that is up. */}
+                    {panelLowered && paceZone && paceZone.currentPace > 0 && (
+                      <div className="w-full rounded-xl bg-stage/85 px-4 py-3">
+                        <PaceZoneBar {...paceZone} />
+                      </div>
                     )}
+                    {recoveryNotice}
                     {(targetRoute || activeGhost) && (
                       <GhostDeltaChip
                         targetRoute={targetRoute ?? []}
@@ -3677,62 +3755,38 @@ export default function Run() {
                       />
                     )}
 
-                    {(() => {
-                      /* GPS-loss banner: no fix has ARRIVED for 8s during an
-               active run.
-               
-               It reads `lastFixAt`, which until 2026-08-13 meant "the
-               last fix we recorded into the trail" — a different
-               question. `isValidReading` rejects fixes within 1m of the
-               previous one, so standing still froze the field and this
-               banner latched on and stayed for the rest of the run,
-               beside an accuracy chip reading ±6m. `lastFixAt` is now
-               stamped on arrival, so this asks about reception and the
-               1m jitter filter goes on doing its own job.
-               timer.elapsed re-renders this component every second
-               so the comparison stays current without a separate
-               interval. The treadmill case is already excluded by
-               the parent JSX block at the start of this section. */
-                      if (phase !== "active") return null;
-                      // Never found is not lost: the chip says "Acquiring GPS",
-                      // however many rough fixes came before Start now.
-                      if (gps.points.length === 0 || gps.lastFixAt === null)
-                        return null;
-                      /* Reading the wall clock during render is flagged as
-               impure by react-hooks/purity. The render is bounded by
-               the per-second timer.elapsed re-render, so staleness is
-               at most ~1s — the banner will appear / refresh on the
-               next tick. The dependency on Date.now() is intentional. */
-                      // eslint-disable-next-line react-hooks/purity -- see above
-                      const now = Date.now();
-                      // Phase B3: suppress for 5s after a Resume so the cold-
-                      // start GPS window doesn't render a false-positive banner
-                      // against the stale lastFixAt of the restored trail.
-                      if (now < gapBannerSuppressUntil) return null;
-                      const gapSeconds = (now - gps.lastFixAt) / 1000;
-                      if (gapSeconds < 8) return null;
-                      return (
-                        <div
-                          className="max-w-full rounded-2xl border border-white/15 bg-stage-raised/90 px-4 py-2 text-center backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
-                          role="status"
-                          aria-live="polite"
-                        >
-                          <p className="text-xs font-medium text-balance text-stage-foreground">
-                            GPS recovering · last fix{" "}
-                            <span className="font-mono tabular-nums">
-                              {Math.round(gapSeconds)}s
-                            </span>{" "}
-                            ago
-                          </p>
-                        </div>
-                      );
-                    })()}
+                    <GpsLossNotice
+                      /* Never found is not lost: the chip says "Acquiring
+                         GPS", however many rough fixes came before Start
+                         now. For 5 s after a Resume the restored trail's
+                         last fix is stale, not a gap (Phase B3). */
+                      lastFixAt={
+                        phase === "active" &&
+                        gps.points.length > 0 &&
+                        drawnAt >= gapBannerSuppressUntil
+                          ? gps.lastFixAt
+                          : null
+                      }
+                      now={drawnAt}
+                    />
+
+                    {/* Last, as the least of them, and on the left, under the
+                        GPS chip: the map's own buttons are on the right. */}
+                    {mapUnavailable && (
+                      <p
+                        className="pointer-events-none! self-start rounded-full bg-black/70 px-3 py-1.5 text-white/90 backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-black"
+                        style={{ fontSize: hudTextSize(12), lineHeight: 1.5 }}
+                      >
+                        Map unavailable
+                      </p>
+                    )}
                   </div>
 
                   <RunBottomSheet
                     // From the height Finding GPS had, on the same map.
                     riseFrom={reducedMotion ? 0 : riseFrom}
                     onCoverChange={onPanelCover}
+                    onLoweredChange={setPanelLowered}
                     expandRequest={panelExpandRequest}
                     elapsed={timer.elapsed}
                     distance={currentDistance}
@@ -3795,20 +3849,7 @@ export default function Run() {
                     uid={user?.uid}
                     bpm={hr.bpm}
                     hrZone={hr.zone}
-                    paceZone={
-                      (runConfig?.activityType === "tempo" ||
-                        runConfig?.activityType === "intervals") &&
-                      judgingPace &&
-                      barPace !== null
-                        ? {
-                            currentPace: clockHeld
-                              ? 0
-                              : (currentRollingPaceSec ?? 0),
-                            targetPace: barPace,
-                            tolerance: 15,
-                          }
-                        : null
-                    }
+                    paceZone={paceZone}
                   />
                 </>
               )}

@@ -12,6 +12,11 @@ describe("manual distance input grammar and physical limits", () => {
     ["1E+2", "km", 100000],
     [" 03.100 ", "km", 3100],
     ["0.04", "mi", 64.37376],
+    // The decimal keypad's mark where the phone's region uses a comma.
+    ["5,2", "km", 5200],
+    ["10,05", "km", 10050],
+    [",5", "km", 500],
+    ["3,1", "mi", 4988.9664],
   ] as const)("converts complete %s %s exactly once", (raw, unit, expected) => {
     expect(manualDistanceMetres(raw, unit)).toBeCloseTo(expected, 6);
   });
@@ -27,7 +32,9 @@ describe("manual distance input grammar and physical limits", () => {
     "Infinity",
     "NaN",
     "3 km",
-    "3,1",
+    "3,",
+    "1,234.5",
+    "1,2,3",
     "1e999",
     "-1",
     "0.049",

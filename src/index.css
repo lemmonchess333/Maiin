@@ -1126,21 +1126,34 @@ html {
 
 /* iOS zooms the page into a text field whose type is under 16px when it
    takes focus, and stays zoomed after it blurs. On a touch screen every
-   field is 16px at least; a fine pointer keeps the designed size.
+   field is 16px at least, and grows with the phone's text from there; a
+   fine pointer keeps the designed size.
    Two rules, because a field's size comes from one of two places:
    - its own utility. This one is unlayered so it outranks Tailwind's
      utilities layer, and it names the sizes under 16px so the 18px
-     set-log fields keep theirs;
+     set-log fields keep theirs. It lifts each to 16px and lets go once
+     the size itself is larger: a plain 16px here held what was typed
+     at that size however large the text around it was;
    - its parent, for a field with no size class (`.ds-input`, most
      sheets). `max()` lifts a small inherited size and leaves a large
      one alone; in @layer base so any size utility beats it.
    mobileNative.test.ts holds both, and holds every field to sizes the
    first rule names. */
 @media (pointer: coarse) {
-  input:is(.text-xs, .text-sm, .text-small, .text-micro, .text-caption),
-  textarea:is(.text-xs, .text-sm, .text-small, .text-micro, .text-caption),
-  select:is(.text-xs, .text-sm, .text-small, .text-micro, .text-caption) {
-    font-size: 16px;
+  :is(input, textarea, select).text-xs {
+    font-size: max(16px, var(--text-xs));
+  }
+  :is(input, textarea, select).text-sm {
+    font-size: max(16px, var(--text-sm));
+  }
+  :is(input, textarea, select).text-small {
+    font-size: max(16px, var(--text-small));
+  }
+  :is(input, textarea, select).text-micro {
+    font-size: max(16px, var(--text-micro));
+  }
+  :is(input, textarea, select).text-caption {
+    font-size: max(16px, var(--text-caption));
   }
   @layer base {
     input,

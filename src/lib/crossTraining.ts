@@ -7,10 +7,18 @@
  * Fitness-Fatigue-Form (PMC) model WITHOUT inflating running mileage, pace
  * benchmarks, or shoe wear.
  *
- * Stored per-uid on device (zero extra Firestore reads or schema migrations).
+ * Kept in the account (`users/{uid}/crossTraining/{id}`, `accountList.ts`).
  */
-import { useCallback, useSyncExternalStore } from "react";
-import { readString, writeString } from "@/lib/localStore";
+import { useCallback } from "react";
+import {
+  collection,
+  limit,
+  orderBy,
+  query,
+  type DocumentData,
+} from "firebase/firestore";
+import { accountList, useAccountList } from "@/lib/accountList";
+import { db } from "@/lib/firebase";
 
 export const CROSS_TRAINING_SPORTS = [
   "bike",
@@ -142,16 +150,14 @@ export interface CrossTrainingWeekSummary {
   totalCalories: number;
 }
 
-const STORAGE_KEY_BASE = "tropos.running.crossTraining";
-const MAX_SESSIONS = 180;
+/** The newest sessions read, and no more: the list grows for years. The
+ *  furthest back a screen looks is `TRAINING_LOAD_DAYS`, 84, so this is two
+ *  a day of them. Older ones stay in the account and in the backup. */
+const SESSIONS_READ = 180;
 const MAX_NOTE_LEN = 140;
+/** 2,000 km: past it is a slip. */
+const MAX_DISTANCE_M = 2_000_000;
 const DEFAULT_WEIGHT_KG = 72;
-
-export function crossTrainingStorageKey(
-  uid: string | null | undefined
-): string {
-  return `${uid || "anon"}:${STORAGE_KEY_BASE}`;
-}
 
 function isSport(v: unknown): v is CrossTrainingSport {
   return (
@@ -235,101 +241,76 @@ export function summarizeCrossTrainingRange(
   };
 }
 
-export function readCrossTrainingSessions(
-  uid: string | null | undefined
-): CrossTrainingSession[] {
-  const raw = readString(crossTrainingStorageKey(uid));
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (entry): entry is CrossTrainingSession =>
-          Boolean(entry) &&
-          typeof entry === "object" &&
-          typeof (entry as CrossTrainingSession).id === "string" &&
-          typeof (entry as CrossTrainingSession).date === "string" &&
-          /^\d{4}-\d{2}-\d{2}$/.test((entry as CrossTrainingSession).date) &&
-          isSport((entry as CrossTrainingSession).sport) &&
-          typeof (entry as CrossTrainingSession).durationMin === "number" &&
-          Number.isFinite((entry as CrossTrainingSession).durationMin) &&
-          (entry as CrossTrainingSession).durationMin > 0 &&
-          isEffort((entry as CrossTrainingSession).effort)
-      )
-      .slice(0, MAX_SESSIONS)
-      .map((entry) => ({
-        id: entry.id,
-        date: entry.date,
-        sport: entry.sport,
-        durationMin: Math.round(Math.min(600, entry.durationMin)),
-        effort: entry.effort,
-        ...(typeof entry.distanceM === "number" &&
-        Number.isFinite(entry.distanceM) &&
-        entry.distanceM > 0
-          ? { distanceM: Math.round(entry.distanceM) }
-          : {}),
-        ...(typeof entry.avgHr === "number" &&
-        Number.isFinite(entry.avgHr) &&
-        entry.avgHr >= 40 &&
-        entry.avgHr <= 230
-          ? { avgHr: Math.round(entry.avgHr) }
-          : {}),
-        ...(typeof entry.note === "string" && entry.note.trim()
-          ? { note: entry.note.trim().slice(0, MAX_NOTE_LEN) }
-          : {}),
-        createdAtMs:
-          typeof entry.createdAtMs === "number" &&
-          Number.isFinite(entry.createdAtMs)
-            ? entry.createdAtMs
-            : 0,
-      }))
-      .sort((a, b) =>
-        b.date !== a.date
-          ? b.date.localeCompare(a.date)
-          : b.createdAtMs - a.createdAtMs
-      );
-  } catch {
-    return [];
-  }
+const isNumber = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v);
+
+/** The optional details worth keeping: a figure outside its range is not. */
+function details({
+  distanceM,
+  avgHr,
+  note,
+}: {
+  distanceM?: unknown;
+  avgHr?: unknown;
+  note?: unknown;
+}): Pick<CrossTrainingSession, "distanceM" | "avgHr" | "note"> {
+  const text = typeof note === "string" && note.trim().slice(0, MAX_NOTE_LEN);
+  return {
+    ...(isNumber(distanceM) && distanceM > 0
+      ? {
+          distanceM: Math.max(
+            1,
+            Math.min(MAX_DISTANCE_M, Math.round(distanceM))
+          ),
+        }
+      : {}),
+    ...(isNumber(avgHr) && avgHr >= 40 && avgHr <= 230
+      ? { avgHr: Math.round(avgHr) }
+      : {}),
+    ...(text ? { note: text } : {}),
+  };
 }
 
-const cacheByUid = new Map<string, CrossTrainingSession[]>();
-const listeners = new Set<() => void>();
-
-function notifyAll(): void {
-  listeners.forEach((fn) => fn());
+/** A session from its document, or null when it cannot be counted. */
+export function parseCrossTrainingSession(
+  id: string,
+  data: DocumentData
+): CrossTrainingSession | null {
+  const { date, sport, durationMin, effort, createdAtMs } = data;
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date))
+    return null;
+  if (!isSport(sport) || !isEffort(effort)) return null;
+  if (!isNumber(durationMin) || durationMin <= 0) return null;
+  return {
+    id,
+    date,
+    sport,
+    durationMin: Math.max(1, Math.min(600, Math.round(durationMin))),
+    effort,
+    ...details(data),
+    createdAtMs: isNumber(createdAtMs) ? Math.max(0, createdAtMs) : 0,
+  };
 }
 
-function loadList(uid: string | null | undefined): CrossTrainingSession[] {
-  const uidKey = uid || "anon";
-  const cached = cacheByUid.get(uidKey);
-  if (cached) return cached;
-  const list = readCrossTrainingSessions(uidKey);
-  cacheByUid.set(uidKey, list);
-  return list;
-}
+export const crossTrainingList = accountList<CrossTrainingSession>({
+  name: "crossTraining",
+  folder: (uid) => collection(db, "users", uid, "crossTraining"),
+  newest: (folder) =>
+    query(folder, orderBy("date", "desc"), limit(SESSIONS_READ)),
+  most: SESSIONS_READ,
+  parse: parseCrossTrainingSession,
+  fields: ({ id: _id, ...fields }) => fields,
+  newestFirst: (a, b) =>
+    b.date.localeCompare(a.date) ||
+    b.createdAtMs - a.createdAtMs ||
+    a.id.localeCompare(b.id),
+  phoneKey: "tropos.running.crossTraining",
+});
 
-function saveList(
-  uid: string | null | undefined,
-  next: CrossTrainingSession[]
-): CrossTrainingSession[] {
-  const uidKey = uid || "anon";
-  const sorted = [...next]
-    .sort((a, b) =>
-      b.date !== a.date
-        ? b.date.localeCompare(a.date)
-        : b.createdAtMs - a.createdAtMs
-    )
-    .slice(0, MAX_SESSIONS);
-  writeString(crossTrainingStorageKey(uidKey), JSON.stringify(sorted));
-  cacheByUid.set(uidKey, sorted);
-  notifyAll();
-  return sorted;
-}
+export const readCrossTrainingSessions = crossTrainingList.read;
 
 export function addCrossTrainingSession(
-  uid: string | null | undefined,
+  uid: string,
   input: CrossTrainingInput
 ): CrossTrainingSession | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return null;
@@ -340,66 +321,35 @@ export function addCrossTrainingSession(
   }
 
   const now = Date.now();
-  const cleanNote = input.note?.trim().slice(0, MAX_NOTE_LEN);
   const created: CrossTrainingSession = {
     id: `xt-${input.sport}-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     date: input.date,
     sport: input.sport,
     durationMin,
     effort: input.effort,
-    ...(input.distanceM &&
-    Number.isFinite(input.distanceM) &&
-    input.distanceM > 0
-      ? { distanceM: Math.round(input.distanceM) }
-      : {}),
-    ...(input.avgHr &&
-    Number.isFinite(input.avgHr) &&
-    input.avgHr >= 40 &&
-    input.avgHr <= 230
-      ? { avgHr: Math.round(input.avgHr) }
-      : {}),
-    ...(cleanNote ? { note: cleanNote } : {}),
+    ...details(input),
     createdAtMs: now,
   };
-
-  saveList(uid, [created, ...loadList(uid)]);
-  return created;
+  return crossTrainingList.put(uid, created) ? created : null;
 }
 
-export function deleteCrossTrainingSession(
-  uid: string | null | undefined,
-  id: string
-): void {
-  const current = loadList(uid);
-  if (!current.some((s) => s.id === id)) return;
-  saveList(
-    uid,
-    current.filter((s) => s.id !== id)
-  );
-}
-
-export function resetCrossTrainingCache(): void {
-  cacheByUid.clear();
+export function deleteCrossTrainingSession(uid: string, id: string): void {
+  crossTrainingList.remove(uid, id);
 }
 
 export function useCrossTrainingSessions(uid: string | null | undefined) {
-  const uidKey = uid || "anon";
-  const subscribe = useCallback((listener: () => void) => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, []);
-  const getSnapshot = useCallback(() => loadList(uidKey), [uidKey]);
-  const sessions = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const sessions = useAccountList(crossTrainingList, uid);
 
   const add = useCallback(
-    (input: CrossTrainingInput) => addCrossTrainingSession(uidKey, input),
-    [uidKey]
+    (input: CrossTrainingInput) =>
+      uid ? addCrossTrainingSession(uid, input) : null,
+    [uid]
   );
   const remove = useCallback(
-    (id: string) => deleteCrossTrainingSession(uidKey, id),
-    [uidKey]
+    (id: string) => {
+      if (uid) deleteCrossTrainingSession(uid, id);
+    },
+    [uid]
   );
 
   return { sessions, add, remove };

@@ -32,13 +32,24 @@
  */
 
 /**
+ * A small size on the run sheet: `px` at the default text setting, growing
+ * with the phone's larger text to about 1.4 times. The app's other small
+ * text grows to double; these stop at 20px for 14, because three figures and
+ * their captions share a row 280px wide on the smallest phone. The figures
+ * themselves are sized to the screen and do not move.
+ */
+export function hudTextSize(px: number): string {
+  return `clamp(${px}px, ${px / 16}rem, ${Math.round((px * 10) / 7)}px)`;
+}
+
+/**
  * The caption under a figure (Time, km, kcal, Elev, Splits) and under a
  * control. Sentence case with no letter-spacing, at the workout's own 14px:
  * it is read on the move. Units keep their symbols' own case: "km" and "kcal",
  * never "KM".
  */
 export const HUD_CAPTION = {
-  fontSize: 14,
+  fontSize: hudTextSize(14),
   color: "rgba(255,255,255,0.5)",
 } as const;
 
@@ -48,7 +59,7 @@ export const HUD_CAPTION = {
  * a value the athlete reads, rather than naming one.
  */
 export const HUD_SECONDARY = {
-  fontSize: 13,
+  fontSize: hudTextSize(13),
   color: "rgba(255,255,255,0.55)",
 } as const;
 

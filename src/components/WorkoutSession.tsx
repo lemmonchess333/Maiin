@@ -30,6 +30,7 @@ import {
   type LiftFinish,
   type LiftFinishEvent,
 } from "@/lib/liftFinish";
+import { minutesToLastSet } from "@/lib/liftLength";
 import { holdSessionsInFlight } from "@/lib/sessionsInFlightHold";
 import { formatDayMonthYear } from "@/utils/formatters";
 import {
@@ -236,6 +237,7 @@ import { useWorkoutCoach } from "@/hooks/useWorkoutCoach";
 import { cuedSetAt, liftSampleCue } from "@/features/program/liftCues";
 import { unlockRestAudio } from "@/lib/restAudio";
 import SetCheck from "@/components/workout/SetCheck";
+import SetWeightInput from "@/components/workout/SetWeightInput";
 import { sessionLeadArt } from "@/lib/formArtCutouts";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useScreenOverApp } from "@/hooks/useScreenOverApp";
@@ -271,7 +273,6 @@ import { sessionWork, workFigure } from "@/lib/liftFigures";
 import {
   formatTargetLoad,
   kitLoadIn,
-  kitLoadToKg,
   loadGridFor,
   targetLoadKg,
 } from "@/features/program/loadSteps";
@@ -465,6 +466,9 @@ interface SetLog {
   /** 0 was typed for the reps: a set tried and not done (H5), where an
    *  emptied field is a count still to enter. */
   noReps?: boolean;
+  /** When it was ticked, in seconds on the session's clock, which leaves
+   *  out the time a workout was closed (`minutesToLastSet`). */
+  doneAtS?: number;
 }
 
 interface Props {
@@ -1366,7 +1370,9 @@ export default function WorkoutSession({
 
   const reduceMotion = useReducedMotion();
   /* The session's own screen, once drawn: the app under it is out of
-     reach (the tab bar, Train, the page's scroll) while it is up. */
+     reach (the tab bar, Train, the page's scroll) while it is up. The
+     empty workout and the finish are drawn by screens of their own, so a
+     box that takes no room holds each. */
   const [screenEl, setScreenEl] = useState<HTMLDivElement | null>(null);
   useScreenOverApp(screenEl);
   // D-LIFT-16: the Settings → "Auto-start rest timer" toggle existed but was
@@ -1416,6 +1422,12 @@ export default function WorkoutSession({
       ? Math.max(1, initialDraft.elapsedSeconds) / 60
       : 0
   );
+  /* A workout finished long after its last ticked set: its length as the
+     clock has it, and to that set. The finish screen offers the second. */
+  const [leftOpen, setLeftOpen] = useState<{
+    minutes: number;
+    toLastSet: number;
+  } | null>(null);
   useEffect(() => {
     if (!initialDraft?.completionPending || !user?.uid || !navigator.onLine)
       return;
@@ -1466,17 +1478,21 @@ export default function WorkoutSession({
    * figure read from the session's minutes. One entry point makes the pair
    * un-droppable.
    */
-  const completeSession = useCallback(() => {
-    // Opened before the completion screen renders, so everything the finish
-    // puts on screen from here on is inside the window.
-    beginCompletionWindow();
-    setSessionDurationMinutes(
+  const completeSession = useCallback(
+    (logs: SetLog[][]) => {
+      // Opened before the completion screen renders, so everything the finish
+      // puts on screen from here on is inside the window.
+      beginCompletionWindow();
       // A measured short session must stay positive: the writer reserves
       // zero for sessions without a clock and estimates their duration.
-      Math.max(1, (Date.now() - sessionStartedAt) / 1000) / 60
-    );
-    sendFinish({ type: "finish" });
-  }, [sessionStartedAt, sendFinish]);
+      const minutes = Math.max(1, (Date.now() - sessionStartedAt) / 1000) / 60;
+      setSessionDurationMinutes(minutes);
+      const toLastSet = minutesToLastSet(logs, minutes);
+      setLeftOpen(toLastSet === null ? null : { minutes, toLastSet });
+      sendFinish({ type: "finish" });
+    },
+    [sessionStartedAt, sendFinish]
+  );
 
   /* DS3's new-best moment: a set that beat the lifter's best is said on
      the spot, in gold, above the bottom bar, for a few seconds. Undoing
@@ -2164,6 +2180,7 @@ export default function WorkoutSession({
               weight: set.weight,
               reps: set.reps,
               completed: true,
+              doneAtS: elapsedSecondsSince(sessionStartedAt),
               ...(validation.warn ? { confirmedWeight: set.weight } : {}),
             }
           : st
@@ -2372,7 +2389,7 @@ export default function WorkoutSession({
       if (turn) {
         takeTurn(turn);
       } else if (!next) {
-        completeSession();
+        completeSession(updatedLogs);
       } else {
         setCurrentExIndex(next.exerciseIndex);
         setCurrentSetIndex(next.setIndex);
@@ -3209,105 +3226,116 @@ export default function WorkoutSession({
   // classic cause of React error #310.
   if (day.exercises.length === 0) {
     return (
-      <Suspense
-        fallback={
-          <div className="fixed inset-0 z-50 bg-background pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]" />
-        }
-      >
-        <EmptySessionScreen
-          title={dayLabel ?? liftDayLine(sessionName)}
-          onClose={onClose}
-          onAdd={openAddPicker}
-          onPick={(exercise) => addExercises([exercise])}
+      <div ref={setScreenEl} className="contents">
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 bg-background pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]" />
+          }
         >
-          {addPicker}
-        </EmptySessionScreen>
-      </Suspense>
+          <EmptySessionScreen
+            title={dayLabel ?? liftDayLine(sessionName)}
+            onClose={onClose}
+            onAdd={openAddPicker}
+            onPick={(exercise) => addExercises([exercise])}
+          >
+            {addPicker}
+          </EmptySessionScreen>
+        </Suspense>
+      </div>
     );
   }
 
   // Session complete screen
   if (sessionComplete) {
     return (
-      <Suspense
-        fallback={
-          <div className="fixed inset-0 z-50 bg-background pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]" />
-        }
-      >
-        <SessionCompleteScreen
-          dayName={dayLabel ?? sessionName}
-          exercises={day.exercises}
-          setLogs={setLogs}
-          firedPRs={firedPRs}
-          prResults={prResults}
-          moments={finishMoments}
-          firstOfSport={finishFirstOfSport}
-          sessionDurationMinutes={sessionDurationMinutes}
-          sessionVariant={sessionVariant}
-          completing={completing}
-          saved={saved}
-          saveStatus={saveStatus}
-          planContext={planContext}
-          share={shareAction}
-          onFinish={() => void handleFinish()}
-          onEdit={
-            !completionPending ? () => sendFinish({ type: "edit" }) : undefined
+      <div ref={setScreenEl} className="contents">
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 bg-background pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]" />
           }
-          startedAt={originalStartedAt}
-          onChangeStart={!completionPending ? changeStart : undefined}
-          planWeek={source === "programme"}
-          accountStart={accountStartMs(
-            profile?.createdAt,
-            user?.metadata?.creationTime
-          )}
-          onRename={
-            source === "free" && !completionPending
-              ? (name) =>
-                  setPrescription((current) => ({ ...current, dayName: name }))
-              : undefined
-          }
-          onClose={onClose}
-          onViewWorkout={
-            savedWorkoutId && onViewWorkout
-              ? () => onViewWorkout(savedWorkoutId)
-              : undefined
-          }
-          onLogFood={onLogFood}
-          savedWorkoutId={savedWorkoutId ?? undefined}
-          completionExtras={completionExtras}
-        />
-        <KeepSwapSheet
-          key={keepQuestion.id}
-          open={keepQuestion.open}
-          dayName={dayLabel ?? liftDayLine(sessionName)}
-          swaps={keepQuestion.swaps}
-          onDecide={(kept, dismissed) => void decideSwaps(kept, dismissed)}
-          repeated={keepQuestion.asked?.question.kind === "plan"}
-          onDay={
-            keepQuestion.asked?.question.onThisDay ? day.dayName : undefined
-          }
-        />
-        {/* The 50th or 100th session, or a year of Tropos, full screen
-            over the saved finish (App1 Q58). */}
-        {user?.uid && (
-          <AnniversaryGate
-            uid={user.uid}
-            session={
-              saved && savedWorkoutId
-                ? {
-                    id: savedWorkoutId,
-                    sport: "lift",
-                    day: sessionDay,
-                    counts: true,
-                    metres: 0,
-                  }
-                : null
+        >
+          <SessionCompleteScreen
+            dayName={dayLabel ?? sessionName}
+            exercises={day.exercises}
+            setLogs={setLogs}
+            firedPRs={firedPRs}
+            prResults={prResults}
+            moments={finishMoments}
+            firstOfSport={finishFirstOfSport}
+            sessionDurationMinutes={sessionDurationMinutes}
+            sessionVariant={sessionVariant}
+            completing={completing}
+            saved={saved}
+            saveStatus={saveStatus}
+            planContext={planContext}
+            share={shareAction}
+            onFinish={() => void handleFinish()}
+            onEdit={
+              !completionPending
+                ? () => sendFinish({ type: "edit" })
+                : undefined
             }
-            startDay={startDayKey(profile?.createdAt)}
-            held={keepQuestion.open}
+            startedAt={originalStartedAt}
+            onChangeStart={!completionPending ? changeStart : undefined}
+            leftOpen={!completionPending ? leftOpen : null}
+            onChangeLength={setSessionDurationMinutes}
+            planWeek={source === "programme"}
+            accountStart={accountStartMs(
+              profile?.createdAt,
+              user?.metadata?.creationTime
+            )}
+            onRename={
+              source === "free" && !completionPending
+                ? (name) =>
+                    setPrescription((current) => ({
+                      ...current,
+                      dayName: name,
+                    }))
+                : undefined
+            }
+            onClose={onClose}
+            onViewWorkout={
+              savedWorkoutId && onViewWorkout
+                ? () => onViewWorkout(savedWorkoutId)
+                : undefined
+            }
+            onLogFood={onLogFood}
+            savedWorkoutId={savedWorkoutId ?? undefined}
+            completionExtras={completionExtras}
           />
-        )}
-      </Suspense>
+          <KeepSwapSheet
+            key={keepQuestion.id}
+            open={keepQuestion.open}
+            dayName={dayLabel ?? liftDayLine(sessionName)}
+            swaps={keepQuestion.swaps}
+            onDecide={(kept, dismissed) => void decideSwaps(kept, dismissed)}
+            repeated={keepQuestion.asked?.question.kind === "plan"}
+            onDay={
+              keepQuestion.asked?.question.onThisDay ? day.dayName : undefined
+            }
+          />
+          {/* The 50th or 100th session, or a year of Tropos, full screen
+              over the saved finish (App1 Q58). */}
+          {user?.uid && (
+            <AnniversaryGate
+              uid={user.uid}
+              session={
+                saved && savedWorkoutId
+                  ? {
+                      id: savedWorkoutId,
+                      sport: "lift",
+                      day: sessionDay,
+                      counts: true,
+                      metres: 0,
+                    }
+                  : null
+              }
+              startDay={startDayKey(profile?.createdAt)}
+              held={keepQuestion.open}
+            />
+          )}
+        </Suspense>
+      </div>
     );
   }
 
@@ -3486,7 +3514,7 @@ export default function WorkoutSession({
                   aria-label="Finish workout"
                   onClick={() => {
                     haptic("medium");
-                    completeSession();
+                    completeSession(setLogs);
                   }}
                 >
                   Finish
@@ -4169,16 +4197,10 @@ export default function WorkoutSession({
                                       {priorLabel}
                                     </button>
                                   )}
-                                  <input
-                                    type="number"
-                                    inputMode="decimal"
-                                    value={
-                                      kitLoadIn(
-                                        set.weight,
-                                        liftUnit,
-                                        currentExercise.exerciseId
-                                      ) || ""
-                                    }
+                                  <SetWeightInput
+                                    weightKg={set.weight}
+                                    unit={liftUnit}
+                                    exerciseId={currentExercise.exerciseId}
                                     placeholder={
                                       set.weight === 0 ? emptyWeight : ""
                                     }
@@ -4190,7 +4212,7 @@ export default function WorkoutSession({
                                       )
                                         setCurrentSetIndex(setIdx);
                                     }}
-                                    onChange={(e) => {
+                                    onWeight={(kg) => {
                                       if (
                                         !set.completed &&
                                         currentSetIndex !== setIdx
@@ -4200,11 +4222,7 @@ export default function WorkoutSession({
                                         currentExIndex,
                                         setIdx,
                                         "weight",
-                                        kitLoadToKg(
-                                          Number(e.target.value) || 0,
-                                          liftUnit,
-                                          currentExercise.exerciseId
-                                        )
+                                        kg
                                       );
                                     }}
                                     disabled={set.completed}
@@ -4212,7 +4230,7 @@ export default function WorkoutSession({
                                       isActive
                                         ? cn(FIELD_EDGE, "bg-muted")
                                         : "border border-transparent bg-transparent",
-                                      "min-h-[44px] w-full rounded-xl px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                      "min-h-[44px] w-full min-w-0 rounded-xl px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent"
                                     )}
                                   />
                                   <input
@@ -4706,7 +4724,7 @@ export default function WorkoutSession({
                     }
                     onClick={() => {
                       haptic("medium");
-                      completeSession();
+                      completeSession(setLogs);
                     }}
                     leftIcon={<Trophy className="size-4" aria-hidden="true" />}
                   >

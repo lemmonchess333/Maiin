@@ -8,6 +8,12 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  auth: { currentUser: { uid: "u1" } },
+}));
+vi.mock("@/lib/auth", () => ({ useUidForStorageKey: () => "u1" }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -20,20 +26,16 @@ vi.mock("@/components/ExerciseFormContent", () => ({
 }));
 
 import ExercisePicker from "../ExercisePicker";
-import { resetCustomExercisesCache } from "@/lib/customExercises";
+import { allPaths, readDoc, resetFirestore } from "@/test/firestoreHarness";
 import { getExerciseById } from "@/lib/exercises";
 
 describe("ExercisePicker custom exercises", () => {
   beforeEach(() => {
+    resetFirestore();
     window.localStorage.clear();
-    resetCustomExercisesCache();
   });
 
-  afterEach(() => {
-    cleanup();
-    window.localStorage.clear();
-    resetCustomExercisesCache();
-  });
+  afterEach(cleanup);
 
   it("offers creating a custom exercise from zero search results and selects it", async () => {
     render(
@@ -78,11 +80,9 @@ describe("ExercisePicker custom exercises", () => {
       "data-thumb",
       "muscles"
     );
-    const storedRaw = window.localStorage.getItem(
-      "anon:tropos.lifting.customExercises"
-    );
-    expect(storedRaw).toContain("Pendulum Squat");
-    const parsed = JSON.parse(storedRaw ?? "[]") as Array<{ id: string }>;
-    expect(getExerciseById(parsed[0].id)?.name).toBe("Pendulum Squat");
+    const [path] = allPaths();
+    expect(path).toMatch(/^users\/u1\/customExercises\/custom-pendulum-squat-/);
+    expect(readDoc(path)).toMatchObject({ name: "Pendulum Squat" });
+    expect(getExerciseById(path.split("/")[3])?.name).toBe("Pendulum Squat");
   });
 });

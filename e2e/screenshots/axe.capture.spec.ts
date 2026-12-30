@@ -216,7 +216,7 @@ async function leaveAfterOneSet(page: Page) {
     // The active set row: give an empty loaded set a weight first.
     const weight = page
       .locator('[data-set-active="true"]')
-      .getByRole("spinbutton", { name: /weight$/ });
+      .getByRole("textbox", { name: /weight$/ });
     await weight.waitFor({ timeout: 20_000 });
     if ((await weight.getAttribute("placeholder")) === "–")
       await weight.fill("20");

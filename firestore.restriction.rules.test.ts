@@ -323,6 +323,14 @@ suite("firestore.rules — a restricted account", () => {
       );
     });
 
+    it("reading their own notifications, and nobody else's", async () => {
+      const row = (uid: string) => `notifications/${uid}/items/n1`;
+      for (const uid of [RESTRICTED, OTHER])
+        await seed(row(uid), { type: "moderation_decision" });
+      await assertSucceeds(getDoc(doc(me(), row(RESTRICTED))));
+      await assertFails(getDoc(doc(me(), row(OTHER))));
+    });
+
     it("reading their own restriction, and nobody else's", async () => {
       await assertSucceeds(
         getDoc(doc(me(), "globalRestrictedUids", RESTRICTED))

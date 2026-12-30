@@ -26,9 +26,8 @@ import {
   SHOE_MAX_MIN_KM,
 } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
-import { useUid } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
-import { SHOE_ROLES, SHOE_ROLE_SHORT, useShoeRoles } from "@/lib/shoeRotation";
+import { SHOE_ROLES, SHOE_ROLE_SHORT, type ShoeRole } from "@/lib/shoeRotation";
 
 function MileageBar({ shoe }: { shoe: Shoe }) {
   const unit = useDistanceUnit();
@@ -94,8 +93,6 @@ function LoadingShoes() {
 
 export default function ShoesManager() {
   const unit = useDistanceUnit();
-  const storageUid = useUid();
-  const { roles, assignRole } = useShoeRoles(storageUid);
   const {
     shoes,
     activeShoes,
@@ -103,6 +100,7 @@ export default function ShoesManager() {
     retireShoe,
     unretireShoe,
     setDefault,
+    setRole,
     reconcileMileageFromRuns,
     loading,
     error,
@@ -159,6 +157,16 @@ export default function ShoesManager() {
       toast.error("Couldn’t change your default shoe. Try again.");
     } finally {
       defaultBusyRef.current = false;
+    }
+  };
+
+  const handleRole = async (shoeId: string, role: ShoeRole | null) => {
+    haptic("light");
+    try {
+      await setRole(shoeId, role);
+    } catch (err) {
+      logger.error("[ShoesManager] setRole failed", err);
+      toast.error("Couldn’t save. Try again.");
     }
   };
 
@@ -466,17 +474,14 @@ export default function ShoesManager() {
             className="flex flex-wrap gap-1.5"
           >
             {SHOE_ROLES.map((role) => {
-              const active = roles[shoe.id] === role;
+              const active = shoe.role === role;
               return (
                 <Button
                   key={role}
                   variant="secondary"
                   size="md"
                   aria-pressed={active}
-                  onClick={() => {
-                    haptic("light");
-                    assignRole(shoe.id, active ? null : role);
-                  }}
+                  onClick={() => handleRole(shoe.id, active ? null : role)}
                   className={cn(
                     /* Five on one line at 393: "Recovery" alone under four read
                        as a different kind of thing. */
