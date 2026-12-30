@@ -9,8 +9,8 @@
  *     (default-ON), Block author (default-OFF).
  *     Submit disabled only if all three are unchecked.
  *   - 500-char freeform note with live counter.
- *   - Hide + Block take effect immediately on Submit; Report queues
- *     for admin review separately.
+ *   - Hide + Block take effect on Submit, in the same commit as the
+ *     report (functions/lib/reportFiling.js); an admin reviews it later.
  *
  * Block author is opt-in (default off) because it's heavier than
  * Report — the reporter has to explicitly opt in to severing the
@@ -28,6 +28,7 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import {
   blockUser,
   reportContent,
+  reportRefusal,
   type ReportCategory,
   type ReportTargetType,
 } from "../../lib/socialApi";
@@ -42,6 +43,12 @@ import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
 const FREEFORM_MAX = 500;
+
+/** "User blocked · hidden from your feed." */
+function sentence(parts: string[]): string {
+  const line = parts.join(" · ");
+  return `${line.charAt(0).toUpperCase()}${line.slice(1)}.`;
+}
 
 /** What the form calls the thing being reported. The target type is a
  *  storage key, not copy: "space_post" read as "Report space_post". */
@@ -105,43 +112,58 @@ export default function ReportForm({
 
   async function handleSubmit() {
     if (!uid || !category) return;
+    const wantsBlock = doBlock && blockAvailable;
+    const done: string[] = [];
+    // Why the report was not filed, when sending it again would not help.
+    let refused: string | null = null;
+    let blocked = false;
+    let hidden = false;
     setSending(true);
     try {
-      // Run the three actions independently so a failure in one
-      // doesn't block the others. Block takes precedence (heaviest);
-      // Report queues to admin; Hide is the person's own list.
-      if (doBlock && blockAvailable && targetAuthorUid) {
-        await blockUser(uid, targetAuthorUid);
-        // Every surface reading the block list drops them now, not on
-        // the next load (S4a pin 5: a block takes effect on next render).
-        addBlocked(targetAuthorUid);
-      }
       if (doReport) {
         // Packet 14: callable-only; the server resolves the target author.
         // targetAuthorUid stays a prop for the local block action, but is
-        // NEVER sent to the report — the server derives it.
-        await reportContent({
-          targetType,
-          targetId,
-          category,
-          subReason: subReason ?? undefined,
-          freeformNote: freeform.trim() || undefined,
-          hideFromFeed: effectiveHide,
-          blockAuthor: doBlock && blockAvailable,
-        });
+        // NEVER sent to the report — the server derives it. It hides and
+        // blocks in the same commit, so a report that did not get through
+        // left neither behind, and sending it again is always safe.
+        try {
+          ({ blocked, hidden } = await reportContent({
+            targetType,
+            targetId,
+            category,
+            subReason: subReason ?? undefined,
+            freeformNote: freeform.trim() || undefined,
+            hideFromFeed: effectiveHide,
+            blockAuthor: wantsBlock,
+          }));
+          done.push("Report submitted");
+        } catch (e) {
+          refused = reportRefusal(e);
+          if (!refused) throw e;
+        }
+      }
+      // What was asked for without a report, or beside one the server
+      // refused: neither waits on it.
+      if (wantsBlock && targetAuthorUid) {
+        if (!blocked) await blockUser(uid, targetAuthorUid);
+        // Every surface reading the block list drops them now, not on
+        // the next load (S4a pin 5: a block takes effect on next render).
+        addBlocked(targetAuthorUid);
+        done.push("user blocked");
       }
       if (effectiveHide) {
         // Kept in the account, so it stays hidden on every device and
         // Settings → Social & privacy → Hidden posts can show it again.
-        hide(targetId, targetAuthorUid);
+        if (!hidden) hide(targetId, targetAuthorUid);
+        done.push("hidden from your feed");
       }
-      // Success messaging — adapt copy to what actually fired.
-      const parts: string[] = [];
-      if (doReport) parts.push("Report submitted");
-      if (doBlock && blockAvailable) parts.push("user blocked");
-      if (effectiveHide) parts.push("hidden from your feed");
-      haptic("success");
-      toast.success(parts.length > 0 ? parts.join(" · ") + "." : "Done.");
+      if (refused) {
+        haptic("error");
+        toast.error(done.length > 0 ? `${sentence(done)} ${refused}` : refused);
+      } else {
+        haptic("success");
+        toast.success(sentence(done));
+      }
       onClose();
     } catch {
       haptic("error");

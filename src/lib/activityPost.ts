@@ -140,8 +140,11 @@ export const ACTIVITY_POST_FIELDS = Object.keys(FIELDS) as ReadonlyArray<
   keyof ActivityPost
 >;
 
-/** Written by `postActivity` itself on every post, never passed in. */
+/** Written by `postActivity` itself, never passed in. `requestedVisibility`
+ *  is the audience a post waits for while the server reads it
+ *  (functions/lib/heldPosts.js). */
 export const ACTIVITY_POST_STAMPS = [
+  "requestedVisibility",
   "kudosCount",
   "commentCount",
   "createdAt",

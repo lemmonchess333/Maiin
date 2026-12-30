@@ -1064,11 +1064,7 @@ function mergeSubscriptionProfile(
 
 // Subset of UserProfile fields that also need to be mirrored onto the
 // cross-user-readable public/profile doc when they change.
-const PUBLIC_MIRRORED_FIELDS = [
-  "displayName",
-  "photoURL",
-  "athleteType",
-] as const;
+const PUBLIC_MIRRORED_FIELDS = ["photoURL", "athleteType"] as const;
 
 export interface UpdateProfileOptions {
   allowProtected?: boolean;
@@ -1652,7 +1648,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     batch.set(doc(db, "users", uid, "public", "profile"), {
       uid,
-      displayName: newProfile.displayName || null,
+      // The name is the server's to publish, from the account document
+      // above, once the word filter has read it (onUserNameWritten).
+      displayName: null,
       photoURL: newProfile.photoURL ?? null,
       /* photoStoragePath tracks the user's currently-active
          self-uploaded photo path so the next upload can delete the
@@ -1961,17 +1959,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else if (remove.includes(key)) {
           publicPatch[key] = null;
         }
-      }
-      /* When displayName is in the patch, also write displayNameLower —
-       a normalised lowercase mirror used by searchUsers for case-
-       insensitive prefix matching. Without this field, searches like
-       "myl" for "Myles" miss because Firestore's range queries are
-       case-sensitive. The public profile gets the field written
-       alongside displayName so the two are committed atomically. */
-      if ("displayName" in writeData) {
-        const dn = (writeData as Record<string, unknown>)["displayName"];
-        publicPatch["displayNameLower"] =
-          typeof dn === "string" ? dn.toLowerCase() : null;
       }
 
       // PR G (audit P1 #7): returns `{ ok }` so callers can revert

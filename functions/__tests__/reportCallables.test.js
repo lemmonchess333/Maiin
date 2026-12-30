@@ -245,6 +245,190 @@ function pendingReport(id, authority) {
   };
 }
 
+/* A report, its hide and its block are one commit, safe to send again
+   (lib/reportFiling.js). */
+describe("createReport — with a hide and a block, and sent again", () => {
+  const POST = "activities/act-1";
+  const FOLLOW = "followers/poster/users/reporter-1";
+  const BLOCK = "blocks/reporter-1/users/poster";
+  const HIDDEN = "users/reporter-1/hiddenPosts/act-1";
+  const REPORT = {
+    targetType: "activity",
+    targetId: "act-1",
+    category: "harassment",
+    subReason: "Targeted insults or threats",
+    hideFromFeed: true,
+    blockAuthor: true,
+  };
+  const seed = () => ({
+    [POST]: { authorId: "poster", visibility: "followers", type: "run" },
+    [FOLLOW]: { followedAt: 1 },
+    "following/reporter-1/users/poster": { followedAt: 1 },
+    "followers/reporter-1/users/poster": { followedAt: 1 },
+    "following/poster/users/reporter-1": { followedAt: 1 },
+    "followRequests/poster/users/reporter-1": { requestedAt: 1 },
+    "followRequests/reporter-1/users/poster": { requestedAt: 1 },
+    "followers/poster/users/bystander": { followedAt: 1 },
+  });
+  const edges = (db) =>
+    [...db.data.keys()].filter((k) => /^follow/.test(k)).sort();
+  let email;
+  beforeEach(() => {
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    email = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal("fetch", email);
+  });
+
+  it("files a followers-only post and blocks its author in one go", async () => {
+    const db = useMemoryFirestore(seed());
+    const answer = await createReport.run(REPORT, REPORTER);
+    expect(answer).toEqual({
+      reportId: expect.any(String),
+      hidden: true,
+      blocked: true,
+    });
+    expect(db.data.get(`reports/${answer.reportId}`)).toMatchObject({
+      targetUid: "poster",
+      status: "pending",
+    });
+    expect(db.data.get(BLOCK)).toEqual({ blockedAt: "SERVER_TS" });
+    expect(db.data.get(HIDDEN)).toEqual({
+      hiddenAt: "SERVER_TS",
+      authorId: "poster",
+    });
+    // Neither follows the other any more; nobody else's follow is touched.
+    expect(edges(db)).toEqual(["followers/poster/users/bystander"]);
+  });
+
+  it("answers a repeat with the first report, though the block ended the follow", async () => {
+    const db = useMemoryFirestore(seed());
+    const first = await createReport.run(REPORT, REPORTER);
+    const before = structuredClone([...db.data]);
+    expect(await createReport.run(REPORT, REPORTER)).toEqual(first);
+    expect(storedReports(db)).toHaveLength(1);
+    expect([...db.data]).toEqual(before);
+    expect(email).toHaveBeenCalledTimes(1);
+  });
+
+  it("still blocks when only the repeat asks for it", async () => {
+    const db = useMemoryFirestore(seed());
+    const asked = { ...REPORT, hideFromFeed: false, blockAuthor: false };
+    const first = await createReport.run(asked, REPORTER);
+    expect(first).toMatchObject({ hidden: false, blocked: false });
+    expect(db.data.has(BLOCK) || db.data.has(HIDDEN)).toBe(false);
+    expect(edges(db)).toHaveLength(7);
+    expect(await createReport.run(REPORT, REPORTER)).toEqual({
+      reportId: first.reportId,
+      hidden: true,
+      blocked: true,
+    });
+    expect(db.data.has(BLOCK)).toBe(true);
+    expect(storedReports(db)).toHaveLength(1);
+  });
+
+  it("spends none of the ten an hour on a repeat", async () => {
+    const db = useMemoryFirestore(seed());
+    const first = await createReport.run(REPORT, REPORTER);
+    rateLimiter.isRateLimited = async () => true;
+    expect((await createReport.run(REPORT, REPORTER)).reportId).toBe(
+      first.reportId
+    );
+    await expect(
+      createReport.run({ ...REPORT, freeformNote: "Again." }, REPORTER)
+    ).rejects.toMatchObject({ code: "resource-exhausted" });
+    expect(storedReports(db)).toHaveLength(1);
+  });
+
+  it.each([
+    ["another reason", { subReason: "Hate speech" }, REPORTER],
+    ["a note added", { freeformNote: "Third time." }, REPORTER],
+    ["another person", {}, { auth: { uid: "bystander" } }],
+  ])("%s is another report", async (_label, change, who) => {
+    const db = useMemoryFirestore(seed());
+    const asked = { ...REPORT, blockAuthor: false };
+    await createReport.run(asked, REPORTER);
+    await createReport.run({ ...asked, ...change }, who);
+    expect(storedReports(db)).toHaveLength(2);
+  });
+
+  it("can be reported again once the first is settled", async () => {
+    const db = useMemoryFirestore(seed());
+    const asked = { ...REPORT, blockAuthor: false };
+    const { reportId } = await createReport.run(asked, REPORTER);
+    db.data.set(`reports/${reportId}`, {
+      ...db.data.get(`reports/${reportId}`),
+      status: "dismissed",
+    });
+    expect((await createReport.run(asked, REPORTER)).reportId).not.toBe(
+      reportId
+    );
+    expect(storedReports(db)).toHaveLength(2);
+  });
+
+  it("leaves nothing behind when the commit fails", async () => {
+    const db = useMemoryFirestore(seed());
+    const before = structuredClone([...db.data]);
+    db.failures.set(`set:${BLOCK}`, new Error("unavailable"));
+    await expect(createReport.run(REPORT, REPORTER)).rejects.toThrow();
+    expect([...db.data]).toEqual(before);
+    expect(email).not.toHaveBeenCalled();
+  });
+
+  it("blocks and hides nothing for a post the reporter cannot see", async () => {
+    const db = useMemoryFirestore(seed());
+    await expect(
+      createReport.run(REPORT, { auth: { uid: "stranger" } })
+    ).rejects.toMatchObject({ code: "failed-precondition" });
+    expect([...db.data.keys()].some((k) => k.includes("stranger/"))).toBe(
+      false
+    );
+  });
+
+  it("takes no block on an account being deleted, or on oneself", async () => {
+    const db = useMemoryFirestore({
+      ...seed(),
+      "accountDeletionRequests/poster": { status: "running" },
+    });
+    expect(await createReport.run(REPORT, REPORTER)).toMatchObject({
+      hidden: true,
+      blocked: false,
+    });
+    expect(db.data.has(BLOCK)).toBe(false);
+
+    const own = useMemoryFirestore(seed());
+    expect(
+      await createReport.run(REPORT, { auth: { uid: "poster" } })
+    ).toMatchObject({ blocked: false });
+    expect(own.data.has("blocks/poster/users/poster")).toBe(false);
+  });
+
+  it("never blocks a segment's maker, whom the reporter is not told", async () => {
+    const db = useMemoryFirestore({
+      "segments/hill": { name: "The hill" },
+      "segmentOwners/hill": { uid: "maker" },
+    });
+    expect(
+      await createReport.run(
+        {
+          targetType: "segment",
+          targetId: "hill",
+          category: "other",
+          hideFromFeed: true,
+          blockAuthor: true,
+        },
+        REPORTER
+      )
+    ).toEqual({
+      reportId: expect.any(String),
+      hidden: false,
+      blocked: false,
+    });
+    expect([...db.data.keys()].some((k) => k.startsWith("blocks/"))).toBe(
+      false
+    );
+  });
+});
+
 describe("createReport — how many alerts go", () => {
   beforeEach(() => {
     vi.stubEnv("RESEND_API_KEY", "re_test_key");
@@ -260,7 +444,10 @@ describe("createReport — how many alerts go", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     for (let i = 0; i < 6; i++)
-      await createReport.run(SPACE_COMMENT_REPORT, REPORTER);
+      await createReport.run(
+        { ...SPACE_COMMENT_REPORT, freeformNote: `Time ${i + 1}.` },
+        REPORTER
+      );
 
     expect(storedReports(db)).toHaveLength(6);
     expect(fetchMock).toHaveBeenCalledTimes(3);

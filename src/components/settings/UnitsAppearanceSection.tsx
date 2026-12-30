@@ -76,6 +76,7 @@ export default function UnitsAppearanceSection({
               <SegmentedControl
                 className={WEIGHT_CONTROL}
                 size="sm"
+                refinedPress
                 ariaLabel="Body weight unit"
                 options={[
                   { value: "kg", label: "kg" },
@@ -110,6 +111,7 @@ export default function UnitsAppearanceSection({
               <SegmentedControl
                 className={CONTROL}
                 size="sm"
+                refinedPress
                 ariaLabel="Lifting load unit"
                 options={[
                   { value: "kg", label: "kg" },
@@ -136,6 +138,7 @@ export default function UnitsAppearanceSection({
               <SegmentedControl
                 className={CONTROL}
                 size="sm"
+                refinedPress
                 ariaLabel="Distance unit"
                 options={[
                   { value: "km", label: "km" },
@@ -164,6 +167,7 @@ export default function UnitsAppearanceSection({
               <SegmentedControl
                 className={CONTROL}
                 size="sm"
+                refinedPress
                 ariaLabel="Height unit"
                 options={[
                   { value: "cm", label: "cm" },
@@ -190,6 +194,7 @@ export default function UnitsAppearanceSection({
         <SettingsChoice title="Appearance">
           <SegmentedControl
             size="sm"
+            refinedPress
             ariaLabel="Theme"
             options={[
               { value: "system", label: "System" },

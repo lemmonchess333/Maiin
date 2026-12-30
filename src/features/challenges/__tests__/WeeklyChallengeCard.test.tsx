@@ -275,12 +275,16 @@ describe("WeeklyChallengeCard: one card", () => {
     expect(body().firstElementChild).toContainElement(count);
   });
 
-  it("outlines Join challenge while Start a circle is the filled button", () => {
-    card({ joined: false, progress: undefined, leads: false });
-    expect(screen.getByRole("button", { name: "Join challenge" })).toHaveClass(
-      "border",
-      "border-control-edge"
-    );
+  it("shows all medal thresholds without inventing earned progress", () => {
+    card({ joined: false, progress: undefined });
+    expect(screen.getByText("Bronze · 2")).toBeInTheDocument();
+    expect(screen.getByText("Silver · 4")).toBeInTheDocument();
+    expect(screen.getByText("Gold · 6")).toBeInTheDocument();
+  });
+
+  it("keeps Join challenge filled rather than a secondary button", () => {
+    card({ joined: false, progress: undefined });
+    expect(screen.getByRole("button", { name: "Join challenge" })).toHaveClass("bg-foreground", "text-background");
   });
 });
 
@@ -334,7 +338,7 @@ describe("WeeklyChallengeCard — while the challenges are being read", () => {
     // The line under the band and the button, and nothing else.
     const body = loadingCard().lastElementChild as HTMLElement;
     expect(body.children).toHaveLength(2);
-    const line = body.firstElementChild?.firstElementChild as HTMLElement;
+    const line = body.firstElementChild?.firstElementChild?.firstElementChild as HTMLElement;
     const button = body.lastElementChild as HTMLElement;
     expect(button.className).toContain("min-h-[44px]");
     loading.unmount();

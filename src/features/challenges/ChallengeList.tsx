@@ -55,28 +55,23 @@ const LIST_CARD = cardClasses({
  * The Together page, around the challenges it reads once (`useChallenges`).
  * The person's race, while they train for one, stands above it. Under it:
  *
- *   Circles    `circles`, the person's Circles (or the start-or-join card)
- *   This week  the weekly challenge (`WeeklyChallengeCard`), the
- *              challenges the person joined and any that ended this week
- *   Discover   `spaces` (races and Spaces), the challenges not joined, then
- *              one quiet row for the weekly league (`LeagueRow`)
+ *   Discover   races and Spaces
+ *   This week  weekly challenge, joined and recently ended challenges
+ *   Circles    open or start-or-join groups
+ *   More       challenges not joined and the weekly league.
  */
 export function ChallengeList({
   refreshRef,
   circles,
   spaces,
-  weeklyLeads = true,
 }: {
   /** CommunityView's pull-to-refresh awaits this section's progress
    *  refetch (challenge docs are already a live subscription). */
   refreshRef?: MutableRefObject<(() => Promise<void>) | null>;
-  /** The Circles section, first on Together. */
+  /** The Circles section, after This week. */
   circles?: ReactNode;
   /** The head of Discover: the races and Spaces directory. */
   spaces?: ReactNode;
-  /** False while the page has a Start a circle card, which is then the
-   *  page's one filled button and the weekly action steps down. */
-  weeklyLeads?: boolean;
 }) {
   const uid = useUid();
   useLoadAhead(SHEETS_AHEAD);
@@ -156,12 +151,10 @@ export function ChallengeList({
 
   return (
     <div className={TOGETHER_STACK}>
-      {circles && (
-        <section aria-labelledby={circlesId} className={TOGETHER_SECTION}>
-          <SectionHeading id={circlesId}>Circles</SectionHeading>
-          {circles}
-        </section>
-      )}
+      <section aria-labelledby={discoverId} className="space-y-5">
+        <SectionHeading id={discoverId}>Discover</SectionHeading>
+        {spaces}
+      </section>
 
       <section aria-labelledby={weekId} className={TOGETHER_SECTION}>
         <SectionHeading id={weekId}>This week</SectionHeading>
@@ -181,7 +174,6 @@ export function ChallengeList({
               leaderboard={weeklyCh ? leaderboards[weeklyCh.id] : undefined}
               hasChallenges={challenges.length > 0}
               listUnconfirmed={listUnconfirmed}
-              leads={weeklyLeads}
               onJoin={join}
               onLeave={async (ch) => {
                 await leaveChallenge(ch.id);
@@ -218,9 +210,14 @@ export function ChallengeList({
         </WeekTop>
       </section>
 
-      <section aria-labelledby={discoverId} className="space-y-5">
-        <SectionHeading id={discoverId}>Discover</SectionHeading>
-        {spaces}
+      {circles && (
+        <section aria-labelledby={circlesId} className={TOGETHER_SECTION}>
+          <SectionHeading id={circlesId}>Circles</SectionHeading>
+          {circles}
+        </section>
+      )}
+
+      <section aria-label="More challenges" className="space-y-5">
         {loading
           ? skeleton("h-16")
           : discover.length > 0 && (
@@ -247,8 +244,7 @@ export function ChallengeList({
                 </ul>
               </div>
             )}
-        {/* Last on the page (owner, 25 December 2026): in This week it hid
-            Discover's search behind the tab bar. */}
+        {/* The league stays at the end of Together. */}
         {uid && <LeagueRow key={uid} uid={uid} refreshRef={leagueRefreshRef} />}
       </section>
 

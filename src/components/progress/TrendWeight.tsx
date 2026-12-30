@@ -1,5 +1,9 @@
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
-import { useRef, useState } from "react";
+import { useId, useState } from "react";
+import { RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import RangeInput from "@/components/ui/RangeInput";
+import { useSlideChoice } from "@/hooks/useSlideChoice";
 
 import { BodyWeightIcon } from "@/components/icons/TroposIcons";
 import EmptyState from "@/components/ui/EmptyState";
@@ -23,6 +27,7 @@ import {
   type BodyWeightUnit,
 } from "@/lib/weightUnits";
 import {
+  addLocalDays,
   localDateString,
   parseLocalDate,
   rollingWindowStart,
@@ -41,12 +46,14 @@ import {
 import {
   ResponsiveContainer,
   ComposedChart,
-  Line,
+  Area,
   Scatter,
   XAxis,
   YAxis,
+  ReferenceDot,
   ReferenceLine,
   Tooltip,
+  usePlotArea,
 } from "recharts";
 
 const WEIGHT_RANGE_DAYS: Record<string, number> = {
@@ -59,6 +66,55 @@ const WEIGHT_RANGE_DAYS: Record<string, number> = {
 
 /** The gutter the axis's figures stand in. */
 const AXIS_WIDTH = 36;
+
+// Dates are local calendar days, including changes to daylight saving.
+function daysAfter(start: Date, date: string) {
+  return Math.round(
+    (parseLocalDate(date).getTime() - start.getTime()) / 86_400_000
+  );
+}
+
+function closestReading(points: { day: number }[], day: number) {
+  return points.reduce(
+    (best, point, i) =>
+      Math.abs(point.day - day) < Math.abs(points[best].day - day) ? i : best,
+    0
+  );
+}
+
+// Keep a single marker in the plot so it can move as the scale changes.
+// During a scrub the marker must stay directly under the finger.
+function WeightCursor({
+  cx,
+  cy,
+  sliding,
+}: {
+  cx: number;
+  cy: number;
+  sliding: boolean;
+}) {
+  const plot = usePlotArea();
+  if (!plot) return null;
+  const transition = sliding ? "" : "motion-safe:transition-transform motion-safe:duration-[320ms]";
+  return (
+    <g className="pointer-events-none text-teal">
+      <g className={transition} style={{ transform: `translateX(${cx}px)` }}>
+        <line
+          y1={plot.y}
+          y2={plot.y + plot.height}
+          stroke="currentColor"
+          strokeDasharray="3 3"
+        />
+      </g>
+      <g
+        className={transition}
+        style={{ transform: `translate(${cx}px, ${cy}px)` }}
+      >
+        <circle r="6" fill="currentColor" />
+      </g>
+    </g>
+  );
+}
 
 /** A weight at the size of what the page is about. Stone and pounds carry
  *  their own units. */
@@ -112,10 +168,31 @@ export function TrendWeight({
     }
     return { chartData: data, fellBackToAll: true };
   })();
-  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
-  const draggingRef = useRef(false);
-  const lastScrubIdxRef = useRef<number | null>(null);
-  const lastHapticAtRef = useRef(0);
+  const [chosenDate, setChosenDate] = useState<string | null>(null);
+  const gradient = useId();
+  const hideNumber = !!profile?.hideWeightNumber;
+  // Persist a calendar date rather than an array offset. If a narrower
+  // range excludes that day, clamp to the nearest recorded weigh-in.
+  const last = chartData.length - 1;
+  const origin = parseLocalDate(chartData[0]?.date ?? todayKey);
+  const timeline = chartData.map((row) => ({
+    ...row,
+    day: daysAfter(origin, row.date),
+  }));
+  const calendarDays = (timeline[last]?.day ?? 0) + 1;
+  const index =
+    !chosenDate || last < 0
+      ? last
+      : closestReading(timeline, daysAfter(origin, chosenDate));
+  const choose = (i: number) =>
+    setChosenDate(i === last ? null : chartData[i].date);
+  const { surface, finger } = useSlideChoice({
+    count: calendarDays,
+    chosen: timeline[index]?.day ?? 0,
+    onChoose: (day) => choose(closestReading(timeline, day)),
+    left: hideNumber ? 8 : AXIS_WIDTH,
+    right: 8,
+  });
   /* The weigh-ins land one after another, then the trend draws through
      them, once a visit. Recharts' own entrance stays off on both series
      (`isAnimationActive={false}`): it is a requestAnimationFrame loop. */
@@ -129,7 +206,6 @@ export function TrendWeight({
   // tooltip values) and replaced with qualitative direction/progress
   // copy — but the trend line, EMA, goal ReferenceLine and projection
   // still RENDER (the shape conveys direction without a number).
-  const hideNumber = !!profile?.hideWeightNumber;
   const convertAxis = (v: number) => {
     if (!Number.isFinite(v)) return 0;
     if (unit === "st") return Number(kgToStone(v).toFixed(1));
@@ -185,7 +261,6 @@ export function TrendWeight({
     );
   }
 
-  const latestPoint = chartData[chartData.length - 1];
   const moreForDate = T3_PROJECTION_MIN_POINTS - data.length;
   const currentTrend = chartData[chartData.length - 1].trend;
   // The goal the user set, shared with the Weekly Review so the two show
@@ -247,48 +322,28 @@ export function TrendWeight({
     hasProjection: hasEnoughForProjection,
   });
 
+  const selected = chartData[index];
+  const activePoint = index !== last ? selected : null;
+  const change = selected.trend - chartData[0].trend;
+  const dateLabel = formatDayMonthYear(parseLocalDate(selected.date));
   // #984 — qualitative header copy for the hidden-number path. Reads
-  // the trend slope (start vs current smoothed value) and, when a
+  // the trend slope (start vs selected smoothed value) and, when a
   // goal exists, whether that movement is toward or away from it.
   // Never reads a figure aloud.
   const hiddenHeadline = (() => {
     if (!hideNumber) return null;
-    const slope = chartData[chartData.length - 1].trend - chartData[0].trend;
-    const isFlat = Math.abs(slope) < 0.2;
+    if (index === 0) return "First in this period";
+    if (Math.abs(change) < 0.2) return "Holding steady";
     if (goalWeight && Number.isFinite(goalWeight)) {
-      const remaining = goalWeight - currentTrend;
-      if (isFlat) return "Holding steady";
-      const towardGoal = remaining > 0 === slope > 0;
+      const towardGoal =
+        Math.abs(goalWeight - selected.trend) <
+        Math.abs(goalWeight - chartData[0].trend);
       return towardGoal
         ? "Trending toward your goal"
         : "Trending away from goal";
     }
-    if (isFlat) return "Holding steady";
-    return slope < 0 ? "Trending down" : "Trending up";
+    return change < 0 ? "Trending down" : "Trending up";
   })();
-
-  const activePoint =
-    scrubIndex !== null && scrubIndex >= 0 && scrubIndex < chartData.length
-      ? chartData[scrubIndex]
-      : null;
-
-  const updateScrub = (clientX: number, rect: DOMRect) => {
-    const plotLeft = hideNumber ? 8 : AXIS_WIDTH;
-    const plotWidth = Math.max(1, rect.width - plotLeft - 6);
-    const ratio = Math.min(
-      1,
-      Math.max(0, (clientX - rect.left - plotLeft) / plotWidth)
-    );
-    const idx = Math.round(ratio * (chartData.length - 1));
-    if (idx === lastScrubIdxRef.current) return;
-    lastScrubIdxRef.current = idx;
-    const now = Date.now();
-    if (now - lastHapticAtRef.current >= 40) {
-      lastHapticAtRef.current = now;
-      haptic("select");
-    }
-    setScrubIndex(idx);
-  };
 
   return (
     /* On the page, not in a card: this is what Body is opened for, and its
@@ -296,18 +351,50 @@ export function TrendWeight({
        largest number was the week's change. */
     <div className="space-y-4">
       <div className="space-y-1">
-        {hideNumber ? (
-          <p className="text-h2 font-extrabold text-foreground">
-            {hiddenHeadline}
+        <div className="flex flex-wrap gap-2 items-center justify-between">
+          <h2 className="text-h3 font-bold">Weight</h2>
+          <span className="text-sm text-muted-foreground">{dateLabel}</span>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {hideNumber ? (
+            <p className="text-h2 font-extrabold text-foreground">
+              {hiddenHeadline}
+            </p>
+          ) : (
+            <BigWeight kg={selected.trend} unit={unit} />
+          )}
+          {activePoint && (
+            <Button
+              variant="ghost"
+              leftIcon={<RotateCcw className="size-4" aria-hidden />}
+              onClick={() => {
+                haptic("select");
+                setChosenDate(null);
+              }}
+            >
+              Latest
+            </Button>
+          )}
+        </div>
+        {!hideNumber && index > 0 && (
+          <p className="text-sm font-semibold text-teal">
+            {Math.abs(change) < 0.05 ? (
+              "No change"
+            ) : (
+              <>
+                {change < 0 ? "−" : "+"}
+                {formatBodyWeightDelta(Math.abs(change), unit, 1)}
+              </>
+            )}{" "}
+            since {formatDayMonth(parseLocalDate(chartData[0].date))}
           </p>
-        ) : (
-          <BigWeight kg={(activePoint ?? latestPoint).trend} unit={unit} />
         )}
         <p className="text-sm text-muted-foreground" data-testid="weight-line">
           {activePoint ? (
             <>
-              {hideNumber ? "" : "Trend weight, "}
-              {formatBinLabel(activePoint.date, "daily")}
+              {hideNumber
+                ? "Weight hidden"
+                : `Trend weight · Weighed in at ${formatBodyWeight(activePoint.actual, unit)}`}
             </>
           ) : hideNumber ? (
             projectedGoal && (
@@ -357,27 +444,23 @@ export function TrendWeight({
       <div
         ref={entrance}
         data-no-page-swipe=""
-        className="h-48 touch-pan-y select-none"
-        onPointerDown={(e) => {
-          draggingRef.current = true;
-          e.currentTarget.setPointerCapture?.(e.pointerId);
-          updateScrub(e.clientX, e.currentTarget.getBoundingClientRect());
-        }}
-        onPointerMove={(e) => {
-          if (!draggingRef.current) return;
-          updateScrub(e.clientX, e.currentTarget.getBoundingClientRect());
-        }}
-        onPointerUp={() => {
-          draggingRef.current = false;
-          lastScrubIdxRef.current = null;
-          setScrubIndex(null);
-        }}
-        onPointerCancel={() => {
-          draggingRef.current = false;
-          lastScrubIdxRef.current = null;
-          setScrubIndex(null);
-        }}
+        className="h-48 touch-pan-y select-none rounded-xl has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-primary"
+        {...surface}
       >
+        <RangeInput
+          aria-label="Weight reading by date"
+          min={0}
+          max={last}
+          step={1}
+          value={index}
+          aria-valuetext={
+            hideNumber
+              ? dateLabel
+              : `${dateLabel}, trend ${formatBodyWeight(selected.trend, unit)}, measured ${formatBodyWeight(selected.actual, unit)}`
+          }
+          onChange={(e) => choose(Number(e.target.value))}
+          className="sr-only w-px"
+        />
         <ResponsiveContainer width="100%" height={192}>
           <ComposedChart
             /* Static, and deliberately carries no figure: the
@@ -385,18 +468,33 @@ export function TrendWeight({
                card, and a label naming one would leak it straight back
                out through the screen reader. */
             aria-label="Weight trend over time"
-            data={chartData}
-            margin={{ top: CHART_TOP_ROOM, right: 6, bottom: 5, left: 0 }}
+            accessibilityLayer={false}
+            data={timeline}
+            margin={{ top: CHART_TOP_ROOM, right: 8, bottom: 5, left: 0 }}
           >
+            <defs>
+              <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+                <stop stopColor="hsl(var(--teal))" stopOpacity={0.33} />
+                <stop offset="1" stopColor="hsl(var(--teal))" stopOpacity={0} />
+              </linearGradient>
+            </defs>
             <XAxis
-              dataKey="date"
-              allowDuplicatedCategory={false}
+              dataKey="day"
+              type="number"
+              domain={[0, calendarDays - 1]}
+              ticks={timeline.map((point) => point.day)}
+              interval="preserveStartEnd"
               tick={CHART_AXIS_TICK}
               /* Same UTC/local mix as the running chart had: `date` is
                  a "YYYY-MM-DD" log key, `new Date(key)` is UTC midnight,
                  `getDate()` is local. Every point west of UTC was
                  labelled a day early. */
-              tickFormatter={(v) => formatBinLabel(String(v), "daily")}
+              tickFormatter={(v) =>
+                formatBinLabel(
+                  localDateString(addLocalDays(origin, Number(v))),
+                  "daily"
+                )
+              }
               axisLine={false}
               tickLine={false}
             />
@@ -415,17 +513,13 @@ export function TrendWeight({
                 which convert() turns into "0 kg"). Filtering to only actual/trend
                 entries with valid positive values eliminates the phantom row. */}
             <Tooltip
-              cursor={{ stroke: "hsl(var(--border))", strokeWidth: 1 }}
+              cursor={false}
               offset={30}
               position={{ y: 0 }}
               allowEscapeViewBox={{ x: false, y: false }}
               wrapperStyle={{ outline: "none", zIndex: 10 }}
               content={(props) => {
-                if (
-                  scrubIndex !== null ||
-                  !props.active ||
-                  !props.payload?.length
-                )
+                if (!!activePoint || !props.active || !props.payload?.length)
                   return null;
 
                 const relevant = props.payload.filter(
@@ -436,9 +530,12 @@ export function TrendWeight({
                 );
                 if (relevant.length === 0) return null;
 
-                const label = props.label
-                  ? formatDayMonthYear(parseLocalDate(String(props.label)))
-                  : "";
+                const label =
+                  props.label != null
+                    ? formatDayMonthYear(
+                        addLocalDays(origin, Number(props.label))
+                      )
+                    : "";
 
                 return (
                   <div style={CHART_TOOLTIP_STYLE}>
@@ -493,6 +590,17 @@ export function TrendWeight({
               />
             )}
 
+            <ReferenceDot
+              x={timeline[index].day}
+              y={selected.trend}
+              shape={({ cx, cy }) => (
+                <WeightCursor
+                  cx={cx}
+                  cy={cy}
+                  sliding={finger != null}
+                />
+              )}
+            />
             <Scatter
               dataKey="actual"
               fill="hsl(var(--muted-foreground))"
@@ -502,30 +610,27 @@ export function TrendWeight({
               r={3}
               isAnimationActive={false}
             />
-            <Line
+            <Area
               dataKey="trend"
-              stroke="hsl(var(--foreground))"
-              strokeWidth={2}
-              /* The line ends in a dot: the figure above is this point. */
-              dot={({ cx, cy, index }) =>
-                index === chartData.length - 1 ? (
-                  <circle
-                    key="now"
-                    cx={cx}
-                    cy={cy}
-                    r={4.5}
-                    fill="hsl(var(--foreground))"
-                  />
-                ) : (
-                  <g key={index} />
-                )
-              }
+              stroke="hsl(var(--teal))"
+              fill={`url(#${gradient})`}
+              fillOpacity={1}
+              strokeWidth={3}
+              activeDot={false}
+              baseValue="dataMin"
+              dot={false}
               type="monotone"
               isAnimationActive={false}
             />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      {calendarDays > timeline.length && (
+        <p className="text-sm text-muted-foreground">
+          {timeline.length} weigh-ins over {calendarDays} days. Dots mark
+          recorded weights.
+        </p>
+      )}
     </div>
   );
 }
