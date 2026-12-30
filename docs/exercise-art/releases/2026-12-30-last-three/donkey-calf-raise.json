@@ -1,0 +1,141 @@
+{
+  "exerciseId": "donkey-calf-raise",
+  "version": "anatomy-v3-2026-12-30-last-three-v1",
+  "width": 861,
+  "height": 654,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-30T21:45:00+00:00",
+  "reference": {
+    "path": "form-frames/donkey-calf-raise/3.webp",
+    "sha256": "ba88e4e8238ae8f75fe52c1c6f55e66aa52014edcaa7574af592ea9d42ff0987"
+  },
+  "cueSha256": "35ffebdfacb30e2785334a4c1353b26d1496514303c6c15da82506a83c5ec74c",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/donkey-calf-raise/1.webp",
+      "sha256": "87b27db5b6bcd9f960458dfd1e0ad47c1135f656a6c4666f77fa492db466ed47",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/donkey-calf-raise/2026-12-30-calf/1.webp",
+        "sha256": "a0f6fb9aa1e286d61c02c34380ce554c66b6923c43aefe8714783df0c188de6d"
+      }
+    },
+    {
+      "path": "form-frames/donkey-calf-raise/2.webp",
+      "sha256": "ee520bdd8a84011e022573f07941e87b0f0b2ff65c9fecfdb0f8c9f4e7017017",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/donkey-calf-raise/2026-12-30-calf/2.webp",
+        "sha256": "66daf5ea084c1dc5e221535115dcaa7419bb81cda06f025a8e4c308af8c31924"
+      }
+    },
+    {
+      "path": "form-frames/donkey-calf-raise/3.webp",
+      "sha256": "ba88e4e8238ae8f75fe52c1c6f55e66aa52014edcaa7574af592ea9d42ff0987",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/donkey-calf-raise/2026-12-30-calf/3.webp",
+        "sha256": "d380a8aa8c3f5124492d28361d260fd02b2d13df9c031c72c979cfba21da3ea6"
+      }
+    },
+    {
+      "path": "form-frames/donkey-calf-raise/4.webp",
+      "sha256": "ba88e4e8238ae8f75fe52c1c6f55e66aa52014edcaa7574af592ea9d42ff0987",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/donkey-calf-raise/2026-12-30-calf/3.webp",
+        "sha256": "d380a8aa8c3f5124492d28361d260fd02b2d13df9c031c72c979cfba21da3ea6"
+      }
+    },
+    {
+      "path": "form-frames/donkey-calf-raise/5.webp",
+      "sha256": "ee520bdd8a84011e022573f07941e87b0f0b2ff65c9fecfdb0f8c9f4e7017017",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/donkey-calf-raise/2026-12-30-calf/2.webp",
+        "sha256": "66daf5ea084c1dc5e221535115dcaa7419bb81cda06f025a8e4c308af8c31924"
+      }
+    },
+    {
+      "path": "form-frames/donkey-calf-raise/6.webp",
+      "sha256": "87b27db5b6bcd9f960458dfd1e0ad47c1135f656a6c4666f77fa492db466ed47",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/donkey-calf-raise/2026-12-30-calf/1.webp",
+        "sha256": "a0f6fb9aa1e286d61c02c34380ce554c66b6923c43aefe8714783df0c188de6d"
+      }
+    }
+  ],
+  "changes": [
+    "The calf muscles have one clean edge in all three positions. It was stepped before, with a stray dark strip down the shin and a grey patch on the far leg.",
+    "The figure, the machine and the positions are the earlier release's."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Other ones are good.",
+    "context": "Said on 30 December 2026 of the three videos the owner had been sent, the T-bar row apart. The set goes live only when the owner has this change merged."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-03/donkey-calf-raise.json",
+  "provenance": {
+    "method": "The calf muscles drawn in code over the earlier drawings",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24-hands-and-machine/donkey-calf-raise.json"
+  }
+}

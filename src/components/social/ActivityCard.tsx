@@ -168,6 +168,9 @@ interface ActivityCardProps {
   commentDelta?: number;
   /** Called after the post author deletes their own activity post. */
   onDeleted?: (activityId: string) => void;
+  /** The author's name is the post's heading, one step under the heading
+   *  the post comes after. */
+  headingLevel?: 2 | 3;
 }
 
 function ActivityCard({
@@ -183,7 +186,9 @@ function ActivityCard({
   onComment,
   commentDelta: outsideDelta = 0,
   onDeleted,
+  headingLevel = 2,
 }: ActivityCardProps) {
+  const nameId = useId();
   const { user, profile } = useAuth();
   /* The VIEWER's unit, not the poster's — a feed reads in the units of
      whoever is reading it, which is what every social running app does. */
@@ -1174,7 +1179,8 @@ function ActivityCard({
        card's width in em, so they follow the text size as well as the
        screen. At double text a 393px phone's card is 11em wide, and rows
        sized for 22em squeezed the author's name to nothing. */
-    <div
+    <article
+      aria-labelledby={nameId}
       className={cn(
         "relative @container bg-card rounded-2xl surface-flat touch-manipulation",
         menu.open ? "overflow-visible z-10" : "overflow-hidden"
@@ -1780,7 +1786,7 @@ function ActivityCard({
         }}
         onCancel={() => setShowBlockConfirm(false)}
       />
-    </div>
+    </article>
   );
 
   /* The author's avatar, name and time, which open their profile, with
@@ -1804,6 +1810,9 @@ function ActivityCard({
           />
           <div className="flex-1 min-w-0 @max-[18em]:flex-auto @max-[18em]:max-w-full">
             <p
+              id={nameId}
+              role="heading"
+              aria-level={headingLevel}
               dir="auto"
               className="text-left text-sm font-semibold truncate break-words text-foreground @max-[18em]:whitespace-normal"
             >

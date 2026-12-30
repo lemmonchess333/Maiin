@@ -46,6 +46,7 @@ import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
+import { isCovered } from "@/lib/focusPlace";
 import {
   DURATION_FAST,
   EASE_OUT,
@@ -161,11 +162,12 @@ export function Dialog({
   useEffect(() => {
     if (!open || !closeOnEscape) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") escapeOnClose();
+      // The key is for whatever is open over this one, if anything is.
+      if (e.key === "Escape" && !isCovered(ref.current)) escapeOnClose();
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [open, closeOnEscape]);
+  }, [open, closeOnEscape, ref]);
 
   // Body scroll lock. Preserve and restore the previous overflow
   // value so we don't fight with other components that also lock

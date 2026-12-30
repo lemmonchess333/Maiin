@@ -593,7 +593,9 @@ reference at `/dev/ui`):
   Dynamic Type safe up to 2×.
 - **Semantics & keyboard:** Native `<button>`/`<a>`/`<select>`, proper ARIA
   roles/labels, Escape & focus return on sheets/dialogs, Reduce Motion and
-  Reduce Transparency honoured everywhere.
+  Reduce Transparency honoured everywhere. A page that opens gives focus to
+  its h1 and a sheet to its name, with no ring; a feed post is an `article`
+  headed by its author.
 
 ---
 

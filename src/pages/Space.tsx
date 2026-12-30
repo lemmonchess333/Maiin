@@ -636,6 +636,7 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
     return (
       <div className="px-4 pt-8">
         <EmptyState
+          pageTitle
           icon={Users}
           headline="Space not found"
           sub="This space may have been merged or renamed."
@@ -671,6 +672,8 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
         onToggleLike={user ? () => spaceLikes.toggle(post.id) : undefined}
         commentDelta={commentDeltas[post.id] ?? 0}
         onOpenComments={user ? () => setCommentsFor(post.id) : undefined}
+        // Pinned posts come under the Space's name, members' under theirs.
+        headingLevel={post.pinned ? 2 : 3}
       />
     </div>
   );

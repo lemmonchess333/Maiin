@@ -253,6 +253,7 @@ function Frame({
   const navigate = useNavigate();
   return (
     <div
+      id="main-content"
       className={`pl-[calc(var(--safe-left)+1rem)] pr-[calc(var(--safe-right)+1rem)] pt-[calc(var(--safe-top)+0.75rem)] mx-auto ${className}`}
     >
       <BackButton

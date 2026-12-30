@@ -2232,6 +2232,7 @@ export default function RunSummary() {
 
   return (
     <div
+      id="main-content"
       className="min-h-screen bg-background text-foreground"
       // Outside Layout, so it pads for the status bar and home indicator
       // itself, and for the iPhone Duo's side column (0 on a portrait iPhone).
