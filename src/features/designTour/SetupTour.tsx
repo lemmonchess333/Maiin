@@ -316,7 +316,7 @@ export default function SetupTour({ onClose }: { onClose: () => void }) {
         )}
         {step === 1 && (
           <>
-            <WeekPreview {...week} compact draft />
+            <WeekPreview {...week} unit="km" compact draft />
             <LiftWeekQuestion
               labelled
               days={days}
@@ -388,6 +388,7 @@ export default function SetupTour({ onClose }: { onClose: () => void }) {
               <RollingGoalPicker
                 value={rolling}
                 runningBaseline={null}
+                unit="km"
                 onChange={setRolling}
               />
             )}
@@ -399,7 +400,7 @@ export default function SetupTour({ onClose }: { onClose: () => void }) {
                 fewest={fewest}
               />
             )}
-            <WeekPreview {...week} draft compact />
+            <WeekPreview {...week} unit="km" draft compact />
           </>
         )}
         {step === 2 && (
@@ -483,7 +484,7 @@ export default function SetupTour({ onClose }: { onClose: () => void }) {
           </>
         )}
         {step === 7 && (
-          <WeekPreview {...week} onEdit={() => jump(lifts ? 1 : 3)} />
+          <WeekPreview {...week} unit="km" onEdit={() => jump(lifts ? 1 : 3)} />
         )}
         {step === 7 && lifts > 0 && (
           <RevealLifting

@@ -23,6 +23,8 @@ import type { FeedItem } from "@/hooks/useSocialFeed";
 const H = vi.hoisted(() => ({
   viewer: "viewer" as string | null,
   followers: {} as Record<string, number>,
+  // What the Follow button said before the tap.
+  followedFrom: "not-following",
   countsFail: false,
   // The counts' read waits on this, so a test can look at the page before
   // it lands.
@@ -66,7 +68,7 @@ vi.mock("@/components/social/FollowButton", () => ({
   }) => (
     <button
       type="button"
-      onClick={() => onFollowChange?.("following", "not-following")}
+      onClick={() => onFollowChange?.("following", H.followedFrom)}
     >
       Follow
     </button>
@@ -166,6 +168,7 @@ beforeEach(() => {
   resetFirestore();
   H.viewer = "viewer";
   H.followers = {};
+  H.followedFrom = "not-following";
   H.countsFail = false;
   H.countsGate = Promise.resolve();
   H.blocked = [];
@@ -274,6 +277,21 @@ describe("someone else's profile", () => {
     expect(await countsLine()).toHaveTextContent("1 follower · 0 following");
     fireEvent.click(screen.getByRole("button", { name: "Follow" }));
     expect(await countsLine()).toHaveTextContent("2 followers · 0 following");
+  });
+
+  it("counts you once when they had accepted your request already", async () => {
+    // Accepted before the page opened, so the count it read has you in it;
+    // someone else has followed since, which shows it is read again.
+    H.followers = { alice: 13 };
+    H.followedFrom = "requested";
+    seedFirestore({ "users/alice/public/profile": { displayName: "Alice" } });
+    renderAt("/user/alice");
+    expect(await countsLine()).toHaveTextContent("13 followers");
+    H.followers = { alice: 20 };
+    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+    await waitFor(async () =>
+      expect(await countsLine()).toHaveTextContent("20 followers")
+    );
   });
 
   it("shows the race they chose to show on their profile, and none otherwise", async () => {

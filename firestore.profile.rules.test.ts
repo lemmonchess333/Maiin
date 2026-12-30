@@ -184,11 +184,16 @@ suite("users/{uid} update — the client-writable surface", () => {
 
 /* App1 (grill Q57): the year of birth Settings → Profile writes. A whole
    year from this year less 120 to this year less 18 (Biz1 call 4; 16
-   before it), with one year more at
-   the young end for New Year across time zones (the app holds the exact
-   limit). The years come from the clock the rules read. */
+   before it), and at New Year the year a person's own time zone is in: the
+   next one's young end on 31 December, the last one's old end on 1 January
+   (bodyMetrics.cross.test.ts runs the rule on every day of a year). The
+   years come from the clock the rules read. */
 suite("users/{uid} update — the year of birth", () => {
-  const year = new Date().getUTCFullYear();
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const day = now.toISOString().slice(5, 10);
+  const youngest = year - (day === "12-31" ? 17 : 18);
+  const oldest = year - (day === "01-01" ? 121 : 120);
   async function write(uid: string, birthYear: unknown) {
     await seedProfile(uid);
     const db = env.authenticatedContext(uid).firestore();
@@ -197,16 +202,15 @@ suite("users/{uid} update — the year of birth", () => {
 
   it.each([
     ["thirty years back", year - 30],
-    ["this year less 18", year - 18],
-    ["this year less 17, the New Year slack", year - 17],
-    ["this year less 120", year - 120],
+    ["the youngest the day allows", youngest],
+    ["the oldest the day allows", oldest],
   ])("accepts %s", async (_case, birthYear) => {
     await assertSucceeds(write(`by-ok-${birthYear}`, birthYear));
   });
 
   it.each([
-    ["this year less 16", year - 16],
-    ["this year less 121", year - 121],
+    ["a year younger than the day allows", youngest + 1],
+    ["a year older than the day allows", oldest - 1],
     ["a year as text", String(year - 30)],
     ["a fraction", year - 30.5],
   ])("refuses %s", async (_case, birthYear) => {

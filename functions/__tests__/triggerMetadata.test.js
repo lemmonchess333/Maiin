@@ -528,6 +528,25 @@ const EXPECTED = {
     maxInstances: 10,
     secrets: [],
   },
+  // The moderation page's hidden posts and comments, and its Put back.
+  listHiddenContent: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
+  decideHiddenContent: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
+  onReportAuthorityDeleted: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    eventType: "providers/cloud.firestore/eventTypes/document.delete",
+    resource:
+      "projects/{project}/databases/(default)/documents/reportAuthority/{reportId}",
+  },
   liftRestriction: {
     kind: "callable",
     maxInstances: 10,
@@ -535,6 +554,13 @@ const EXPECTED = {
     // restricted account left, under the active key and the one before a
     // rotation (2026-10-25: it read the active key only).
     secrets: ["BILLING_HMAC_SECRET", "BILLING_PREVIOUS_HMAC_SECRET"],
+  },
+  // The moderation page's Remove photo and name.
+  removeProfileIdentity: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+    timeoutSeconds: 120,
   },
   // Survey item 18: the public name held to the word filter on the server.
   // A name, published once the word filter has read it.
@@ -1089,5 +1115,13 @@ describe("functions trigger metadata snapshot", () => {
 
   it("analyzeFood allocates 512MB for base64 image handling", () => {
     expect(fns.analyzeFood.__endpoint.availableMemoryMb).toBe(512);
+  });
+
+  it.each([
+    "weeklyPerformanceRollup",
+    "dailyPerformanceRefresh",
+    "hourlyStreakNudge",
+  ])("%s has 1 GB, for ten people's sessions at once", (name) => {
+    expect(fns[name].__endpoint.availableMemoryMb).toBe(1024);
   });
 });

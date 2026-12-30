@@ -7,6 +7,7 @@
  */
 import type {
   LiftChange,
+  LiftsMoved,
   ProgressStory,
   RunChange,
   StoryKind,
@@ -266,6 +267,36 @@ function liftsMoved(story: ProgressStory): string {
   return up === all
     ? `${all === 2 ? "Both" : `All ${all}`} lifts went up ${over}.`
     : `${ofLifts(up, all)} went up ${over}.`;
+}
+
+/** The Lifting page's line over its lifts: the story's own count, so one
+ *  tap never changes the number, and what it counts, a lift's best set in
+ *  these weeks against its best before them. The rows under it set the
+ *  latest session beside an earlier one, so after an easy day "3 of 4
+ *  lifts went up" stood over three that said "Down from". With none up, how
+ *  many came down, or that they held. */
+export function liftsMovedLine({
+  changes,
+  sinceFirst,
+}: LiftsMoved): string | null {
+  const all = changes.length;
+  if (all === 0) return null;
+  const going = (way: LiftChange["direction"]) =>
+    changes.filter((l) => l.direction === way).length;
+  const over = sinceFirst
+    ? `since you first did ${all === 1 ? "it" : "them"}`
+    : "in the last 4 weeks";
+  const say = (n: number, moved: string) => {
+    if (all === 1) return `Your best set ${moved} ${over}.`;
+    const on =
+      n < all
+        ? ofLifts(n, all)
+        : keepTogether(`${all === 2 ? "both" : `all ${all}`} lifts`);
+    return `Your best sets ${moved} on ${on} ${over}.`;
+  };
+  if (going("up") > 0) return say(going("up"), "went up");
+  if (going("down") > 0) return say(going("down"), "came down");
+  return say(all, "held");
 }
 
 const HEADLINE: Record<

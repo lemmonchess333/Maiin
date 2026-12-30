@@ -19,11 +19,13 @@
  * back; the next read can be refused.
  *
  * `readReportedActivityMedia` is the moderator's: a photo of the post a
- * pending report is about, found from the server's own record of what was
- * reported (reportAuthority), whoever the post is shared with.
+ * pending report is about, or of one hidden lately that can still be put
+ * back, found from the server's own record of it (reportAuthority), whoever
+ * the post is shared with.
  */
 
 const { transactionAccountsLive } = require("./deletionTransactionGuard");
+const { canBePutBack } = require("./reportedCopy");
 const { isSegment } = require("./routeMapFiles");
 
 /** The project's bucket, under either name it answers to. */
@@ -135,8 +137,9 @@ async function maySee({ firestore, tx, activity, uid }) {
   return follows === null || follows.exists;
 }
 
-/** The post a pending report is about, from the server's own record of it.
- *  A report's own fields are the reporter's words and name nothing here. */
+/** The post a pending report is about, or one a decision hid that can still
+ *  be put back, from the server's own record of it. A report's own fields
+ *  are the reporter's words and name nothing here. */
 async function reportedActivityId({ firestore, tx, reportId }) {
   const [report, authority] = await Promise.all([
     tx.get(firestore.doc(`reports/${reportId}`)),
@@ -145,7 +148,7 @@ async function reportedActivityId({ firestore, tx, reportId }) {
   const target = authority.exists ? authority.data() : null;
   if (
     !report.exists ||
-    report.data().status !== "pending" ||
+    (report.data().status !== "pending" && !canBePutBack(target, Date.now())) ||
     target?.version !== 1 ||
     target.targetType !== "activity" ||
     !isId(target.targetId)

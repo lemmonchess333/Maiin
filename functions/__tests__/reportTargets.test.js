@@ -7,6 +7,7 @@ const {
   resolveReportTarget,
   isReportTargetError,
   queueContentHide,
+  queueOrder,
   HIDEABLE_TARGET_TYPES,
   TARGET_TYPES,
 } = require("../lib/reportTargets");
@@ -469,21 +470,32 @@ describe("queueContentHide — what Hide content writes", () => {
     adminUid: "admin-1",
     serverTimestamp: () => "SERVER_TS",
     increment: (n) => ({ increment: n }),
+    deleteField: () => "DELETE",
   };
-
-  it("makes an activity private and flags it, keeping the document", () => {
+  const hideActivity = (stored) => {
     const { writes, transaction } = recorder();
     const outcome = queueContentHide({
       transaction,
-      target: { targetType: "activity", targetRef: ref("activities/a1") },
+      target: {
+        targetType: "activity",
+        targetRef: ref("activities/a1"),
+        stored,
+      },
       ...deps,
     });
+    return { writes, outcome };
+  };
+
+  it("makes an activity private and flags it, keeping the document and who could see it", () => {
+    const { writes, outcome } = hideActivity({ visibility: "followers" });
     expect(outcome).toBe("flagged-private");
     expect(writes).toEqual([
       [
         "update",
         "activities/a1",
         {
+          hiddenFrom: "followers",
+          autoFlagged: "DELETE",
           flagged: true,
           flaggedBy: "admin",
           flaggedByAdminUid: "admin-1",
@@ -492,6 +504,15 @@ describe("queueContentHide — what Hide content writes", () => {
         },
       ],
     ]);
+  });
+
+  it("leaves the audience recorded when it was hidden the first time", () => {
+    const { writes } = hideActivity({
+      visibility: "private",
+      flagged: true,
+      hiddenFrom: "public",
+    });
+    expect(writes[0][2]).not.toHaveProperty("hiddenFrom");
   });
 
   it.each([
@@ -661,5 +682,29 @@ describe("segment — a segment someone else made", () => {
     });
     expect(outcome).toBe("deleted");
     expect(writes).toEqual([["delete", "segments/hill"]]);
+  });
+});
+
+describe("the moderation queue's order", () => {
+  it("is urgent ones first, and the longest waiting first within each part", () => {
+    const report = (id, createdAt, subReason = "Spam") => ({
+      id,
+      createdAt,
+      subReason,
+    });
+    const reports = [
+      report("old", 1),
+      report("urgent-old", 2, "Child safety"),
+      report("undated", null),
+      report("new", 9),
+      report("urgent-new", 8, "Intimate image shared without consent"),
+    ];
+    expect(reports.sort(queueOrder).map((r) => r.id)).toEqual([
+      "urgent-old",
+      "urgent-new",
+      "undated",
+      "old",
+      "new",
+    ]);
   });
 });

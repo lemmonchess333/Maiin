@@ -10,6 +10,7 @@ import type { UserProfile } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { DayType } from "@/lib/scheduleUtils";
 import type { ClaimState } from "@/lib/scheduledRunCompletion";
+import type { SavedRun } from "@/lib/savedRuns";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import {
   programmeDraftIdentity,
@@ -37,6 +38,7 @@ import {
  */
 const SUNDAY = "2026-09-27";
 const MONDAY = "2026-09-28";
+const TUESDAY = "2026-09-29";
 const WEDNESDAY = "2026-09-30";
 const THURSDAY = "2026-10-01";
 const FRIDAY = "2026-10-02";
@@ -137,7 +139,7 @@ function input(extra: Partial<TodaySessionInput> = {}): TodaySessionInput {
         profile: base.profile,
         programState: base.programState,
         workouts: base.workouts,
-        runs: [],
+        runs: (extra.runs as SavedRun[] | undefined) ?? [],
         claimMap: base.claimMap,
       }),
   };
@@ -596,6 +598,181 @@ describe("todaySession — a run sits on its date, whatever the weekday", () => 
    time; a long run its distance, and its minutes at the runner's own easy
    pace once a benchmark is confirmed. The template's "about 80 min" for
    15 km assumed 5:20 /km. */
+describe("todaySession — a free run already done today", () => {
+  const freeRunner = profileWith(
+    {},
+    { runMode: "freeform", weeklyWorkoutsTarget: 0 }
+  );
+  const saved = (id: string, day: string, distance = 7900) =>
+    ({ id, day, date: day, distance, duration: 2760 }) as SavedRun;
+  const done = {
+    target: "/run/r1",
+    distanceM: 7900,
+    duration: 2760,
+  };
+
+  it("is the rest-day card's, with another still to start", () => {
+    const session = todaySession(
+      input({ profile: freeRunner, runs: [saved("r1", WEDNESDAY)] })
+    );
+    expect(session.rest).toEqual({
+      kind: "free-run",
+      startTarget: "/run?start=1",
+      done,
+    });
+  });
+
+  it("completes a run day with no run of the plan written", () => {
+    const session = todaySession(
+      input({
+        profile: profileWith({ 3: "run" }, { runMode: "freeform" }),
+        lifetimeRuns: 0,
+        createdAtMs: parseLocalDate(WEDNESDAY).getTime(),
+        runs: [saved("r1", WEDNESDAY)],
+      })
+    );
+    expect(session.type).toBe("run");
+    expect(session.run).toMatchObject({
+      runDay: null,
+      completed: true,
+      isFirst: false,
+      done,
+    });
+  });
+
+  it("is today's only: yesterday's run leaves today's still to run", () => {
+    const session = todaySession(
+      input({ profile: freeRunner, runs: [saved("r1", TUESDAY)] })
+    );
+    expect(session.rest).toEqual({
+      kind: "free-run",
+      startTarget: "/run?start=1",
+    });
+  });
+
+  it("is the newest of two, the one Train's card leads with", () => {
+    const session = todaySession(
+      input({
+        profile: freeRunner,
+        runs: [saved("r2", WEDNESDAY, 3000), saved("r1", WEDNESDAY)],
+      })
+    );
+    expect(session.rest).toMatchObject({ done: { target: "/run/r2" } });
+  });
+
+  it("leaves Start for a run that counts in no total", () => {
+    const notCounted: [string, Partial<SavedRun>][] = [
+      // 12 km in five minutes, saved over the warning.
+      [
+        "saved anyway",
+        {
+          activityType: "treadmill",
+          distance: 12_000,
+          duration: 300,
+          isInvalid: true,
+          savedAnyway: true,
+        },
+      ],
+      ["a tap by mistake", { distance: 20, duration: 12 }],
+      [
+        "a treadmill tapped by mistake",
+        { place: "treadmill", distance: 0, duration: 12 },
+      ],
+      ["no fix all the way", { activityType: "freerun", distance: 0 }],
+    ];
+    for (const [what, run] of notCounted) {
+      const session = todaySession(
+        input({
+          profile: freeRunner,
+          runs: [{ ...saved("r1", WEDNESDAY), ...run } as SavedRun],
+        })
+      );
+      expect(session.rest, what).toEqual({
+        kind: "free-run",
+        startTarget: "/run?start=1",
+      });
+    }
+  });
+
+  it("is an earlier run that counts, under a later one that does not", () => {
+    const session = todaySession(
+      input({
+        profile: freeRunner,
+        runs: [
+          { ...saved("r2", WEDNESDAY, 20), duration: 12 },
+          saved("r1", WEDNESDAY),
+        ],
+      })
+    );
+    expect(session.rest).toMatchObject({ done });
+  });
+
+  it("is a treadmill run whose distance was never typed in", () => {
+    const session = todaySession(
+      input({
+        profile: freeRunner,
+        // The app flags a run with no distance as it saves it.
+        runs: [
+          {
+            ...saved("r1", WEDNESDAY, 0),
+            duration: 1800,
+            place: "treadmill",
+            isInvalid: true,
+            savedAnyway: true,
+          } as SavedRun,
+        ],
+      })
+    );
+    expect(session.rest).toMatchObject({
+      done: { target: "/run/r1", distanceM: 0, duration: 1800 },
+    });
+  });
+
+  it("gives another run under way its own strip, and keeps the one done", () => {
+    const session = todaySession(
+      input({
+        profile: freeRunner,
+        runs: [saved("r1", WEDNESDAY)],
+        inFlight: { drafts: [], run: storedRun() },
+      })
+    );
+    expect(session.rest).toMatchObject({ kind: "free-run", done });
+    expect(session.rest).not.toHaveProperty("inProgress");
+    expect(session.inProgressElsewhere).toEqual([
+      expect.objectContaining({ sport: "run" }),
+    ]);
+  });
+});
+
+describe("todaySession — what race day's Start is called", () => {
+  const raceDay = (entry: "race" | "own", templateId = "10k_race") =>
+    todaySession(
+      input({
+        profile: profileWith({ 3: "run" }, {
+          runMode: "race_prep",
+          raceGoal: { distance: "10k", targetDate: WEDNESDAY, entry },
+        } as Partial<UserProfile>),
+        programState: programStateWith({
+          runDays: [
+            runDay(WEDNESDAY, {
+              templateId,
+              type: templateId === "10k_race" ? "race" : "easy",
+            }),
+          ],
+        }),
+      })
+    ).run;
+
+  it("starts the race, or the distance run on the person's own", () => {
+    expect(raceDay("race")?.startLabel).toBe("Start race");
+    expect(raceDay("own")?.startLabel).toBe("Start your 10K");
+  });
+
+  it("says nothing of a plan's other runs", () => {
+    expect(raceDay("race", "easy_30")).not.toHaveProperty("startLabel");
+  });
+});
+
 describe("todaySession — a run's dose", () => {
   // A 25-minute 5K, confirmed: an easy pace of about 6:32 /km.
   const confirmed = {

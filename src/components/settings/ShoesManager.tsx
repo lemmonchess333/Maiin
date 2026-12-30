@@ -11,7 +11,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { useShoes, type Shoe } from "@/hooks/useShoes";
+import { useShoes, type MileageRecount, type Shoe } from "@/hooks/useShoes";
 import { cn } from "@/lib/utils";
 import { Plus, Star, Archive, RotateCw } from "lucide-react";
 import { toast } from "@/lib/toast";
@@ -57,6 +57,26 @@ function MileageBar({ shoe }: { shoe: Shoe }) {
   );
 }
 
+const runsWord = (n: number) =>
+  `${n.toLocaleString()} run${n === 1 ? "" : "s"}`;
+
+/** What the recalculation counted, and the runs it left out and why. */
+function recountMessage({
+  totalRuns,
+  counted,
+  olderWithoutShoe,
+}: MileageRecount): string {
+  if (totalRuns === 0) return "No runs yet, so nothing to recalculate.";
+  const result =
+    counted > 0
+      ? `Recalculated mileage from ${runsWord(counted)}.`
+      : "None of your runs were in these shoes.";
+  if (olderWithoutShoe === 0) return result;
+  return olderWithoutShoe === 1
+    ? `${result} 1 older run had no shoe saved, so it wasn’t counted.`
+    : `${result} ${olderWithoutShoe.toLocaleString()} older runs had no shoe saved, so they weren’t counted.`;
+}
+
 /** The shape of a pair, so the page does not jump when the pairs land. */
 function LoadingShoes() {
   return (
@@ -81,6 +101,7 @@ export default function ShoesManager() {
     activeShoes,
     addShoe,
     retireShoe,
+    unretireShoe,
     setDefault,
     reconcileMileageFromRuns,
     loading,
@@ -149,12 +170,7 @@ export default function ShoesManager() {
     if (recalculating) return;
     setRecalculating(true);
     try {
-      const { totalRuns } = await reconcileMileageFromRuns();
-      toast.success(
-        totalRuns > 0
-          ? `Recalculated mileage from ${totalRuns} run${totalRuns === 1 ? "" : "s"}.`
-          : "No runs yet, so nothing to recalculate."
-      );
+      toast.success(recountMessage(await reconcileMileageFromRuns()));
     } catch (err) {
       logger.error("[ShoesManager] reconcileMileageFromRuns failed", err);
       toast.error("Couldn’t recalculate mileage. Try again.");
@@ -193,6 +209,16 @@ export default function ShoesManager() {
       toast.error("Couldn’t retire the shoe. Try again.");
     } finally {
       retiringIdsRef.current.delete(shoeId);
+    }
+  };
+
+  const handleUseAgain = async (shoe: Shoe) => {
+    haptic("light");
+    try {
+      await unretireShoe(shoe.id);
+    } catch (err) {
+      logger.error("[ShoesManager] unretireShoe failed", err);
+      toast.error("Couldn’t bring the shoe back. Try again.");
     }
   };
 
@@ -495,8 +521,20 @@ export default function ShoesManager() {
             <SettingsRow
               key={shoe.id}
               label={shoe.name}
-              description={shoe.brand || undefined}
-              value={storedKmLabel(shoe.totalKm, unit)}
+              description={joinFacts([
+                shoe.brand,
+                storedKmLabel(shoe.totalKm, unit),
+              ])}
+              trailing={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-label={`Use ${shoe.name} again`}
+                  onClick={() => void handleUseAgain(shoe)}
+                >
+                  Use again
+                </Button>
+              }
             />
           ))}
         </SettingsGroup>
@@ -505,7 +543,7 @@ export default function ShoesManager() {
       <ConfirmDialog
         open={pendingRetire !== null}
         title={pendingRetire ? `Retire ${pendingRetire.name}?` : "Retire shoe?"}
-        description="Retired shoes keep their logged mileage and move out of your active rotation."
+        description="They keep their mileage and move to Retired. You can use them again whenever you like."
         confirmLabel="Retire shoe"
         destructive
         onConfirm={() => {

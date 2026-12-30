@@ -4,6 +4,7 @@ import {
   CalendarX,
   ClipboardList,
   HeartHandshake,
+  Lock,
   Medal,
   Megaphone,
   MessageCircle,
@@ -43,6 +44,7 @@ const TYPE_ICON: Record<NotificationType, LucideIcon | TroposIcon> = {
   space_post_comment: MessageCircle,
   invite_joined: UserCheck,
   league_result: Medal,
+  post_kept_private: Lock,
 };
 
 /**

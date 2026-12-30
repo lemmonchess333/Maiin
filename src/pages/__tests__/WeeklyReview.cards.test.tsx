@@ -353,7 +353,7 @@ describe("WeeklyReview — the recap as cards", () => {
     ]);
     // Heard as it reads, so a voice command can name it.
     expect(tiles[0]).toHaveTextContent("Mon Push");
-    expect(tiles[0]).toHaveTextContent(/1[,\u00a0\u202f]?440 kg/);
+    expect(tiles[0]).toHaveTextContent(`${groupText(1440)} kg`);
     expect(tiles[1]).toHaveTextContent("Tue Easy run");
     expect(tiles[1]).toHaveTextContent("4.8 km");
     expect(tiles[2]).toHaveTextContent("Thu Pull");

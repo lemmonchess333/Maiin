@@ -4,10 +4,12 @@ import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { Search, UserMinus, Users } from "lucide-react";
 import { useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
+import { noteFollowState } from "@/hooks/useFollowState";
 import {
   getFollowListPage,
   removeFollower,
   type FollowListKind,
+  type FollowListPage,
   type FollowListPerson,
 } from "@/lib/followLists";
 import { logger } from "@/lib/logger";
@@ -23,6 +25,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Spinner } from "@/components/ui/Spinner";
 import { Skeleton } from "@/components/LoadingSkeleton";
 
 /** What the page says while a list is empty, for each list. */
@@ -39,11 +42,29 @@ const EMPTY: Record<FollowListKind, { headline: string; sub: string }> = {
 
 type Status = "loading" | "ready" | "failed";
 
+/** How many people a search reads down the list before it asks to go on.
+ *  Each is two reads, so a list of thousands is not read for one name. */
+const SEARCH_STRETCH = 300;
+
+/** A page of the list. Everyone on the Following list is followed, so their
+ *  buttons needn't each ask. */
+async function readPage(
+  uid: string,
+  kind: FollowListKind,
+  after: QueryDocumentSnapshot | null = null
+) {
+  const page = await getFollowListPage(uid, kind, after);
+  if (kind === "following")
+    for (const p of page.people) noteFollowState(uid, p.uid, true);
+  return page;
+}
+
 /**
  * Your own followers and following (Mob2 call 7), opened from the counts on
  * your profile: a row for each person, newest first, with Follow, and on
  * your followers Remove follower. Someone blocked either way is left out,
- * as on every social surface. Anyone else's lists are not shown: their
+ * as on every social surface. A search looks through the whole list, not
+ * just the pages on screen. Anyone else's lists are not shown: their
  * profile keeps its counts as plain text.
  */
 export default function FollowList({ kind }: { kind: FollowListKind }) {
@@ -57,6 +78,9 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
   const [attempt, setAttempt] = useState(0);
   const [removing, setRemoving] = useState<FollowListPerson | null>(null);
   const [query, setQuery] = useState("");
+  /** How many people the search reads up to on its own. */
+  const [searchTo, setSearchTo] = useState(SEARCH_STRETCH);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [prevKind, setPrevKind] = useState<FollowListKind>(kind);
 
   if (kind !== prevKind) {
@@ -67,12 +91,14 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
     setMore(false);
     setRemoving(null);
     setQuery("");
+    setSearchTo(SEARCH_STRETCH);
+    setSearchFailed(false);
   }
 
   useEffect(() => {
     if (!uid) return;
     let live = true;
-    getFollowListPage(uid, kind)
+    readPage(uid, kind)
       .then((page) => {
         if (!live) return;
         setPeople(page.people);
@@ -89,23 +115,58 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
     };
   }, [uid, kind, attempt]);
 
+  const addPage = useCallback((page: FollowListPage) => {
+    setPeople((list) => [
+      ...list,
+      ...page.people.filter((p) => !list.some((q) => q.uid === p.uid)),
+    ]);
+    setNext(page.next);
+  }, []);
+
   const loadMore = useCallback(async () => {
     if (!uid || !next || more) return;
     setMore(true);
     try {
-      const page = await getFollowListPage(uid, kind, next);
-      setPeople((list) => [
-        ...list,
-        ...page.people.filter((p) => !list.some((q) => q.uid === p.uid)),
-      ]);
-      setNext(page.next);
+      addPage(await readPage(uid, kind, next));
     } catch (err) {
       logger.error("[followList] next page failed", err);
       toast.error("Couldn’t load more. Try again.");
     } finally {
       setMore(false);
     }
-  }, [uid, kind, next, more]);
+  }, [uid, kind, next, more, addPage]);
+
+  const trimmedQuery = query.trim().toLowerCase();
+  /** A search reads on down the list while there is more of it. */
+  const searching =
+    trimmedQuery.length > 0 &&
+    next !== null &&
+    !searchFailed &&
+    people.length < searchTo;
+
+  useEffect(() => {
+    if (!searching || !uid) return;
+    let live = true;
+    readPage(uid, kind, next).then(
+      (page) => {
+        if (live) addPage(page);
+      },
+      (err: unknown) => {
+        if (!live) return;
+        logger.error("[followList] search could not read on", err);
+        toast.error("Couldn’t search the rest. Try again.");
+        setSearchFailed(true);
+      }
+    );
+    return () => {
+      live = false;
+    };
+  }, [searching, uid, kind, next, addPage]);
+
+  const searchOn = () => {
+    setSearchFailed(false);
+    setSearchTo(people.length + SEARCH_STRETCH);
+  };
 
   const confirmRemove = async () => {
     const person = removing;
@@ -128,7 +189,6 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
     () => people.filter((p) => !blocked.has(p.uid)),
     [people, blocked]
   );
-  const trimmedQuery = query.trim().toLowerCase();
   const shown = useMemo(
     () =>
       trimmedQuery
@@ -173,7 +233,10 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (!e.target.value.trim()) setSearchFailed(false);
+            }}
             aria-label={`Search ${title.toLowerCase()}`}
             placeholder={`Search ${title.toLowerCase()}`}
             className="ds-input pl-9 text-sm"
@@ -212,6 +275,26 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
           icon={Users}
           headline={EMPTY[kind].headline}
           sub={EMPTY[kind].sub}
+        />
+      ) : shown.length === 0 && searching ? (
+        <div className="flex justify-center py-8">
+          <Spinner size="sm" variant="muted" label="Searching" />
+        </div>
+      ) : shown.length === 0 && trimmedQuery && next ? (
+        <EmptyState
+          compact
+          icon={Search}
+          headline="No match so far"
+          sub={
+            kind === "followers"
+              ? `Searched your newest ${people.length.toLocaleString()} followers.`
+              : `Searched the last ${people.length.toLocaleString()} people you followed.`
+          }
+          action={{
+            label: "Keep searching",
+            variant: "secondary",
+            onClick: searchOn,
+          }}
         />
       ) : shown.length === 0 ? (
         <EmptyState
@@ -275,10 +358,10 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
             <Button
               variant="secondary"
               fullWidth
-              loading={more}
-              onClick={() => void loadMore()}
+              loading={more || searching}
+              onClick={trimmedQuery ? searchOn : () => void loadMore()}
             >
-              Show more
+              {trimmedQuery ? "Keep searching" : "Show more"}
             </Button>
           )}
         </>

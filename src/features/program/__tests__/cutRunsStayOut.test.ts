@@ -212,7 +212,9 @@ describe("which of the new week's runs stay out", () => {
     plus(TUESDAY, n)
   );
   const lay = (previous: ScheduledRunDay[], laid: ScheduledRunDay[]) =>
-    rebuiltWeekFromToday(previous, laid, TUESDAY, WEEK).map(
+    rebuiltWeekFromToday({ runDays: previous }, laid, TUESDAY, WEEK, {
+      weekSchedule: laid.map((r) => ({ day: r.dayIndex, type: "run" })),
+    }).map(
       (r) =>
         `${r.date === thu ? "Thu" : r.date === sat ? "Sat" : r.date === sun ? "Sun" : r.date} ${r.templateId}${isNotThisWeek(r) ? " out" : ""}`
     );

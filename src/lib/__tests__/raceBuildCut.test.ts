@@ -280,7 +280,7 @@ describe("the words", () => {
   it("give the pace in pounds to a reader in pounds or stone", () => {
     for (const unit of ["lbs", "st"] as const)
       expect(raceCutWords(offer, unit).target).toContain(
-        "lose 0.55 lb a week in place of 1.10 lb."
+        "lose 0.5 lb a week in place of 1 lb."
       );
   });
 });

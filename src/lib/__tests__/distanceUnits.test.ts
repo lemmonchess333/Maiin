@@ -10,10 +10,11 @@
  * the DIRECTION, not just the arithmetic.
  *
  */
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
 import {
   KM_PER_MILE,
   METRES_PER_MILE,
+  deviceDistanceUnit,
   resolveDistanceUnit,
   distanceIn,
   distanceToMetres,
@@ -24,6 +25,33 @@ import {
   distanceUnitLabel,
   paceUnitLabel,
 } from "../distanceUnits";
+import { setDeviceLanguage } from "@/test/deviceLanguage";
+
+describe("deviceDistanceUnit", () => {
+  let restore = () => {};
+  afterEach(() => restore());
+
+  it.each([
+    ["en-US", "mi"],
+    ["es-US", "mi"],
+    ["en_US", "mi"],
+    ["es-PR", "mi"],
+    ["en-GB", "km"],
+    ["en-CA", "km"],
+    ["fr-FR", "km"],
+    // Not read as the US: iOS sends a bare "en" for UK phones too.
+    ["en", "km"],
+    ["", "km"],
+  ])("%s starts on %s", (language, unit) => {
+    restore = setDeviceLanguage(language);
+    expect(deviceDistanceUnit()).toBe(unit);
+  });
+
+  it("reads the region from the next language when the first names none", () => {
+    restore = setDeviceLanguage("en", ["en", "en-US"]);
+    expect(deviceDistanceUnit()).toBe("mi");
+  });
+});
 
 describe("resolveDistanceUnit", () => {
   it("defaults to km for absent, null and unrecognised values", () => {

@@ -202,6 +202,7 @@ describe("sweepHeldPosts", () => {
       published: 1,
       flagged: 1,
       withheld: 0,
+      over: 0,
       failed: 0,
     });
     expect(deliver).toHaveBeenCalledTimes(1);

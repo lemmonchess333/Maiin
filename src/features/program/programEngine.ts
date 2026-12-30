@@ -3447,6 +3447,19 @@ export function shouldAdvanceWeek(workouts: WorkoutDay[]): boolean {
 }
 
 /**
+ * Whether "Start next week" is open: every lift of the week done or skipped,
+ * and never in race week (`layOutWeek`'s `liftsDone`). The app itself skips
+ * the lifts left from two days before a race, so everyone who lifts was
+ * offered the button before theirs, and a tap took the plan into recovery
+ * from a race not yet run, with squats to do. The rollover moves race week on.
+ */
+export function canStartNextWeek(
+  state: Pick<ProgramState, "workouts" | "raceWeek">
+): boolean {
+  return state.raceWeek !== "race" && shouldAdvanceWeek(state.workouts);
+}
+
+/**
  * Each week starts from the plan's own sets: every lift is set back to its
  * `baseSets` anchor (stamped here on a plan that predates it), so a lighter
  * week's cut lasts that week and nothing compounds. Leaving a lighter week

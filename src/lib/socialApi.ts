@@ -89,6 +89,9 @@ export async function followOrRequest(
     // deletion stands, which refuses the request too).
     if (!isPermissionDenied(err)) throw err;
   }
+  // Or it is already a follow, which the rules let nobody write twice: they
+  // accepted, and asking again would leave a request nobody can accept.
+  if (await isFollowing(currentUid, targetUid)) return "following";
   await requestFollow(currentUid, targetUid);
   return "requested";
 }
@@ -148,11 +151,21 @@ export async function acceptFollowRequest(
   const authedUid = getAuthUid();
   if (currentUid !== authedUid) throw new Error("Identity mismatch");
   const edge = { followedAt: Timestamp.now(), fromRequest: true };
+  const theirFollow = doc(db, "followers", currentUid, "users", requesterUid);
+  const request = doc(db, "followRequests", currentUid, "users", requesterUid);
   const batch = writeBatch(db);
   batch.set(doc(db, "following", requesterUid, "users", currentUid), edge);
-  batch.set(doc(db, "followers", currentUid, "users", requesterUid), edge);
-  batch.delete(doc(db, "followRequests", currentUid, "users", requesterUid));
-  await batch.commit();
+  batch.set(theirFollow, edge);
+  batch.delete(request);
+  try {
+    await batch.commit();
+  } catch (err) {
+    // Someone who follows them already cannot be accepted twice: the
+    // request is all there is left to clear.
+    if (!isPermissionDenied(err) || !(await getDoc(theirFollow)).exists())
+      throw err;
+    await deleteDocGuarded(request);
+  }
 }
 
 export async function declineFollowRequest(
@@ -423,46 +436,91 @@ export interface SpacePostComment {
   createdAt: { toDate: () => Date } | null;
 }
 
+/** The comments a Space post's sheet reads at a time. */
+export const SPACE_COMMENTS_PAGE = 50;
+
+export interface SpacePostCommentsPage {
+  /** Oldest first, as the sheet lists them. */
+  comments: SpacePostComment[];
+  /** Where the comments before these start, or null when these are the
+   *  post's first. */
+  earlier: DocumentSnapshot | null;
+}
+
+/** The newest page of a Space post's comments, or the page before
+ *  `earlier`. One more than the page is asked for, so the sheet offers
+ *  earlier ones only when there are some. */
 export async function getSpacePostComments(
   spaceId: string,
   postId: string,
-  limitCount = 50
-): Promise<SpacePostComment[]> {
-  const snap = await getDocs(
-    query(
-      collection(db, "spaces", spaceId, "posts", postId, "comments"),
-      orderBy("createdAt", "asc"),
-      limit(limitCount)
-    )
+  earlier?: DocumentSnapshot
+): Promise<SpacePostCommentsPage> {
+  const comments = collection(
+    db,
+    "spaces",
+    spaceId,
+    "posts",
+    postId,
+    "comments"
   );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as SpacePostComment);
+  const snap = await getDocs(
+    earlier
+      ? query(
+          comments,
+          orderBy("createdAt", "desc"),
+          startAfter(earlier),
+          limit(SPACE_COMMENTS_PAGE + 1)
+        )
+      : query(
+          comments,
+          orderBy("createdAt", "desc"),
+          limit(SPACE_COMMENTS_PAGE + 1)
+        )
+  );
+  // An empty answer from the phone's cache is a read that failed, as for a
+  // session's comments (getComments).
+  if (snap.empty && snap.metadata.fromCache) {
+    throw new Error("Comments could not be read: no connection");
+  }
+  const page = snap.docs.slice(0, SPACE_COMMENTS_PAGE);
+  return {
+    comments: page
+      .map((d) => ({ id: d.id, ...d.data() }) as SpacePostComment)
+      .reverse(),
+    earlier: snap.docs.length > page.length ? (page.at(-1) ?? null) : null,
+  };
 }
 
 export async function addSpacePostComment(
   spaceId: string,
   postId: string,
   text: string,
-  authorName?: string,
-  authorPhotoURL?: string
-): Promise<string> {
+  authorName: string | undefined,
+  authorPhotoURL: string | undefined,
+  /** One press of Send, kept over its retries: the server answers a send
+   *  whose answer was lost with the comment it already wrote. */
+  clientId: string
+): Promise<{ commentId: string; alreadyPosted?: boolean }> {
   const fn = httpsCallable<
     {
       spaceId: string;
       postId: string;
       text: string;
+      clientId: string;
       authorName?: string;
       authorPhotoURL?: string;
     },
-    { commentId: string }
+    { commentId: string; alreadyPosted?: boolean }
   >(getFirebaseFunctions(), "addSpacePostCommentCallable");
   const result = await fn({
     spaceId,
     postId,
     text,
+    clientId,
     ...(authorName ? { authorName } : {}),
     ...(authorPhotoURL ? { authorPhotoURL } : {}),
   });
-  return result.data.commentId;
+  return result.data;
 }
 
 export async function deleteSpacePostComment(
@@ -864,13 +922,19 @@ export async function getSuggestedPeople(
   // same space is a far stronger follow candidate than a stranger who
   // posted recently, and the label gives the row a REASON a user can
   // feel ("Also in Runners"). Bounded: at most 4 spaces × 12 members,
-  // fetched in parallel only when the suggestion UI is actually open.
+  // fetched in parallel only when the suggestion UI is actually open. The
+  // newest to join: with no order it was the twelve lowest account ids, the
+  // same twelve for everyone in the space.
   const spaceIds = joinedSpaceIds.slice(0, 4);
   const spaceSnapshots = await Promise.all(
     spaceIds.map(async (spaceId) => {
       try {
         const snap = await getDocs(
-          query(collection(db, "spaces", spaceId, "members"), limit(12))
+          query(
+            collection(db, "spaces", spaceId, "members"),
+            orderBy("joinedAt", "desc"),
+            limit(12)
+          )
         );
         return { spaceId, docs: snap.docs };
       } catch (e) {

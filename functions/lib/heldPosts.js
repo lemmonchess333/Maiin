@@ -18,8 +18,11 @@
  * The decision is made in one transaction against the post as it is now:
  *   - a post taken back meanwhile is left alone;
  *   - one the filter refuses, or one past the size limit, is flagged as a
- *     direct post is, and loses its request;
+ *     direct post is, and loses its request. The filter's go on the
+ *     moderation page (lib/moderationHold.js), since it can be wrong;
  *   - an account restricted or being deleted since publishes nothing;
+ *   - one past its author's posts for the day stays private, and any other
+ *     goes out under its author's own name and photo (sharedPosts.js);
  *   - an account kept out of discovery shares with its followers only;
  *   - a run's route is cut again by its author's privacy settings as they
  *     are now (lib/sharedRoute.js): the post may have waited in the phone's
@@ -32,9 +35,11 @@
  * so a post waits out an outage rather than staying private for good.
  */
 
-const { flaggedActivityField } = require("./activityModeration");
+const { OVERSIZED, flaggedActivityField } = require("./activityModeration");
 const { transactionAccountsLive } = require("./deletionTransactionGuard");
 const discoveryHidden = require("./discoveryHidden");
+const { recordFilterHold } = require("./moderationHold");
+const { readShare } = require("./sharedPosts");
 const {
   activityRouteChanges,
   readRoutePrivacy,
@@ -47,9 +52,9 @@ const AUDIENCES = Object.freeze(["public", "followers"]);
 /** Posts one sweep reads. The next one takes the rest. */
 const SWEEP_PAGE = 300;
 
-/** Tries at copying a swept post to its followers' feeds. The trigger is
- *  retried by the platform; a sweep finds each post once, so it tries again
- *  itself. */
+/** Tries at copying a swept post to its followers' feeds, or at telling its
+ *  author it stayed private. The trigger is retried by the platform; a sweep
+ *  finds each post once, so it tries again itself. */
 const DELIVERY_TRIES = 3;
 
 /** How long the trigger is left to settle a post before a sweep takes it. */
@@ -75,42 +80,63 @@ function isShown(data) {
  *   "published"  it has the audience it asked for
  *   "flagged"    `field` tripped the filter; it stays private
  *   "withheld"   its author may not publish; it stays private
+ *   "over"       past its author's posts for the day; it stays private, and
+ *                the caller tells them. Said again on a retry, so the notice
+ *                is not lost with the first attempt's
  */
-async function settleHeldPost({ firestore, ref, deleteField, serverTimestamp }) {
+async function settleHeldPost({
+  firestore,
+  ref,
+  deleteField,
+  serverTimestamp,
+  now,
+}) {
   return firestore.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return { outcome: "gone", data: null };
     const data = snap.data() || {};
     const audience = heldAudience(data);
-    if (!audience) return { outcome: "none", data };
+    if (!audience)
+      return {
+        outcome: data.keptPrivate === "daily-limit" ? "over" : "none",
+        data,
+      };
 
     const { authorId } = data;
     const authored = typeof authorId === "string" && authorId !== "";
+    const removed = deleteField();
     // Whatever else is decided: a post kept private now can be given its
-    // audience back by a moderator later.
+    // audience back later, by a moderator or by its author.
     const route =
       authored && sharesRoute(data)
         ? activityRouteChanges(
             data,
             await readRoutePrivacy({ firestore, tx, uid: authorId }),
-            deleteField
+            () => removed
           )
         : null;
 
     const settle = (outcome, changes, extra = {}) => {
-      tx.update(ref, {
-        ...route,
-        ...changes,
-        requestedVisibility: deleteField(),
-      });
-      const after = { ...data, ...route, ...changes };
-      delete after.requestedVisibility;
-      if (after.routeMapOff === true) delete after.routeMap;
+      const update = { ...route, ...changes, requestedVisibility: removed };
+      tx.update(ref, update);
+      const after = { ...data, ...update };
+      for (const field of Object.keys(update))
+        if (update[field] === removed) delete after[field];
       return { outcome, data: after, ...extra };
     };
 
     const field = flaggedActivityField(data);
-    if (field)
+    if (field) {
+      if (field !== OVERSIZED)
+        recordFilterHold({
+          firestore,
+          tx,
+          targetType: "activity",
+          targetId: ref.id,
+          targetUid: authorId,
+          field,
+          now,
+        });
       return settle(
         "flagged",
         {
@@ -118,9 +144,11 @@ async function settleHeldPost({ firestore, ref, deleteField, serverTimestamp }) 
           autoFlagged: true,
           flaggedField: field,
           flaggedAt: serverTimestamp(),
+          hiddenFrom: audience,
         },
         { field }
       );
+    }
 
     if (!authored) return settle("withheld", {});
     const restricted = await tx.get(
@@ -133,19 +161,29 @@ async function settleHeldPost({ firestore, ref, deleteField, serverTimestamp }) 
     });
     if (restricted.exists || !live) return settle("withheld", {});
 
-    return settle(
-      "published",
-      audience === "public" && discoveryHidden.isDiscoveryHidden(authorId)
-        ? { ...discoveryHidden.HIDE_UPDATE }
-        : { visibility: audience }
-    );
+    const share = await readShare({
+      firestore,
+      tx,
+      postId: ref.id,
+      post: data,
+      deleteField: () => removed,
+      now,
+    });
+    if (share.over) return settle("over", { keptPrivate: "daily-limit" });
+    share.count();
+    return settle("published", {
+      ...share.identity,
+      ...(audience === "public" && discoveryHidden.isDiscoveryHidden(authorId)
+        ? discoveryHidden.HIDE_UPDATE
+        : { visibility: audience }),
+    });
   });
 }
 
-async function deliverWithRetry(deliver, ref, data) {
+async function withRetry(step, ref, data) {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await deliver(ref, data);
+      return await step(ref, data);
     } catch (err) {
       if (attempt >= DELIVERY_TRIES) throw err;
     }
@@ -155,18 +193,20 @@ async function deliverWithRetry(deliver, ref, data) {
 /**
  * Settle the posts still waiting `SWEEP_AFTER_MS` after they were made, a
  * page of them, and hand each published one to `deliver`, which copies it
- * to followers' feeds. One post that fails is logged and left for the next
- * sweep; it stays private, and the rest go on.
+ * to followers' feeds, and each one past its author's day to `tellAuthor`.
+ * One post that fails is logged and left for the next sweep; it stays
+ * private, and the rest go on.
  */
 async function sweepHeldPosts({
   firestore,
   now,
   deliver,
+  tellAuthor,
   deleteField,
   serverTimestamp,
   logger = console,
 }) {
-  const summary = { published: 0, flagged: 0, withheld: 0, failed: 0 };
+  const summary = { published: 0, flagged: 0, withheld: 0, over: 0, failed: 0 };
   const waiting = await firestore
     .collection("activities")
     .where("requestedVisibility", "in", [...AUDIENCES])
@@ -182,10 +222,11 @@ async function sweepHeldPosts({
         ref: doc.ref,
         deleteField,
         serverTimestamp,
+        now,
       });
       if (outcome in summary) summary[outcome] += 1;
-      if (outcome === "published")
-        await deliverWithRetry(deliver, doc.ref, data);
+      if (outcome === "published") await withRetry(deliver, doc.ref, data);
+      if (outcome === "over") await withRetry(tellAuthor, doc.ref, data);
     } catch (err) {
       summary.failed += 1;
       logger.error("sweepHeldPosts.post_failed", {

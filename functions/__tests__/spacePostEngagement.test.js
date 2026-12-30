@@ -30,13 +30,21 @@ function makeFirestoreStub({ initial = {} } = {}) {
     };
   }
   function makeCollection(path) {
-    return { _path: path, doc: (id) => makeRef(`${path}/${id}`) };
+    // No test here seeds a report, so the read of a comment's pending ones
+    // finds none (commentRemoval.test.js has those).
+    const noDocs = { where: () => noDocs, limit: () => noDocs, _empty: true };
+    return {
+      _path: path,
+      doc: (id) => makeRef(`${path}/${id}`),
+      where: () => noDocs,
+    };
   }
   return {
     collection: (name) => makeCollection(name),
     runTransaction: vi.fn(async (cb) =>
       cb({
         get: vi.fn(async (ref) => {
+          if (ref._empty) return { docs: [] };
           const data = state[ref._path];
           return { exists: data !== undefined, data: () => data };
         }),

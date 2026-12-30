@@ -35,7 +35,8 @@ if (!admin.apps.length) {
   });
 }
 const engine = require("../performanceEngine.js");
-const { aggregateWindow } = engine._internal;
+const { aggregateSaved } = require("./helpers/windowRows.cjs");
+const aggregateWindow = aggregateSaved(engine._internal);
 
 const start = new Date("2026-08-03T00:00:00Z");
 const end = new Date("2026-08-31T00:00:00Z");
@@ -43,6 +44,7 @@ const ts = (iso) => ({ toDate: () => new Date(iso) });
 const run = (activityType, extra = {}) => ({
   completedAt: ts("2026-08-10T07:00:00Z"),
   distance: 8000,
+  duration: 2400,
   activityType,
   ...extra,
 });
@@ -85,7 +87,7 @@ describe("runQualityCount — activity-type literals", () => {
       resolve(here, "../performanceEngine.js"),
       "utf8"
     );
-    const compared = [...serverSource.matchAll(/\bat === "([a-z_]+)"/g)].map(
+    const compared = [...serverSource.matchAll(/\btype === "([a-z_]+)"/g)].map(
       (m) => m[1]
     );
     expect(compared.length).toBeGreaterThan(0);

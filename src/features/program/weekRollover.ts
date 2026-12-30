@@ -81,6 +81,7 @@ import { peakPlannedLongRunKm } from "./raceLongRunCheck";
 import {
   racePlanStartedOn,
   raceWeekFromToday,
+  type KeptWeek,
   type RaceWeekStart,
 } from "./racePlanContinuation";
 import { clampPlanWeek, weekendHoldsBackToBacks } from "./runPlanTiming";
@@ -284,10 +285,7 @@ export function regenerateRacePlan({
    *  and manualCompletions are re-keyed onto the same-date new days. Omitted
    *  on fresh-creation sites (load with no prior runDays) where there is
    *  nothing to carry. */
-  prior?: {
-    runDays: ScheduledRunDay[];
-    manualCompletions?: Record<string, ManualCompletion>;
-  };
+  prior?: Omit<KeptWeek, "days">;
   /** Run19: the first day the week may plan a run, today for a week built
    *  partway through (the load-time rebuild of a stale race week, "Re-plan
    *  from today", a plan made on this device). Runs generated before it are
@@ -362,11 +360,8 @@ export function regenerateRacePlan({
       { currentDate, weekStart },
       plannedFrom,
       prior && {
-        // This week's days: a week the rollover left behind isn't this one.
-        runDays: prior.runDays.filter(
-          (day) => !day.date || day.date >= weekStart
-        ),
-        manualCompletions: prior.manualCompletions,
+        ...prior,
+        days: { weekSchedule, raceDate: raceGoal.targetDate, comingBack },
       }
     ));
     // The days kept keep their ids, so their completions stay keyed to them.
@@ -398,8 +393,13 @@ export function regenerateRacePlan({
   // count fell a week behind the race date for good, and every lifting week
   // read from the block (lighter weeks, the leg trim, taper, race week, the
   // week after) came a week late (calendar audit, 30 November 2026, K1). A
-  // plan with no count carried is a fresh one, whose first week this is.
-  const movedOn = runWeekStart !== weekStart;
+  // plan with no count carried is a fresh one, whose first week this is. One
+  // made at the weekend has its runs, and its count, in next week already, and
+  // the week after a lead-in is the plan's first (`nextRunWeek`).
+  const movedOn =
+    runWeekStart !== weekStart &&
+    record?.runDays?.[0]?.weekKey !== runWeekStart &&
+    carry?.leadInWeek !== weekStart;
   const runPlan = makeRunPlanRecord(
     v2,
     raceGoal,
@@ -1303,6 +1303,7 @@ function plannedFromToday(
   const prior = {
     runDays: state.runDays ?? [],
     manualCompletions: state.manualCompletions,
+    recentRuns,
   };
   if (profile.runMode === "race_prep" && profile.raceGoal) {
     const { runDays, runPlan, manualCompletions } = regenerateRacePlan({
@@ -1345,6 +1346,8 @@ function plannedFromToday(
     runWalk: plan.runWalk,
     qualityFrom: plan.qualityFrom,
     planWeek: plan.currentWeek ?? 0,
+    // One made at the weekend starts next week, and its count with it.
+    fresh: (plan.rollingWeekKey ?? weekStart) > weekStart,
     ...rollingLayoutOf(profile),
     currentDate: today,
     weekStart,

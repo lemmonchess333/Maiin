@@ -13,7 +13,6 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 process.env.GCLOUD_PROJECT ||= "tropos-unit-test";
-process.env.ADMIN_UIDS = "admin-1";
 const {
   fieldDelete,
   memoryFirestore,
@@ -25,11 +24,7 @@ const restriction = require("../lib/restriction");
 const profanityFilter = require("../profanityFilter");
 const rateLimiter = require("../rateLimiter");
 const locks = require("../lib/accountDeletionLocks");
-const {
-  editSpacePostCallable,
-  listPendingReports,
-  resolveReport,
-} = require("../index");
+const { editSpacePostCallable } = require("../index");
 const admin = require("../lib/adminSdk");
 const adminDb = admin.firestore();
 
@@ -302,80 +297,19 @@ describe("the word filter reads every edit", () => {
 });
 
 describe("a post edited after it was reported", () => {
-  const ADMIN = as("admin-1");
-  const report = (id, extra = {}) => ({
-    [`reports/${id}`]: {
-      reporterId: "bob",
-      targetType: "space_post",
-      targetId: `${SPACE}:p1`,
-      targetUid: UID,
-      reason: "harassment",
-      status: "pending",
-      createdAt: 1,
-      ...extra,
-    },
-    [`reportAuthority/${id}`]: {
-      version: 1,
-      targetType: "space_post",
-      targetId: `${SPACE}:p1`,
-      targetUid: UID,
-    },
-  });
-  const words = (id) => db.data.get(`reportAuthority/${id}`).reportedBody;
-
-  it("keeps the words each report was made about for the moderator", async () => {
-    use(report("r1"));
-    await edit({ body: "Second." });
-    for (const [path, value] of Object.entries(report("r2")))
-      db.data.set(path, value);
-    await edit({ body: "Third.", previousBody: "Second." });
-
-    expect(words("r1")).toBe(FIRST);
-    expect(words("r2")).toBe("Second.");
-    const { reports } = await listPendingReports.run({}, ADMIN);
-    expect(
-      Object.fromEntries(
-        reports.map((r) => [r.reportId, [r.reportedBody, r.target.body]])
-      )
-    ).toEqual({ r1: [FIRST, "Third."], r2: ["Second.", "Third."] });
-  });
-
   it("tells the author nothing of a report", async () => {
     const plain = await edit();
-    use(report("r1"));
+    use({
+      "reports/r1": {
+        reporterId: "bob",
+        targetType: "space_post",
+        targetId: `${SPACE}:p1`,
+        targetUid: UID,
+        status: "pending",
+      },
+    });
     await expect(edit()).resolves.toEqual(plain);
     expect(JSON.stringify(stored())).not.toContain("report");
-  });
-
-  it("keeps none for a report already settled, or of something else", async () => {
-    use({
-      ...report("r1", { status: "resolved" }),
-      ...report("r2", { targetId: `${SPACE}:p2` }),
-    });
-    await edit();
-    expect(words("r1")).toBeUndefined();
-    expect(words("r2")).toBeUndefined();
-  });
-
-  it("forgets them once the report is settled", async () => {
-    use(report("r1"));
-    await edit();
-    expect(words("r1")).toBe(FIRST);
-    await resolveReport.run({ reportId: "r1" }, ADMIN);
-    expect(db.data.get("reports/r1").status).toBe("resolved");
-    expect(db.data.get("reportAuthority/r1")).not.toHaveProperty(
-      "reportedBody"
-    );
-  });
-
-  it("forgets them too when the post has gone by then", async () => {
-    use(report("r1"));
-    await edit();
-    db.data.delete(REF);
-    await resolveReport.run({ reportId: "r1" }, ADMIN);
-    expect(db.data.get("reportAuthority/r1")).not.toHaveProperty(
-      "reportedBody"
-    );
   });
 });
 

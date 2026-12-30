@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountChangedError } from "@/lib/accountCall";
+import { BACKUP_VERSION } from "@/lib/backupFormat";
 import { HEALTH_DATA_CONSENT_VERSION } from "@/lib/healthConsent";
 import { commitMeasurement, readMeasurements } from "@/lib/bodyMeasurements";
-import { exportAllDataJSON } from "@/lib/export";
-import {
-  importFullBackupJson,
-  parseFullBackupJson,
-} from "@/lib/jsonArchiveImport";
+import { exportBackupJson } from "@/lib/export";
+import { importBackupJson, parseBackupJson } from "@/lib/jsonArchiveImport";
 import {
   readDoc,
   resetFirestore,
@@ -27,7 +25,7 @@ const cm = { Chest: 98, Waist: 31.7 * 2.54, Hips: 101 };
 const path = account + "/progressCheckins/tape-" + date;
 const includeMeasurements = true;
 const archive = JSON.stringify({
-  schemaVersion: 1,
+  schemaVersion: BACKUP_VERSION,
   measurements: [{ date, cm }],
 });
 
@@ -49,18 +47,21 @@ describe("Private measurement backup", () => {
     seedFirestore({
       [account + "/progressCheckins/photo"]: { photoIds: { front: "private" } },
     });
-    expect(JSON.parse(await exportAllDataJSON("self"))).not.toHaveProperty(
+    expect(JSON.parse(await exportBackupJson("self"))).not.toHaveProperty(
       "measurements"
     );
-    const json = await exportAllDataJSON("self", { includeMeasurements });
+    const json = await exportBackupJson("self", { includeMeasurements });
     expect(JSON.parse(json).measurements).toEqual([{ date, cm }]);
     await commitMeasurement("self", date, saved, null);
-    expect((await importFullBackupJson("self", json)).totalItems).toBe(0);
+    expect(await importBackupJson("self", json)).toMatchObject({
+      restored: 0,
+      notAgreed: 1,
+    });
     expect(await readMeasurements("self")).toEqual([]);
-    const summary = await importFullBackupJson("self", json, {
+    const summary = await importBackupJson("self", json, {
       includeMeasurements,
     });
-    expect(summary.totalItems).toBe(1);
+    expect(summary.restored).toBe(1);
     expect(await readMeasurements("self")).toEqual([
       { date, cm, revision: expect.any(String) },
     ]);
@@ -74,17 +75,17 @@ describe("Private measurement backup", () => {
       agreed: true,
     });
     const original = readDoc(path);
-    const result = await importFullBackupJson("self", archive, {
+    const result = await importBackupJson("self", archive, {
       includeMeasurements,
     });
-    expect(result).toMatchObject({ totalItems: 0, existingMeasurements: 1 });
+    expect(result).toMatchObject({ restored: 0, alreadyHere: 1 });
     expect(readDoc(path)).toEqual(original);
   });
 
   it("requires current health consent even if the file says it was granted", async () => {
     seedFirestore({ [account]: {} });
     await expect(
-      importFullBackupJson("self", archive, { includeMeasurements })
+      importBackupJson("self", archive, { includeMeasurements })
     ).rejects.toMatchObject({ code: "MEASUREMENTS_FAILED" });
     expect(readDoc(path)).toBeUndefined();
   });
@@ -92,16 +93,16 @@ describe("Private measurement backup", () => {
   it("stops when another account signs in, before anything else is written", async () => {
     session.uid = "other";
     await expect(
-      importFullBackupJson("self", archive, { includeMeasurements })
+      importBackupJson("self", archive, { includeMeasurements })
     ).rejects.toBeInstanceOf(AccountChangedError);
     session.uid = "self";
     expect(readDoc(path)).toBeUndefined();
   });
 
   it("filters future dates, malformed check-ins, unknown fields and repeated days", () => {
-    const preview = parseFullBackupJson(
+    const preview = parseBackupJson(
       JSON.stringify({
-        schemaVersion: 1,
+        schemaVersion: BACKUP_VERSION,
         measurements: [
           { date: "2024-02-30", cm },
           { date: "2024-03-01", cm },
@@ -112,10 +113,9 @@ describe("Private measurement backup", () => {
           { date, cm: { ...cm, Unknown: 60 }, agreed: true },
         ],
       }),
-      { todayKey: date }
+      date
     );
     expect(preview.measurements).toEqual([{ date, cm }]);
-    expect(preview.skippedMeasurements).toBe(6);
-    expect(preview.totalItems).toBe(1);
+    expect(preview.unreadMeasurements).toBe(6);
   });
 });

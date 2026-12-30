@@ -15,7 +15,9 @@ import type {
   ScheduledRunDay,
 } from "@/features/program/programTypes";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import type { DistanceUnit } from "@/lib/distanceUnits";
 import { runMinutesLine } from "@/lib/runDose";
+import { runTemplateName } from "@/lib/runLabels";
 import { formatRepTarget } from "@/features/program/repTarget";
 import { parseLocalDate, weekPosition } from "@/lib/dateHelpers";
 import { openingDay } from "@/lib/weekPreviewDay";
@@ -97,6 +99,7 @@ export default function WeekPreview({
   freeRunning = false,
   easyPaceSPerKm = null,
   intervalPaceSPerKm = null,
+  unit,
 }: {
   schedule: ScheduleDay[];
   workouts?: WorkoutDay[];
@@ -110,6 +113,9 @@ export default function WeekPreview({
   /** The confirmed interval pace (`plannedIntervalPaceSPerKm`): an interval
    *  session's minutes at it. */
   intervalPaceSPerKm?: number | null;
+  /** The reader's unit, for a long run's name. Required, so that no week is
+   *  drawn in kilometres because nobody passed it. */
+  unit: DistanceUnit;
 }) {
   // `schedule` arrives in getDay() order (Sunday first). The week the
   // user is shown starts where every other week in the app starts
@@ -172,8 +178,9 @@ export default function WeekPreview({
     RUN_TEMPLATES.find(
       (template) => template.id === (run.userOverride || run.templateId)
     );
-  // The name says a long run's distance ("Long 6K"); its minutes are the
-  // runner's own, when a confirmed pace gives them.
+  // The name says a long run's distance ("Long 6K", "Long 3.7 mi"); its
+  // minutes are the runner's own, when a confirmed pace gives them.
+  const runName = runTemplate && runTemplateName(runTemplate.name, unit);
   const runMinutes = runTemplate
     ? runMinutesLine(runTemplate, easyPaceSPerKm, intervalPaceSPerKm)
     : null;
@@ -452,13 +459,11 @@ export default function WeekPreview({
               </ul>
             </div>
           )}
-          {runTemplate && (
+          {runTemplate && runName && (
             <div className="space-y-1">
               <h3 className={cn("text-base font-semibold", SPORT_INK.run)}>
                 <InlineNumerals>
-                  {runMinutes
-                    ? `${runTemplate.name} · ${runMinutes}`
-                    : runTemplate.name}
+                  {runMinutes ? `${runName} · ${runMinutes}` : runName}
                 </InlineNumerals>
               </h3>
               <p className="text-sm text-muted-foreground">

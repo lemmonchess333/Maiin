@@ -15,9 +15,11 @@ import type {
   ManualCompletion,
   ScheduledRunDay,
 } from "@/features/program/programTypes";
+import type { DatedRun } from "@/features/program/layoffDetection";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import {
   computeClaims,
+  isRunDayComplete,
   type ClaimState,
   type CompletionDeps,
   type SavedRunLike,
@@ -202,6 +204,40 @@ export function claimMapFor(
     manualCompletions,
     today,
     DEFAULT_DEPS
+  );
+}
+
+/**
+ * The planned runs that are done, for a week the plan lays again: the claim
+ * map's answer from the runs as the plan reads them (`DatedRun`), so what
+ * Home shows done is what the plan keeps. Runs that could not be read leave
+ * the marks by hand.
+ */
+export function doneRunIds(
+  runDays: readonly ScheduledRunDay[],
+  runs: readonly DatedRun[] | null | undefined,
+  manualCompletions: Record<string, ManualCompletion> | undefined,
+  today: string
+): ReadonlySet<string> {
+  const saved = (runs ?? [])
+    .filter((run) => isVolumeEligible(run))
+    .map((run, index): SavedRunDoc => ({
+      id: run.id ?? `run-${index}`,
+      date: run.date,
+      distance: run.distance,
+      avgPace: run.avgPace,
+      templateId: run.templateId,
+      activityType: run.activityType,
+      scheduledRunId: run.scheduledRunId,
+    }));
+  const claims = claimMapFor(
+    [...runDays],
+    saved,
+    manualCompletions ?? {},
+    today
+  );
+  return new Set(
+    [...claims.keys()].filter((id) => isRunDayComplete(id, claims))
   );
 }
 

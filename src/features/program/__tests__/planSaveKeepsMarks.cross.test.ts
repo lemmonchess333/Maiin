@@ -139,18 +139,27 @@ describe("a plan save keeps the runs marked done by hand (M27)", () => {
   }
 
   it("drops a mark whose run the save took out, and keeps one from an earlier week", () => {
-    // A starter week is laid again from today: a run still to come that it
-    // no longer holds goes, and its mark with it (P19).
+    // A starter week is laid again from today: a run of a week the rollover
+    // left behind goes, and its mark with it (P19). One of this week's done
+    // ahead of its day stays, with its mark: the new week doesn't ask again
+    // for what is done.
     const { existing, marked } = markedOnMonday(starter);
     const lastWeek = `runday_${shift(MONDAY, -7)}_2_easy_30`;
     const gone = {
       ...existing,
       runDays: [
         ...(existing.runDays ?? []),
-        // A run of this week's, on Thursday, that no week laid today holds.
         {
           ...marked,
           id: "runday_gone",
+          weekKey: shift(MONDAY, -7),
+          date: shift(MONDAY, -4),
+          dayIndex: 4,
+        } as ScheduledRunDay,
+        // Thursday's, which no week laid today holds.
+        {
+          ...marked,
+          id: "runday_ahead",
           date: shift(MONDAY, 3),
           dayIndex: 4,
         } as ScheduledRunDay,
@@ -158,13 +167,16 @@ describe("a plan save keeps the runs marked done by hand (M27)", () => {
       manualCompletions: {
         ...existing.manualCompletions,
         runday_gone: { completedAt: 1 },
+        runday_ahead: { completedAt: 3 },
         [lastWeek]: { completedAt: 2 },
       },
     };
     const saved = saves(starter, gone)["a Lift plan save"].programState;
-    expect(saved.runDays?.some((run) => run.id === "runday_gone")).toBe(false);
+    const has = (id: string) => saved.runDays?.some((run) => run.id === id);
+    expect(has("runday_gone")).toBe(false);
+    expect(has("runday_ahead")).toBe(true);
     expect(Object.keys(saved.manualCompletions ?? {}).sort()).toEqual(
-      [marked.id!, lastWeek].sort()
+      [marked.id!, lastWeek, "runday_ahead"].sort()
     );
   });
 

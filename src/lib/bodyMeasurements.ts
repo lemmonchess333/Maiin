@@ -24,7 +24,8 @@ const kind = "tape-v1";
 const measurementConsentVersion = 1;
 const key = (date: string) => `tape-${date}`;
 
-function realDate(date: unknown): date is string {
+/** A real day, written as one. */
+export function isTapeDay(date: unknown): date is string {
   return (
     typeof date === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(date) &&
@@ -93,7 +94,7 @@ function read(id: string, data: Record<string, unknown>): Measurement | null {
   if (
     data.kind !== kind ||
     data.measurementConsentVersion !== measurementConsentVersion ||
-    !realDate(date) ||
+    !isTapeDay(date) ||
     id !== key(date) ||
     typeof revision !== "string" ||
     !revision
@@ -124,7 +125,7 @@ export async function commitMeasurement(
   change: { cm: TapeValues; agreed: boolean } | null
 ): Promise<Measurement | null> {
   if (
-    !realDate(date) ||
+    !isTapeDay(date) ||
     (before && date !== before.date) ||
     (!before && date > localDateString())
   )

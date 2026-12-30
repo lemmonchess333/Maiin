@@ -112,16 +112,19 @@ const AGE_YEARS = Object.freeze({ min: 18, max: 120 });
  * year less 18, or undefined. The app holds a person to exactly that on
  * their own year (`birthYearProblem`, src/lib/age.ts, held to this by
  * bodyMetrics.cross.test.ts). This runs on the server's year, in UTC, and
- * at New Year a person's own year can already be the next one: Auckland
- * is in January while UTC is still in December. So the young end, here
- * and in firestore.rules' birthYearValid() only, takes one year more, and
- * someone born this year less 17 by UTC's count is not refused for being
- * in a time zone ahead of it. The app keeps the exact limit.
+ * at New Year a person's own year can be another one: Auckland is in
+ * January while UTC is still on 31 December, and Honolulu is still in
+ * December while UTC is on 1 January. So on those two days the range, here
+ * and in firestore.rules' birthYearValid(), also takes the year the person
+ * is in; every other day it is the app's.
  */
 function cleanBirthYear(value, now = new Date()) {
   if (!Number.isInteger(value)) return undefined;
-  const years = now.getUTCFullYear() - value;
-  if (years < AGE_YEARS.min - 1 || years > AGE_YEARS.max) return undefined;
+  const day = now.toISOString().slice(5, 10);
+  const newest = now.getUTCFullYear() + (day === "12-31" ? 1 : 0);
+  const oldest = now.getUTCFullYear() - (day === "01-01" ? 1 : 0);
+  if (value > newest - AGE_YEARS.min || value < oldest - AGE_YEARS.max)
+    return undefined;
   return value;
 }
 

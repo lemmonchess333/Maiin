@@ -25,7 +25,10 @@ import type {
   UpdateProfileOptions,
   UpdateProfileResult,
 } from "@/lib/auth";
+import * as profanityFilter from "@/lib/profanityFilter";
 import { OBJECTIONABLE_NAME_MESSAGE } from "@/lib/profanityFilter";
+import * as wordFilter from "@/lib/wordFilter";
+import { toast } from "@/lib/toast";
 import { DISPLAY_NAME_LENGTH_MESSAGE } from "@/lib/displayName";
 import { localDateString } from "@/lib/dateHelpers";
 import { buildGoalWeightPersistPayload } from "@/lib/goalWeightPlan";
@@ -36,6 +39,8 @@ const { queueWeightEntry, flushQueuedWeights } = vi.hoisted(() => ({
   queueWeightEntry: vi.fn(),
   flushQueuedWeights: vi.fn(async () => {}),
 }));
+// The real filter, unless a test holds its load.
+vi.mock("@/lib/wordFilter", { spy: true });
 vi.mock("@/lib/weightQueue", () => ({ queueWeightEntry, flushQueuedWeights }));
 beforeEach(() => {
   queueWeightEntry.mockClear();
@@ -901,6 +906,22 @@ describe("ProfileInfoSection — weight and height in the chosen units", () => {
    filter flags (App Review 1.2). The name lives in the page's state, so
    the field is rendered with a real one. */
 describe("ProfileInfoSection — the display name", () => {
+  const toastError = vi.spyOn(toast, "error");
+  beforeEach(() => toastError.mockClear());
+  afterEach(() => vi.mocked(wordFilter.loadWordFilter).mockReset());
+
+  /** The word filter not loaded yet, as on the first use after the app
+   *  opens; `load` finishes it. */
+  function pendingFilter() {
+    let load!: () => void;
+    const filter = new Promise<typeof profanityFilter>((resolve) => {
+      load = () => resolve(profanityFilter);
+    });
+    vi.mocked(wordFilter.loadWordFilter).mockReturnValue(filter);
+    vi.mocked(wordFilter.loadedWordFilter).mockReturnValueOnce(null);
+    return { load };
+  }
+
   function NameHarness({
     profile,
     updateProfile,
@@ -1045,6 +1066,78 @@ describe("ProfileInfoSection — the display name", () => {
     });
     expect(updateProfile).toHaveBeenNthCalledWith(2, { displayName: "Test" });
     expect(input).toHaveValue("Test");
+  });
+
+  it("saves a name left a moment before the page closes, the filter still loading", async () => {
+    const pending = pendingFilter();
+    const updateProfile = vi.fn(async () => ({ ok: true }) as const);
+    const { unmount } = render(
+      <NameHarness profile={makeProfile()} updateProfile={updateProfile} />
+    );
+    const input = screen.getByLabelText("Name");
+    fireEvent.change(input, { target: { value: "  Sam Kerr " } });
+    fireEvent.blur(input);
+    unmount();
+    await act(async () => pending.load());
+    expect(updateProfile).toHaveBeenCalledExactlyOnceWith({
+      displayName: "Sam Kerr",
+    });
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("says a name was refused when the page had already closed", async () => {
+    const pending = pendingFilter();
+    const updateProfile = vi.fn(async () => ({ ok: true }) as const);
+    const { unmount } = render(
+      <NameHarness profile={makeProfile()} updateProfile={updateProfile} />
+    );
+    const input = screen.getByLabelText("Name");
+    fireEvent.change(input, { target: { value: "shit head" } });
+    fireEvent.blur(input);
+    unmount();
+    await act(async () => pending.load());
+    expect(updateProfile).not.toHaveBeenCalled();
+    expect(toastError).toHaveBeenCalledExactlyOnceWith(
+      `Your name wasn’t changed. ${OBJECTIONABLE_NAME_MESSAGE}`
+    );
+  });
+
+  it("says a name was refused when the page closes on the line that said so", async () => {
+    const updateProfile = vi.fn(async () => ({ ok: true }) as const);
+    const { unmount } = render(
+      <NameHarness profile={makeProfile()} updateProfile={updateProfile} />
+    );
+    const input = screen.getByLabelText("Name");
+    fireEvent.change(input, { target: { value: "shit head" } });
+    fireEvent.blur(input);
+    await screen.findByRole("alert");
+    expect(toastError).not.toHaveBeenCalled();
+    unmount();
+    expect(toastError).toHaveBeenCalledExactlyOnceWith(
+      `Your name wasn’t changed. ${OBJECTIONABLE_NAME_MESSAGE}`
+    );
+  });
+
+  it("says nothing on closing once a refused name has been put right", async () => {
+    const updateProfile = vi.fn(async () => ({ ok: true }) as const);
+    const { unmount } = render(
+      <NameHarness profile={makeProfile()} updateProfile={updateProfile} />
+    );
+    const input = screen.getByLabelText("Name");
+    fireEvent.change(input, { target: { value: "shit head" } });
+    fireEvent.blur(input);
+    await screen.findByRole("alert");
+    fireEvent.change(input, { target: { value: "Sam Kerr" } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(updateProfile).toHaveBeenCalledOnce());
+    unmount();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("starts loading the word filter as the page opens", () => {
+    pendingFilter();
+    renderName();
+    expect(wordFilter.loadWordFilter).toHaveBeenCalledOnce();
   });
 
   it("does not call the parent name setter after the form unmounts", async () => {

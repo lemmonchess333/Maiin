@@ -2304,6 +2304,54 @@ describe("ProgrammeRunSection — Run9 (l) race-recent did-you-race hero", () =>
     ).toBeInTheDocument();
   });
 
+  it("says to rest once the race is recorded, and starts no other run", () => {
+    const { profile, programState } = raceTodayState();
+    mockClaimMap.set("runday_race_today", {
+      claimedSavedRunId: "saved-race",
+      manualCompleted: false,
+      legacyCompleted: false,
+    });
+    renderWith(
+      <ProgrammeRunSection
+        {...commonProps()}
+        profile={profile}
+        programState={programState}
+      />
+    );
+    expect(
+      screen.getByText("Rest now and let your legs recover.")
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Add another whenever you like.")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Start free run/ })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View this run" }));
+    expect(navigateMock).toHaveBeenCalledWith("/run/saved-race");
+  });
+
+  it("offers no run on a race marked done by hand, which has none to open", () => {
+    const { profile, programState } = raceTodayState();
+    mockClaimMap.set("runday_race_today", {
+      manualCompleted: true,
+      legacyCompleted: false,
+    });
+    renderWith(
+      <ProgrammeRunSection
+        {...commonProps()}
+        profile={profile}
+        programState={programState}
+      />
+    );
+    expect(
+      screen.getByText("Rest now and let your legs recover.")
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Start free run|View this run/ })
+    ).not.toBeInTheDocument();
+  });
+
   it("Start race navigates to /run with the race-day scheduledRunId", () => {
     const { profile, programState } = raceTodayState();
     renderWith(

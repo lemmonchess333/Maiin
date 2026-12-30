@@ -5,7 +5,7 @@
  * the map as it was would never be seen by it: the workout screen would
  * celebrate a "new best" an imported session already beat, and the
  * three-session count would miss every imported session. Both importers,
- * online and through the offline queue, against the one Firestore fake
+ * saved at once and through the offline queue, against the one Firestore fake
  * (ADR-0009). (jsdom: the queue lives in localStorage.)
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,10 +16,15 @@ vi.mock("@/lib/firebase", () => ({ db: {}, auth: owner }));
 vi.mock("@/lib/errorReporting", () => ({ captureError: vi.fn() }));
 
 import { commitLiftRecords, loadLiftRecords } from "../liftRecordsStore";
-import { importFullBackupJson } from "../jsonArchiveImport";
+import { importBackupJson } from "../jsonArchiveImport";
+import { ImportConnectionError } from "../importExisting";
 import { importWorkoutsCsv } from "../workoutCsvImport";
 import { flushQueue, getQueueLength } from "../offlineQueue";
-import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
+import {
+  failNextFirestore,
+  resetFirestore,
+  seedFirestore,
+} from "@/test/firestoreHarness";
 import { savedWorkoutDoc } from "@/test/sessionFixtures";
 
 const benchBest = (records: { map: Record<string, unknown> }) =>
@@ -53,27 +58,21 @@ async function storedMapAfterOneSession() {
   expect(stored.sessionCounts).toEqual({ "Bench Press": 1 });
 }
 
-const ARCHIVE = JSON.stringify({
-  schemaVersion: 1,
+const bench = (weightKg: number) => [
+  {
+    exerciseId: "bench-press",
+    exerciseName: "Bench Press",
+    category: "chest",
+    caloriesBurned: 0,
+    sets: [{ setNumber: 1, weightKg, reps: 5, type: "working" }],
+  },
+];
+
+const BACKUP = JSON.stringify({
+  schemaVersion: 2,
   workouts: [
-    {
-      date: "2026-09-14",
-      exercises: [
-        {
-          name: "Bench Press",
-          sets: [{ weightKg: 100, reps: 5, type: "working" }],
-        },
-      ],
-    },
-    {
-      date: "2026-09-21",
-      exercises: [
-        {
-          name: "Bench Press",
-          sets: [{ weightKg: 95, reps: 5, type: "working" }],
-        },
-      ],
-    },
+    { id: "a", date: "2026-09-14", exercises: bench(100) },
+    { id: "b", date: "2026-09-21", exercises: bench(95) },
   ],
 });
 
@@ -84,7 +83,7 @@ const CSV = [
 ].join("\n");
 
 const importers = [
-  ["a Tropos JSON backup", () => importFullBackupJson("u1", ARCHIVE)],
+  ["a Tropos JSON backup", () => importBackupJson("u1", BACKUP)],
   ["a workout CSV", () => importWorkoutsCsv("u1", CSV)],
 ] as const;
 
@@ -118,14 +117,22 @@ describe("importing workouts over a stored best-lift map", () => {
   );
 
   it.each(importers)(
-    "rebuilds the map once %s saved offline reaches the server",
+    "does not start %s offline, where it could not see what is here",
+    async (_name, runImport) => {
+      setOnline(false);
+      await expect(runImport()).rejects.toThrow(ImportConnectionError);
+      expect(getQueueLength("u1")).toBe(0);
+    }
+  );
+
+  it.each(importers)(
+    "rebuilds the map once %s that lost its connection part-way reaches the server",
     async (_name, runImport) => {
       await storedMapAfterOneSession();
 
-      setOnline(false);
+      failNextFirestore("commit", { code: "unavailable" });
       await runImport();
       expect(getQueueLength("u1")).toBe(2);
-      setOnline(true);
       await flushQueue({} as never, "u1");
       expect(getQueueLength("u1")).toBe(0);
 

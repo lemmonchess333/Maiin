@@ -79,6 +79,7 @@ import PlanPricesPending from "@/components/paywall/PlanPricesPending";
 import { useProCheckout } from "@/hooks/useProCheckout";
 import TrialDetails from "@/components/TrialDetails";
 import { runningTrial } from "@/lib/subscriptionTrial";
+import { storePlanLine } from "@/lib/storeSubscription";
 import TrialTimeline from "@/components/TrialTimeline";
 import { useProPlanPrices } from "@/hooks/useProPlanPrices";
 import {
@@ -197,6 +198,10 @@ export default function Upgrade() {
   // A store trial in progress (Sub1, STATUS 2026-10-06): the Pro card says
   // when it ends and offers the phone reminder.
   const storeTrial = runningTrial(profile?.subscriptionTrial, new Date());
+  const storePlan = storePlanLine(profile, new Date());
+  const planLine = storePlan && (
+    <p className="text-sm text-foreground">{storePlan}</p>
+  );
   const [searchParams, setSearchParams] = useSearchParams();
   const from = searchParams.get("from");
   const source = sourceFromParam(from);
@@ -241,7 +246,8 @@ export default function Upgrade() {
     selectedPlan
   );
 
-  const { loading, error, notice, startCheckout } = useProCheckout();
+  const { loading, error, notice, startCheckout, sayNotRestored } =
+    useProCheckout();
 
   const platform: "web" | "ios" = isNativeIOS() ? "ios" : "web";
 
@@ -258,8 +264,8 @@ export default function Upgrade() {
       const result = await restorePurchases(user?.uid);
       if (result.success) {
         toast.success("Purchases restored");
-      } else if (result.error) {
-        toast.error(result.error);
+      } else {
+        sayNotRestored(result);
       }
     } catch {
       toast.error("Couldn’t restore purchases. Try again.");
@@ -426,8 +432,19 @@ export default function Upgrade() {
   const examples = useProExamples(canBuy);
   const perMonth = selected ? perMonthLabel(selected) : null;
 
+  const noticeBox = notice ? (
+    <p
+      role="status"
+      className="text-xs text-foreground bg-muted rounded-lg px-3 py-2"
+    >
+      {notice}
+    </p>
+  ) : null;
+
   const footer = (
     <div className="space-y-1">
+      {/* What Restore came to, on the page with no buy button to say it by. */}
+      {shownBeat === "offer" && noticeBox}
       {platform === "ios" && onSale ? (
         <p className="text-micro text-muted-foreground text-center">
           Already purchased?{" "}
@@ -512,6 +529,7 @@ export default function Upgrade() {
               You’re a Pro member via the App Store
             </p>
           </div>
+          {planLine}
           <p className="text-sm text-muted-foreground">
             Manage your subscription in your Apple Account. Apple doesn’t let us
             cancel or refund App Store subscriptions on your behalf.
@@ -542,6 +560,7 @@ export default function Upgrade() {
               You’re a Pro member on the web
             </p>
           </div>
+          {planLine}
           <p className="text-sm text-muted-foreground">
             Manage your subscription at troposfit.com. This account isn’t billed
             through the App Store.
@@ -558,6 +577,7 @@ export default function Upgrade() {
               You’re on Pro
             </p>
           </div>
+          {planLine}
           <p className="text-sm text-muted-foreground">
             Full access to all features.
           </p>
@@ -789,14 +809,7 @@ export default function Upgrade() {
               {error}
             </p>
           ) : null}
-          {notice ? (
-            <p
-              role="status"
-              className="text-xs text-foreground bg-muted rounded-lg px-3 py-2"
-            >
-              {notice}
-            </p>
-          ) : null}
+          {noticeBox}
 
           {/* Sub1a trial transparency — what actually happens, before the ask. */}
           {withTrial ? <TrialTimeline plan={selected} /> : null}

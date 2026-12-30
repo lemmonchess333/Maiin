@@ -385,12 +385,11 @@ describe("sanitizeProfileData — string fields", () => {
 });
 
 /* App1 (grill Q57): the year of birth that replaced the age range. A whole
-   year from this year less 120 to this year less 16, with one year more at
-   the young end for a person whose own year is already the next one at New
-   Year (the server's year is UTC's). */
+   year from this year less 120 to this year less 18, by UTC's year, and on
+   the two days of New Year by the year a person's own time zone is in. */
 describe("sanitizeProfileData — birthYear", () => {
   const NOW = new Date("2026-11-13T12:00:00Z");
-  const kept = (value) => cleanBirthYear(value, NOW);
+  const kept = (value, now = NOW) => cleanBirthYear(value, now);
 
   it("keeps a year from this year less 120 to this year less 18", () => {
     expect(kept(1990)).toBe(1990);
@@ -398,8 +397,17 @@ describe("sanitizeProfileData — birthYear", () => {
     expect(kept(1906)).toBe(1906);
   });
 
-  it("keeps one year more at the young end, for a time zone already in 2027", () => {
-    expect(kept(2009)).toBe(2009);
+  it("keeps one year more at the young end only on 31 December", () => {
+    expect(kept(2009, new Date("2026-12-31T00:00:00Z"))).toBe(2009);
+    expect(kept(2010, new Date("2026-12-31T00:00:00Z"))).toBeUndefined();
+    expect(kept(2009, new Date("2026-12-30T23:59:59Z"))).toBeUndefined();
+    expect(kept(2009)).toBeUndefined();
+  });
+
+  it("keeps one year more at the old end only on 1 January", () => {
+    expect(kept(1906, new Date("2027-01-01T23:59:59Z"))).toBe(1906);
+    expect(kept(1905, new Date("2027-01-01T23:59:59Z"))).toBeUndefined();
+    expect(kept(1906, new Date("2027-01-02T00:00:00Z"))).toBeUndefined();
   });
 
   it("drops a year past those, and anything not a whole year", () => {

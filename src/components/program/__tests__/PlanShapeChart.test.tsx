@@ -151,6 +151,7 @@ describe("PlanShapeChart", () => {
     for (const word of ["Lifting", "Running", "Lighter week"])
       expect(screen.getAllByText(word).length).toBeGreaterThan(0);
     expect(container.querySelectorAll("[data-lighter]")).toHaveLength(6);
+    expect(screen.getByText("Slide to see each week")).toBeInTheDocument();
     expect(
       screen.getByText(
         /Your lighter weeks fall on your run plan’s easier weeks/

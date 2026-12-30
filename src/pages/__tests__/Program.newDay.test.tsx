@@ -149,6 +149,13 @@ vi.mock("@/components/WorkoutSession", () => ({
   default: () => <p>Workout under way</p>,
 }));
 
+// Which lifts earn the level suggestion is its own suite's
+// (`experienceDetection.test.ts`): here, only whether Train holds it back.
+vi.mock("@/components/program/ExperienceSuggestionCard", () => ({
+  default: ({ suppressed }: { suppressed?: boolean }) =>
+    suppressed ? null : <p>Level suggestion</p>,
+}));
+
 /** The week's performance read, which a test holds unanswered or answers. */
 type PerfRead = { loading: boolean; failed: boolean; weeks: unknown[] };
 const perf = vi.hoisted(() => {
@@ -354,6 +361,37 @@ describe("Train on a new day", () => {
     });
     expect(start()).toBeNull();
     expect(dayCardSays("completed")).toBeInTheDocument();
+  });
+});
+
+describe("Train's Start next week", () => {
+  /** The first lift done and the rest skipped, as the app skips them from
+   *  two days before a race. */
+  const allSettled = (plan: ProgramState): ProgramState => ({
+    ...plan,
+    workouts: plan.workouts.map((day, i) =>
+      i === 0 ? { ...day, completed: true } : { ...day, skipped: true }
+    ),
+  });
+  const nextWeek = () =>
+    screen.queryByRole("button", { name: "Start next week" });
+
+  it("is offered once every lift is done or skipped, but never in race week", async () => {
+    const { profile, plan } = runnerWithLifting();
+    h.profile = profile;
+    h.set(allSettled(plan));
+    renderTrain("/program?day=0");
+    expect(
+      await screen.findByRole("button", { name: "Start next week" })
+    ).toBeInTheDocument();
+
+    act(() => h.set({ ...allSettled(plan), raceWeek: "race" }));
+    expect(dayCardSays("completed")).toBeInTheDocument();
+    expect(nextWeek()).toBeNull();
+
+    // The week after the race is an ordinary one to start from.
+    act(() => h.set({ ...allSettled(plan), raceWeek: "after" }));
+    expect(nextWeek()).not.toBeNull();
   });
 });
 
@@ -796,6 +834,78 @@ describe("Train — race-prep phase subtitle and post-race recovery banner", () 
 
     await screen.findByText(/Recovering · \d+ days? left/i);
   });
+
+  it("takes race week's card away once the race is run", async () => {
+    const { profile, plan } = hybridRacePlan({
+      currentWeek: 17,
+      totalWeeks: 18,
+      raceWeek: "race",
+    });
+    const race = {
+      id: `runday_${WEDNESDAY}_marathon_race`,
+      dayIndex: 3,
+      date: WEDNESDAY,
+      weekKey: "2026-11-23",
+      templateId: "marathon_race",
+      type: "race" as const,
+      status: "planned" as const,
+      completed: false,
+    };
+    const raceWeekCard = () =>
+      screen.queryByText(/One short session this week, with nothing heavy/);
+    h.profile = profile;
+    // Race week's lifting is a lighter week's.
+    h.set({ ...plan, currentPhase: "deload", runDays: [race] });
+    renderTrain();
+    await waitFor(() => expect(raceWeekCard()).not.toBeNull());
+
+    cleanup();
+    seedFirestore({
+      "users/u1/runs/race": {
+        date: WEDNESDAY,
+        completedAt: noonOf(WEDNESDAY),
+        createdAt: noonOf(WEDNESDAY),
+        distance: 42_300,
+        duration: 14_400,
+        avgPace: 340,
+        activityType: "race",
+        scheduledRunId: race.id,
+      },
+    });
+    renderTrain();
+    await screen.findByRole("button", { name: "View this run" });
+    expect(raceWeekCard()).toBeNull();
+    // Nothing on the day asks for more running either.
+    expect(
+      screen.getByText("Rest now and let your legs recover.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start free run" })).toBeNull();
+  });
+
+  it("holds the level suggestion back from the taper to the end of recovery", async () => {
+    const suggested = async (
+      opts: Partial<Parameters<typeof hybridRacePlan>[0]>
+    ) => {
+      const { profile, plan } = hybridRacePlan({
+        currentWeek: 9,
+        totalWeeks: 18,
+        ...opts,
+      });
+      h.profile = profile;
+      h.set(plan);
+      renderTrain("/program?day=0");
+      await screen.findByText(plan.workouts[0].exercises[0].name);
+      const shown = screen.queryByText("Level suggestion") !== null;
+      cleanup();
+      return shown;
+    };
+    expect(await suggested({})).toBe(true);
+    for (const raceWeek of ["taper", "race", "after"] as const)
+      expect(await suggested({ raceWeek }), raceWeek).toBe(false);
+    expect(
+      await suggested({ phase: "recovery", recoveryEndDate: "2026-12-09" })
+    ).toBe(false);
+  });
 });
 
 /* D2: with an illness that reaches the whole body the lifts wait with the
@@ -960,4 +1070,19 @@ describe("Train — an easier week offered to a runner", () => {
     act(() => perf.set({ loading: false, failed: false, weeks: [] }));
     await waitFor(() => expect(nudge()).not.toBeNull());
   });
+});
+
+/* "3 lift · 3 run" read as a mistake to someone meeting the page. */
+it("counts the week in lifts and runs under Train's title", async () => {
+  const { profile, plan } = runnerWithLifting();
+  h.profile = profile;
+  h.set(plan);
+  await act(async () => {
+    renderTrain();
+  });
+  expect(await screen.findByText(/ · 3 lifts · 3 runs$/)).toBeInTheDocument();
+  await act(async () => {
+    h.set({ ...plan, workouts: plan.workouts.slice(0, 1) });
+  });
+  expect(await screen.findByText(/ · 1 lift · 3 runs$/)).toBeInTheDocument();
 });

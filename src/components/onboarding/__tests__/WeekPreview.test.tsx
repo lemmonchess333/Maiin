@@ -31,7 +31,7 @@ const schedule: ScheduleDay[] = [
 describe("WeekPreview — day order", () => {
   it("renders the days from the app's week start, not from Sunday", () => {
     expect(WEEK_STARTS_ON).toBe(1);
-    render(<WeekPreview schedule={schedule} />);
+    render(<WeekPreview unit="km" schedule={schedule} />);
     const labels = screen
       .getAllByRole("button", { pressed: false })
       .map((b) => b.textContent?.trim().slice(0, 3));
@@ -39,22 +39,22 @@ describe("WeekPreview — day order", () => {
   });
 
   it("announces only the days a plan edit changes", () => {
-    const view = render(<WeekPreview schedule={schedule} compact />);
+    const view = render(<WeekPreview unit="km" schedule={schedule} compact />);
     expect(screen.queryByText(/changed from/)).toBeNull();
     const updated: ScheduleDay[] = schedule.map((entry) =>
       entry.day === 4 ? { ...entry, type: "run" } : entry
     );
-    view.rerender(<WeekPreview schedule={updated} compact />);
+    view.rerender(<WeekPreview unit="km" schedule={updated} compact />);
     const note = screen.getByText("Thu changed from rest to run.");
     expect(note.closest('[aria-live="polite"]')).not.toBeNull();
-    view.rerender(<WeekPreview schedule={schedule} compact />);
+    view.rerender(<WeekPreview unit="km" schedule={schedule} compact />);
     expect(
       screen.getByText("Thu changed from run to rest.")
     ).toBeInTheDocument();
   });
 
   it("keeps each day's own type — ordering never renumbers", () => {
-    render(<WeekPreview schedule={schedule} />);
+    render(<WeekPreview unit="km" schedule={schedule} />);
     expect(
       screen.getByRole("button", { name: "Sun: rest" })
     ).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe("WeekPreview — day order", () => {
    own terms; the 320 px large-text capture spec measures the result. */
 describe("WeekPreview — the week's grid", () => {
   it("draws seven equal cells, none with a width of its own", () => {
-    render(<WeekPreview schedule={schedule} />);
+    render(<WeekPreview unit="km" schedule={schedule} />);
     const days = screen.getAllByRole("button", {
       name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun): /,
     });
@@ -88,7 +88,7 @@ describe("WeekPreview — the week's grid", () => {
   });
 
   it("gives each day its first letter for when its three do not fit", () => {
-    render(<WeekPreview schedule={schedule} />);
+    render(<WeekPreview unit="km" schedule={schedule} />);
     const monday = screen.getByRole("button", { name: "Mon: lift" });
     const [full, initial] = [...monday.querySelectorAll(":scope > span")];
     expect(monday).toHaveClass("@container");
@@ -104,14 +104,16 @@ describe("WeekPreview — the draft's days", () => {
   const day = (name: string) => screen.getByRole("button", { name });
 
   it("fills a training day with its sport's colour, and leaves rest quiet", () => {
-    render(<WeekPreview schedule={schedule} draft />);
+    render(<WeekPreview unit="km" schedule={schedule} draft />);
     expect(day("Mon: lift")).toHaveClass("bg-lifting-fill", "text-white");
     expect(day("Tue: run")).toHaveClass("bg-running-fill", "text-white");
     expect(day("Thu: rest")).toHaveClass("bg-muted", "text-muted-foreground");
   });
 
   it("splits a day with both between the two", () => {
-    render(<WeekPreview schedule={[{ day: 1, type: "both" }]} draft />);
+    render(
+      <WeekPreview unit="km" schedule={[{ day: 1, type: "both" }]} draft />
+    );
     const both = day("Mon: lift and run");
     expect(both.className).toContain("--lifting-fill");
     expect(both.className).toContain("--running-fill");
@@ -119,7 +121,7 @@ describe("WeekPreview — the draft's days", () => {
   });
 
   it("rings the day that is open, over its colour and not in place of it", () => {
-    render(<WeekPreview schedule={schedule} draft />);
+    render(<WeekPreview unit="km" schedule={schedule} draft />);
     fireEvent.click(day("Tue: run"));
     expect(day("Tue: run")).toHaveAttribute("aria-pressed", "true");
     expect(day("Tue: run")).toHaveClass("ring-2", "bg-running-fill");
@@ -132,6 +134,7 @@ describe("WeekPreview — a session's lifts", () => {
       ({ sets: 3, weight: 0, ...o }) as ProgramExercise;
     render(
       <WeekPreview
+        unit="km"
         schedule={schedule}
         workouts={[
           {
@@ -186,9 +189,14 @@ describe("WeekPreview — a run's minutes", () => {
       completed: false,
       status: "planned",
     }) as ScheduledRunDay;
-  const open = (templateId: string, easyPaceSPerKm?: number | null) => {
+  const open = (
+    templateId: string,
+    easyPaceSPerKm?: number | null,
+    unit: "km" | "mi" = "km"
+  ) => {
     const view = render(
       <WeekPreview
+        unit={unit}
         schedule={schedule}
         runDays={[runOn(templateId)]}
         easyPaceSPerKm={easyPaceSPerKm}
@@ -214,6 +222,11 @@ describe("WeekPreview — a run's minutes", () => {
     expect(heading()).toBe("Long 15K · about 100 min");
   });
 
+  it("names a long run in miles for someone who reads them", () => {
+    open("long_15k", 400, "mi");
+    expect(heading()).toBe("Long 9.3 mi · about 100 min");
+  });
+
   it("states a timed run's time", () => {
     open("easy_40");
     expect(heading()).toBe("Easy 40 · 40 min");
@@ -235,6 +248,7 @@ describe("WeekPreview — what the week holds (FV3)", () => {
   it("names the lifts in the order they come, as Train names them", () => {
     render(
       <WeekPreview
+        unit="km"
         schedule={schedule}
         workouts={[
           day("Full Body — Squat Focus"),
@@ -252,6 +266,7 @@ describe("WeekPreview — what the week holds (FV3)", () => {
   it("names no lifts for a week without any", () => {
     render(
       <WeekPreview
+        unit="km"
         schedule={schedule.map((d) => ({ ...d, type: "rest" as const }))}
         draft
       />
@@ -263,7 +278,11 @@ describe("WeekPreview — what the week holds (FV3)", () => {
 
   it("shows each lift's picture beside it in a day's detail", () => {
     const { container } = render(
-      <WeekPreview schedule={schedule} workouts={[day("Full body")]} />
+      <WeekPreview
+        unit="km"
+        schedule={schedule}
+        workouts={[day("Full body")]}
+      />
     );
     expect(screen.getByRole("button", { name: "Mon: lift" })).toHaveAttribute(
       "aria-pressed",

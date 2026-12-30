@@ -1,5 +1,4 @@
 import type { HistoryRange } from "./historyFigures";
-import type { LiftProgressRow } from "./liftProgress";
 import type { SummaryChange } from "./periodSummary";
 import { addLocalDays, localDateString, parseLocalDate } from "./dateHelpers";
 import {
@@ -106,29 +105,6 @@ export function rangeChangeReading({
   const amount = keepTogether(change.text);
   const verb = kind === "lifted" ? "lifted" : "ran";
   return `You ${verb} ${amount} ${up ? "more" : "less"} than ${previousLabel}.`;
-}
-
-/**
- * The Lifting page's "Your lifts": how many lifts' top sets went up across
- * the range, counted as the Go deeper tile counts them (a lift holding at
- * an old best is not "up", whatever its first session in the range was).
- * "Your top set went up on 4 of 14 lifts in the last 30 days."
- */
-export function liftProgressReading(
-  rows: readonly LiftProgressRow[],
-  /** The range's heading: "Last 30 days". */
-  rangeLabel: string
-): string | null {
-  const n = rows.length;
-  if (n === 0) return null;
-  const span = `in the ${rangeLabel.charAt(0).toLowerCase()}${rangeLabel.slice(1)}`;
-  const up = rows.filter((r) => !r.holding && r.direction === "up").length;
-  const down = rows.filter((r) => !r.holding && r.direction === "down").length;
-  const of = (k: number) => (n === 1 ? "" : ` on ${k} of ${n} lifts`);
-  if (up > 0) return `Your top set went up${of(up)} ${span}.`;
-  if (down > 0) return `Your top set went down${of(down)} ${span}.`;
-  if (n === 1) return `Your top set held level ${span}.`;
-  return `Your top set held level on ${n === 2 ? "both" : `all ${n}`} lifts ${span}.`;
 }
 
 /** An amount as a chart's axis would read it: "15", "2.5", "1.2k". */

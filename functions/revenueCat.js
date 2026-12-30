@@ -35,8 +35,9 @@ const REVENUECAT_CAP = { maxInstances: 100 };
 const SUBSCRIBERS_API = "https://api.revenuecat.com/v1/subscribers/";
 const REST_TIMEOUT_MS = 10_000;
 
-// Callers of the sync: the client calls once per purchase, so ten in ten
-// minutes is an abuse bound, not a pacing rule.
+// Callers of the sync: the client calls once per purchase, and once an open
+// while a renewal it expected has not been heard of, so ten in ten minutes
+// is an abuse bound, not a pacing rule.
 const SYNC_RATE_LIMIT = {
   action: "revenueCatSync",
   maxCalls: 10,
