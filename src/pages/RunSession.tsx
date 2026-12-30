@@ -114,6 +114,7 @@ function RunSessionPage({ dateKey }: { dateKey: string }) {
   if (!programState) {
     return (
       <ErrorState
+        pageTitle
         title="Couldn’t load your programme"
         description="Something went wrong fetching your training plan. Check your connection and try again."
         retry={{ label: "Retry", onClick: () => window.location.reload() }}

@@ -122,6 +122,7 @@ export default function HealthConsentGate({
 
   return (
     <main
+      id="main-content"
       className="relative min-h-dvh bg-background text-foreground flex flex-col px-4 max-w-lg mx-auto"
       style={{
         paddingTop: "max(1.5rem, env(safe-area-inset-top))",

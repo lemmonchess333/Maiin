@@ -45,6 +45,7 @@ import ProfileUnavailable from "@/components/ProfileUnavailable";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
+import RouteFocus from "@/components/RouteFocus";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
 import { pageCode, preloadPressedLinks, settingsCode } from "@/lib/preloadTab";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
@@ -631,6 +632,7 @@ function SignedInRoutes({
     return (
       <Suspense fallback={<PageLoader />}>
         <main
+          id="main-content"
           className="min-h-dvh bg-background text-foreground px-4 py-6 max-w-lg mx-auto"
           style={{
             paddingTop: "max(1.5rem, env(safe-area-inset-top))",
@@ -665,6 +667,7 @@ function SignedInRoutes({
             element={
               <RouteErrorBoundary>
                 <main
+                  id="main-content"
                   key={user.uid}
                   className="min-h-dvh bg-background text-foreground px-4 py-6 max-w-lg mx-auto"
                   style={{
@@ -1319,6 +1322,7 @@ function App() {
               <SignedInRootOverlays />
               <RevenueCatIdentity />
               <AppRoutes />
+              <RouteFocus />
             </BackDismissProvider>
           </AuthProvider>
         </MinVersionGate>

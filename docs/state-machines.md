@@ -228,6 +228,15 @@ machine. ADR-0001 holds: do not split a page for its length. Where two flags
 can never both be true (two sheets over one screen), one union of "which sheet
 is open" removes the combination.
 
+### 8. Focus after a change of page. Risk: low.
+
+- **Where.** `src/components/RouteFocus.tsx`: waiting for a heading, on the
+  heading with the row still to come (a page gone back to), given, or done
+  (the person has touched something, or 10 seconds have gone), held as
+  `given`, `row` and `owed`.
+- **What holds it.** Only a page's own effect moves it on, and any touch or
+  key ends it; `RouteFocus.test.tsx` goes through each.
+
 ## What this pass changed
 
 - **Your own profile at boot** was implicit and is now explicit. `profile ===

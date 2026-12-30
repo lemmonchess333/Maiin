@@ -81,6 +81,7 @@ export default function CircuitFinish({
       }}
     >
       <main
+        id="main-content"
         className="mx-auto flex max-w-lg flex-col gap-[20px]"
         style={{ minHeight: "calc(100dvh - var(--safe-top) - 16px)" }}
       >

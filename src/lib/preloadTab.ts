@@ -142,9 +142,10 @@ export function preloadPressedLinks(): () => void {
     preloadTab(link.pathname.slice(base.length) || "/");
   };
   document.addEventListener("pointerdown", onIntent, { passive: true });
-  document.addEventListener("focusin", onIntent);
+  // On the way down: a dialog's trap stops it on the way up.
+  document.addEventListener("focusin", onIntent, true);
   return () => {
     document.removeEventListener("pointerdown", onIntent);
-    document.removeEventListener("focusin", onIntent);
+    document.removeEventListener("focusin", onIntent, true);
   };
 }

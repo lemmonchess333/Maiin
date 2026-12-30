@@ -70,7 +70,10 @@ export default function LegalPage({
   };
 
   return (
-    <main className="min-h-screen bg-background pl-[var(--safe-left)] pr-[var(--safe-right)]">
+    <main
+      id="main-content"
+      className="min-h-screen bg-background pl-[var(--safe-left)] pr-[var(--safe-right)]"
+    >
       <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-[16px] pb-10">
         <div
           className={cn(

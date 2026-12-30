@@ -62,7 +62,10 @@ export default function MinVersionGate({ children }: { children: ReactNode }) {
 
   const native = isNativePlatform();
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6">
+    <div
+      id="main-content"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6"
+    >
       <div className="w-full max-w-xs space-y-4 text-center">
         <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10">
           <RefreshCw className="size-5 text-primary" aria-hidden="true" />

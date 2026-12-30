@@ -1157,8 +1157,10 @@ html {
   outline-offset: 2px;
 }
 /* A heading a screen moves focus to is a place to read from, not a control:
-   Finish drew a box round "Pull A done". */
-:is(h1, h2, h3)[tabindex="-1"]:focus-visible {
+   Finish drew a box round "Pull A done". Nor is a sheet or a dialog, whose
+   ring would go round the whole panel. */
+:is(h1, h2, h3, h4, [role="heading"])[tabindex="-1"]:focus-visible,
+:is([role="dialog"], [role="alertdialog"])[tabindex="-1"]:focus-visible {
   outline: none;
 }
 /* Remove outline for mouse/touch, keep for keyboard */

@@ -9,6 +9,7 @@ import { readString, remove } from "@/lib/localStore";
 import { cancelSetupSave } from "@/lib/setupSave";
 import { pendingEmailChange } from "@/lib/emailChangeNote";
 import { hasSignedInOnThisDevice } from "@/lib/auth";
+import { useScreenFocus } from "@/hooks/useScreenFocus";
 import SetupTheme from "@/components/onboarding/SetupTheme";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -99,6 +100,7 @@ export default function Login() {
     writeSessionJson(LOGIN_FORM_KEY, { view, email });
   };
   const startSetup = () => navigate(SETUP_PATH);
+  useScreenFocus(view);
 
   if (view === "welcome") {
     return (
@@ -109,7 +111,7 @@ export default function Login() {
         {/* The screen's picture (owner, 2026-11-12): athletes, filling the
             screen and fading from one to the next. */}
         <WelcomePhotos />
-        <div className="ds-auth-page welcome-page">
+        <div id="main-content" className="ds-auth-page welcome-page">
           <div className="flex items-center justify-between gap-2">
             <AuthLockup className="welcome-lockup text-stage-foreground" />
             <SetupTheme photo />
@@ -179,7 +181,7 @@ export default function Login() {
 
   return (
     <div className="ds-auth-shell">
-      <div className="ds-auth-page ds-page-stack">
+      <div id="main-content" className="ds-auth-page ds-page-stack">
         {/* The lockup, then the heading at the foot of the lifter. */}
         <div className="signin-head">
           <div className="mb-1">
