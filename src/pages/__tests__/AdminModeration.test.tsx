@@ -32,6 +32,9 @@ vi.mock("@/lib/adminAuth", () => ({
   isAdminUid: (uid: string | null) => uid === "admin-1",
 }));
 vi.mock("@/lib/firebase", () => ({ functions: {} }));
+vi.mock("@/lib/activityMedia", async (original) =>
+  (await import("@/test/activityMedia")).answeredMedia(await original())
+);
 vi.mock("firebase/functions", () => ({
   httpsCallable: (_functions: unknown, name: string) =>
     ({
@@ -48,6 +51,7 @@ vi.mock("@/lib/toast", () => ({
 
 import { toast } from "@/lib/toast";
 import AdminModeration from "../AdminModeration";
+import { mediaServer } from "@/test/activityMedia";
 
 function report(reportId: string, caption: string) {
   return {
@@ -186,17 +190,24 @@ describe("AdminModeration — a reported post's photos (Soc15 call 2)", () => {
     const list = await screen.findByRole("list", {
       name: "Photos on the reported post",
     });
+    await within(list).findAllByRole("link");
     const images = within(list).getAllByRole("img");
     expect(images.map((img) => img.getAttribute("src"))).toEqual([
-      url(1),
-      url(2),
-      url(3),
+      "blob:Photo00001",
+      "blob:Photo00002",
+      "blob:Photo00003",
     ]);
     expect(images[1]).toHaveAccessibleName("Reported post, 2 of 3");
     expect(within(list).getAllByRole("link")[0]).toHaveAttribute(
       "href",
-      url(1)
+      "blob:Photo00001"
     );
+    // Read through the report, never as a reader of the post.
+    expect(mediaServer.asked.map((asked) => asked.reportId)).toEqual([
+      "r1",
+      "r1",
+      "r1",
+    ]);
   });
 
   it("shows none for a post without photos, or a server that sends none", async () => {

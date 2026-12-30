@@ -80,7 +80,15 @@ vi.mock("@/lib/auth", () => ({
   }),
   hasSignedInOnThisDevice: () => false,
 }));
-vi.mock("@/lib/firebase", () => ({ db: {}, functions: {} }));
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  functions: {},
+  auth: {
+    get currentUser() {
+      return h.user;
+    },
+  },
+}));
 vi.mock("firebase/firestore");
 vi.mock("firebase/functions", () => ({ httpsCallable: () => h.complete }));
 vi.mock("@/lib/firestoreWrite", () => ({

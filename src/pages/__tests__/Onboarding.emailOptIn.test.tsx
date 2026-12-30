@@ -27,7 +27,11 @@ vi.mock("@/lib/auth", () => ({
     refreshProfile: h.refresh,
   }),
 }));
-vi.mock("@/lib/firebase", () => ({ db: {}, functions: {} }));
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  functions: {},
+  auth: { currentUser: { uid: "email-setup" } },
+}));
 vi.mock("firebase/firestore");
 vi.mock("firebase/functions", () => ({
   httpsCallable: () => h.complete,

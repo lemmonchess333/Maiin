@@ -80,13 +80,20 @@ service firebase.storage {
       allow read, write: if false;
     }
 
-    // Community Space post photos (Spc1 PR4) — owner-only write,
-    // AUTHENTICATED get: space posts are visible to every signed-in
-    // user (all spaces are open topic rooms), so their photos share
-    // the profile-photos read posture, not the private diary one.
-    // `get` and never `list`: `read` would let anyone signed in list a
-    // person's folder and fetch every photo they ever posted, the posts
-    // they deleted included. A photo is reached from its post's URL.
+    // A photo other people see is asked for here by its uploader alone, in
+    // the four folders below. Whoever may `get` a file may also have
+    // Storage make a permanent link to it (getDownloadURL), which opens
+    // with no sign-in and outlives the post being made private, a follower
+    // removed or a block; and `get` on a new file showed it before it was
+    // screened. No screen of the app asks for anyone else's file: a post or
+    // a profile names its photo.
+    function isUploader(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Community Space post photos (Spc1 PR4) — owner-only write and get,
+    // and never `list`: `read` would let a person list the folder. A photo
+    // is reached from its post's URL.
     // The file goes with its post (onSpacePostWritten,
     // functions/lib/spacePostPhoto.js); the account-deletion executor
     // sweeps the whole prefix (spacePhotosStorage).
@@ -96,7 +103,7 @@ service firebase.storage {
     // screened and would be deleted on arrival, so it is refused at upload
     // instead. The app's own photos are 1280 px JPEGs, about 1 MB at most.
     match /space-photos/{uid}/{allPaths=**} {
-      allow get: if request.auth != null;
+      allow get: if isUploader(uid);
       allow write: if isOwnerAndWritable(uid)
         && request.resource.size < 7 * 1024 * 1024
         && isAllowedImageMime();
@@ -104,48 +111,12 @@ service firebase.storage {
     }
 
     // Run post maps (Soc15 call 5) — the image of a run post's shared
-    function blockExistsBetween(a, b) {
-      return firestore.exists(/databases/(default)/documents/blocks/$(a)/users/$(b))
-        || firestore.exists(/databases/(default)/documents/blocks/$(b)/users/$(a));
-    }
-
-    // Mirrors firestore.rules activity visibility for post-attached media:
-    // the author can always read their own files; other signed-in users can
-    // read only when the parent activity is non-flagged, unblocked, and
-    // either public or followers-only with an active follow edge.
-    function canReadActivityDoc(uid, act) {
-      return act.authorId == uid
-        && act.get('flagged', false) != true
-        && (
-          act.visibility == 'public'
-          || (
-            act.visibility == 'followers'
-            && firestore.exists(/databases/(default)/documents/followers/$(uid)/users/$(request.auth.uid))
-          )
-        );
-    }
-
-    function canReadActivityMedia(uid, activityId) {
-      return request.auth != null && (
-        request.auth.uid == uid
-        || (
-          firestore.exists(/databases/(default)/documents/activities/$(activityId))
-          && !blockExistsBetween(uid, request.auth.uid)
-          && canReadActivityDoc(
-            uid,
-            firestore.get(/databases/(default)/documents/activities/$(activityId)).data
-          )
-        )
-      );
-    }
-
     // route on the basemap, light and dark, made by the author's app once
     // the post exists (src/lib/routeMapUpload.ts). Owner write of exactly
     // those two names, as a small JPEG, and only beside a post of theirs
-    // that exists, so a file here is always some post's map. Visibility-
-    // checked `get`, never `list`.
+    // that exists, so a file here is always some post's map.
     match /route-maps/{uid}/{activityId}/{name} {
-      allow get: if canReadActivityMedia(uid, activityId);
+      allow get: if isUploader(uid);
       allow create, update: if isOwnerAndWritable(uid)
         && name in ['light.jpg', 'dark.jpg']
         && request.resource.contentType == 'image/jpeg'
@@ -164,9 +135,9 @@ service firebase.storage {
     // name, the name a random id (never an index: a URL is cached
     // immutable, so a photo added again must never reuse one), and only
     // beside a post of theirs that exists, so a file here is always some
-    // post's photo. Visibility-checked `get`, never `list`.
+    // post's photo.
     match /post-photos/{uid}/{activityId}/{name} {
-      allow get: if canReadActivityMedia(uid, activityId);
+      allow get: if isUploader(uid);
       allow create, update: if isOwnerAndWritable(uid)
         && name.matches('^[A-Za-z0-9_-]{8,64}[.]jpg$')
         && request.resource.contentType == 'image/jpeg'
@@ -179,11 +150,10 @@ service firebase.storage {
       allow delete: if isOwnerAndWritable(uid);
     }
 
-    // Profile photos — owner-only write, authenticated get. `get` and
-    // never `list`, as for space photos: an avatar is reached from the
-    // public profile's URL, not by listing someone's folder.
+    // Profile photos — owner-only write and get, never `list`, as for
+    // space photos: an avatar is reached from the public profile's URL.
     match /profile-photos/{uid}/{allPaths=**} {
-      allow get: if request.auth != null;
+      allow get: if isUploader(uid);
       allow write: if isOwnerAndWritable(uid)
         && request.resource.size < 5 * 1024 * 1024
         && isAllowedImageMime();

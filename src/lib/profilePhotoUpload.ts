@@ -34,19 +34,13 @@
  * the Storage blob. Same trade-off.
  */
 
-import {
-  ref,
-  uploadBytes,
-  getDownloadURL,
-  deleteObject,
-} from "firebase/storage";
+import { ref, deleteObject } from "firebase/storage";
 import { doc, getDoc, writeBatch } from "firebase/firestore";
 import { updateProfile } from "firebase/auth";
+import { assertAccount } from "./accountCall";
 import { db, auth } from "./firebase";
 import { getFirebaseStorage } from "./firebaseStorage";
-import { screenUploadedPhoto } from "./photoScreen";
-
-const STORAGE_PREFIX = "profile-photos";
+import { uploadCheckedPhoto } from "./photoScreen";
 
 export interface UploadProfilePhotoResult {
   photoURL: string;
@@ -74,14 +68,6 @@ export async function uploadProfilePhoto(
     throw new Error("Cannot upload a profile photo for another user.");
   }
 
-  /* New upload always gets a unique filename. Two reasons:
-     - Avoids browser caching the wrong content under a stable path.
-     - Lets the cleanup step delete the *exact* prior path we tracked,
-       independent of when Firebase Storage rotates download tokens. */
-  const filename = `${Date.now()}.jpg`;
-  const newPath = `${STORAGE_PREFIX}/${uid}/${filename}`;
-  const newRef = ref(getFirebaseStorage(), newPath);
-
   /* Look up the previous path BEFORE writing the new one. The public
      profile doc is the source of truth; the rule constrains its
      `photoStoragePath` to `profile-photos/{uid}/.*` so we can trust
@@ -90,22 +76,21 @@ export async function uploadProfilePhoto(
   const prevSnap = await getDoc(profileRef);
   const prevPath = (prevSnap.data()?.photoStoragePath as string | null) ?? null;
 
-  /* Step 1 — upload the new blob. If this fails we haven't touched
-     anything yet, so the user keeps their old photo. */
-  await uploadBytes(newRef, blob, {
-    contentType: "image/jpeg",
-    cacheControl: "public, max-age=31536000, immutable",
-  });
-  /* Step 1b (Ship1) — screened for nudity before anything names it. A
-     refused photo is already deleted, and the old photo stays. */
-  await screenUploadedPhoto(newPath);
+  /* Step 1 — the server checks the photo for nudity and keeps it only if
+     it passes, under a name it has never used (Ship1). If it is refused
+     or fails, nothing has been touched and the user keeps their old
+     photo. */
+  const { url, path: newPath } = await uploadCheckedPhoto(
+    uid,
+    { kind: "profile" },
+    blob
+  );
 
-  /* Step 2 — get a fresh download URL and append a cache-bust query
-     param. Firebase's URL is `?alt=media&token=...`; appending `&v=`
-     after that is benign (Firebase ignores unknown params) and forces
-     a fresh fetch in any consumer that's been holding the prior URL. */
-  const baseURL = await getDownloadURL(newRef);
-  const photoURL = `${baseURL}&v=${Date.now()}`;
+  /* Step 2 — append a cache-bust query param. Firebase's URL is
+     `?alt=media&token=...`; appending `&v=` after that is benign
+     (Firebase ignores unknown params) and forces a fresh fetch in any
+     consumer that's been holding the prior URL. */
+  const photoURL = `${url}&v=${Date.now()}`;
 
   /* Step 3 — write the new pointer. Mirror-write to BOTH the
      owner-only main doc (`users/{uid}`) and the cross-user-readable
@@ -137,6 +122,9 @@ export async function uploadProfilePhoto(
   );
   batch.update(doc(db, "users", uid), { photoURL });
   await batch.commit();
+  /* Whoever is signed in by now is whose Auth photo the next step sets, so
+     it stops here if that is someone else. The change itself is saved. */
+  assertAccount(uid, true);
 
   /* Step 4 — best-effort: keep Firebase Auth's user object in sync.
      The Auth profile is what `cred.user.photoURL` returns elsewhere
@@ -202,6 +190,7 @@ export async function removeProfilePhoto(uid: string): Promise<void> {
   );
   batch.update(doc(db, "users", uid), { photoURL: "" });
   await batch.commit();
+  assertAccount(uid, true);
   try {
     await updateProfile(auth.currentUser, { photoURL: "" });
   } catch {

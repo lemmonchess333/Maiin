@@ -4,6 +4,7 @@ import { setDocGuarded } from "@/lib/firestoreWrite";
 import { db } from "@/lib/firebase";
 import { useUid, useUidForStorageKey } from "@/lib/auth";
 import { cancelNotification, scheduleNotification } from "@/lib/notifications";
+import { useReminderOff } from "@/hooks/useReminderOff";
 import { readString } from "@/lib/localStore";
 import { logger } from "@/lib/logger";
 import { captureError } from "@/lib/errorReporting";
@@ -45,6 +46,11 @@ type Stored = Record<string, unknown>;
  * changes, when the app comes back to the front or the day turns
  * (`refreshKey`), and when today's logging changes (`activityKey`), since
  * a first log is what makes a new account's first review.
+ *
+ * Off takes effect on this phone at once and holds until the account has it
+ * (`useReminderOff`). An account that could not be read is not one that
+ * wants the reminder: nothing is scheduled or taken away, and it is read
+ * again on the next `refreshKey`.
  */
 export function useReviewReminderInternal(
   /** `settings/push` as stored ({} for none), or null until it is read. */
@@ -61,17 +67,43 @@ export function useReviewReminderInternal(
   } | null>(null);
   const chain = useRef<Promise<void>>(Promise.resolve());
   const loaded = stored?.uid ?? null;
-  const prefs: ReviewReminderChoice = reviewReminderChoice({
-    reminders: stored?.uid === uid ? stored.reminders : null,
-    reviewReminder: stored?.uid === uid ? stored.old : null,
-    push,
-  });
   // Push carries it (the server's recap is this reminder), or not known yet.
   const pushOwns =
     push === null ? null : reminderDelivery("review", true, push) === "push";
+  const {
+    held: offHere,
+    save: saveSwitch,
+    settle: settleOff,
+  } = useReminderOff(uid, "review");
+  const chosen = reviewReminderChoice({
+    reminders: stored?.uid === uid ? stored.reminders : null,
+    reviewReminder: stored?.uid === uid ? stored.old : null,
+    push,
+  }).enabled;
+  const enabled = chosen && !(offHere && pushOwns !== true);
+  const prefs = useMemo<ReviewReminderChoice>(() => ({ enabled }), [enabled]);
+
+  /** The one switch, written in the new shape only. */
+  const write = useCallback(
+    async (enabled: boolean) => {
+      if (!uid) return;
+      const patch = { reviewEnabled: enabled };
+      await setDocGuarded(
+        doc(db, "users", uid, "settings", REMINDERS_SETTINGS_DOC),
+        patch,
+        { merge: true }
+      );
+      setStored((current) =>
+        current?.uid === uid
+          ? { ...current, reminders: { ...current.reminders, ...patch } }
+          : current
+      );
+    },
+    [uid]
+  );
 
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || loaded === uid) return;
     let cancelled = false;
     const settings = (name: string) =>
       getDoc(doc(db, "users", uid, "settings", name)).then(
@@ -79,34 +111,23 @@ export function useReviewReminderInternal(
       );
     Promise.all([settings(REMINDERS_SETTINGS_DOC), settings("reviewReminder")])
       .then(([reminders, old]) => {
-        if (!cancelled) setStored({ uid, reminders, old });
+        if (cancelled) return;
+        setStored({ uid, reminders, old });
+        settleOff(uid, reminders.reviewEnabled === false, () => write(false));
       })
       .catch((err) => {
-        if (cancelled) return;
-        logger.error("[ReviewReminder] load failed", err);
-        setStored({ uid, reminders: {}, old: {} });
+        if (!cancelled) logger.error("[ReviewReminder] load failed", err);
       });
     return () => {
       cancelled = true;
     };
-  }, [uid]);
+  }, [uid, loaded, refreshKey, settleOff, write]);
 
-  /** The one switch, written in the new shape only. */
   const updatePrefs = useCallback(
-    async (updates: Partial<ReviewReminderChoice>) => {
-      if (!uid || updates.enabled === undefined) return;
-      const patch = { reviewEnabled: updates.enabled };
+    async ({ enabled }: Partial<ReviewReminderChoice>) => {
+      if (!uid || enabled === undefined) return;
       try {
-        await setDocGuarded(
-          doc(db, "users", uid, "settings", REMINDERS_SETTINGS_DOC),
-          patch,
-          { merge: true }
-        );
-        setStored((current) =>
-          current?.uid === uid
-            ? { ...current, reminders: { ...current.reminders, ...patch } }
-            : current
-        );
+        await saveSwitch(enabled, () => write(enabled), pushOwns);
       } catch (err) {
         logger.error("[ReviewReminder] save failed", err);
         captureError(
@@ -117,18 +138,18 @@ export function useReviewReminderInternal(
         throw err;
       }
     },
-    [uid]
+    [uid, saveSwitch, write, pushOwns]
   );
 
   const ready = !!uid && loaded === uid;
   useEffect(() => {
-    if (!ready || !uid) return;
+    if (!uid || (!ready && !offHere)) return;
     let cancelled = false;
     const reschedule = async () => {
       await cancelNotification(REVIEW_NOTIFICATION_ID).catch((err) => {
         logger.warn("[ReviewReminder] cancel failed", err);
       });
-      if (cancelled || !prefs.enabled || pushOwns !== false) return;
+      if (cancelled || !ready || !prefs.enabled || pushOwns !== false) return;
       const fireAt = nextReviewReminderAt(new Date());
       const week = reviewWeekFor(fireAt);
       const viewed =
@@ -152,6 +173,7 @@ export function useReviewReminderInternal(
         return;
       await scheduleNotification({
         id: REVIEW_NOTIFICATION_ID,
+        uid,
         ...REVIEW_NOTIFICATION,
         scheduleAt: fireAt,
         route: REVIEW_ROUTE,
@@ -163,6 +185,7 @@ export function useReviewReminderInternal(
     };
   }, [
     ready,
+    offHere,
     uid,
     storageUid,
     prefs.enabled,

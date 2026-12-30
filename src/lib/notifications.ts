@@ -1,11 +1,18 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
+import { auth } from "@/lib/firebase";
 import { logger } from "@/lib/logger";
 import { notifyNotificationScheduleChanged } from "./notificationScheduleEvents";
 
 export interface NotificationPayload {
   /** Stable integer ID — lets us cancel or replace a previously scheduled notification */
   id: number;
+  /**
+   * The account it is for, where the caller holds one. Refused once that
+   * account is no longer the one signed in. Left out, it is for whoever is
+   * signed in when it is scheduled.
+   */
+  uid?: string;
   title: string;
   body: string;
   /** If set, schedule for this time. If omitted, fire immediately. */
@@ -49,6 +56,26 @@ const ROUTE_EVENT = "tropos:notification-route";
 
 const isNative = Capacitor.isNativePlatform();
 const webTimers = new Map<number, ReturnType<typeof setTimeout>>();
+
+/* Scheduling waits, for the permission read and then for iOS to take the
+   notification, and a cancel or a sign-out can come in between: it finds
+   nothing to cancel yet, and the notification would be armed after it. So
+   each call notes what had been cancelled when it began, and checks. */
+let allCancels = 0;
+const cancels = new Map<number, number>();
+/** The last call that handed iOS each id, and the account it was for. */
+const sent = new Map<number, { call: number; uid: string | null }>();
+let calls = 0;
+
+const signedIn = () => auth.currentUser?.uid ?? null;
+
+/** Whether a call for this notification, begun now, still stands. */
+function standing(id: number, uid: string | null): () => boolean {
+  const all = allCancels;
+  const one = cancels.get(id) ?? 0;
+  return () =>
+    allCancels === all && (cancels.get(id) ?? 0) === one && signedIn() === uid;
+}
 
 /** The plugin's schedule shapes this module sends. Weekday is iOS's
  *  calendar weekday, 1 = Sunday (`Date.getDay() + 1`). */
@@ -209,17 +236,23 @@ export async function getNotificationPermissionState(): Promise<NotificationPerm
 
 /**
  * Schedule or immediately fire a notification.
- * Returns true on success.
+ * Returns true on success, and false too when it was cancelled, or its
+ * account signed out, before iOS had it.
  */
 export async function scheduleNotification(
   payload: NotificationPayload
 ): Promise<boolean> {
+  const uid = payload.uid ?? signedIn();
+  const stands = standing(payload.id, uid);
+  if (!stands()) return false;
   const granted = await hasNotificationPermission();
-  if (!granted) return false;
+  if (!granted || !stands()) return false;
 
   try {
     if (isNative) {
       const schedule = nativeSchedule(payload);
+      const call = ++calls;
+      sent.set(payload.id, { call, uid });
       await LocalNotifications.schedule({
         notifications: [
           {
@@ -232,10 +265,18 @@ export async function scheduleNotification(
           },
         ],
       });
-      return true;
+      if (stands()) return true;
+      // Cancelled while iOS was taking it: take it off again, unless the
+      // same reminder has been set anew since.
+      if (sent.get(payload.id)?.call === call)
+        await LocalNotifications.cancel({
+          notifications: [{ id: payload.id }],
+        });
+      return false;
     }
 
     if (typeof window !== "undefined" && "Notification" in window) {
+      sent.set(payload.id, { call: ++calls, uid });
       const previous = webTimers.get(payload.id);
       if (previous !== undefined) clearTimeout(previous);
       webTimers.delete(payload.id);
@@ -324,6 +365,7 @@ export async function listenForNotificationRoutes(
  * Web and native both cancel the exact scheduled ID.
  */
 export async function cancelNotification(id: number): Promise<void> {
+  cancels.set(id, (cancels.get(id) ?? 0) + 1);
   const timer = webTimers.get(id);
   if (timer !== undefined) clearTimeout(timer);
   webTimers.delete(id);
@@ -338,17 +380,34 @@ export async function cancelNotification(id: number): Promise<void> {
 }
 
 /**
- * Cancel all scheduled notifications.
+ * Cancel all scheduled notifications, and take the ones already delivered
+ * off the lock screen: a push there can name people.
+ *
+ * With `keep`, only what the account that has just left set: one scheduled
+ * for `keep` since stays (iOS keeps them across launches, and only this
+ * launch's are known by account, so any other goes).
  */
-export async function cancelAllNotifications(): Promise<void> {
-  for (const timer of webTimers.values()) clearTimeout(timer);
-  webTimers.clear();
+export async function cancelAllNotifications({
+  keep,
+}: { keep?: string } = {}): Promise<void> {
+  const kept = (id: number) => !!keep && sent.get(id)?.uid === keep;
+  if (!keep) allCancels++;
+  for (const [id, timer] of webTimers) {
+    if (kept(id)) continue;
+    clearTimeout(timer);
+    webTimers.delete(id);
+  }
   if (!isNative) return;
   try {
-    const pending = await LocalNotifications.getPending();
-    if (pending.notifications.length > 0) {
-      await LocalNotifications.cancel({ notifications: pending.notifications });
-    }
+    if (!keep) await LocalNotifications.removeAllDeliveredNotifications();
+  } catch (err) {
+    logger.error("cancelAllNotifications could not clear delivered", err);
+  }
+  try {
+    const { notifications } = await LocalNotifications.getPending();
+    const gone = notifications.filter(({ id }) => !kept(id));
+    if (gone.length > 0)
+      await LocalNotifications.cancel({ notifications: gone });
   } catch (err) {
     logger.error("cancelAllNotifications failed", err);
   } finally {

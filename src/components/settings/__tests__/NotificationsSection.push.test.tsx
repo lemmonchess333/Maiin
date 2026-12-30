@@ -75,6 +75,7 @@ vi.mock("@/lib/toast", () => ({
   toast: { error: state.error, success: state.success },
 }));
 
+import { OFF_KEPT_HERE } from "@/lib/localReminderChoice";
 import NotificationsSection from "../NotificationsSection";
 
 type Props = ComponentProps<typeof NotificationsSection>;
@@ -93,7 +94,7 @@ function renderSection(overrides: Partial<Props> = {}) {
   const updateReviewReminder = vi.fn(async (patch: unknown) => {
     state.order.push(`review ${JSON.stringify(patch)}`);
   });
-  render(
+  const section = (changed: Partial<Props> = {}) => (
     <NotificationsSection
       inline
       mealReminders={{ ...MEALS_OFF, enabled: true }}
@@ -105,9 +106,15 @@ function renderSection(overrides: Partial<Props> = {}) {
       reviewReminder={{ enabled: true }}
       updateReviewReminder={updateReviewReminder}
       {...overrides}
+      {...changed}
     />
   );
-  return { updateStreakReminder, updateReviewReminder };
+  const view = render(section());
+  return {
+    updateStreakReminder,
+    updateReviewReminder,
+    change: (changed: Partial<Props>) => view.rerender(section(changed)),
+  };
 }
 
 const REMINDER_SWITCHES = [
@@ -442,5 +449,44 @@ describe("NotificationsSection — badges and monthly challenges", () => {
       "Toggle weekly review notification",
     ])
       expect(screen.getByRole("switch", { name })).toBeDisabled();
+  });
+});
+
+describe("NotificationsSection — a switch turned while push is being set up", () => {
+  it("stays as it was turned: the set-up saves how the switches stand then", async () => {
+    state.consent = { ...state.consent, enabled: false };
+    let allow!: (granted: boolean) => void;
+    state.request.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        allow = resolve;
+      })
+    );
+    const { change } = renderSection();
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Toggle Badge unlocked push" })
+    );
+    await waitFor(() => expect(state.request).toHaveBeenCalled());
+    // Off, both, while iOS's sheet is up.
+    change({
+      streakReminder: { enabled: false, time: "20:00" },
+      reviewReminder: { enabled: false },
+    });
+    await act(async () => allow(true));
+    await waitFor(() => expect(state.update).toHaveBeenCalled());
+    expect(state.order).toContain('streak {"enabled":false,"time":"20:00"}');
+    expect(state.order).toContain('review {"enabled":false}');
+  });
+
+  it("says when an Off holds on this phone and the account could not be told", async () => {
+    const { change } = renderSection();
+    change({
+      updateStreakReminder: vi.fn(async () => {
+        throw new Error(OFF_KEPT_HERE);
+      }),
+    });
+    fireEvent.click(streakSwitch());
+    await waitFor(() =>
+      expect(state.error).toHaveBeenCalledWith(OFF_KEPT_HERE)
+    );
   });
 });

@@ -1086,11 +1086,18 @@ export interface UpdateProfileOptions {
  * the push release: a reminder names no one, and sign-out must not wait on a
  * chunk that will not load offline. Loaded on demand so the first chunk does
  * not carry the notifications plugin.
+ *
+ * Twice: before the account is left, and once it has been. Its hooks stay
+ * mounted until the change reaches the screen, and a pass of theirs in
+ * between sets a reminder again. The second time, `incoming` keeps what
+ * the next account has set.
  */
-async function cancelOutgoingAccountReminders(): Promise<void> {
+async function cancelOutgoingAccountReminders(
+  incoming?: string | null
+): Promise<void> {
   try {
     const { cancelAllNotifications } = await import("@/lib/notifications");
-    await cancelAllNotifications();
+    await cancelAllNotifications(incoming ? { keep: incoming } : {});
   } catch (err) {
     logger.warn(
       "[auth] could not cancel the outgoing account's reminders",
@@ -1352,6 +1359,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // let go of it on a sign-out or a switch, however it came about.
       // Loaded only then, so it stays off the cold start.
       if (previousUid !== null && previousUid !== uid) {
+        void cancelOutgoingAccountReminders(uid);
         void import("./runPlacingHistory")
           .then(({ forgetPlacingHistory }) => forgetPlacingHistory())
           .catch(() => {});

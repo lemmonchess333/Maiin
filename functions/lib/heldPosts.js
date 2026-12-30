@@ -22,7 +22,10 @@
  *   - an account restricted or being deleted since publishes nothing;
  *   - one past its author's posts for the day stays private, and any other
  *     goes out under its author's own name and photo (sharedPosts.js);
- *   - an account kept out of discovery shares with its followers only.
+ *   - an account kept out of discovery shares with its followers only;
+ *   - a run's route is cut again by its author's privacy settings as they
+ *     are now (lib/sharedRoute.js): the post may have waited in the phone's
+ *     queue since before a zone was added.
  * It can run any number of times: the request is taken off with the answer,
  * so a second run finds nothing to decide.
  *
@@ -35,6 +38,11 @@ const { flaggedActivityField } = require("./activityModeration");
 const { transactionAccountsLive } = require("./deletionTransactionGuard");
 const discoveryHidden = require("./discoveryHidden");
 const { readShare } = require("./sharedPosts");
+const {
+  activityRouteChanges,
+  readRoutePrivacy,
+  sharesRoute,
+} = require("./sharedRoute");
 
 /** The audiences a post may ask for. firestore.rules takes the same two. */
 const AUDIENCES = Object.freeze(["public", "followers"]);
@@ -92,9 +100,22 @@ async function settleHeldPost({
         data,
       };
 
+    const { authorId } = data;
+    const authored = typeof authorId === "string" && authorId !== "";
     const removed = deleteField();
+    // Whatever else is decided: a post kept private now can be given its
+    // audience back later, by a moderator or by its author.
+    const route =
+      authored && sharesRoute(data)
+        ? activityRouteChanges(
+            data,
+            await readRoutePrivacy({ firestore, tx, uid: authorId }),
+            () => removed
+          )
+        : null;
+
     const settle = (outcome, changes, extra = {}) => {
-      const update = { ...changes, requestedVisibility: removed };
+      const update = { ...route, ...changes, requestedVisibility: removed };
       tx.update(ref, update);
       const after = { ...data, ...update };
       for (const field of Object.keys(update))
@@ -115,8 +136,7 @@ async function settleHeldPost({
         { field }
       );
 
-    const { authorId } = data;
-    if (typeof authorId !== "string" || !authorId) return settle("withheld", {});
+    if (!authored) return settle("withheld", {});
     const restricted = await tx.get(
       firestore.collection("globalRestrictedUids").doc(authorId)
     );

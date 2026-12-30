@@ -19,6 +19,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Camera, X } from "lucide-react";
+import { AccountChangedError, isAccount } from "@/lib/accountCall";
 import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
@@ -199,7 +200,7 @@ export default function SpacePostComposer({
     setBusy(true);
     if (editing) {
       try {
-        const now = await editSpacePost({
+        const now = await editSpacePost(user.uid, {
           spaceId,
           postId: editing.postId,
           body: body.trim(),
@@ -210,6 +211,7 @@ export default function SpacePostComposer({
         onOpenChange(false);
         editing.onEdited(now);
       } catch (err) {
+        if (err instanceof AccountChangedError) return;
         haptic("error");
         logger.warn("[SpacePostComposer] edit not saved", err);
         if (isRestrictedRefusal(err)) showRestrictedToast();
@@ -231,13 +233,14 @@ export default function SpacePostComposer({
       try {
         photoUrl = await uploadSpacePostPhoto(user.uid, photoFile);
       } catch (error) {
+        setBusy(false);
+        if (!isAccount(user.uid)) return;
         haptic("error");
         toast.error(
           error instanceof PhotoRefusedError
             ? error.message
             : "Couldn’t upload the photo. Try again, or remove it to post without it."
         );
-        setBusy(false);
         return;
       }
     }
@@ -253,12 +256,24 @@ export default function SpacePostComposer({
           }
         : {}),
     };
-    const draft = JSON.stringify([spaceId, words, photoPreview]);
+    // The session by its name, not by what is sent of it: a zone's cut
+    // falls a little differently each time it is made (`applyPrivacyZones`),
+    // and the same post sent again must be the same post.
+    const session =
+      attached &&
+      (attached.kind === "run" ? attached.run.id : attached.workout.id);
+    const draft = JSON.stringify([
+      spaceId,
+      words.title,
+      words.body,
+      session,
+      photoPreview,
+    ]);
     if (postRef.current?.draft !== draft) {
       postRef.current = { draft, postId: newSpacePostId(spaceId) };
     }
     try {
-      await publishSpacePost({
+      await publishSpacePost(user.uid, {
         spaceId,
         postId: postRef.current.postId,
         ...words,
@@ -275,6 +290,7 @@ export default function SpacePostComposer({
       onOpenChange(false);
       onPosted?.();
     } catch (err) {
+      if (err instanceof AccountChangedError) return;
       haptic("error");
       logger.warn("[SpacePostComposer] post not made", err);
       if (isRestrictedRefusal(err)) showRestrictedToast();
