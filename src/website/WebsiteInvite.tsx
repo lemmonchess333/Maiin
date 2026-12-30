@@ -89,7 +89,7 @@ export default function WebsiteInvite({ code }: { code: string }) {
         </div>
         <p className="text-muted-foreground">
           After installing, paste it into “Invited by a friend?” during setup.
-          Already finished setup? Open Social, then Find people to use it within
+          Already finished setup? Open Social, then Search, to use it within
           your account’s first 14 days.
         </p>
         <p className="text-muted-foreground">

@@ -95,7 +95,9 @@ function WeightCursor({
 }) {
   const plot = usePlotArea();
   if (!plot) return null;
-  const transition = sliding ? "" : "motion-safe:transition-transform motion-safe:duration-[320ms]";
+  const transition = sliding
+    ? ""
+    : "motion-safe:transition-transform motion-safe:duration-[320ms]";
   return (
     <g className="pointer-events-none text-teal">
       <g className={transition} style={{ transform: `translateX(${cx}px)` }}>
@@ -114,6 +116,16 @@ function WeightCursor({
       </g>
     </g>
   );
+}
+
+/** The day a change is counted from. It names its year when the reading it
+ *  ends on is in a later one: with few weigh-ins the chart goes back past the
+ *  range, so "since 22 Aug" could be last year's August. */
+function sinceLabel(from: string, to: string): string {
+  const day = parseLocalDate(from);
+  return day.getFullYear() === parseLocalDate(to).getFullYear()
+    ? formatDayMonth(day)
+    : formatDayMonthYear(day);
 }
 
 /** A weight at the size of what the page is about. Stone and pounds carry
@@ -234,7 +246,7 @@ export function TrendWeight({
               {"\u00a0· "}
               {delta > 0 ? "+" : "−"}
               {formatBodyWeightDelta(Math.abs(delta), unit, 1)} since{" "}
-              {formatDayMonth(parseLocalDate(data[0].date))}
+              {sinceLabel(data[0].date, latest.date)}
             </>
           )}
         </p>
@@ -386,7 +398,7 @@ export function TrendWeight({
                 {formatBodyWeightDelta(Math.abs(change), unit, 1)}
               </>
             )}{" "}
-            since {formatDayMonth(parseLocalDate(chartData[0].date))}
+            since {sinceLabel(chartData[0].date, selected.date)}
           </p>
         )}
         <p className="text-sm text-muted-foreground" data-testid="weight-line">
@@ -594,11 +606,7 @@ export function TrendWeight({
               x={timeline[index].day}
               y={selected.trend}
               shape={({ cx, cy }) => (
-                <WeightCursor
-                  cx={cx}
-                  cy={cy}
-                  sliding={finger != null}
-                />
+                <WeightCursor cx={cx} cy={cy} sliding={finger != null} />
               )}
             />
             <Scatter

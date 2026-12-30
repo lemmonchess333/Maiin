@@ -7,7 +7,7 @@ import { newAccountAtSetup } from "../helpers/auth";
  * prompts that REPLACED the feed for anyone following nobody. The owner
  * retired it: a new person lands on Explore and sees what people share
  * publicly, under one line on how Following fills, with Follow beside
- * each author and suggested people under Find people.
+ * each author and suggested people under Search.
  * Following, with nobody followed, says so.
  *
  * Fixture: brand-new signup-form account + onboardingComplete patched
@@ -152,17 +152,17 @@ test.describe("new person's feed screenshots", () => {
     await shootBoth(page, "new-user-feed");
   });
 
-  test("Find people suggestions load, and following from a post shows at once", async ({
+  test("Suggested people load in Search, and following from a post shows at once", async ({
     page,
   }) => {
     test.setTimeout(180_000);
     await freshAccountOnFeed(page, "newfeed2");
 
-    // Open Find people and verify suggested accounts resolve cleanly (before
+    // Open Search, on People, and verify suggested accounts resolve cleanly (before
     // 2026-10-01 useSuggestedPeople spun in a read loop; PR #3821 moved
     // suggestions out of the inline feed row into the People overlay).
-    await page.getByRole("button", { name: "Find people" }).first().click();
-    const peopleDialog = page.getByRole("dialog", { name: "People" });
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    const peopleDialog = page.getByRole("dialog", { name: "Search" });
     await expect(
       peopleDialog.getByRole("heading", { name: "Suggested people" })
     ).toBeVisible({ timeout: 30_000 });

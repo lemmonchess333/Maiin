@@ -134,7 +134,7 @@ export type InviteSurface = "setup" | "people";
 
 /** Where a new account can enter a code after setup. */
 export const ENTER_CODE_LATER =
-  "You can enter it again in Social, under Find people.";
+  "You can enter it again in Social, under Search.";
 
 /** Every reason the server refuses with, in words. */
 export const INVITE_REFUSAL_WORDS: Record<string, string> = {
