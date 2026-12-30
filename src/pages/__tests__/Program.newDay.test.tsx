@@ -894,7 +894,8 @@ describe("Train — race-prep phase subtitle and post-race recovery banner", () 
       h.profile = profile;
       h.set(plan);
       renderTrain("/program?day=0");
-      await screen.findByText(plan.workouts[0].exercises[0].name);
+      // Named in the list and in the length preview over it.
+      await screen.findAllByText(plan.workouts[0].exercises[0].name);
       const shown = screen.queryByText("Level suggestion") !== null;
       cleanup();
       return shown;
