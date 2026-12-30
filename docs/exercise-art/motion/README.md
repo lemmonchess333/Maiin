@@ -163,6 +163,7 @@ the owner looks at each batch moving before the next one is paid for.
 | 6, 27 December 2026 | Weighted Chest Dip, Decline Sit-Up, Bodyweight Lunge, Pike Push-Up, Handstand Push-Ups, Barbell Step-Ups, Rowing Machine, Cable Woodchopper, Pistol Squat, Single-Leg Calf Raise, Russian Twist, Ski Erg, Toe Touches, Sissy Squat, Nordic Hamstring Curl, Glute-Ham Raise, Lu Raise, Dragon Flag, Cable Glute Kickback                                                                                                                                                                                                                                                                                                                                      | 20, one redone                    | $4.20  |
 | 7, 28 December 2026 | Mountain Climbers, Treadmill, Incline Treadmill Walk, Bike, StairMaster, Battle Ropes, Farmer's Carry, Dead Bug, Cuban Press, Clean and Press                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 24, two redone                    | $5.04  |
 | 8, 29 December 2026 | Deadlift, Trap Bar Deadlift, Burpees, Walking Dumbbell Lunges, Box Jumps, Jump Rope, Spin Bike, Turkish Get-Up, Man Maker, Swimming                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 60, for these and three held back | $12.60 |
+| 9, 30 December 2026 | Muscle-Ups, Bicycle Crunch, Zottman Curl, Elliptical, Assault Bike, Pec Deck, Reverse-Grip Cable Pushdown                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 29, and three refused             | $6.09  |
 
 What batch 2's redone takes had wrong, none of it caught by the script's
 own check: two came back zoomed in a little, a skull crusher dipped before
@@ -231,15 +232,28 @@ held back when the owner saw them. The Zottman curl's weights turned without
 the hands, the muscle-up was not smooth, and the bicycle crunch twists to one
 side only, as its drawings do.
 
+Batch 9 is those three again and the last four machines. The muscle-up is one
+clip up and one down: six short ones jolted at every join, which a few stills
+do not show, so follow the head from frame to frame. The Zottman's hands turn
+with the weights once each clip waits, then rolls the wrists "like turning a
+door handle". The crunch's two sides differ since its
+[drawings](../releases/2026-12-30-crunch-arms/README.md) do. The elliptical and
+the assault bike are one whole stride and one turn of the pedals, played twice
+at 34 and 36 frames a second. The far foot blurred as it passed the near one in
+the elliptical's best take, so its second half was asked for again from the last
+good frame. The pushdown's machine was
+[redrawn](../releases/2026-12-30-pushdown-stack/README.md) first: its weights
+stood behind a cover and never moved. The filter refused the T-bar row, the
+donkey calf raise and the straight-arm pulldown once more.
+
 A lift whose drawing must change first carries `blocked` with the reason,
-and `form-clips.py` refuses it. One does now: the reverse-grip cable
-pushdown, whose weight stack never moves. Every other machine and cable
-lift's stack was looked at on 24 December 2026, and rises as it should.
+and `form-clips.py` refuses it. None does now. Every machine and cable lift's
+stack was looked at on 24 December 2026, and rises as it should.
 
 `form-clips.json` lists the other 128, the most certain first, each with
 its first and last drawing, the clip's shape and a prompt each way. The
-pairs were picked by looking at the drawings (23 December 2026). Ten stay
-drawings, with the reason beside each. `formClips.test.ts` keeps the list
+pairs were picked by looking at the drawings (23 December 2026). Eight stay
+drawings, with the reason beside each, and the T-bar row was refused. `formClips.test.ts` keeps the list
 whole when an exercise is added.
 
 ```
@@ -253,8 +267,8 @@ its end. Look at every clip all the same: it cannot see a face or a third
 arm. One take of the 73 lifts that are not blocked is 175 clips, about
 9 minutes of video and $36.75; of all 118, 282 clips, 14 minutes and $59.22.
 
-**Sizes.** A video is 76 to 367 KB, 202 KB on average over the 118 there are:
-23 MB in all. A flipbook is 646 KB on average, and one
+**Sizes.** A video is 78 to 425 KB, 211 KB on average over the 125 there are:
+26 MB in all. A flipbook is 646 KB on average, and one
 as smooth as the video would be 1.2 to 2 MB and 60 MB in memory.
 
 The runner (`run-easy`) was made from one clip with its drawing as both the
