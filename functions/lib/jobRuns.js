@@ -12,7 +12,8 @@
  * nothing runs twice) and recorded, and a start with no finish after it is
  * a run that was killed.
  *
- * Read in the Firebase console. The collection has no client rules, so
+ * Read in the Firebase console, and each morning by jobWatch.js, which
+ * emails the owner about a job that failed or stopped. The collection has no client rules, so
  * only the Admin SDK reads or writes it. Writing the record never breaks
  * the job: a failed write is logged and the job goes on.
  */

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import LegalPage from "@/components/legal/LegalPage";
 
 export default function TermsOfService() {
@@ -73,6 +74,12 @@ export default function TermsOfService() {
             cancel or refund App Store purchases on your behalf.
           </li>
           <li>
+            In the UK, you can change your mind within 14 days of subscribing,
+            of a free trial ending or of a yearly renewal, from Purchase History
+            in your Apple Account. After a trial or a renewal, Apple keeps the
+            part of the price for the days you have had.
+          </li>
+          <li>
             Pro bought in the App Store is also covered by Apple’s own terms for
             App Store purchases.
           </li>
@@ -132,8 +139,18 @@ export default function TermsOfService() {
         </ul>
         <p>
           Tropos filters objectionable language out of what is posted. You can
-          report a post, comment or profile, and block the person behind it.
-          Reports are reviewed within 24 hours.
+          report a post, comment or profile, and block the person behind it. You
+          don’t need an account to report something: our{" "}
+          <Link to="/support" className="link-inline">
+            Support page
+          </Link>{" "}
+          has an email for it. Reports are reviewed within 24 hours.
+        </p>
+        <p>
+          When someone reports an intimate image of themselves, or of a person
+          they act for, that was shared without consent, we take it down, and
+          any copies of it, as soon as we can and no later than 48 hours after
+          the report.
         </p>
         <p>
           Content that breaks these rules is removed, and the accounts that post
@@ -141,7 +158,10 @@ export default function TermsOfService() {
         </p>
         <p>
           If we removed something you posted, or restricted your account, you
-          can ask for a review at support@troposfit.com.
+          can ask for a review at support@troposfit.com. Write to the same
+          address to complain about how we handled a report, or about anything
+          on Tropos you think is illegal. We look at every complaint, and at
+          those about an intimate image first.
         </p>
       </section>
 
@@ -222,7 +242,49 @@ export default function TermsOfService() {
 
       <section className="space-y-2">
         <h2 className="text-h3 font-semibold text-foreground">
-          12. Governing Law
+          12. If You Got Tropos from the App Store
+        </h2>
+        <p>
+          These Terms are between you and us, not Apple. Apple’s standard
+          licence for apps covers your right to install and use the app on your
+          Apple devices, and we, not Apple, are responsible for the app and what
+          is in it.
+        </p>
+        <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
+          <li>
+            Support and updates come from us. Apple has no duty to give them.
+          </li>
+          <li>
+            If the app does not do what the law or these Terms promise, you can
+            tell Apple, and Apple will refund the price of the app, if you paid
+            one. Beyond that, as far as the law allows, Apple owes you nothing
+            for the app, and any other claim is ours to deal with.
+          </li>
+          <li>
+            Bring any claim about the app to us, not Apple. That includes a
+            claim that it is faulty, that it breaks a law on safety, consumer
+            rights or privacy, including how it uses Apple Health, or that it
+            copies someone else’s work.
+          </li>
+          <li>
+            You confirm that you are not in a country under a US government
+            embargo or one it lists as supporting terrorism, and that you are
+            not on a US government list of prohibited or restricted people.
+          </li>
+          <li>
+            Keep to the terms of any other company you use with the app, such as
+            your mobile network.
+          </li>
+          <li>
+            Apple and its subsidiaries can enforce these Terms against you, as
+            third-party beneficiaries.
+          </li>
+        </ul>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-h3 font-semibold text-foreground">
+          13. Governing Law
         </h2>
         <p>
           These Terms are governed by the law of England and Wales. If you live
@@ -231,7 +293,7 @@ export default function TermsOfService() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-h3 font-semibold text-foreground">13. Contact</h2>
+        <h2 className="text-h3 font-semibold text-foreground">14. Contact</h2>
         <p>
           Tropos is operated by{" "}
           <strong className="text-foreground">Myles Kennedy</strong>, trading as

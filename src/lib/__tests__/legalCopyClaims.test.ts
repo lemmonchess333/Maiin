@@ -23,7 +23,7 @@
  * to read one number would test the mock.
  */
 import { describe, it, expect } from "vitest";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { AI_CONSENT_COPY } from "@/lib/aiConsent";
@@ -88,16 +88,8 @@ const collapsed = (rel: string) => read(rel).replace(/\s+/g, " ");
 const FIRESTORE_RULES = collapsed("../../../firestore.rules");
 const STORAGE_RULES = collapsed("../../../storage.rules");
 const FUNCTIONS = (name: string) => collapsed(`../../../functions/lib/${name}`);
-/** Where the App Privacy label's answers are written. They are in
- *  `listing.md`; the submission pack (#3418) moves them, row for row, to
- *  `submission-pack.md` and leaves `listing.md` pointing there. Read the
- *  pack once it exists, so the label's claims hold whichever of the two
- *  is merged first. */
-const APP_PRIVACY_LABEL = existsSync(
-  resolve(here, "../../../docs/app-store/submission-pack.md")
-)
-  ? "../../../docs/app-store/submission-pack.md"
-  : "../../../docs/app-store/listing.md";
+/** Where the App Privacy label's answers are written. */
+const APP_PRIVACY_LABEL = "../../../docs/app-store/submission-pack.md";
 
 /** The policy's text between two headings. */
 function policySection(from: string, to: string): string {
@@ -172,6 +164,18 @@ describe("account deletion — both pages, one story", () => {
     expect(PRIVACY_PROSE).toMatch(/background/);
     expect(PRIVACY_PROSE).toMatch(/365 days/);
     expect(PRIVACY_PROSE).not.toMatch(/erased.{0,80}immediately/);
+  });
+
+  it("the Privacy Policy says how long a backup can hold what was deleted", () => {
+    // "Deleted for good" is not true of a backup made the day before. The
+    // number is the one the owner is told to keep backups for.
+    const kept = /daily backup kept (\d+) days/.exec(
+      read("../../../docs/qa/launch-list.md").replace(/\s+/g, " ")
+    )?.[1];
+    expect(kept).toBeDefined();
+    expect(PRIVACY_PROSE).toContain(
+      `Backups of our database, kept so we can repair it after a fault, can hold what you deleted for up to ${kept} more days, and are then deleted too.`
+    );
   });
 
   it("the Terms say the same thing", () => {
@@ -1039,14 +1043,7 @@ describe("what the policy says about the build, food searches, alerts and errors
       .map((f) => readFileSync(resolve(repoRoot, "functions/lib", f), "utf8"))
       .concat(readFileSync(resolve(repoRoot, "functions/index.js"), "utf8"));
     expect(server.some((s) => /openfoodfacts/i.test(s))).toBe(false);
-    // The label's answers: in listing.md, or in the submission pack that
-    // replaces it (listing.md then points there).
-    const label = ["submission-pack.md", "listing.md"]
-      .map((f) => resolve(repoRoot, "docs/app-store", f))
-      .filter((path) => existsSync(path))
-      .map((path) => readFileSync(path, "utf8"))
-      .join(" ")
-      .replace(/\s+/g, " ");
+    const label = read(APP_PRIVACY_LABEL).replace(/\s+/g, " ");
     expect(label).toMatch(
       /Food searches\*\* go from the phone straight to Open Food Facts and are not stored/
     );
@@ -1749,6 +1746,61 @@ describe("section 7: the web checkout is RevenueCat Billing with Stripe", () => 
   });
 });
 
+describe("section 7 names every company the app's own requests reach", () => {
+  const thirdParties = () =>
+    policySection("7. Third-Party Services", "8. Health & Fitness Data");
+
+  /** Who answers at each host index.html lets the app reach, by the name the
+   *  policy gives them. A new host fails here until the policy names it. */
+  const ANSWERS: [host: RegExp, named: RegExp | null][] = [
+    [/(^|\.)troposfit\.com$/, null],
+    [
+      /(^|\.)(googleapis|firebaseio|firebaseapp|appspot|google-analytics|googletagmanager|google|googleusercontent|gstatic)\.com$|(^|\.)analytics\.google\.com$|(^|\.)cloudfunctions\.net$/,
+      /Google/,
+    ],
+    [/(^|\.)openfoodfacts\.org$/, />Open Food Facts:</],
+    [/^tiles\.openfreemap\.org$/, />OpenFreeMap:</],
+    [/^s3\.amazonaws\.com$/, />Amazon Web Services:</],
+    [/^appleid\.cdn-apple\.com$/, />Apple:</],
+  ];
+
+  it("and allows no host the policy does not name", () => {
+    const csp = /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(
+      read("../../../index.html")
+    )![1];
+    const hosts = [...csp.matchAll(/(?:https|wss):\/\/([^\s/;]+)/g)].map((m) =>
+      m[1].replace(/^\*\./, "")
+    );
+    expect(hosts.length).toBeGreaterThan(15);
+    for (const host of new Set(hosts)) {
+      const answer = ANSWERS.find(([pattern]) => pattern.test(host));
+      expect(
+        answer,
+        `${host}: who is that, and does the policy say?`
+      ).toBeTruthy();
+      if (answer?.[1]) expect(thirdParties(), host).toMatch(answer[1]);
+    }
+  });
+
+  it("says Amazon learns the area shown in the flyover, which loads its hills from there", () => {
+    expect(read("../basemap.ts")).toMatch(
+      /"https:\/\/s3\.amazonaws\.com\/elevation-tiles-prod\//
+    );
+    expect(thirdParties()).toMatch(
+      />Amazon Web Services:<\/strong>\{" "\} the shape of the hills in a run’s 3D flyover\. It receives the area of the map being shown and your IP address\./
+    );
+  });
+
+  it("no longer names GitHub, which nothing in the app asks for anything", () => {
+    // The exercise pictures are Tropos's own drawings, in the app.
+    expect(PRIVACY_PROSE).not.toMatch(/GitHub/i);
+    for (const path of sourceFiles("src"))
+      expect(readFileSync(path, "utf8"), path).not.toMatch(
+        /https:\/\/(?:raw\.githubusercontent|[\w-]+\.github)\.com/
+      );
+  });
+});
+
 describe("the Terms keep a UK consumer's rights", () => {
   /* The legal audit (November 2026, its section 9.4) read the Terms against
      the Consumer Rights Act 2015. Each pin below is one of its findings, so
@@ -1784,7 +1836,7 @@ describe("the Terms keep a UK consumer's rights", () => {
   });
 
   it("changes the Terms with notice in the app and a way out, not by use alone", () => {
-    const changes = section("11. Changes to These Terms", "12. Governing Law");
+    const changes = section("11. Changes to These Terms", "12. If You Got");
     expect(changes).not.toMatch(/Continued use/i);
     expect(changes).toMatch(
       /Before a material change takes effect, we tell you about it in the app/
@@ -1806,12 +1858,67 @@ describe("the Terms keep a UK consumer's rights", () => {
     );
   });
 
+  it("says a subscriber can change their mind for 14 days, and where", () => {
+    // The UK's subscription rules of 1 January 2027 give it, and Apple's UK
+    // terms run it: after subscribing, after a trial ends and after a
+    // yearly renewal, the last two less what has been used.
+    const paid = section("4. Subscriptions", "5. Acceptable Use");
+    expect(paid).toMatch(
+      /In the UK, you can change your mind within 14 days of subscribing, of a free trial ending or of a yearly renewal, from Purchase History in your Apple Account\. After a trial or a renewal, Apple keeps the part of the price for the days you have had\./
+    );
+  });
+
   it("numbers its sections in order, with none skipped", () => {
     const numbers = [...TERMS_PROSE.matchAll(/<h2[^>]*> (\d+)\. /g)].map((m) =>
       Number(m[1])
     );
     expect(numbers.length).toBeGreaterThan(10);
     expect(numbers).toEqual(numbers.map((_, i) => i + 1));
+  });
+});
+
+describe("the Terms cover what Apple's standard licence leaves to the app", () => {
+  /* The licence field in App Store Connect stays on Apple's standard
+     agreement (submission-pack.md), so the Terms stand beside it, and say
+     what Apple's own minimum terms ask an app to say. */
+  const appStore = () =>
+    TERMS_PROSE.slice(
+      TERMS_PROSE.indexOf("12. If You Got Tropos from the App Store"),
+      TERMS_PROSE.indexOf("13. Governing Law")
+    );
+
+  it.each([
+    ["who the agreement is with", /between you and us, not Apple\./],
+    ["whose licence covers the app", /Apple’s standard licence for apps/],
+    ["who is responsible", /we, not Apple, are responsible for the app/],
+    ["support", /Apple has no duty to give them/],
+    ["warranty", /Apple will refund the price of the app, if you paid one/],
+    ["claims about the app", /Bring any claim about the app to us, not Apple/],
+    ["Apple Health", /including how it uses Apple Health/],
+    ["other people's work", /that it copies someone else’s work/],
+    ["embargoed countries", /US government embargo/],
+    ["restricted people", /prohibited or restricted people/],
+    ["other companies' terms", /terms of any other company you use/],
+    ["Apple may enforce them", /as third-party beneficiaries/],
+  ])("says %s", (_, clause) => {
+    expect(appStore()).toMatch(clause);
+  });
+
+  it("and the submission pack points at that section by its number", () => {
+    const pack = read("../../../docs/app-store/submission-pack.md");
+    expect(pack).toMatch(
+      /Leave it on Apple's Standard License Agreement[^|]*their section 12 says/
+    );
+  });
+
+  it("the name the website gives is the one in the Contact section", () => {
+    // About's comment and design.md's claims table cite the section.
+    expect(TERMS_PROSE).toMatch(/14\. Contact<\/h2>/);
+    for (const file of [
+      "../../website/pages/About.tsx",
+      "../../../docs/website/design.md",
+    ])
+      expect(read(file), file).toMatch(/Terms[^|\n]*, section 14/);
   });
 });
 
@@ -1846,6 +1953,31 @@ describe("the Terms say what the Online Safety Act asks of a social app", () => 
   it("give a person whose post went or whose account was restricted a way to appeal", () => {
     expect(TERMS_PROSE).toMatch(
       /If we removed something you posted, or restricted your account, you can ask for a review at support@troposfit\.com/
+    );
+  });
+
+  /** Section 7, where reports and complaints are. */
+  const reports = () =>
+    TERMS_PROSE.slice(
+      TERMS_PROSE.indexOf("7. Objectionable Content"),
+      TERMS_PROSE.indexOf("8. Health")
+    );
+
+  it("send someone without an account to the Support page's report (s.20)", () => {
+    expect(reports()).toMatch(
+      /You don’t need an account to report something: our\{" "\} <Link to="\/support" className="link-inline"> Support page <\/Link>\{" "\} has an email for it\./
+    );
+  });
+
+  it("promise an intimate image is gone within 48 hours, copies too (s.10(3A))", () => {
+    expect(reports()).toMatch(
+      /When someone reports an intimate image of themselves, or of a person they act for, that was shared without consent, we take it down, and any copies of it, as soon as we can and no later than 48 hours after the report\./
+    );
+  });
+
+  it("say how to complain, and that an intimate image goes first (s.21)", () => {
+    expect(reports()).toMatch(
+      /Write to the same address to complain about how we handled a report, or about anything on Tropos you think is illegal\. We look at every complaint, and at those about an intimate image first\./
     );
   });
 });

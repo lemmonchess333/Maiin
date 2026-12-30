@@ -75,7 +75,7 @@ describe("a shared post's address (App1 Q51)", () => {
   });
 
   it("sends people to Tropos on the App Store", () => {
-    // Apple ID 6762416918 (docs/app-store/listing.md).
+    // Apple ID 6762416918 (docs/app-store/submission-pack.md).
     expect(APP_STORE_URL).toBe("https://apps.apple.com/app/id6762416918");
   });
 });

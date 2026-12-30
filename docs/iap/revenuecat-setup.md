@@ -48,6 +48,9 @@ store returns "product not found":
      introductory offers are a per-subscription setting._
    - This replaces the old no-card 7-day onboarding grant (closes the M2
      trial-farming finding — slice 6).
+   - On each product, leave **Family Sharing** off (Apple does not let it be
+     turned off again) and set **multiple seats** to No under Purchase
+     Options: neither has been tried with Tropos.
 
 6. **Generate the In-App Purchase key for RevenueCat.** Users & Access →
    **Integrations** (or **Keys**) → **In-App Purchase** → generate a key.
@@ -77,15 +80,18 @@ store returns "product not found":
      (Slice 2's code reads the current Offering's packages to render the paywall,
      so you can re-price/swap products later without an app update.)
 
-6. **Set the transfer behaviour deliberately** (Project settings → "Restore
-   behavior" / transfer behaviour).
-   - _Decision (#1097): choose **"Keep subscription with the original App User
-     ID"** (i.e. do NOT auto-transfer to a new App User ID on conflict)._
-   - Rationale: our App User ID = the Firebase `uid`. A subscription should stay
-     bound to the account that bought it; auto-transfer would let a shared Apple
-     ID silently move Pro between two Tropos accounts. This is the RC-native
-     equivalent of the `appAccountToken` purchaser-binding the 2026-06 audit
-     flagged.
+6. **Set the transfer behaviour deliberately** (Project settings → General →
+   "Handling multiple app user IDs" → "Transferring purchases seen on multiple
+   App User IDs").
+   - Choose **"Transfer if there are no active subscriptions"** (owner,
+     30 December 2026). An account that is paying keeps its Pro, so a shared
+     Apple ID cannot move it. Someone whose old Pro has ended can buy or
+     restore on a new account.
+   - Turn on **"Use a different behavior for sandbox"** and choose
+     **"Transfer to new App User ID"** there, so Restore can be tried on a
+     second account (launch list, phone check 16).
+   - Until then it was "Keep with original App User ID" (#1097). Under that,
+     a returning person who made a new account paid and got nothing.
 
 7. **Collect the three keys:**
    - **Public SDK key** (Apple app → API keys, the `appl_…` public key) — goes
@@ -225,7 +231,9 @@ The app builds the link as `https://pay.rev.cat/<token>/<uid>?package_id=…&ema
 - [x] 7-day free-trial introductory offer on each product (per-product, recorded)
 - [x] RC project linked to App Store Connect via the `.p8` key
 - [x] Entitlement `pro` + an Offering mapping both products as packages
-- [x] Transfer behaviour set to "keep with original App User ID" (recorded)
+- [ ] Transfer behaviour changed to "Transfer if there are no active
+      subscriptions", with the sandbox set apart (B6; launch list, console
+      check 18)
 - [ ] Public SDK key in Vite env; webhook auth secret + REST key in Secret Manager
 - [x] (after slice 3) Webhook configured with the `Authorization` secret
 - [x] (after slice 3, before submission) `REVENUECAT_SANDBOX_UIDS` on both

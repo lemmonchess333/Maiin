@@ -251,49 +251,38 @@ Keep this list and the dependencies the same.
 
 ## Release checklist
 
-1. **Pre-flight:**
-   - `npm run lint` clean
-   - `npx tsc --noEmit` clean
-   - `npm run test` all green
-   - `npm run build` succeeds
-   - `npm run test:e2e` against a clean `npm run preview` server
-2. **Versioning:** bump `version` in `package.json` (drives
-   `__APP_VERSION__` global).
-3. **Web deploy:**
-   - `npm run build`
-   - `firebase deploy --only hosting` (or push to `main` to
-     trigger GitHub Pages workflow at `.github/workflows/deploy.yml`)
-4. **Functions deploy (if `functions/**` changed):\*\*
-   - `firebase deploy --only functions`
-   - The `.github/workflows/deploy-functions.yml` workflow handles
-     this automatically on push.
-5. **Rules deploy (if `firestore.rules` or `storage.rules` changed):**
-   - `firebase deploy --only firestore:rules,storage`
-6. **Native release:**
-   - iOS: archive + upload via Xcode → TestFlight → external
-     testers (24h soak) → App Store submission.
-   - Android: signed AAB → Play Console internal testing → closed
-     testing → production.
+1. **Before you push:** `npm run verify`, everything the required `unit`
+   check blocks on.
+2. **Server, rules, website, preview:** merging to `main` releases them, by
+   Deploy production and nothing else (`docs/agents/ci-cd.md`). Nobody runs
+   `firebase deploy` from their own machine.
+3. **iPhone app:** the version is `version` in `package.json` (it is also
+   `__APP_VERSION__`). `deploy-ios.yml`, run by hand, makes the TestFlight
+   build (`docs/ios-release.md`). What has to be true before it goes to
+   Apple is `docs/qa/launch-list.md`.
 
 ---
 
 ## Incident runbook
 
+Something is broken, or has to stop now:
+[`docs/ops/undo-a-release.md`](docs/ops/undo-a-release.md) says which switch
+turns off what, how to put a release, the rules, the website or a bad iPhone
+build back, how to restore the database, and how long each takes. People's
+data was lost or seen by the wrong person:
+[`docs/legal/breach-plan.md`](docs/legal/breach-plan.md), which has a
+72-hour limit.
+
 ### Symptom: cost spike on Vertex AI
 
-Cause: AI quota bypass or kill switch failed to fire.
-
-Action:
-
-1. Open Firebase console → Remote Config (or `config/flags` doc).
-2. Set `geminiEnabled = false`. The change propagates within ~60s
-   and both `analyzeFood` / `analyzeFoodText` return 503 before
-   touching Vertex.
-3. Inspect Cloud Logging for `Quota check error` lines —
-   PR C made `checkMonthlyQuota` fail-closed, so the only way to
-   spike costs is a kill-switch failure or a deliberate override.
-4. Confirm rollback by hitting the function from a test client;
-   should return 503.
+1. Firestore console → `config/flags` (create the doc if it is not there) →
+   **boolean** field `geminiEnabled` = `false`. The text `"false"` leaves AI
+   on. Within about 60 s `analyzeFood` and `analyzeFoodText` answer 503
+   before they call Vertex.
+2. Take one photo of a meal in the app: the scan says it is unavailable.
+3. Find out why. A daily limit that cannot be read refuses the request
+   (`functions/lib/aiScanQuota.js`), so a spike is many accounts or a bug:
+   each account's reads today are in `scanUsage/{uid}`, field `ai`.
 
 ### Symptom: user reports lost Pro entitlement
 
@@ -362,15 +351,12 @@ Action:
    again; a session already open lasts until its token expires, up to an
    hour.
 
-### Symptom: rollback a native release
+### Roll back a release
 
-1. iOS: App Store Connect → versions → submit a new build with
-   the previous version's commit OR mark the broken version as
-   "removed from sale".
-2. Android: Play Console → release dashboard → halt rollout +
-   re-promote previous release.
-3. Web: revert the merge commit on `main`; GitHub Pages workflow
-   redeploys within ~3 minutes.
+[`docs/ops/undo-a-release.md`](docs/ops/undo-a-release.md) covers the server,
+the rules, the website and the iPhone app. For Android, once it exists: Play
+Console → release dashboard → halt the rollout and promote the previous
+release again.
 
 ---
 

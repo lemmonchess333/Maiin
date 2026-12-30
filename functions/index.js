@@ -145,6 +145,9 @@ exports.getSubscriptionManagementUrl = revenueCat.getSubscriptionManagementUrl;
 // The reminder before a free trial is charged (Sub1, STATUS 2026-10-06).
 exports.trialReminderSweep = require("./trialReminders").trialReminderSweep;
 
+// The morning email when a scheduled job failed or stopped (jobWatch.js).
+exports.dailyJobWatch = require("./jobWatch").dailyJobWatch;
+
 // The pre-run weather strip, from MET Norway through this server (currentWeather.js).
 exports.getCurrentWeather = require("./currentWeather").getCurrentWeather;
 

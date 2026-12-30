@@ -34,7 +34,7 @@ export function renderStaticBody(Page: ComponentType): string {
   const markup = renderToStaticMarkup(
     createElement(MemoryRouter, null, createElement(Page))
   )
-    .replace(/\sclass="[^"]*"/g, "")
+    .replace(/\s(?:class|data-discover)="[^"]*"/g, "")
     .replace(/href="([^"]*)"/g, (whole, href: string) =>
       STATIC_HREF[href] ? `href="${STATIC_HREF[href]}"` : whole
     )

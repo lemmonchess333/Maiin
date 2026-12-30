@@ -1,8 +1,9 @@
 # Pre-launch QA backlog
 
-**The launch gate is `docs/qa/launch-list.md`.** It holds the 48 checks that
-must pass before the App Store submission, cut from this file on 29 November
-2026, and each names the headings here it came from. Every other open row is
+**The launch gate is `docs/qa/launch-list.md`.** It holds the checks that
+must pass before the App Store submission, 48 of them cut from this file on
+29 November 2026, each naming the headings here it came from, and the ones
+added on 30 December 2026. Every other open row is
 after-launch work: tick it when a run proves it, as before. Rows that triage
 found obsolete are ticked with what replaced them. `docs/qa/testflight-script.md`
 (17 October) is the older ordering, superseded by the launch list.
@@ -2251,7 +2252,7 @@ no build has compiled it yet, so this needs the first TestFlight run.
 - [ ] **The App Store label says it.** When filing the privacy label (the row
       under "Privacy and consent for App Review"), Crash Data is collected,
       linked to the user, for app functionality, and not used for tracking
-      (`docs/app-store/listing.md`).
+      (`docs/app-store/submission-pack.md`).
 
 ## Triggers that retry, and saves that will not land (2026-10-20)
 
@@ -2677,8 +2678,8 @@ console.
       a minute, without signing out, every one of those works again, and
       the report in the console shows `restrictionLiftedBy`.
 - [ ] **App Review notes.** If the notes are already in App Store Connect,
-      paste the moderation sentence from `docs/app-store/listing.md`
-      ("…restricting the account so it can't post, comment or follow
+      paste the moderation sentence from
+      `docs/app-store/submission-pack.md` ("…restricting the account so it can't post, comment or follow
       anyone"). This replaces the trial reminder section's notes row.
 
 ## The trial reminder (Sub1, 2026-10-06)
@@ -2742,9 +2743,9 @@ words; these need the operator, a device, or a real trial.
       someone qualified confirms whether Tropos counts as the trader for
       App Store subscriptions sold through Apple as commissionaire. The
       build assumes it does.
-- [x] _(No longer applies, 2026-10-17: Line 205 replaces it ('This replaces the trial reminder section's notes row'). docs/app-store/listing.md:284 now reads 'restricting the account…', not '…disabling the account'.)_ **App Review notes.** If the notes are already in App Store Connect,
+- [x] _(No longer applies, 2026-10-17: Line 205 replaces it ('This replaces the trial reminder section's notes row'). docs/app-store/submission-pack.md now reads 'restricting the account…', not '…disabling the account'.)_ **App Review notes.** If the notes are already in App Store Connect,
       paste the corrected moderation sentence from
-      `docs/app-store/listing.md` ("…removing the content and, where
+      `docs/app-store/submission-pack.md` ("…removing the content and, where
       needed, disabling the account").
 
 ## The emails a person chose (App1 Q55, 2026-11-18)
@@ -2783,7 +2784,7 @@ device, or a real inbox.
       covers these emails too: same sender, same relay registration.
 - [ ] **The App Store privacy label.** App Store Connect → App Privacy:
       add "Developer's Advertising or Marketing" to Email Address and Other
-      Usage Data, as `docs/app-store/listing.md` and
+      Usage Data, as `docs/app-store/submission-pack.md` and
       `ios/App/App/PrivacyInfo.xcprivacy` now say. The emails are
       marketing in the ICO's reading, and Apple's purpose names "sending
       marketing communications directly to your users"; the emails after a
@@ -3061,7 +3062,7 @@ On an iPhone Duo:
 - [ ] **No Face ID anywhere**: the purchase sheet and Sign in with Apple ask
       for Touch ID or the passcode, and no Tropos screen names Face ID.
 - [ ] **App Store screenshots** at 1398 × 2034 (outer) and 2007 × 2853
-      (inner) before the first 27.1 upload, from
+      (inner) before April 2027, when Apple starts asking for them, from
       `app-store.capture.spec.ts` once it has Duo frames.
 
 ## Privacy and consent for App Review (2026-10-04)
@@ -3917,7 +3918,7 @@ Modelled 2026-07-05. Apple's cut dwarfs all infra: at £3.99/mo, Apple takes £0
       which is why this was the highest-leverage item on the list.
       Re-check enrolment annually: Apple requires it and drops you back
       to 30% if the renewal lapses or revenue crosses the threshold.
-- [ ] **Set a Google Cloud budget alert** (GCP Console → Billing → Budgets & alerts): email at, e.g., >£50/mo. Single smoke-detector across Gemini/Vertex, Firebase, and the future ORS proxy. Optionally set a hard Vertex/Gemini quota ceiling.
+- [ ] **Set a Google Cloud budget alert** (now launch list, console check 15; GCP Console → Billing → Budgets & alerts): email at, e.g., >£50/mo. Single smoke-detector across Gemini/Vertex, Firebase, and the future ORS proxy. Optionally set a hard Vertex/Gemini quota ceiling.
 - [x] _(No longer applies, 2026-10-17: ORS was never built: route planning shipped on Mapbox Directions instead (80e1dd6c, #1657, planRunningRoute in functions/index.js ~7521). It is Pro-gated, has per-user limits (isRateLimited 15 aligns / 4 loops per 10 min) and logs provider failures with their HTTP status (routePlanning.failed), which covers the row's intent.)_ _(Retired 2026-11-01: road routing is removed entirely. The owner decided it will not come back on Mapbox; planRunningRoute, functions/lib/routePlanning.js, the MAPBOX_DIRECTIONS_TOKEN binding and the client road actions were deleted, so there is no provider quota left to guard.)_ When Run11 (ORS) ships: wire per-user quota in the proxy (one user can't drain the daily 2,500), log quota-exceeded, and confirm the straight-line fallback fires on 429.
 - [ ] **Confirm the AI food calls log their token counts** (shipped in
       #2558, 2026-10-02). After a Pro photo scan or a Pro typed meal,
@@ -4004,7 +4005,7 @@ The marketing site on top of Q52's page (`docs/website/design.md`): Home, Liftin
 - [ ] **Link previews.** Paste `https://troposfit.com`, `/lifting` and `/pro` into Messages and Slack. Passing: each shows its own title and its own picture (`/og/<page>.jpg`). A shared post's link still shows the post (`publicPostPage`, unchanged).
 - [ ] **Lighthouse on the live site.** Chrome DevTools, Lighthouse, mobile, on Home and Social. Passing: performance 90 or more, accessibility, best practices and SEO 100 (93 to 98 and 100 locally, with Hosting's compression emulated).
 - [ ] **Search Console (owner).** Add troposfit.com as a property, verify it through the domain's DNS, and submit `https://troposfit.com/sitemap.xml`.
-- [ ] **App Store Connect (owner).** Set the listing's Marketing URL to `https://troposfit.com` (docs/app-store/listing.md left it empty until the site had a home page).
+- [ ] **App Store Connect (owner).** Set the listing's Marketing URL to `https://troposfit.com` (it was left empty until the site had a home page).
 - [ ] **The app screens are current.** The site's screens are the newest rig captures on main from 11 to 13 November (`src/website/screens/README.md`); the rig could not run where the site was built. Once it can, capture Home, a lift day, Train's next run, Food and a weekly challenge again on the season athlete's account, add a run with its map for the Running page, and replace the files under the same names.
 
 ## App Review submission checks (launch audit, 2026-11-18)
@@ -4013,14 +4014,13 @@ What `docs/app-store/review-risk-audit.md` found that only the owner, a
 console or a phone can settle before the first submission. The paste-in
 answers are in `docs/app-store/submission-pack.md`.
 
-- [ ] **Decide how a reviewer's test purchase turns Pro on** (2.1(b)). A
-      sandbox purchase grants Pro only to the uids in
-      `REVENUECAT_SANDBOX_UIDS` (`functions/lib/revenueCatEntitlement.js`).
-      Either keep that and put the demo account's uid on it, or let App
-      Store sandbox purchases through for every account (the audit has
-      both). Passing: on a TestFlight build signed in as the demo account,
-      buy Monthly, and the Food camera's photo scan opens without a Pro
-      offer.
+- [ ] **A reviewer's test purchase turns Pro on** (2.1(b)). Decided by the
+      owner on 14 December: an App Store sandbox purchase counts on every
+      account (`OPEN_SANDBOX_STORES` in
+      `functions/lib/revenueCatEntitlement.js`). Passing: on a TestFlight
+      build signed in as the demo account, buy Monthly, and the Food
+      camera's photo scan opens without a Pro offer (launch list, console
+      check 8).
 - [ ] **Apple accounts can delete themselves** (5.1.1(v)). Firebase console
       → Authentication → Sign-in method → Apple: the OAuth code flow is
       filled in (Services ID, Apple Team ID, Key ID, private key). Then on a
@@ -4034,26 +4034,53 @@ answers are in `docs/app-store/submission-pack.md`.
       inside the window with nothing cut off.
 - [ ] **A video for the background modes** (2.5.4). Record a phone pairing a
       heart-rate strap in Settings → Run plan, then a run with the screen
-      locked for two minutes, ending on the summary's route and heart rate.
-      Keep it to attach if App Review asks why the app declares
-      `location` and `bluetooth-central`.
+      locked until a split is spoken aloud, ending on the summary's route and
+      heart rate. Keep it to attach if App Review asks why the app declares
+      `location`, `bluetooth-central` and `audio` (launch list, phone check
+      13).
 - [ ] **The demo account** (2.1(a)). Setup finished, email verified, a few
       weeks of workouts, runs, meals and weigh-ins, following someone, and a
-      member of one Space. Its uid is on
-      `REVENUECAT_SANDBOX_UIDS` (if the guard stays) and
-      `DISCOVERY_HIDDEN_UIDS`, then a Deploy production run.
+      member of one Space. Its uid is on `DISCOVERY_HIDDEN_UIDS`, then a
+      Deploy production run.
 - [ ] **App Store Connect's new questions.** App Compliance → Regulated
-      Medical Devices: No. Age rating: the social media questions and the
-      Shared Location descriptor, as the pack answers them.
-- [ ] **The version matches the build.** `package.json` (1.2.0 on
-      2026-11-18) is the version `deploy-ios.yml` stamps; the App Store
-      Connect version must be the same.
+      Medical Devices: No. Age rating: the social media questions, Contests
+      (Frequent) and the Shared Location descriptor, as the pack answers them.
+- [ ] **The version matches the build.** The version in `package.json` is
+      the one `deploy-ios.yml` stamps; the App Store Connect version must be
+      the same.
 - [ ] **The public pages after PR #3375.** Once troposfit.com shows the App
       Store page, `/privacy`, `/terms` and `/support` still open signed out
       on the phone's browser.
-- [ ] **Texas SB 2420.** A legal call on whether Tropos, rated 16+, must read
-      Apple's Declared Age Range API for accounts in Texas (and Utah and
-      Louisiana as their laws start).
+- [ ] **Texas SB 2420.** Before Tropos is sold in the US: a legal call on
+      whether an app rated 18+ must read Apple's Declared Age Range API for
+      accounts in Texas (and Utah and Louisiana as their laws start).
+
+## Credits, report emails, release alerts and the undo page (2026-12-30)
+
+Affects: Settings → Support & legal → Credits and licences, Support's
+report buttons, the last job of `deploy-production.yml`, `dailyJobWatch`
+(new, `functions/jobWatch.js`), `docs/ops/undo-a-release.md`. Unit tests
+cover the words, the alert's script and which jobs are judged late; these
+need a phone or a real release.
+
+- [ ] **Credits in the app and on the site.** Settings → Support & legal →
+      Credits on the phone. Passing: the list scrolls, every name reads in
+      light, dark and larger text, and a link opens outside the app.
+- [ ] **The report email buttons.** Support → Report by email on the phone,
+      signed out. Passing: Mail opens to support@troposfit.com with a subject
+      and the questions in the body; with no mail app set up, the address is
+      still there to copy.
+- [ ] **A failed release tells you.** The next time a Deploy production run
+      fails on main, one issue called "Production release failing on main"
+      opens, names the part, and closes itself after a release that works.
+- [ ] **Undo a release, once, for practice.** Follow
+      `docs/ops/undo-a-release.md` for a small website change: revert it,
+      release, and time it. Passing: the times on that page are right, or are
+      corrected.
+- [ ] **The morning job email.** The day after `dailyJobWatch` is deployed,
+      Firestore console, `jobRuns/dailyJobWatch`. Passing: `lastOutcome` is
+      "ok" and `lastSummary.checked` is 16, and no email came unless
+      `lastSummary.problems` names a job.
 
 ## Stripe stays DORMANT — web storefront steer at launch (Sub4, locked 2026-07-05)
 
@@ -8615,7 +8642,8 @@ purchase.
       `kind` and `daysSinceSetup` 0, the account's
       `settings/launchEvents` document reads `first_session_saved: true`,
       and a second saved session sends nothing.
-- [ ] **Register the parameters.** In Analytics → Custom definitions, add
+- [ ] **Register the parameters** (now launch list, console check 20). In
+      Analytics → Custom definitions, add
       event-scoped dimensions `kind` and `purchasePlatform` and the metric
       `daysSinceSetup`, or the funnel cannot be cut at 7 days. Passing: the
       three appear in an Exploration.

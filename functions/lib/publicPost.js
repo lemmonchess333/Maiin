@@ -76,8 +76,8 @@ const SHELL_TTL_MS = 5 * 1000;
  *  need. A picture of the card itself would need a renderer here. */
 const PREVIEW_IMAGE = `${PUBLIC_ORIGIN}/icons/icon-512x512.png`;
 
-/** Tropos's Apple ID (docs/app-store/listing.md), for Safari's banner: on
- *  an iPhone with Tropos it offers Open, which hands the app this address,
+/** Tropos's Apple ID (docs/app-store/submission-pack.md), for Safari's
+ *  banner: on an iPhone with Tropos it offers Open, which hands the app this address,
  *  and without it Get. Universal links do not fire for an address opened
  *  in Safari itself, so the banner is that case's way into the app. */
 const APP_STORE_ID = "6762416918";

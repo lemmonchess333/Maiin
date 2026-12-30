@@ -24,20 +24,46 @@ retired features) stays in the backlog as after-launch work. Near-duplicate
 rows are merged into one check here, and each check names the backlog
 headings it came from.
 
-**The count.** 127 backlog rows became 48 checks: 20 on the phone, 13 in
-consoles and 15 an agent can prove from this repo; phone check 21 was
-added on 1 December 2026 and phone check 22 on 19 December. All 15 agent checks were proven on 29 November
-and are ticked below with their evidence. 11 rows were obsolete and are
-ticked in the backlog with what replaced them. The other 824 rows are
-after-launch work.
+**The count.** 127 backlog rows became 48 checks on 29 November: 20 on the
+phone, 13 in consoles and 15 an agent can prove from this repo. The rest
+(824 rows) is after-launch work, and 11 were obsolete. On the owner's yes of
+30 December 2026 the list also holds the App Store pages in order, ten
+console settings that protect the service, a week with outside people and
+what to do on release day. It now has 23 checks on the phone, 23 in
+consoles, 7 for the App Store pages and 15 for an agent.
 
-**How to use it.** Do the console checks first: the Firebase key and Cloud
-Vision unblock phone checks. Then work down the phone list on the newest
-TestFlight build. Tick a check here when it passes, and tick its rows in
-the backlog. If you see something else, note the check and what happened:
-that is a bug report. The App Store submission itself (screenshots,
-agreements, banking and tax) is in `docs/app-store/listing.md`, "Before
-submitting".
+**How to use it.** Follow "In order". Tick a check here when it passes, and
+tick its rows in the backlog. If you see something else, note the check and
+what happened: that is a bug report. What to type into App Store Connect is
+in the [submission pack](../app-store/submission-pack.md).
+
+## In order
+
+Day one is the United Kingdom alone, at £8.99 a month and £39.99 a year.
+Book no creator, gym or press date until App Store Connect says "Pending
+Developer Release".
+
+1. **Start today, because these wait on other people.** The impact
+   assessment for health data and the two Online Safety Act assessments,
+   written, signed and dated before Tropos is submitted, not after launch. A
+   solicitor's read of them, the Privacy Policy and the Terms. The ICO's
+   data protection fee.
+2. **Consoles that need no build:** checks 1 to 7, 10 to 12 and 14 to 23
+   (19 in the week before release), and App Store pages A1 to A5.
+3. **One build.** Merge what ships, then make one TestFlight build from
+   `main`. **The build you test is the build you submit.** If the app
+   changes after it, make a new build and do again the checks the change
+   touches.
+4. **An agent runs its 15 checks again** at that build's commit.
+5. **What needs the build:** console checks 8, 9 and 13, and the photo in
+   check 2. Send the build to Beta App Review the same day, and invite
+   nobody yet.
+6. **Your phone, first what could lock someone out, lose data or take
+   money:** phone checks 2, 3, 9, 11, 13, 14, 16, 17, 19 and 20.
+7. **Then invite about ten outside people for a week** (phone check 23), and
+   do the rest of the phone list meanwhile.
+8. **Submit:** A6 and A7.
+9. **Release:** "Release day", below.
 
 ## Consoles
 
@@ -94,7 +120,8 @@ submitting".
       TestFlight build, and Apple's email after the upload. Passing: no
       ITMS-91053 warning and no request for `NSUserTrackingUsageDescription`;
       Device Family reads iPhone only and the version page asks for iPhone
-      screenshots only; the App Store version is 1.2.0, the build's.
+      screenshots only; the App Store version is the version in
+      `package.json` (1.3.0 today), the same as the build's.
       From: "Privacy and consent for App Review"; "Purchases on iPad,
       iPhone-only, the paywall's prices"; "App Review submission checks".
 - [ ] **10. The subscription review screenshots.** App Store Connect,
@@ -104,7 +131,7 @@ submitting".
       "Unlimited AI food photo logging".
       From: "The trial reminder".
 - [ ] **11. The App Privacy label.** App Store Connect, App Privacy,
-      filled in from `docs/app-store/listing.md` and
+      filled in from `docs/app-store/submission-pack.md` and
       `ios/App/App/PrivacyInfo.xcprivacy`. Passing: every type is linked
       to the user and none is used for tracking; Crash Data is there for
       app functionality; Email Address and Other Usage Data also carry
@@ -120,20 +147,128 @@ submitting".
       Support URL is `https://troposfit.com/support`, the privacy policy URL
       `/privacy`, and the description's footer links `/privacy` and
       `/terms`; Regulated Medical Devices is No; the age rating is answered
-      as `docs/app-store/listing.md` gives it, then raised to 18+. Passing:
-      each link opens signed out from the listing preview on the phone,
-      with its own heading.
+      as `docs/app-store/submission-pack.md` gives it, Contests **Frequent**
+      among them, then raised to 18+. Passing: each link opens signed out
+      from the listing preview on the phone, with its own heading.
       From: "public Terms/Privacy URLs (launch gate)"; "troposfit.com is
       the App Store page, not the app"; "App Review submission checks".
-- [ ] **13. The App Review notes.** Passing: the notes hold the demo
-      account's sign-in, the moderation sentence from
-      `docs/app-store/listing.md` ("…restricting the account so it can't
-      post, comment or follow anyone"), and a line saying the
-      `bluetooth-central` background mode keeps a paired heart rate
-      sensor's readings arriving while a run is recorded with the screen
-      locked. Phone check 13's video is ready to attach if asked.
+- [ ] **13. The App Review notes.** The version page, App Review
+      Information, pasted from `docs/app-store/submission-pack.md` with the
+      demo account's sign-in. Read them once more beside the build. Passing:
+      they name all three background modes (location, a Bluetooth heart rate
+      strap, and spoken run cues), say that running workouts from Apple
+      Health become runs in the account when someone turns that on, and hold
+      the moderation sentence ("…restricting the account so it can't post,
+      comment or follow anyone"). Phone check 13's video is ready to attach
+      if asked.
       From: "A restriction stops what reaches other people"; "A Bluetooth
       heart rate sensor, and easy runs on heart rate".
+
+The rows below were added on 30 December 2026. They are settings that
+protect the service or that people meet on day one.
+
+- [ ] **14. The database is backed up.** Google Cloud console, Firestore,
+      Databases, `(default)`, Disaster recovery, Edit: daily backup kept 14
+      days, and point-in-time recovery on. Turn on delete protection too
+      ([Google's page](https://docs.cloud.google.com/firestore/native/docs/manage-databases)).
+      Then practise once: restore a backup into a second database, time it,
+      and write the time in `docs/ops/undo-a-release.md`. Passing: the page
+      lists a finished backup, all three are on, and the practice is timed.
+- [ ] **15. You hear about spending.** Google Cloud console, Billing,
+      Budgets & alerts, Create budget: £50 a month, the whole project, email
+      at 50%, 90% and 100%. It warns and stops nothing. If you add a cap as
+      well, put it on Vertex AI alone, never on Cloud Functions: that would
+      stop the whole app's server. Passing: the budget is in the list with
+      three alerts and your address.
+- [ ] **16. You hear when something breaks.** Google Cloud console,
+      Monitoring, Alerting, Edit notification channels: add your email.
+      Logs Explorer, `resource.type="cloud_function" severity>=ERROR`,
+      Create alert: at most one email an hour. Monitoring, Uptime checks:
+      `https://troposfit.com` and `https://troposfit.com/support`. GitHub, the
+      repository, Watch: Issues on, since a failed release opens one.
+      Passing: the channel's test email arrives and both uptime checks are
+      green. (The server also emails you at about 06:20 UTC on a morning
+      after a scheduled job failed, was cut off or stopped running. No email
+      means every job is well.)
+- [ ] **17. Nothing reaches `main` unchecked.** GitHub, Settings, Rules,
+      the `main` ruleset: turn on "Require a pull request before merging"
+      (no approvals needed) and add `emulator-tests` beside `unit`.
+      Settings, Environments, `production`: only `main` may deploy. Passing:
+      a pull request with a red `emulator-tests` offers you no merge.
+- [ ] **18. Pro can be bought and restored on a second account.**
+      RevenueCat, Project settings, General, "Handling multiple app user
+      IDs". "Transferring purchases seen on multiple App User IDs": choose
+      "Transfer if there are no active subscriptions". Turn on "Use a
+      different behavior for sandbox" and choose "Transfer to new App User
+      ID" there. Passing: both read so after a reload. Phone check 16 needs
+      it. With the old setting, someone whose Pro had ended could pay on a
+      new account and get nothing.
+- [ ] **19. The Spaces have something in them.** The week before release.
+      Firestore, `system/config`, field `officialUids`: an array holding
+      your own uid. Then, in the app as yourself, write two or three posts in
+      each Space and pin them (`docs/social-activation.md`). Passing: every
+      Space opens on a pinned post. In the first week look each day, and
+      answer every first post.
+- [ ] **20. The launch can be measured.** Google Analytics, Admin, Custom
+      definitions: event-scoped dimensions `kind` and `purchasePlatform`,
+      and the metric `daysSinceSetup`. Before release, because they do not
+      fill in the past. Passing: the three are listed. From release, every
+      Monday, write the week's funnel in a sheet beside App Store installs
+      and RevenueCat trials: Google keeps that detail for two months.
+      From: "Register the parameters".
+- [ ] **21. Support answers as Tropos.** The support Gmail, Settings,
+      Accounts, Send mail as: `support@troposfit.com` through
+      `smtp.resend.com`, username `resend`, and make it the default. Save
+      replies for cancelling, refunds (only Apple gives them), Pro not
+      showing, Apple Health, deleting an account, and Apple's age check.
+      Passing: a test reply arrives from support@troposfit.com.
+- [ ] **22. Someone answers the reports with a deadline.** An email called
+      "Intimate image report, Tropos" has to be dealt with within 48 hours.
+      Passing: your phone notifies you of mail to support@troposfit.com, and
+      you have named who reads it when you are away.
+- [ ] **23. Apple's age check.** In the UK, Apple may ask an adult to prove
+      their age before an 18+ app downloads. On a UK Apple Account that has
+      never confirmed it, tap Get on any 18+ app. Passing: you know what it
+      asks for, and the reply in check 21 says so.
+
+## The App Store pages, in order
+
+What to type is in the [submission pack](../app-store/submission-pack.md).
+Do A1 to A5 now. A6 and A7 wait for the build and the checks on it.
+
+- [ ] **A1. Agreements.** App Store Connect, Business: accept Apple's newest
+      licence agreement (revised 13 October 2026). Passing: no banner asks
+      for anything, Paid Apps reads Active, and bank and tax read complete.
+      EU trader status is needed only before the EU opens.
+- [ ] **A2. Where it is sold.** The app, Pricing and Availability. Price:
+      free. App Availability, Manage: the United Kingdom only. Under "iPhone
+      and iPad Apps on Apple Silicon Mac" and "iPhone and iPad Apps on Apple
+      Vision Pro", untick "Make this app available". Save. Passing: after a
+      reload, one country, and both boxes are empty. Tropos has been tried
+      on neither.
+- [ ] **A3. Age rating and app information.** The app, App Information. The
+      pack's answers: Contests **Frequent**, because the league runs every
+      week, Shared location Yes, Dating No, then raise it to 18+. Regulated
+      Medical Devices No. The licence agreement stays Apple's standard.
+      Passing: the rating reads 18+. Console check 12 has the links.
+- [ ] **A4. The two subscriptions.** Monetization, Subscriptions, Tropos
+      Pro, for Monthly and then Yearly. Price in the UK: **£8.99** and
+      **£39.99**. Introductory offer: free for 1 week. Purchase Options,
+      Edit, "Can a customer purchase multiple seats for this subscription?":
+      No. Family Sharing: leave it off, since it cannot be turned off again.
+      A new review screenshot (console check 10). Passing: both read so
+      after a reload, and phone check 17 shows the same two prices.
+- [ ] **A5. The App Privacy label.** Console check 11, then Publish.
+- [ ] **A6. The version page.** The version is the one in `package.json`
+      (1.3.0 today). Both sets of screenshots, showing the app as it looks
+      now. Name, subtitle, description and keywords from the pack. The notes
+      and the demo sign-in (console check 13). Both subscriptions attached
+      under In-App Purchases and Subscriptions. **Manually release this
+      version.** Passing: Add for Review names no missing field.
+- [ ] **A7. Submit.** Choose the build the phone checks passed on, then
+      Submit for Review. Passing: "Waiting for Review". Apple offers a
+      phased release for updates only, so the first version goes to
+      everyone in the UK when you press release.
 
 ## On the phone
 
@@ -231,13 +366,14 @@ submitting".
       at a crossing for a minute, tap Pause while auto-paused, Resume, and
       run on. Lock the phone again and, at the end, stand until auto-pause
       stops the clock with the phone still locked; unlock and, without
-      moving, tap End and finish. Passing: no straight-line jump across the
-      locked stretch, believable split paces, the clock stopped while you
-      stood, no time counted twice, the clock after unlocking shows the
-      whole run (the End dialog offers Save, not a too-short Discard), and
-      the saved run matches the summary. Film this run (with a strap if
-      you have one) and keep the video for App Review's background-modes
-      question.
+      moving, tap End and finish. Passing: a split is spoken while the
+      phone is locked, no straight-line jump across the locked stretch,
+      believable split paces, the clock stopped while you stood, no time
+      counted twice, the clock after unlocking shows the whole run (the End
+      dialog offers Save, not a too-short Discard), and the saved run
+      matches the summary. Film this run, with the sound of a spoken split
+      on the locked phone (and a strap if you have one), and keep the video
+      for App Review's background-modes question.
       From: "Run recording: pauses, each fix's own time, smoothed climb";
       "A pause while the run is already paused"; "A run that ends
       auto-paused with the screen locked"; "App Review submission checks".
@@ -255,25 +391,29 @@ submitting".
       scrolls to Submit; within a minute "New report: …" reaches
       support@troposfit.com with a link that opens the moderation queue;
       after the block, each account's posts and comments are gone for the
-      other and the profile reads "This profile isn't available".
+      other and the profile reads "This profile isn't available". Signed out,
+      Support's "Report by email" opens a new email to
+      support@troposfit.com with the questions already in it.
       From: "User content moderation for App Review 1.2"; "Blocking both
       ways".
-- [ ] **16. Buy Pro in sandbox, restore it, let it lapse.** Signed in as
-      your own account with a sandbox Apple ID, finish setup to the trial
-      offer and start the trial. Then tap Restore on a second new account
-      with the same Apple ID, and wait for the sandbox subscription to
-      lapse (a few minutes). Passing: Apple's sheet opens and Pro is on at
-      once (a photo scan works), the Pro card shows "Free trial until …"
-      with the last day to cancel, Restore turns Pro on, and after the
-      lapse the account reads Free. A purchase on a fresh account not on
-      `REVENUECAT_SANDBOX_UIDS` also unlocks Pro (only web/Play sandbox
-      links require the allow-list).
+- [ ] **16. Buy Pro in sandbox, restore it, let it lapse.** Do console
+      check 18 first: without it, Restore on a second account is refused.
+      Then, signed in as your own account with a sandbox Apple ID, finish
+      setup to the trial offer and start the trial. Tap Restore on a second
+      new account with the same Apple ID, and wait for the sandbox
+      subscription to lapse (a few minutes). Passing: Apple's sheet opens
+      and Pro is on at once (a photo scan works), the Pro card shows "Free
+      trial until …" with the last day to cancel, Restore turns Pro on, and
+      after the lapse the account reads Free. A purchase on a fresh account
+      not on `REVENUECAT_SANDBOX_UIDS` also unlocks Pro (only web/Play
+      sandbox links require the allow-list).
       From: "Sign-up at the end of setup, then a trial offer (A6)";
       "RevenueCat server side"; "The trial reminder"; "Finishing a lift and
       checkout as one state each".
 - [ ] **17. Prices and the trial match Apple's sheet.** Open Pro and the
-      Pro sheet with a US sandbox Apple ID, then with one that has already
-      used the trial. Passing: every price is in dollars with no £ and
+      Pro sheet with a UK sandbox Apple ID, then with a US one, then with
+      one that has already used the trial. Passing: the UK one reads £8.99 a
+      month and £39.99 a year; the US one is in dollars with no £; each
       matches Apple's sheet; the used ID sees no "7 days free" and a fresh
       one does.
       From: "Purchases on iPad, iPhone-only, the paywall's prices".
@@ -322,8 +462,91 @@ submitting".
       buttons tappable; the bar is back when each closes; and the last
       row of a long page scrolls fully clear of it.
       From: "The iPhone's own tab bar".
+- [ ] **23. A week with about ten outside people.** Added 30 December 2026.
+      People who did not build it: lifters, runners and some who do both, on
+      the build you will submit. App Store Connect, TestFlight: fill in Test
+      Information, send the build to Beta App Review as soon as it exists,
+      and invite by name, not with a public link, once your own checks in
+      step 6 have passed. What to ask, and when, is in `docs/ios-release.md`,
+      "The first week on TestFlight". Passing: a week has gone by, each has
+      saved a session and opened the app the next Monday, and nothing on the
+      stop list is open: a crash, a blocked sign-in or save, lost data, a
+      privacy leak or a safety fault. Everything else waits for an update.
+
+## Release day
+
+Start in the morning, on a day you are free, when App Store Connect says
+"Pending Developer Release". Merge nothing else that day.
+
+- [ ] **Before you press it.** The test alert of console check 16 still
+      arrives. The support inbox is open. The moderation page opens in a
+      browser at the preview's address (`/Maiin/admin/moderation` on GitHub
+      Pages): it does not open in the iPhone app or on troposfit.com. Every
+      Space has its posts.
+- [ ] **Release.** App Store Connect, the version, Release This Version. It
+      can take up to a day to appear.
+- [ ] **The store page.** Open its link signed out, on a phone. Passing: the
+      In-App Purchases list says £8.99 and £39.99, and the age is 18+.
+- [ ] **Install it** on a phone that has never had Tropos, and finish setup.
+- [ ] **Buy Pro with a real card.** Passing: Pro opens at once. Then cancel
+      it: Settings, your name, Subscriptions.
+- [ ] **Turn the website over.** GitHub, Settings, Secrets and variables,
+      Actions, Variables: `APP_RELEASED` = `on`. Then Actions, **Deploy
+      production**, Run workflow. ("Deploy to Firebase Hosting" cannot be run
+      by hand, and changing the variable alone does nothing.) Passing:
+      troposfit.com no longer says "Not on the App Store yet", and its badge
+      opens the store page. The run releases the server and the rules again
+      too, from what is on `main`.
+- [ ] **Close the test.** App Store Connect, TestFlight: remove the outside
+      testers and expire their builds, because Pro costs nothing in
+      TestFlight. Email them the store link: same sign-in, everything is
+      kept, and Pro is now a real trial.
+- [ ] **Look again** that evening and the next morning: the inbox, the
+      moderation page, the error emails, the Spaces, and the store's reviews.
+
+**If something breaks:** [undo a release](../ops/undo-a-release.md).
+
+### If Apple says no
+
+Nothing is lost, and you can send it again.
+
+1. Read which guideline it names, word for word, in App Store Connect, App
+   Review.
+2. If they misunderstood, reply there, with a picture or the video.
+3. If they are right, fix it and submit again. A fault in the words needs no
+   new build. A new build needs the checks the change touches.
+4. Appeal last. Apple allows one appeal for each rejection.
+
+Apple reviews half of all submissions within a day and nine in ten within
+two. Tell nobody a date before it is approved.
+
+## After release
+
+- **Creators, gyms and clubs:** nobody gets Pro, a code or money before they
+  agree by email to start each post with "Ad", say they get Pro free, give no
+  figures for weight lost, make no medical or injury claims, and fix or
+  remove a post when asked. Look at each post the day it goes up, and keep a
+  list with a screenshot. Never offer anything for an App Store rating.
+- **iPhone Duo screenshots before April 2027,** when Apple starts asking for
+  them: 1398 x 2034 and 2007 x 2853. The frames are not in
+  `e2e/screenshots/app-store.capture.spec.ts` yet.
+- **Before the EU opens:** trader status, an EU representative, and the EU
+  part of the [breach plan](../legal/breach-plan.md). Before the US: the
+  Texas question below, and the FTC part.
+- **Library updates once a week.** The automatic merge of them has failed
+  since 3 December, and every merge is a release: one session a week lands
+  them by hand, and the workflow can go.
+- **A second Firebase project to try releases on,** with made-up accounts:
+  about a day's work, and the best next step for the server. Every merge
+  goes straight to the live one today.
 
 ## Proven by an agent
+
+**To be run again before launch.** The newest proof below is of 14 December,
+at `439cad4f1`. The redesign, the new training weeks and later server
+releases came after it. The ticks stand for those commits, not for the build
+you will submit: step 4 of "In order" runs all 15 at that build's commit and
+writes the date here.
 
 Each was checked on 29 November 2026 against `origin/main` at 5ad8f703,
 the GitHub Actions logs and the unit suites. Nothing under `functions/`,
@@ -589,9 +812,11 @@ and large-text fixes #3846). Every check still holds:
 These came up in the triage. None is a pass or a fail, so none is above.
 
 - A lawyer reads the Privacy Policy and the Terms ("What
-  `docs/LAUNCH_TODO.md` still held").
+  `docs/LAUNCH_TODO.md` still held"), and the assessments in step 1.
+- The postal address the Terms, Support and support replies give.
 - Texas SB 2420: whether Tropos must read Apple's Declared Age Range API
-  for accounts in Texas ("App Review submission checks").
+  for accounts in Texas ("App Review submission checks"). It waits until
+  Tropos is sold in the US.
 - Who the "trader" is under the UK subscription rules, before January 2027
   ("The trial reminder").
 - Account deletion leaves the RevenueCat subscriber record ("RevenueCat

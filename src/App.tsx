@@ -179,6 +179,7 @@ const SettingsShoes = lazyRetry(settingsCode["shoes"]);
 const SettingsNotifications = lazyRetry(settingsCode["notifications"]);
 const SettingsHealth = lazyRetry(settingsCode["health"]);
 const SettingsSupportLegal = lazyRetry(settingsCode["support-legal"]);
+const SettingsCredits = lazyRetry(settingsCode["credits"]);
 const SettingsAccount = lazyRetry(settingsCode["account"]);
 const SettingsRecentlyDeleted = lazyRetry(
   settingsCode["recently-deleted-meals"]
@@ -887,6 +888,14 @@ function SignedInRoutes({
                             element={
                               <RouteErrorBoundary>
                                 <SettingsSupportLegal />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/credits"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsCredits />
                               </RouteErrorBoundary>
                             }
                           />

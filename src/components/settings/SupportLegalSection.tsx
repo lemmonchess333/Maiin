@@ -1,5 +1,14 @@
-import { FileText, Flag, HelpCircle, Mail, Scale, Shield } from "lucide-react";
+import {
+  FileText,
+  Flag,
+  Copyright,
+  HelpCircle,
+  Mail,
+  Scale,
+  Shield,
+} from "lucide-react";
 import AccordionSection from "@/components/AccordionSection";
+import { reportHref } from "@/lib/reportMail";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
 
 declare const __APP_VERSION__: string;
@@ -36,25 +45,6 @@ function buildSupportMailto(): string {
   return `mailto:support@troposfit.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-// Moderation contact — App Store Guideline 1.2 requires a
-// published email for reports of objectionable user-generated
-// content. Same `support@troposfit.com` Cloudflare forwarder; the
-// subject prefix lets the inbox sort moderation tickets from
-// general support tickets without a separate alias.
-function buildModerationMailto(): string {
-  const version =
-    typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "unknown";
-  const body = [
-    "Describe the content you’re reporting and where you saw it:",
-    "",
-    "",
-    "---",
-    `App version: ${version}`,
-  ].join("\n");
-  const subject = `Tropos moderation report, v${version}`;
-  return `mailto:support@troposfit.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
-
 interface SupportLegalSectionProps {
   inline?: boolean;
 }
@@ -67,7 +57,7 @@ export default function SupportLegalSection({
       inline={inline}
       icon={<Scale className="size-5 text-primary" />}
       title="Support & legal"
-      subtitle="Help, privacy policy, terms"
+      subtitle="Help, privacy policy, terms, credits"
     >
       <SettingsGroup title="Support">
         <SettingsRow icon={HelpCircle} label="Help" to="/support" />
@@ -81,16 +71,23 @@ export default function SupportLegalSection({
           }
           href={buildSupportMailto()}
         />
+        {/* App Store Guideline 1.2 asks for a published contact for reports
+            of what people post; the Support page has the same email. */}
         <SettingsRow
           icon={Flag}
           label="Report objectionable content"
           description="Opens an email to the same address"
-          href={buildModerationMailto()}
+          href={reportHref()}
         />
       </SettingsGroup>
       <SettingsGroup title="Legal">
         <SettingsRow icon={Shield} label="Privacy Policy" to="/privacy" />
         <SettingsRow icon={FileText} label="Terms of Service" to="/terms" />
+        <SettingsRow
+          icon={Copyright}
+          label="Credits and licences"
+          to="/settings/credits"
+        />
       </SettingsGroup>
     </AccordionSection>
   );

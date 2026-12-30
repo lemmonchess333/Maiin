@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import SupportLegalSection from "../SupportLegalSection";
+import { reportHref } from "@/lib/reportMail";
 
 describe("SupportLegalSection", () => {
   it("offers help, reporting and the legal pages", () => {
@@ -23,13 +24,16 @@ describe("SupportLegalSection", () => {
     );
     expect(
       screen.getByRole("link", { name: /Report objectionable content/ })
-    ).toBeInTheDocument();
+    ).toHaveAttribute("href", reportHref());
     expect(
       screen.getByRole("link", { name: "Privacy Policy" })
     ).toHaveAttribute("href", "/privacy");
     expect(
       screen.getByRole("link", { name: "Terms of Service" })
     ).toHaveAttribute("href", "/terms");
+    expect(
+      screen.getByRole("link", { name: "Credits and licences" })
+    ).toHaveAttribute("href", "/settings/credits");
   });
 
   /* Its "Show me around" replayed Home's first-visit walk, which went with

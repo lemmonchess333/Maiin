@@ -1,8 +1,8 @@
 /**
  * The App Store listing is pasted into App Store Connect by hand, from
- * `docs/app-store/submission-pack.md` (`listing.md` until 18 November
- * 2026, which now points there). Pin what a paste would otherwise find out
- * too late, and the claims in it that the code can contradict.
+ * `docs/app-store/submission-pack.md`, in the order `docs/qa/launch-list.md`
+ * gives. Pin what a paste would otherwise find out too late, and the claims
+ * in both that the code can contradict.
  *
  *  - Each pasteable field fits Apple's limit. App Store Connect refuses
  *    an over-long field at save time, which is the wrong moment to be
@@ -20,15 +20,22 @@
  * the numbers would pull in Capacitor plugins to read a constant.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { EXERCISES } from "@/lib/exercises";
+import { DEFAULT_CONFIG } from "@/components/run/runConfigDefaults";
+import { getFormArtCutout } from "@/lib/formArtCutouts";
+import type { UserProfile } from "@/lib/auth";
+import { PRO_PLANS } from "@/lib/proPlans";
+import { pathAfterSetup, TRIAL_OFFER_PATH } from "@/lib/trialOffer";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) =>
   readFileSync(resolve(here, rel), "utf8").replace(/\r\n/g, "\n");
 
 const LISTING = read("../../../docs/app-store/submission-pack.md");
+const LAUNCH_LIST = read("../../../docs/qa/launch-list.md");
 
 /** Apple's limits (App Store Connect Help → Reference). Characters unless
  *  the unit says bytes; the keywords and the review notes are counted in
@@ -125,6 +132,11 @@ describe("App Store listing: the pasteable fields", () => {
     const description = field("description");
     expect(description).toMatch(/^Terms of Use: https:\/\/\S+\/terms$/m);
     expect(description).toMatch(/^Privacy Policy: https:\/\/\S+\/privacy$/m);
+    // Apple's own licence is the one that covers the app (the field is left
+    // on it), so it is linked beside Tropos's Terms.
+    expect(description).toMatch(
+      /^Apple's standard licence: https:\/\/www\.apple\.com\/legal\/internet-services\/itunes\/dev\/stdeula\/$/m
+    );
   });
 });
 
@@ -244,7 +256,7 @@ describe("App Store listing: claims the code can contradict", () => {
       /shift with each day's training/,
       /Readiness from your sleep and heart rate/,
       /beyond 3 months, plus your score's 12-week trend and breakdown/,
-      /half marathon or longer, after their first week/,
+      /half marathon or longer\. The first week of your first one is free\./,
     ])
       expect(pro).toMatch(gate);
     // The charts line in the paywall's own words, so the two say one thing.
@@ -270,20 +282,145 @@ describe("App Store listing: claims the code can contradict", () => {
     const free = field("description").split("\nTropos Pro\n")[0];
     expect(free).not.toMatch(/half marathon and marathon/);
     expect(free).toMatch(
-      /half marathon or longer are Pro after their first week/
+      /The first week of your first longer plan is free too, and the rest is Pro\./
     );
     expect(read("../racePlanAccess.ts")).toMatch(
       /PRO_RACE_DISTANCES = \["half", "marathon"/
     );
   });
 
-  it("does not show steps on Home, or send the reviewer to an offer after setup", () => {
-    // Steps left Home (App1 Q31) and setup goes straight to Home with no
-    // Pro offer (App1 Q27); the October listing said both.
-    const everything = [...FIELDS.values()].flat().join("\n");
+  it("says the free week is an account's first, not every plan's (2.3.1)", () => {
+    // The week is used up on the profile, so a second race's plan has none.
+    expect(read("../racePlanAccess.ts")).toMatch(
+      /The free week is once per account/
+    );
+    const site = read("../../website/pages/Running.tsx").replace(/\s+/g, " ");
+    expect(site).toMatch(
+      /The first week of your first longer plan is free too, and the rest is part of Pro\./
+    );
+    expect(field("review-notes")).toMatch(/one free week per account/);
+    for (const words of [LISTING, site])
+      expect(words).not.toMatch(/after (?:their|its) first week/i);
+  });
+
+  it("counts the exercises that have a drawing, and does not say all have one (2.3.1)", () => {
+    const drawn = EXERCISES.filter((e) => getFormArtCutout(e.id)).length;
+    expect(drawn).toBeGreaterThan(150);
+    expect(field("description")).toContain("Over 150 drawn exercises.");
+    const site = [
+      read("../../website/pages/Lifting.tsx"),
+      read("../../website/sitePages.ts"),
+    ];
+    for (const words of site)
+      expect(words).toMatch(/over 150 drawn exercises/i);
+    // True again the day every exercise is drawn.
+    expect(drawn).toBeLessThan(EXERCISES.length);
+    for (const words of [LISTING, ...site])
+      expect(words).not.toMatch(
+        /150 exercises, each|(?:form guide|drawing) for every exercise/i
+      );
+  });
+
+  it("does not show steps on Home, which went (App1 Q31)", () => {
     expect(everything).not.toMatch(/steps from Apple Health on Home/i);
-    expect(everything).not.toMatch(/offer shown after setup/i);
     expect(everything).not.toMatch(/shows it on Home/i);
+  });
+
+  it("tells the reviewer what a new account sees when setup ends", () => {
+    // Setup ends on the trial offer for an account that can take one (Biz1
+    // call 3), and the notes went on saying it opened Home.
+    const fresh = {} as UserProfile;
+    const offered = pathAfterSetup(fresh) === TRIAL_OFFER_PATH;
+    const opening = field("review-notes").split("\n")[0];
+    expect(offered).toBe(true);
+    expect(opening).toContain(
+      "then offers a new account a free trial of Pro before Home."
+    );
+    // The demo account has setup behind it, and goes to Home.
+    expect(pathAfterSetup({ subscriptionTier: "pro" } as UserProfile)).toBe(
+      "/"
+    );
+  });
+
+  it("explains every background mode the app asks for (2.5.4)", () => {
+    // A mode in Info.plist and not in the notes is a question from App
+    // Review at best. Audio was missing from both the notes and the check.
+    const modes =
+      /<key>UIBackgroundModes<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(
+        read("../../../ios/App/App/Info.plist")
+      )?.[1] ?? "";
+    const asked = [...modes.matchAll(/<string>([^<]+)<\/string>/g)].map(
+      (match) => match[1]
+    );
+    const says: Record<string, { notes: RegExp; list: RegExp }> = {
+      location: {
+        notes: /Location: a GPS run .* keeps recording/,
+        list: /location/,
+      },
+      "bluetooth-central": {
+        notes: /Bluetooth: .* heart-rate strap/,
+        list: /Bluetooth heart rate/,
+      },
+      audio: {
+        notes:
+          /Audio: spoken cues .*\(run setup > Run controls > Voice cues, on by default\)/,
+        list: /spoken run cues/,
+      },
+    };
+    expect(asked.length).toBeGreaterThan(0);
+    const background = field("review-notes")
+      .split("\nBackground modes\n")[1]
+      .split("\n\n")[0];
+    const check = LAUNCH_LIST.split("**13. The App Review notes.**")[1]
+      .split("- [ ]")[0]
+      .replace(/\s+/g, " ");
+    for (const mode of asked) {
+      expect(says[mode], `no words for "${mode}"`).toBeDefined();
+      expect(background, mode).toMatch(says[mode].notes);
+      expect(check, mode).toMatch(says[mode].list);
+    }
+    // The menu names and the default are the run setup's own.
+    const setup = read("../../components/run/RunSetupModal.tsx");
+    expect(setup).toContain('label: "Voice cues"');
+    expect(setup).toMatch(/>\s*Run controls\s*</);
+    expect(DEFAULT_CONFIG.audioCues).toBe(true);
+  });
+
+  it("says Health runs are stored once someone adds them (5.1.3)", () => {
+    // Run31 reads running workouts and saves them as runs. The notes said
+    // nothing read from Health is ever stored.
+    expect(read("../healthRunCopy.ts")).toContain(
+      'settingsLabel: "Add runs from Apple Health"'
+    );
+    const health = field("review-notes")
+      .split("\nApple Health\n")[1]
+      .split("\n\n")[0];
+    expect(health).toMatch(
+      /running workouts are also read and added to their account as runs, stored like any other run\./
+    );
+    expect(health).toMatch(
+      /Steps, and with Pro sleep, resting heart rate and HRV, .* never stored on our servers\./
+    );
+    const notCollected = LISTING.split("### Data not collected")[1].split(
+      "\n## "
+    )[0];
+    expect(notCollected.replace(/\s+/g, " ")).toContain(
+      'someone who turns on "Add runs from Apple Health" has them saved to their account as runs'
+    );
+  });
+
+  it("answers Contests as Apple defines them, while there is a league", () => {
+    // Apple: "Events that allow users to compete with one another for
+    // rankings, rewards, or the achievement of personal goals", fitness
+    // contests named. The pack said None because nothing has a prize.
+    expect(read("../../features/league/leagueRules.ts")).toContain("GROUP_MIN");
+    const row = LISTING.split("\n").find((line) =>
+      line.startsWith("| Contests ")
+    );
+    expect(row?.split("|")[2].trim()).toBe("Frequent");
+    expect(LAUNCH_LIST.replace(/\s+/g, " ")).toContain(
+      "Contests **Frequent**, because the league runs every week"
+    );
   });
 
   it("says when the league starts, at the code's number", () => {
@@ -346,6 +483,119 @@ describe("App Store listing: claims the code can contradict", () => {
     // of the chooser: structured sessions come from the plan. The
     // description had "long runs and guided runs".
     expect(everything).not.toMatch(/guided run/i);
+  });
+});
+
+describe("the launch list and the papers beside it say what is true today", () => {
+  it("checks the prices the app was built around", () => {
+    // The two UK prices changed in December 2026, and no check would have
+    // noticed the old ones still in App Store Connect.
+    const prices = PRO_PLANS.map((plan) => plan.price);
+    expect(prices).toHaveLength(2);
+    const pages = LAUNCH_LIST.split("**A4. The two subscriptions.**")[1].split(
+      "- [ ]"
+    )[0];
+    for (const price of prices) {
+      expect(pages).toContain(`**${price}**`);
+      expect(LISTING).toContain(price);
+    }
+    // No other price in pounds stands in either, but the budget.
+    for (const text of [LAUNCH_LIST, LISTING])
+      for (const [quoted] of text.matchAll(/£\d+(?:\.\d{2})?/g))
+        expect([...prices, "£50"]).toContain(quoted);
+  });
+
+  it("names the version in package.json, not a number that ages", () => {
+    const version = (
+      JSON.parse(read("../../../package.json")) as { version: string }
+    ).version;
+    for (const text of [LAUNCH_LIST, LISTING]) {
+      const said = [
+        ...text
+          .replace(/\s+/g, " ")
+          .matchAll(/`package\.json` \((\d+\.\d+\.\d+) today\)/g),
+      ].map((match) => match[1]);
+      expect(said.length).toBeGreaterThan(0);
+      for (const number of said) expect(number).toBe(version);
+    }
+  });
+
+  it("sends nobody to the listing file that was emptied", () => {
+    // `listing.md` became a pointer on 18 November 2026, and the launch
+    // list went on sending the owner there for the submission steps.
+    expect(
+      existsSync(resolve(here, "../../../docs/app-store/listing.md"))
+    ).toBe(false);
+    for (const path of [
+      "docs/qa/launch-list.md",
+      "docs/qa/pre-launch-backlog.md",
+      "docs/qa/testflight-script.md",
+      "docs/app-store/submission-pack.md",
+      "docs/website/design.md",
+      "docs/launch/owner-steps-2026-10-14.md",
+      "docs/launch/release-gate-2026-10-31.md",
+      "docs/business/next-steps-2026-11.md",
+      "functions/lib/publicPost.js",
+      "src/lib/publicLinks.ts",
+    ])
+      expect(read(`../../../${path}`), path).not.toMatch(
+        /(?<![\w-])listing\.md/
+      );
+  });
+
+  it("points at headings and files that are there", () => {
+    expect(LISTING).toContain('"The App Store pages, in order"');
+    expect(LAUNCH_LIST).toContain("\n## The App Store pages, in order\n");
+    expect(LAUNCH_LIST).toContain('"The first week on TestFlight"');
+    expect(read("../../../docs/ios-release.md")).toContain(
+      "\n#### The first week on TestFlight\n"
+    );
+    for (const [, target] of LAUNCH_LIST.matchAll(/\]\((\.\.\/[^)#]+)\)/g))
+      expect(
+        existsSync(resolve(here, "../../../docs/qa", target)),
+        target
+      ).toBe(true);
+  });
+
+  it("counts its own checks", () => {
+    const rows = (from: string, to: string) =>
+      (
+        LAUNCH_LIST.split(`\n## ${from}`)[1]
+          .split(`\n## ${to}`)[0]
+          .match(/^- \[[ x]\] \*\*[A\d]/gm) ?? []
+      ).length;
+    const count = LAUNCH_LIST.split("**The count.**")[1].replace(/\s+/g, " ");
+    const phone = rows("On the phone", "Release day");
+    const consoles = rows("Consoles", "The App Store pages");
+    const pages = rows("The App Store pages", "On the phone");
+    const agent = rows("Proven by an agent", "Owner calls");
+    expect(count).toContain(
+      `It now has ${phone} checks on the phone, ${consoles} in consoles, ${pages} for the App Store pages and ${agent} for an agent.`
+    );
+  });
+
+  it("turns the website over by the switch the release reads", () => {
+    const release = LAUNCH_LIST.split("\n## Release day\n")[1].replace(
+      /\s+/g,
+      " "
+    );
+    expect(read("../../../.github/workflows/deploy-hosting.yml")).toContain(
+      "vars.APP_RELEASED != 'on'"
+    );
+    expect(release).toContain("`APP_RELEASED` = `on`");
+    // Hosting is workflow_call only: it cannot be run on its own.
+    expect(read("../../../.github/workflows/deploy-hosting.yml")).not.toContain(
+      "workflow_dispatch"
+    );
+    expect(release).toMatch(/\*\*Deploy production\*\*, Run workflow/);
+  });
+
+  it("checks the analytics fields the app sends", () => {
+    const events = read("../launchEvents.ts");
+    for (const name of ["kind", "purchasePlatform", "daysSinceSetup"]) {
+      expect(LAUNCH_LIST).toContain(`\`${name}\``);
+      expect(events, name).toContain(name);
+    }
   });
 });
 

@@ -122,7 +122,7 @@ export default function LegalPage({
 
         <div
           ref={bodyRef}
-          className="mt-6 max-w-prose space-y-6 text-body leading-relaxed text-foreground/80 [&_h2]:scroll-mt-[calc(var(--safe-top)+60px)] [&_h2]:rounded-md [&_h2]:outline-none"
+          className="mt-6 max-w-prose space-y-6 text-body leading-relaxed break-words text-foreground/80 [&_h2]:scroll-mt-[calc(var(--safe-top)+60px)] [&_h2]:rounded-md [&_h2]:outline-none"
         >
           {children}
         </div>
