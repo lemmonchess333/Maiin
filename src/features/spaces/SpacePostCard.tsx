@@ -9,7 +9,7 @@
  * photoUrl renders when present (written by the PR4 photo slice).
  */
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { doc, type Timestamp } from "firebase/firestore";
 import {
   Ban,
@@ -65,6 +65,7 @@ export default function SpacePostCard({
   onToggleLike,
   commentDelta = 0,
   onOpenComments,
+  spaceContext,
 }: {
   spaceId: string;
   postId: string;
@@ -84,6 +85,8 @@ export default function SpacePostCard({
    *  server-owned value plus this session's delta. */
   commentDelta?: number;
   onOpenComments?: () => void;
+  /** In the joined feed, links to the Space and its post in the author row. */
+  spaceContext?: ReactNode;
 }) {
   const unit = useDistanceUnit();
   // Lift18: the poster's volume, stored in kg, in the reader's unit.
@@ -148,15 +151,10 @@ export default function SpacePostCard({
     }
   };
 
-  return (
-    <article
-      className={cn(
-        "relative rounded-2xl bg-card surface-flat touch-manipulation",
-        menu.open ? "overflow-visible z-10" : "overflow-hidden"
-      )}
-    >
-      {/* Attached-session art: a full-bleed top panel on the card's own
-          flat surface, ActivityCard's hero grammar. */}
+  const attachedSession = (
+    <>
+      {/* Attached session: keep the existing activity art and stats together,
+          below the author's caption. */}
       {isRunAttach &&
         activity &&
         (() => {
@@ -193,7 +191,7 @@ export default function SpacePostCard({
           return (
             <div
               className={cn(
-                "relative border-b border-border/50",
+                "relative border-y border-border/50",
                 hasRunRoute ? "h-24" : "py-3"
               )}
             >
@@ -260,7 +258,7 @@ export default function SpacePostCard({
           return (
             <div
               className={cn(
-                "relative border-b border-border/50 overflow-hidden",
+                "relative border-y border-border/50 overflow-hidden",
                 hasArt ? "h-24" : "py-3"
               )}
             >
@@ -293,7 +291,16 @@ export default function SpacePostCard({
             </div>
           );
         })()}
+    </>
+  );
 
+  return (
+    <article
+      className={cn(
+        "relative rounded-2xl bg-card surface-flat touch-manipulation",
+        menu.open ? "overflow-visible z-10" : "overflow-hidden"
+      )}
+    >
       {/* Padding and gaps in px, so larger text does not take the room
           its own words need. */}
       <div className="p-[16px] space-y-2">
@@ -349,6 +356,7 @@ export default function SpacePostCard({
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            {spaceContext}
           </div>
           {uid && (
             <div className="relative">
@@ -455,7 +463,9 @@ export default function SpacePostCard({
             className="w-full max-h-80 object-cover rounded-xl"
           />
         )}
-
+      </div>
+      {attachedSession}
+      <div className="px-[16px] pb-[16px]">
         {/* Engagement row. SOC-P2c: the hand is a real toggle when the
             page supplies onToggleLike (props for the post — the same
             grammar as the feed's ActivityCard); the count is the stored

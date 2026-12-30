@@ -246,9 +246,8 @@ describe("a lift card's exercise list", () => {
     expect(screen.queryByText("T-Bar Row")).toBeNull();
     expect(screen.queryByText("—")).toBeNull();
     expect(screen.queryByRole("link", { name: /more/ })).toBeNull();
-    // Every exercise done is a row, so no count repeats them (and the
-    // workout's own 4 never shows).
-    expect(exerciseCountShown()).toBeUndefined();
+    // The feed summary counts completed exercises, not the skipped row.
+    expect(exerciseCountShown()).toBe("3");
   });
 
   it("saves as a routine only the exercises it draws", () => {
