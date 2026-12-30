@@ -287,8 +287,10 @@ TestFlight group (`scripts/ios/testflight-build.mjs`, `docs/ios-release.md`).
   marked `.privacySensitive()`. Low.
 - **2.5.19 Hidden or dormant features (new): Risk.**
   - `/diagnostics` and `/admin/moderation` are routes in the production
-    build (`src/App.tsx:1084, 1096`), linked from nowhere; the admin page
-    shows "Not authorised" to anyone not on the admin list
+    build (`src/App.tsx:1084, 1096`). `/diagnostics` is linked from nowhere;
+    since 30 December 2026 moderators, and nobody else, have a row for the
+    admin page in Settings > Support & legal. The page shows "Not
+    authorised" to anyone not on the admin list
     (`src/pages/AdminModeration.tsx:309-311`).
   - The Watch app and Health workout export are compiled into the iPhone
     app but switched off for the App Store build by `TroposConnectedTrainingEnabled = NO`

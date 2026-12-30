@@ -177,7 +177,7 @@ suite("firestore.rules — a restricted account", () => {
       name: "joining a Space",
       write: (uid, c) =>
         setDoc(doc(c, `spaces/runners/members/${uid}`), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
           uid,
         }),
     },

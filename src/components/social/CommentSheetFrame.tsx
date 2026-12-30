@@ -42,6 +42,8 @@ interface CommentSheetFrameProps {
   status: "loading" | "failed" | "empty" | null;
   onRetry: () => void;
   composer: CommentComposerProps;
+  /** The box the comments scroll in. */
+  listRef?: Ref<HTMLDivElement>;
   /** The comments, and anything under them. */
   children: ReactNode;
 }
@@ -62,6 +64,7 @@ export default function CommentSheetFrame({
   status,
   onRetry,
   composer,
+  listRef,
   children,
 }: CommentSheetFrameProps) {
   return (
@@ -79,7 +82,10 @@ export default function CommentSheetFrame({
         </div>
       ) : (
         <>
-          <div className="flex-1 min-h-0 overflow-y-auto px-[16px] py-3 space-y-3">
+          <div
+            ref={listRef}
+            className="flex-1 min-h-0 overflow-y-auto px-[16px] py-3 space-y-3"
+          >
             <CommentListStatus status={status} onRetry={onRetry} />
             {children}
           </div>

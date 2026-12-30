@@ -3,8 +3,9 @@
  * card's count, its empty and failed states, its Send); someone else's
  * comment can be reported (as a `space_post_comment`, the id shape the
  * server validates) and its author blocked; a blocked author's comments are
- * left out; your own comment is deleted after a confirmation inside the
- * sheet; and objectionable text is refused with the sentence the server
+ * left out; your own comment, and anyone's on your own post, is deleted
+ * after a confirmation inside the sheet; the newest are listed first and
+ * the ones before them come on a tap; and objectionable text is refused with the sentence the server
  * refuses it with.
  */
 import { vi, expect, it, describe, afterEach, beforeEach } from "vitest";
@@ -59,13 +60,14 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 const B = vi.hoisted(() => ({
+  ready: true,
   blocked: new Set<string>(),
   addBlocked: vi.fn(),
 }));
 vi.mock("@/hooks/useBlockedUsers", () => ({
   useBlockedUsers: () => ({
     blocked: B.blocked,
-    ready: true,
+    ready: B.ready,
     addBlocked: B.addBlocked,
     removeBlocked: vi.fn(),
   }),
@@ -97,32 +99,43 @@ const MINE = {
   createdAt: null,
 };
 
+/** An answer of the read: the comments oldest first, and where the ones
+ *  before them start. */
+const page = (comments: unknown[], earlier: unknown = null) => ({
+  comments,
+  earlier,
+});
+
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
+  B.ready = true;
   B.blocked = new Set<string>();
   B.addBlocked.mockImplementation((uid: string) => B.blocked.add(uid));
-  H.getSpacePostComments.mockResolvedValue([PRIYA, MINE]);
+  H.getSpacePostComments.mockResolvedValue(page([PRIYA, MINE]));
   H.reportContent.mockResolvedValue({ hidden: false, blocked: false });
   H.blockUser.mockResolvedValue(undefined);
   H.deleteSpacePostComment.mockResolvedValue(undefined);
 });
 
-async function openSheet() {
+async function openSheet(postAuthorId = "author") {
   const onCountChange = vi.fn();
+  const sheet = () => (
+    <SpaceCommentSheet
+      spaceId="runners"
+      postId="p1"
+      postAuthorId={postAuthorId}
+      open
+      onOpenChange={vi.fn()}
+      commentCount={2}
+      onCountChange={onCountChange}
+    />
+  );
+  let rerender!: (ui: ReactNode) => void;
   await act(async () => {
-    render(
-      <SpaceCommentSheet
-        spaceId="runners"
-        postId="p1"
-        open
-        onOpenChange={vi.fn()}
-        commentCount={2}
-        onCountChange={onCountChange}
-      />
-    );
+    ({ rerender } = render(sheet()));
   });
-  return { onCountChange };
+  return { onCountChange, redraw: () => act(async () => rerender(sheet())) };
 }
 
 describe("the sheet, as the feed's", () => {
@@ -132,7 +145,7 @@ describe("the sheet, as the feed's", () => {
   });
 
   it("says a post with no comments has none, as the feed does", async () => {
-    H.getSpacePostComments.mockResolvedValue([]);
+    H.getSpacePostComments.mockResolvedValue(page([]));
     await openSheet();
     expect(screen.getByText("No comments yet")).toBeInTheDocument();
     expect(
@@ -153,6 +166,156 @@ describe("the sheet, as the feed's", () => {
     });
     expect(H.getSpacePostComments).toHaveBeenCalledTimes(2);
     expect(screen.getByText("Strong finish")).toBeInTheDocument();
+  });
+});
+
+describe("a post with more comments than one read", () => {
+  const EARLIER = {
+    id: "c0",
+    authorId: "sam",
+    authorName: "Sam",
+    text: "First",
+    createdAt: null,
+  };
+  const more = () =>
+    screen.getByRole("button", { name: "Show earlier comments" });
+  const texts = () =>
+    screen
+      .getAllByText(/^(First|Strong finish|Thanks)$/)
+      .map((el) => el.textContent);
+
+  it("offers the earlier ones above, and lists them above on a tap", async () => {
+    const cursor = { id: "c1" };
+    H.getSpacePostComments
+      .mockResolvedValueOnce(page([PRIYA, MINE], cursor))
+      .mockResolvedValueOnce(page([EARLIER]));
+    await openSheet();
+    expect(texts()).toEqual(["Strong finish", "Thanks"]);
+    expect(
+      more().compareDocumentPosition(screen.getByText("Strong finish")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    await act(async () => fireEvent.click(more()));
+    expect(H.getSpacePostComments).toHaveBeenLastCalledWith(
+      "runners",
+      "p1",
+      cursor
+    );
+    expect(texts()).toEqual(["First", "Strong finish", "Thanks"]);
+    expect(
+      screen.queryByRole("button", { name: "Show earlier comments" })
+    ).toBeNull();
+  });
+
+  it("offers none when the first read had them all", async () => {
+    await openSheet();
+    expect(
+      screen.queryByRole("button", { name: "Show earlier comments" })
+    ).toBeNull();
+  });
+
+  it("opens at its end, where the newest are, and a short one at its top", async () => {
+    // Each row makes the list 40 px longer.
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(
+      function (this: Element) {
+        return this.querySelectorAll("[data-comment]").length * 40;
+      }
+    );
+    const list = () =>
+      screen.getByText("Thanks").closest("[data-comment]")!.parentElement!;
+    H.getSpacePostComments.mockResolvedValueOnce(page([PRIYA, MINE], {}));
+    // Until the blocks are known no comment is listed.
+    B.ready = false;
+    const { redraw } = await openSheet();
+    expect(screen.queryByText("Thanks")).toBeNull();
+    B.ready = true;
+    await redraw();
+    expect(list().scrollTop).toBe(80);
+    // Once: it is the reader's to move from there.
+    list().scrollTop = 7;
+    await redraw();
+    expect(list().scrollTop).toBe(7);
+
+    cleanup();
+    await openSheet();
+    expect(list().scrollTop).toBe(0);
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the comment being read where it was as rows go in above it", async () => {
+    H.getSpacePostComments
+      .mockResolvedValueOnce(page([PRIYA, MINE], {}))
+      .mockResolvedValueOnce(page([EARLIER]));
+    await openSheet();
+    const list = more().parentElement!;
+    // Each row is 40 px tall, so one more above pushes Priya's down 40.
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const rows = [...list.querySelectorAll("[data-comment]")];
+        return { top: rows.indexOf(this) * 40 - list.scrollTop } as DOMRect;
+      }
+    );
+    list.scrollTop = 12;
+    await act(async () => fireEvent.click(more()));
+    expect(list.scrollTop).toBe(52);
+    vi.restoreAllMocks();
+  });
+
+  it("says it couldn’t load them, keeps the list and offers them again", async () => {
+    H.getSpacePostComments
+      .mockResolvedValueOnce(page([PRIYA], {}))
+      .mockRejectedValueOnce(new Error("offline"));
+    await openSheet();
+    await act(async () => fireEvent.click(more()));
+    expect(toast.error).toHaveBeenCalledWith(
+      "Couldn’t load earlier comments. Try again."
+    );
+    expect(screen.getByText("Strong finish")).toBeInTheDocument();
+    expect(more()).toBeEnabled();
+  });
+
+  it("does not say there are none when only a blocked person’s are read", async () => {
+    B.blocked = new Set(["priya"]);
+    H.getSpacePostComments.mockResolvedValue(page([PRIYA], {}));
+    await openSheet();
+    expect(screen.queryByText("No comments yet")).toBeNull();
+    expect(more()).toBeInTheDocument();
+  });
+});
+
+describe("a comment on your own post", () => {
+  it("can be deleted from its options, whoever wrote it", async () => {
+    const { onCountChange } = await openSheet("me");
+    fireEvent.click(
+      screen.getByRole("button", { name: "More options for Priya’s comment" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Delete comment" }));
+    expect(
+      screen.getByText(/It comes off your post for everyone\./)
+    ).toBeInTheDocument();
+    expect(H.deleteSpacePostComment).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    });
+    expect(H.deleteSpacePostComment).toHaveBeenCalledWith(
+      "runners",
+      "p1",
+      "c1"
+    );
+    expect(onCountChange).toHaveBeenCalledWith(-1);
+    expect(screen.queryByText("Strong finish")).toBeNull();
+  });
+
+  it("cannot be deleted from someone else’s post", async () => {
+    await openSheet();
+    fireEvent.click(
+      screen.getByRole("button", { name: "More options for Priya’s comment" })
+    );
+    expect(
+      screen.getByRole("button", { name: "Report comment" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete comment" })).toBeNull();
   });
 });
 
@@ -277,6 +440,44 @@ describe("the word filter", () => {
     expect(toast.error).toHaveBeenCalledWith(
       `Couldn’t post the comment. ${refusal}`
     );
+  });
+});
+
+describe("a send whose answer was lost", () => {
+  const send = async (text?: string) => {
+    if (text !== undefined)
+      fireEvent.change(screen.getByPlaceholderText("Add a comment…"), {
+        target: { value: text },
+      });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+  };
+  const ids = () => H.addSpacePostComment.mock.calls.map((call) => call[5]);
+
+  it("goes again as the same comment, and is listed once", async () => {
+    const { onCountChange } = await openSheet();
+    H.addSpacePostComment
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce({ commentId: "c9", alreadyPosted: true });
+    await send("Nice one");
+    await send();
+    expect(ids()[0]).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
+    expect(ids()[1]).toBe(ids()[0]);
+    expect(screen.getAllByText("Nice one")).toHaveLength(1);
+    expect(onCountChange.mock.calls).toEqual([[1]]);
+  });
+
+  it("is a new comment when the words changed, or once one has gone", async () => {
+    await openSheet();
+    H.addSpacePostComment
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce({ commentId: "c9" })
+      .mockResolvedValueOnce({ commentId: "c10" });
+    await send("Nice one");
+    await send("Nice one, Priya");
+    await send("Nice one, Priya");
+    expect(new Set(ids()).size).toBe(3);
   });
 });
 

@@ -131,8 +131,8 @@ its test: add the row with the route, and remove it with the page.
 | `settings/SettingsHiddenPosts.tsx`     | `/settings/hidden-posts`           | Hidden posts — the posts hidden from your feed, each with Unhide (App1 Q38)                 |
 | `settings/SettingsCoachVoice.tsx`      | `/settings/coach-voice`            | Who the coach is, and whether they speak on runs and in workouts                            |
 | `settings/SettingsUnitsAppearance.tsx` | `/settings/units-appearance`       | Units and theme                                                                             |
-| `settings/SettingsSupportLegal.tsx`    | `/settings/support-legal`          | Support, legal links, app version                                                           |
-| `AdminModeration.tsx`                  | `/admin/moderation`                | Admin report queue — client gate `VITE_ADMIN_UIDS`, the callable re-checks                  |
+| `settings/SettingsSupportLegal.tsx`    | `/settings/support-legal`          | Support, legal links, and for an admin the moderation queue                                 |
+| `AdminModeration.tsx`                  | `/admin/moderation`                | Admin report queue, off Support & legal — client gate `VITE_ADMIN_UIDS`, callables re-check |
 | `Diagnostics.tsx`                      | `/diagnostics`                     | Operator diagnostics (push, SW update, App Check state) — hidden, unlinked                  |
 | `dev/*.tsx`                            | `/dev/*`                           | Developer labs (brand bake-off, form-motion lab) — not product surfaces                     |
 | `Onboarding.tsx`                       | `/setup`, `*` (fallback)           | Setup: signed out at `/setup`, ending on Save your plan (A6); signed in, `*`                |

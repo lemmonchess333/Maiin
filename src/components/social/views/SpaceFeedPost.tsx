@@ -62,6 +62,7 @@ export default function SpaceFeedPost({
         <SpaceCommentSheet
           spaceId={spaceId}
           postId={postId}
+          postAuthorId={post.authorId}
           open
           onOpenChange={(open) => {
             if (!open) setCommentsOpen(false);

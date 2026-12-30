@@ -27,14 +27,15 @@ const perfScoring = require("./lib/perfScoring");
 // what challenges, lifetime volume and every display surface credit.
 const workoutVolume = require("./lib/workoutVolume");
 
-// Volume-eligibility predicate for saved-run docs. Single shared copy in
-// functions/lib/runEligibility.js (already consumed by index.js). This file
-// previously inlined the same isInvalid / savedAnyway / distance>=50 /
-// duration>=30 rule a third time (the LOW dual-copy finding) — now routed
-// through the shared helper so the rule lives in exactly one place per
-// runtime. The TS source of truth is src/lib/runStatsEligibility.ts
-// (isVolumeEligible); keep all three in lockstep when the rule changes.
-const { isVolumeEligibleRun } = require("./lib/runEligibility");
+// How a person's sessions and meals are read: a few at a time, with only the
+// fields used. `takeRun` keeps the runs that count (lib/runEligibility.js,
+// whose client copy is src/lib/runStatsEligibility.ts).
+const {
+  RUN_FIELDS,
+  dayOf,
+  readNewest,
+  takeRun,
+} = require("./lib/boundedReads");
 const { isActiveMealDoc } = require("./lib/mealDocs");
 const { runsThePlanHolds } = require("./lib/plannedRunDays");
 const { getNutritionPhase } = require("./lib/nutritionPhase");
@@ -207,80 +208,152 @@ function triggerComputeKey(dateStr, todayKey) {
 
 // ── Firestore data fetching ──────────────────
 
+/** The most documents one compute reads of each kind: five weeks at more
+ *  than five sessions a day, a week at more than twenty-eight meals.
+ *  Tropos heuristic. */
+const WINDOW_READ_LIMITS = Object.freeze({
+  workouts: 200,
+  runs: 200,
+  meals: 200,
+  bodyweightLogs: 200,
+});
+
+/** Hard sets, one for each exercise but cardio with a set saved. A hold
+ *  counts: a completed hold is a completed effortful set (the same boundary
+ *  the completion screen's SETS stat holds), and this is a count, not a
+ *  weight. Only the tonnage has a unit to corrupt. */
+function hardSetsOf(exercises) {
+  if (!Array.isArray(exercises)) return 0;
+  return exercises.filter(
+    (ex) =>
+      ex &&
+      String(ex.category || "").toLowerCase() !== "cardio" &&
+      Array.isArray(ex.sets) &&
+      ex.sets.length > 0
+  ).length;
+}
+
+/** What each read uses of a document, and what it keeps (lib/boundedReads.js):
+ *  a workout as its totals, not its sets; a run without its recorded route; a
+ *  meal without its items. Null leaves the document out. */
+const WINDOW_READS = Object.freeze({
+  workouts: {
+    fields: ["date", "format", "totalVolume", "exercises"],
+    take(data) {
+      const date = dayOf(data.date);
+      if (!date) return null;
+      return {
+        date,
+        circuit: isCircuitWorkout(data),
+        tonnageKg: workoutVolume.workoutVolumeKg(data),
+        hardSets: hardSetsOf(data.exercises),
+      };
+    },
+  },
+  runs: {
+    fields: [...RUN_FIELDS, "activityType", "intervalData"],
+    take(data) {
+      const run = takeRun(data);
+      if (!run) return null;
+      const type = String(data.activityType || "").toLowerCase();
+      return {
+        ...run,
+        // Literals here MUST be spellings the client actually writes
+        // (src/types/run.ts `ActivityType`). This compared against
+        // "interval" — a value no run document ever carried, because the
+        // app emits "intervals" — so interval sessions without intervalData
+        // scored no quality bonus. Pinned by __tests__/runQualityTypes.test.js.
+        quality:
+          !!data.intervalData || type === "tempo" || type === "intervals",
+      };
+    },
+  },
+  meals: {
+    fields: ["date", "totalCalories", "totalProtein", "deletedAt"],
+    // Deletion is SOFT, so a meal the person took back is still a document
+    // (lib/mealDocs.js); without this the adherence pass scored it.
+    take(data) {
+      const date = dayOf(data.date);
+      if (!date || !isActiveMealDoc(data)) return null;
+      return {
+        date,
+        totalCalories: Number(data.totalCalories) || 0,
+        totalProtein: Number(data.totalProtein) || 0,
+      };
+    },
+  },
+  bodyweightLogs: {
+    fields: ["date", "weight"],
+    // A malformed log (a missing or non-numeric weight) is left out: an
+    // undefined in the average makes it NaN, not null, which
+    // computeRecoveryScore and computeConfidence both treat as a PRESENT
+    // reading, silently corrupting the recovery delta and inflating the
+    // confidence tier.
+    take(data) {
+      const date = dayOf(data.date);
+      return date && Number.isFinite(data.weight)
+        ? { date, weight: data.weight }
+        : null;
+    },
+  },
+});
+
+/** One of the window's reads. The newest first, so one that meets its limit
+ *  keeps the current week and says that older ones were left out. */
+function readWindow(userRef, uid, name, { field = "date", from, to }) {
+  return readNewest(
+    userRef.collection(name).where(field, ">=", from).where(field, "<=", to),
+    {
+      orderBy: field,
+      limit: WINDOW_READ_LIMITS[name],
+      ...WINDOW_READS[name],
+      onLimit: () =>
+        console.warn("fetchWindowData: read limit reached", {
+          uid,
+          collection: name,
+          limit: WINDOW_READ_LIMITS[name],
+        }),
+    }
+  );
+}
+
 /**
- * Fetch all raw data for a user across a date window (covers both
- * current + baseline ranges in one query so we don't double-fetch).
- * Returns { workouts, runs, meals, bodyweightLogs } as arrays.
+ * What one compute needs of a person's sessions, food and weight. Sessions
+ * go back over the baseline; food only over the current week, the one days
+ * of food are counted in; weight over that week and the one before it.
+ * One read after another, not together: each holds a page in memory at once
+ * (lib/boundedReads.js), and ten people are computed at a time.
+ * Returns { workouts, runs, meals, bodyweightLogs } as arrays of the rows
+ * WINDOW_READS makes.
  */
-async function fetchWindowData(uid, windowStart, windowEnd) {
+async function fetchWindowData(uid, { baselineStart, currentStart, end }) {
   const userRef = db.collection("users").doc(uid);
   // A run is dated by the day it started (`runDayKey`), which can be a day
   // either side of the UTC instant it finished: read a day wider, and the
   // aggregate keeps the runs whose day is in the window.
   const DAY_MS = 86400000;
-  const startTs = admin.firestore.Timestamp.fromDate(
-    new Date(windowStart.getTime() - DAY_MS)
-  );
-  const endTs = admin.firestore.Timestamp.fromDate(
-    new Date(windowEnd.getTime() + DAY_MS)
-  );
+  const instant = (ms) => admin.firestore.Timestamp.fromDate(new Date(ms));
+  const day = (date) => date.toISOString().split("T")[0];
+  const to = day(end);
+  const weekBefore = new Date(currentStart.getTime() - WINDOW_DAYS * DAY_MS);
 
-  const startStr = windowStart.toISOString().split("T")[0];
-  const endStr = windowEnd.toISOString().split("T")[0];
-
-  // The four queries are independent — fan out in parallel rather
-  // than four serial round-trips. Pre-fix this added 4×RTT to every
-  // performance recompute (onWorkoutCreated, onRunCreated, weekly
-  // rollup, daily refresh — fired thousands of times per day at the
-  // target user base).
-  const [workoutsSnap, runsSnap, mealsResult, bwResult] = await Promise.all([
-    userRef
-      .collection("workouts")
-      .where("date", ">=", startStr)
-      .where("date", "<=", endStr)
-      .get(),
-    userRef
-      .collection("runs")
-      .where("completedAt", ">=", startTs)
-      .where("completedAt", "<=", endTs)
-      .get(),
-    userRef
-      .collection("meals")
-      .where("date", ">=", startStr)
-      .where("date", "<=", endStr)
-      .get()
-      .catch(() => null),
-    userRef
-      .collection("bodyweightLogs")
-      .where("date", ">=", startStr)
-      .where("date", "<=", endStr)
-      .get()
-      .catch(() => null),
-  ]);
-
-  const workouts = workoutsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-
-  // Volume-eligibility filter — shared helper (functions/lib/runEligibility.js),
-  // itself a mirror of src/lib/runStatsEligibility.ts. Was a third inline copy
-  // of the isInvalid / savedAnyway / distance>=50 / duration>=30 rule; now
-  // consolidated to the one shared predicate so it can't drift independently.
-  const runs = runsSnap.docs
-    .filter((d) => isVolumeEligibleRun(d.data()))
-    .map((d) => ({ id: d.id, ...d.data() }));
-
-  // Active-meal filter — shared helper (functions/lib/mealDocs.js), itself
-  // a mirror of src/lib/mealTotals.ts:isActiveMealDoc. Same shape as the
-  // runs filter above, and consolidated for the same reason: deletion is
-  // SOFT, so without this the adherence pass scored intake the user had
-  // already retracted.
-  const meals = mealsResult
-    ? mealsResult.docs
-        .filter((d) => isActiveMealDoc(d.data()))
-        .map((d) => ({ id: d.id, ...d.data() }))
-    : [];
-  const bodyweightLogs = bwResult
-    ? bwResult.docs.map((d) => ({ id: d.id, ...d.data() }))
-    : [];
+  const workouts = await readWindow(userRef, uid, "workouts", {
+    from: day(baselineStart),
+    to,
+  });
+  const runs = await readWindow(userRef, uid, "runs", {
+    field: "completedAt",
+    from: instant(baselineStart.getTime() - DAY_MS),
+    to: instant(end.getTime() + DAY_MS),
+  });
+  const meals = await readWindow(userRef, uid, "meals", {
+    from: day(currentStart),
+    to,
+  }).catch(() => []);
+  const bodyweightLogs = await readWindow(userRef, uid, "bodyweightLogs", {
+    from: day(weekBefore),
+    to,
+  }).catch(() => []);
 
   return { workouts, runs, meals, bodyweightLogs };
 }
@@ -308,8 +381,18 @@ async function fetchLifetimeData(uid) {
     await Promise.allSettled([
       userRef.collection("workouts").count().get(),
       userRef.collection("runs").count().get(),
-      userRef.collection("workouts").orderBy("date", "desc").limit(1).get(),
-      userRef.collection("runs").orderBy("completedAt", "desc").limit(1).get(),
+      userRef
+        .collection("workouts")
+        .orderBy("date", "desc")
+        .limit(1)
+        .select("date")
+        .get(),
+      userRef
+        .collection("runs")
+        .orderBy("completedAt", "desc")
+        .limit(1)
+        .select("completedAt")
+        .get(),
     ]);
 
   if (workoutsCountRes.status === "fulfilled") {
@@ -398,7 +481,8 @@ function fullFoodDays(meals, start, end) {
 }
 
 /**
- * Aggregate raw data within an arbitrary date window [start, end).
+ * Aggregate the window's rows (WINDOW_READS) within an arbitrary date
+ * window [start, end).
  * Returns same shape as the legacy weekly aggregate, plus the
  * inclusive day-count for downstream baseline normalisation.
  *
@@ -441,26 +525,14 @@ function aggregateWindow(
   workouts.forEach((w) => {
     const d = new Date(w.date + "T00:00:00Z");
     if (d < start || d >= end) return;
-    if (isCircuitWorkout(w)) {
+    if (w.circuit) {
       circuitSessions++;
       return;
     }
     liftSessions++;
     activeWeeks.add(Math.floor((d.getTime() - start.getTime()) / WEEK_MS));
-    liftTonnage += workoutVolume.workoutVolumeKg(w);
-    (w.exercises || []).forEach((ex) => {
-      const isCardio = (ex.category || "").toLowerCase() === "cardio";
-      (ex.sets || []).forEach((set, idx) => {
-        /* Holds stay IN the hard-set count deliberately: a completed
-           hold is a completed effortful set (the same boundary the
-           completion screen's SETS stat holds), and hard sets is a
-           count, not a weight measure — only the tonnage above had a
-           unit to corrupt. */
-        if (!isCardio && idx === (ex.sets || []).length - 1) {
-          liftHardSets++;
-        }
-      });
-    });
+    liftTonnage += w.tonnageKg;
+    liftHardSets += w.hardSets;
   });
 
   // ── Running ──
@@ -481,15 +553,7 @@ function aggregateWindow(
     runKm += km;
     if (km > runLongKm) runLongKm = km;
     weekLongKm.set(wk, Math.max(weekLongKm.get(wk) || 0, km));
-    const at = (r.activityType || "").toLowerCase();
-    // Literals here MUST be spellings the client actually writes
-    // (src/types/run.ts `ActivityType`). This compared against
-    // "interval" — a value no run document ever carried, because the
-    // app emits "intervals" — so interval sessions without intervalData
-    // scored no quality bonus. Pinned by __tests__/runQualityTypes.test.js.
-    if (r.intervalData || at === "tempo" || at === "intervals") {
-      runQualityCount++;
-    }
+    if (r.quality) runQualityCount++;
   });
 
   // ── Meals ──
@@ -513,12 +577,7 @@ function aggregateWindow(
   const bwPrev = [];
 
   bodyweightLogs.forEach((l) => {
-    // Guard against a malformed log (missing/non-numeric weight): an undefined
-    // pushed here makes avg() return NaN (not null), which computeRecoveryScore
-    // and computeConfidence both treat as a PRESENT reading (NaN != null),
-    // silently corrupting the recovery delta and inflating the confidence tier.
-    if (typeof l.weight !== "number" || !Number.isFinite(l.weight)) return;
-    const d = new Date((l.date || "") + "T00:00:00Z");
+    const d = new Date(l.date + "T00:00:00Z");
     if (d >= start && d < end) bwCurrent.push(l.weight);
     else if (d >= prevStart && d < start) bwPrev.push(l.weight);
   });
@@ -748,15 +807,16 @@ async function computeAndWritePerformanceForUser(
       computeKeyOverride ||
       personTodayKey(timezone, now, options.sessionDay || null);
 
-    // Fetch combined window covering baseline + current + bodyweight prev
-    const { start: baselineStart } = baselineWindow(computeKey);
-    const { end: currentEnd } = currentWindow(computeKey);
-    const rawData = await fetchWindowData(uid, baselineStart, currentEnd);
-    const { workouts, runs, meals, bodyweightLogs } = rawData;
+    // One set of reads covers the baseline and the current window.
+    const { start: cStart, end: cEnd } = currentWindow(computeKey);
+    const { start: bStart, end: bEnd } = baselineWindow(computeKey);
+    const { workouts, runs, meals, bodyweightLogs } = await fetchWindowData(
+      uid,
+      { baselineStart: bStart, currentStart: cStart, end: cEnd }
+    );
     const runDay = (r) => runDayKey(r, timezone);
 
     // Aggregate current rolling window
-    const { start: cStart, end: cEnd } = currentWindow(computeKey);
     const currentAgg = aggregateWindow(
       cStart,
       cEnd,
@@ -768,7 +828,6 @@ async function computeAndWritePerformanceForUser(
     );
 
     // Aggregate baseline window
-    const { start: bStart, end: bEnd } = baselineWindow(computeKey);
     const baselineAgg = aggregateWindow(
       bStart,
       bEnd,
@@ -1029,6 +1088,8 @@ module.exports = {
   // destructure them from _internal keep working against the canonical source.
   _internal: {
     // server-specific
+    WINDOW_READ_LIMITS,
+    WINDOW_READS,
     dateKeyMinusN,
     personTodayKey,
     currentWindow,

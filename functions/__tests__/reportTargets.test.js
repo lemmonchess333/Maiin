@@ -7,6 +7,7 @@ const {
   resolveReportTarget,
   isReportTargetError,
   queueContentHide,
+  queueOrder,
   HIDEABLE_TARGET_TYPES,
   TARGET_TYPES,
 } = require("../lib/reportTargets");
@@ -661,5 +662,29 @@ describe("segment — a segment someone else made", () => {
     });
     expect(outcome).toBe("deleted");
     expect(writes).toEqual([["delete", "segments/hill"]]);
+  });
+});
+
+describe("the moderation queue's order", () => {
+  it("is urgent ones first, and newest first within each part", () => {
+    const report = (id, createdAt, subReason = "Spam") => ({
+      id,
+      createdAt,
+      subReason,
+    });
+    const reports = [
+      report("old", 1),
+      report("urgent-old", 2, "Child safety"),
+      report("undated", null),
+      report("new", 9),
+      report("urgent-new", 8, "Intimate image shared without consent"),
+    ];
+    expect(reports.sort(queueOrder).map((r) => r.id)).toEqual([
+      "urgent-new",
+      "urgent-old",
+      "new",
+      "old",
+      "undated",
+    ]);
   });
 });

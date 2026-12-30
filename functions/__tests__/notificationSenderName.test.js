@@ -37,6 +37,13 @@ describe("senderDisplayName", () => {
     }
   });
 
+  it("is Someone when the word filter refuses the name", async () => {
+    const db = memoryFirestore({
+      "users/u1/public/profile": { displayName: "shit" },
+    });
+    expect(await senderDisplayName(db, "u1")).toBe("Someone");
+  });
+
   it("is cut at the app's name limit", async () => {
     const db = memoryFirestore({
       "users/u1/public/profile": { displayName: "a".repeat(80) },
