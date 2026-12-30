@@ -272,9 +272,15 @@ can send a build straight to that group. Keep the Watch pilot separate.
 Record the commit, version, build number and tester group. Check the
 [launch list](qa/launch-list.md) for the full App Store checks.
 
-**First, two people on the team.** Try a clean install on a small iPhone
-and an upgrade with a saved plan on a phone with a Dynamic Island. Swap
-light and dark. Repeat with larger text and Reduce Motion.
+Fill in Test Information (what Tropos is, what to test, a feedback email)
+and send the build to Beta App Review as soon as it exists, because that
+takes its own time. Invite nobody yet.
+
+**First, the owner,** through the phone checks that could lock someone out,
+lose data or take money (launch list, step 6), and this table. Try a clean
+install on a small iPhone and an upgrade with a saved plan on a phone with
+a Dynamic Island. Swap light and dark. Repeat with larger text and Reduce
+Motion.
 
 | Try this                                                                                  | What to look for                                                                                                                                                                                                   |
 | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -286,20 +292,25 @@ light and dark. Repeat with larger text and Reduce Motion.
 | Decline Health access. On a test device with a known run, allow imports and reopen twice. | A blank step count never claims access was refused. The run appears once. No workout export switch.                                                                                                                |
 | Open Monthly mileage. Preview a locked medal, then reopen the board.                      | The earned tier stays put. Its distance and unit match the threshold. An upgrade turns once on the live board and stays still with Reduce Motion.                                                                  |
 
-**Then 10 people.** Include lifters, runners and people who do both.
-For external testers, wait for any required Beta App Review. Ask
-where they paused in setup and what they think happens next. Check in
+**Then about ten outside people, for a week,** on the build that will be
+submitted. Include lifters, runners and people who do both, none of whom
+built it. Invite each by name, not with a public link: a sandbox purchase
+turns Pro on for anyone holding the build. It is not charged, renews daily
+up to six times and then lapses, so someone who stays the week sees Pro end.
+Ask where they paused in setup and what they think happens next. Check in
 after the first save, the next morning and the following Monday. Compare
 the review with History. On a fresh test account with training planned
 Monday to Friday, log Monday through Wednesday. Skip Thursday and check
 Friday offers a way to keep the streak. Logging a meal on Friday should
 take it to five.
 
-**Expand to 20 after reviewing those first saves.** Pause invitations
-for a crash, blocked sign-in or save, lost or duplicate
-data, a privacy leak or a safety issue. Record the build, model, iOS,
-steps, expected and actual result. Retest the fix on the affected phone
-before expanding. Mark anything untried as untested.
+**Stop only for** a crash, a blocked sign-in or save, lost or duplicate
+data, a privacy leak or a safety issue. Everything else waits for an
+update. Record the build, model, iOS, steps, expected and actual result.
+Retest the fix on the affected phone. Mark anything untried as untested.
+
+**On release day** remove the outside testers or expire their builds, and
+email them the store link (launch list, "Release day").
 
 **What to Test**
 

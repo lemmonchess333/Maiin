@@ -5,6 +5,7 @@ import BrandMark from "@/components/ui/BrandMark";
 import { APP_STORE_URL } from "@/lib/publicLinks";
 import { cn } from "@/lib/utils";
 import { HEADER_PAGES } from "@/website/headerPages";
+import { BEFORE_RELEASE } from "@/website/switches";
 
 /**
  * troposfit.com's header: the lockup (DS8 call 3, the mark beside the
@@ -43,16 +44,18 @@ export default function SiteHeader({
             </NavLink>
           ))}
         </nav>
-        <a
-          href={APP_STORE_URL}
-          className={cn(
-            "hidden md:inline-flex items-center min-h-[44px] px-4 rounded-xl text-sm font-semibold",
-            "bg-stage-foreground text-stage hover:opacity-90 transition-opacity",
-            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
-          )}
-        >
-          Get the app
-        </a>
+        {!BEFORE_RELEASE && (
+          <a
+            href={APP_STORE_URL}
+            className={cn(
+              "hidden md:inline-flex items-center min-h-[44px] px-4 rounded-xl text-sm font-semibold",
+              "bg-stage-foreground text-stage hover:opacity-90 transition-opacity",
+              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+            )}
+          >
+            Get the app
+          </a>
+        )}
         <details ref={menu} className="site-menu md:hidden">
           <summary
             aria-label="Menu"
@@ -72,14 +75,16 @@ export default function SiteHeader({
                   </NavLink>
                 </li>
               ))}
-              <li className="mt-2 pt-2 border-t border-white/10">
-                <a
-                  href={APP_STORE_URL}
-                  className="flex items-center min-h-[48px] px-4 rounded-xl text-base font-semibold hover:bg-white/5"
-                >
-                  Get the app on the App Store
-                </a>
-              </li>
+              {!BEFORE_RELEASE && (
+                <li className="mt-2 pt-2 border-t border-white/10">
+                  <a
+                    href={APP_STORE_URL}
+                    className="flex items-center min-h-[48px] px-4 rounded-xl text-base font-semibold hover:bg-white/5"
+                  >
+                    Get the app on the App Store
+                  </a>
+                </li>
+              )}
             </ul>
           </nav>
         </details>
