@@ -114,7 +114,7 @@ it("keeps one coral-filled action on screen at a time when paused (§14x)", () =
 
   // Before a distance is typed, Save is disabled and Resume carries the coral fill.
   expect(save).toBeDisabled();
-  expect(resume.style.background).toBe("rgb(212, 99, 122)");
+  expect(resume.style.background).toBe("hsl(var(--running-fill))");
 
   // Once a valid distance is entered, Save takes the coral fill and Resume
   // steps back to the quiet grey so two filled buttons never compete.

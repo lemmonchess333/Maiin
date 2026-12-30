@@ -92,6 +92,12 @@ interface RunMapProps {
    */
   coveredBottom?: number;
   /**
+   * Told whether the basemap can't load, by a parent that says so itself:
+   * the live run, in line with its GPS chip and banners, which this map's
+   * own note ran under. Without it the map draws the note.
+   */
+  onTilesUnavailable?: (unavailable: boolean) => void;
+  /**
    * Numbered waypoints at each whole lap along the route: each kilometre,
    * or each mile for a runner who reads miles (`markerUnit`), so the
    * numbers match the splits listed under the map. Append-only: new
@@ -187,6 +193,7 @@ export default function RunMap({
   replayIndex,
   liveControls = false,
   coveredBottom = 0,
+  onTilesUnavailable,
   distanceMarkers = false,
   onMapTap,
   pointsVersion,
@@ -245,6 +252,9 @@ export default function RunMap({
   // line still draws on the dark canvas; we surface a plain note rather than
   // leaving a silent blank map.
   const [tilesUnavailable, setTilesUnavailable] = useState(false);
+  useEffect(() => {
+    onTilesUnavailable?.(tilesUnavailable);
+  }, [onTilesUnavailable, tilesUnavailable]);
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const coneRef = useRef<HTMLDivElement | null>(null);
   const startMarkerRef = useRef<maplibregl.Marker | null>(null);
@@ -1414,27 +1424,26 @@ export default function RunMap({
         </div>
       )}
 
-      {tilesUnavailable && (
+      {tilesUnavailable && !onTilesUnavailable && (
         // Centred, width-constrained pill rather than a full-width top bar.
         // The old `inset-x-2 top-2` strip spanned the whole top edge and
         // painted over the top-left back button on RunDetail (audit #3c).
         // max-w reserves ~8rem (2× a top-4 size-11 corner control) so the
-        // pill can never sit under a corner button in any consumer; in the
-        // active-run map it lines up with the existing centred GPS pills.
+        // pill can never sit under a corner button in any consumer.
         // `--map-overlay-top` is set by a map that runs under the status bar
-        // (the live run's) or under a row of buttons; anywhere else the pill sits 0.5rem down.
+        // (Finding GPS's) or under a row of buttons; anywhere else the pill
+        // sits 0.5rem down.
         // Under 20rem of map (larger text on the phone) the reserve leaves
         // a word no room, and lower down the live run's sheet covers the
         // map. So the pill says only "Map unavailable", on one line, at the
         // map's own size (1em: MapLibre sets this element to 12px, and its
         // credit uses the same) with px padding, at the top right: clear of
-        // the top-left back button and GPS chip at any text size. A saved
-        // run's page has controls top right too, and sets the variable to
-        // start under them. The long copy names the map
-        // alone: a live run has its own GPS chip, and a finished run opened
-        // from history has no GPS to report. Wide-first. The query is in rem,
-        // not em: a container query's em is the container's own 12px, so
-        // 20em never matched.
+        // the top-left back button at any text size. A saved run's page has
+        // controls top right too, and sets the variable to start under them.
+        // The long copy names the map alone: a finished run opened from
+        // history has no GPS to report. Wide-first. The query is in rem, not
+        // em: a container query's em is the container's own 12px, so 20em
+        // never matched.
         <div className="absolute top-[var(--map-overlay-top,0.5rem)] left-1/2 -translate-x-1/2 z-10 w-max max-w-[calc(100%-8rem)] @max-[20rem]:left-auto @max-[20rem]:right-2 @max-[20rem]:translate-x-0 @max-[20rem]:max-w-none @max-[20rem]:whitespace-nowrap @max-[20rem]:px-[12px] @max-[20rem]:py-[8px] @max-[20rem]:text-[1em] rounded-lg bg-black/70 px-3 py-2 text-center text-xs text-white/90 backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-black">
           <span className="@max-[20rem]:hidden">
             Map tiles unavailable. Check your connection.

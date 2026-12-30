@@ -23,7 +23,11 @@ vi.mock("sonner", () => ({
 }));
 
 import { ToastProvider } from "@/components/ToastProvider";
-import { openSheetClearance, SHEET_CLEARANCE_VAR } from "@/lib/toastClearance";
+import {
+  openSheetClearance,
+  RUN_CONTROLS_VAR,
+  SHEET_CLEARANCE_VAR,
+} from "@/lib/toastClearance";
 
 /** A sheet as vaul draws one, resting `top` px from the screen's top. */
 function sheet(top: number, state: "open" | "closed" = "open") {
@@ -62,6 +66,8 @@ describe("the toasts while a sheet is open", () => {
       expect(bottom, key).toMatch(/^max\(/);
       expect(bottom, key).toContain("80px");
       expect(bottom, key).toContain(`var(${SHEET_CLEARANCE_VAR}, 0px)`);
+      // And clear of a live run's buttons, which are no sheet.
+      expect(bottom, key).toContain(`var(${RUN_CONTROLS_VAR}, 0px)`);
     }
     const root = document.documentElement;
     expect(root.style.getPropertyValue(SHEET_CLEARANCE_VAR)).toBe("");

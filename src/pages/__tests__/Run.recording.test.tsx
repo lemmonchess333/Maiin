@@ -208,6 +208,7 @@ vi.mock("@/components/run/RunBottomSheet", () => ({
     onStop,
     onLap,
     onDiscard,
+    onLoweredChange,
     intervalDisplay,
     isPaused,
   }: {
@@ -217,6 +218,7 @@ vi.mock("@/components/run/RunBottomSheet", () => ({
     onStop: () => void;
     onLap?: () => void;
     onDiscard: () => void;
+    onLoweredChange?: (lowered: boolean) => void;
     intervalDisplay?: import("react").ReactNode;
     isPaused: boolean;
   }) => (
@@ -231,6 +233,8 @@ vi.mock("@/components/run/RunBottomSheet", () => ({
       {onLap && <button onClick={onLap}>Lap</button>}
       <button onClick={onStop}>Finish</button>
       <button onClick={onDiscard}>Discard</button>
+      <button onClick={() => onLoweredChange?.(true)}>Lower</button>
+      <button onClick={() => onLoweredChange?.(false)}>Raise</button>
     </>
   ),
 }));
@@ -999,6 +1003,30 @@ describe("a run-walk's announcements", () => {
     await resumeFromSnapshot("active");
     expect(h.distanceCue).toHaveBeenCalled();
     expect(h.timeCue).toHaveBeenCalled();
+  });
+});
+
+describe("the pace gauge while the panel is lowered", () => {
+  it("is in the stack with the run's messages, so it covers none of them", async () => {
+    const { view } = await resumeFromSnapshot("active", {
+      activityType: "tempo",
+      target: { type: "pace", value: 300 },
+    });
+    h.gps.points = Array.from({ length: 41 }, (_, i) =>
+      point(i * 4, Date.now() - (40 - i) * 1000)
+    );
+    view.rerender(tree());
+    const gauge = () =>
+      document.querySelector<HTMLElement>("[data-on-pace]")?.parentElement;
+    // The panel has it while it is up.
+    expect(gauge()).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "Lower" }));
+    const stack = gauge()!.parentElement!;
+    expect(stack).toHaveClass("flex-col");
+    expect([...stack.children].indexOf(gauge()!)).toBe(1);
+    expect(gauge()!.className).not.toMatch(/fixed|absolute/);
+    fireEvent.click(screen.getByRole("button", { name: "Raise" }));
+    expect(gauge()).toBeUndefined();
   });
 });
 

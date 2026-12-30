@@ -148,9 +148,11 @@ describe("full-screen layers clear the status bar", () => {
     expect(run).toMatch(
       /className=\{`fixed inset-0 z-50 flex flex-col pt-\[var\(--safe-top\)\] pl-\[var\(--safe-left\)\] pr-\[var\(--safe-right\)\]/
     );
-    // On the full-bleed map: the GPS chip, the banners, the zoom stack
-    // and the credit start inside the column.
-    expect(run).toContain("left-[calc(var(--safe-left)+1rem)]");
+    // On the full-bleed map: the GPS chip and the banners (one stack), the
+    // zoom stack and the credit start inside the column.
+    expect(run).toContain(
+      "absolute left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] z-30"
+    );
     expect(run).toContain('"--map-overlay-right": "var(--safe-right)"');
     expect(read("components/run/RunMap.tsx")).toContain(
       "right-[calc(var(--map-overlay-right,0px)+0.75rem)]"

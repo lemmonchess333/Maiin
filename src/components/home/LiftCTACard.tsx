@@ -73,6 +73,7 @@ export default function LiftCTACard({
   dayLabel,
   inProgress = null,
   unit = "kg",
+  smallPlates = false,
   variant = "hero",
   readiness = null,
   offerEasier = false,
@@ -104,6 +105,8 @@ export default function LiftCTACard({
   inProgress?: SessionInProgress | null;
   /** The lifter's unit, for the line's loads. */
   unit?: LiftUnit;
+  /** The plan's small plates, which the line's loads round to. */
+  smallPlates?: boolean;
   /** `compact`: the second session of a day with two, under the hero. */
   variant?: "hero" | "compact";
   /** Today's readiness, for the hero's planned day (`useTodayReadiness`),
@@ -147,9 +150,9 @@ export default function LiftCTACard({
   const line = useMemo(
     () =>
       state === "planned"
-        ? liftHeroLine(nextWorkout.exercises, unit, lastSetsOf)
+        ? liftHeroLine(nextWorkout.exercises, unit, lastSetsOf, smallPlates)
         : null,
-    [state, nextWorkout.exercises, unit, lastSetsOf]
+    [state, nextWorkout.exercises, unit, lastSetsOf, smallPlates]
   );
   const focus = muscleGroups ? focusPhrase(muscleGroups) : "";
   /* The day's muscles as words, then its minutes; with no muscles to

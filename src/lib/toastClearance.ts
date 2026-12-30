@@ -16,6 +16,12 @@ export const OPEN_SHEET_SELECTOR = '[data-vaul-drawer][data-state="open"]';
 /** The CSS variable the toaster's bottom offset reads (ToastProvider). */
 export const SHEET_CLEARANCE_VAR = "--toast-sheet-clearance";
 
+/** The room a live run's buttons take at the foot of the screen, set by the
+ *  run panel while it is up (RunBottomSheet). The panel is part of the page
+ *  and not one of the sheets above, so a toast sat on its buttons: "Lap 1"
+ *  covered Lock, Lap and Finish for the 3 s it was shown. */
+export const RUN_CONTROLS_VAR = "--run-controls-height";
+
 /**
  * How far above the screen's bottom edge the highest open sheet's top edge
  * stands, in px: 0 with no sheet open. Read from where the sheet rests

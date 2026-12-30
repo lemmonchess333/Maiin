@@ -44,10 +44,13 @@ const RAY_MASK = "radial-gradient(circle, #000 0%, transparent 60%)";
 export function BadgeEarnedContent({
   badge,
   onDismiss,
+  onRevealed,
   inline = false,
 }: {
   badge: EarnedBadge;
   onDismiss: () => void;
+  /** The seal is broken and the badge is on screen. */
+  onRevealed?: () => void;
   inline?: boolean;
 }) {
   const focusTrapRef = useFocusTrap<HTMLDivElement>(!inline);
@@ -64,6 +67,10 @@ export function BadgeEarnedContent({
   });
   const { reduce, revealed, tap: tapSeal } = seal;
   const tier = TIER_COLORS[badge.tier];
+
+  useEffect(() => {
+    if (revealed) onRevealed?.();
+  }, [revealed, onRevealed]);
 
   useBackDismiss(!inline, onDismiss);
   useEffect(() => {
