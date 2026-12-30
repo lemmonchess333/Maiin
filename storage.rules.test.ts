@@ -183,6 +183,25 @@ suite("storage.rules", () => {
     });
   });
 
+  describe("kept-reports/{reportId} — for nobody", () => {
+    // Where functions/lib/keptReports.js moves a file: the writer's own path,
+    // under a report's folder.
+    const PATH = `kept-reports/r1/space-photos/${OWNER}/1.jpg`;
+
+    it("cannot be opened, listed, written or deleted, by its uploader either", async () => {
+      await env.withSecurityRulesDisabled((ctx) =>
+        uploadBytes(ref(ctx.storage(), PATH), smallBytes, JPEG).then(() => {})
+      );
+      for (const storage of [authed(OWNER), authed("someone-else"), anon()]) {
+        await assertFails(getBytes(ref(storage, PATH)));
+        await assertFails(getDownloadURL(ref(storage, PATH)));
+        await assertFails(listAll(ref(storage, "kept-reports/r1")));
+        await assertFails(uploadBytes(ref(storage, PATH), smallBytes, JPEG));
+        await assertFails(deleteObject(ref(storage, PATH)));
+      }
+    });
+  });
+
   describe("progress-photos/{uid} — owner-only", () => {
     const path = `progress-photos/${OWNER}/1.jpg`;
 

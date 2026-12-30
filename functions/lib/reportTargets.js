@@ -65,9 +65,10 @@ const REPORT_CATEGORIES = Object.freeze([
  * reporter's other reports, and the queue lists it above the rest. As the
  * form words them (src/lib/reportCategories.ts, pinned by
  * reportTargets.cross.test.ts). */
+const CHILD_SAFETY = "Child safety";
 const INTIMATE_IMAGE = "Intimate image shared without consent";
 const URGENT_SUB_REASONS = Object.freeze([
-  "Child safety",
+  CHILD_SAFETY,
   "Someone in danger",
   "Suicide or self-harm",
   "Encouraging self-harm",
@@ -475,7 +476,9 @@ async function resolveReportTarget({
  *
  * The caller keeps the deleted document (`target.stored`), so the decision
  * can be put back; lib/moderationHold.js says for how long, and what
- * becomes of a post's likes and comments and a segment's times.
+ * becomes of a post's likes and comments and a segment's times. With `keep`
+ * a feed post stops naming its photos and its map, which are locked
+ * (lib/keptReports.js); the other kinds are gone from here anyway.
  *
  * Comments and posts are deleted rather than flagged because a flag would
  * hide nothing: the rules let every signed-in user read them, and rules
@@ -488,6 +491,7 @@ function queueContentHide({
   serverTimestamp,
   increment,
   deleteField,
+  keep = false,
 }) {
   if (!HIDEABLE_TARGET_TYPES.includes(target.targetType)) {
     throw new TypeError("not a hideable target: " + target.targetType);
@@ -506,6 +510,7 @@ function queueContentHide({
       flaggedByAdminUid: adminUid,
       flaggedAt: serverTimestamp(),
       visibility: "private",
+      ...(keep ? { photos: deleteField(), routeMap: deleteField() } : {}),
     });
     return "flagged-private";
   }
@@ -520,6 +525,7 @@ module.exports = {
   TARGET_TYPES,
   HIDEABLE_TARGET_TYPES,
   REPORT_CATEGORIES,
+  CHILD_SAFETY,
   INTIMATE_IMAGE,
   URGENT_SUB_REASONS,
   isUrgentReport,
