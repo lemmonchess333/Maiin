@@ -10,6 +10,7 @@ import type { GoDeeperRow } from "./AnalyticsGoDeeper";
 import type { AnalyticsPage } from "./analyticsPages";
 import type { TrendRow } from "./trendRows";
 import { NEW_BEST_DAYS, type LiftProgressRow } from "@/lib/liftProgress";
+import type { LiftsMoved } from "@/lib/progressStory";
 import {
   runKindOf,
   type InsightRun,
@@ -32,16 +33,19 @@ const plural = (n: number, one: string, many: string) =>
  *  the sets of each full week as its shape. */
 export function liftingRow({
   progress,
+  moved: { changes },
   musclesOnTarget,
   weeklySets,
 }: {
   progress: readonly LiftProgressRow[];
+  /** How the lifts moved, as the headline above the tile counts them. */
+  moved: LiftsMoved;
   /** "9 of 13 muscles on target", when there are weeks to judge. */
   musclesOnTarget: string | null;
   weeklySets: readonly number[];
 }): GoDeeperRow | null {
   const bests = progress.filter((r) => r.newBest).length;
-  const up = progress.filter((r) => !r.holding && r.direction === "up").length;
+  const up = changes.filter((l) => l.direction === "up").length;
   const holding = progress.filter((r) => r.holding).length;
   const moved = [
     up > 0 && bests > 0 ? `${plural(up, "lift", "lifts")} up` : null,

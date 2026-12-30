@@ -318,12 +318,6 @@ function distanceWords(km: number, unit: DistanceUnit): string {
   return `${Number.isInteger(n) ? n : n.toFixed(1)} ${distanceUnitLabel(unit)}`;
 }
 
-/** How long a race is, in the reader's unit: "21.1 km", "13.1 mi". Its name
- *  ("Half", "10K") stays what the race is called. */
-export function raceLength(distance: RaceDistance, unit: DistanceUnit): string {
-  return distanceWords(DISTANCE_METERS[distance] / 1000, unit);
-}
-
 /**
  * What a race plan's weeks before race week hold (deep dive D8), for the
  * status line to say in place of what a compressed plan does in general:
@@ -562,7 +556,11 @@ function racePlanOf(input: RaceGoalPlannerInput) {
     (from) => generateFrom(from, input.runningBaseline),
     { currentDate, weekStart: localWeekKey(now) },
     currentDate,
-    keptInFirstWeek(input.existingState, continued)
+    keptInFirstWeek(input.existingState, continued, input.recentRuns, {
+      weekSchedule,
+      raceDate: input.targetDate,
+      comingBack: coming.comingBack,
+    })
   );
   return {
     continued,

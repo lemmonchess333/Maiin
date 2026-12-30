@@ -33,11 +33,10 @@ import {
 } from "@/lib/weeklyReviewViewModel";
 import { fetchSavedRuns } from "@/lib/savedRuns";
 import { fetchSavedWorkouts } from "@/lib/savedWorkouts";
-import {
-  trainingWeek,
-  type TrainingWeekInput,
-  type WeekRun,
-} from "@/lib/trainingWeek";
+import { layOutWeek } from "@/lib/layOutWeek";
+import type { WeekRun } from "@/lib/trainingWeek";
+import type { UserProfile } from "@/lib/auth";
+import type { ProgramState } from "@/features/program/programTypes";
 import { logger } from "@/lib/logger";
 
 /** The run a run's finish screen is showing, saved or not yet. */
@@ -58,11 +57,11 @@ interface WeekFetch {
   weekKey: string;
   /** When the week was read: a pending run with no date is that day's. */
   readAt: Date;
-  workouts: { date: string }[];
+  workouts: { id: string; date: string }[];
   runs: (WeekRun & { id: string })[];
   /** The plan and the profile as they were when the week was read. */
-  programState: TrainingWeekInput["programState"];
-  profile: TrainingWeekInput["profile"];
+  programState: ProgramState | null;
+  profile: UserProfile | null;
 }
 
 export function useWeekPulse(
@@ -112,10 +111,10 @@ export function useWeekPulse(
         setWeek({
           weekKey,
           readAt,
-          workouts: savedWorkouts.map((w) => ({ date: w.date })),
+          workouts: savedWorkouts.map((w) => ({ id: w.id, date: w.date })),
           runs: savedRuns,
           programState: programStateSnap.exists()
-            ? (programStateSnap.data() as TrainingWeekInput["programState"])
+            ? (programStateSnap.data() as ProgramState | null)
             : null,
           profile,
         });
@@ -144,11 +143,12 @@ export function useWeekPulse(
     if (!week) return null;
     const alreadyRead =
       pendingId !== null && week.runs.some((r) => r.id === pendingId);
-    const runs: WeekRun[] =
+    const runs: WeekFetch["runs"] =
       hasPending && !alreadyRead
         ? [
             ...week.runs,
             {
+              id: pendingId ?? "unsaved",
               day: pendingDate ?? localDateString(week.readAt),
               distance: pendingDistance,
               duration: pendingDuration,
@@ -157,14 +157,17 @@ export function useWeekPulse(
           ]
         : week.runs;
     return buildWeekPulse({
-      week: trainingWeek({
+      // As Home counts it beside the same days. Which planned run each run
+      // filled changes no count, so no claims are read for it.
+      week: layOutWeek({
         weekKey: week.weekKey,
+        today: localDateString(week.readAt),
         profile: week.profile,
         programState: week.programState,
         workouts: week.workouts,
         runs,
-        now: week.readAt,
-      }),
+        claimMap: new Map(),
+      }).count,
       streak: currentStreak,
       pendingLifts,
     });

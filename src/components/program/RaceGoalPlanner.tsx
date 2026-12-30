@@ -25,11 +25,7 @@ import {
   isTrainableRaceEvent,
   type SpaceDef,
 } from "@/features/spaces/spaceDefs";
-import {
-  raceLength,
-  type RaceDistance,
-  type RaceGoalPlannerState,
-} from "@/lib/raceGoalPlanner";
+import type { RaceDistance, RaceGoalPlannerState } from "@/lib/raceGoalPlanner";
 import {
   goalDayName,
   RACE_GOAL_ENTRY_OPTIONS,
@@ -45,25 +41,29 @@ import {
   getRaceMinWeeks,
   isRoadDistance,
 } from "@/features/program/runPlanTiming";
-import type { RoadRaceDistance } from "@/features/program/programTypes";
+import {
+  ROAD_RACE_DISTANCES,
+  type RoadRaceDistance,
+} from "@/features/program/programTypes";
 import type { DistanceUnit } from "@/lib/distanceUnits";
+import { raceLengthLabel } from "@/lib/runLabels";
+
+const DISTANCE_NAMES: Record<RoadRaceDistance, string> = {
+  "5k": "5K",
+  "10k": "10K",
+  half: "Half",
+  marathon: "Marathon",
+};
 
 /* The road distances as photograph cards (DESIGN_GUIDE §14m rule 26), each
-   with its length and the weeks a full build takes (`getRaceMinWeeks`). The
-   ultras are a row of their own below (Run26 (2)): no photograph of one is
-   licensed yet. */
+   with its length in the reader's unit and the weeks a full build takes
+   (`getRaceMinWeeks`). The ultras are a row of their own below (Run26 (2)):
+   no photograph of one is licensed yet. */
 const distanceOptions = (unit: DistanceUnit): PhotoChoice<RoadRaceDistance>[] =>
-  (
-    [
-      ["5k", "5K"],
-      ["10k", "10K"],
-      ["half", "Half"],
-      ["marathon", "Marathon"],
-    ] as const
-  ).map(([value, label]) => ({
+  ROAD_RACE_DISTANCES.map((value) => ({
     value,
-    label,
-    fact: `${raceLength(value, unit)} · ${getRaceMinWeeks(value)}+ weeks`,
+    label: DISTANCE_NAMES[value],
+    fact: `${raceLengthLabel(value, unit)} · ${getRaceMinWeeks(value)}+ weeks`,
     photo: PLAN_DISTANCE_PHOTOS[value],
   }));
 
@@ -92,8 +92,8 @@ interface RaceGoalPlannerProps {
   /** Run26 (2): the race's total climb, as typed. */
   climbText: string;
   onClimbTextChange: (next: string) => void;
-  /** The reader's unit: a race's length is given in it, and the climb typed
-   *  in metres or feet. */
+  /** The reader's unit: each distance's length, and the climb typed in
+   *  metres or feet. */
   unit: DistanceUnit;
   /** A line under Distance when the distance chosen took the race off the
    *  plan (`droppedRaceNotice`); null for none. */
@@ -170,8 +170,8 @@ export default function RaceGoalPlanner({
         />
         <UltraDistanceChoice
           distance={distance}
-          unit={unit}
           onChange={onDistanceChange}
+          unit={unit}
           labelClassName="text-sm text-muted-foreground"
         />
         {/* Said where the distance was chosen, as it changes. */}

@@ -149,7 +149,9 @@ export function heroKicker(
 ): string | null {
   const lead = heroLead(session);
   if (session.rest?.kind === "first-workout") return "Your first workout";
-  if (session.rest?.kind === "free-run") return "Run when it suits you";
+  // Once today's run is done there is none left to place.
+  if (session.rest?.kind === "free-run" && !session.rest.done)
+    return "Run when it suits you";
   if (lead === "run" && session.run?.isFirst) return "Your first run";
   return position;
 }
@@ -544,7 +546,9 @@ export function heroIsFreeRun(session: TodaySession): boolean {
  * instead ("2 runs so far"), so a new account is not compared with a week
  * it did not have. With no run in either week it is a first step, the
  * week drawn at zero ("0 km this week", "Finish your first run and it
- * counts here"). Null while the runs are read.
+ * counts here"). Null while the runs are read, and where today's run is
+ * done and neither week has a distance: one on a treadmill with none typed
+ * in was told to finish a run beside its own "Completed".
  *
  * Both weeks are counted as every week is (`weekDone`, trainingWeek.ts):
  * the runs that count, on the day each began. A free runner's plan holds
@@ -558,6 +562,8 @@ export function freeRunHeroLine(input: {
   unit: DistanceUnit;
   /** A new person who has not run yet. */
   first: boolean;
+  /** Today's run is done, and the card says so. */
+  doneToday?: boolean;
 }): HeroLine | null {
   const { runs, todayKey, unit } = input;
   if (!runs) return null;
@@ -581,6 +587,7 @@ export function freeRunHeroLine(input: {
       detail: `${plural(thisWeek.runs, "run", "runs")} so far`,
       mark: "run",
     };
+  if (input.doneToday) return null;
   return {
     title,
     detail: input.first

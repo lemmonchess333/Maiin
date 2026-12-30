@@ -33,6 +33,9 @@ export interface MuscleWeekCardProps {
   /** Each muscle's sets a week over the whole weeks, judged
    *  (`performedWeeklyVolume`). */
   rows: readonly MuscleWeekVolume[];
+  /** The muscles with no sets and no floor to reach, named under the rows
+   *  (`musclesWithNoTarget`). */
+  noTarget: readonly JudgementMuscle[];
   /** How many whole weeks the rows average; 0 before the first. */
   weeks: number;
   /** The weeks hold only the person's first full week. */
@@ -66,6 +69,7 @@ export interface MuscleWeekCardProps {
  */
 export default function MuscleWeekCard({
   rows,
+  noTarget,
   weeks,
   firstWeek,
   soFar,
@@ -204,22 +208,9 @@ export default function MuscleWeekCard({
           </h3>
           <ul className="mt-1">
             {view.trained.map(({ muscle, sets }) => (
-              <li
-                key={muscle}
-                className="row-divider [--row-end:0px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5"
-              >
-                <span className="flex min-w-0 flex-col">
-                  <span className="break-words text-sm font-semibold text-foreground">
-                    {JUDGEMENT_MUSCLE_LABEL[muscle]}
-                  </span>
-                  <span className="text-xs text-muted-foreground first-letter:uppercase">
-                    {recoveryNote(muscle, sets)}
-                  </span>
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  <InlineNumerals>{setsCount(sets)}</InlineNumerals>
-                </span>
-              </li>
+              <SetsRow key={muscle} muscle={muscle} sets={sets}>
+                {recoveryNote(muscle, sets)}
+              </SetsRow>
             ))}
           </ul>
         </div>
@@ -228,9 +219,10 @@ export default function MuscleWeekCard({
       {view.state === "settling" && (
         <div className="pt-1">
           <h3 className="text-xs font-semibold text-muted-foreground">
-            {`All ${view.rows.length} muscles`}
+            {`All ${view.rows.length + noTarget.length} muscles`}
           </h3>
           <ul className="mt-1">{view.rows.map(weekRow)}</ul>
+          <NoTargetRows muscles={noTarget} />
         </div>
       )}
 
@@ -256,11 +248,12 @@ export default function MuscleWeekCard({
                 .filter((row) => !view.below.includes(row))
                 .map(weekRow)}
             </ul>
+            <NoTargetRows muscles={noTarget} />
           </Collapse>
           <ShowAll
             open={expanded}
             onToggle={() => setExpanded((open) => !open)}
-            count={view.rows.length}
+            count={view.rows.length + noTarget.length}
             noun="muscles"
           />
         </div>
@@ -286,6 +279,52 @@ export default function MuscleWeekCard({
         </p>
       )}
     </Card>
+  );
+}
+
+/** One muscle and its sets, with no range beside them. */
+function SetsRow({
+  muscle,
+  sets,
+  children,
+}: {
+  muscle: JudgementMuscle;
+  sets: number;
+  children?: ReactNode;
+}) {
+  return (
+    <li className="row-divider [--row-end:0px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
+      <span className="flex min-w-0 flex-col">
+        <span className="break-words text-sm font-semibold text-foreground">
+          {JUDGEMENT_MUSCLE_LABEL[muscle]}
+        </span>
+        <span className="text-xs text-muted-foreground first-letter:uppercase">
+          {children}
+        </span>
+      </span>
+      <span className="text-sm text-muted-foreground">
+        <InlineNumerals>{setsCount(sets)}</InlineNumerals>
+      </span>
+    </li>
+  );
+}
+
+/** The muscles nothing was judged of, last in the list: short days leave
+ *  abs no room, and a weekly review of "13 of 14 muscle groups" sends
+ *  someone here to find which one it was. */
+function NoTargetRows({ muscles }: { muscles: readonly JudgementMuscle[] }) {
+  if (muscles.length === 0) return null;
+  return (
+    <>
+      <h3 className="mt-3 text-xs font-semibold text-muted-foreground">
+        No weekly target
+      </h3>
+      <ul className="mt-1">
+        {muscles.map((muscle) => (
+          <SetsRow key={muscle} muscle={muscle} sets={0} />
+        ))}
+      </ul>
+    </>
   );
 }
 

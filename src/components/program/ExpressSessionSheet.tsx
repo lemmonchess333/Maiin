@@ -12,11 +12,11 @@ import {
  * CLAUDE.md reference bar for interrupting wasn't met). A menu the
  * user asked for can afford its full option list; a menu that
  * intercepts cannot. Full stays the visually-primary choice;
- * time-budgeted Express options appear only when trimming would
- * actually change the session (the gate asks the builder — see
- * `expressChoices`); and "Easier today" (PROGRAM-ADAPT-01) is ALWAYS
- * offered — a reduced execution of the same session for rough days,
- * never a default and never auto-applied. When its recommendation
+ * the shorter versions are the ones the session's own "Time today" card
+ * offers (`sessionLengthChoices`), each at the minutes it takes; and
+ * "Easier today" (PROGRAM-ADAPT-01) is ALWAYS offered — a reduced
+ * execution of the same session for rough days, never a default and
+ * never auto-applied. When its recommendation
  * signal fires, the session card also surfaces a direct "Go easier
  * today" row, so the recommendation no longer depends on this sheet
  * being opened.
@@ -33,9 +33,8 @@ import {
 import type { LiftUnit } from "@/lib/liftLoad";
 import { ChoiceSheet, type Choice } from "@/components/ui/ChoiceSheet";
 import {
-  buildExpressSession,
   estimateSessionMinutes,
-  expressChoices,
+  sessionLengthChoices,
   summarizeTrim,
   type SessionVariant,
 } from "@/features/program/expressSession";
@@ -77,10 +76,10 @@ interface ExpressSessionSheetProps {
   onSwapToDay?: (index: number) => void;
   /**
    * Blk2: true while a training block's pace is "lighter" or "easing
-   * back in". PROMOTES the 30-minute option to the primary slot and
-   * demotes the full session — it never removes a choice, and the full
-   * plan stays one tap. This is what makes the pace copy true; without
-   * it "shorter sessions" described nothing.
+   * back in". PROMOTES the 30-minute option, or else the first shorter
+   * one, to the primary slot and demotes the full session — it never
+   * removes a choice, and the full plan stays one tap. This is what makes
+   * the pace copy true; without it "shorter sessions" described nothing.
    */
   blockPrefersShorter?: boolean;
 }
@@ -102,39 +101,37 @@ export default function ExpressSessionSheet({
 }: ExpressSessionSheetProps) {
   if (!day) return null;
 
-  const variants = expressChoices(day);
-  // Only promote when the short session is actually on offer for this
-  // day — a day too small to trim has no express30, and promoting a
-  // choice that isn't there would leave the sheet with no primary.
-  const promote = blockPrefersShorter && variants.includes("express30");
-  const choices: Choice[] = variants.map((variant) => {
-    if (variant === "full") {
-      return {
-        id: "full",
-        label: `Full session · ~${estimateSessionMinutes(day.exercises, rest)} min`,
-        variant: promote ? "secondary" : "primary",
-        onSelect: async () => onStart("full"),
-      };
-    }
-    const plan = buildExpressSession(day, variant, rest);
-    const minutes = variant === "express45" ? 45 : 30;
-    const promoted = promote && variant === "express30";
-    return {
-      id: variant,
-      label: `${minutes} min · ${summarizeTrim(plan.trim)}`,
-      sublabel: promoted
-        ? "Your block is running lighter sessions."
-        : undefined,
-      variant: promoted ? "primary" : "secondary",
-      onSelect: async () => onStart(variant),
-    };
-  });
+  const usual = isLiftTimeBudget(timeBudgetMinutes)
+    ? buildTimeBudgetSession(day, timeBudgetMinutes, rest)
+    : null;
+  const shorter = sessionLengthChoices(day, rest, usual).slice(1);
+  // Only promote when a shorter session is actually on offer for this
+  // day: promoting a choice that isn't there would leave the sheet with no
+  // primary.
+  const promoted = blockPrefersShorter
+    ? (shorter.find((plan) => plan.variant === "express30") ?? shorter[0])
+    : undefined;
+  const choices: Choice[] = [
+    {
+      id: "full",
+      label: `Full session · ~${estimateSessionMinutes(day.exercises, rest)} min`,
+      variant: promoted || usual ? "secondary" : "primary",
+      onSelect: async () => onStart("full"),
+    },
+    ...shorter.map((plan): Choice => ({
+      id: plan.variant,
+      // The minutes this version takes, not the budget it was cut to.
+      label: `~${plan.estimatedMinutes} min · ${summarizeTrim(plan.trim)}`,
+      sublabel:
+        plan === promoted
+          ? "Your block is running lighter sessions."
+          : undefined,
+      variant: plan === promoted && !usual ? "primary" : "secondary",
+      onSelect: async () => onStart(plan.variant),
+    })),
+  ];
 
-  if (isLiftTimeBudget(timeBudgetMinutes)) {
-    const usual = buildTimeBudgetSession(day, timeBudgetMinutes, rest);
-    choices.forEach((choice) => {
-      choice.variant = "secondary";
-    });
+  if (usual) {
     choices.unshift({
       id: "time_budget",
       label: `Usual session · ~${usual.estimatedMinutes} min`,
@@ -177,9 +174,9 @@ export default function ExpressSessionSheet({
       onClose={onClose}
       title="How do you want to train today?"
       description={
-        isLiftTimeBudget(timeBudgetMinutes)
+        usual
           ? "Your usual session is first. You can choose the full plan or another version today."
-          : promote
+          : promoted
             ? "Your block is running lighter sessions, so the short one is first. The full plan is still here whenever you want it."
             : "Your programme doesn’t change."
       }

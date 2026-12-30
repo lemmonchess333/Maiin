@@ -121,6 +121,14 @@ export interface LiftChange {
   direction: "up" | "down" | "level";
 }
 
+/** How the lifts moved (`liftsMoved`). */
+export interface LiftsMoved {
+  changes: readonly LiftChange[];
+  /** Each against its own first session, for someone in their first two
+   *  months of lifting. */
+  sinceFirst: boolean;
+}
+
 export type RunChange =
   | {
       kind: "fastest";
@@ -321,6 +329,34 @@ function changesSinceFirst(
     });
   }
   return byPlace(out);
+}
+
+/** The four weeks the story tells of, and the four before them. */
+const storySpans = (todayKey: string): { now: Span; before: Span } => ({
+  now: { from: dayBefore(todayKey, STORY_DAYS - 1), to: todayKey },
+  before: {
+    from: dayBefore(todayKey, 2 * STORY_DAYS - 1),
+    to: dayBefore(todayKey, STORY_DAYS),
+  },
+});
+
+/** Every lift the last four weeks can judge, and which way each went: the
+ *  one count Progress gives, in its headline, on its Lifting tile and over
+ *  the Lifting page's lifts. Best against best, so an easy day since takes
+ *  no lift off it. `workouts` holds none after `todayKey`. */
+export function liftsMoved(
+  workouts: readonly ProgressWorkout[],
+  todayKey: string
+): LiftsMoved {
+  const { before, now } = storySpans(todayKey);
+  let changes = liftChanges(workouts, before, now);
+  // Two months of lifting, not of the account: a runner who took it up
+  // three weeks ago has no earlier month of it to set beside this one.
+  const firstLift = workouts.map((w) => w.date).sort()[0] ?? todayKey;
+  const sinceFirst =
+    changes.length === 0 && daysBetween(firstLift, todayKey) < 2 * STORY_DAYS;
+  if (sinceFirst) changes = changesSinceFirst(workouts, todayKey);
+  return { changes, sinceFirst };
 }
 
 const mean = (values: readonly number[]) =>
@@ -547,11 +583,7 @@ export function progressStory({
   ].sort();
   if (days.length === 0) return null;
 
-  const now: Span = { from: dayBefore(todayKey, STORY_DAYS - 1), to: todayKey };
-  const before: Span = {
-    from: dayBefore(todayKey, 2 * STORY_DAYS - 1),
-    to: dayBefore(todayKey, STORY_DAYS),
-  };
+  const { now, before } = storySpans(todayKey);
   const firstDate = days[0];
   const lastDate = days[days.length - 1];
   const age = daysBetween(firstDate, todayKey);
@@ -640,13 +672,7 @@ export function progressStory({
   };
 
   // ── What moved, lift by lift and run by run ────────────────────────────
-  let compared = liftChanges(workouts, before, now);
-  // Two months of lifting, not of the account: a runner who took it up
-  // three weeks ago has no earlier month of it to set beside this one.
-  const firstLift = workouts.map((w) => w.date).sort()[0] ?? todayKey;
-  const sinceFirst =
-    compared.length === 0 && daysBetween(firstLift, todayKey) < 2 * STORY_DAYS;
-  if (sinceFirst) compared = changesSinceFirst(workouts, todayKey);
+  const { changes: compared, sinceFirst } = liftsMoved(workouts, todayKey);
   const up = compared.filter((l) => l.direction === "up");
   const down = compared.filter((l) => l.direction === "down");
   const steadyLifts = compared.filter((l) => l.direction !== "down");

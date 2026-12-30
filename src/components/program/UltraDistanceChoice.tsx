@@ -8,7 +8,7 @@ import {
   isUltraDistance,
 } from "@/features/program/runPlanTiming";
 import type { DistanceUnit } from "@/lib/distanceUnits";
-import { raceLength } from "@/lib/raceGoalPlanner";
+import { raceLengthLabel } from "@/lib/runLabels";
 
 /** The ultras, by the names a race lists them under. */
 const ULTRA_OPTIONS: { value: UltraRaceDistance; label: string }[] = [
@@ -19,20 +19,20 @@ const ULTRA_OPTIONS: { value: UltraRaceDistance; label: string }[] = [
 
 /**
  * Run26 (2): the ultras, under the road races in setup and the run-plan
- * editor: one row, none chosen while the race is a road one. 100 miles is
+ * editor: one row, none chosen while the race is a road one, and the chosen
+ * one's length under it as the road races' cards give theirs. 100 miles is
  * named as not offered, since a runner choosing an ultra looks for it.
  */
 export default function UltraDistanceChoice({
   distance,
-  unit,
   onChange,
+  unit,
   labelClassName = "text-sm",
 }: {
   distance: RaceDistance;
-  /** The reader's unit: the length under the row is given in it, as the
-   *  road races' cards give theirs. */
-  unit: DistanceUnit;
   onChange: (next: UltraRaceDistance) => void;
+  /** The reader's unit, for the chosen race's length. */
+  unit: DistanceUnit;
   labelClassName?: string;
 }) {
   const chosen = isUltraDistance(distance) ? distance : null;
@@ -47,7 +47,7 @@ export default function UltraDistanceChoice({
       />
       <p className="text-xs text-muted-foreground text-pretty">
         {chosen
-          ? `${raceLength(chosen, unit)} · ${getRaceMinWeeks(chosen)}+ weeks. No 100-mile plan yet.`
+          ? `${raceLengthLabel(chosen, unit)} · ${getRaceMinWeeks(chosen)}+ weeks. No 100-mile plan yet.`
           : "No 100-mile plan yet."}
       </p>
     </div>
