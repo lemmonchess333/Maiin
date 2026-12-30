@@ -10,6 +10,7 @@ import { act, renderHook } from "@testing-library/react";
 const P = vi.hoisted(() => ({ native: true }));
 vi.mock("@/lib/platform", () => ({ isNativePlatform: () => P.native }));
 
+import { useFocusTrap } from "../useFocusTrap";
 import { bringsKeyboard, useOnScreenKeyboard } from "../useOnScreenKeyboard";
 
 function field(html: string): HTMLElement {
@@ -81,6 +82,18 @@ describe("useOnScreenKeyboard", () => {
     act(() => a.focus());
     act(() => b.focus());
     expect(result.current).toBe(true);
+  });
+
+  it("hears of a field in a dialog that keeps focus to itself", () => {
+    const dialog = field('<div><input type="text" /></div>');
+    const { result } = renderHook(() => useOnScreenKeyboard());
+    const trap = renderHook(() => {
+      const ref = useFocusTrap<HTMLElement>(true);
+      ref.current = dialog;
+    });
+    act(() => dialog.querySelector("input")!.focus());
+    expect(result.current).toBe(true);
+    trap.unmount();
   });
 
   it("goes down when focus moves to a button", () => {

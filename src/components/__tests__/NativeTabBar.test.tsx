@@ -40,6 +40,7 @@ vi.mock("@/hooks/useReducedMotion", () => ({ useReducedMotion: () => true }));
 
 import NativeTabBar from "@/components/NativeTabBar";
 import { NATIVE_TAB_BAR_ATTRIBUTE } from "@/lib/nativeTabBar";
+import { tabBarTapWentTo } from "@/lib/tabBarTap";
 import { SOCIAL_TAB_RETAP_EVENT } from "@/lib/tabRetap";
 import {
   HomeTabIcon,
@@ -191,6 +192,8 @@ describe("the iPhone's tab bar, from the page", () => {
     await act(async () => {});
     await tap("/social");
     expect(seen.where).toBe("/social");
+    // VoiceOver is on the bar, and stays there (RouteFocus).
+    expect(tabBarTapWentTo("/social")).toBe(true);
     expect(telemetry.starts).toEqual([["/", "/social"]]);
     expect(window.scrollTo).not.toHaveBeenCalled();
   });

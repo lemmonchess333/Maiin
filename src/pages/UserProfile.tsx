@@ -126,6 +126,7 @@ function ProfileUnavailable({ back }: { back: ReactNode }) {
     <div className="space-y-4">
       {back}
       <EmptyState
+        pageTitle
         icon={UserX}
         headline="This profile isn’t available"
         sub="The account may have been deleted, or the link is out of date."
@@ -297,6 +298,7 @@ function ProfileContent({
       <div className="space-y-4">
         {back}
         <EmptyState
+          pageTitle
           icon={WifiOff}
           headline="Couldn’t load this profile"
           sub="Check your connection and try again."
@@ -728,7 +730,11 @@ function ProfileContent({
             ) : filteredPosts.length > 0 ? (
               filteredPosts.map((item) => (
                 <div key={item.id} className="ds-cv-feed-item [--feed-gap:8px]">
-                  <ActivityCard feedItem={item} onDeleted={retry} />
+                  <ActivityCard
+                    feedItem={item}
+                    onDeleted={retry}
+                    headingLevel={3}
+                  />
                 </div>
               ))
             ) : /* What comes here, and no second "nothing yet": the weeks above

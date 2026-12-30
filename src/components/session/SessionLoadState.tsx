@@ -75,12 +75,14 @@ export default function SessionLoadState({
       />
       {failed ? (
         <ErrorState
+          pageTitle
           title={failedHeadline}
           description={failedSub}
           retry={{ label: "Try again", onClick: onRetry }}
         />
       ) : (
         <EmptyState
+          pageTitle
           icon={icon}
           accent={accent}
           headline={missingHeadline}

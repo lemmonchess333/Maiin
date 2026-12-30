@@ -257,6 +257,19 @@ describe("the circuit runner (Circ1 (10))", () => {
     expect(timer()).toBe("0:40");
   });
 
+  it("takes focus from the circuit chosen to the move, and on to the finish", async () => {
+    await startTenMinute();
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 1 })
+    );
+    await seconds(12);
+    await onTheClock(578);
+    expect(screen.getByText("Circuit done")).toBeInTheDocument();
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 1 })
+    );
+  });
+
   it("names the voice button once, its state pressed or not", async () => {
     await startTenMinute();
     const voice = screen.getByRole("button", { name: "Voice" });

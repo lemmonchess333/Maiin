@@ -140,6 +140,9 @@ const RemindersProvider = lazyRetry(loadReminders);
 const DailyLogsProvider = lazyRetry(loadDailyLogs);
 
 // Lazy-loaded pages & layout for code splitting
+/* Focus moves at the first change of page, so it stays out of the code the
+   first screen waits for. */
+const RouteFocus = lazyRetry(() => import("@/components/RouteFocus"));
 const ShareComposerSheet = lazyRetry(
   () => import("@/components/social/ShareComposerSheet")
 );
@@ -649,6 +652,7 @@ function SignedInRoutes({
     return (
       <Suspense fallback={<PageLoader />}>
         <main
+          id="main-content"
           className="min-h-dvh bg-background text-foreground px-4 py-6 max-w-lg mx-auto"
           style={{
             paddingTop: "max(1.5rem, env(safe-area-inset-top))",
@@ -683,6 +687,7 @@ function SignedInRoutes({
             element={
               <RouteErrorBoundary>
                 <main
+                  id="main-content"
                   key={user.uid}
                   className="min-h-dvh bg-background text-foreground px-4 py-6 max-w-lg mx-auto"
                   style={{
@@ -1347,6 +1352,9 @@ function App() {
               <SignedInRootOverlays />
               <RevenueCatIdentity />
               <AppRoutes />
+              <Suspense fallback={null}>
+                <RouteFocus />
+              </Suspense>
             </BackDismissProvider>
           </AuthProvider>
         </MinVersionGate>
