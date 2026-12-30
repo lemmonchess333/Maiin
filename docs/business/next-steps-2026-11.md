@@ -708,6 +708,14 @@ the app is out.
 
 ### 4.2 The calendar
 
+**STATUS 2026-12-30:** these dates have passed and nothing has been
+submitted. The order to work in, release day and what to do if Apple says no
+are in the [launch list](../qa/launch-list.md). Count the days after release
+from the day Tropos is released, and book no creator, gym or press date
+before App Store Connect says "Pending Developer Release". Two rows move:
+the solicitor's review and both Online Safety Act assessments come before
+submission.
+
 **Phase 0, now to Sunday 6 December: decide, set up, test on phones.**
 
 | Action                                                                                                                                                                                                                                                                                                                       | Owner         | By              |
@@ -718,7 +726,7 @@ the app is out.
 | Set the new prices in App Store Connect and RevenueCat, and in [proPlans.ts](../../src/lib/proPlans.ts)                                                                                                                                                                                                                      | Myles, Claude | Mon 30 Nov      |
 | Lower the AI scan cap (section 6.4)                                                                                                                                                                                                                                                                                          | Claude        | Mon 30 Nov      |
 | Decide how testers get Pro: the server grants Pro from a sandbox purchase only to accounts on `REVENUECAT_SANDBOX_UIDS` ([RevenueCat setup](../iap/revenuecat-setup.md)), so other testers meet a paywall they cannot pass. A RevenueCat promotional grant may be simpler; whether the server honours one is **unconfirmed** | Myles, Claude | Mon 30 Nov      |
-| Correct the listing's age answer, which still says setup asks an age range ([listing](../app-store/listing.md))                                                                                                                                                                                                              | Claude        | Mon 30 Nov      |
+| Correct the listing's age answer, which still says setup asks an age range ([listing](../app-store/submission-pack.md))                                                                                                                                                                                                      | Claude        | Mon 30 Nov      |
 | A skippable trial offer at the end of setup (decision 2)                                                                                                                                                                                                                                                                     | Claude        | Fri 4 Dec       |
 | Minimum age 18 in setup, the Terms and the listing's rating (decision 6)                                                                                                                                                                                                                                                     | Claude, Myles | Fri 4 Dec       |
 | An App Store rating prompt after a third finished session or a first best, never after a paywall or an error. The code has none today, and Apple's prompt does not show in TestFlight (**unconfirmed**), so check it on a development build                                                                                  | Claude        | Fri 4 Dec       |
@@ -784,7 +792,7 @@ push.**
 | **Release in the US** if the gate passed; pitch US press (section 4.7)                               | Myles            | **Tue 16 Feb** |
 | Offer gym and club partners a members' code, based on the beta gyms that worked                      | Myles            | Fri 26 Feb     |
 | A spring race push in Spaces and Circles: half and full marathon plans, which are Pro after week one | Myles, Claude    | Fri 5 Mar      |
-| Online Safety Act assessments final, 3 months after the UK release (section 7.3)                     | Myles, solicitor | Mon 15 Mar     |
+| Read the Online Safety Act assessments again, once people are using Tropos (section 7.3)             | Myles, solicitor | Mon 15 Mar     |
 | Day-90 review against section 5; read trial-to-paid once 200 trials have ended (section 5.3)         | Myles            | Mon 15 Mar     |
 
 ### 4.3 TestFlight beta
@@ -842,7 +850,7 @@ without a review
 The drafted listing uses all three well: "Tropos: Gym & Running Planner",
 "Workout, run & calorie tracker", and keywords covering lifting, marathon,
 hybrid, 5k, macro and protein
-([listing](../app-store/listing.md)). Keep it. Do not put HYROX in the
+([listing](../app-store/submission-pack.md)). Keep it. Do not put HYROX in the
 keywords: the guidelines bar trademarked terms in metadata (2.3.7,
 [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)).
 Reach HYROX searchers through custom product pages and partners instead.
@@ -915,6 +923,14 @@ month, and their own product page link. Pay a few of them for one
 dedicated post. A budget cap of £3,000 for the 90 days is a suggestion,
 not a researched figure; the owner sets it. Keep the creators whose codes
 convert and drop the rest after the first wave.
+
+**Before anyone gets Pro, a code or money,** they agree by email to start
+each post with "Ad", say they get Pro free, give no figures for weight lost,
+make no medical or injury claims, and fix or remove a post when asked. The
+UK's advertising rules hold the brand answerable as well as the creator
+([CMA guidance for brands](https://www.gov.uk/government/publications/reviews-and-social-media-endorsements-guidance-for-businesses-and-brands/social-media-endorsements-guidance-for-brands)).
+Look at each post the day it goes up and keep a list with a screenshot.
+Never offer anything for an App Store rating.
 
 **Partnerships.** HYROX lists 21 online training partners, Runna and Repz
 among them ([HYROX](https://hyrox.com/hyrox-online-training-partners)).
@@ -1247,7 +1263,7 @@ them.
 - **Today Tropos is run by Myles as an individual.** The Terms name him as
   the operator ([TermsOfService.tsx](../../src/pages/TermsOfService.tsx)),
   and the listing's copyright line is his name
-  ([listing](../app-store/listing.md)).
+  ([listing](../app-store/submission-pack.md)).
 - **Incorporate a private limited company.** A sole trader is personally
   liable for everything the business owes; a company is a separate legal
   person ([GOV.UK](https://www.gov.uk/business-legal-structures)). Health
@@ -1329,6 +1345,10 @@ them.
   ([Ofcom](https://www.ofcom.org.uk/online-safety/protecting-children/age-checks-to-protect-children-online)),
   so a typed year of birth cannot show that children are kept out, whatever
   the minimum age.
+  **STATUS 2026-12-30:** the three months may already be running, because
+  the web app has been open to sign-ups since at least 31 October. Both
+  assessments come before submission (`docs/legal/audit-2026-11.md`, 7.1;
+  launch list, step 1).
 - **Eating-disorder content is the specific risk.** It is primary priority
   content under the Act (s.61), and Ofcom's guidance names calorie counts
   and weights in an eating-disorder context, pro-ana groups and "body
@@ -1392,7 +1412,7 @@ the website, which skips the store's consent, is **unconfirmed**.
   which could be read as the disclosure the FTC rule describes. #3452
   removed every health and training figure from analytics events, pinned
   by a test, and the listing now gives Health and Fitness the App
-  functionality purpose only ([listing](../app-store/listing.md)). What
+  functionality purpose only ([listing](../app-store/submission-pack.md)). What
   remains before the US launch is a consumer health data policy.
 
 ### 7.6 Subscription law
@@ -1438,7 +1458,7 @@ the website, which skips the store's consent, is **unconfirmed**.
 | ------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Now                                               | Accountant            | Whether App Store proceeds count towards the £90,000 VAT threshold; Corporation Tax set-up for the new company    |
 | By 8 January, before launch                       | UK solicitor          | Privacy notice, consent wording, DPIA review, subscription terms against the January 2027 rules, the age decision |
-| Within 3 months of launch                         | UK solicitor, briefly | Review the Online Safety Act assessments, drafted first with Ofcom's free tools                                   |
+| Before submission                                 | UK solicitor, briefly | Review the Online Safety Act assessments, drafted first with Ofcom's free tools                                   |
 | Before the US web checkout or a US marketing push | US counsel            | Washington health-data consent, state renewal rules, Texas and California age signals, a breach plan              |
 | Before selling in the EU                          | Solicitor             | Whether an EU GDPR representative and a DSA legal representative are needed (**unconfirmed**)                     |
 | Before taking investment or a co-founder          | Solicitor             | Shareholder documents                                                                                             |

@@ -2,11 +2,10 @@
 
 Everything to enter in App Store Connect for Tropos (Apple ID 6762416918,
 bundle `com.tropos.app`, English (U.K.)), and the screenshots to upload.
-It replaces `listing.md` (October 2026), which now points here; the
-reasons each answer is what it is are in
-[review-risk-audit.md](review-risk-audit.md), and what only you can do
-first is the backlog section "App Review submission checks (launch audit,
-2026-11-18)" in `docs/qa/pre-launch-backlog.md`.
+The reasons each answer is what it is are in
+[review-risk-audit.md](review-risk-audit.md). The order to do things in,
+and what has to pass first, is in
+[the launch list](../qa/launch-list.md), "The App Store pages, in order".
 
 Every claim here was checked against the code on `main` at `6f1d1b6` on
 18 November 2026; the App Privacy section, the URLs and the review notes'
@@ -59,12 +58,14 @@ A lifting and running plan that fits your week, and a daily calorie target worke
 
 ### Description
 
-Up to 4,000 characters. The two links at the end are required for
-auto-renewable subscriptions (Guideline 3.1.2), and both must open
+Up to 4,000 characters. The Terms and Privacy links at the end are required
+for auto-renewable subscriptions (Guideline 3.1.2), and all three must open
 without signing in. Guideline 2.3.2 asks it to say which features need a
 purchase: the Tropos Pro list is every gate on the paywall's own list
 (`src/components/paywall/proIncludesCopy.ts`), and the race plan in screenshot 6 is a half marathon, Pro after
-its first week.
+the one free week each account gets. Leave the licence agreement field on
+Apple's own (App information, below): the Terms link is Tropos's, so Apple's
+standard licence is linked beside it.
 
 <!-- field: description -->
 
@@ -79,13 +80,13 @@ Lifting
 • Warm-up sets, a rest timer and a plate calculator.
 • Shorter versions when time is tight: 45 or 30 minutes with the main lifts kept, or an easier day, without changing the plan.
 • Exercise choices that work around a limitation in your lower back, shoulders, knees, elbows or wrists.
-• Over 150 exercises, each with a drawn form guide.
+• Over 150 drawn exercises.
 • A suggested deload week when your training calls for one, and new personal bests marked as you lift.
 
 Running
 • GPS runs with pace, splits, elevation and a route map coloured by pace.
 • Easy runs, tempo runs, intervals and long runs, with spoken splits and pace alerts.
-• Race plans built back from race day through base, build and taper. 5K and 10K plans are free; plans for a half marathon or longer are Pro after their first week. Choose a race from the directory or enter your own date.
+• Race plans built back from race day through base, build and taper. 5K and 10K plans are free. The first week of your first longer plan is free too, and the rest is Pro. Choose a race from the directory or enter your own date.
 • Adjust a week when you're unwell or busy, and keep the race date.
 • Plan routes, run them again against your last time, and hide the start and end of the runs you share.
 • Make a segment from a stretch of your run, and see your times on it and those of the people you follow.
@@ -113,7 +114,7 @@ With other people
 Tropos Pro
 • Meals read from a photo, a label or your own words, up to 15 a day. The food and its macros are filled in for you to check. Google does the reading, and photos are kept only on your phone.
 • A calorie target that adapts to what you log and how your weight moves.
-• Race plans for a half marathon or longer, after their first week.
+• Race plans for a half marathon or longer. The first week of your first one is free.
 • Protein, carbs and fat that shift with each day's training.
 • Charts beyond 3 months, plus your score's 12-week trend and breakdown.
 • Readiness from your sleep and heart rate in Apple Health.
@@ -121,6 +122,7 @@ Tropos Pro
 Tropos has no adverts on any plan. Pro is a monthly or yearly subscription, with a 7-day free trial for new subscribers. Payment is taken from your Apple Account when the trial ends, or when you subscribe if there is no trial. It renews automatically unless you cancel at least 24 hours before the end of the current period. Manage or cancel it in your Apple Account settings.
 
 Terms of Use: https://troposfit.com/terms
+Apple's standard licence: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Privacy Policy: https://troposfit.com/privacy
 ```
 
@@ -150,7 +152,7 @@ lifting,strength,training,plan,marathon,hybrid,5k,10k,half,macro,counter,food,lo
 ### What's new
 
 App Store Connect asks for this from the second version on; the first has
-none. Keep the box for 1.2.1, rewritten for what it changes.
+none. Keep the box for the version after that, rewritten for what it changes.
 
 <!-- field: whats-new -->
 
@@ -169,8 +171,9 @@ Tropos is on the App Store. Plan your lifting and running week, log your food, a
 | Copyright          | `2026 Myles Kennedy`, the owner named in the Terms (`src/pages/TermsOfService.tsx`)                                                                                                                                                                                                                                                                                                           |
 | Content rights     | "Yes, it contains third-party content": maps from OpenStreetMap through OpenFreeMap, weather from MET Norway, food data from Open Food Facts (each credited where it appears), photographs on Space and challenge cards (Unsplash and Pexels licences, source records in `src/assets/editorial/`; two covers have no traced source and you chose to keep them), and real race names in Spaces |
 | App Compliance     | Regulated Medical Devices: **No** (required since 26 March 2026 for Health & Fitness apps in the EEA, UK and US). Tropos gives no diagnosis or treatment and claims no measurement                                                                                                                                                                                                            |
+| Licence agreement  | Leave it on Apple's Standard License Agreement; do not paste the Terms into a custom one. A custom agreement replaces Apple's and must then carry all of Apple's minimum terms. The Terms at `https://troposfit.com/terms` stand beside it, and their section 12 says what Apple's licence leaves to Tropos                                                                                   |
 | Encryption         | Nothing to answer per build: `ITSAppUsesNonExemptEncryption` is false in `ios/App/App/Info.plist` (the app uses only the system's and Firebase's TLS)                                                                                                                                                                                                                                         |
-| EU trader status   | Required to be on sale in the EU (Digital Services Act). It was pending on 7 November (`docs/iap/revenuecat-setup.md`)                                                                                                                                                                                                                                                                        |
+| EU trader status   | Needed only before Tropos is sold in the EU (Digital Services Act). Day one is the UK alone, so the first submission does not wait for it. It was pending on 7 November (`docs/iap/revenuecat-setup.md`)                                                                                                                                                                                      |
 
 ### Age rating
 
@@ -178,23 +181,24 @@ Apple's questionnaire as it stands on 18 November 2026, with the two
 descriptors added on 16 November and the social media questions required
 since September.
 
-| Question                                                   | Answer    | Why                                                                                                                   |
-| ---------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| Parental controls                                          | No        |                                                                                                                       |
-| Age assurance                                              | No        | Setup asks for the year of birth and turns away anyone under 18 (`src/lib/age.ts`), but nothing verifies it           |
-| Unrestricted web access                                    | No        | Outside links open in Safari                                                                                          |
-| User-generated content                                     | Yes       | Posts, comments, Space posts with photos, profile photos, segment and Circle names                                    |
-| Social media                                               | Yes       | A feed with props, comments and sharing that reaches people beyond those you follow (Explore)                         |
-| Social media disabled for users under 13                   | No        | Not offered: no one under 18 can finish setup                                                                         |
-| Messaging and chat                                         | Yes       | No private messages, but Apple's definition includes public posting and comments                                      |
-| Shared location                                            | Yes       | A shared run carries its route map, with its ends cut off, to followers or everyone, and Circle meet-ups name a place |
-| Dating and relationships                                   | No        |                                                                                                                       |
-| Advertising                                                | No        |                                                                                                                       |
-| Health or wellness topics                                  | Yes       | Calorie tracking and exercise plans                                                                                   |
-| Medical or treatment information                           | None      | Injury limits only change which exercises are chosen; the app gives no treatment advice                               |
-| Alcohol, tobacco or drug use or references                 | None      | The food search includes drinks such as beer and wine for logging; the app doesn't depict or encourage them           |
-| Profanity, sexual content, violence, horror, mature themes | None      |                                                                                                                       |
-| Gambling, simulated gambling, contests, loot boxes         | No / None | Challenges and leagues carry no prizes                                                                                |
+| Question                                                   | Answer    | Why                                                                                                                                                                                                                             |
+| ---------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parental controls                                          | No        |                                                                                                                                                                                                                                 |
+| Age assurance                                              | No        | Setup asks for the year of birth and turns away anyone under 18 (`src/lib/age.ts`), but nothing verifies it                                                                                                                     |
+| Unrestricted web access                                    | No        | Outside links open in Safari                                                                                                                                                                                                    |
+| User-generated content                                     | Yes       | Posts, comments, Space posts with photos, profile photos, segment and Circle names                                                                                                                                              |
+| Social media                                               | Yes       | A feed with props, comments and sharing that reaches people beyond those you follow (Explore)                                                                                                                                   |
+| Social media disabled for users under 13                   | No        | Not offered: no one under 18 can finish setup                                                                                                                                                                                   |
+| Messaging and chat                                         | Yes       | No private messages, but Apple's definition includes public posting and comments                                                                                                                                                |
+| Shared location                                            | Yes       | A shared run carries its route map, with its ends cut off, to followers or everyone, and Circle meet-ups name a place                                                                                                           |
+| Dating and relationships                                   | No        |                                                                                                                                                                                                                                 |
+| Advertising                                                | No        |                                                                                                                                                                                                                                 |
+| Health or wellness topics                                  | Yes       | Calorie tracking and exercise plans                                                                                                                                                                                             |
+| Medical or treatment information                           | None      | Injury limits only change which exercises are chosen; the app gives no treatment advice                                                                                                                                         |
+| Alcohol, tobacco or drug use or references                 | None      | The food search includes drinks such as beer and wine for logging; the app doesn't depict or encourage them                                                                                                                     |
+| Profanity, sexual content, violence, horror, mature themes | None      |                                                                                                                                                                                                                                 |
+| Contests                                                   | Frequent  | Apple counts any event where people compete for rankings or reach a personal goal, and names fitness contests. The league runs every week, and there are weekly, monthly and seasonal challenges. It is the same with no prizes |
+| Gambling, simulated gambling, loot boxes                   | No / None | Nothing is staked, bought or won                                                                                                                                                                                                |
 
 Then raise the rating to **18+**, the minimum age in the Terms (section 2)
 and at setup. Apple allows a higher rating than the questionnaire gives. In
@@ -250,6 +254,9 @@ search history, advertising data, surroundings, body, other data.
   variability are read and used on the phone, and never stored or sent
   (`src/hooks/useSteps.ts`, `src/hooks/useBodySignals.ts`). Accepting the
   steps offer saves only the new activity level, covered by Health above.
+  Running workouts are the exception: someone who turns on "Add runs from
+  Apple Health" has them saved to their account as runs
+  (`src/lib/healthRunImport.ts`), covered by Fitness above.
 - **Food searches** go from the phone straight to Open Food Facts and are not
   stored.
 - **Weather before a run** comes from MET Norway through the
@@ -280,7 +287,8 @@ password and doesn't expire. Before submitting, the account should:
   Play sandbox links remain behind `REVENUECAT_SANDBOX_UIDS`.)
 
 **Attachment.** If App Review asks about the background modes, the video
-in the backlog row (a strap paired, then a run with the screen locked).
+from phone check 13 of the launch list: a strap paired, then a run with the
+screen locked, with a spoken cue heard while it is.
 
 **Notes.** Up to 4,000 bytes. Every line has to be true of the build you
 submit; the 24-hour promise is yours to keep.
@@ -288,7 +296,7 @@ submit; the 24-hour promise is yours to keep.
 <!-- field: review-notes -->
 
 ```text
-Tropos is a training and food app. Setup asks about goals, training days, equipment and experience, builds a weekly lifting and running plan and a daily calorie target, then opens Home.
+Tropos is a training and food app. Setup asks about goals, training days, equipment and experience, builds a weekly lifting and running plan and a daily calorie target, then offers a new account a free trial of Pro before Home.
 
 The demo account has finished setup, several weeks of logs and a verified email. You can also create a new account and test in-app purchases on it.
 
@@ -299,26 +307,26 @@ Where to find things
 - Apple Health: Settings > Apple Health > Connect, on any account. With Pro, "Add sleep and heart from Apple Health" on Home.
 - Settings: the photo or initials at the top right of Home.
 - Account deletion: Settings > Account > Delete account. An Apple account confirms with Apple, and its Sign in with Apple token is revoked.
-- Report and block: "More options" on a post, comment, profile or segment, and "Post options" on a Space post. Blocked people are in Settings > Social & privacy.
+- Report and block: "More options" on a post, comment, profile or segment, and "Post options" on a Space post. Blocked users is in Settings > Social & privacy.
 - Privacy Policy, Terms and support: Settings > Support & legal.
 
 Pro and In-App Purchase
-Monthly and yearly auto-renewable subscriptions, with a 7-day free trial for new subscribers. Pro adds meal logging from a photo, AI reading of typed meals, an adaptive calorie target, macros that follow the day's training, readiness from Apple Health, charts older than 3 months, the score's 12-week chart and details, and plans for a half marathon or longer after their first week. Everything else is free, and there are no adverts.
+Monthly and yearly auto-renewable subscriptions, with a 7-day free trial for new subscribers. Pro adds AI reading of meal photos and typed meals, an adaptive calorie target, macros that follow the day's training, readiness from Apple Health, longer charts, and plans for a half marathon or longer after one free week per account. The rest is free, with no adverts.
 
 AI food analysis
-A meal or label photo, or a typed meal (Pro), goes to Google's Gemini on Vertex AI only after the user allows it on a sheet that names Google. Results are checked before they are logged. Photos are kept on the phone for 90 days for the diary, never on our servers. It can be switched off in Settings > Social & privacy.
+A meal or label photo, or a typed meal (Pro), goes to Google's Gemini on Vertex AI only after the user allows it on a sheet that names Google. The user checks results before logging. Photos are kept on the phone for 90 days for the diary, never on our servers. Switch it off in Settings > Social & privacy.
 
 Apple Health
-Tropos reads steps, and with Pro sleep, resting heart rate and HRV, to check the activity level the calorie target assumes and to say how ready the user is for today's session. They are read on the phone, never stored on our servers or used for advertising, and Tropos writes nothing to Health. This build has no Apple Watch app and no Health workout export; both are only in a separate test build. Its Health write string, there for the Health plugin, says Tropos adds nothing.
+Steps, and with Pro sleep, resting heart rate and HRV, are read on the phone to check the calorie target's activity level and say how ready the user is. They are never stored on our servers. If the user turns it on, running workouts are also read and added to their account as runs, stored like any other run. No Health data is used for advertising. This build writes nothing to Health and has no Watch app; its write string is there for the Health plugin.
 
 Background modes
-Location: a GPS run asks for location as it starts and keeps recording with the screen locked; iOS may later offer Always. Treadmill and manual runs need no location. Bluetooth: Settings > Run plan pairs a heart-rate strap, read during a run with the screen locked.
+All three are for a run with the screen locked. Location: a GPS run asks for it as it starts and keeps recording; iOS may later offer Always. Audio: spoken cues such as each split (run setup > Run controls > Voice cues, on by default) play over the user's music. To check: start a run, lock the phone, hear the first split. Bluetooth: Settings > Run plan pairs a heart-rate strap.
 
 Live Activities and widgets
-A run or a lift shows on the Lock Screen and in the Dynamic Island while under way (switch in Settings > Notifications). The Today, Streak and Today's food widgets show the session, the streak and calories left.
+A run or a lift shows on the Lock Screen and in the Dynamic Island while under way (switch in Settings > Notifications). Three widgets show today's session, the streak and calories left.
 
 Shared spaces
-The feed, follows, Circles, Spaces and challenges work from the first account; a small Space or challenge says "Filling up". The weekly league says the league starts once 10 people have joined, and runs from the Monday after. Of two operator pages, /diagnostics is linked from nowhere, and /admin/moderation is linked in Settings > Support & legal for our moderators only.
+The feed, follows, Circles, Spaces and challenges work from the first account; a small Space or challenge says "Filling up". The weekly league says it starts once 10 people have joined, and runs from the Monday after. Two pages are ours: /diagnostics is linked from nowhere, and /admin/moderation only for our moderators, in Settings > Support & legal.
 
 Moderation
 Signing up or in means agreeing to the Terms, which allow no objectionable content or abusive users. Posts, comments, names and photos are filtered, photos by Google Cloud Vision SafeSearch. Reports email us and join a review queue, and we act within 24 hours by removing the content and, where needed, restricting the account so it can't post, comment or follow anyone.
@@ -337,15 +345,17 @@ fixed by the code (`src/lib/purchaseProvider.ts`); the prices are the ones
 the web shows (`src/lib/proPlans.ts`), and the actual prices are your choice
 in App Store Connect. The iPhone paywall shows the App Store's own prices.
 
-|                    | Monthly                                                                                                  | Yearly                        |
-| ------------------ | -------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| Reference name     | Tropos Pro Monthly                                                                                       | Tropos Pro Yearly             |
-| Product ID         | `com.tropos.app.pro.monthly`                                                                             | `com.tropos.app.pro.yearly`   |
-| Duration           | 1 month                                                                                                  | 1 year                        |
-| Price (UK)         | £8.99                                                                                                    | £39.99                        |
-| Storefronts        | Base storefront United Kingdom; every other storefront uses App Store Connect's comparable price from it | The same                      |
-| Introductory offer | Free, 1 week, new subscribers                                                                            | Free, 1 week, new subscribers |
-| Review screenshot  | The paywall's plan screen, from the iPhone build                                                         | The same                      |
+|                    | Monthly                                                                                                                                                                                                                  | Yearly                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
+| Reference name     | Tropos Pro Monthly                                                                                                                                                                                                       | Tropos Pro Yearly             |
+| Product ID         | `com.tropos.app.pro.monthly`                                                                                                                                                                                             | `com.tropos.app.pro.yearly`   |
+| Duration           | 1 month                                                                                                                                                                                                                  | 1 year                        |
+| Price (UK)         | £8.99                                                                                                                                                                                                                    | £39.99                        |
+| Storefronts        | The app is sold in the United Kingdom alone on day one (launch list, A2), and the UK is the base storefront. The others keep App Store Connect's comparable price, so a test account from another country still sees one | The same                      |
+| Introductory offer | Free, 1 week, new subscribers                                                                                                                                                                                            | Free, 1 week, new subscribers |
+| Multiple seats     | No (the subscription, Purchase Options, "Can a customer purchase multiple seats for this subscription?"). It is on by default, and Tropos has never been tried with it                                                   | The same                      |
+| Family Sharing     | Off. Apple does not let it be turned off again                                                                                                                                                                           | The same                      |
+| Review screenshot  | The paywall's plan screen, from the iPhone build                                                                                                                                                                         | The same                      |
 
 Both products are submitted with the first version: attach them on the
 version page under In-App Purchases and Subscriptions, or App Review
@@ -421,17 +431,16 @@ instead if you prefer: they would show the real status bar.
 
 ## Before submitting
 
-The audit's three likeliest rejections, and the checks only you or a phone
-can make, are rows in `docs/qa/pre-launch-backlog.md`, "App Review
-submission checks (launch audit, 2026-11-18)". The ones from October still
-stand:
+The order, and every check that has to pass first, is
+[the launch list](../qa/launch-list.md). Five things there rest on this
+page:
 
 1. **Purchases must work in the submitted build.** It needs
    `VITE_REVENUECAT_IOS_KEY` (`deploy-ios.yml` passes it). Then a sandbox
    purchase on a phone, signed in as the demo account.
-2. **The version must match the build.** `deploy-ios.yml` stamps the build
-   with `package.json`'s version (1.2.0 on 18 November); the App Store
-   Connect version must be the same.
+2. **The version must match the build.** The App Store Connect version is
+   the version in `package.json` (1.3.0 today), which `deploy-ios.yml`
+   stamps on the build.
 3. **Moderation and email settings** (`docs/launch/owner-steps-2026-10-14.md`,
    Part 1): `ADMIN_UIDS`, `MODERATION_ALERT_EMAIL`, `RESEND_FROM` and
    `PUBLIC_APP_BASE_URL`. Until `RESEND_FROM` is on a verified domain,

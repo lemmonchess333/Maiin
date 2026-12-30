@@ -72,6 +72,12 @@ const LEGAL_BASES: ReadonlyArray<{ purpose: string; basis: string }> = [
       "Security, stopping abuse and moderation, including the records kept after an account is deleted",
     basis: "Legitimate interests: keeping Tropos and the people on it safe.",
   },
+  {
+    purpose:
+      "Reporting child sexual abuse to the National Crime Agency, and keeping what we report",
+    basis:
+      "Legal obligation: the Online Safety Act 2023 and the 2026 regulations on these reports.",
+  },
 ];
 
 export default function PrivacyPolicy() {
@@ -291,8 +297,11 @@ export default function PrivacyPolicy() {
             the notices in your tray, such as “Sam gave you props”. One about
             something a person did carries their name, so when you give props,
             comment, follow or join from an invite, your name goes into the
-            other person’s tray. Each notice is deleted after 90 days, and when
-            either account is deleted.
+            other person’s tray. If a moderator takes down something you shared,
+            or restricts your account, a notice usually tells you, with the
+            first few of your words. If you report something, a notice tells you
+            when we have looked at it. Neither says who reported what. Each
+            notice is deleted after 90 days, and when either account is deleted.
           </li>
           <li>
             <strong className="text-foreground">Subscription Records:</strong>{" "}
@@ -623,7 +632,7 @@ export default function PrivacyPolicy() {
         </ul>
       </section>
 
-      <section className="space-y-2">
+      <section className="@container space-y-2">
         <h2 className="text-h3 font-semibold text-foreground">
           6. GDPR Compliance
         </h2>
@@ -635,7 +644,9 @@ export default function PrivacyPolicy() {
           <strong className="text-foreground">Legal basis.</strong> The law
           allows us to use your data for each purpose on one of these grounds:
         </p>
-        <table className="w-full text-left text-xs text-muted-foreground border-collapse">
+        {/* At the largest text a small phone cannot hold two columns of whole
+            words, so there each purpose stands above its reason. */}
+        <table className="w-full text-left text-xs text-muted-foreground border-collapse @max-[16rem]:block @max-[16rem]:[&_*]:block">
           <thead>
             <tr className="border-b border-border">
               <th
@@ -652,7 +663,9 @@ export default function PrivacyPolicy() {
           <tbody>
             {LEGAL_BASES.map(({ purpose, basis }) => (
               <tr key={purpose} className="border-b border-border align-top">
-                <td className="py-1.5 pr-3">{purpose}</td>
+                <td className="py-1.5 pr-3 @max-[16rem]:pb-0 @max-[16rem]:text-foreground">
+                  {purpose}
+                </td>
                 <td className="py-1.5">{basis}</td>
               </tr>
             ))}
@@ -676,7 +689,10 @@ export default function PrivacyPolicy() {
             <strong className="text-foreground">
               Right to data portability:
             </strong>{" "}
-            You can export your data in CSV format through the app’s settings.
+            In Settings you can export your workouts, runs, meals and weight as
+            CSV files, or as one Tropos backup that can be put back into an
+            account. Photos, goals, your plan and your posts are not in either;
+            ask us at support@troposfit.com for a copy of those.
           </li>
           <li>
             <strong className="text-foreground">Right to object:</strong> You
@@ -708,10 +724,12 @@ export default function PrivacyPolicy() {
             Setup answers kept on your phone before you have an account are
             deleted after 2 days (section 1). Deleting your account freezes new
             writes, removes your personal data, then removes your sign-in.
-            Failed cleanup is retried in the background. We retain a minimal
-            deletion record for 30 days and a protection record for 90 days.
-            Non-public comment text and minimised moderation records may be
-            retained for up to 365 days for safety review. Protected billing
+            Failed cleanup is retried in the background. Backups of our
+            database, kept so we can repair it after a fault, can hold what you
+            deleted for up to 14 more days, and are then deleted too. We retain
+            a minimal deletion record for 30 days and a protection record for 90
+            days. Non-public comment text and minimised moderation records may
+            be retained for up to 365 days for safety review. Protected billing
             identifiers are retained for 13 months to prevent purchase theft. If
             a moderator had restricted your account, we keep a coded form of its
             email address and its Apple or Google sign-in for 13 months, which
@@ -742,13 +760,21 @@ export default function PrivacyPolicy() {
             </strong>{" "}
             when someone reports a post, comment, segment or profile, we keep a
             private copy of the reported words, and of where its photos were
-            stored, until a moderator settles the report. If we dismiss it, the
-            copy is deleted then. If we act on it, the copy is deleted after 30
-            days, or sooner if the account that wrote the words is deleted. What
-            a moderator or our word filter hides is kept out of sight for up to
-            30 days, so that the decision can be reversed, and is then deleted.
-            A workout or run you posted stays in your own history, seen by
-            nobody else, until you delete it.
+            stored, until a moderator settles the report. Moderators are people
+            we choose. They see what was reported, not who reported it. If we
+            dismiss it, the copy is deleted then. If we act on it, the copy is
+            deleted after 30 days, or sooner if the account that wrote the words
+            is deleted. What a moderator or our word filter hides is kept out of
+            sight for up to 30 days, so that the decision can be reversed, and
+            is then deleted. A workout or run you posted stays in your own
+            history, seen by nobody else, until you delete it. Something
+            reported for child safety is different: if we take it down, we do
+            not delete it. We lock it and its photos where nobody can open them
+            in the app, and keep with it a copy of what the account shared, and
+            who it was in touch with, in the two weeks before. The law asks us
+            to report such content to the National Crime Agency and to keep it.
+            We delete it all after 13 months, or sooner if the account is
+            deleted.
           </li>
           <li>
             <strong className="text-foreground">
@@ -882,6 +908,11 @@ export default function PrivacyPolicy() {
             It receives the area of the map being shown and your IP address.
           </li>
           <li>
+            <strong className="text-foreground">Amazon Web Services:</strong>{" "}
+            the shape of the hills in a run’s 3D flyover. It receives the area
+            of the map being shown and your IP address.
+          </li>
+          <li>
             <strong className="text-foreground">MET Norway (weather):</strong>{" "}
             the weather before a run. Our server asks for the forecast at your
             approximate location (to about a kilometre); MET Norway never sees
@@ -901,15 +932,19 @@ export default function PrivacyPolicy() {
             &amp; follow, the returned route geometry was saved privately to
             your account.
           </li>
-          <li>
-            <strong className="text-foreground">GitHub:</strong> the exercise
-            demonstration images come from a public library hosted on GitHub,
-            which receives your IP address only.
-          </li>
         </ul>
         <p>
           These services have their own privacy policies governing data
           handling.
+        </p>
+        <p>
+          <strong className="text-foreground">
+            The National Crime Agency.
+          </strong>{" "}
+          UK law asks us to report content on Tropos that appears to show child
+          sexual abuse. A report holds the content, what the account shared and
+          who it was in touch with around that time, and what we know about the
+          account.
         </p>
         <p>
           <strong className="text-foreground">Where your data goes.</strong>{" "}

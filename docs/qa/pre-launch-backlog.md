@@ -1,8 +1,9 @@
 # Pre-launch QA backlog
 
-**The launch gate is `docs/qa/launch-list.md`.** It holds the 48 checks that
-must pass before the App Store submission, cut from this file on 29 November
-2026, and each names the headings here it came from. Every other open row is
+**The launch gate is `docs/qa/launch-list.md`.** It holds the checks that
+must pass before the App Store submission, 48 of them cut from this file on
+29 November 2026, each naming the headings here it came from, and the ones
+added on 30 December 2026. Every other open row is
 after-launch work: tick it when a run proves it, as before. Rows that triage
 found obsolete are ticked with what replaced them. `docs/qa/testflight-script.md`
 (17 October) is the older ordering, superseded by the launch list.
@@ -2251,7 +2252,7 @@ no build has compiled it yet, so this needs the first TestFlight run.
 - [ ] **The App Store label says it.** When filing the privacy label (the row
       under "Privacy and consent for App Review"), Crash Data is collected,
       linked to the user, for app functionality, and not used for tracking
-      (`docs/app-store/listing.md`).
+      (`docs/app-store/submission-pack.md`).
 
 ## Triggers that retry, and saves that will not land (2026-10-20)
 
@@ -2365,9 +2366,11 @@ TestFlight script names each one.
       `weeklyPerformanceRollup`, `dailyPerformanceRefresh`,
       `dailyRaceReconciliationSweep`, `hourlyStreakNudge` and
       `hourlyChallengeAnnouncements`. Passing: each run's first and last
-      lines are well under 540 s apart. One near the limit is cut off with no
-      error and the rest of its users left as they were: shard it by
-      `lastActiveAt` rather than raising its memory.
+      lines are well under 540 s apart. A sweep that runs out of time says so
+      in its run record (`stoppedAtTimeLimit`) and leaves the rest of its
+      users as they were. `hourlyStreakNudge` goes through accounts by id and
+      the others by `lastActiveAt`: let a cut-short run carry on where it
+      stopped before raising its memory.
 - [ ] **A lawyer reads the Privacy Policy and the Terms.** Not a check:
       every claim in them was verified against the code, and that is not a
       legal review.
@@ -2688,8 +2691,8 @@ console.
       a minute, without signing out, every one of those works again, and
       the report in the console shows `restrictionLiftedBy`.
 - [ ] **App Review notes.** If the notes are already in App Store Connect,
-      paste the moderation sentence from `docs/app-store/listing.md`
-      ("…restricting the account so it can't post, comment or follow
+      paste the moderation sentence from
+      `docs/app-store/submission-pack.md` ("…restricting the account so it can't post, comment or follow
       anyone"). This replaces the trial reminder section's notes row.
 
 ## The trial reminder (Sub1, 2026-10-06)
@@ -2753,9 +2756,9 @@ words; these need the operator, a device, or a real trial.
       someone qualified confirms whether Tropos counts as the trader for
       App Store subscriptions sold through Apple as commissionaire. The
       build assumes it does.
-- [x] _(No longer applies, 2026-10-17: Line 205 replaces it ('This replaces the trial reminder section's notes row'). docs/app-store/listing.md:284 now reads 'restricting the account…', not '…disabling the account'.)_ **App Review notes.** If the notes are already in App Store Connect,
+- [x] _(No longer applies, 2026-10-17: Line 205 replaces it ('This replaces the trial reminder section's notes row'). docs/app-store/submission-pack.md now reads 'restricting the account…', not '…disabling the account'.)_ **App Review notes.** If the notes are already in App Store Connect,
       paste the corrected moderation sentence from
-      `docs/app-store/listing.md` ("…removing the content and, where
+      `docs/app-store/submission-pack.md` ("…removing the content and, where
       needed, disabling the account").
 
 ## The emails a person chose (App1 Q55, 2026-11-18)
@@ -2794,7 +2797,7 @@ device, or a real inbox.
       covers these emails too: same sender, same relay registration.
 - [ ] **The App Store privacy label.** App Store Connect → App Privacy:
       add "Developer's Advertising or Marketing" to Email Address and Other
-      Usage Data, as `docs/app-store/listing.md` and
+      Usage Data, as `docs/app-store/submission-pack.md` and
       `ios/App/App/PrivacyInfo.xcprivacy` now say. The emails are
       marketing in the ICO's reading, and Apple's purpose names "sending
       marketing communications directly to your users"; the emails after a
@@ -3072,7 +3075,7 @@ On an iPhone Duo:
 - [ ] **No Face ID anywhere**: the purchase sheet and Sign in with Apple ask
       for Touch ID or the passcode, and no Tropos screen names Face ID.
 - [ ] **App Store screenshots** at 1398 × 2034 (outer) and 2007 × 2853
-      (inner) before the first 27.1 upload, from
+      (inner) before April 2027, when Apple starts asking for them, from
       `app-store.capture.spec.ts` once it has Duo frames.
 
 ## Privacy and consent for App Review (2026-10-04)
@@ -3928,7 +3931,7 @@ Modelled 2026-07-05. Apple's cut dwarfs all infra: at £3.99/mo, Apple takes £0
       which is why this was the highest-leverage item on the list.
       Re-check enrolment annually: Apple requires it and drops you back
       to 30% if the renewal lapses or revenue crosses the threshold.
-- [ ] **Set a Google Cloud budget alert** (GCP Console → Billing → Budgets & alerts): email at, e.g., >£50/mo. Single smoke-detector across Gemini/Vertex, Firebase, and the future ORS proxy. Optionally set a hard Vertex/Gemini quota ceiling.
+- [ ] **Set a Google Cloud budget alert** (now launch list, console check 15; GCP Console → Billing → Budgets & alerts): email at, e.g., >£50/mo. Single smoke-detector across Gemini/Vertex, Firebase, and the future ORS proxy. Optionally set a hard Vertex/Gemini quota ceiling.
 - [x] _(No longer applies, 2026-10-17: ORS was never built: route planning shipped on Mapbox Directions instead (80e1dd6c, #1657, planRunningRoute in functions/index.js ~7521). It is Pro-gated, has per-user limits (isRateLimited 15 aligns / 4 loops per 10 min) and logs provider failures with their HTTP status (routePlanning.failed), which covers the row's intent.)_ _(Retired 2026-11-01: road routing is removed entirely. The owner decided it will not come back on Mapbox; planRunningRoute, functions/lib/routePlanning.js, the MAPBOX_DIRECTIONS_TOKEN binding and the client road actions were deleted, so there is no provider quota left to guard.)_ When Run11 (ORS) ships: wire per-user quota in the proxy (one user can't drain the daily 2,500), log quota-exceeded, and confirm the straight-line fallback fires on 429.
 - [ ] **Confirm the AI food calls log their token counts** (shipped in
       #2558, 2026-10-02). After a Pro photo scan or a Pro typed meal,
@@ -4015,7 +4018,7 @@ The marketing site on top of Q52's page (`docs/website/design.md`): Home, Liftin
 - [ ] **Link previews.** Paste `https://troposfit.com`, `/lifting` and `/pro` into Messages and Slack. Passing: each shows its own title and its own picture (`/og/<page>.jpg`). A shared post's link still shows the post (`publicPostPage`, unchanged).
 - [ ] **Lighthouse on the live site.** Chrome DevTools, Lighthouse, mobile, on Home and Social. Passing: performance 90 or more, accessibility, best practices and SEO 100 (93 to 98 and 100 locally, with Hosting's compression emulated).
 - [ ] **Search Console (owner).** Add troposfit.com as a property, verify it through the domain's DNS, and submit `https://troposfit.com/sitemap.xml`.
-- [ ] **App Store Connect (owner).** Set the listing's Marketing URL to `https://troposfit.com` (docs/app-store/listing.md left it empty until the site had a home page).
+- [ ] **App Store Connect (owner).** Set the listing's Marketing URL to `https://troposfit.com` (it was left empty until the site had a home page).
 - [ ] **The app screens are current.** The site's screens are the newest rig captures on main from 11 to 13 November (`src/website/screens/README.md`); the rig could not run where the site was built. Once it can, capture Home, a lift day, Train's next run, Food and a weekly challenge again on the season athlete's account, add a run with its map for the Running page, and replace the files under the same names.
 
 ## App Review submission checks (launch audit, 2026-11-18)
@@ -4024,14 +4027,13 @@ What `docs/app-store/review-risk-audit.md` found that only the owner, a
 console or a phone can settle before the first submission. The paste-in
 answers are in `docs/app-store/submission-pack.md`.
 
-- [ ] **Decide how a reviewer's test purchase turns Pro on** (2.1(b)). A
-      sandbox purchase grants Pro only to the uids in
-      `REVENUECAT_SANDBOX_UIDS` (`functions/lib/revenueCatEntitlement.js`).
-      Either keep that and put the demo account's uid on it, or let App
-      Store sandbox purchases through for every account (the audit has
-      both). Passing: on a TestFlight build signed in as the demo account,
-      buy Monthly, and the Food camera's photo scan opens without a Pro
-      offer.
+- [ ] **A reviewer's test purchase turns Pro on** (2.1(b)). Decided by the
+      owner on 14 December: an App Store sandbox purchase counts on every
+      account (`OPEN_SANDBOX_STORES` in
+      `functions/lib/revenueCatEntitlement.js`). Passing: on a TestFlight
+      build signed in as the demo account, buy Monthly, and the Food
+      camera's photo scan opens without a Pro offer (launch list, console
+      check 8).
 - [ ] **Apple accounts can delete themselves** (5.1.1(v)). Firebase console
       → Authentication → Sign-in method → Apple: the OAuth code flow is
       filled in (Services ID, Apple Team ID, Key ID, private key). Then on a
@@ -4045,26 +4047,77 @@ answers are in `docs/app-store/submission-pack.md`.
       inside the window with nothing cut off.
 - [ ] **A video for the background modes** (2.5.4). Record a phone pairing a
       heart-rate strap in Settings → Run plan, then a run with the screen
-      locked for two minutes, ending on the summary's route and heart rate.
-      Keep it to attach if App Review asks why the app declares
-      `location` and `bluetooth-central`.
+      locked until a split is spoken aloud, ending on the summary's route and
+      heart rate. Keep it to attach if App Review asks why the app declares
+      `location`, `bluetooth-central` and `audio` (launch list, phone check
+      13).
 - [ ] **The demo account** (2.1(a)). Setup finished, email verified, a few
       weeks of workouts, runs, meals and weigh-ins, following someone, and a
-      member of one Space. Its uid is on
-      `REVENUECAT_SANDBOX_UIDS` (if the guard stays) and
-      `DISCOVERY_HIDDEN_UIDS`, then a Deploy production run.
+      member of one Space. Its uid is on `DISCOVERY_HIDDEN_UIDS`, then a
+      Deploy production run.
 - [ ] **App Store Connect's new questions.** App Compliance → Regulated
-      Medical Devices: No. Age rating: the social media questions and the
-      Shared Location descriptor, as the pack answers them.
-- [ ] **The version matches the build.** `package.json` (1.2.0 on
-      2026-11-18) is the version `deploy-ios.yml` stamps; the App Store
-      Connect version must be the same.
+      Medical Devices: No. Age rating: the social media questions, Contests
+      (Frequent) and the Shared Location descriptor, as the pack answers them.
+- [ ] **The version matches the build.** The version in `package.json` is
+      the one `deploy-ios.yml` stamps; the App Store Connect version must be
+      the same.
 - [ ] **The public pages after PR #3375.** Once troposfit.com shows the App
       Store page, `/privacy`, `/terms` and `/support` still open signed out
       on the phone's browser.
-- [ ] **Texas SB 2420.** A legal call on whether Tropos, rated 16+, must read
-      Apple's Declared Age Range API for accounts in Texas (and Utah and
-      Louisiana as their laws start).
+- [ ] **Texas SB 2420.** Before Tropos is sold in the US: a legal call on
+      whether an app rated 18+ must read Apple's Declared Age Range API for
+      accounts in Texas (and Utah and Louisiana as their laws start).
+
+## Credits, report emails, release alerts and the undo page (2026-12-30)
+
+Affects: Settings → Support & legal → Credits and licences, Support's
+report buttons, the last job of `deploy-production.yml`, `dailyJobWatch`
+(new, `functions/jobWatch.js`), `docs/ops/undo-a-release.md`. Unit tests
+cover the words, the alert's script and which jobs are judged late; these
+need a phone or a real release.
+
+- [ ] **Credits in the app and on the site.** Settings → Support & legal →
+      Credits on the phone. Passing: the list scrolls, every name reads in
+      light, dark and larger text, and a link opens outside the app.
+- [ ] **The report email buttons.** Support → Report by email on the phone,
+      signed out. Passing: Mail opens to support@troposfit.com with a subject
+      and the questions in the body; with no mail app set up, the address is
+      still there to copy.
+- [ ] **A failed release tells you.** The next time a Deploy production run
+      fails on main, one issue called "Production release failing on main"
+      opens, names the part, and closes itself after a release that works.
+- [ ] **Undo a release, once, for practice.** Follow
+      `docs/ops/undo-a-release.md` for a small website change: revert it,
+      release, and time it. Passing: the times on that page are right, or are
+      corrected.
+- [ ] **The morning job email.** The day after `dailyJobWatch` is deployed,
+      Firestore console, `jobRuns/dailyJobWatch`. Passing: `lastOutcome` is
+      "ok" and `lastSummary.checked` is 17, and no email came unless
+      `lastSummary.problems` names a job.
+
+- [ ] **Take down an image, once.** With a second account of your own, follow
+      `docs/ops/take-down-an-image.md`, check the file is gone from Storage,
+      and write the time on that page.
+- [ ] **The licence list, out loud.** VoiceOver on, aeroplane mode, Settings,
+      Credits and licences, Open-source licences, then Try again with the
+      connection back. Passing: your place stays on "Open-source licences",
+      "Loading…" is read out, and the list then reads a paragraph at a time.
+- [ ] **From the Terms to Support.** Settings, Terms, tap "Support page" in
+      section 7. Passing: Support opens at its top, and Back returns to
+      section 7.
+
+Left over from the same pass, none of it needed for launch:
+
+- [ ] **Mapbox in the Privacy Policy.** The "earlier builds" paragraph stays
+      until the saved-route audit in `docs/road-aware-route-planning.md` is
+      done, then it goes.
+- [ ] **The UK's 14 days beside the price.** The Terms and Support say it;
+      consider the same line under the paywall (`src/lib/proPlans.ts`).
+- [ ] **Five exercises have no drawing:** wall push-up, incline push-up, knee
+      push-up, band-assisted pull-up and pull-up negative.
+- [ ] **Link buttons at very large text.** A label that wraps sits to the
+      left across the app; only the three on Support are centred. The shared
+      fix is in `src/components/ui/buttonClasses.ts`.
 
 ## Stripe stays DORMANT — web storefront steer at launch (Sub4, locked 2026-07-05)
 
@@ -8650,7 +8703,8 @@ purchase.
       `kind` and `daysSinceSetup` 0, the account's
       `settings/launchEvents` document reads `first_session_saved: true`,
       and a second saved session sends nothing.
-- [ ] **Register the parameters.** In Analytics → Custom definitions, add
+- [ ] **Register the parameters** (now launch list, console check 20). In
+      Analytics → Custom definitions, add
       event-scoped dimensions `kind` and `purchasePlatform` and the metric
       `daysSinceSetup`, or the funnel cannot be cut at 7 days. Passing: the
       three appear in an Exploration.
@@ -8746,7 +8800,7 @@ no phone has run it.
       Segments card). Passing: the ⋯ button sits beside the name without
       pushing a long name off the screen, at 2× text too; Report segment
       opens the form titled "Report segment" with only Send to review
-      team below the note; Submit says "Report submitted." and the alert
+      team below the note; Submit says "Thanks. We got your report." and the alert
       email reads "New report: … (a segment)".
 - [ ] **Your own segment.** Passing: no ⋯ button, and Delete segment at the
       foot as before.
@@ -8755,9 +8809,10 @@ no phone has run it.
       card's name, maker and reason, tap Open segment (its page opens), go
       back and tap Remove segment. Passing: "Removed and resolved."; the
       segment's page now says "Segment not found"; the run's Segments card
-      no longer lists it on either account; in the console
-      `segments/{id}`, `segmentOwners/{id}` and every
-      `users/*/segmentEfforts` with that `segmentId` are gone. A
+      no longer lists it on either account; in the console `segments/{id}`
+      is gone. `segmentOwners/{id}` and every `users/*/segmentEfforts` with
+      that `segmentId` stay for 30 days, so that it can be put back, and then
+      go. A
       `resolveReport.segment_cleanup_failed` log line means the sweep
       stopped part way: the segment is still gone for everyone, and the
       maker's Delete can't be repeated on it, so finish the sweep by hand.
@@ -9654,3 +9709,146 @@ Checked in Chromium in both themes, at 393 and 320 px and to double text.
       Keep editing brings the sheet back whole, not half way down.
 - [ ] **Save and rebuild** on an account that can be thrown away: the button
       shows it is saving, the sheet closes, and Train has the new lift plan.
+
+## The faults fixed before launch (30 December 2026)
+
+Reports and Circles, setup and money, race weeks and Home, the website and
+legal pages: about 170 faults found by reading the code, fixed in #3982 to
+#3985. The unit, rules and emulator suites cover the logic. These need the
+release or a phone.
+
+After the release:
+
+- [ ] **Remove photo and name**, on a test account someone has reported.
+      Passing: `profile-photos/{uid}` is empty in Storage, the profile and its
+      old posts and comments say "Athlete" with no photo, and the report has
+      gone from the queue.
+- [ ] **Put back.** From a second account, report a comment, Hide content, then
+      Put back. Passing: the comment is back with its
+      reactions, the count is right, and its writer has one row in Notifications,
+      which said it was taken down and now says it is back. Then hide a Space post with a photo:
+      its old photo link stops opening, and opens again after Put back.
+- [ ] **Child safety is locked, not deleted.** With a second account and any
+      picture of your own, report your own Space post as Child safety and press
+      Hide content. Passing: the photo's old link opens nothing, the file is in
+      `kept-reports/` in Storage and nowhere else, the page lists it as locked
+      with no picture, and the owner can put the words back.
+- [ ] **A hidden feed post's links close.** Hide an older feed post whose photo
+      has a link of its own. Passing: the link opens nothing, and opens again
+      after Put back.
+- [ ] **What was locked goes at its end.** With the `expiresAt` of the test
+      record above set to yesterday, the next run of `hourlyHeldPostSweep`
+      deletes its folder in `kept-reports/`, and then the record.
+- [ ] **What a report kept is cleared.** Thirty days after the first Hide
+      content in production, its `reportAuthority` record has gone.
+- [ ] **A heavier sweep.** Functions → `weeklyPerformanceRollup`,
+      `dailyPerformanceRefresh` and `hourlyStreakNudge` show 1 GB, and their
+      first runs finish inside 540 s.
+- [ ] **Renewals are checked daily.** After 04:00 UTC, `jobRuns/trialReminderSweep`
+      says how many renewals it read, and that none failed.
+- [ ] **A backup put back changes no total.** Note lifetime distance, a running
+      challenge and the league figure, restore a backup into the same account.
+      Passing: none moves. Delete one run and restore again: it counts once.
+
+On an iPhone:
+
+- [ ] **The moderation queue.** Settings → Support & legal → Moderation queue as
+      the owner. Passing: the back button sits clear of the notch, and another
+      account has no such row.
+- [ ] **What a moderator decided, in Notifications.** Hide a second account's
+      comment that a third reported. Passing: the writer has one row saying what
+      went and why, which opens Support & legal; the person who reported it has
+      one that opens nothing. VoiceOver reads each whole, and both fit at the
+      largest text, as do the lines above the buttons on the moderation page.
+- [ ] **The thank-you after a report.** Report a post with Hide on. Passing:
+      "Thanks. We got your report." stays after the post leaves, each help
+      link opens in the browser and comes back, and it fits at the largest
+      text. With VoiceOver the heading is read first.
+- [ ] **Removing someone from a Circle, with VoiceOver.** Remove someone, a name,
+      Cancel, Cancel. Passing: it reads the list, the question, the list and
+      the row. With the other person's app open on the Circle, removing them
+      says "You’re no longer in this circle." there.
+- [ ] **Long comments.** A Space post with more than 50 comments opens at the
+      newest, and the keyboard does not hide the last one.
+- [ ] **A Circle with no signal.** In aeroplane mode, one this phone has not
+      read says it couldn't load and offers no Leave.
+- [ ] **Reminders with only food logged.** With push on, the evening reminder
+      and Monday's review still arrive.
+- [ ] **Units at setup.** A phone with a US region starts in miles and a UK one
+      in kilometres. iOS sometimes sends only "en", which gives kilometres. Go
+      through with a race and without: every distance follows the unit except a
+      race's own name (5K, 50K).
+- [ ] **The health agreement.** The Google Analytics line, Turn off and the
+      Privacy Policy link show without scrolling, and swiping hard past the end
+      of Fine-tune does not move the page.
+- [ ] **Pro comes back by itself.** With the webhook paused in sandbox, let a
+      renewal pass and open the app. Passing: Pro is on without Restore.
+- [ ] **A progress photo** from the camera and one from the library each upload
+      at about 1 MB or less and show afterwards.
+- [ ] **A backup through the share sheet.** Export, save to Files, delete one
+      run, restore. Passing: only that run comes back.
+- [ ] **A name saved on the way out.** Settings → Profile, change the name and
+      swipe back without leaving the box. Passing: the new name is saved.
+- [ ] **A free run on Home.** Finish one on a day with no lift. Passing: Home
+      and the Today widget both say it is done and tapping opens it. A
+      treadmill run with no distance reads done on the widget too.
+- [ ] **Race day.** Home says "Start race". After saving it, Train shows the
+      rest line, no Start free run and no race-week card. At 320 px with the
+      largest text "Start your half marathon" stays inside its button.
+- [ ] **Race week with 3 or 4 lifting days.** Two days before, Train offers no
+      "Start next week" and Your plan says "Rest before your race". On the
+      Monday after, the plan moves on by itself.
+- [ ] **Running days changed mid-week.** After the long run, change the running
+      days. Passing: the long run is not asked for again and today's run stays
+      ticked.
+- [ ] **Credits and licences.** Settings → Support & legal. Passing: the links
+      open in Safari. In aeroplane mode Open-source licences offers Try again,
+      and with VoiceOver the list then reads paragraph by paragraph.
+- [ ] **Reports by email.** Report by email and Report an intimate image, on
+      Support and in Settings, open Mail with the questions filled in. Settings
+      → Terms → "Support page" opens Support at its top, and Back returns to
+      section 7.
+- [ ] **Moderators.** After the release the `_engine.role` index says Enabled
+      in the Firebase console. Add a second account by email, then by profile
+      link. Passing: that phone shows Settings → Support & legal → Moderation
+      queue without an update, a report about that account is not in its list,
+      and removing it closes the page while it is open. Restricting a moderator
+      takes them off the list.
+- [ ] **Moderators with VoiceOver, and the keyboard.** Each Remove says whom,
+      the question is read, and focus lands on the Moderators heading after
+      adding and after removing. On a small iPhone the keyboard leaves Find
+      account in view.
+
+Known and left:
+
+- A saved workout has no size limit in `firestore.rules`.
+- Finding someone by surname needs the server to store the words of each name.
+- After an unfollow, the Following list drops their posts when it is refreshed.
+- A follow notice whose write fails and is tried again can count twice against
+  the hourly allowance.
+- A backup over 150 MB (about 1,800 runs with routes) cannot be restored, and
+  photos, goals and the plan are not in one.
+- During an Apple billing problem "Renews" can be the end of the grace period.
+- When recent runs cannot be read, the weekly layout, Reset programme and
+  Rebuild my plan still build as if nothing was run this week. Rebuild also
+  misses saved runs that were not ticked.
+- A long or hard run moved by hand to the day before a race that then moves
+  into this week stays there, and a swapped run on a day you no longer run
+  stays beside the new days.
+- The Weekly review of the week someone joins, opened a week later, uses the
+  smaller lift total.
+- At 320 px with 2× text: setup's race distances are cut short, Train's race-day
+  card and "Ready for intermediate programming?" run past their box, and so do
+  the run plan's phase labels.
+- Train writes "1 sets × 10–15 reps" in a taper week, and "Down from 60 kg × 8,
+  9 Dec" can break before the 8.
+- Link buttons whose label wraps at very large text are left-aligned
+  (`buttonClasses.ts`); the three on Support are centred.
+- Five exercises have no drawing: wall, incline and knee push-up, band-assisted
+  pull-up and pull-up negative.
+- The 14-day line could sit under the price too (`proPlans.ts`).
+- The Privacy Policy's Mapbox paragraph goes once the saved-route audit in
+  `docs/road-aware-route-planning.md` is done.
+- `unit` could run over two machines. It is the required check, and GitHub
+  counts a job skipped because another failed as passed, so the joining job
+  needs `if: always()` and must fail unless every part passed.

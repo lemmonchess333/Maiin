@@ -9,6 +9,7 @@ import {
   resetFirestore,
   seedFirestore,
 } from "@/test/firestoreHarness";
+import { reportHref } from "@/lib/reportMail";
 
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
@@ -36,13 +37,16 @@ describe("SupportLegalSection", () => {
     );
     expect(
       screen.getByRole("link", { name: /Report objectionable content/ })
-    ).toBeInTheDocument();
+    ).toHaveAttribute("href", reportHref());
     expect(
       screen.getByRole("link", { name: "Privacy Policy" })
     ).toHaveAttribute("href", "/privacy");
     expect(
       screen.getByRole("link", { name: "Terms of Service" })
     ).toHaveAttribute("href", "/terms");
+    expect(
+      screen.getByRole("link", { name: "Credits and licences" })
+    ).toHaveAttribute("href", "/settings/credits");
   });
 
   /* The iPhone app has no address bar, so the moderation page had no way in. */
