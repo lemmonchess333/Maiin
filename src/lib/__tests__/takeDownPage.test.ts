@@ -22,9 +22,13 @@ const terms = read("src/pages/TermsOfService.tsx");
 const support = read("src/pages/Support.tsx");
 const moderation = read("src/pages/AdminModeration.tsx");
 
-const { queueContentHide } = requireModule(
+const { CHILD_SAFETY, INTIMATE_IMAGE, queueContentHide } = requireModule(
   "../../../functions/lib/reportTargets.js"
-) as { queueContentHide: (args: Record<string, unknown>) => string };
+) as {
+  CHILD_SAFETY: string;
+  INTIMATE_IMAGE: string;
+  queueContentHide: (args: Record<string, unknown>) => string;
+};
 const { postPhotoPrefix } = requireModule(
   "../../../functions/lib/postPhotos.js"
 ) as { postPhotoPrefix: (uid: string, id: string) => string };
@@ -75,7 +79,7 @@ describe("the page on taking an image down", () => {
       deleted: false,
     });
     expect(page).toContain(
-      "Use this and not Hide content, which hides the post and keeps its files."
+      "Use this and not Hide content, which hides the post, closes the links to its photos and maps, and keeps the files."
     );
     const trigger = serverIndex
       .split("exports.onActivityDeleted =")[1]
@@ -87,17 +91,36 @@ describe("the page on taking an image down", () => {
     expect(trigger).toContain("deletePostPhotoFiles(");
   });
 
-  it("deletes a Space post's document, or hides it under the reasons whose photo goes at once", () => {
+  it("deletes a Space post's document, or hides it under the reason whose photo goes at once", () => {
     expect(hide("space_post")).toEqual({ done: "deleted", deleted: true });
     expect(page).toMatch(
       /\*\*In a Space post:\*\* [^*]*\*\*Delete document\*\*/
     );
-    const { DELETE_PHOTO_REASONS, PUT_BACK_DAYS } = requireModule(
+    const { PUT_BACK_DAYS, hiddenByModerator } = requireModule(
       "../../../functions/lib/moderationHold.js"
-    ) as { DELETE_PHOTO_REASONS: string[]; PUT_BACK_DAYS: number };
-    expect(DELETE_PHOTO_REASONS).toHaveLength(2);
-    for (const reason of DELETE_PHOTO_REASONS)
-      expect(page).toContain(`"${reason}"`);
+    ) as {
+      PUT_BACK_DAYS: number;
+      hiddenByModerator: (args: Record<string, unknown>) => {
+        takenDown: { photoDeleted?: boolean };
+      };
+    };
+    const deletesPhoto = (subReason: string, keep = false) =>
+      hiddenByModerator({
+        target: { targetType: "space_post", targetUid: "UID", stored: {} },
+        record: {},
+        report: { subReason },
+        adminUid: "admin",
+        now: 0,
+        keep,
+      }).takenDown.photoDeleted === true;
+    expect(deletesPhoto(INTIMATE_IMAGE)).toBe(true);
+    expect(page).toContain(
+      `only on a report whose reason is "${INTIMATE_IMAGE}"`
+    );
+    expect(deletesPhoto(CHILD_SAFETY, true)).toBe(false);
+    expect(page).toContain(
+      `Under "${CHILD_SAFETY}" it locks the photo instead`
+    );
     expect(page).toContain(`keeps the file for ${PUT_BACK_DAYS} days`);
     const trigger = serverIndex
       .split("exports.onSpacePostWritten =")[1]

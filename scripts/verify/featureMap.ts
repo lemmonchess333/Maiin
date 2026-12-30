@@ -1184,7 +1184,8 @@ export const NOT_DRIVEN: Readonly<Record<string, string>> = {
     "moves with the clock; train-run drives the Run tab it opens from.",
   "src/pages/AdminModeration.tsx":
     "For the owner and moderators, and the seeded account is neither; " +
-    "e2e/moderatorAccess.auth.spec.ts makes one and opens it.",
+    "e2e/moderatorAccess.auth.spec.ts and moderationDecisions.auth.spec.ts " +
+    "make one and open it.",
   "src/pages/PublicPost.tsx":
     "A public post seen signed out needs seeded data without a session; " +
     "the map's signed-out features run without the Firestore emulator.",

@@ -47,6 +47,9 @@ export type ModerationCallable =
   | "listModerators"
   | "setModerator"
   | "resolveReport"
+  | "decideHiddenContent"
+  | "readReportedActivityMedia"
+  | "liftRestriction"
   | "removeProfileIdentity";
 
 export const PLAN_CALLABLES: readonly PlanCallable[] = [

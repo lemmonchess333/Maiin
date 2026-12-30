@@ -564,6 +564,281 @@ describe("AdminModeration — what is hidden, and Put back", () => {
   });
 });
 
+describe("AdminModeration — reported for child safety", () => {
+  const WHAT_TO_DO =
+    "Don’t download or share it. Report it to the National Crime Agency, and take it down here: it’s locked and kept for at least a year, not deleted.";
+  const card = (more = {}) => ({
+    ...report("r1", "Reported words"),
+    targetHideable: true,
+    category: "inappropriate",
+    subReason: "Child safety",
+    childSafety: true,
+    ...more,
+  });
+  const KEPT = {
+    id: "r7",
+    targetType: "space_post",
+    targetId: "runners:p1",
+    targetUid: "writer",
+    target: { title: "Kept words", body: null, authorName: "Sam" },
+    by: "admin",
+    refused: [],
+    hiddenAt: Date.now() - 3 * 3_600_000,
+    expiresAt: new Date(2028, 0, 30, 12).getTime(),
+    photo: null,
+    needsLift: false,
+    kept: {
+      pictures: 1,
+      putBack: "owner",
+      putBackAt: null,
+      folder: "kept-reports/r7/",
+    },
+  };
+  const locked = () =>
+    screen.findByRole("region", { name: "Locked for child safety" });
+  const show = (reports: unknown[], hidden: unknown[] = []) => {
+    h.list.mockResolvedValue(answer(reports));
+    h.hidden.mockResolvedValue({ data: { hidden } });
+    renderPage();
+  };
+  const press = (name: string | RegExp, inside = document.body) =>
+    act(async () => {
+      fireEvent.click(within(inside).getByRole("button", { name }));
+    });
+
+  it("says what to do before the words, the photos and the buttons", async () => {
+    show([card()]);
+    const line = await screen.findByText(WHAT_TO_DO);
+    for (const later of [
+      screen.getByText("Reported words"),
+      screen.getByRole("button", { name: "Dismiss" }),
+    ])
+      expect(
+        line.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    expect(
+      screen.getByText("Restrict user takes it down too.")
+    ).toBeInTheDocument();
+  });
+
+  it("says so on a report filed as something else", async () => {
+    show([card({ subReason: "Spam account" })]);
+    expect(
+      await screen.findByText(
+        `Someone else reported this for child safety. ${WHAT_TO_DO}`
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("says none of it on any other report", async () => {
+    show([card({ subReason: "Spam account", childSafety: false })]);
+    await screen.findByText("Reported words");
+    expect(screen.queryByText(/National Crime Agency/)).toBeNull();
+    expect(screen.queryByText(/takes it down too/)).toBeNull();
+  });
+
+  it.each([
+    ["Hide content", "Taken down. It’s locked and kept for at least a year."],
+    [
+      /^Restrict user/,
+      "User restricted, and this taken down. It’s locked and kept for at least a year.",
+    ],
+  ])("%s says it is locked, not that it can go back", async (name, said) => {
+    show([card()]);
+    h.resolve.mockResolvedValue({ data: { ok: true } });
+    await screen.findByText("Reported words");
+    await press(name);
+    expect(toast.success).toHaveBeenCalledWith(said);
+  });
+
+  it("lists what is locked apart, until when, where, and with no picture", async () => {
+    show([], [KEPT]);
+    const section = await locked();
+    expect(section).toHaveTextContent("Kept words");
+    expect(section).toHaveTextContent("Taken down 3h ago");
+    expect(section).toHaveTextContent("kept until 30 Jan 2028");
+    expect(section).toHaveTextContent(
+      "Its picture is locked, so nobody can open it in the app."
+    );
+    expect(section).toHaveTextContent("kept-reports/r7/");
+    expect(within(section).queryByRole("img")).toBeNull();
+    expect(
+      screen.getByRole("region", { name: "Hidden in the last 30 days" })
+    ).toHaveTextContent("Nothing is hidden.");
+  });
+
+  it("has no such part when nothing is locked", async () => {
+    show([]);
+    await screen.findByRole("region", { name: "Hidden in the last 30 days" });
+    expect(
+      screen.queryByRole("region", { name: "Locked for child safety" })
+    ).toBeNull();
+  });
+
+  it("puts the words back, says the picture stays, and keeps the row", async () => {
+    show([], [KEPT]);
+    h.decide.mockResolvedValue({ data: { ok: true } });
+    await press("Put back", await locked());
+    const question = await screen.findByRole("alertdialog");
+    expect(question).toHaveTextContent(
+      "Its words go back where they were. Its pictures stay locked until 30 Jan 2028."
+    );
+    h.hidden.mockResolvedValue({
+      data: {
+        hidden: [
+          {
+            ...KEPT,
+            kept: {
+              ...KEPT.kept,
+              putBack: null,
+              putBackAt: new Date(2027, 2, 1, 12).getTime(),
+            },
+          },
+        ],
+      },
+    });
+    await press("Put back", question);
+    expect(h.decide).toHaveBeenCalledWith({ id: "r7", decision: "put-back" });
+    const section = await locked();
+    expect(section).toHaveTextContent("Its words were put back on 1 Mar.");
+    expect(within(section).queryByRole("button")).toBeNull();
+  });
+
+  it("offers a moderator no Put back, and says who can", async () => {
+    const { folder: _, ...kept } = KEPT.kept;
+    show([], [{ ...KEPT, kept }]);
+    const section = await locked();
+    expect(section).toHaveTextContent("Only the owner can put it back.");
+    expect(within(section).queryByRole("button")).toBeNull();
+  });
+
+  it.each([
+    [null, "Its pictures are being locked."],
+    [4, "Its 4 pictures are locked, so nobody can open them in the app."],
+  ])("with %s pictures locked", async (pictures, line) => {
+    show([], [{ ...KEPT, kept: { ...KEPT.kept, pictures } }]);
+    expect(await locked()).toHaveTextContent(line);
+  });
+});
+
+/** What the page says, before anything is pressed, of whether the person it
+ *  is about hears of it (lib/decisionNotices.js on the server). */
+describe("AdminModeration — who is told", () => {
+  const TOLD =
+    "They are told if you act: what you did and why, never who reported it.";
+  const card = (more = {}) => ({ ...profileReport(), ...more });
+  const question = () => screen.findByRole("alertdialog");
+  const press = (name: string | RegExp) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    });
+  const show = async ({
+    reports = [] as unknown[],
+    hidden = [] as unknown[],
+    restricted = [] as unknown[],
+  }) => {
+    h.list.mockResolvedValue(answer(reports));
+    h.hidden.mockResolvedValue({ data: { hidden } });
+    h.restricted.mockResolvedValue({ data: { restricted } });
+    renderPage();
+    await screen.findByText("Restricted accounts");
+  };
+
+  it.each([
+    [true, TOLD],
+    [false, "They are not told if you act."],
+  ])("on a report (%s)", async (writerTold, line) => {
+    await show({
+      reports: [
+        card({
+          writerTold,
+          target: { uid: "u9", displayName: "Dana", photos: [] },
+        }),
+      ],
+    });
+    const said = await screen.findByText(line);
+    const button = screen.getByRole("button", {
+      name: "Remove photo and name",
+    });
+    expect(
+      said.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    fireEvent.click(button);
+    expect(await question()).toHaveTextContent(
+      writerTold ? "They are told." : "They are not told."
+    );
+  });
+
+  it.each([
+    ["the owner’s own", { targetOwner: true }],
+    ["nothing can be done about it", { targetActionable: false }],
+  ])("not on a report when it is %s", async (_name, more) => {
+    await show({ reports: [card({ writerTold: true, ...more })] });
+    await screen.findByRole("button", { name: "Dismiss" });
+    expect(screen.queryByText(/told if you act/)).toBeNull();
+  });
+
+  const row = (more = {}) => ({
+    id: "r9",
+    targetType: "comment",
+    targetId: "a1:c1",
+    targetUid: "writer",
+    target: { text: "Hidden words", authorName: "Mo" },
+    by: "admin",
+    refused: [],
+    hiddenAt: Date.now(),
+    expiresAt: Date.now() + 86_400_000,
+    photo: null,
+    needsLift: false,
+    ...more,
+  });
+
+  it.each([
+    [true, "Its writer is told, and nobody else gets a notice."],
+    [false, "Nobody gets a notice about it."],
+  ])("before Put back (%s)", async (writerTold, line) => {
+    await show({ hidden: [row({ writerTold })] });
+    await screen.findByText("Hidden words");
+    await press("Put back");
+    expect(await question()).toHaveTextContent(line);
+  });
+
+  it.each([
+    [true, "They are told if you keep it hidden."],
+    [false, "They are not told if you keep it hidden."],
+  ])("beside what the filter holds (%s)", async (writerTold, line) => {
+    await show({ hidden: [row({ by: "filter", writerTold })] });
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    await press("Put back");
+    expect(await question()).toHaveTextContent(
+      "Nobody gets a notice about it."
+    );
+  });
+
+  it.each([true, false])("before Lift and Remove (%s)", async (told) => {
+    await show({
+      restricted: [
+        {
+          uid: "sam-uid",
+          displayName: "Sam",
+          hasPhoto: true,
+          identityUnfinished: false,
+          identityTold: told,
+          restrictionTold: told,
+          restrictedAt: null,
+          lastActionedReport: "r1",
+        },
+      ],
+    });
+    const line = told ? "They are told." : "They are not told.";
+    await press("Lift the restriction on Sam");
+    expect(await question()).toHaveTextContent(line);
+    await press("Cancel");
+    await press("Remove photo and name from Sam");
+    expect(await question()).toHaveTextContent(line);
+  });
+});
+
 describe("AdminModeration — without a connection", () => {
   /** What the Firebase SDK rejects with when the request never left. */
   const offline = () =>

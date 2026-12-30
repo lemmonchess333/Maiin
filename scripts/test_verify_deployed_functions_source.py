@@ -196,6 +196,19 @@ class ChallengeSourceTargetsTest(unittest.TestCase):
             with self.subTest(function=name):
                 self.assertIn("lib/moderators.js", targets[name])
 
+    def test_a_moderators_decision_reads_back_what_it_does_after_it(self):
+        targets = verifier.source_targets()
+        for name in ("resolveReport", "decideHiddenContent", "removeProfileIdentity",
+                     "hourlyHeldPostSweep"):
+            with self.subTest(function=name):
+                self.assertTrue({"lib/moderationHold.js", "lib/decisionFinish.js",
+                                 "lib/decisionNotices.js", "lib/hiddenPostLinks.js",
+                                 "lib/keptReports.js"}.issubset(targets[name]))
+                self.assertEqual(len(targets[name]), len(set(targets[name])))
+        for name in ("onActivityDeleted", "onReportAuthorityDeleted"):
+            with self.subTest(function=name):
+                self.assertIn("lib/keptReports.js", targets[name])
+
     def test_plan_group_counts_read_back_their_one_writer(self):
         targets = verifier.source_targets()
         for name in ("onRaceGoalWritten", "dailyRaceCohortRecount"):

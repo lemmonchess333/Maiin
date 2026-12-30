@@ -23,6 +23,9 @@
  *     it reads "Remove segment": the segment goes with every time anyone
  *     has on it. A segment's card names its maker and links to its page.
  *     Each can be put back for 30 days.
+ *   - On something reported for child safety, whoever reported it so, the
+ *     card says first what to do. Either action takes it down, and it is
+ *     locked and kept, not deleted (functions/lib/keptReports.js).
  *   - The words and the number of photos a thing had when it was reported,
  *     when it says something else now or is gone
  *   - What the word filter holds and what a moderator hid lately, each with
@@ -95,6 +98,12 @@ interface Report {
   targetOwner?: boolean;
   /** Gone since it was reported: `target` holds the words kept. */
   targetRemoved?: boolean;
+  /** Reported as a danger to a child, in this report or another of the same
+   *  thing. */
+  childSafety?: boolean;
+  /** Whether the person it is about hears what is done about it. Not for a
+   *  reason that may mean someone is being hurt. */
+  writerTold?: boolean;
   /** Display-only diagnostics from the stored (untrusted) report doc. They
    *  never select a target for an action. */
   reportedTargetType: string | null;
@@ -161,6 +170,8 @@ function hasIdentity(report: Report): boolean {
 interface IdentityTarget {
   uid: string;
   reportId?: string;
+  /** Whether they hear that it was done. */
+  told: boolean;
 }
 
 /** An account under a restriction, as `listRestrictedUsers` returns it. */
@@ -170,6 +181,10 @@ interface RestrictedAccount {
   hasPhoto: boolean;
   /** A removal of its photo and name stopped part way. */
   identityUnfinished: boolean;
+  /** Whether they hear of losing their photo and name. */
+  identityTold?: boolean;
+  /** Whether they were told of the restriction, and so of its end. */
+  restrictionTold?: boolean;
   restrictedAt: number | null;
   lastActionedReport: string | null;
 }
@@ -214,6 +229,10 @@ function ReportAge({ createdAt }: { createdAt: number | null }) {
     </>
   );
 }
+
+/** What a question says of the person it is about, before it is answered. */
+const toldLine = (told: boolean | undefined) =>
+  told ? "They are told." : "They are not told.";
 
 /** What is no longer up, in a sentence: "This Space post isn’t up…". */
 function goneLine(report: Report): string {
@@ -381,10 +400,13 @@ export default function AdminModeration() {
     setRemovingUid(target.uid);
     try {
       const callable = httpsCallable<
-        IdentityTarget,
+        { uid: string; reportId?: string },
         { ok: boolean; removed: boolean; finished: boolean }
       >(getFirebaseFunctions(), "removeProfileIdentity");
-      const { data } = await callable(target);
+      const { data } = await callable({
+        uid: target.uid,
+        ...(target.reportId ? { reportId: target.reportId } : {}),
+      });
       if (!data.removed) {
         toast.error("Nothing was removed. The account may have been deleted.");
         return;
@@ -448,13 +470,16 @@ export default function AdminModeration() {
         { ok: boolean }
       >(getFirebaseFunctions(), "resolveReport");
       await callable({ reportId, hideActivity, restrictUser });
-      const msg = restrictUser
-        ? hideActivity
-          ? `${hidden}, user restricted, and resolved.`
-          : "User restricted and resolved."
-        : hideActivity
-          ? `${hidden} and resolved. You can put it back for 30 days.`
-          : "Resolved.";
+      const msg =
+        report.childSafety && (hideActivity || restrictUser)
+          ? `${restrictUser ? "User restricted, and this taken down." : "Taken down."} It’s locked and kept for at least a year.`
+          : restrictUser
+            ? hideActivity
+              ? `${hidden}, user restricted, and resolved.`
+              : "User restricted and resolved."
+            : hideActivity
+              ? `${hidden} and resolved. You can put it back for 30 days.`
+              : "Resolved.";
       toast.success(msg);
       // Optimistic: drop the report from the visible list rather
       // than re-fetching every time — the user can tap Refresh
@@ -589,6 +614,16 @@ export default function AdminModeration() {
                   </div>
                 </header>
 
+                {report.childSafety && (
+                  <p className="text-sm font-medium text-warning-strong">
+                    {report.subReason !== "Child safety" &&
+                      "Someone else reported this for child safety. "}
+                    Don’t download or share it. Report it to the National Crime
+                    Agency, and take it down here: it’s locked and kept for at
+                    least a year, not deleted.
+                  </p>
+                )}
+
                 <div className="rounded-lg bg-muted/40 px-3 py-2.5">
                   <p className="text-xs text-muted-foreground mb-1">Target</p>
                   <p className="text-sm text-foreground break-words">
@@ -681,6 +716,14 @@ export default function AdminModeration() {
                   </div>
                 )}
 
+                {report.targetActionable && !report.targetOwner && (
+                  <p className="text-xs text-muted-foreground">
+                    {report.writerTold
+                      ? "They are told if you act: what you did and why, never who reported it."
+                      : "They are not told if you act."}
+                  </p>
+                )}
+
                 <div className="flex flex-wrap gap-2 pt-1">
                   <Button
                     variant="secondary"
@@ -725,6 +768,7 @@ export default function AdminModeration() {
                         setIdentityTarget({
                           uid: report.targetUid!,
                           reportId: report.reportId,
+                          told: report.writerTold === true,
                         })
                       }
                       className="flex-1 min-w-fit px-[16px]"
@@ -752,10 +796,20 @@ export default function AdminModeration() {
                       </Button>
                     )}
                   {report.identityUnfinished && <RemovalUnfinished />}
+                  {report.childSafety &&
+                    (canHide(report) || hasIdentity(report)) && (
+                      <p className="text-micro text-muted-foreground basis-full">
+                        Restrict user takes{" "}
+                        {report.targetType === "user" ? "their photo" : "it"}{" "}
+                        down too.
+                      </p>
+                    )}
                   {canHide(report) && report.targetType === "segment" && (
                     <p className="text-micro text-muted-foreground basis-full">
                       Remove segment takes it away for everyone, with every time
-                      anyone has on it. It can be put back for 30 days.
+                      anyone has on it.
+                      {!report.childSafety &&
+                        " It can be put back for 30 days."}
                     </p>
                   )}
                 </div>
@@ -831,7 +885,12 @@ export default function AdminModeration() {
                   <Button
                     variant="destructive-tinted"
                     loading={removingUid === account.uid}
-                    onClick={() => setIdentityTarget({ uid: account.uid })}
+                    onClick={() =>
+                      setIdentityTarget({
+                        uid: account.uid,
+                        told: account.identityTold === true,
+                      })
+                    }
                     aria-label={`Remove photo and name from ${account.displayName ?? account.uid}`}
                     className="basis-full min-w-fit px-[16px]"
                   >
@@ -850,7 +909,7 @@ export default function AdminModeration() {
       <ConfirmDialog
         open={liftTarget !== null}
         title="Lift this restriction?"
-        description="They can post, comment, give props and follow people again straight away."
+        description={`They can post, comment, give props and follow people again straight away. ${toldLine(liftTarget?.restrictionTold)}`}
         confirmLabel="Lift"
         onConfirm={() => {
           if (liftTarget) void lift(liftTarget);
@@ -860,7 +919,7 @@ export default function AdminModeration() {
       <ConfirmDialog
         open={identityTarget !== null}
         title="Remove photo and name?"
-        description="Their photo is deleted. Their profile, posts and comments show “Athlete” instead of the name. They can choose new ones."
+        description={`Their photo goes, and their profile, posts and comments show “Athlete” instead of the name. They can choose new ones. ${toldLine(identityTarget?.told)}`}
         confirmLabel="Remove"
         destructive
         onConfirm={() => {

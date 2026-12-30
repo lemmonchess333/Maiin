@@ -20,7 +20,7 @@
  * been settled is no repeat, so the same thing can be reported again.
  */
 
-const { resolveReportTarget } = require("./reportTargets");
+const { CHILD_SAFETY, resolveReportTarget } = require("./reportTargets");
 const { reportedCopy } = require("./reportedCopy");
 const { transactionAccountsLive } = require("./deletionTransactionGuard");
 
@@ -135,6 +135,9 @@ async function fileReport({ firestore, uid, input, serverTimestamp }) {
         issuedAt: serverTimestamp(),
         // What it said when it was reported, whatever becomes of it.
         reported: reportedCopy(target),
+        // Kept apart from the report, whose reason goes with the account of
+        // the person who made it (lib/keptReports.js).
+        ...(input.subReason === CHILD_SAFETY ? { childSafety: true } : {}),
       });
     }
     if (hide && !hide.exists)

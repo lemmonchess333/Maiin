@@ -2,7 +2,7 @@
  * A blocked interaction is refused exactly as one on an activity the
  * caller cannot see (lib/blockGuard.js).
  *
- * Props and comments checked the block first and threw "This content isn't
+ * Props and comments once checked the block first and threw "This content isn't
  * available." (permission-denied), while a private or missing activity got
  * "This activity is unavailable." — and, for a comment, a different code,
  * which the app turns into different words on screen. Two answers told the
@@ -12,8 +12,10 @@
  * own message never reaches the person (lib/engagementRejection.js), and an
  * id that is not one document's is refused before anything is read.
  *
- * Collaborators are swapped on the module objects index.js calls through;
- * the activity read goes to the memory store.
+ * The block is checked once, inside the transaction that would write
+ * (lib/activityAccess.js), so it is proved here on real block records.
+ * Other collaborators are swapped on the module objects index.js calls
+ * through.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
@@ -40,10 +42,6 @@ const db = require("../lib/adminSdk").firestore();
 const ME = "blocked-person";
 const CONTEXT = { auth: { uid: ME, token: { email_verified: true } } };
 const ACTIVITY = "act-1";
-const notAccessible = () =>
-  Object.assign(new Error("activity not accessible"), {
-    code: "activity-not-accessible",
-  });
 
 let firestore;
 beforeEach(() => {
@@ -52,13 +50,13 @@ beforeEach(() => {
   });
   vi.spyOn(db, "collection").mockImplementation(firestore.collection);
   vi.spyOn(db, "doc").mockImplementation(firestore.doc);
+  vi.spyOn(db, "runTransaction").mockImplementation(firestore.runTransaction);
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(
     accountDeletionLocks,
     "assertCallableActorNotDeleting"
   ).mockResolvedValue();
   vi.spyOn(restriction, "isRestricted").mockResolvedValue(false);
-  vi.spyOn(restriction, "assertNotRestricted").mockResolvedValue();
   vi.spyOn(rateLimiter, "isRateLimited").mockResolvedValue(false);
   vi.spyOn(blockGuard, "isBlockedBetween").mockResolvedValue(false);
   vi.spyOn(socialFanout, "senderDisplayName").mockResolvedValue("Sam");
@@ -75,35 +73,48 @@ async function rejection(promise) {
   throw new Error("expected a rejection");
 }
 
+/** The real refusals: a block, either way, and a post that is private. */
+const HIDDEN = [
+  ["blocked by the author", { "blocks/author/users/blocked-person": {} }],
+  ["having blocked the author", { "blocks/blocked-person/users/author": {} }],
+  [
+    "on a private activity",
+    {
+      [`activities/${ACTIVITY}`]: { authorId: "author", visibility: "private" },
+    },
+  ],
+  ["on one that is gone", { [`activities/${ACTIVITY}`]: null }],
+];
+
 describe("a block is refused as an activity the caller cannot see", () => {
-  it("props", async () => {
-    const toggleSpy = vi.spyOn(socialCounters, "toggleKudos");
-    vi.spyOn(blockGuard, "isBlockedBetween").mockResolvedValueOnce(true);
-    const blocked = await rejection(
-      toggleKudosCallable.run({ activityId: ACTIVITY }, CONTEXT)
-    );
-    expect(toggleSpy).not.toHaveBeenCalled();
-    toggleSpy.mockRejectedValueOnce(notAccessible());
-    const unseen = await rejection(
-      toggleKudosCallable.run({ activityId: ACTIVITY }, CONTEXT)
-    );
-    expect(blocked).toEqual(unseen);
-    expect(blocked).toEqual({
-      code: "permission-denied",
-      message: "This activity is unavailable.",
-    });
+  it.each([
+    ["props", toggleKudosCallable, { activityId: ACTIVITY }],
+    ["a comment", addCommentCallable, { activityId: ACTIVITY, text: "Hi" }],
+  ])("%s, and nothing is written", async (_name, callable, data) => {
+    const answers = [];
+    for (const [who, docs] of HIDDEN) {
+      firestore = memoryFirestore({
+        [`activities/${ACTIVITY}`]: {
+          authorId: "author",
+          visibility: "public",
+        },
+        ...docs,
+      });
+      if (docs[`activities/${ACTIVITY}`] === null)
+        firestore.data.delete(`activities/${ACTIVITY}`);
+      db.collection.mockImplementation(firestore.collection);
+      db.doc.mockImplementation(firestore.doc);
+      db.runTransaction.mockImplementation(firestore.runTransaction);
+      answers.push(await rejection(callable.run(data, CONTEXT)));
+      expect(firestore.operations, who).toEqual([]);
+    }
+    for (const answer of answers) expect(answer).toEqual(answers[0]);
+    expect(answers[0].message).toBe("This activity is unavailable.");
   });
 
-  it("a comment", async () => {
-    const data = { activityId: ACTIVITY, text: "Nice run" };
-    const commentSpy = vi.spyOn(socialCounters, "addComment");
-    vi.spyOn(blockGuard, "isBlockedBetween").mockResolvedValueOnce(true);
-    const blocked = await rejection(addCommentCallable.run(data, CONTEXT));
-    expect(commentSpy).not.toHaveBeenCalled();
-    commentSpy.mockRejectedValueOnce(notAccessible());
-    const unseen = await rejection(addCommentCallable.run(data, CONTEXT));
-    expect(blocked).toEqual(unseen);
-    expect(blocked.message).toBe("This activity is unavailable.");
+  it("the same calls get through on a post they can see", async () => {
+    await toggleKudosCallable.run({ activityId: ACTIVITY }, CONTEXT);
+    expect(firestore.data.has(`kudos/${ACTIVITY}/users/${ME}`)).toBe(true);
   });
 });
 

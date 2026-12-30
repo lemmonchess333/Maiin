@@ -3,11 +3,13 @@ import {
   CalendarClock,
   CalendarX,
   ClipboardList,
+  Flag,
   HeartHandshake,
   Lock,
   Medal,
   Megaphone,
   MessageCircle,
+  Shield,
   UserCheck,
   UserPlus,
   Users,
@@ -45,6 +47,8 @@ const TYPE_ICON: Record<NotificationType, LucideIcon | TroposIcon> = {
   invite_joined: UserCheck,
   league_result: Medal,
   post_kept_private: Lock,
+  moderation_decision: Shield,
+  report_outcome: Flag,
 };
 
 /**
@@ -73,6 +77,7 @@ export default function InboxRow({
   const about: InboxDetail | undefined = cheer
     ? { title: "Weekly focus" }
     : post;
+  const opens = !cheer && item.type !== "report_outcome";
   const Icon = TYPE_ICON[item.type] ?? Bell;
   const { name, say } = inboxSentence(item, about?.sport);
   /* A comment's last word is the run or the workout, once it is read: a
@@ -83,8 +88,8 @@ export default function InboxRow({
     <li className="group/row">
       <button
         type="button"
-        disabled={cheer}
-        onClick={cheer ? undefined : onOpen}
+        disabled={!opens}
+        onClick={opens ? onOpen : undefined}
         className="flex w-full items-center gap-[12px] pl-[12px] text-left transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
       >
         {isFromPerson(item) ? (

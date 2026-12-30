@@ -114,11 +114,11 @@ function postNames(activity, request, path) {
 /** Both accounts exist and neither is being deleted. An account's document
  *  goes with it, and stays gone after the deletion's own record lapses. */
 async function accountsLive({ firestore, tx, uids }) {
-  if (!(await transactionAccountsLive({ firestore, tx, uids }))) return false;
-  const accounts = await Promise.all(
-    [...new Set(uids)].map((uid) => tx.get(firestore.doc(`users/${uid}`)))
-  );
-  return accounts.every((snap) => snap.exists);
+  const [live, ...accounts] = await Promise.all([
+    transactionAccountsLive({ firestore, tx, uids }),
+    ...[...new Set(uids)].map((uid) => tx.get(firestore.doc(`users/${uid}`))),
+  ]);
+  return live && accounts.every((snap) => snap.exists);
 }
 
 async function maySee({ firestore, tx, activity, uid }) {
@@ -175,12 +175,14 @@ async function authoriseRead({ firestore, uid, request, reportId, assertModerato
     if (!activity || !isId(activity.authorId))
       throw new MediaError("permission-denied");
     const path = mediaPath(activity.authorId, request);
-    if (
-      !postNames(activity, request, path) ||
-      !(await accountsLive({ firestore, tx, uids: [uid, activity.authorId] })) ||
-      !(reportId || (await maySee({ firestore, tx, activity, uid })))
-    )
+    if (!postNames(activity, request, path))
       throw new MediaError("permission-denied");
+    // Asked together: this runs twice for every photo someone opens.
+    const [live, seen] = await Promise.all([
+      accountsLive({ firestore, tx, uids: [uid, activity.authorId] }),
+      reportId ? true : maySee({ firestore, tx, activity, uid }),
+    ]);
+    if (!live || !seen) throw new MediaError("permission-denied");
     return path;
   };
   return firestore.runTransaction(ask, { readOnly: true });

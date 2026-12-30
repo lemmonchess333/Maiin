@@ -41,7 +41,8 @@ const {
 
 const realIsRateLimited = rateLimiter.isRateLimited;
 const realActorLock = accountDeletionLocks.assertCallableActorNotDeleting;
-const realAssertNotRestricted = restriction.assertNotRestricted;
+const realIsRestricted = restriction.isRestricted;
+const realSenderDisplayName = socialFanout.senderDisplayName;
 
 const VERIFIED = {
   auth: { uid: "commenter-1", token: { email_verified: true } },
@@ -53,10 +54,12 @@ beforeEach(() => {
   accountDeletionLocks.assertCallableActorNotDeleting = async () => {
     calls.push("lock");
   };
-  // Not restricted (S4e): the restriction read is the gate after the lock.
-  restriction.assertNotRestricted = async () => {
+  // Not restricted (S4e): read with the lock, and answered after it.
+  restriction.isRestricted = async () => {
     calls.push("restriction");
+    return false;
   };
+  socialFanout.senderDisplayName = async () => "Sam";
   // Limited: a call that gets past the filter stops here, before any write.
   rateLimiter.isRateLimited = async () => {
     calls.push("limiter");
@@ -68,7 +71,8 @@ afterEach(() => {
   delete admin.firestore;
   rateLimiter.isRateLimited = realIsRateLimited;
   accountDeletionLocks.assertCallableActorNotDeleting = realActorLock;
-  restriction.assertNotRestricted = realAssertNotRestricted;
+  restriction.isRestricted = realIsRestricted;
+  socialFanout.senderDisplayName = realSenderDisplayName;
   vi.restoreAllMocks();
 });
 

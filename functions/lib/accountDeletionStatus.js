@@ -244,6 +244,21 @@ async function isTombstoned(db, uid) {
 }
 
 /**
+ * What stops writes for an account, or null: an active deletion first, then
+ * the tombstone. Both are asked for at once and answered in that order, so
+ * the wait is one trip to the database, on every callable and for every
+ * person a scheduled job writes to.
+ */
+async function whatStopsWrites(db, uid) {
+  const deleting = isAccountDeleting(db, uid);
+  const gone = isTombstoned(db, uid);
+  // Its failure is thrown where it is awaited, and only if that is reached.
+  gone.catch(() => {});
+  if (await deleting) return "active-deletion";
+  return (await gone) ? "tombstone" : null;
+}
+
+/**
  * Throw if the actor uid is not writable. Used by callable functions at
  * entry to gate user-write paths.
  *
@@ -266,12 +281,9 @@ async function isTombstoned(db, uid) {
  * contract.
  */
 async function assertAccountNotDeleting(db, uid) {
-  if (await isAccountDeleting(db, uid)) {
-    throw makeAccountDeletingError(uid);
-  }
-  if (await isTombstoned(db, uid)) {
-    throw makeAccountDeletedError(uid);
-  }
+  const stops = await whatStopsWrites(db, uid);
+  if (stops === "active-deletion") throw makeAccountDeletingError(uid);
+  if (stops === "tombstone") throw makeAccountDeletedError(uid);
 }
 
 /**
@@ -351,19 +363,11 @@ async function assertUserWritableBySystem(db, uid, reason) {
     // Defensive: a system writer with no target uid should be a no-op.
     return;
   }
-  // Active deletion check first (cheaper if it short-circuits; the
-  // executor is the dominant cause of system-write blocks during
-  // deletion).
-  if (await isAccountDeleting(db, uid)) {
+  const kind = await whatStopsWrites(db, uid);
+  if (kind) {
     const err = makeSystemWriteBlockedError(uid);
     err.reason = reason;
-    err.kind = "active-deletion";
-    throw err;
-  }
-  if (await isTombstoned(db, uid)) {
-    const err = makeSystemWriteBlockedError(uid);
-    err.reason = reason;
-    err.kind = "tombstone";
+    err.kind = kind;
     throw err;
   }
 }
