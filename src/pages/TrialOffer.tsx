@@ -105,7 +105,8 @@ export default function TrialOffer() {
     storeTrialEligibility,
     selectedPlan
   );
-  const { loading, error, startCheckout } = useProCheckout();
+  const { loading, error, notice, startCheckout, sayNotRestored } =
+    useProCheckout();
   const short = useMediaQuery(SHORT_SCREEN);
   /* The plan just built, as Home will draw its week (`TrialPlanCard`). */
   const { read: weekRead, today } = useFirstWeek();
@@ -168,8 +169,12 @@ export default function TrialOffer() {
     // Sheet dismissed or checkout failed: stay on the offer so the person can
     // switch plan, read the inline error, or retry. "Not now" always goes Home.
     if (outcome.kind === "cancelled" || outcome.kind === "failed") return;
-    if (outcome.kind === "pending")
+    if (outcome.kind === "pending") {
+      // Pro is on another account and nothing is on its way here, so stay
+      // and leave the sentence up to be read.
+      if (outcome.pending === "other-account") return;
       toast.success(PENDING_MESSAGE[outcome.pending]);
+    }
     goHome();
   };
 
@@ -184,8 +189,8 @@ export default function TrialOffer() {
       if (result.success) {
         toast.success("Purchases restored");
         goHome();
-      } else if (result.error) {
-        toast.error(result.error);
+      } else {
+        sayNotRestored(result);
       }
     } catch {
       toast.error("Couldn’t restore purchases. Try again.");
@@ -361,6 +366,14 @@ export default function TrialOffer() {
                 className="text-xs text-destructive-strong bg-destructive/10 rounded-lg px-3 py-2"
               >
                 {error}
+              </p>
+            )}
+            {notice && (
+              <p
+                role="status"
+                className="text-xs text-foreground bg-muted rounded-lg px-3 py-2"
+              >
+                {notice}
               </p>
             )}
 

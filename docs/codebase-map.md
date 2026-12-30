@@ -213,7 +213,10 @@ Support & legal.
 | `types.ts`              | Shared TypeScript type definitions                             |
 | `performanceTypes.ts`   | Performance engine type definitions                            |
 | `macroConstants.ts`     | Macro/nutrition constants                                      |
-| `export.ts`             | Data export utilities                                          |
+| `export.ts`             | The CSV exports and the Tropos backup                          |
+| `backupFormat.ts`       | What a Tropos backup holds, for the export and the restore     |
+| `importExisting.ts`     | What an import finds in the account already, to leave alone    |
+| `importDates.ts`        | Which way round a file writes its dates, for its whole length  |
 | `exerciseDemo.ts`       | Exercise demo/animation data                                   |
 | `firestoreGuards.ts`    | Firestore data validation guards                               |
 | `funComparisons.ts`     | Fun stat comparison generators                                 |

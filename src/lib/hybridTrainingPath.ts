@@ -134,25 +134,25 @@ export function weekRoleNote(
   if (week.runStepBack && hasRun) {
     return hasLift
       ? "Run step-back week: mileage eases slightly while strength holds steady."
-      : "Step-back week: mileage eases slightly to absorb recent aerobic load.";
+      : "Step-back week: less running than last week, so your legs recover.";
   }
 
   if (week.phase === "build") {
     return hasLift && hasRun
-      ? "Build week: endurance volume climbs while compound strength holds steady."
-      : "Build week: key race-specific workouts and aerobic volume climb.";
+      ? "Build week: more running while your lifting holds steady."
+      : "Build week: more running, and the runs that prepare you for race day.";
   }
 
   if (week.phase === "base") {
     return hasLift && hasRun
-      ? "Base week: steady lifting rhythm paired with aerobic mileage."
-      : "Base week: building consistent aerobic foundation.";
+      ? "Base week: steady lifting and mostly easy running."
+      : "Base week: mostly easy running, so you can run further.";
   }
 
   if (outline.kind === "rolling") {
     return hasLift && hasRun
       ? "Balanced hybrid week across strength and running."
-      : "Steady aerobic progression inside your 4-week cycle.";
+      : "Your running builds a little through each 4-week cycle.";
   }
 
   return "Progressive strength week inside your 4-week cycle.";

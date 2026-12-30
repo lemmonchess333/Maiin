@@ -176,7 +176,9 @@ export default function PlanShapeChart({
             </li>
           )}
         </ul>
-        <span className="text-micro text-muted-foreground">Drag to scrub</span>
+        <span className="text-micro text-muted-foreground">
+          Slide to see each week
+        </span>
       </div>
       <div
         data-testid="plan-week-inspector"

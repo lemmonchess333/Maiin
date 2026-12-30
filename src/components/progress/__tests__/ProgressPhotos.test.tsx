@@ -55,7 +55,7 @@ vi.mock("@/lib/toast", () => ({
 vi.mock("@/lib/progressPhotos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/progressPhotos")>()),
   readProgressPhoto: vi.fn(
-    async () => new Blob(["stored image"], { type: "image/webp" })
+    async () => new Blob(["stored image"], { type: "image/jpeg" })
   ),
 }));
 
@@ -99,6 +99,17 @@ function stubImages() {
   vi.stubGlobal(
     "createImageBitmap",
     vi.fn(async () => ({ width: 30, height: 40 }))
+  );
+  vi.stubGlobal(
+    "Image",
+    class {
+      onload: (() => void) | null = null;
+      naturalWidth = 30;
+      naturalHeight = 40;
+      set src(_url: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
   );
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
     drawImage: vi.fn(),
@@ -219,7 +230,7 @@ describe("adding photos", () => {
     await waitFor(() => expect(uploadBytesResumable).toHaveBeenCalledOnce());
     const [fileRef, encrypted, options] =
       vi.mocked(uploadBytesResumable).mock.calls[0];
-    expect(options).toEqual({ contentType: "image/webp" });
+    expect(options).toEqual({ contentType: "image/jpeg" });
     const path = (fileRef as unknown as { fullPath: string }).fullPath;
     expect(path).toMatch(/^progress-photos\/u-self\/.+\.enc$/);
 

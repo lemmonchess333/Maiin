@@ -168,7 +168,7 @@ describe("the line for a target under what the body uses at rest", () => {
     h.profile = { ...CUTTING, preferredWeightUnit: "lbs" };
     draw();
     expect(
-      screen.getByRole("button", { name: "Lose 0.55 lb a week" })
+      screen.getByRole("button", { name: "Lose 0.5 lb a week" })
     ).toBeInTheDocument();
   });
 

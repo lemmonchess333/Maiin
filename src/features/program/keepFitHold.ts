@@ -12,8 +12,13 @@ import {
   localDateString,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import type { DistanceUnit } from "@/lib/distanceUnits";
 import { eligibleRuns, isWeekDone, type DatedRun } from "./layoffDetection";
-import { ROLLING_GOAL_LINES, type RollingGoal } from "./rollingPlan";
+import {
+  rollingGoalLine,
+  rollingLongestRun,
+  type RollingGoal,
+} from "./rollingPlan";
 import {
   DONE_RUNG_SHARE,
   isRunningBaseline,
@@ -22,16 +27,17 @@ import {
 } from "./runningBaseline";
 import { recordedStart } from "./runningStartDraft";
 
-/** A goal's line (`ROLLING_GOAL_LINES`) for the plan they are on. Someone who
+/** A goal's line (`rollingGoalLine`) for the plan they are on. Someone who
  *  runs already may skip how much they run now at setup, and Keep fit is then
  *  on its own first weeks (`ROLLING_SPECS`), so it says what those hold. */
 export function rollingPlanLine(
   goal: RollingGoal,
-  runningBaseline: RunningBaseline | null | undefined
+  runningBaseline: RunningBaseline | null | undefined,
+  unit: DistanceUnit
 ): string {
   return goal === "keep_fit" && !isRunningBaseline(runningBaseline)
-    ? "Easy weeks up to a long run of 10\u00a0km, with one faster run a week."
-    : ROLLING_GOAL_LINES[goal];
+    ? `Easy weeks up to a long run of ${rollingLongestRun(goal, unit)}, with one faster run a week.`
+    : rollingGoalLine(goal, unit);
 }
 
 /** How far over their start a regular runner's Keep fit goes: a fifth, or

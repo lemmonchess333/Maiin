@@ -7,20 +7,32 @@
  * idempotent meal IDs (`csv-<hash>`), and durable writes through
  * `queueDurableWrite` + `flushQueue`.
  */
-import { Timestamp } from "firebase/firestore";
+import { Timestamp, type DocumentData } from "firebase/firestore";
 import {
   commitBulkImportWrites,
   type BulkImportEntry,
   type BulkImportProgress,
 } from "@/lib/bulkImportWrite";
-import { localDateString } from "@/lib/dateHelpers";
+import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import {
+  importDateReader,
+  type DateOrderSource,
+  type ImportDateOptions,
+} from "@/lib/importDates";
+import { accountDocs, heldOnce } from "@/lib/importExisting";
+import {
+  ImportError,
+  nothingFound,
+  type ImportCounts,
+} from "@/lib/importResult";
+import { isActiveMealDoc } from "@/lib/mealTotals";
 
-const MAX_MEALS = 5000;
+export const MAX_IMPORTED_MEALS = 5000;
 
 export type NutritionCsvImportErrorCode =
   "CSV_EMPTY" | "CSV_UNRECOGNIZED_FORMAT" | "CSV_NO_ENTRIES";
 
-export class NutritionCsvImportError extends Error {
+export class NutritionCsvImportError extends ImportError {
   readonly code: NutritionCsvImportErrorCode;
   constructor(code: NutritionCsvImportErrorCode, message: string) {
     super(message);
@@ -29,9 +41,7 @@ export class NutritionCsvImportError extends Error {
   }
 }
 
-export interface ParseNutritionCsvOptions {
-  /** Override today's YYYY-MM-DD key for deterministic testing. */
-  todayKey?: string;
+export interface ParseNutritionCsvOptions extends ImportDateOptions {
   /** Optional progress callback as write batches commit. */
   onProgress?: (progress: BulkImportProgress) => void;
 }
@@ -59,8 +69,17 @@ export interface ParsedMealRecord {
   };
 }
 
-export interface ImportedNutritionCsvSummary {
-  importedCount: number;
+export interface ParsedNutritionCsv {
+  /** In the file's order. */
+  meals: ParsedMealRecord[];
+  /** Meals left out because they are dated after today. */
+  futureRows: number;
+  /** Meals left out because their date could not be read. */
+  unreadRows: number;
+  dateOrderFrom: DateOrderSource;
+}
+
+export interface ImportedNutritionCsvSummary extends ImportCounts {
   earliestDate: string;
   latestDate: string;
 }
@@ -147,124 +166,6 @@ function normalizeHeader(header: string): string {
     .trim();
 }
 
-const MONTH_MAP: Record<string, number> = {
-  jan: 1,
-  january: 1,
-  feb: 2,
-  february: 2,
-  mar: 3,
-  march: 3,
-  apr: 4,
-  april: 4,
-  may: 5,
-  jun: 6,
-  june: 6,
-  jul: 7,
-  july: 7,
-  aug: 8,
-  august: 8,
-  sep: 9,
-  sept: 9,
-  september: 9,
-  oct: 10,
-  october: 10,
-  nov: 11,
-  november: 11,
-  dec: 12,
-  december: 12,
-};
-
-function makeDayKey(
-  year: number,
-  month: number,
-  day: number
-): { date: string; noonMs: number } | null {
-  if (
-    year < 1990 ||
-    year > 2100 ||
-    month < 1 ||
-    month > 12 ||
-    day < 1 ||
-    day > 31
-  ) {
-    return null;
-  }
-  const dt = new Date(year, month - 1, day, 12, 0, 0, 0);
-  if (
-    dt.getFullYear() !== year ||
-    dt.getMonth() !== month - 1 ||
-    dt.getDate() !== day
-  ) {
-    return null;
-  }
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return {
-    date: `${year}-${pad(month)}-${pad(day)}`,
-    noonMs: dt.getTime(),
-  };
-}
-
-function detectSlashOrder(dateValues: string[]): "dmy" | "mdy" {
-  let sawFirstOver12 = false;
-  let sawSecondOver12 = false;
-  for (const raw of dateValues) {
-    const m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/.exec(raw.trim());
-    if (!m) continue;
-    const a = Number(m[1]);
-    const b = Number(m[2]);
-    if (a > 12) sawFirstOver12 = true;
-    if (b > 12) sawSecondOver12 = true;
-  }
-  if (sawFirstOver12 && !sawSecondOver12) return "dmy";
-  return "mdy";
-}
-
-function parseDateCell(
-  raw: string,
-  slashOrder: "dmy" | "mdy"
-): { date: string; noonMs: number } | null {
-  const s = raw.trim();
-  if (!s) return null;
-
-  // YYYY-MM-DD or YYYY/MM/DD (with optional ISO time suffix)
-  const iso = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[T\s].*)?$/.exec(s);
-  if (iso) {
-    return makeDayKey(Number(iso[1]), Number(iso[2]), Number(iso[3]));
-  }
-
-  // MM/DD/YYYY or DD/MM/YYYY
-  const slash = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:\s.*)?$/.exec(s);
-  if (slash) {
-    const a = Number(slash[1]);
-    const b = Number(slash[2]);
-    const rawYear = Number(slash[3]);
-    const year = rawYear < 100 ? 2000 + rawYear : rawYear;
-    const [month, day] =
-      a > 12
-        ? [b, a]
-        : b > 12
-          ? [a, b]
-          : slashOrder === "dmy"
-            ? [b, a]
-            : [a, b];
-    return makeDayKey(year, month, day);
-  }
-
-  // "Oct 12, 2026" or "12 Oct 2026"
-  const mdyText = /^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/.exec(s);
-  if (mdyText) {
-    const month = MONTH_MAP[mdyText[1].toLowerCase()];
-    if (month) return makeDayKey(Number(mdyText[3]), month, Number(mdyText[2]));
-  }
-  const dmyText = /^(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})/.exec(s);
-  if (dmyText) {
-    const month = MONTH_MAP[dmyText[2].toLowerCase()];
-    if (month) return makeDayKey(Number(dmyText[3]), month, Number(dmyText[1]));
-  }
-
-  return null;
-}
-
 function parseMetricNumber(raw: string | undefined): number {
   if (!raw) return 0;
   let cleaned = raw
@@ -286,6 +187,42 @@ function parseMetricNumber(raw: string | undefined): number {
   const n = Number(cleaned);
   return Number.isFinite(n) && n >= 0 ? n : 0;
 }
+
+/** Tropos's own export writes a name that starts like a formula with an
+ *  apostrophe before it (`csvCell` in `export.ts`). */
+function withoutFormulaMark(name: string): string {
+  return /^'[\s\p{Cc}]*[=+\-@＝＋－＠]/u.test(name)
+    ? name.slice(1).trim()
+    : name;
+}
+
+const UNNAMED_MEAL = "Imported meal";
+
+const tenth = (grams: number) => Math.round(grams * 10) / 10;
+
+/** What makes two diary entries the same meal: the day, the food and its
+ *  figures, to the precision a file is read at. */
+function mealKey(
+  date: string,
+  name: string,
+  calories: number,
+  ...macros: number[]
+): string {
+  return [date, name, Math.round(calories), ...macros.map(tenth)].join("|");
+}
+
+function savedMealKey(meal: DocumentData): string {
+  return mealKey(
+    String(meal.date),
+    String(meal.foodName ?? "").trim() || UNNAMED_MEAL,
+    Number(meal.totalCalories) || 0,
+    Number(meal.totalProtein) || 0,
+    Number(meal.totalCarbs) || 0,
+    Number(meal.totalFat) || 0
+  );
+}
+
+const noonOf = (day: string) => parseLocalDate(day).setHours(12);
 
 interface ColumnMap {
   dateCol: number;
@@ -367,7 +304,7 @@ function resolveColumns(headers: string[]): ColumnMap | null {
 export function parseNutritionCsv(
   csvText: string,
   options: ParseNutritionCsvOptions = {}
-): ParsedMealRecord[] {
+): ParsedNutritionCsv {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) {
     throw new NutritionCsvImportError(
@@ -385,19 +322,20 @@ export function parseNutritionCsv(
   }
 
   const todayKey = options.todayKey ?? localDateString(new Date());
-  const dataRows = rows.slice(1);
-  const slashOrder = detectSlashOrder(
-    dataRows.map((r) => r[cols.dateCol] ?? "")
+  const dataRows = rows
+    .slice(1)
+    .filter((row) => (row[cols.dateCol] ?? "").trim() !== "");
+  const dates = importDateReader(
+    dataRows.map((row) => row[cols.dateCol]),
+    options
   );
 
   const meals: ParsedMealRecord[] = [];
   const seenCounts = new Map<string, number>();
+  let futureRows = 0;
+  let unreadRows = 0;
 
   for (const row of dataRows) {
-    if (meals.length >= MAX_MEALS) break;
-    const day = parseDateCell(row[cols.dateCol] ?? "", slashOrder);
-    if (!day || day.date > todayKey) continue;
-
     const calories = Math.round(parseMetricNumber(row[cols.caloriesCol]));
     const protein =
       cols.proteinCol >= 0
@@ -415,12 +353,25 @@ export function parseNutritionCsv(
     // Skip zero-calorie / zero-macro rows (e.g. water or empty diary placeholders).
     if (calories <= 0 && protein <= 0 && carbs <= 0 && fat <= 0) continue;
 
-    const rawName = cols.nameCol >= 0 ? (row[cols.nameCol] ?? "").trim() : "";
+    const day = dates.read(row[cols.dateCol]);
+    if (!day) {
+      unreadRows += 1;
+      continue;
+    }
+    if (day.date > todayKey) {
+      futureRows += 1;
+      continue;
+    }
+
+    const rawName =
+      cols.nameCol >= 0
+        ? withoutFormulaMark((row[cols.nameCol] ?? "").trim())
+        : "";
     const rawType =
       cols.mealTypeCol >= 0 ? (row[cols.mealTypeCol] ?? "").trim() : "";
-    const foodName = rawName || rawType || "Imported meal";
+    const foodName = rawName || rawType || UNNAMED_MEAL;
 
-    const baseKey = `meal|${day.date}|${foodName}|${calories}|${protein}|${carbs}|${fat}`;
+    const baseKey = `meal|${mealKey(day.date, foodName, calories, protein, carbs, fat)}`;
     const occ = seenCounts.get(baseKey) ?? 0;
     seenCounts.set(baseKey, occ + 1);
 
@@ -445,7 +396,7 @@ export function parseNutritionCsv(
         totalCarbs: carbs,
         totalFat: fat,
         source: "import",
-        createdAt: Timestamp.fromMillis(day.noonMs + occ * 1000),
+        createdAt: Timestamp.fromMillis(noonOf(day.date) + occ * 1000),
       },
     });
   }
@@ -453,40 +404,77 @@ export function parseNutritionCsv(
   if (meals.length === 0) {
     throw new NutritionCsvImportError(
       "CSV_NO_ENTRIES",
-      "No valid meal entries were found in this CSV."
+      nothingFound("No valid meal entries were found in this CSV.", {
+        futureRows,
+        unreadRows,
+      })
     );
   }
 
-  return meals;
+  return { meals, futureRows, unreadRows, dateOrderFrom: dates.orderFrom };
+}
+
+/** The meals of the file the diary does not hold yet. A meal is held when
+ *  the same food with the same figures is on the same day. */
+function mealsNotIn(
+  meals: readonly ParsedMealRecord[],
+  saved: ReadonlyMap<string, DocumentData>
+): ParsedMealRecord[] {
+  const inDiary = [...saved].filter(([, meal]) => isActiveMealDoc(meal));
+  const held = heldOnce(inDiary.map(([, meal]) => savedMealKey(meal)));
+  const ids = new Set(inDiary.map(([id]) => id));
+  // First the meals an earlier import of this file saved, each under its own
+  // id, so what `held` has left stands for the others.
+  for (const meal of meals)
+    if (ids.has(meal.docId)) held(savedMealKey(meal.data));
+  return meals.filter(
+    (meal) => !ids.has(meal.docId) && !held(savedMealKey(meal.data))
+  );
 }
 
 /**
- * Parses a nutrition CSV and durably queues all meals into `users/{uid}/meals`.
+ * Parses a nutrition CSV and durably queues its meals into
+ * `users/{uid}/meals`: the newest `MAX_IMPORTED_MEALS` of the ones the diary
+ * does not hold yet.
  */
 export async function importNutritionCsv(
   uid: string,
   csvText: string,
   options: ParseNutritionCsvOptions = {}
 ): Promise<ImportedNutritionCsvSummary> {
-  const meals = parseNutritionCsv(csvText, options);
+  const parsed = parseNutritionCsv(csvText, options);
+  // Oldest first, and in the file's order within a day.
+  const all = [...parsed.meals].sort((a, b) => a.date.localeCompare(b.date));
+  const saved = await accountDocs(uid, "meals", {
+    from: all[0].date,
+    to: all[all.length - 1].date,
+  });
+  const fresh = mealsNotIn(all, saved);
+  const meals = fresh.slice(-MAX_IMPORTED_MEALS);
 
-  let earliestDate = meals[0].date;
-  let latestDate = meals[0].date;
-  const writes: BulkImportEntry[] = [];
-  for (const m of meals) {
-    if (m.date < earliestDate) earliestDate = m.date;
-    if (m.date > latestDate) latestDate = m.date;
-    writes.push({
-      collectionPath: `users/${uid}/meals`,
-      docId: m.docId,
-      data: m.data,
-    });
-  }
+  const writes: BulkImportEntry[] = meals.map((meal) => ({
+    collectionPath: `users/${uid}/meals`,
+    docId: meal.docId,
+    // Imported before and since deleted: back into the diary, as Recently
+    // deleted puts it back.
+    ...(saved.has(meal.docId)
+      ? { data: { ...meal.data, deletedAt: null }, merge: true }
+      : { data: meal.data }),
+  }));
 
   await commitBulkImportWrites(uid, writes, options.onProgress);
 
+  const { date: earliestDate } = meals[0] ?? all[0];
+  const { date: latestDate } = meals.at(-1) ?? all[all.length - 1];
   return {
     importedCount: meals.length,
+    newCount: fresh.length,
+    alreadyHere: all.length - fresh.length,
+    futureRows: parsed.futureRows,
+    unreadRows: parsed.unreadRows,
+    ...(parsed.dateOrderFrom === "region"
+      ? { readAs: { from: earliestDate, to: latestDate } }
+      : {}),
     earliestDate,
     latestDate,
   };

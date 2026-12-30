@@ -16,15 +16,18 @@
  */
 import type { PlanId } from "./proPlans";
 
-/** Why a purchase the store has not refused is not Pro yet. Neither is a
- *  failure, and neither is helped by buying again. */
+/** Why a purchase the store has not refused is not Pro here. None is a
+ *  failure, and none is helped by buying again. */
 export type PurchasePending =
   /** The store is holding the payment for someone's yes: Ask to Buy, a
    *  bank's check. Nothing has been bought until it is given. */
   | "approval"
   /** The store took the purchase, and RevenueCat's answer carried no Pro:
    *  its servers are behind, or the product is not on the entitlement. */
-  | "entitlement";
+  | "entitlement"
+  /** RevenueCat keeps this Apple Account's Pro with the Tropos account that
+   *  first bought it. Apple may have been paid by the time it says so. */
+  | "other-account";
 
 /** What one purchase came to: exactly one of these. A purchase the store
  *  has is `bought` or `pending`, never `failed`. */
@@ -59,20 +62,24 @@ export type CheckoutEvent =
   /** Start Pro was tapped. */
   | { type: "start"; plan: PlanId; signedIn: boolean }
   /** The purchase came back. */
-  | { type: "settled"; outcome: PurchaseOutcome };
+  | { type: "settled"; outcome: PurchaseOutcome }
+  /** Restore was told this Apple Account's Pro is another Tropos account's,
+   *  as a purchase can be: the same sentence, in the same place. */
+  | { type: "heldElsewhere" };
 
 export const SIGN_IN_MESSAGE = "Sign in to start Pro.";
 
-/** What a paywall says while the store has the purchase and Pro is not on.
- *  Each names what the person is waiting for, and neither asks them to buy
- *  again. */
-/** What a paywall says while a purchase waits on the store; a screen that
- *  leaves at once (the trial offer, A6) says it as a toast. */
+/** What a paywall says while the store has the purchase and Pro is not on
+ *  here: what the person is waiting for, or where their Pro is. None asks
+ *  them to buy again. A screen that leaves at once (the trial offer, A6)
+ *  says it as a toast. */
 export const PENDING_MESSAGE: Record<PurchasePending, string> = {
   approval:
     "Your purchase is waiting for approval. Pro switches on once it’s approved.",
   entitlement:
     "The App Store has your purchase. Pro switches on once it’s confirmed. If it hasn’t in a few minutes, tap Restore.",
+  "other-account":
+    "Pro on this Apple Account belongs to another Tropos account. Sign in to that account to use it, or email support@troposfit.com.",
 };
 
 /**
@@ -90,6 +97,10 @@ export function checkoutTransition(
       ? { kind: "buying", plan: event.plan }
       : { kind: "signInNeeded" };
   }
+  if (event.type === "heldElsewhere")
+    return state.kind === "buying"
+      ? state
+      : { kind: "waiting", pending: "other-account" };
   if (state.kind !== "buying") return state;
   const { outcome } = event;
   switch (outcome.kind) {

@@ -1,14 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  commitBulkImportWrites: vi.fn().mockResolvedValue(0),
-}));
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 
-vi.mock("@/lib/bulkImportWrite", () => ({
-  commitBulkImportWrites: (...args: unknown[]) =>
-    mocks.commitBulkImportWrites(...args),
-}));
-
+import {
+  readDoc,
+  resetFirestore,
+  seedFirestore,
+  writeLog,
+} from "@/test/firestoreHarness";
+import { localDateString } from "@/lib/dateHelpers";
+import { exportBodyweightCSV } from "@/lib/export";
+import { UnclearDateOrderError } from "@/lib/importResult";
 import {
   BodyweightCsvImportError,
   importBodyweightCsv,
@@ -18,7 +21,7 @@ import {
 const TODAY = "2026-10-25";
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  resetFirestore();
 });
 
 describe("parseBodyweightCsv", () => {
@@ -105,35 +108,160 @@ describe("parseBodyweightCsv", () => {
   });
 });
 
-describe("importBodyweightCsv", () => {
-  it("queues date-keyed durable writes into users/{uid}/bodyweightLogs and flushes", async () => {
-    const csv = ["Date,Weight (kg)", "2026-10-10,77.2", "2026-10-12,76.8"].join(
-      "\n"
-    );
+describe("dates written as three numbers", () => {
+  /** 1 to 12 April 2025 as a UK app writes them: every one of them is also a
+   *  date in the US, in a different month. */
+  const ukApril = [
+    "Date,Weight (kg)",
+    ...Array.from(
+      { length: 12 },
+      (_, i) => `${String(i + 1).padStart(2, "0")}/04/2025,${80 - i / 10}`
+    ),
+  ];
+  const aprilDays = Array.from(
+    { length: 12 },
+    (_, i) => `2025-04-${String(i + 1).padStart(2, "0")}`
+  );
+  const days = (csv: string[], options = {}) =>
+    parseBodyweightCsv(csv.join("\n"), {
+      todayKey: TODAY,
+      region: null,
+      ...options,
+    }).entries.map((entry) => entry.date);
 
-    const summary = await importBodyweightCsv("user-1", csv, {
+  it("keeps April in April where a later row settles which number is the day", () => {
+    expect(days([...ukApril, "13/04/2025,78.7"])).toEqual([
+      ...aprilDays,
+      "2025-04-13",
+    ]);
+  });
+
+  it("reads them as the phone’s region writes them where the file can’t say", () => {
+    expect(days(ukApril, { region: "GB" })).toEqual(aprilDays);
+    expect(days(ukApril, { region: "US" })[1]).toBe("2025-02-04");
+  });
+
+  it("asks where neither can say, and takes the answer", () => {
+    expect(() => days(ukApril)).toThrowError(UnclearDateOrderError);
+    expect(days(ukApril, { dateOrder: "dmy" })).toEqual(aprilDays);
+  });
+});
+
+describe("importBodyweightCsv", () => {
+  const LOGS = "users/user-1/bodyweightLogs";
+  const run = (rows: string[]) =>
+    importBodyweightCsv("user-1", ["Date,Weight (kg)", ...rows].join("\n"), {
       todayKey: TODAY,
     });
-    expect(summary).toEqual({
+
+  it("saves each weigh-in under its day", async () => {
+    expect(await run(["2026-10-10,77.2", "2026-10-12,76.8"])).toEqual({
       importedCount: 2,
+      newCount: 2,
+      alreadyHere: 0,
+      different: 0,
+      futureRows: 0,
+      unreadRows: 0,
       earliestDate: "2026-10-10",
       latestDate: "2026-10-12",
     });
-    expect(mocks.commitBulkImportWrites).toHaveBeenCalledOnce();
-    const [uid, writes] = mocks.commitBulkImportWrites.mock.calls[0];
-    expect(uid).toBe("user-1");
-    expect(writes).toHaveLength(2);
-    expect(writes[0]).toEqual(
-      expect.objectContaining({
-        collectionPath: "users/user-1/bodyweightLogs",
-        docId: "2026-10-10",
-        merge: true,
-        data: expect.objectContaining({
-          date: "2026-10-10",
-          weight: 77.2,
-          source: "import",
-        }),
-      })
+    expect(readDoc(`${LOGS}/2026-10-10`)).toMatchObject({
+      date: "2026-10-10",
+      weight: 77.2,
+      source: "import",
+    });
+  });
+
+  it("leaves a weigh-in the person logged as it was", async () => {
+    seedFirestore({
+      [`${LOGS}/2026-10-10`]: {
+        date: "2026-10-10",
+        weight: 76,
+        source: "manual",
+      },
+    });
+    expect(await run(["2026-10-10,81", "2026-10-12,76.8"])).toMatchObject({
+      importedCount: 1,
+      alreadyHere: 0,
+      different: 1,
+    });
+    expect(readDoc(`${LOGS}/2026-10-10`)).toEqual({
+      date: "2026-10-10",
+      weight: 76,
+      source: "manual",
+    });
+  });
+
+  it("tells a weigh-in it kept as it was from one that is here", async () => {
+    seedFirestore({
+      [`${LOGS}/2026-10-10`]: { date: "2026-10-10", weight: 80 },
+      // 176.4 lb, as someone who weighs in pounds logged it.
+      [`${LOGS}/2026-10-11`]: { date: "2026-10-11", weight: 80.0136 },
+    });
+    // The file's own weights were not kept, and the message must say so.
+    expect(await run(["2026-10-10,91", "2026-10-11,92"])).toMatchObject({
+      importedCount: 0,
+      alreadyHere: 0,
+      different: 2,
+    });
+    // The same weights, rounded to a tenth.
+    expect(await run(["2026-10-10,80", "2026-10-11,80"])).toMatchObject({
+      importedCount: 0,
+      alreadyHere: 2,
+      different: 0,
+    });
+    expect(writeLog()).toEqual([]);
+  });
+
+  it("puts right a weight an earlier import brought in", async () => {
+    await run(["2026-10-10,81", "2026-10-11,80"]);
+    expect(await run(["2026-10-10,77.2", "2026-10-11,80"])).toMatchObject({
+      importedCount: 1,
+      alreadyHere: 1,
+    });
+    expect(readDoc(`${LOGS}/2026-10-10`)).toMatchObject({ weight: 77.2 });
+  });
+
+  it("changes nothing with the file Tropos exported", async () => {
+    seedFirestore({
+      [`${LOGS}/2026-10-10`]: { date: "2026-10-10", weight: 76.25 },
+      [`${LOGS}/2026-10-11`]: { date: "2026-10-11", weight: 76.1 },
+    });
+    const file = await exportBodyweightCSV("user-1");
+    expect(
+      await importBodyweightCsv("user-1", file, { todayKey: TODAY })
+    ).toMatchObject({ importedCount: 0, alreadyHere: 2 });
+    expect(writeLog()).toEqual([]);
+  });
+
+  it("says how many rows it could not take", async () => {
+    expect(
+      await run(["2026-10-10,77.2", "2026-11-30,77", "sometime,77"])
+    ).toMatchObject({ importedCount: 1, futureRows: 1, unreadRows: 1 });
+  });
+
+  it("names the dates where they are all that is wrong with a file", async () => {
+    await expect(run(["2031-04-13,77"])).rejects.toThrow(
+      "No valid weigh-ins were found in this CSV file. 1 row had a date in the future, so it was left out."
     );
+    await expect(run(["12 ene 2026,77", "13 ene 2026,77"])).rejects.toThrow(
+      "No valid weigh-ins were found in this CSV file. 2 rows had a date we couldn’t read, so they were left out."
+    );
+  });
+
+  it("keeps the newest of more days than it takes, and counts the rest", async () => {
+    const day = new Date(2021, 0, 1);
+    const rows = Array.from({ length: 1600 }, () => {
+      const row = `${localDateString(day)},80`;
+      day.setDate(day.getDate() + 1);
+      return row;
+    });
+    const result = await run(rows);
+    expect(result).toMatchObject({
+      importedCount: 1500,
+      newCount: 1600,
+      latestDate: rows[1599].slice(0, 10),
+    });
+    expect(readDoc(`${LOGS}/2021-01-01`)).toBeUndefined();
   });
 });

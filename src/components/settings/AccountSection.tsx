@@ -38,6 +38,8 @@ const APPLE_MANAGE_SUBSCRIPTIONS_URL =
  *  Billing, Paddle, a Stripe purchase sent to RevenueCat), as
  *  functions/lib/revenueCatEntitlement.js maps them to "stripe". */
 const WEB_STORES = ["rc_billing", "paddle", "stripe"];
+/** And for one made in the App Store. */
+const APPLE_STORES = ["app_store", "mac_app_store"];
 
 interface AccountSectionProps {
   user: User | null;
@@ -106,9 +108,16 @@ function AccountSectionContent({
   // Apple has no admin-cancellation API, we surface a pre-deletion
   // warning + deep-link so the user knows billing continues until
   // they cancel via App Store settings.
+  // One already cancelled there (the App Store's own record says it won't
+  // renew) charges nothing more, so there is nothing to warn of. A record
+  // that is missing or can't say still warns.
   const hasAppleSubscription =
-    !!profile?.appleOriginalTransactionId ||
-    profile?.subscriptionSource === "ios_iap";
+    (!!profile?.appleOriginalTransactionId ||
+      profile?.subscriptionSource === "ios_iap") &&
+    !(
+      APPLE_STORES.includes(profile?.revenueCat?.store ?? "") &&
+      profile?.revenueCat?.willRenew === false
+    );
   const [showAppleWarning, setShowAppleWarning] = useState(false);
   // A subscription bought on the website (RevenueCat Billing): deleting the
   // account does not cancel it, and Tropos has no way to from here, so it
@@ -492,7 +501,7 @@ function AccountSectionContent({
         open={showAppleWarning}
         onClose={() => setShowAppleWarning(false)}
         title="Cancel your App Store subscription first"
-        description="Tropos can’t cancel your iOS subscription for you, because Apple bills your account directly. Open subscription settings to cancel before deleting your account, or delete anyway and continue to be charged until you cancel."
+        description="Tropos can’t cancel your iOS subscription for you, because Apple bills your account directly. Open subscription settings to cancel before deleting your account, or delete anyway and continue to be charged until you cancel. If you’ve already cancelled, you won’t be charged again."
         role="alertdialog"
       >
         {/* All three on the primitive. They were three bespoke class
@@ -658,8 +667,9 @@ function AccountSectionContent({
                 This permanently deletes your account, workouts, meals, runs,
                 photos, and public social content. Limited billing and safety
                 records are retained for their stated periods in our privacy
-                policy. This cannot be undone. Export anything you want to keep
-                first.
+                policy. This cannot be undone. To keep your history, export a
+                Tropos backup first. It doesn’t hold your photos, goals, plan or
+                posts, so save any progress photos you want to your phone.
               </p>
               {busy && (
                 <p role="status" className="text-sm text-muted-foreground">

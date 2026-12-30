@@ -316,6 +316,12 @@ lift's finish first and checkout sixth, and both are now in the table above.
   fails the purchase comes back `failed` ("Couldn’t start checkout. Try
   again.") and the sheet never opens. RevenueCat's set-up is shared while
   under way, so the identity hook and a purchase never set it up twice.
+  A purchase is `pending` for one of three reasons: an approval, an
+  entitlement not on yet, or Pro that RevenueCat keeps with another Tropos
+  account (its codes 7 and 13). The last comes after Apple's sheet, so the
+  person may have paid: it is never `failed`, and it says which account
+  has their Pro. A restore told the same (`heldElsewhere`) puts the sentence
+  in the same place, not in a toast that goes before it can be copied.
 - **Still flags.** A restore and Manage subscription keep their
   `PurchaseResult`; `src/hooks/useRevenueCatIdentity.ts` keeps its ref and
   timed retries, which a purchase no longer depends on.
