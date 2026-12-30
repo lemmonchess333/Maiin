@@ -142,6 +142,7 @@ export default function RoutePreviewSheet({
               interactive={true}
               height="h-full"
               darkMode={!!darkMode}
+              withoutMap="The route’s details are below."
             />
           </div>
         )}

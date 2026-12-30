@@ -2,8 +2,9 @@
  * How Auth is set up in each shell (firebaseApp.ts). Inside the iPhone app,
  * `getAuth` waits on a frame from the auth domain that never loads, so the
  * first sign-in state never arrives and the app holds its startup spinner
- * (first TestFlight build, 2026-11-08). There it is initialised with
- * IndexedDB persistence and no popup helper; the web keeps `getAuth`.
+ * (first TestFlight build, 2026-11-08). There it is initialised with no
+ * popup helper, keeping the session in IndexedDB, or in localStorage where
+ * Lockdown Mode takes IndexedDB away; the web keeps `getAuth`.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +19,7 @@ vi.mock("firebase/auth", () => ({
   getAuth: authCalls.getAuth,
   initializeAuth: authCalls.initializeAuth,
   indexedDBLocalPersistence: { type: "LOCAL", name: "indexedDB" },
+  browserLocalPersistence: { type: "LOCAL", name: "localStorage" },
   connectAuthEmulator: vi.fn(),
 }));
 vi.mock("@/lib/platform", () => ({ isNativePlatform: () => native.value }));
@@ -36,7 +38,7 @@ beforeEach(() => {
 });
 
 describe("Auth set-up", () => {
-  it("inside the iPhone app: IndexedDB persistence, no popup helper", async () => {
+  it("inside the iPhone app: a store Lockdown Mode leaves, no popup helper", async () => {
     native.value = true;
     const { auth } = await load();
     expect(authCalls.initializeAuth).toHaveBeenCalledTimes(1);
@@ -44,7 +46,12 @@ describe("Auth set-up", () => {
       unknown,
       Record<string, unknown>,
     ];
-    expect(deps).toEqual({ persistence: { type: "LOCAL", name: "indexedDB" } });
+    expect(deps).toEqual({
+      persistence: [
+        { type: "LOCAL", name: "indexedDB" },
+        { type: "LOCAL", name: "localStorage" },
+      ],
+    });
     expect(deps).not.toHaveProperty("popupRedirectResolver");
     expect(authCalls.getAuth).not.toHaveBeenCalled();
     expect(auth).toEqual({ kind: "initializeAuth" });

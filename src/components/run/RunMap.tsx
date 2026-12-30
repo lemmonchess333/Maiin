@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState, useId } from "react";
 import * as maplibregl from "maplibre-gl";
+import { createMap, removeMap } from "@/lib/createMap";
 import "@/lib/maplibreWorker";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Plus, Minus, LocateFixed, Compass } from "lucide-react";
@@ -292,7 +293,7 @@ export default function RunMap({
             ? [openAt.lon, openAt.lat]
             : [-0.09, 51.505];
 
-    const map = new maplibregl.Map({
+    const map = createMap({
       container: containerRef.current,
       style: basemapStyle(darkMode),
       center: initialCenter,
@@ -525,7 +526,7 @@ export default function RunMap({
       map.off("zoomstart", onUserGesture);
       map.off("rotatestart", onUserGesture);
       removeCredit();
-      map.remove();
+      removeMap(map);
       mapRef.current = null;
       // Null the marker refs too — they pointed at markers the removed map
       // owned. Without this, a re-init (theme/mode change) would try to

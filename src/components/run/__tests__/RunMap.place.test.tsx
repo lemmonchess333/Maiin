@@ -20,6 +20,7 @@ vi.mock("maplibre-gl", () => ({
   setWorkerUrl: vi.fn(),
   AttributionControl: class {},
   Map: class {
+    painter = {};
     sources: Record<string, unknown> = {};
     constructor() {
       state.maps += 1;

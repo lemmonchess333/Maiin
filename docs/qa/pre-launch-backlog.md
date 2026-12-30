@@ -9925,6 +9925,14 @@ its code did not arrive, and always carries on a session's coaching. The
 steps it took are no longer listed on any screen a person uses; they go with
 the error report and stand on the hidden `/diagnostics` page.
 
+The owner's iPhone was in Lockdown Mode, which takes parts of the web view
+away. Without WebGL2, MapLibre 6 makes half a map, says nothing, and throws
+when the map is closed, which is the press of Start: `createMap.ts` now holds
+that in, and the run records without a map. Without IndexedDB, a sign-in was
+held in memory and any reload or launch signed the person out: it is now kept
+in localStorage too. On the web preview, Google and Apple open a window on a
+phone as on a computer; the redirect came back signed out.
+
 - [ ] **Sign in with Google and with Apple, three times each.** Sign out
       between them, and once stay on Google's sheet for a minute. Passing:
       Home opens every time with no "Network issue" and no list of steps.
@@ -9939,3 +9947,12 @@ the error report and stand on the hidden `/diagnostics` page.
       with the run's steps and the coach's voice.
 - [ ] **Close an interval run in its third repeat, and Resume.** Passing: it
       goes on in that repeat, and finishing says how the repeats went.
+- [ ] **Start a run straight after the app has been in the background.** Open
+      Run, go to another app for a few minutes, come back and tap Start.
+      Passing: the run starts and records every time, with its map or with
+      "Map unavailable" under the GPS chip.
+- [ ] **Use the app in Lockdown Mode.** Settings, Privacy & Security, Lockdown
+      Mode, with Tropos not turned off under Customize Web Sites. Sign in,
+      swipe the app away and open it, then start a run and finish it. Passing:
+      still signed in, "Map unavailable" where a map would be, the run
+      recorded and saved, and no "Couldn't load this screen".

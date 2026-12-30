@@ -54,8 +54,6 @@ vi.mock("firebase/auth", () => ({
   createUserWithEmailAndPassword: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
   signInWithPopup: vi.fn(),
-  signInWithRedirect: vi.fn(),
-  getRedirectResult: vi.fn().mockResolvedValue(null),
   signInWithCredential: vi.fn(),
   updateProfile: vi.fn(),
   fetchSignInMethodsForEmail: vi.fn(),

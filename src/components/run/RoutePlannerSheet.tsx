@@ -16,7 +16,8 @@
  */
 import { useEffect, useId, useRef, useState } from "react";
 import type { Feature } from "geojson";
-import * as maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
+import { createMap, removeMap } from "@/lib/createMap";
 import "@/lib/maplibreWorker";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Undo2, Trash2, LocateFixed, X } from "lucide-react";
@@ -81,7 +82,7 @@ export default function RoutePlannerSheet({
 
     let map: maplibregl.Map;
     try {
-      map = new maplibregl.Map({
+      map = createMap({
         container: containerRef.current,
         style: basemapStyle(darkMode),
         center: initialCenter
@@ -94,7 +95,7 @@ export default function RoutePlannerSheet({
     } catch {
       // This setState stays in the effect. The outcome belongs to the
       // external system: MapLibre can only be built on the committed
-      // container, and a WebGL failure throws right here, so no render can
+      // container, and createMap throws a WebGL failure here, so no render can
       // know it first.
       // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
       setMapUnavailable(true);
@@ -163,7 +164,7 @@ export default function RoutePlannerSheet({
 
     return () => {
       removeCredit();
-      map.remove();
+      removeMap(map);
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- init once per open; style swaps remount via `open`

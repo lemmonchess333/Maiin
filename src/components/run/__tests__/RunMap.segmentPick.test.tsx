@@ -18,6 +18,7 @@ vi.mock("maplibre-gl", () => ({
   setWorkerUrl: vi.fn(),
   AttributionControl: class {},
   Map: class {
+    painter = {};
     on(event: string, fn: never) {
       if (event === "load") state.load.push(fn);
       if (event === "click") state.click.push(fn);
