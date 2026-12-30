@@ -118,7 +118,7 @@ jobs:
       # action's npx finds it there and installs nothing.
       - name: Fetch the Firebase CLI
         run: npx --yes firebase-tools@15.34.0 --version
-      - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
+      - uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
