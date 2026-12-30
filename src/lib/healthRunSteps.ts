@@ -4,9 +4,11 @@
  * Kept apart from it because these pull in how a run is built and saved;
  * the app loads this file when it first needs a step, not at launch.
  *
- * Every step that waits checks the account is still the one it started
- * for (`setHealthRuns` refuses another's).
+ * A step can wait on Health, on iOS's sheet or on the account, and before
+ * it saves anything it checks that what it began under still stands
+ * (`standing`): the same person signed in, and no answer given since.
  */
+import { auth } from "./firebase";
 import { isNativePlatform } from "./platform";
 import { logger } from "./logger";
 import {
@@ -17,6 +19,7 @@ import {
   type HealthRunSource,
 } from "./healthRunStore";
 import {
+  answersHere,
   readRunImportPrefs,
   runImportChoiceHere,
   saveRunImportChoice,
@@ -37,6 +40,20 @@ let testSource: HealthRunSource | null = null;
 function source(): HealthRunSource {
   if (testSource) return testSource;
   return healthRunsState().sample ? sampleHealthSource() : appleHealthSource;
+}
+
+/**
+ * Whether what a step began under still stands, asked after each wait: this
+ * account is still the one signed in, and the person has given no answer
+ * since. A read that comes back after "off" must not add what it found, nor
+ * put the switch back on.
+ */
+function standing(uid: string): () => boolean {
+  const answers = answersHere();
+  return () =>
+    healthRunsState().uid === uid &&
+    auth.currentUser?.uid === uid &&
+    answersHere() === answers;
 }
 
 /** A pass is not run more often than this: opening the app and coming
@@ -99,11 +116,11 @@ export async function passHealthRuns(
   if (lastPass?.uid === uid && now - lastPass.at < PASS_EVERY_MS) return;
   passing = true;
   lastPass = { uid, at: now };
+  const stands = standing(uid);
   try {
     const result = await findHealthRuns(uid, { source: source(), now });
+    if (result.state !== "read" || !stands() || healthRunsBusy()) return;
     const after = healthRunsState();
-    if (result.state !== "read" || after.uid !== uid || healthRunsBusy())
-      return;
     // The account was read on the way: its answer is the newest there is.
     if (result.choice === "off") {
       setHealthRuns(uid, { phase: "off", found: [] });
@@ -118,7 +135,8 @@ export async function passHealthRuns(
     }
     if (result.choice === "on") {
       await addHealthRuns(uid, result.runs, { weightKg, tell: true, now });
-      setHealthRuns(uid, { phase: "watching", found: [] });
+      // They are being sent: turned off in the meantime, it stays off.
+      if (stands()) setHealthRuns(uid, { phase: "watching", found: [] });
     } else {
       setHealthRuns(uid, { phase: "found", found: result.runs });
     }
@@ -152,10 +170,12 @@ export async function lookForHealthRuns(
 ): Promise<LookResult> {
   const before = healthRunsState();
   if (before.uid !== uid || healthRunsBusy()) return { outcome: "busy" };
+  const stands = standing(uid);
   setHealthRuns(uid, { phase: "looking" });
   const back = (): LookResult => {
     setHealthRuns(uid, { phase: before.phase });
-    return { outcome: "unreadable" };
+    // Not this person's to be told about any more.
+    return { outcome: stands() ? "unreadable" : "busy" };
   };
   try {
     if (before.sample) {
@@ -168,9 +188,10 @@ export async function lookForHealthRuns(
       setHealthRuns(uid, { phase: "found", found: runs });
       return { outcome: "found" };
     }
-    if ((await askForHealthRuns(uid, source())) !== "granted") return back();
+    if ((await askForHealthRuns(uid, source())) !== "granted" || !stands())
+      return back();
     const result = await findHealthRuns(uid, { source: source() });
-    if (result.state !== "read") return back();
+    if (result.state !== "read" || !stands()) return back();
     const yes = viaSwitch || result.choice === "on";
     if (result.runs.length === 0) {
       // Health may be read now. Until there is a run to name, the question
@@ -199,6 +220,10 @@ export async function lookForHealthRuns(
  * The answer to "Found 3 runs. Add them?". Yes adds them and turns adding
  * on from then; no adds none and is not asked again. Returns how many were
  * added, or null when adding failed and the question still stands.
+ *
+ * The question can be days old, so yes looks again and adds what it named
+ * that is still to add: a run may have been added on another phone since,
+ * and removed there. One that has arrived since is left to the next pass.
  */
 export async function answerHealthRuns(
   uid: string,
@@ -236,17 +261,27 @@ export async function answerHealthRuns(
     setHealthRuns(uid, { phase: "off", found: [] });
     return 0;
   }
-  setHealthRuns(uid, { phase: "adding" });
-  try {
-    await addHealthRuns(uid, runs, { weightKg, tell: false });
-  } catch (err) {
-    logger.warn("[health runs] add failed", err);
+  const stands = standing(uid);
+  const back = () => {
     setHealthRuns(uid, { phase: "found" });
     return null;
+  };
+  setHealthRuns(uid, { phase: "adding" });
+  let adding: typeof runs;
+  try {
+    const now = await findHealthRuns(uid, { source: source() });
+    if (now.state !== "read" || !stands()) return back();
+    const named = new Set(runs.map((run) => run.runId));
+    adding = now.runs.filter((run) => named.has(run.runId));
+    await addHealthRuns(uid, adding, { weightKg, tell: false });
+  } catch (err) {
+    logger.warn("[health runs] add failed", err);
+    return back();
   }
+  if (!stands()) return back();
   saveRunImportChoice(uid, "on");
   setHealthRuns(uid, { phase: "watching", found: [] });
-  return runs.length;
+  return adding.length;
 }
 
 /** For tests: a source in place of Apple Health, and no pass remembered. */

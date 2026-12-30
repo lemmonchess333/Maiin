@@ -15,6 +15,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { useInviteCodeInput } from "@/hooks/usePendingInvite";
 import { UserCheck } from "lucide-react";
+import { AccountChangedError } from "@/lib/accountCall";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -23,7 +24,7 @@ import {
   clearPendingInvite,
   pendingInviteRevision,
   pendingInviteUnchanged,
-  savePendingInvite,
+  keepTriedInvite,
   snapshotPendingInvite,
 } from "@/lib/pendingInvite";
 import {
@@ -91,7 +92,7 @@ export default function InviteCodeEntry({ disabled }: { disabled: boolean }) {
     setError(null);
     const pending = snapshotPendingInvite();
     try {
-      const result = await redeemInviteCode(code);
+      const result = await redeemInviteCode(code, user.uid);
       clearPendingInvite(pending);
       setJoined(inviteJoinedLine(result.inviterName, result.requested));
       // So the field stays away when People opens again.
@@ -99,9 +100,10 @@ export default function InviteCodeEntry({ disabled }: { disabled: boolean }) {
         () => {}
       );
     } catch (err) {
+      if (err instanceof AccountChangedError) return;
       const unchanged = pendingInviteUnchanged(pending);
       if (isFinalInviteRefusal(err)) clearPendingInvite(pending);
-      else if (unchanged) savePendingInvite(code);
+      else if (unchanged) keepTriedInvite(code);
       if (unchanged)
         setError({
           code,

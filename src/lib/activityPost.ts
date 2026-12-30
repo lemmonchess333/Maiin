@@ -89,6 +89,11 @@ export type ActivityPost = {
   challengeMilestone?: string;
   badgeEarned?: string;
   routePreview?: Array<{ lat: number; lon: number; breakBefore?: boolean }>;
+  /** Whether the start and finish are off `routePreview` already. The
+   *  server cuts a post's route again by its author's settings as they are
+   *  when it is published, and when they change, and needs to know not to
+   *  take them off twice (functions/lib/sharedRoute.js). */
+  routeEnds?: "hidden" | "shown";
   /** The run's map image in each theme, by download URL (Soc15 call 5).
    *  Never sent with the post: the author's app names it once the post
    *  exists and the images are uploaded (`routeMapUpload.ts`), and the
@@ -131,6 +136,7 @@ const FIELDS: Record<keyof ActivityPost, true> = {
   challengeMilestone: true,
   badgeEarned: true,
   routePreview: true,
+  routeEnds: true,
   routeMap: true,
   moments: true,
   circuit: true,

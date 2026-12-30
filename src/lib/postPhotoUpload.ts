@@ -10,11 +10,9 @@
  *      its longest side, a JPEG at 0.82. The canvas keeps the pixels and
  *      nothing else, so the photo's EXIF, the place it was taken included,
  *      never leaves the phone. Nothing is uploaded as the file picked.
- *   2. uploaded to `post-photos/{uid}/{activityId}/{photoId}.jpg` under a
- *      new random id (storage.rules: the owner, beside their own post, a
- *      JPEG under 2 MB);
- *   3. screened (`screenUploadedPhoto`), as every photo other people see.
- *      A refused photo is already deleted on the server.
+ *   2. sent under a new random id to be checked and, if it passes, kept at
+ *      `post-photos/{uid}/{activityId}/{photoId}.jpg`
+ *      (`uploadCheckedPhoto`), as every photo other people see.
  * with a 30 s ceiling for each photo. Then ONE update names the post's
  * whole list, the photos already on it and every new one that passed.
  * A photo that was refused or failed is never named; the ones that passed
@@ -26,18 +24,13 @@
  * sweep). An upload that lands and is never named goes the same way.
  */
 import { doc } from "firebase/firestore";
-import {
-  deleteObject,
-  getDownloadURL,
-  ref,
-  uploadBytes,
-} from "firebase/storage";
+import { deleteObject, ref } from "firebase/storage";
 import { db } from "@/lib/firebase";
 import { getFirebaseStorage } from "@/lib/firebaseStorage";
 import { updateDocGuarded } from "@/lib/firestoreWrite";
 import { encodeJpeg } from "@/lib/imageEncode";
 import { logger } from "@/lib/logger";
-import { PhotoRefusedError, screenUploadedPhoto } from "@/lib/photoScreen";
+import { PhotoRefusedError, uploadCheckedPhoto } from "@/lib/photoScreen";
 import {
   newPostPhotoId,
   POST_PHOTO_MAX,
@@ -49,10 +42,10 @@ import {
 export const POST_PHOTO_MAX_EDGE = 1600;
 /** The JPEG quality it is encoded at. */
 export const POST_PHOTO_JPEG_QUALITY = 0.82;
-/** storage.rules refuses a photo at 2 MB; a photo at this size is well
+/** The server refuses a photo at 2 MB; a photo at this size is well
  *  under 1 MB. */
 export const POST_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
-/** Each photo's ceiling: encoding, uploading and screening it. */
+/** Each photo's ceiling: encoding it, and the server checking it. */
 export const POST_PHOTO_CEILING_MS = 30_000;
 
 /** A photo's file. One line, so the deletion drift scan
@@ -74,21 +67,18 @@ async function uploadOne(
   if (blob.size >= POST_PHOTO_MAX_BYTES)
     throw new Error(`photo too large (${blob.size} bytes)`);
   const id = newPostPhotoId();
-  const stored = photoRef(uid, activityId, id);
-  await uploadBytes(stored, blob, {
-    contentType: "image/jpeg",
-    cacheControl: "public, max-age=31536000, immutable",
-  });
-  // Screened before the post can name it (Ship1).
-  await screenUploadedPhoto(stored.fullPath);
-  const url = await getDownloadURL(stored);
+  const { url } = await uploadCheckedPhoto(
+    uid,
+    { kind: "photo", activityId, id },
+    blob
+  );
   return { id, url, w: width, h: height };
 }
 
 /**
- * One photo, encoded, uploaded beside the post and screened. Resolves to
- * the entry the post can name; rejects with `PhotoRefusedError` when the
- * screen refused it, and with an error of its own on any other failure or
+ * One photo, encoded, checked and kept beside the post. Resolves to the
+ * entry the post can name; rejects with `PhotoRefusedError` when it was
+ * refused, and with an error of its own on any other failure or
  * after the ceiling.
  */
 export async function uploadPostPhoto(
@@ -136,6 +126,7 @@ export async function addPostPhotos({
   current,
   files,
 }: {
+  /** The post's author, whose photos these are. */
   uid: string;
   activityId: string;
   current: PostPhoto[];
@@ -163,7 +154,15 @@ export async function addPostPhotos({
   if (passed.length === 0) {
     return { photos: current, added: 0, refused, failed };
   }
-  const photos = [...current, ...passed];
+  // Photos added before uploads went through the server are stored with a
+  // link that opens for anyone: saved again, they keep the address alone.
+  const photos = [
+    ...current.map((photo) => ({
+      ...photo,
+      url: photo.url.replace(/[?#].*$/, ""),
+    })),
+    ...passed,
+  ];
   try {
     await updateDocGuarded(doc(db, "activities", activityId), { photos });
   } catch (err) {

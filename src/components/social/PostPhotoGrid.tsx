@@ -9,14 +9,14 @@
  * on the card moves when it does, and the photo fills it (object-cover).
  * Tapping one opens the full-screen viewer at that photo, where it is
  * shown whole. The viewer, with its gestures, loads on the press, so the
- * feed carries none of it until someone opens a photo. A photo that fails to load (one the screen deleted after it
- * was named) leaves a quiet tile rather than a broken image.
+ * feed carries none of it until someone opens a photo. A photo that cannot
+ * be shown leaves a quiet tile rather than a broken image (PostPhotoImage).
  */
 import { Suspense, useState } from "react";
-import { ImageOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { postPhotoAlt, type PostPhoto } from "@/lib/postPhotos";
+import PostPhotoImage from "./PostPhotoImage";
 
 const loadViewer = () => import("./PostPhotoViewer");
 const PostPhotoViewer = lazyRetry(loadViewer);
@@ -46,37 +46,18 @@ function Tile({
   className: string;
   onOpen: () => void;
 }) {
-  const [failed, setFailed] = useState(false);
   return (
     <button
       type="button"
       // The finger is on its way: start fetching the viewer now.
       onPointerDown={() => void loadViewer().catch(() => {})}
       onClick={onOpen}
-      aria-label={failed ? alt : undefined}
       className={cn(
         "relative min-h-0 overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
         className
       )}
     >
-      {failed ? (
-        <ImageOff
-          aria-hidden="true"
-          className="absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 text-muted-foreground"
-        />
-      ) : (
-        <img
-          src={photo.url}
-          alt={alt}
-          width={photo.w}
-          height={photo.h}
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          onError={() => setFailed(true)}
-          className="absolute inset-0 size-full object-cover"
-        />
-      )}
+      <PostPhotoImage photo={photo} alt={alt} />
     </button>
   );
 }

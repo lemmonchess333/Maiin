@@ -1784,6 +1784,7 @@ export default function RunSummary() {
         route: runPostRoute(savedPoints, {
           withheld: Boolean(privacyZonesLoading || privacyZonesError),
           showEnds: profile?.hideSharedRouteEnds === false,
+          zones: privacyZones,
         }),
         unit,
       });

@@ -36,6 +36,7 @@
  */
 import { OptionMark } from "@/components/ui/OptionMark";
 import { optionTile } from "@/components/ui/buttonClasses";
+import { AccountChangedError } from "@/lib/accountCall";
 import { appErrorMessage } from "@/lib/callableErrors";
 import {
   rollingGoalOf,
@@ -681,6 +682,7 @@ export default function ProgrammeSettings({
       toast.success("Plan updated");
       onSaved?.();
     } catch (err) {
+      if (err instanceof AccountChangedError) return;
       logger.error("[ProgrammeSettings] save failed:", err);
       const rejection = planSaveRejection(
         err,
@@ -737,6 +739,7 @@ export default function ProgrammeSettings({
       toast.success("Lifting stopped");
       onSaved?.();
     } catch (err) {
+      if (err instanceof AccountChangedError) return;
       logger.error("[ProgrammeSettings] stop lifting failed:", err);
       const rejection = planSaveRejection(
         err,
