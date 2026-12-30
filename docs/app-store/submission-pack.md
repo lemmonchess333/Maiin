@@ -307,7 +307,7 @@ Where to find things
 - Apple Health: Settings > Apple Health > Connect, on any account. With Pro, "Add sleep and heart from Apple Health" on Home.
 - Settings: the photo or initials at the top right of Home.
 - Account deletion: Settings > Account > Delete account. An Apple account confirms with Apple, and its Sign in with Apple token is revoked.
-- Report and block: "More options" on a post, comment, profile or segment, and "Post options" on a Space post. Blocked people are in Settings > Social & privacy.
+- Report and block: "More options" on a post, comment, profile or segment, and "Post options" on a Space post. Blocked users is in Settings > Social & privacy.
 - Privacy Policy, Terms and support: Settings > Support & legal.
 
 Pro and In-App Purchase

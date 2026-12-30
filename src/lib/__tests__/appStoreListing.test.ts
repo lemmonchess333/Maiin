@@ -29,6 +29,7 @@ import { getFormArtCutout } from "@/lib/formArtCutouts";
 import type { UserProfile } from "@/lib/auth";
 import { PRO_PLANS } from "@/lib/proPlans";
 import { pathAfterSetup, TRIAL_OFFER_PATH } from "@/lib/trialOffer";
+import { SPACE_DEFS } from "@/features/spaces/spaceDefs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) =>
@@ -443,6 +444,35 @@ describe("App Store listing: claims the code can contradict", () => {
     );
   });
 
+  it("names the report and block controls as the app does", () => {
+    // The notes said "Blocked people", which no row is called.
+    const line = field("review-notes")
+      .split("\n")
+      .find((l) => l.startsWith("- Report and block:"))!;
+    const drawnAs: Record<string, [string, RegExp]> = {
+      "More options": [
+        "../../components/social/ActivityCard.tsx",
+        /"More options"/,
+      ],
+      "Post options": [
+        "../../features/spaces/SpacePostCard.tsx",
+        /Post options/,
+      ],
+      "Blocked users": [
+        "../../components/settings/PrivacySection.tsx",
+        /label="Blocked users"/,
+      ],
+      "Settings > Social & privacy": [
+        "../../components/settings/PrivacySection.tsx",
+        /title="Social & privacy"/,
+      ],
+    };
+    for (const [name, [file, drawn]] of Object.entries(drawnAs)) {
+      expect(line, name).toContain(name);
+      expect(read(file), name).toMatch(drawn);
+    }
+  });
+
   it("says reports email us, not that each one does, while alerts are capped", () => {
     // reportAlert.js sends at most a few alerts per reporter a day and a
     // set number a day overall; past either the report is stored and
@@ -572,6 +602,66 @@ describe("the launch list and the papers beside it say what is true today", () =
     expect(count).toContain(
       `It now has ${phone} checks on the phone, ${consoles} in consoles, ${pages} for the App Store pages and ${agent} for an agent.`
     );
+  });
+
+  it("gives every console check and App Store page one step", () => {
+    const steps = LAUNCH_LIST.split("\n## In order\n")[1]
+      .split("\n## ")[0]
+      .replace(/\s+/g, " ");
+    /** The numbers a phrase such as "1 to 7, 11 and 14 to 23" names. */
+    const numbers = (phrase: string) =>
+      [...phrase.matchAll(/(\d+)(?: to (\d+))?/g)].flatMap(([, from, to]) => {
+        const first = Number(from);
+        const last = Number(to ?? from);
+        return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+      });
+    const early = /need no build:\*\* checks ([^(]+)\(/.exec(steps)?.[1] ?? "";
+    const late =
+      /needs the build:\*\* console checks (.+?), and/.exec(steps)?.[1] ?? "";
+    const all = [
+      ...LAUNCH_LIST.split("\n## Consoles\n")[1]
+        .split("\n## ")[0]
+        .matchAll(/^- \[[ x]\] \*\*(\d+)\./gm),
+    ].map((match) => Number(match[1]));
+    expect(all.length).toBeGreaterThan(20);
+    expect([...numbers(early), ...numbers(late)].sort((a, b) => a - b)).toEqual(
+      all
+    );
+    expect(steps).toContain("App Store pages A1 to A5");
+    expect(steps).toContain("A6 and A7");
+  });
+
+  it("fills and pins the Spaces the way the app reads them", () => {
+    const check = LAUNCH_LIST.split("**19. The Spaces have something")[1]
+      .split("- [ ]")[0]
+      .replace(/\s+/g, " ");
+    // The app has no pin button, so the two fields are typed by hand: a
+    // name the app does not read would leave the post where it was.
+    expect(check).toContain("`pinned` and `official`, both boolean");
+    expect(read("../../pages/Space.tsx")).toContain("(p) => p.pinned");
+    const card = read("../../features/spaces/SpacePostCard.tsx");
+    expect(card).toContain("post.official && (");
+    expect(card).toContain("Tropos Team");
+    expect(check).toContain('marked "Tropos Team"');
+    // `officialUids` only lets the rules accept a pin no screen makes.
+    expect(check).not.toContain("officialUids");
+
+    const topics = SPACE_DEFS.filter((space) => space.kind === "interest");
+    expect(topics).toHaveLength(8);
+    expect(check).toContain("the eight Spaces that are not races");
+    const races = SPACE_DEFS.filter(
+      (space) => space.event?.countryCode === "GB"
+    ).map((space) => space.name);
+    for (const race of [
+      "London Marathon",
+      "Manchester Marathon",
+      "Brighton Marathon",
+      "Edinburgh Marathon",
+      "Great North Run",
+    ]) {
+      expect(races).toContain(race);
+      expect(check).toContain(race.replace(" Marathon", ""));
+    }
   });
 
   it("turns the website over by the switch the release reads", () => {

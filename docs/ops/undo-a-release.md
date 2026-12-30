@@ -11,17 +11,19 @@ merge fixes the server under it and never changes the app on a phone.
 If people's data was lost, or seen by someone who should not have seen it,
 open `docs/legal/breach-plan.md` as well. The 72 hours start when you know.
 
-| What is wrong                                            | Do this first                                                                 | How long until it works            |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------- |
-| AI food reads cost too much, or answer wrongly           | Switch `geminiEnabled` off (below)                                            | About a minute                     |
-| Accounts are being deleted wrongly                       | Switch `deletionExecutorEnabled` off                                          | The next deletion                  |
-| Weekly review emails are wrong or go to the wrong people | Set `emailUpdatesPerDay` to 0                                                 | The next hourly run                |
-| One account is hurting other people                      | Moderation page, the report, **Restrict user** (README, "Suspend an account") | Straight away                      |
-| The last merge broke the server                          | [Put a release back](#put-a-release-back)                                     | 35 minutes to an hour              |
-| Rules refuse people, or let them see too much            | [Rules, in the console](#the-quick-way-for-rules)                             | Several minutes                    |
-| troposfit.com is broken                                  | [Website, in the console](#the-quick-way-for-the-website)                     | Minutes                            |
-| The iPhone app itself is broken                          | [A bad iPhone build](#a-bad-iphone-build)                                     | Minutes to stop it, days to fix it |
-| Data is gone or wrong for many people                    | Stop what is doing it, then [restore the database](#restore-the-database)     | Not timed yet                      |
+| What is wrong                                            | Do this first                                                                                                                            | How long until it works            |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| AI food reads cost too much, or answer wrongly           | Switch `geminiEnabled` off (below)                                                                                                       | About a minute                     |
+| Accounts are being deleted wrongly                       | Switch `deletionExecutorEnabled` off                                                                                                     | The next deletion                  |
+| Weekly review emails are wrong or go to the wrong people | Set `emailUpdatesPerDay` to 0                                                                                                            | The next hourly run                |
+| One account is hurting other people                      | [Moderation page](https://lemmonchess333.github.io/Maiin/admin/moderation), the report, **Restrict user** (README, "Suspend an account") | Straight away                      |
+| Someone's intimate picture is on Tropos                  | [Take it down](take-down-an-image.md): the law gives 48 hours                                                                            | Not timed yet                      |
+| The last merge broke the server                          | [Put a release back](#put-a-release-back)                                                                                                | 35 minutes to an hour              |
+| Rules refuse people, or let them see too much            | [Rules, in the console](#the-quick-way-for-rules)                                                                                        | Several minutes                    |
+| troposfit.com is broken                                  | [Website, in the console](#the-quick-way-for-the-website)                                                                                | Minutes                            |
+| The iPhone app itself is broken                          | [A bad iPhone build](#a-bad-iphone-build)                                                                                                | Minutes to stop it, days to fix it |
+| A key or password of ours has leaked                     | [Change the key](#change-a-leaked-key)                                                                                                   | Straight away to 20 minutes        |
+| Data is gone or wrong for many people                    | Under an hour ago: [copy the last good minute](#restore-the-database) now. Then stop what is doing it                                    | Not timed yet                      |
 
 ## The switches
 
@@ -43,8 +45,10 @@ type shown:** the text `"false"` leaves the first one on.
   version than the bad one, or both are let in.
 - To put a switch back, delete the field.
 - **There is no switch for the whole app, posting, photo uploads or
-  purchases.** For those, put the release back. New Pro sales stop in App
-  Store Connect: the app, Subscriptions, the plan, Availability.
+  purchases.** For those, put the release back. In App Store Connect a plan
+  can be removed from sale (Subscriptions, the plan, Availability), but
+  Apple stops renewals with it, so the people who pay today lose Pro when
+  their month or year ends. It is not a pause.
 - The repository variables `APP_RELEASED` (the website before or after the
   App Store release) and `STORAGE_XSERVICE_APPROVED` (whether the Storage
   rules go out) are read by Deploy production, so changing one does nothing
@@ -58,9 +62,9 @@ type shown:** the text `"false"` leaves the first one on.
    **Revert**. That makes a pull request with the opposite change.
 2. Merge it when `unit` and `emulator-tests` are green. They take 20 to 35
    minutes.
-3. **Deploy production** starts by itself. The server is back about 12
+3. **Deploy production** starts by itself. The server is back 12 to 15
    minutes after the merge and the website a few minutes later. A
-   website-only release takes about 6 minutes.
+   website-only release takes 6 to 8 minutes.
 4. Watch it finish: GitHub, Actions, Deploy production. If a part fails, an
    issue called "Production release failing on main" names it.
 
@@ -99,9 +103,9 @@ TestFlight, Tropos, Previous Builds, and install the last good one.
 1. Stop new people getting it: App Store Connect, the app, Pricing and
    Availability, bottom of the page, **Remove App From Sale**. It is gone
    from the store within 24 hours. People who have the app keep it, and
-   putting it back needs no review.
+   can download it again.
 2. If an update is going out in phases, **Pause Phased Release** on the
-   version page first.
+   version page first. It can stay paused for 30 days.
 3. Build the fix from `main`, or from the last good commit with a higher
    version number, and submit it (`docs/ios-release.md`). Say in the notes
    that it fixes a serious bug and how to see it, submit, then ask for an
@@ -113,10 +117,42 @@ TestFlight, Tropos, Previous Builds, and install the last good one.
 A fault in what the server sends can be fixed on the server alone, with no
 build and no review. Check that first.
 
+## Change a leaked key
+
+If someone is using it now, turn the old key off where it was made first,
+and live without that service until step 3. Otherwise go in order.
+
+1. **Make the new key** where the old one was made: Resend, RevenueCat or
+   Stripe.
+2. **Give it to the server.** Google Cloud console, Security, Secret
+   Manager, the secret, **New version**, paste, Add.
+   `docs/agents/functions-deploy.md` says which secret is for what.
+3. **Release it:** GitHub, Actions, **Deploy production**, Run workflow. The
+   functions keep the old key until this has run, about 15 minutes.
+4. **Turn the old key off** where it was made, then disable its old version
+   in Secret Manager.
+
+Two do not follow those steps:
+
+- `REVENUECAT_WEBHOOK_AUTH` is a password you make up. After step 3, paste
+  the same one into RevenueCat, Integrations, Webhooks.
+- `BILLING_HMAC_SECRET` must not simply be replaced: records are filed under
+  it. Put the old value in `BILLING_PREVIOUS_HMAC_SECRET` first.
+
+The keys GitHub releases with are in the repository's Settings, Environments
+and Secrets. Make the new one in Google Cloud (IAM & Admin, Service
+Accounts, Keys) or App Store Connect (Users and Access, Integrations), paste
+it over the old one in GitHub, then delete the old one where it was made.
+
 ## Restore the database
 
-**This works only once backups are on** (`docs/qa/launch-list.md`, the
-backups row). Without them, Google keeps the last hour and nothing older.
+**If it happened less than an hour ago, make the copy now:** the first
+command in step 2, with a minute from before it went wrong. Google always
+keeps the last hour, so it works even with backups off, and it changes
+nothing for anybody. Then start at step 1.
+
+Anything older needs backups to have been on already (`docs/qa/launch-list.md`,
+the backups row).
 
 A backup holds the database only. It does not hold sign-in accounts
 (Firebase Authentication) or photos (Storage).
@@ -127,8 +163,9 @@ it, and you copy back what is needed. The app reads only the one called
 
 1. **Stop the thing that did it**, with a switch or a revert. Write down the
    last minute the data was right, in UTC.
-2. **Make the copy.** Google Cloud console, Cloud Shell. For any minute in
-   the last 7 days (point-in-time recovery):
+2. **Make the copy.** Google Cloud console, Cloud Shell. For any whole
+   minute, in UTC, in the last 7 days (point-in-time recovery), or in the
+   last hour if that is off:
 
    ```sh
    gcloud firestore databases clone \
@@ -202,8 +239,10 @@ checks in December 2026. The rest is from the makers' own pages: Google on
 [rules](https://firebase.google.com/docs/rules/manage-deploy) and
 [Hosting](https://firebase.google.com/docs/hosting/manage-hosting-resources);
 Apple on
+[removing a plan from sale](https://developer.apple.com/help/app-store-connect/manage-subscriptions/set-availability-for-an-auto-renewable-subscription/),
+[phased releases](https://developer.apple.com/help/app-store-connect/update-your-app/release-a-version-update-in-phases/),
 [removing an app from sale](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-for-your-app-on-the-app-store/),
 [expiring a build](https://developer.apple.com/help/app-store-connect/test-a-beta-version/stop-testing-a-build/)
 and
 [expedited review](https://developer.apple.com/help/app-review/after-submitting-for-review/request-expedited-review/).
-`undoPage.test.ts` holds the switches to the code.
+`undoPage.test.ts` holds the switches and the commands' order to the code.

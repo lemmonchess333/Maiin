@@ -36,6 +36,14 @@ async function pages(beforeRelease: string) {
   ).container;
 }
 
+/** The page a shared post or card opens on, by itself. */
+async function sharedLink(beforeRelease: string) {
+  vi.resetModules();
+  vi.stubEnv("VITE_BEFORE_RELEASE", beforeRelease);
+  const { SharedLanding } = await import("@/components/share/SharedLanding");
+  return render(<SharedLanding href={APP_STORE_URL} />).container;
+}
+
 /** Home as a friend's invite to a Space brings someone to it. */
 async function invited(beforeRelease: string) {
   vi.resetModules();
@@ -79,6 +87,19 @@ describe("before the App Store release", () => {
     expect(site.querySelector('img[alt^="QR code"]')).not.toBeNull();
     expect(site.textContent).toContain("Tropos is free to download on iPhone.");
     expect(site.textContent).not.toContain("Not on the App Store yet");
+  });
+
+  it("tells someone who opened a shared link that Tropos isn’t out yet", async () => {
+    const before = await sharedLink("on");
+    expect(before.textContent).toContain("Tropos isn’t on the App Store yet.");
+    expect(before.querySelector("a")).toHaveAttribute("href", "/");
+    cleanup();
+    const after = await sharedLink("");
+    expect(after.textContent).toContain(
+      "Your training and food, planned together."
+    );
+    expect(after.textContent).not.toContain("App Store yet");
+    expect(after.querySelector("a")).toHaveAttribute("href", APP_STORE_URL);
   });
 
   it("doesn't tell someone with an invite or a Space's link to get the app now", async () => {

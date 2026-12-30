@@ -43,20 +43,21 @@ Day one is the United Kingdom alone, at £8.99 a month and £39.99 a year.
 Book no creator, gym or press date until App Store Connect says "Pending
 Developer Release".
 
-1. **Start today, because these wait on other people.** The impact
-   assessment for health data and the two Online Safety Act assessments,
-   written, signed and dated before Tropos is submitted, not after launch. A
-   solicitor's read of them, the Privacy Policy and the Terms. The ICO's
-   data protection fee.
-2. **Consoles that need no build:** checks 1 to 7, 10 to 12 and 14 to 23
-   (19 in the week before release), and App Store pages A1 to A5.
+1. **Start today, because these take weeks or wait on other people.** The
+   demo account (console check 8), whose history grows a week at a time. The
+   impact assessment for health data and the two Online Safety Act
+   assessments, written, signed and dated before Tropos is submitted, not
+   after launch. A solicitor's read of them, the Privacy Policy and the
+   Terms. The ICO's data protection fee.
+2. **Consoles that need no build:** checks 1 to 7, 11, 12 and 14 to 23 (19
+   in the week before release), and App Store pages A1 to A5.
 3. **One build.** Merge what ships, then make one TestFlight build from
    `main`. **The build you test is the build you submit.** If the app
    changes after it, make a new build and do again the checks the change
    touches.
 4. **An agent runs its 15 checks again** at that build's commit.
-5. **What needs the build:** console checks 8, 9 and 13, and the photo in
-   check 2. Send the build to Beta App Review the same day, and invite
+5. **What needs the build:** console checks 8, 9, 10 and 13, and the photo
+   in check 2. Send the build to Beta App Review the same day, and invite
    nobody yet.
 6. **Your phone, first what could lock someone out, lose data or take
    money:** phone checks 2, 3, 9, 11, 13, 14, 16, 17, 19 and 20.
@@ -107,9 +108,13 @@ Developer Release".
       `running` is false and `lastSummary` has `failed: 0`. The index it
       needs is built (agent check 1).
       From: "Deleted meals go for good after 30 days".
-- [ ] **8. The demo account.** Set up the account App Review signs in
-      with: setup finished, email verified, a few weeks of workouts, runs,
-      meals and weigh-ins, following someone and in one Space. Passing:
+- [ ] **8. The demo account.** Make the account App Review signs in with
+      now, in a browser, on the preview
+      (https://lemmonchess333.github.io/Maiin/), which saves to the real
+      app: setup finished, email verified, following someone and in one
+      Space. Then each week log two sessions, some meals and a weigh-in, so
+      it holds a few weeks by the time the build is up. Only buying Monthly
+      and the photo scan need the build. Passing:
       its uid is on `DISCOVERY_HIDDEN_UIDS` (deployed, agent check 2; App Store
       sandbox purchases now unlock Pro for any account, including fresh review
       sign-ups); signed in as it on TestFlight, buying Monthly opens the photo
@@ -124,9 +129,10 @@ Developer Release".
       `package.json` (1.3.0 today), the same as the build's.
       From: "Privacy and consent for App Review"; "Purchases on iPad,
       iPhone-only, the paywall's prices"; "App Review submission checks".
-- [ ] **10. The subscription review screenshots.** App Store Connect,
+- [ ] **10. The subscription review screenshots.** On the new build, open
+      the Upgrade sheet and take one screenshot. App Store Connect,
       Subscriptions, Tropos Pro, Yearly and then Monthly, Review
-      Information, Screenshot. Passing: each shows today's Upgrade sheet.
+      Information, Screenshot. Passing: each shows that Upgrade sheet.
       On 7 November both still showed an old paywall that promised
       "Unlimited AI food photo logging".
       From: "The trial reminder".
@@ -168,12 +174,16 @@ The rows below were added on 30 December 2026. They are settings that
 protect the service or that people meet on day one.
 
 - [ ] **14. The database is backed up.** Google Cloud console, Firestore,
-      Databases, `(default)`, Disaster recovery, Edit: daily backup kept 14
-      days, and point-in-time recovery on. Turn on delete protection too
-      ([Google's page](https://docs.cloud.google.com/firestore/native/docs/manage-databases)).
-      Then practise once: restore a backup into a second database, time it,
-      and write the time in `docs/ops/undo-a-release.md`. Passing: the page
-      lists a finished backup, all three are on, and the practice is timed.
+      Databases, `(default)`, Disaster Recovery, Edit: daily backup kept 14
+      days, and point-in-time recovery on. Save. Then in Cloud Shell, so
+      that nobody can delete the database by mistake:
+      `gcloud firestore databases update --database='(default)' --delete-protection`.
+      The next day, practise once: follow "Restore the database" in
+      `docs/ops/undo-a-release.md`, steps 2, 3 and 6, and write there how
+      long it took. Step 6 deletes the copy, which holds everyone's data.
+      Passing: the page lists a finished backup, the first two read as on,
+      the command said it was done, the practice is timed, and the only
+      database listed is `(default)`.
 - [ ] **15. You hear about spending.** Google Cloud console, Billing,
       Budgets & alerts, Create budget: £50 a month, the whole project, email
       at 50%, 90% and 100%. It warns and stops nothing. If you add a cap as
@@ -182,14 +192,19 @@ protect the service or that people meet on day one.
       three alerts and your address.
 - [ ] **16. You hear when something breaks.** Google Cloud console,
       Monitoring, Alerting, Edit notification channels: add your email.
-      Logs Explorer, `resource.type="cloud_function" severity>=ERROR`,
-      Create alert: at most one email an hour. Monitoring, Uptime checks:
+      Logs Explorer: search `resource.type="cloud_function" severity>=ERROR`,
+      then Actions, Create log alert, time between notifications 1 hour,
+      your email. Monitoring, Uptime checks:
       `https://troposfit.com` and `https://troposfit.com/support`. GitHub, the
       repository, Watch: Issues on, since a failed release opens one.
-      Passing: the channel's test email arrives and both uptime checks are
-      green. (The server also emails you at about 06:20 UTC on a morning
-      after a scheduled job failed, was cut off or stopped running. No email
-      means every job is well.)
+      Then send it a test error, from Cloud Shell:
+      `gcloud logging write alert-test "Test of the error alert" --severity=ERROR --monitored-resource-type=cloud_function --monitored-resource-labels=function_name=alert-test,region=us-central1`.
+      Passing: the alert's email arrives within about ten minutes, and both
+      uptime checks are green. (The server also emails you at about 06:20
+      UTC on a morning after a scheduled job failed, was cut off, finished
+      with failures in it or stopped running. No email is not proof that all
+      is well, because the email itself can fail: Firestore,
+      `jobRuns/dailyJobWatch`, says when the last check finished.)
 - [ ] **17. Nothing reaches `main` unchecked.** GitHub, Settings, Rules,
       the `main` ruleset: turn on "Require a pull request before merging"
       (no approvals needed) and add `emulator-tests` beside `unit`.
@@ -204,11 +219,14 @@ protect the service or that people meet on day one.
       it. With the old setting, someone whose Pro had ended could pay on a
       new account and get nothing.
 - [ ] **19. The Spaces have something in them.** The week before release.
-      Firestore, `system/config`, field `officialUids`: an array holding
-      your own uid. Then, in the app as yourself, write two or three posts in
-      each Space and pin them (`docs/social-activation.md`). Passing: every
-      Space opens on a pinned post. In the first week look each day, and
-      answer every first post.
+      In the app, as yourself, write two or three posts in each of the eight
+      Spaces that are not races, and one in each UK race people are likely to
+      open: London, Manchester, Brighton, Edinburgh and the Great North Run.
+      The app has no pin button, so pin the first post of each in the
+      Firestore console: `spaces`, the Space, `posts`, your post, Add field,
+      twice: `pinned` and `official`, both boolean, both `true`. Passing:
+      each of the thirteen opens on a pinned post marked "Tropos Team". In
+      the first week look each day, and answer every first post.
 - [ ] **20. The launch can be measured.** Google Analytics, Admin, Custom
       definitions: event-scoped dimensions `kind` and `purchasePlatform`,
       and the metric `daysSinceSetup`. Before release, because they do not
@@ -224,8 +242,11 @@ protect the service or that people meet on day one.
       Passing: a test reply arrives from support@troposfit.com.
 - [ ] **22. Someone answers the reports with a deadline.** An email called
       "Intimate image report, Tropos" has to be dealt with within 48 hours.
-      Passing: your phone notifies you of mail to support@troposfit.com, and
-      you have named who reads it when you are away.
+      [Take down an image](../ops/take-down-an-image.md) says how. Practise
+      it once, with a harmless picture on an account of your own. Passing:
+      your phone notifies you of mail to support@troposfit.com, you have
+      named who reads it when you are away, and the practice is timed on
+      that page, with the picture gone from Storage.
 - [ ] **23. Apple's age check.** In the UK, Apple may ask an adult to prove
       their age before an 18+ app downloads. On a UK Apple Account that has
       never confirmed it, tap Get on any 18+ app. Passing: you know what it
@@ -241,11 +262,12 @@ Do A1 to A5 now. A6 and A7 wait for the build and the checks on it.
       for anything, Paid Apps reads Active, and bank and tax read complete.
       EU trader status is needed only before the EU opens.
 - [ ] **A2. Where it is sold.** The app, Pricing and Availability. Price:
-      free. App Availability, Manage: the United Kingdom only. Under "iPhone
-      and iPad Apps on Apple Silicon Mac" and "iPhone and iPad Apps on Apple
-      Vision Pro", untick "Make this app available". Save. Passing: after a
-      reload, one country, and both boxes are empty. Tropos has been tried
-      on neither.
+      free. App Availability, Set Up Availability (Manage, if it was set
+      before), Specific Countries or Regions: the United Kingdom only, and
+      leave the box for future countries empty. Then untick "Make this app
+      available" for Macs and "Make this app available on Apple Vision Pro".
+      Save. Passing: after a reload, one country, and both boxes are empty.
+      Tropos has been tried on neither.
 - [ ] **A3. Age rating and app information.** The app, App Information. The
       pack's answers: Contests **Frequent**, because the league runs every
       week, Shared location Yes, Dating No, then raise it to 18+. Regulated
@@ -256,8 +278,9 @@ Do A1 to A5 now. A6 and A7 wait for the build and the checks on it.
       **£39.99**. Introductory offer: free for 1 week. Purchase Options,
       Edit, "Can a customer purchase multiple seats for this subscription?":
       No. Family Sharing: leave it off, since it cannot be turned off again.
-      A new review screenshot (console check 10). Passing: both read so
-      after a reload, and phone check 17 shows the same two prices.
+      The review screenshot waits for the build (console check 10). Passing:
+      both read so after a reload, and phone check 17 shows the same two
+      prices.
 - [ ] **A5. The App Privacy label.** Console check 11, then Publish.
 - [ ] **A6. The version page.** The version is the one in `package.json`
       (1.3.0 today). Both sets of screenshots, showing the app as it looks
@@ -478,11 +501,13 @@ Do A1 to A5 now. A6 and A7 wait for the build and the checks on it.
 Start in the morning, on a day you are free, when App Store Connect says
 "Pending Developer Release". Merge nothing else that day.
 
-- [ ] **Before you press it.** The test alert of console check 16 still
-      arrives. The support inbox is open. The moderation page opens in a
-      browser at the preview's address (`/Maiin/admin/moderation` on GitHub
-      Pages): it does not open in the iPhone app or on troposfit.com. Every
-      Space has its posts.
+- [ ] **Before you press it.** The test error of console check 16, sent
+      again, still emails you, and Firestore, `jobRuns/dailyJobWatch`, says
+      its check finished this morning. The support inbox is open. The
+      moderation page opens in a browser, signed in:
+      https://lemmonchess333.github.io/Maiin/admin/moderation
+      (troposfit.com does not have it). The Spaces of console check 19 have
+      their posts.
 - [ ] **Release.** App Store Connect, the version, Release This Version. It
       can take up to a day to appear.
 - [ ] **The store page.** Open its link signed out, on a phone. Passing: the

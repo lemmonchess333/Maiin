@@ -1,6 +1,7 @@
-// Each morning, an email to the owner when a scheduled job failed, was cut
-// off or has stopped running (lib/jobWatch.js). Nothing is sent on a
-// morning when every job is well.
+// Each morning, an email to the owner when a scheduled job failed, finished
+// with failures, was cut off or has stopped running (lib/jobWatch.js).
+// Nothing is sent when every job is well, nor when the email cannot be sent:
+// that leaves an error line, which the log alert catches.
 //
 // 1st-gen, like every export here: firebase-functions/v1.
 const functions = require("firebase-functions/v1");

@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useLocation, useNavigationType } from "react-router-dom";
 import LegalBack from "@/components/legal/LegalBack";
 import DisclosureSummary from "@/components/ui/DisclosureSummary";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,15 @@ export default function LegalPage({
   const bodyRef = useRef<HTMLDivElement>(null);
   const [titleGone, setTitleGone] = useState(false);
   const [headings, setHeadings] = useState<string[]>([]);
+  const { pathname } = useLocation();
+  const openedBy = useNavigationType();
+
+  // The pages link to each other, and the window keeps its scroll between
+  // them: Support opened from far down the Terms showed its last lines. Back
+  // is left alone, so it returns to the place it was read from.
+  useLayoutEffect(() => {
+    if (openedBy !== "POP") window.scrollTo(0, 0);
+  }, [pathname, openedBy]);
 
   useEffect(() => {
     const el = titleRef.current;

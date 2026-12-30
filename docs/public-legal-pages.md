@@ -19,6 +19,8 @@ with the SPA's own client-side `/terms` and `/privacy` routes. Vite
 copies `public/**` verbatim into the build, so no `vite.config.ts` /
 deploy change was needed. They cross-link each other with **relative**
 filenames, so they work wherever the three files are hosted together.
+Each names its page on troposfit.com as the canonical one, so a search
+shows that and not the preview's copy.
 
 ## Where they resolve now (verify immediately)
 

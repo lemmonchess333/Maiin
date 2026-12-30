@@ -83,10 +83,13 @@ store returns "product not found":
 6. **Set the transfer behaviour deliberately** (Project settings → General →
    "Handling multiple app user IDs" → "Transferring purchases seen on multiple
    App User IDs").
-   - Choose **"Transfer if there are no active subscriptions"** (owner,
-     30 December 2026). An account that is paying keeps its Pro, so a shared
-     Apple ID cannot move it. Someone whose old Pro has ended can buy or
-     restore on a new account.
+   - Choose **"Transfer if there are no active subscriptions"** (launch list,
+     console check 18, 30 December 2026). An account that is paying keeps its
+     Pro, so a shared Apple ID cannot move it. Someone whose old Pro has
+     ended can buy or restore on a new account.
+   - With this choice, leave "Track new purchases from server-to-server
+     notifications" off: RevenueCat says the two together can keep a purchase
+     from the account that made it.
    - Turn on **"Use a different behavior for sandbox"** and choose
      **"Transfer to new App User ID"** there, so Restore can be tried on a
      second account (launch list, phone check 16).

@@ -11,9 +11,11 @@ const require = createRequire(import.meta.url);
 process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || "tropos-unit-test";
 
 const functionsIndex = require("../index");
+const { recordJobRun } = require("../lib/jobRuns");
 const {
   WATCHED_JOBS,
   GRACE_MS,
+  RUN_LIMIT_MS,
   judgeJobs,
   buildJobWatchEmail,
   watchJobs,
@@ -73,6 +75,7 @@ const record = (at, { failed = false, killed = false, before } = {}) => ({
         running: false,
         lastFinishedAt: new Date(at + MINUTE),
         lastOutcome: failed ? "failed" : "ok",
+        ...(failed ? { lastFailedAt: new Date(at + MINUTE) } : {}),
       }),
 });
 
@@ -165,16 +168,58 @@ describe("judgeJobs", () => {
         name: "weeklyPerformanceRollup",
         kind: "failed",
         atMs: failedAt + MINUTE,
+        recovered: false,
       },
     ]);
     expect(judgeJobs(runs(mornings[1]), mornings[1]).problems).toEqual([]);
   });
 
-  it("does not repeat a failure the job has got over since", () => {
+  it("says a failure the job has got over since, and that it has", () => {
+    // An hourly job that failed at one has run five times by the check.
     const now = mornings[2];
     const runs = healthy(now);
     runs.trialReminderSweep.lastFailedAt = new Date(now - 5 * HOUR);
-    expect(judgeJobs(runs, now).problems).toEqual([]);
+    expect(judgeJobs(runs, now).problems).toEqual([
+      {
+        name: "trialReminderSweep",
+        kind: "failed",
+        atMs: now - 5 * HOUR,
+        recovered: true,
+      },
+    ]);
+    expect(judgeJobs(runs, now, { sinceMs: now - HOUR }).problems).toEqual([]);
+  });
+
+  it("says a run that finished but could not do all of its work", () => {
+    const now = mornings[2];
+    const runs = healthy(now);
+    Object.assign(runs.trialReminderSweep, {
+      lastPartFailedAt: new Date(now - 5 * HOUR),
+      lastPartFailures: 3,
+    });
+    expect(judgeJobs(runs, now).problems).toEqual([
+      {
+        name: "trialReminderSweep",
+        kind: "part_failed",
+        atMs: now - 5 * HOUR,
+        recovered: true,
+        failures: 3,
+      },
+    ]);
+  });
+
+  it("says a run that was killed, though the next one was well", () => {
+    const now = mornings[2];
+    const runs = healthy(now);
+    runs.hourlyEmailSweep.lastCutOffAt = new Date(now - 5 * HOUR);
+    expect(judgeJobs(runs, now).problems).toEqual([
+      {
+        name: "hourlyEmailSweep",
+        kind: "cut_off",
+        atMs: now - 5 * HOUR,
+        recovered: true,
+      },
+    ]);
   });
 
   it("says a run that was killed before it finished", () => {
@@ -185,7 +230,12 @@ describe("judgeJobs", () => {
       dailyPerformanceRefresh: record(at, { killed: true, before: at - DAY }),
     };
     expect(judgeJobs(runs, now).problems).toEqual([
-      { name: "dailyPerformanceRefresh", kind: "cut_off", atMs: at },
+      {
+        name: "dailyPerformanceRefresh",
+        kind: "cut_off",
+        atMs: at,
+        recovered: false,
+      },
     ]);
   });
 
@@ -228,6 +278,8 @@ describe("judgeJobs", () => {
         before: finished,
       }),
     };
+    // The start before it was killed too, which says less than "stopped".
+    runs.resumeAccountDeletions.lastCutOffAt = new Date(now - 11 * MINUTE);
     expect(judgeJobs(runs, now).problems).toEqual([
       {
         name: "resumeAccountDeletions",
@@ -242,7 +294,7 @@ describe("judgeJobs", () => {
     const days = [];
     for (const now of starts(WATCH_SCHEDULE, MONDAY, MONDAY + 10 * DAY)) {
       const { weeklyLeagueTurn: _none, ...runs } = healthy(now);
-      const answer = judgeJobs(runs, now, missingSince);
+      const answer = judgeJobs(runs, now, { missingSince });
       missingSince = answer.missingSince;
       if (answer.problems.length > 0) days.push(answer.problems);
     }
@@ -295,6 +347,23 @@ describe("the email", () => {
     expect(subject).toBe("2 Tropos server jobs need a look");
     expect(text).toContain("which opens the next challenges, has never run.");
     expect(text).toContain("was cut off before it finished.");
+    expect(text).not.toContain("since");
+  });
+
+  it("counts what a finished run could not do", () => {
+    const line = (problem) =>
+      buildJobWatchEmail([
+        { name: "trialReminderSweep", atMs: MONDAY, ...problem },
+      ]).text.split("\n")[0];
+    expect(line({ kind: "part_failed", failures: 1 })).toMatch(
+      /, finished on 2 November, 00:00 UTC with 1 failure\.$/
+    );
+    expect(line({ kind: "part_failed", failures: 3, recovered: true })).toMatch(
+      /with 3 failures\. It has finished without any since\.$/
+    );
+    expect(line({ kind: "failed", recovered: true })).toMatch(
+      /failed on 2 November, 00:00 UTC\. It has finished a run since\.$/
+    );
   });
 });
 
@@ -325,6 +394,7 @@ describe("watchJobs", () => {
     expect(sendEmail).not.toHaveBeenCalled();
     expect(summary).toEqual({
       checked: Object.keys(WATCHED_JOBS).length,
+      checkedAtMs: mornings[4],
       problems: [],
       missingSince: {},
     });
@@ -399,5 +469,140 @@ describe("watchJobs", () => {
         now: new Date(mornings[0]),
       })
     ).rejects.toThrow("Resend send failed (500)");
+  });
+});
+
+/* Histories the real recorder writes and the real check reads. Whatever a
+   job's runs did and whichever mornings the email failed, a bad run is in
+   the next email that goes out, or the one after when it was seconds old,
+   and no run is said twice. */
+describe("a bad run, over a week of mornings", () => {
+  /** mulberry32: the same histories every time. */
+  const random = (seed) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+
+  const memory = () => {
+    const docs = {};
+    return {
+      collection: () => ({
+        get: async () => ({
+          forEach: (each) =>
+            Object.entries(docs).forEach(([id, data]) =>
+              each({ id, data: () => ({ ...data }) })
+            ),
+        }),
+        doc: (id) => ({
+          get: async () => ({ data: () => docs[id] && { ...docs[id] } }),
+          set: async (fields) => {
+            docs[id] = { ...docs[id], ...fields };
+          },
+        }),
+      }),
+    };
+  };
+
+  const settled = () => new Promise((done) => setImmediate(done));
+
+  /** Run `name` at `at`, in one of the ways a run can go. */
+  async function runOnce(firestore, name, at, how) {
+    const times = [at, at + MINUTE].map((ms) => new Date(ms));
+    const run = recordJobRun(
+      firestore,
+      name,
+      () =>
+        how === "cut_off"
+          ? new Promise(() => {})
+          : how === "failed"
+            ? Promise.reject(new Error("unavailable"))
+            : Promise.resolve({
+                sent: 5,
+                failed: how === "part_failed" ? 2 : 0,
+              }),
+      { now: () => times.shift() }
+    );
+    if (how === "cut_off") return settled();
+    await run.catch(() => {});
+  }
+
+  it.each([
+    ["hourlyEmailSweep", 12],
+    ["dailyPerformanceRefresh", 30],
+    ["weeklyPerformanceRollup", 30],
+    ["resumeAccountDeletions", 2],
+  ])("is said once: %s", async (name, histories) => {
+    for (let seed = 1; seed <= histories; seed++) {
+      const chance = random(seed * 7919);
+      const firestore = memory();
+      const from = MONDAY - 3 * DAY;
+      const all = [
+        ...starts(SCHEDULES[name], from, from + 10 * DAY).map((at) => ({ at })),
+        ...starts(WATCH_SCHEDULE, from, from + 10 * DAY).map((at) => ({
+          at: at + 30_000,
+          watch: true,
+        })),
+      ].sort((a, b) => a.at - b.at);
+
+      const bad = [];
+      const checks = [];
+      for (const { at, watch } of all) {
+        if (!watch) {
+          const how =
+            chance() < 0.75
+              ? "ok"
+              : ["failed", "part_failed", "cut_off"][Math.floor(chance() * 3)];
+          await runOnce(firestore, name, at, how);
+          if (how === "cut_off")
+            bad.push({ kind: how, atMs: at, knownMs: at + RUN_LIMIT_MS });
+          else if (how !== "ok")
+            bad.push({ kind: how, atMs: at + MINUTE, knownMs: at + MINUTE });
+          continue;
+        }
+        const emailFails = chance() < 0.2;
+        const summary = await recordJobRun(
+          firestore,
+          "dailyJobWatch",
+          () =>
+            watchJobs({
+              firestore,
+              now: new Date(at),
+              to: "owner@example.com",
+              sendEmail: async () => {
+                if (emailFails) throw new Error("Resend send failed (500)");
+              },
+            }),
+          { now: () => new Date(at) }
+        ).catch(() => null);
+        if (!summary) continue;
+        checks.push({
+          at,
+          problems: summary.problems.filter((line) => line.startsWith(name)),
+        });
+      }
+
+      const label = (at) =>
+        `${name}, seed ${seed}, ${new Date(at).toISOString()}`;
+      for (const event of bad) {
+        const after = checks.filter((check) => check.at > event.atMs);
+        if (after.length < 2) continue;
+        expect(
+          after.slice(0, 2).some((check) => check.problems.length > 0),
+          label(event.atMs)
+        ).toBe(true);
+      }
+      checks.forEach((check, i) => {
+        const since = i === 0 ? check.at - 25 * HOUR : checks[i - 1].at;
+        const news = bad.some(
+          (event) => event.knownMs > since && event.knownMs <= check.at
+        );
+        const stopped = check.problems.some((line) => line.endsWith("stopped"));
+        expect(check.problems.length > 0 && !stopped, label(check.at)).toBe(
+          news && !stopped
+        );
+      });
+    }
   });
 });

@@ -4079,8 +4079,32 @@ need a phone or a real release.
       corrected.
 - [ ] **The morning job email.** The day after `dailyJobWatch` is deployed,
       Firestore console, `jobRuns/dailyJobWatch`. Passing: `lastOutcome` is
-      "ok" and `lastSummary.checked` is 16, and no email came unless
+      "ok" and `lastSummary.checked` is 17, and no email came unless
       `lastSummary.problems` names a job.
+
+- [ ] **Take down an image, once.** With a second account of your own, follow
+      `docs/ops/take-down-an-image.md`, check the file is gone from Storage,
+      and write the time on that page.
+- [ ] **The licence list, out loud.** VoiceOver on, aeroplane mode, Settings,
+      Credits and licences, Open-source licences, then Try again with the
+      connection back. Passing: your place stays on "Open-source licences",
+      "Loading…" is read out, and the list then reads a paragraph at a time.
+- [ ] **From the Terms to Support.** Settings, Terms, tap "Support page" in
+      section 7. Passing: Support opens at its top, and Back returns to
+      section 7.
+
+Left over from the same pass, none of it needed for launch:
+
+- [ ] **Mapbox in the Privacy Policy.** The "earlier builds" paragraph stays
+      until the saved-route audit in `docs/road-aware-route-planning.md` is
+      done, then it goes.
+- [ ] **The UK's 14 days beside the price.** The Terms and Support say it;
+      consider the same line under the paywall (`src/lib/proPlans.ts`).
+- [ ] **Five exercises have no drawing:** wall push-up, incline push-up, knee
+      push-up, band-assisted pull-up and pull-up negative.
+- [ ] **Link buttons at very large text.** A label that wraps sits to the
+      left across the app; only the three on Support are centred. The shared
+      fix is in `src/components/ui/buttonClasses.ts`.
 
 ## Stripe stays DORMANT — web storefront steer at launch (Sub4, locked 2026-07-05)
 

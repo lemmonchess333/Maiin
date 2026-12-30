@@ -28,9 +28,32 @@ function CreditRows({ credits }: { credits: readonly Credit[] }) {
   ));
 }
 
+/** The file as paragraphs, so a screen reader can move through it: as one,
+ *  it was a single stop of 115,000 characters. Two blank lines part one
+ *  licence from the next. */
+function Licences({ text }: { text: string }) {
+  return (
+    <div className="space-y-8 pb-3 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+      {text
+        .trim()
+        .split("\n\n\n")
+        .map((licence, i) => (
+          <div key={i} className="space-y-4">
+            {licence.split("\n\n").map((paragraph, j) => (
+              <p key={j} className="whitespace-pre-line">
+                {paragraph}
+              </p>
+            ))}
+          </div>
+        ))}
+    </div>
+  );
+}
+
 /** Every package and its licence: over a hundred kilobytes that few people
  *  open, so it is read when they do. */
 function OpenSource() {
+  const list = useRef<HTMLDetailsElement>(null);
   const [text, setText] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const asked = useRef(false);
@@ -52,23 +75,42 @@ function OpenSource() {
       });
   };
 
+  const retry = () => {
+    // The button goes while it loads. Without this the reader's place went
+    // with it, back to the top of the page.
+    list.current?.querySelector("summary")?.focus({ preventScroll: true });
+    load();
+  };
+
   return (
-    <details className="group" onToggle={(e) => e.currentTarget.open && load()}>
+    <details
+      ref={list}
+      className="group"
+      onToggle={(e) => e.currentTarget.open && load()}
+    >
       <DisclosureSummary className="text-base font-semibold">
         Open-source licences
       </DisclosureSummary>
-      {failed ? (
+      {/* Always there, so what changes in it is read out. */}
+      <p
+        role="status"
+        className={
+          text === null && !failed
+            ? "pb-3 text-xs text-muted-foreground"
+            : "sr-only"
+        }
+      >
+        {text !== null ? "Licences loaded" : failed ? "" : "Loading…"}
+      </p>
+      {failed && (
         <div role="alert" className="space-y-3 pb-3">
           <p className="text-sm">Couldn’t load the licences.</p>
-          <Button variant="neutral" onClick={load}>
+          <Button variant="neutral" onClick={retry}>
             Try again
           </Button>
         </div>
-      ) : (
-        <p className="pb-3 text-xs whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">
-          {text ?? "Loading…"}
-        </p>
       )}
+      {text !== null && <Licences text={text} />}
     </details>
   );
 }

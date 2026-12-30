@@ -271,7 +271,9 @@ turns off what, how to put a release, the rules, the website or a bad iPhone
 build back, how to restore the database, and how long each takes. People's
 data was lost or seen by the wrong person:
 [`docs/legal/breach-plan.md`](docs/legal/breach-plan.md), which has a
-72-hour limit.
+72-hour limit. An intimate picture of someone has to come down:
+[`docs/ops/take-down-an-image.md`](docs/ops/take-down-an-image.md), which has
+a 48-hour one.
 
 ### Symptom: cost spike on Vertex AI
 
@@ -342,10 +344,12 @@ data was lost or seen by the wrong person:
 
 ### Suspend an account
 
-1. `/admin/moderation` → the report → **Restrict user**. They can still
-   log and see their own things, but nothing they do reaches anyone else
-   (posts, comments, follows, joins). **Lift** on the Restricted accounts
-   list undoes it.
+1. The moderation page
+   (<https://lemmonchess333.github.io/Maiin/admin/moderation>; the preview
+   has it, troposfit.com does not) → the report → **Restrict user**. They
+   can still log and see their own things, but nothing they do reaches
+   anyone else (posts, comments, follows, joins). **Lift** on the Restricted
+   accounts list undoes it.
 2. To suspend outright, as Terms §7 allows: Firebase console →
    Authentication → the user's row → Disable account. They cannot sign in
    again; a session already open lasts until its token expires, up to an

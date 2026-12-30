@@ -9,8 +9,14 @@
  * and until this was added nobody read the record: the reminder before a
  * free trial is charged could have stopped with no sign of it.
  *
- * A failure or a cut-off run is said once, the next morning. A job that has
- * stopped running is said every morning until it runs.
+ * A run that failed, finished with failures or was cut off is said once,
+ * the next morning, even when a later run was well: an hourly job that
+ * failed at five has run again by the check. A job that has stopped running
+ * is said every morning until it runs.
+ *
+ * A quiet morning is not proof. When the email itself cannot be sent, only
+ * the error line it leaves says so, which the log alert catches, and
+ * nothing watches this check: its own last run is jobRuns/dailyJobWatch.
  *
  * The email names jobs and times only. The stored error can name an
  * account, so it stays in Firestore.
@@ -40,6 +46,10 @@ const WATCHED_JOBS = {
     gapHours: 1,
   },
   hourlyPropsBundle: { does: "sends the props notifications", gapHours: 1 },
+  hourlyHeldPostSweep: {
+    does: "reads the posts still waiting for the word filter",
+    gapHours: 1,
+  },
   hourlyMeetupSweep: {
     does: "reminds Circles of a meet-up and repeats the weekly ones",
     gapHours: 1,
@@ -85,9 +95,9 @@ const WATCHED_JOBS = {
 const GRACE_MS = HOUR;
 /** Every scheduled job is killed at 540 seconds (runtimeCaps.js). */
 const RUN_LIMIT_MS = 10 * 60_000;
-/** The watch runs once a day, so what it says once is what happened since
- *  it last ran, with an hour to spare for a late start. */
-const SAID_ONCE_MS = 25 * HOUR;
+/** How far back the first check looks. Each one after looks back to the
+ *  last that finished. */
+const FIRST_LOOK_MS = 25 * HOUR;
 
 /** A Firestore Timestamp, a Date or nothing, as milliseconds or null. */
 function toMs(value) {
@@ -97,17 +107,27 @@ function toMs(value) {
 }
 
 /**
- * What needs a look now. `runs` is each job's record by name;
- * `missingSince` is when the watch first saw a job with no record, as
- * milliseconds by name, so a job released this week is not called stopped
- * before it was due.
+ * What needs a look now: at most one problem a job, the most serious.
+ * `runs` is each job's record by name. `sinceMs` is when the last check that
+ * finished looked, so nothing is said twice and a morning whose email failed
+ * is caught up on the next. `missingSince` is when the watch first saw a job
+ * with no record, as milliseconds by name, so a job released this week is
+ * not called stopped before it was due.
  *
- * @returns {{problems: {name: string, kind: "failed"|"cut_off"|"stopped", atMs: number|null}[], missingSince: Record<string, number>}}
+ * `recovered`: the job has finished a run since. `failures`: how many a
+ * finished run counted.
+ *
+ * @returns {{problems: {name: string, kind: "failed"|"part_failed"|"cut_off"|"stopped", atMs: number|null, recovered?: boolean, failures?: number}[], missingSince: Record<string, number>}}
  */
-function judgeJobs(runs, nowMs, missingSince = {}, jobs = WATCHED_JOBS) {
+function judgeJobs(
+  runs,
+  nowMs,
+  { missingSince = {}, sinceMs = nowMs - FIRST_LOOK_MS } = {}
+) {
   const problems = [];
   const stillMissing = {};
-  for (const [name, { gapHours }] of Object.entries(jobs)) {
+  const isNew = (ms) => ms !== null && ms > sinceMs && ms <= nowMs;
+  for (const [name, { gapHours }] of Object.entries(WATCHED_JOBS)) {
     const run = runs[name] || {};
     const started = toMs(run.lastStartedAt);
     const finished = toMs(run.lastFinishedAt);
@@ -120,27 +140,36 @@ function judgeJobs(runs, nowMs, missingSince = {}, jobs = WATCHED_JOBS) {
         problems.push({ name, kind: "stopped", atMs: null });
       continue;
     }
-    if (nowMs - started > lateAfter) {
+    // It may be running now, but a job that is killed each time and started
+    // again minutes later never reaches its end.
+    const neverEnds =
+      run.running &&
+      nowMs - started <= RUN_LIMIT_MS &&
+      finished !== null &&
+      nowMs - finished > lateAfter;
+    if (nowMs - started > lateAfter || neverEnds) {
       problems.push({ name, kind: "stopped", atMs: finished ?? started });
       continue;
     }
-    if (run.running && nowMs - started > RUN_LIMIT_MS) {
-      if (nowMs - started <= SAID_ONCE_MS)
-        problems.push({ name, kind: "cut_off", atMs: started });
-      continue;
-    }
-    // It may be running now, but a job that is killed each time and started
-    // again minutes later never reaches its end.
-    if (run.running && finished !== null && nowMs - finished > lateAfter) {
-      problems.push({ name, kind: "stopped", atMs: finished });
-      continue;
-    }
-    if (
-      run.lastOutcome === "failed" &&
-      finished !== null &&
-      nowMs - finished <= SAID_ONCE_MS
-    )
-      problems.push({ name, kind: "failed", atMs: finished });
+
+    const say = (kind, atMs, more) =>
+      problems.push({
+        name,
+        kind,
+        atMs,
+        recovered: finished !== null && finished > atMs,
+        ...more,
+      });
+    // A run is known to be cut off once its time limit has passed.
+    const cutOffAt = [run.running ? started : null, toMs(run.lastCutOffAt)]
+      .filter((at) => at !== null && isNew(at + RUN_LIMIT_MS))
+      .sort((a, b) => b - a)[0];
+    const failedAt = toMs(run.lastFailedAt);
+    const partFailedAt = toMs(run.lastPartFailedAt);
+    if (cutOffAt !== undefined) say("cut_off", cutOffAt);
+    else if (isNew(failedAt)) say("failed", failedAt);
+    else if (isNew(partFailedAt))
+      say("part_failed", partFailedAt, { failures: run.lastPartFailures });
   }
   return { problems, missingSince: stillMissing };
 }
@@ -156,14 +185,21 @@ function when(ms) {
   return `${day}, ${date.toISOString().slice(11, 16)} UTC`;
 }
 
-function sentence({ name, kind, atMs }, jobs) {
-  const job = `${name}, which ${jobs[name].does},`;
-  if (kind === "failed") return `${job} failed on ${when(atMs)}.`;
-  if (kind === "cut_off")
-    return `${job} started on ${when(atMs)} and was cut off before it finished.`;
-  return atMs === null
-    ? `${job} has never run.`
-    : `${job} has stopped. It last ran on ${when(atMs)}.`;
+function sentence({ name, kind, atMs, recovered, failures }) {
+  const job = `${name}, which ${WATCHED_JOBS[name].does},`;
+  if (kind === "stopped")
+    return atMs === null
+      ? `${job} has never run.`
+      : `${job} has stopped. It last ran on ${when(atMs)}.`;
+  if (kind === "part_failed")
+    return `${job} finished on ${when(atMs)} with ${failures} ${
+      failures === 1 ? "failure" : "failures"
+    }.${recovered ? " It has finished without any since." : ""}`;
+  const what =
+    kind === "failed"
+      ? `failed on ${when(atMs)}.`
+      : `started on ${when(atMs)} and was cut off before it finished.`;
+  return `${job} ${what}${recovered ? " It has finished a run since." : ""}`;
 }
 
 function escapeHtml(value) {
@@ -174,10 +210,10 @@ function escapeHtml(value) {
 }
 
 /** The email for a list of problems, plain text and HTML. */
-function buildJobWatchEmail(problems, jobs = WATCHED_JOBS) {
+function buildJobWatchEmail(problems) {
   const lines = [
-    ...problems.map((problem) => sentence(problem, jobs)),
-    "Each job's last error is in the Firebase console, Firestore, jobRuns, under its name.",
+    ...problems.map(sentence),
+    "A failed run's error is in the Firebase console, Firestore, jobRuns, under the job's name. Failures inside a finished run are in the logs of its function.",
     "If a release caused it, docs/ops/undo-a-release.md says how to put it back.",
   ];
   const count = problems.length;
@@ -195,8 +231,9 @@ function buildJobWatchEmail(problems, jobs = WATCHED_JOBS) {
 
 /**
  * One morning's check. Resolves to the summary jobRuns keeps, which is also
- * where the next run reads `missingSince` from. A failed email rejects, so
- * the watch is itself recorded as failed and writes an error line.
+ * where the next run reads `missingSince` and `checkedAtMs` from. A failed
+ * email rejects, so the watch is itself recorded as failed, keeps the last
+ * summary, and writes an error line.
  */
 async function watchJobs({ firestore, sendEmail, to, now = new Date() }) {
   const snapshot = await firestore.collection("jobRuns").get();
@@ -204,12 +241,11 @@ async function watchJobs({ firestore, sendEmail, to, now = new Date() }) {
   snapshot.forEach((doc) => {
     runs[doc.id] = doc.data();
   });
-  const own = runs.dailyJobWatch || {};
-  const { problems, missingSince } = judgeJobs(
-    runs,
-    now.getTime(),
-    (own.lastSummary && own.lastSummary.missingSince) || {}
-  );
+  const last = (runs.dailyJobWatch && runs.dailyJobWatch.lastSummary) || {};
+  const { problems, missingSince } = judgeJobs(runs, now.getTime(), {
+    missingSince: last.missingSince,
+    sinceMs: last.checkedAtMs,
+  });
   if (problems.length > 0)
     await sendEmail({
       to,
@@ -218,6 +254,7 @@ async function watchJobs({ firestore, sendEmail, to, now = new Date() }) {
     });
   return {
     checked: Object.keys(WATCHED_JOBS).length,
+    checkedAtMs: now.getTime(),
     problems: problems.map(({ name, kind }) => `${name}: ${kind}`),
     missingSince,
   };

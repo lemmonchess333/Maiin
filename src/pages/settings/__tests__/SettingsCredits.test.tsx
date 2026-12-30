@@ -3,7 +3,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import SettingsCredits from "../SettingsCredits";
 import { ELEVATION_CREDITS } from "@/lib/credits";
-import { OPEN_SOURCE_FILE } from "../../../../scripts/open-source-licences";
+import {
+  OPEN_SOURCE_FILE,
+  openSourceLicences,
+} from "../../../../scripts/open-source-licences";
 
 const answer = (body: string, type = "text/plain", status = 200) =>
   new Response(body, { status, headers: { "content-type": type } });
@@ -95,7 +98,49 @@ describe("Credits and licences", () => {
       "Couldn’t load the licences."
     );
     expect(screen.queryByText(/doctype/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    const again = screen.getByRole("button", { name: "Try again" });
+    again.focus();
+    fireEvent.click(again);
+    // The button goes, so the reader's place moves to the list's name, and
+    // what happens next is said.
+    expect(again).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Open-source licences").closest("summary")
+    ).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
     expect(await screen.findByText(/react/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Licences loaded");
+  });
+
+  it("gives each package, and each part of a licence, a paragraph of its own", async () => {
+    const file =
+      "MIT\n\nreact\nCopyright Meta\n\nscheduler\nCopyright Meta\n\nPermission is granted.\n\n\nISC\n\nlucide-react\n\nUse it.\n";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answer(file))
+    );
+    show();
+    open();
+    const first = await screen.findByText("MIT");
+    const list = first.closest("details");
+    const said = [...(list?.querySelectorAll("p:not([role])") ?? [])].map(
+      (p) => p.textContent
+    );
+    expect(said).toEqual([
+      "MIT",
+      "react\nCopyright Meta",
+      "scheduler\nCopyright Meta",
+      "Permission is granted.",
+      "ISC",
+      "lucide-react",
+      "Use it.",
+    ]);
+  });
+
+  it("has no paragraph too long to listen to in the file the build writes", () => {
+    const longest = openSourceLicences(process.cwd())
+      .split(/\n{2,}/)
+      .reduce((most, p) => Math.max(most, p.length), 0);
+    expect(longest).toBeLessThan(2500);
   });
 });

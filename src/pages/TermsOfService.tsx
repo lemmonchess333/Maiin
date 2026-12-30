@@ -23,8 +23,10 @@ export default function TermsOfService() {
           2. Eligibility
         </h2>
         <p>
-          You must be at least 18 years old to use Tropos. By using the App, you
-          represent that you meet this age requirement.
+          You must be at least 18 years old to use Tropos. We ask for your year
+          of birth when you set up, and if it shows you are under 18 you can’t
+          go on. By using the App, you represent that you meet this age
+          requirement.
         </p>
       </section>
 
@@ -131,16 +133,36 @@ export default function TermsOfService() {
           <li>harasses, bullies, threatens or abuses anyone</li>
           <li>is hateful or discriminatory, including slurs</li>
           <li>is sexually explicit</li>
-          <li>is violent or graphic, or encourages self-harm</li>
-          <li>promotes eating disorders</li>
+          <li>sexually abuses or exploits a child, in words or pictures</li>
+          <li>is an intimate image shared without consent</li>
+          <li>supports terrorism</li>
+          <li>is violent or graphic</li>
+          <li>
+            encourages, promotes or gives instructions for suicide, self-harm or
+            an eating disorder
+          </li>
+          <li>
+            encourages taking a harmful substance, or a harmful amount of any
+            substance
+          </li>
+          <li>
+            encourages a stunt or challenge likely to cause serious injury
+          </li>
           <li>is spam, a scam or deliberately misleading</li>
           <li>impersonates another person or organisation</li>
           <li>is otherwise unlawful or objectionable</li>
         </ul>
         <p>
-          Tropos filters objectionable language out of what is posted. You can
-          report a post, comment or profile, and block the person behind it. You
-          don’t need an account to report something: our{" "}
+          Tropos filters objectionable language and nudity automatically, before
+          other people can see what you share. A post, comment or name with a
+          word on our list of refused words isn’t shown. Google Cloud Vision
+          checks each photo for nudity, and one that fails isn’t kept. These
+          checks can be wrong: if one stops something it shouldn’t, write to
+          support@troposfit.com and a person will look at it.
+        </p>
+        <p>
+          You can report a post, comment or profile, and block the person behind
+          it. You don’t need an account to report something: our{" "}
           <Link to="/support" className="link-inline">
             Support page
           </Link>{" "}
@@ -158,10 +180,15 @@ export default function TermsOfService() {
         </p>
         <p>
           If we removed something you posted, or restricted your account, you
-          can ask for a review at support@troposfit.com. Write to the same
-          address to complain about how we handled a report, or about anything
-          on Tropos you think is illegal. We look at every complaint, and at
-          those about an intimate image first.
+          can ask for a review at support@troposfit.com, at any time. Write to
+          the same address to complain about how we handled a report, or about
+          anything on Tropos you think is illegal. We look at every complaint,
+          and at those about an intimate image first.
+        </p>
+        <p>
+          If we remove something you shared, or suspend or close your account,
+          in a way that breaks these Terms, you have the right to bring a claim
+          against us in court for breach of contract.
         </p>
       </section>
 

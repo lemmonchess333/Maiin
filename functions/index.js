@@ -3259,6 +3259,7 @@ exports.rolloverChallenges = functions
         // buildUpcomingChallenges for the full seam.
         const defs = challengeDefs.buildUpcomingChallenges(new Date());
         let created = 0;
+        let failed = 0;
         for (const def of defs) {
           try {
             const ref = db.collection("challenges").doc(def.id);
@@ -3283,6 +3284,7 @@ exports.rolloverChallenges = functions
             });
             created++;
           } catch (err) {
+            failed++;
             console.error(
               `rolloverChallenges: failed for ${def.id}:`,
               err.message
@@ -3292,6 +3294,8 @@ exports.rolloverChallenges = functions
         console.log(
           `rolloverChallenges: done — ensured ${defs.length}, created ${created}`
         );
+        // Counted, so the morning check says a challenge did not open.
+        return { created, failed };
       } catch (err) {
         console.error("rolloverChallenges: fatal error:", {
           message: err.message,
@@ -3300,7 +3304,6 @@ exports.rolloverChallenges = functions
         // Recorded as failed (lib/jobRuns.js), not as a success.
         throw err;
       }
-      return null;
     })
   );
 

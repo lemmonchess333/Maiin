@@ -12,10 +12,16 @@
  * nothing runs twice) and recorded, and a start with no finish after it is
  * a run that was killed.
  *
+ * A record holds one run, and the next one writes over it, so what went
+ * wrong is kept beside it until it goes wrong again: `lastFailedAt` and
+ * `lastError`, `lastPartFailedAt` for a run that finished and counted
+ * failures, and `lastCutOffAt`, the start of a run that was killed.
+ *
  * Read in the Firebase console, and each morning by jobWatch.js, which
- * emails the owner about a job that failed or stopped. The collection has no client rules, so
- * only the Admin SDK reads or writes it. Writing the record never breaks
- * the job: a failed write is logged and the job goes on.
+ * emails the owner about a job that failed or stopped. The collection has
+ * no client rules, so only the Admin SDK reads or writes it. The record
+ * never breaks the job: a failed read or write is logged and the job goes
+ * on.
  */
 
 const EMAIL = /[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+/g;
@@ -24,6 +30,18 @@ const EMAIL = /[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+/g;
 function storableMessage(err) {
   const message = (err && err.message) || String(err);
   return message.replace(EMAIL, "<email>").slice(0, 300);
+}
+
+/**
+ * How much of a finished run failed. A sweep goes on past one person's
+ * failure and counts it, as `failed`, or as `<email's name>:error`. An
+ * address refused for good (`<email's name>:failed`) is left out: the sweep
+ * counts it again every hour, and there is nothing to put right.
+ */
+function failuresIn(summary) {
+  return Object.entries(summary || {})
+    .filter(([key, n]) => /^failed$|:error$/.test(key) && Number.isInteger(n))
+    .reduce((total, [, n]) => total + n, 0);
 }
 
 /**
@@ -46,17 +64,31 @@ async function recordJobRun(
     }
   };
 
+  // A job has one instance, so a run still marked running when the next one
+  // starts was killed.
+  let cutOff = {};
+  try {
+    const last = (await ref.get()).data() || {};
+    if (last.running && last.lastStartedAt)
+      cutOff = { lastCutOffAt: last.lastStartedAt };
+  } catch (err) {
+    console.error(`jobRuns: could not read ${name}:`, storableMessage(err));
+  }
+
   const startedAt = now();
-  await write({ name, lastStartedAt: startedAt, running: true });
+  await write({ name, lastStartedAt: startedAt, running: true, ...cutOff });
   try {
     const summary = await job();
     const finishedAt = now();
+    const failures = failuresIn(summary);
     await write({
       lastFinishedAt: finishedAt,
       lastOutcome: "ok",
       lastDurationMs: finishedAt - startedAt,
       lastSummary: summary === undefined ? null : summary,
-      lastError: null,
+      ...(failures > 0
+        ? { lastPartFailedAt: finishedAt, lastPartFailures: failures }
+        : {}),
       running: false,
     });
     return summary;
@@ -74,4 +106,4 @@ async function recordJobRun(
   }
 }
 
-module.exports = { recordJobRun, storableMessage };
+module.exports = { recordJobRun, failuresIn, storableMessage };

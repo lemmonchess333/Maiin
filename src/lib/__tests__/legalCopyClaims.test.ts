@@ -26,8 +26,10 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
+import { birthYearProblem } from "@/lib/age";
 import { AI_CONSENT_COPY } from "@/lib/aiConsent";
 import { redactPageUrl } from "@/lib/analyticsRedaction";
+import { AGE_YEARS } from "@/lib/bodyMetrics";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 import { HEALTH_CONSENT_COPY } from "@/lib/healthConsent";
 import {
@@ -1942,17 +1944,9 @@ describe("the Terms' content licence covers where posts are shown", () => {
 });
 
 describe("the Terms say what the Online Safety Act asks of a social app", () => {
-  it("name promoting eating disorders among what may not be posted", () => {
-    const rules = TERMS_PROSE.slice(
-      TERMS_PROSE.indexOf("7. Objectionable Content"),
-      TERMS_PROSE.indexOf("8. Health")
-    );
-    expect(rules).toMatch(/<li>promotes eating disorders<\/li>/);
-  });
-
   it("give a person whose post went or whose account was restricted a way to appeal", () => {
     expect(TERMS_PROSE).toMatch(
-      /If we removed something you posted, or restricted your account, you can ask for a review at support@troposfit\.com/
+      /If we removed something you posted, or restricted your account, you can ask for a review at support@troposfit\.com, at any time\./
     );
   });
 
@@ -1962,6 +1956,66 @@ describe("the Terms say what the Online Safety Act asks of a social app", () => 
       TERMS_PROSE.indexOf("7. Objectionable Content"),
       TERMS_PROSE.indexOf("8. Health")
     );
+
+  it("name each kind the Act names, in its own words where it has them", () => {
+    // Sections 59 (terrorism, child abuse, intimate images), 61 (suicide,
+    // self-harm, eating disorders) and 62 (substances, stunts). Section 12
+    // asks for a strong age check for a kind the Terms do not ban.
+    const banned = [...reports().matchAll(/<li>\s*(.+?)\s*<\/li>/g)].map(
+      (match) => match[1]
+    );
+    for (const kind of [
+      "supports terrorism",
+      "sexually abuses or exploits a child, in words or pictures",
+      "is an intimate image shared without consent",
+      "encourages, promotes or gives instructions for suicide, self-harm or an eating disorder",
+      "encourages taking a harmful substance, or a harmful amount of any substance",
+      "encourages a stunt or challenge likely to cause serious injury",
+    ])
+      expect(banned).toContain(kind);
+  });
+
+  it("say how the word and photo checks work, as they do (s.10(7))", () => {
+    expect(reports()).toMatch(
+      /filters objectionable language and nudity automatically, before other people can see what you share\./
+    );
+    // Words: a post waits for the filter; a comment, a Space post and a name
+    // are refused.
+    expect(reports()).toMatch(
+      /A post, comment or name with a word on our list of refused words isn’t shown\./
+    );
+    expect(FUNCTIONS("heldPosts.js")).toMatch(/requestedVisibility/);
+    const words = FUNCTIONS("objectionableText.js");
+    expect(words).toMatch(/function commentRefusal/);
+    expect(words).toMatch(/function displayNameRefusal/);
+    expect(FUNCTIONS("spacePostPublish.js")).toMatch(/OBJECTIONABLE_POST/);
+    // Photos: nudity alone, by Google, and the file goes.
+    expect(reports()).toMatch(
+      /Google Cloud Vision checks each photo for nudity, and one that fails isn’t kept\./
+    );
+    expect(FUNCTIONS("photoScreen.js")).toMatch(
+      /REFUSED_ADULT_LIKELIHOODS = new Set\(\["LIKELY", "VERY_LIKELY"\]\)/
+    );
+    // A check that is wrong has somewhere to go.
+    expect(reports()).toMatch(
+      /write to support@troposfit\.com and a person will look at it\./
+    );
+  });
+
+  it("say how the limit of 18 works, as setup does it", () => {
+    expect(TERMS_PROSE).toMatch(
+      /We ask for your year of birth when you set up, and if it shows you are under 18 you can’t go on\./
+    );
+    expect(AGE_YEARS.min).toBe(18);
+    expect(birthYearProblem(2009, "2026-12-30")).toBe("too-young");
+    expect(birthYearProblem(2008, "2026-12-30")).toBeNull();
+  });
+
+  it("tell a person they can go to court if we break the Terms (s.72(1))", () => {
+    expect(reports()).toMatch(
+      /If we remove something you shared, or suspend or close your account, in a way that breaks these Terms, you have the right to bring a claim against us in court for breach of contract\./
+    );
+  });
 
   it("send someone without an account to the Support page's report (s.20)", () => {
     expect(reports()).toMatch(

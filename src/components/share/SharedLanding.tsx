@@ -5,7 +5,8 @@
  * the card as the hero, and at the foot one filled button, "Join Tropos",
  * with one line under it about Tropos. Signed-out screens sit on the
  * plain page in one phone-wide column (DESIGN_GUIDE §14p). Until the app
- * is out the button opens the website instead of a listing that does not.
+ * is out the button opens the website instead of a listing that does not,
+ * and the line under it says so.
  */
 import {
   useLayoutEffect,
@@ -63,7 +64,13 @@ export function SharedLanding({
           >
             {JOIN_TROPOS}
           </a>
-          <AboutTropos line />
+          {BEFORE_RELEASE ? (
+            <p className="mt-3 text-center text-sm text-muted-foreground">
+              Tropos isn’t on the App Store yet.
+            </p>
+          ) : (
+            <AboutTropos line />
+          )}
         </div>
       </main>
     </div>

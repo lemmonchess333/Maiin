@@ -1345,6 +1345,10 @@ them.
   ([Ofcom](https://www.ofcom.org.uk/online-safety/protecting-children/age-checks-to-protect-children-online)),
   so a typed year of birth cannot show that children are kept out, whatever
   the minimum age.
+  **STATUS 2026-12-30:** the three months may already be running, because
+  the web app has been open to sign-ups since at least 31 October. Both
+  assessments come before submission (`docs/legal/audit-2026-11.md`, 7.1;
+  launch list, step 1).
 - **Eating-disorder content is the specific risk.** It is primary priority
   content under the Act (s.61), and Ofcom's guidance names calorie counts
   and weights in an eating-disorder context, pro-ana groups and "body
