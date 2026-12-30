@@ -3,15 +3,14 @@
  *
  *   - the person who wrote it may, and so may the author of the post it is
  *     on; nobody else;
- *   - the words of a comment that is waiting on a report stay with the
- *     report, for the moderator to read and act on, until it is settled.
+ *   - what a report of it holds is untouched (reportedCopy.test.js).
  *
  * And a Space comment sent again after its answer was lost is one comment
  * with one notice.
  *
  * Driven through the callables against the in-memory database.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -29,8 +28,6 @@ const {
   addSpacePostCommentCallable,
   deleteCommentCallable,
   deleteSpacePostCommentCallable,
-  listPendingReports,
-  resolveReport,
 } = require("../index");
 
 const realIsRateLimited = rateLimiter.isRateLimited;
@@ -56,13 +53,11 @@ function useMemoryFirestore(seed) {
 
 beforeEach(() => {
   rateLimiter.isRateLimited = async () => false;
-  vi.stubEnv("ADMIN_UIDS", "mod");
 });
 
 afterEach(() => {
   delete admin.firestore;
   rateLimiter.isRateLimited = realIsRateLimited;
-  vi.unstubAllEnvs();
 });
 
 const PEOPLE = {
@@ -74,176 +69,54 @@ const PEOPLE = {
 const KINDS = [
   {
     kind: "a comment on an activity",
-    targetType: "comment",
-    targetId: "a1:c1",
     parent: "activities/a1",
     comment: "comments/a1/items/c1",
     ids: { activityId: "a1", commentId: "c1" },
     remove: deleteCommentCallable,
-    preview: { activityId: "a1" },
   },
   {
     kind: "a comment on a Space post",
-    targetType: "space_post_comment",
-    targetId: "runners:p1:c1",
     parent: "spaces/runners/posts/p1",
     comment: "spaces/runners/posts/p1/comments/c1",
     ids: { spaceId: "runners", postId: "p1", commentId: "c1" },
     remove: deleteSpacePostCommentCallable,
-    preview: { spaceId: "runners", postId: "p1" },
   },
 ];
 
-describe.each(KINDS)(
-  "$kind",
-  ({ targetType, targetId, parent, comment, ids, remove, preview }) => {
-    const seed = (more = {}) => ({
-      ...PEOPLE,
-      [parent]: {
-        authorId: "poster",
-        visibility: "public",
-        body: "Long run done",
-        commentCount: 2,
-      },
-      [comment]: { authorId: "writer", authorName: "Sam", text: "the words" },
-      ...more,
+describe.each(KINDS)("$kind", ({ parent, comment, ids, remove }) => {
+  const seed = (more = {}) => ({
+    ...PEOPLE,
+    [parent]: {
+      authorId: "poster",
+      visibility: "public",
+      body: "Long run done",
+      commentCount: 2,
+    },
+    [comment]: { authorId: "writer", authorName: "Sam", text: "the words" },
+    ...more,
+  });
+
+  it.each([
+    ["the person who wrote it", "writer"],
+    ["the author of the post it is on", "poster"],
+  ])("is deleted by %s, once off the count", async (_who, uid) => {
+    const db = useMemoryFirestore(seed());
+    await expect(remove.run(ids, as(uid))).resolves.toEqual({ ok: true });
+    expect(db.data.has(comment)).toBe(false);
+    expect(db.data.get(parent).commentCount).toBe(1);
+  });
+
+  it("is not deleted by anyone else", async () => {
+    const db = useMemoryFirestore(seed());
+    await expect(remove.run(ids, as("reader"))).rejects.toMatchObject({
+      code: "failed-precondition",
+      message:
+        "You can only delete your own comments and comments on your posts.",
     });
-
-    const report = (id, more = {}) => ({
-      [`reports/${id}`]: {
-        reporterId: "reader",
-        targetType,
-        targetId,
-        targetUid: "writer",
-        reason: "harassment",
-        category: "harassment",
-        status: "pending",
-        ...more,
-      },
-      [`reportAuthority/${id}`]: {
-        version: 1,
-        targetType,
-        targetId,
-        targetUid: "writer",
-      },
-    });
-
-    it.each([
-      ["the person who wrote it", "writer"],
-      ["the author of the post it is on", "poster"],
-    ])("is deleted by %s, once off the count", async (_who, uid) => {
-      const db = useMemoryFirestore(seed());
-      await expect(remove.run(ids, as(uid))).resolves.toEqual({ ok: true });
-      expect(db.data.has(comment)).toBe(false);
-      expect(db.data.get(parent).commentCount).toBe(1);
-    });
-
-    it("is not deleted by anyone else", async () => {
-      const db = useMemoryFirestore(seed());
-      await expect(remove.run(ids, as("reader"))).rejects.toMatchObject({
-        code: "failed-precondition",
-        message:
-          "You can only delete your own comments and comments on your posts.",
-      });
-      expect(db.data.has(comment)).toBe(true);
-      expect(db.data.get(parent).commentCount).toBe(2);
-    });
-
-    it.each(["writer", "poster"])(
-      "leaves its words with every report still waiting when %s deletes it",
-      async (uid) => {
-        const db = useMemoryFirestore(
-          seed({
-            ...report("r1"),
-            ...report("r2"),
-            ...report("settled", { status: "resolved" }),
-          })
-        );
-        await remove.run(ids, as(uid));
-
-        expect(db.data.get("reportAuthority/r1").reportedBody).toBe(
-          "the words"
-        );
-        expect(db.data.get("reportAuthority/r2").reportedBody).toBe(
-          "the words"
-        );
-        expect(db.data.get("reportAuthority/settled")).not.toHaveProperty(
-          "reportedBody"
-        );
-      }
-    );
-
-    it("keeps nothing on a report about something else", async () => {
-      const other = {
-        "reports/r9": { targetId, status: "pending" },
-        "reportAuthority/r9": {
-          version: 1,
-          targetType: "user",
-          targetId: "writer",
-          targetUid: "writer",
-        },
-      };
-      const db = useMemoryFirestore(seed(other));
-      await remove.run(ids, as("poster"));
-      expect(db.data.get("reportAuthority/r9")).toEqual(
-        other["reportAuthority/r9"]
-      );
-    });
-
-    it("shows a moderator the words of a deleted comment, with nothing left to hide", async () => {
-      useMemoryFirestore(seed(report("r1")));
-      await remove.run(ids, as("poster"));
-
-      const { reports } = await listPendingReports.run({}, as("mod"));
-      expect(reports[0]).toMatchObject({
-        targetType,
-        targetId,
-        targetUid: "writer",
-        targetActionable: true,
-        targetHideable: false,
-        targetRemoved: true,
-        target: { authorId: "writer", text: "the words", ...preview },
-      });
-    });
-
-    it("lets a moderator restrict the person who wrote it, then forgets the words", async () => {
-      const db = useMemoryFirestore(seed(report("r1")));
-      await remove.run(ids, as("poster"));
-
-      await expect(
-        resolveReport.run({ reportId: "r1", hideActivity: true }, as("mod"))
-      ).rejects.toMatchObject({ code: "failed-precondition" });
-      await resolveReport.run(
-        { reportId: "r1", restrictUser: true },
-        as("mod")
-      );
-
-      expect(db.data.get("globalRestrictedUids/writer")).toMatchObject({
-        uid: "writer",
-        lastActionedReport: "r1",
-      });
-      expect(db.data.get("reports/r1")).toMatchObject({
-        status: "resolved",
-        restrictAppliedByAdmin: true,
-        targetResolution: "removed",
-      });
-      expect(db.data.get("reportAuthority/r1")).not.toHaveProperty(
-        "reportedBody"
-      );
-    });
-
-    it("forgets the words when the report is dismissed", async () => {
-      const db = useMemoryFirestore(seed(report("r1")));
-      await remove.run(ids, as("writer"));
-      await resolveReport.run({ reportId: "r1" }, as("mod"));
-      expect(db.data.get("reports/r1").status).toBe("resolved");
-      expect(db.data.has("globalRestrictedUids/writer")).toBe(false);
-      expect(db.data.get("reportAuthority/r1")).not.toHaveProperty(
-        "reportedBody"
-      );
-    });
-  }
-);
+    expect(db.data.has(comment)).toBe(true);
+    expect(db.data.get(parent).commentCount).toBe(2);
+  });
+});
 
 describe("a Space comment sent again", () => {
   const POST = "spaces/runners/posts/p1";

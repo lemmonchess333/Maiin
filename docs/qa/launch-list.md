@@ -413,7 +413,9 @@ Do A1 to A5 now. A6 and A7 wait for the build and the checks on it.
       it with a note, then block the first account. Passing: the form
       scrolls to Submit; within a minute "New report: …" reaches
       support@troposfit.com with a link that opens the moderation queue, and
-      as yourself Settings, Support & legal, Moderation queue shows it too;
+      as yourself Settings, Support & legal, Moderation queue shows it too.
+      One more, sent as "Suicide or self-harm": its email says urgent and it
+      is first in the queue;
       after the block, each account's posts and comments are gone for the
       other and the profile reads "This profile isn't available". Signed out,
       Support's "Report by email" opens a new email to

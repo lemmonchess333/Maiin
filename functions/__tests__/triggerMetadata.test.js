@@ -537,6 +537,25 @@ const EXPECTED = {
     maxInstances: 10,
     secrets: [],
   },
+  // The moderation page's hidden posts and comments, and its Put back.
+  listHiddenContent: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
+  decideHiddenContent: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
+  onReportAuthorityDeleted: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    eventType: "providers/cloud.firestore/eventTypes/document.delete",
+    resource:
+      "projects/{project}/databases/(default)/documents/reportAuthority/{reportId}",
+  },
   liftRestriction: {
     kind: "callable",
     maxInstances: 10,

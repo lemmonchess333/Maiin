@@ -809,12 +809,15 @@ describe("who sees what, as the code lets them", () => {
       "members/{uid}",
       "posts/{postId}",
       "likes/{likeUid}",
-      "comments/{commentId}",
     ]) {
       expect(spaces).toContain(
         `match /${block} { allow read: if request.auth != null;`
       );
     }
+    // A comment goes from sight with its post, and is otherwise as open.
+    expect(spaces).toContain(
+      "match /comments/{commentId} { allow read: if request.auth != null && exists(/databases/$(database)/documents/spaces/$(spaceId)/posts/$(postId));"
+    );
     const SPACE_PAGE = read("../../pages/Space.tsx");
     expect(SPACE_PAGE).toMatch(/memberPosts\.map\(renderPost\)/);
     expect(SPACE_PAGE).toMatch(/"Join to post here\."/);

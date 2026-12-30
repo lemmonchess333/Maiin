@@ -18,11 +18,8 @@
  * edit is refused rather than written over it. An edit sent again after its
  * answer was lost finds its own words there and answers the same.
  *
- * A report names a post and keeps none of its words, so a reported author
- * could have changed them before anyone looked. The words a pending report
- * was made about are kept on its reportAuthority record, which no client
- * reads, and go when the report is settled (resolveReport) or the author's
- * account is deleted.
+ * A report holds the words it was made about (lib/reportedCopy.js), so an
+ * edit changes nothing a moderator reads.
  */
 
 const profanityFilter = require("../profanityFilter");
@@ -36,10 +33,6 @@ const {
 } = require("./spacePostPublish");
 
 const EDIT_KEYS = Object.freeze(["spaceId", "postId", "body", "previousBody"]);
-
-/** The most pending reports of one post that keep its words: a write each,
- *  within one transaction. */
-const REPORTS_KEPT = 200;
 
 function invalid() {
   return new SpacePostError(
@@ -81,11 +74,6 @@ async function editSpacePost({
   serverTimestamp,
 }) {
   const ref = firestore.doc(`spaces/${spaceId}/posts/${postId}`);
-  const pending = firestore
-    .collection("reports")
-    .where("targetId", "==", `${spaceId}:${postId}`)
-    .where("status", "==", "pending")
-    .limit(REPORTS_KEPT);
   return firestore.runTransaction(async (tx) => {
     const [snap, member, restricted] = await Promise.all([
       tx.get(ref),
@@ -125,19 +113,6 @@ async function editSpacePost({
     if (removalField({ ...post, body }))
       throw new SpacePostError("failed-precondition", OBJECTIONABLE_POST);
 
-    const reports = await tx.get(pending);
-    const authorities = await Promise.all(
-      reports.docs
-        .filter((report) => (report.data() || {}).targetType === "space_post")
-        .map((report) => tx.get(firestore.doc(`reportAuthority/${report.id}`)))
-    );
-    for (const authority of authorities) {
-      if (!authority.exists) continue;
-      // The first edit after the report holds what was reported; a later
-      // one replaces words nobody reported.
-      if (typeof (authority.data() || {}).reportedBody === "string") continue;
-      tx.update(authority.ref, { reportedBody: post.body });
-    }
     tx.update(ref, { body, editedAt: serverTimestamp() });
     return { body, edited: true };
   });
@@ -145,7 +120,6 @@ async function editSpacePost({
 
 module.exports = {
   EDIT_KEYS,
-  REPORTS_KEPT,
   editSpacePost,
   normaliseSpacePostEdit,
 };

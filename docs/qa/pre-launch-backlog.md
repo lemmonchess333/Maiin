@@ -8800,7 +8800,7 @@ no phone has run it.
       Segments card). Passing: the ⋯ button sits beside the name without
       pushing a long name off the screen, at 2× text too; Report segment
       opens the form titled "Report segment" with only Send to review
-      team below the note; Submit says "Report submitted." and the alert
+      team below the note; Submit says "Thanks. We got your report." and the alert
       email reads "New report: … (a segment)".
 - [ ] **Your own segment.** Passing: no ⋯ button, and Delete segment at the
       foot as before.
@@ -8809,9 +8809,10 @@ no phone has run it.
       card's name, maker and reason, tap Open segment (its page opens), go
       back and tap Remove segment. Passing: "Removed and resolved."; the
       segment's page now says "Segment not found"; the run's Segments card
-      no longer lists it on either account; in the console
-      `segments/{id}`, `segmentOwners/{id}` and every
-      `users/*/segmentEfforts` with that `segmentId` are gone. A
+      no longer lists it on either account; in the console `segments/{id}`
+      is gone. `segmentOwners/{id}` and every `users/*/segmentEfforts` with
+      that `segmentId` stay for 30 days, so that it can be put back, and then
+      go. A
       `resolveReport.segment_cleanup_failed` log line means the sweep
       stopped part way: the segment is still gone for everyone, and the
       maker's Delete can't be repeated on it, so finish the sweep by hand.
@@ -9722,6 +9723,12 @@ After the release:
       Passing: `profile-photos/{uid}` is empty in Storage, the profile and its
       old posts and comments say "Athlete" with no photo, and the report has
       gone from the queue.
+- [ ] **Put back.** From a second account, report a comment, Hide content, then
+      Put back. Passing: the comment is back with its reactions, the count is
+      right and nobody got a notice. Then hide a Space post with a photo:
+      its old photo link stops opening, and opens again after Put back.
+- [ ] **What a report kept is cleared.** Thirty days after the first Hide
+      content in production, its `reportAuthority` record has gone.
 - [ ] **A heavier sweep.** Functions → `weeklyPerformanceRollup`,
       `dailyPerformanceRefresh` and `hourlyStreakNudge` show 1 GB, and their
       first runs finish inside 540 s.
@@ -9736,6 +9743,10 @@ On an iPhone:
 - [ ] **The moderation queue.** Settings → Support & legal → Moderation queue as
       the owner. Passing: the back button sits clear of the notch, and another
       account has no such row.
+- [ ] **The thank-you after a report.** Report a post with Hide on. Passing:
+      "Thanks. We got your report." stays after the post leaves, each help
+      link opens in the browser and comes back, and it fits at the largest
+      text. With VoiceOver the heading is read first.
 - [ ] **Removing someone from a Circle, with VoiceOver.** Remove someone, a name,
       Cancel, Cancel. Passing: it reads the list, the question, the list and
       the row. With the other person's app open on the Circle, removing them

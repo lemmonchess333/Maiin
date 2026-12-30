@@ -45,8 +45,12 @@ Firebase console, project `adaptive-fitness-af8bb`.
   document, its menu, **Delete document**. The server then removes it from
   every feed and deletes all its photos. Use this and not Hide content,
   which hides the post and keeps its files.
-- **In a Space post:** the moderation page, the report, **Hide content**, or
-  delete the document in Firestore. Both delete the post and its photo.
+- **In a Space post:** Firestore, the document, its menu, **Delete
+  document**. The server then deletes its photo. On the moderation page
+  **Hide content** does the same, but only on a report whose reason is
+  "Intimate image shared without consent" or "Child safety". Under any other
+  reason it shuts the photo's link and keeps the file for 30 days, so that
+  the decision can be put back.
 - **As a profile photo:** the moderation page, the report, **Remove photo and
   name**. It empties `profile-photos/UID/`, the profile, and the copies on
   their posts and comments of the last 90 days. If the page says "Remove
@@ -54,7 +58,8 @@ Firebase console, project `adaptive-fitness-af8bb`.
   first open the person's profile in the app and tap **Report user** yourself.
 
 **Check it.** In Storage, look in the account's folders (step 4 lists them):
-the picture must be gone. If step 2 gave you an address, try it in a new
+the picture must be gone, and if it is not, delete the file there. If step 2
+gave you an address, try it in a new
 private window: it must not show the picture. A phone that has already
 opened it can keep its own copy, which nobody can reach.
 

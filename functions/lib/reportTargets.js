@@ -60,24 +60,32 @@ const REPORT_CATEGORIES = Object.freeze([
   "other",
 ]);
 
-/* The two reasons a moderator acts on first: someone is being hurt for as
- * long as the picture is up. The alert says so in its subject, it is not
- * held back by the reporter's other reports, and the queue lists it above
- * the rest. As the form words them (src/lib/reportCategories.ts, pinned by
+/* The reasons a moderator acts on first: someone may be being hurt, or be
+ * about to be. The alert says so in its subject, it is not held back by the
+ * reporter's other reports, and the queue lists it above the rest. As the
+ * form words them (src/lib/reportCategories.ts, pinned by
  * reportTargets.cross.test.ts). */
 const INTIMATE_IMAGE = "Intimate image shared without consent";
-const URGENT_SUB_REASONS = Object.freeze(["Child safety", INTIMATE_IMAGE]);
+const URGENT_SUB_REASONS = Object.freeze([
+  "Child safety",
+  "Someone in danger",
+  "Suicide or self-harm",
+  "Encouraging self-harm",
+  INTIMATE_IMAGE,
+]);
 
 function isUrgentReport(report) {
   return !!report && URGENT_SUB_REASONS.includes(report.subReason);
 }
 
-/** The moderation queue's order, over reports as it answers with them: the
- *  urgent ones above the rest, each part newest first. */
+/** The moderation queue's order, over reports with `createdAt` in
+ *  milliseconds: the urgent ones above the rest, and in each part the one
+ *  that has waited longest first, since every report is promised a look
+ *  within 24 hours. */
 function queueOrder(a, b) {
   return (
     Number(isUrgentReport(b)) - Number(isUrgentReport(a)) ||
-    (b.createdAt || 0) - (a.createdAt || 0)
+    (a.createdAt || 0) - (b.createdAt || 0)
   );
 }
 
@@ -288,6 +296,7 @@ async function resolveReportTarget({
       targetId: target.targetId,
       targetUid: uid,
       targetRef: ref,
+      stored: data,
       preview: {
         authorId: uid,
         authorName: previewString(data.authorName),
@@ -324,6 +333,7 @@ async function resolveReportTarget({
       targetId: target.targetId,
       targetUid: uid,
       targetRef: ref,
+      stored: data,
       // The document holding the comment's server-owned commentCount.
       parentRef: activityRef,
       preview: {
@@ -359,6 +369,7 @@ async function resolveReportTarget({
       targetId: target.targetId,
       targetUid: uid,
       targetRef: ref,
+      stored: data,
       parentRef: postRef,
       preview: {
         authorId: uid,
@@ -393,6 +404,7 @@ async function resolveReportTarget({
       targetId: target.targetId,
       targetUid: uid,
       targetRef: ref,
+      stored: data,
       preview: {
         authorId: uid,
         authorName: previewString(maker.displayName),
@@ -431,6 +443,7 @@ async function resolveReportTarget({
     targetId: target.targetId,
     targetUid: uid,
     targetRef: ref,
+    stored: data,
     preview: {
       authorId: uid,
       authorName: previewString(data.authorName),
@@ -449,21 +462,20 @@ async function resolveReportTarget({
  * resolveReport transaction (after all of its reads). Returns what was done.
  *
  *   activity            → flagged and made private: the author keeps it,
- *                         nobody else can read it (firestore.rules).
+ *                         nobody else can read it (firestore.rules). The
+ *                         audience it had stays on it as `hiddenFrom`.
  *   comment,
  *   space_post_comment  → deleted, and the parent's server-owned
  *                         commentCount decremented in the same commit.
  *   space_post          → deleted. Any signed-in user can read a space
- *                         post, so there is no visibility to turn off. Its
- *                         likes and comments subcollections are removed by
- *                         the caller after the commit (recursiveDelete
- *                         cannot run inside a transaction).
+ *                         post, so there is no visibility to turn off.
  *   segment             → deleted, which is what its maker's Delete does
  *                         first: no page opens it and no run is timed on
- *                         it again. Everyone's efforts on it, its board
- *                         and its owner record are removed by the caller
- *                         after the commit (lib/segments.js removeSegment,
- *                         whose queries cannot run inside a transaction).
+ *                         it again.
+ *
+ * The caller keeps the deleted document (`target.stored`), so the decision
+ * can be put back; lib/moderationHold.js says for how long, and what
+ * becomes of a post's likes and comments and a segment's times.
  *
  * Comments and posts are deleted rather than flagged because a flag would
  * hide nothing: the rules let every signed-in user read them, and rules
@@ -475,12 +487,20 @@ function queueContentHide({
   adminUid,
   serverTimestamp,
   increment,
+  deleteField,
 }) {
   if (!HIDEABLE_TARGET_TYPES.includes(target.targetType)) {
     throw new TypeError("not a hideable target: " + target.targetType);
   }
   if (target.targetType === "activity") {
+    // Hidden already, by the filter or by another report: the audience it
+    // was hidden from is the one recorded then.
+    const audience = target.stored.flagged === true
+      ? {}
+      : { hiddenFrom: target.stored.visibility || "private" };
     transaction.update(target.targetRef, {
+      ...audience,
+      autoFlagged: deleteField(),
       flagged: true,
       flaggedBy: "admin",
       flaggedByAdminUid: adminUid,

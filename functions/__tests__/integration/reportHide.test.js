@@ -9,7 +9,7 @@
  * reporter reads what is left over the emulator's REST API, as the app's
  * client would: the reported Space comment, activity comment and Space post
  * are gone, and the post's and the activity's commentCount are each one
- * lower.
+ * lower. Then the Space post is put back, and is all there again.
  *
  * Gated on both emulator hosts, as ./commentBoundary.test.js is.
  *
@@ -35,7 +35,8 @@ const POST = `hide-comment-post-${RUN}`;
 const REPORTED_POST = `hide-post-${RUN}`;
 const ACTIVITY = `hide-activity-${RUN}`;
 
-let admin, db, resolveReport, reader, readerUid, previousAdminUids;
+let admin, db, decideHiddenContent, resolveReport;
+let reader, readerUid, previousAdminUids;
 
 /** A document or collection as the reading account gets it. */
 async function read(path, token = reader) {
@@ -45,6 +46,9 @@ async function read(path, token = reader) {
   );
   return { status: response.status, body: await response.json() };
 }
+
+/** Whether a list is refused outright, rather than answered empty. */
+const refused = async (path) => (await read(path)).status === 403;
 
 async function ids(collectionPath) {
   const { status, body } = await read(collectionPath);
@@ -103,7 +107,7 @@ suite("resolveReport Hide content — what a third account reads after", () => {
     }
     if (process.env.GCLOUD_PROJECT !== "demo-tropos")
       throw new Error("Demo project required");
-    ({ resolveReport } = require("../../index"));
+    ({ decideHiddenContent, resolveReport } = require("../../index"));
     admin = require("../../lib/adminSdk");
     db = admin.firestore();
     previousAdminUids = process.env.ADMIN_UIDS;
@@ -167,6 +171,7 @@ suite("resolveReport Hide content — what a third account reads after", () => {
         `spaces/${SPACE}/posts/${REPORTED_POST}`,
         `comments/${ACTIVITY}`,
         `activities/${ACTIVITY}`,
+        "users/poster",
       ])
         await db.recursiveDelete(db.doc(path));
       for (const kind of ["space-comment", "activity-comment", "space-post"]) {
@@ -215,7 +220,7 @@ suite("resolveReport Hide content — what a third account reads after", () => {
     expect(await commentCount(`activities/${ACTIVITY}`)).toBe(1);
   });
 
-  it("removes a Space post with its likes and comments", async () => {
+  it("removes a Space post, with its comments, and puts both back", async () => {
     const path = `spaces/${SPACE}/posts/${REPORTED_POST}`;
     expect((await read(path)).status).toBe(200);
     const id = await report(
@@ -228,9 +233,19 @@ suite("resolveReport Hide content — what a third account reads after", () => {
     await resolveReport.run({ reportId: id, hideActivity: true }, ADMIN);
 
     expect((await read(path)).status).toBe(404);
-    expect(await ids(`${path}/likes`)).toEqual([]);
-    expect(await ids(`${path}/comments`)).toEqual([]);
+    expect(await refused(`${path}/comments`)).toBe(true);
     // Only that post: its neighbour in the space stays.
     expect((await read(`spaces/${SPACE}/posts/${POST}`)).status).toBe(200);
+
+    await db.doc("users/poster").set({});
+    await db.doc("users/poster/public/profile").set({ displayName: "Poster" });
+    await decideHiddenContent.run({ id, decision: "put-back" }, ADMIN);
+
+    const { status, body } = await read(path);
+    expect(status).toBe(200);
+    expect(body.fields.body.stringValue).toBe("Reported post.");
+    expect(await ids(`${path}/likes`)).toEqual(["friend"]);
+    expect(await ids(`${path}/comments`)).toEqual(["reply"]);
+    expect(await commentCount(path)).toBe(1);
   });
 });

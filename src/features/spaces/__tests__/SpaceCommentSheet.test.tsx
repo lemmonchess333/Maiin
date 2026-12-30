@@ -341,6 +341,12 @@ describe("someone else's comment", () => {
         category: "other",
       })
     );
+    // Says it arrived where the form was, and Done brings the list back.
+    expect(
+      screen.getByRole("heading", { name: "Thanks. We got your report." })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Strong finish")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.getByText("Strong finish")).toBeInTheDocument();
   });
 

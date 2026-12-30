@@ -11,6 +11,8 @@ follows [Semantic Versioning](https://semver.org/).
 - **Report something without an account.** Support has a form by email, with a
   promise to act on intimate images within 48 hours. Settings has a Credits and
   licences page.
+- **Reporting says what happens next.** You are told we got it and will look
+  within 24 hours, with UK helplines when the reason calls for them.
 - **Setup asks for kilometres or miles**, starting with the one your region
   uses, and keeps to it in your plan.
 - **A retired pair of shoes can be used again.**

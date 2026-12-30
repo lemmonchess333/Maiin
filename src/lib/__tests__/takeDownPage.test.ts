@@ -34,10 +34,11 @@ const hide = (targetType: string) => {
   const transaction = { update: vi.fn(), delete: vi.fn() };
   const done = queueContentHide({
     transaction,
-    target: { targetType, targetRef: {} },
+    target: { targetType, targetRef: {}, stored: {} },
     adminUid: "admin",
     serverTimestamp: () => "now",
     increment: (n: number) => n,
+    deleteField: () => "gone",
   });
   return { done, deleted: transaction.delete.mock.calls.length === 1 };
 };
@@ -86,9 +87,18 @@ describe("the page on taking an image down", () => {
     expect(trigger).toContain("deletePostPhotoFiles(");
   });
 
-  it("hides a Space post, because that deletes the post and its photo", () => {
+  it("deletes a Space post's document, or hides it under the reasons whose photo goes at once", () => {
     expect(hide("space_post")).toEqual({ done: "deleted", deleted: true });
-    expect(page).toMatch(/\*\*In a Space post:\*\* [^*]*\*\*Hide content\*\*/);
+    expect(page).toMatch(
+      /\*\*In a Space post:\*\* [^*]*\*\*Delete document\*\*/
+    );
+    const { DELETE_PHOTO_REASONS, PUT_BACK_DAYS } = requireModule(
+      "../../../functions/lib/moderationHold.js"
+    ) as { DELETE_PHOTO_REASONS: string[]; PUT_BACK_DAYS: number };
+    expect(DELETE_PHOTO_REASONS).toHaveLength(2);
+    for (const reason of DELETE_PHOTO_REASONS)
+      expect(page).toContain(`"${reason}"`);
+    expect(page).toContain(`keeps the file for ${PUT_BACK_DAYS} days`);
     const trigger = serverIndex
       .split("exports.onSpacePostWritten =")[1]
       .split("exports.")[0];
