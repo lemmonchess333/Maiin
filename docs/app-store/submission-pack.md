@@ -317,7 +317,7 @@ AI food analysis
 A meal or label photo, or a typed meal (Pro), goes to Google's Gemini on Vertex AI only after the user allows it on a sheet that names Google. The user checks results before logging. Photos are kept on the phone for 90 days for the diary, never on our servers. Switch it off in Settings > Social & privacy.
 
 Apple Health
-Steps, and with Pro sleep, resting heart rate and HRV, are read on the phone to check the calorie target's activity level and say how ready the user is. They are never stored on our servers. If the user turns it on, running workouts are also read and added to their account as runs, stored like any other run. No Health data is used for advertising. This build writes nothing to Health and has no Watch app; its write string is there for the Health plugin.
+Steps, and with Pro sleep, resting heart rate and HRV, are read on the phone to check the calorie target's activity level and say how ready the user is. They are never stored on our servers. If the user turns it on, running workouts are also added to their account as runs, stored like any other. No Health data is used for advertising. This build writes nothing to Health and has no Watch app; its write string is there for the Health plugin.
 
 Background modes
 All three are for a run with the screen locked. Location: a GPS run asks for it as it starts and keeps recording; iOS may later offer Always. Audio: spoken cues such as each split (run setup > Run controls > Voice cues, on by default) play over the user's music. To check: start a run, lock the phone, hear the first split. Bluetooth: Settings > Run plan pairs a heart-rate strap.
@@ -326,7 +326,7 @@ Live Activities and widgets
 A run or a lift shows on the Lock Screen and in the Dynamic Island while under way (switch in Settings > Notifications). Three widgets show today's session, the streak and calories left.
 
 Shared spaces
-The feed, follows, Circles, Spaces and challenges work from the first account; a small Space or challenge says "Filling up". The weekly league says the league starts once 10 people have joined, and runs from the Monday after. Of two operator pages, /diagnostics is linked from nowhere, and /admin/moderation is linked in Settings > Support & legal for our moderators only.
+The feed, follows, Circles, Spaces and challenges work from the first account; a small Space or challenge says "Filling up". The weekly league says it starts once 10 people have joined, and runs from the Monday after. Two pages are ours: /diagnostics is linked from nowhere, and /admin/moderation only for our moderators, in Settings > Support & legal.
 
 Moderation
 Signing up or in means agreeing to the Terms, which allow no objectionable content or abusive users. Posts, comments, names and photos are filtered, photos by Google Cloud Vision SafeSearch. Reports email us and join a review queue, and we act within 24 hours by removing the content and, where needed, restricting the account so it can't post, comment or follow anyone.
