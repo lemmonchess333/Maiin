@@ -1,5 +1,5 @@
 /**
- * The Together page (Soc16): This week, then Circles, then Discover,
+ * The Together page: Discover, then This week, then Circles,
  * drawn from the real sections. The Circles come from a scripted Circle
  * list, the challenges from the Firestore fake, the Spaces from a
  * scripted directory. The race hero has its own suite (RaceHero.test);
@@ -203,7 +203,7 @@ const filledButtons = () =>
     .map((b) => b.getAttribute("aria-label") ?? b.textContent);
 
 describe("the Together page's order", () => {
-  it("is Circles, then This week, then Discover", async () => {
+  it("is Discover, then This week, then Circles", async () => {
     circlesHook.circles = [circle("c1", "Sunday long runs", 3)];
     seedFirestore({
       [`challenges/${MONTH_ID}/participants/me`]: {
@@ -223,7 +223,7 @@ describe("the Together page's order", () => {
     await openTogether();
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((el) => el.textContent)
-    ).toEqual(["Circles", "This week", "Discover"]);
+    ).toEqual(["Discover", "This week", "Circles"]);
 
     const week = screen.getByRole("region", { name: "This week" });
     const weekly = within(week).getByRole("button", {
@@ -245,7 +245,8 @@ describe("the Together page's order", () => {
     ).toBeInTheDocument();
 
     const discover = screen.getByRole("region", { name: "Discover" });
-    const toJoin = within(discover).getByRole("list", {
+    const more = screen.getByRole("region", { name: "More challenges" });
+    const toJoin = within(more).getByRole("list", {
       name: "Challenges to join",
     });
     expect(within(toJoin).getByText("September Mileage")).toBeInTheDocument();
@@ -254,7 +255,7 @@ describe("the Together page's order", () => {
       before(within(discover).getByRole("heading", { name: "Spaces" }), toJoin)
     ).toBe(true);
     // One quiet row for the league closes the page.
-    const league = within(discover).getByRole("link", {
+    const league = within(more).getByRole("link", {
       name: /^Weekly league/,
     });
     expect(before(toJoin, league)).toBe(true);
@@ -409,12 +410,12 @@ describe("the page's one filled button", () => {
     ).toMatch(NEUTRAL);
   });
 
-  it("is Start a circle while there is no Circle, and neutral", async () => {
+  it("keeps Join challenge filled while Start a circle is secondary", async () => {
     await openTogether();
-    expect(filledButtons()).toEqual(["Start a circle"]);
+    expect(filledButtons()).toEqual(["Join challenge"]);
     expect(
       screen.getByRole("button", { name: "Start a circle" }).className
-    ).toMatch(NEUTRAL);
+    ).not.toMatch(NEUTRAL);
   });
 });
 
@@ -424,7 +425,7 @@ describe("on a new Tropos (App1 Q6)", () => {
     await openTogether();
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((el) => el.textContent)
-    ).toEqual(["Circles", "This week", "Discover"]);
+    ).toEqual(["Discover", "This week", "Circles"]);
     // The weekly challenge, no one in it yet: under its name.
     const band = document.querySelector(
       "[data-challenge-medal-band]"

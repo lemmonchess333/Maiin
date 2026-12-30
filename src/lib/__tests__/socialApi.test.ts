@@ -79,8 +79,10 @@ import {
   isBlocked,
   getBlockedUsers,
   reportContent,
+  reportRefusal,
   getComments,
   getFeed,
+  postActivity,
 } from "../socialApi";
 
 beforeEach(() => {
@@ -90,6 +92,89 @@ beforeEach(() => {
   // when they care about the server's reply.
   mockCallableInvoke.mockResolvedValue({ data: {} });
   mockHttpsCallable.mockReturnValue(mockCallableInvoke);
+});
+
+describe("reportContent", () => {
+  const REPORT = {
+    targetType: "activity",
+    targetId: "act-1",
+    category: "other",
+    hideFromFeed: true,
+    blockAuthor: true,
+  } as const;
+
+  it("says what the server hid and blocked with the report", async () => {
+    mockCallableInvoke.mockResolvedValue({
+      data: { reportId: "r1", hidden: true, blocked: false },
+    });
+    expect(await reportContent(REPORT)).toEqual({
+      hidden: true,
+      blocked: false,
+    });
+    expect(mockCallableInvoke).toHaveBeenCalledWith(REPORT);
+  });
+
+  it("takes a server that says nothing of them to have done neither", async () => {
+    mockCallableInvoke.mockResolvedValue({ data: { reportId: "r1" } });
+    expect(await reportContent(REPORT)).toEqual({
+      hidden: false,
+      blocked: false,
+    });
+  });
+
+  it.each([
+    ["functions/resource-exhausted", "Too many reports. Try again later."],
+    ["functions/failed-precondition", "This can’t be reported any more."],
+    ["functions/internal", null],
+    ["functions/unavailable", null],
+    ["functions/deadline-exceeded", null],
+  ])("%s: %s", (code, sentence) => {
+    expect(reportRefusal(Object.assign(new Error(), { code }))).toBe(sentence);
+  });
+  it("is null for an error with no code", () => {
+    expect(reportRefusal(new Error("offline"))).toBeNull();
+    expect(reportRefusal(null)).toBeNull();
+  });
+});
+
+/* App Review 1.2: nobody but the author reads a post until the server has.
+   The rules take this shape (firestore.heldPosts.rules.test.ts) and the
+   trigger publishes it (functions/lib/heldPosts.js). */
+describe("postActivity", () => {
+  const POST = {
+    authorId: "user1",
+    authorName: "Sam",
+    type: "run",
+    runName: "Morning run",
+  } as const;
+
+  it.each(["public", "followers"] as const)(
+    "asks for the %s audience, and is private until it is given",
+    async (visibility) => {
+      const id = await postActivity({ ...POST, visibility });
+      expect(readDoc(`activities/${id}`)).toMatchObject({
+        ...POST,
+        visibility: "private",
+        requestedVisibility: visibility,
+        kudosCount: 0,
+        commentCount: 0,
+      });
+    }
+  );
+
+  it("asks for nothing on a private post", async () => {
+    const id = await postActivity({ ...POST, visibility: "private" });
+    const stored = readDoc(`activities/${id}`);
+    expect(stored).toMatchObject({ visibility: "private" });
+    expect(stored).not.toHaveProperty("requestedVisibility");
+  });
+
+  it("posts for nobody else", async () => {
+    await expect(
+      postActivity({ ...POST, authorId: "user2", visibility: "public" })
+    ).rejects.toThrow("Identity mismatch");
+    expect(allPaths()).toEqual([]);
+  });
 });
 
 describe("followUser", () => {

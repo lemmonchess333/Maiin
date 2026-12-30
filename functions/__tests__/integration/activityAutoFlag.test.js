@@ -26,6 +26,10 @@ const POST_IDS = [
   "autoflag-title",
   "autoflag-name",
   "autoflag-size",
+  "autoflag-held",
+  "autoflag-held-rude",
+  "autoflag-held-retry",
+  "autoflag-held-gone",
 ];
 
 beforeAll(() => {
@@ -101,6 +105,62 @@ suite("onActivityCreated reads every text a feed card shows", () => {
       flaggedField: field,
       visibility: "private",
     });
+    expect(await followerHasCopy(id)).toBe(false);
+  });
+
+  const HELD = { visibility: "private", requestedVisibility: "followers" };
+
+  it("publishes a held post, and copies it to followers", async () => {
+    const after = await post("autoflag-held", HELD);
+    expect(after.visibility).toBe("followers");
+    expect(after).not.toHaveProperty("requestedVisibility");
+    expect(await followerHasCopy("autoflag-held")).toBe(true);
+  });
+
+  it("never shows a held post the filter refuses", async () => {
+    const after = await post("autoflag-held-rude", {
+      ...HELD,
+      caption: "fuck!\nhills",
+    });
+    expect(after).toMatchObject({
+      flagged: true,
+      flaggedField: "caption",
+      visibility: "private",
+    });
+    expect(after).not.toHaveProperty("requestedVisibility");
+    expect(await followerHasCopy("autoflag-held-rude")).toBe(false);
+  });
+
+  // The platform sends an event again, as it was, when the first run failed
+  // after the post was published.
+  it("copies a held post when the event comes again after it was published", async () => {
+    const id = "autoflag-held-retry";
+    const ref = db.doc(`activities/${id}`);
+    await ref.set({
+      authorId: AUTHOR,
+      authorName: "Alice",
+      type: "run",
+      runName: "Morning run",
+      kudosCount: 0,
+      commentCount: 0,
+      ...HELD,
+    });
+    const event = await ref.get();
+    await onActivityCreated.run(event, { params: { activityId: id } });
+    await db.doc(`feeds/${FOLLOWER}/items/${id}`).delete();
+    await onActivityCreated.run(event, { params: { activityId: id } });
+    expect((await ref.get()).data().visibility).toBe("followers");
+    expect(await followerHasCopy(id)).toBe(true);
+  });
+
+  it("copies nothing of a held post its author took back first", async () => {
+    const id = "autoflag-held-gone";
+    const ref = db.doc(`activities/${id}`);
+    await ref.set({ authorId: AUTHOR, authorName: "Alice", ...HELD });
+    const event = await ref.get();
+    await ref.delete();
+    await onActivityCreated.run(event, { params: { activityId: id } });
+    expect((await ref.get()).exists).toBe(false);
     expect(await followerHasCopy(id)).toBe(false);
   });
 });

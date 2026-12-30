@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { ChevronRight, Trophy } from "lucide-react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
-import { SECONDARY_ON_CARD_WHITE } from "@/components/ui/buttonClasses";
 import LeaderboardRow from "@/components/social/LeaderboardRow";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useRememberedHeight } from "@/hooks/useRememberedHeight";
@@ -55,8 +54,7 @@ const TOP_SHOWN = 3;
  * "Filling up" while fewer than 3 have joined (App1 Q6), since the card is
  * offered from a person's first day however few people are on Tropos.
  *
- * `leads`: its action is the page's one filled button, unless the page
- * has a Start a circle card, which takes that place (no Circle yet).
+ * The primary weekly action stays filled in both themes, independent of Circles.
  *
  * With no challenge live it is one short line instead.
  *
@@ -80,7 +78,6 @@ export default function WeeklyChallengeCard({
   listUnconfirmed = false,
   loading = false,
   boardPending = false,
-  leads = true,
   onJoin,
   onLeave,
 }: {
@@ -105,7 +102,6 @@ export default function WeeklyChallengeCard({
   /** The boards have not been read yet, so `leaderboard` is still on its
    *  way. */
   boardPending?: boolean;
-  leads?: boolean;
   onJoin: (challenge: Challenge) => Promise<void>;
   onLeave: (challenge: Challenge) => Promise<void>;
 }) {
@@ -210,15 +206,18 @@ export default function WeeklyChallengeCard({
   const hasPeople =
     !!weekly &&
     roomPeople(weekly.participantCount, PEOPLE_COUNT_MIN_VISIBLE) !== null;
-  /* Leading, the action is the page's one filled button, and neutral
-     (Soc16, §0 rule 12): white on dark, the colour left to the medal and
-     the progress. */
-  const actionStyle = leads
-    ? { variant: "neutral" as const, className: undefined }
-    : {
-        variant: "secondary" as const,
-        className: SECONDARY_ON_CARD_WHITE,
-      };
+  // Challenge progress is server-confirmed. Personal lifts may be recorded
+  // before joining but must not be represented as an earned challenge tier.
+  const tiers = weekly
+    ? (["bronze", "silver", "gold"] as const)
+        .map((tier) => ({ tier, goal: weekly.tiers[tier] ?? 0 }))
+        .filter(({ goal }) => Number.isFinite(goal) && goal > 0)
+    : [];
+  const counted = joined ? progress?.currentValue : undefined;
+  const confirmedCount =
+    typeof counted === "number" && Number.isFinite(counted)
+      ? Math.max(0, counted)
+      : undefined;
 
   return (
     <div
@@ -274,6 +273,32 @@ export default function WeeklyChallengeCard({
               >
                 {sub}
               </p>
+              {medal && tiers.length > 0 && (
+                <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Medal goals">
+                  {tiers.map(({ tier, goal }, index) => {
+                    const previous = tiers[index - 1]?.goal ?? 0;
+                    const fraction =
+                      confirmedCount === undefined
+                        ? 0
+                        : Math.max(
+                            0,
+                            Math.min(
+                              1,
+                              (confirmedCount - previous) / Math.max(1, goal - previous)
+                            )
+                          );
+                    const label = tier.charAt(0).toUpperCase() + tier.slice(1);
+                    return (
+                      <div key={tier} className="min-w-0 space-y-1">
+                        <div className="h-1.5 rounded-full bg-muted overflow-hidden" aria-hidden="true">
+                          <div className="h-full rounded-full bg-lifting-fill" style={{ width: `${fraction * 100}%` }} />
+                        </div>
+                        <span className="block text-xs text-muted-foreground break-words">{label} · {goal}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               {/* Without a medal band, who is in it sits under the line. */}
               {!medal && weekly && (
                 <ChallengePeople
@@ -299,7 +324,7 @@ export default function WeeklyChallengeCard({
             fullWidth
             loading={busy}
             onClick={changeMembership}
-            {...actionStyle}
+            variant="neutral"
           >
             {/* Named by its words, which the card's title puts in context
                 (WCAG 2.5.3, Label in Name). */}
@@ -318,10 +343,9 @@ export default function WeeklyChallengeCard({
                 navigate(ctaTo);
               }}
               rightIcon={<ChevronRight size={16} />}
-              {...actionStyle}
+              variant="neutral"
               className={cn(
-                "min-w-0 flex-[1_1_11em] px-[12px]",
-                actionStyle.className
+                "min-w-0 flex-[1_1_11em] px-[12px]"
               )}
             >
               {ctaLabel}

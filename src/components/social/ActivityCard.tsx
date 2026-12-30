@@ -388,10 +388,6 @@ function ActivityCard({
         structured: null,
       }))
     : liftPostRows(activity?.exercises, liftUnit);
-  const shownExercises = allExercises
-    ? exercises
-    : exercises.slice(0, FEED_EXERCISE_ROWS);
-  const moreExercises = exercises.length - shownExercises.length;
   /* The exercises done, as the post's page lists them: a stored count can
      include one with no set done. */
   const exerciseCount = circuit
@@ -399,10 +395,6 @@ function ActivityCard({
     : activity
       ? liftPostExerciseCount(activity)
       : 0;
-  /* The count says something only where the rows don't: when the card
-     lists every exercise, "3 exercises" under three rows repeats them. */
-  const showExerciseCount =
-    exerciseCount > 0 && (shownExercises.length === 0 || moreExercises > 0);
   /* The movement labels, less one that only repeats the title (or the
      summary drawn in its place): a Push day's post is titled "Push"
      already. */
@@ -443,7 +435,7 @@ function ActivityCard({
     return typeof row?.exerciseId === "string" ? row.exerciseId : undefined;
   };
 
-  /* ---- Hero panels (Social uplift v1) -------------------------------
+  /* ---- Hero panels (Social uplift v1; feed PR refinement Dec 29) ----
      Each stands on the card's own flat surface, ruled off from the post
      under it, with no tint or gradient behind the art (DESIGN_GUIDE
      §14o). Runs lead with the distance, as large as a lift's figure,
@@ -451,13 +443,10 @@ function ActivityCard({
      of the stats strip below, no double-printing). Hybrid cards keep the route scene only — two hero
      panels on one card would fight.
 
-     Lifts lead with what the person did (owner, 28 November 2026): the
-     session's new best, large, where the post has one, else its lead
-     lift's set (`liftPostLead`), with the drawing of that lift smaller
-     beside it. A large drawing on every lift post read as the same
-     picture down the whole feed. A lift with no drawing has the anatomy
-     figure with its muscles tinted in its place; a circuit leads with its
-     rounds, and a post with no figures to lead with, with its volume. */
+     Lifting feed cards put the author and caption first. Only a recorded
+     best uses a gold hero with its own released exercise art; other
+     workouts use the compact summary and rows. The full post and circuit
+     views retain their prior hero presentation. */
   const routePreview =
     activity?.routePreview &&
     (activity.routePreview as { lat: number; lon: number }[]).length > 1
@@ -470,6 +459,9 @@ function ActivityCard({
   const muscleCategories =
     (activity?.muscleGroups as string[] | undefined) ?? [];
   const isLift = !isRun && !isHybrid && !!activity;
+  // The approved feed card has a hero only for an actual best; the full
+  // activity page and circuits keep their existing specialised layouts.
+  const compactLift = isLift && !circuit && !allExercises && linkToPost;
   const lead =
     isLift && !circuit
       ? liftPostLead({
@@ -484,19 +476,58 @@ function ActivityCard({
      the figure is of, and never another's beside a best (a squat drawn
      beside a curl's best would read as the squat's). The session's lead
      lift where the figure is the circuit's rounds or the volume. */
-  const leadArt = !isLift
-    ? null
-    : lead
-      ? lead.exerciseId
-        ? getFormArtCutout(lead.exerciseId)
-        : null
-      : liftPostLeadArt(circuit ? circuit.moves : activity?.exercises);
-  const leadMuscles = isLift && !leadArt && hasMuscleFigure(muscleCategories);
+  const leadArt =
+    !isLift || (compactLift && lead?.kind !== "best")
+      ? null
+      : lead
+        ? lead.exerciseId
+          ? getFormArtCutout(lead.exerciseId)
+          : null
+        : liftPostLeadArt(circuit ? circuit.moves : activity?.exercises);
+  const leadMuscles =
+    isLift && !compactLift && !leadArt && hasMuscleFigure(muscleCategories);
   /* The volume leads only a post with nothing else to lead with, and then
      it is not repeated in the figures under the rows. */
   const volumeLeads =
-    isLift && !lead && !circuit && (activity?.totalVolume ?? 0) > 0;
+    isLift &&
+    !compactLift &&
+    !lead &&
+    !circuit &&
+    (activity?.totalVolume ?? 0) > 0;
   const leadIsBest = lead?.kind === "best";
+  // A first set may differ from the actual PR. Only fold a row into the
+  // hero when its stored weight and reps match exactly, the exercise name
+  // is unique, and there is no superset detail to preserve.
+  const matchingBestRows = leadIsBest
+    ? exercises.filter((row) => row.name === lead.exercise)
+    : [];
+  const bestRow =
+    compactLift &&
+    leadIsBest &&
+    lead.reps !== null &&
+    matchingBestRows.length === 1 &&
+    matchingBestRows[0].structured &&
+    matchingBestRows[0].superset === undefined &&
+    matchingBestRows[0].structured.targetWeightKg === lead.weightKg &&
+    matchingBestRows[0].structured.targetReps === lead.reps
+      ? matchingBestRows[0]
+      : undefined;
+  const remainingRows = bestRow
+    ? exercises.filter((row) => row !== bestRow)
+    : exercises;
+  const shownExercises = allExercises
+    ? remainingRows
+    : remainingRows.slice(0, FEED_EXERCISE_ROWS - (bestRow ? 1 : 0));
+  const moreExercises = remainingRows.length - shownExercises.length;
+  const showExerciseCount =
+    exerciseCount > 0 &&
+    (compactLift || shownExercises.length === 0 || moreExercises > 0);
+  const leadSetCount =
+    bestRow?.structured?.setCount ?? (lead?.kind === "set" ? lead.sets : 0);
+  const compareBest =
+    bestRow?.structured && !!user?.uid && activity?.authorId !== user.uid
+      ? { name: bestRow.name, summary: bestRow.summary, ...bestRow.structured }
+      : null;
   /* The PR moment the lead shows is not drawn again in the moment rows,
      nor an older post's PR line under them. */
   const shownMoments = moments.filter(
@@ -675,7 +706,10 @@ function ActivityCard({
     const figureTone = leadIsBest ? "text-achievement-strong" : "text-lifting";
     return (
       <div
-        className="flex items-end gap-3 border-b border-border/50 px-4 py-3"
+        className={cn(
+          "flex items-end gap-3 border-b border-border/50 py-3",
+          compactLift ? "border-t" : "px-4"
+        )}
         data-lift-lead={lead?.kind ?? (circuitLead ? "circuit" : "volume")}
       >
         <div className="min-w-0 flex-1">
@@ -725,10 +759,10 @@ function ActivityCard({
               className="mt-2 text-sm font-semibold text-foreground break-words"
             >
               {lead.exercise}
-              {lead.kind === "set" && lead.sets > 0 && (
+              {leadSetCount > 0 && (
                 <span className="font-medium text-muted-foreground">
                   {"\u00A0· "}
-                  {lead.sets} {lead.sets === 1 ? "set" : "sets"}
+                  {leadSetCount} {leadSetCount === 1 ? "set" : "sets"}
                 </span>
               )}
             </p>
@@ -874,13 +908,22 @@ function ActivityCard({
   const renderWorkoutContent = () =>
     activity && (
       <div className="space-y-2">
+        {compactLift &&
+          hasLiftStats &&
+          toPost(
+            <div className="space-y-2 pb-2" data-lift-summary="">
+              <MetaLine size="xs" items={muscleLabels} />
+              {renderLiftStats()}
+            </div>,
+            { focusable: !hasPostText && !liftLead }
+          )}
         {/* Exercise details — the first three in a list, every one on
             the post's own page, which "+N more" opens. The post holds
             the full list, so feed viewers can save the routine.
             Rows are tappable for compare-this-lift when the payload has
             structured fields and the user isn't the author (no point
             comparing yourself to yourself). */}
-        {exercises.length > 0 && (
+        {(exercises.length > 0 || (compactLift && canSaveRoutine)) && (
           <div className="space-y-1 @max-[10em]:-mx-2">
             {shownExercises.map((ex, i) => {
               /* The summary is formatted from the row's figures when it
@@ -967,27 +1010,46 @@ function ActivityCard({
             {/* The rest of the list, one quiet row that opens the post.
                 Its own row height clears the touch floor, so it does not
                 reach over the compare row above it. */}
-            {moreExercises > 0 && (
-              <Link
-                to={postHref}
-                className="flex min-h-[44px] w-full items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <span>
-                  <span className="font-mono tabular-nums">
-                    +{moreExercises}
-                  </span>{" "}
-                  more{" "}
-                  <span className="sr-only">
-                    {circuit
-                      ? moreExercises === 1
-                        ? "move"
-                        : "moves"
-                      : moreExercises === 1
-                        ? "exercise"
-                        : "exercises"}
-                  </span>
-                </span>
-              </Link>
+            {(moreExercises > 0 || (compactLift && canSaveRoutine)) && (
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
+                {moreExercises > 0 && (
+                  <Link
+                    to={postHref}
+                    className={cn(
+                      "flex min-h-[44px] items-center text-sm text-muted-foreground hover:text-foreground transition-colors",
+                      !compactLift && "w-full"
+                    )}
+                  >
+                    <span>
+                      <span className="font-mono tabular-nums">
+                        +{moreExercises}
+                      </span>{" "}
+                      more{" "}
+                      <span className={compactLift ? undefined : "sr-only"}>
+                        {circuit
+                          ? moreExercises === 1
+                            ? "move"
+                            : "moves"
+                          : moreExercises === 1
+                            ? "exercise"
+                            : "exercises"}
+                      </span>
+                    </span>
+                  </Link>
+                )}
+                {compactLift && canSaveRoutine && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic("light");
+                      setShowSaveRoutine(true);
+                    }}
+                    className="min-h-[44px] text-sm font-semibold text-foreground"
+                  >
+                    Save as routine
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -999,7 +1061,8 @@ function ActivityCard({
             one the title already says is left out (`muscleLabels`).
             Static facts, so one quiet line rather than chips — pills on
             this surface mean a state (the PR badge), not a fact. */}
-        {hasLiftStats &&
+        {!compactLift &&
+          hasLiftStats &&
           toPost(
             <div className="space-y-2">
               <MetaLine size="xs" items={muscleLabels} />
@@ -1032,7 +1095,7 @@ function ActivityCard({
             <div className="min-w-0">
               <p
                 className={`font-figure leading-none whitespace-nowrap ${
-                  isHybrid
+                  isHybrid || (compactLift && !leadIsBest)
                     ? "text-2xl font-extrabold text-lifting"
                     : "text-xl font-bold text-foreground"
                 }`}
@@ -1088,7 +1151,8 @@ function ActivityCard({
       </>
     );
 
-  const liftLead = isLift ? renderLiftLead() : null;
+  const liftLead =
+    isLift && (!compactLift || leadIsBest) ? renderLiftLead() : null;
   const photoFacts = [
     isRun && activity?.distance ? distanceLabel(activity.distance, unit) : null,
     isRun && typeof activity?.avgPace === "number" && activity.avgPace > 0
@@ -1162,7 +1226,7 @@ function ActivityCard({
             </div>
           )}
           {runLead && toPost(runLead, { focusable: false })}
-          {liftLead && toPost(liftLead, { focusable: false })}
+          {!compactLift && liftLead && toPost(liftLead, { focusable: false })}
 
           <div className="p-4">
             {renderAuthorRow(
@@ -1208,6 +1272,22 @@ function ActivityCard({
                   className: "flex min-h-11 flex-col justify-center",
                 })}
 
+            {compactLift && liftLead && (
+              <div className="mb-3">
+                {compareBest ? (
+                  <button
+                    type="button"
+                    className="block w-full text-left"
+                    onClick={() => setCompareTarget(compareBest)}
+                  >
+                    {liftLead}
+                    <span className="sr-only">, compare with yours</span>
+                  </button>
+                ) : (
+                  toPost(liftLead, { focusable: !hasPostText })
+                )}
+              </div>
+            )}
             {/* Workout content */}
             {!isRun && activity && (
               <div className="mb-3">{renderWorkoutContent()}</div>
@@ -1380,12 +1460,17 @@ function ActivityCard({
                   />
                 )}
               </span>
+              {compactLift && (
+                <span className="ml-1.5 text-sm font-semibold text-foreground">
+                  {liked && !propsSending ? "Props given" : "Props"}
+                </span>
+              )}
             </button>
             <span id={propsContextId} hidden>
               To {feedItem.authorName || "the author"} for{" "}
               {activityTitle || (isRun ? "this run" : "this workout")}
             </span>
-            {kudosCount > 0 && (
+            {kudosCount > 0 && (!compactLift || !givenBy) && (
               <button
                 type="button"
                 onClick={() => {
@@ -1451,7 +1536,7 @@ function ActivityCard({
               }}
             />
           )}
-          {canSaveRoutine && (
+          {canSaveRoutine && !compactLift && (
             <button
               type="button"
               onClick={() => {

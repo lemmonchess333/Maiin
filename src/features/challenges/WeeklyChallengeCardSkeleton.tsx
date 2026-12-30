@@ -81,7 +81,17 @@ export default function WeeklyChallengeCardSkeleton({
       <ChallengeMedalBandSkeleton />
       <div className={WEEKLY_BODY}>
         <div className={WEEKLY_WORDS_ROW}>
-          <LineBar text={WEEKLY_LINE_UNDER_BAND} className="w-44" />
+          <div className="min-w-0 flex-1">
+            <LineBar text={WEEKLY_LINE_UNDER_BAND} className="w-44" />
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {[0, 1, 2].map((tier) => (
+                <div key={tier} className="space-y-1">
+                  <Bar className="h-1.5 w-full rounded-full" />
+                  <LineBar text="text-xs" className="w-12" />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
         {/* The button's box: 44 px, or its label's line where text is set
             larger than that. */}

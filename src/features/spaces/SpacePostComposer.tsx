@@ -9,15 +9,17 @@
  * distance/pace/route (route downsampled to bound doc size). Photo
  * attach arrives with the PR4 storage slice.
  *
- * Profanity check is client-side UX only, same posture as CommentSheet;
- * report/block + official moderation delete are the real teeth.
+ * The word filter here says so before the tap; the server reads the words
+ * again and writes the post only if they pass (`publishSpacePost`). So a
+ * post needs a connection, and the draft stays in the sheet until it is up.
+ *
+ * Given `editing`, the sheet edits a post instead (the card's Edit post):
+ * its words and nothing else, so the title, photo and session are not
+ * offered.
  */
 import { useEffect, useRef, useState } from "react";
-import { collection, serverTimestamp } from "firebase/firestore";
 import { Camera, X } from "lucide-react";
 import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
-import { db } from "@/lib/firebase";
-import { addDocGuarded } from "@/lib/firestoreWrite";
 import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
@@ -31,7 +33,10 @@ import SustainedOfflineBanner from "@/components/ui/SustainedOfflineBanner";
 import { Button } from "@/components/ui/Button";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
-import { needsEmailVerification } from "@/lib/emailVerificationGate";
+import {
+  isRestrictedRefusal,
+  showRestrictedToast,
+} from "@/lib/accountRestriction";
 import VerifyEmailNotice from "@/components/social/VerifyEmailNotice";
 import RestrictedNotice from "@/components/social/RestrictedNotice";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
@@ -39,6 +44,14 @@ import { usePrivacyZones } from "@/hooks/usePrivacyZones";
 import { ROUTE_WITHHELD_NOTE } from "@/lib/privacyZones";
 import { recentSessionDay, type RecentSession } from "./useRecentSessions";
 import { spacePostSnapshot } from "./spacePostSnapshot";
+import {
+  editSpacePost,
+  isSpacePostStale,
+  newSpacePostId,
+  publishSpacePost,
+  spacePostFailure,
+  type SpacePostEdited,
+} from "./publishSpacePost";
 import { workoutCircuit } from "@/features/circuit/savedCircuit";
 import { distanceLabel } from "@/lib/runLabels";
 import type { DistanceUnit } from "@/lib/distanceUnits";
@@ -48,6 +61,17 @@ import { IconButton } from "@/components/ui/IconButton";
 const TITLE_MAX = 120;
 const BODY_MAX = 4000;
 const SESSIONS_PREVIEW_LIMIT = 3;
+const NO_SESSIONS: RecentSession[] = [];
+
+/** The post being edited, and what the page does about it. */
+export interface SpacePostEditing {
+  postId: string;
+  /** Its words as the page shows them. */
+  body: string;
+  onEdited: (now: SpacePostEdited) => void;
+  /** It was changed or deleted elsewhere: read it again. */
+  onStale: () => void;
+}
 
 function attachableLabel(a: RecentSession, unit: DistanceUnit): string {
   if (a.kind === "run") {
@@ -68,19 +92,22 @@ export default function SpacePostComposer({
   open,
   onOpenChange,
   onPosted,
-  sessions,
+  sessions = NO_SESSIONS,
   attachLatest = false,
+  editing,
 }: {
   spaceId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onPosted: () => void;
+  onPosted?: () => void;
   /** The caller's recent sessions, newest first (`useRecentSessions`). */
-  sessions: RecentSession[];
+  sessions?: RecentSession[];
   /** Start with the newest of `sessions` attached — the empty space's
    *  "Share your last session" opens the composer this way. The user can
    *  remove it or pick another; either choice sticks for this draft. */
   attachLatest?: boolean;
+  /** Edit this post rather than write a new one. */
+  editing?: SpacePostEditing;
 }) {
   const { user, profile } = useAuth();
   const gate = useEmailVerificationGate(user);
@@ -92,7 +119,10 @@ export default function SpacePostComposer({
   // the feed does.
   const routeWithheld = privacy.loading || privacy.error;
   const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(editing?.body ?? "");
+  /* The words the editor opened with. The page may read the post again
+     behind the sheet, and an edit is made to what the author saw. */
+  const [openedWith] = useState(body);
   const [picked, setPicked] = useState<RecentSession | null>(null);
   /* Set once the user removes the session attachLatest put there, so the
      latest does not reattach itself on the next render. */
@@ -104,6 +134,9 @@ export default function SpacePostComposer({
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const photoPreviewRef = useRef<string | null>(null);
+  /* The post this draft makes, by name: the same words tried again after a
+     lost answer are the same post, and changed words are a new one. */
+  const postRef = useRef<{ draft: string; postId: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const pickPhoto = (file: File | null) => {
@@ -147,6 +180,7 @@ export default function SpacePostComposer({
   // notice below says why.
   const canPost =
     body.trim().length > 0 &&
+    !(editing && body.trim() === openedWith.trim()) &&
     !!wordFilter &&
     !profane &&
     !busy &&
@@ -155,21 +189,40 @@ export default function SpacePostComposer({
 
   const submit = async () => {
     if (!user || !canPost) return;
-    // Offline, an awaited Firestore write never settles (the SDK parks it
-    // until the server answers) and a photo cannot upload at all. A
-    // text-only post is committed to the local cache at call time and
-    // replays on reconnect, so it counts as posted; a photo post is held
-    // with the draft intact.
-    const offline =
-      typeof navigator !== "undefined" && navigator.onLine === false;
-    if (offline && photoFile) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
       haptic("error");
       toast.error(
-        "Photos need a connection. Remove the photo to post now, or try again when you’re back online."
+        "Posts need a connection. Try again when you’re back online."
       );
       return;
     }
     setBusy(true);
+    if (editing) {
+      try {
+        const now = await editSpacePost({
+          spaceId,
+          postId: editing.postId,
+          body: body.trim(),
+          previousBody: openedWith,
+        });
+        haptic("light");
+        toast.success("Post updated");
+        onOpenChange(false);
+        editing.onEdited(now);
+      } catch (err) {
+        haptic("error");
+        logger.warn("[SpacePostComposer] edit not saved", err);
+        if (isRestrictedRefusal(err)) showRestrictedToast();
+        else
+          toast.error(
+            spacePostFailure(err, "Couldn’t save your changes. Try again.")
+          );
+        if (isSpacePostStale(err)) editing.onStale();
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     /* Photo uploads FIRST — it's core post content (unlike the diary's
        enhancement posture), so a failed upload keeps the sheet open
        with the draft intact instead of posting half a post. */
@@ -188,13 +241,7 @@ export default function SpacePostComposer({
         return;
       }
     }
-    const write = addDocGuarded(collection(db, "spaces", spaceId, "posts"), {
-      authorId: user.uid,
-      authorName: profile?.displayName || "Athlete",
-      /* Only include when it's a real URL — a null photoURL (profile
-         without an avatar) fails the rules' `is string` check;
-         stripUndefined only strips undefined, not null. */
-      ...(profile?.photoURL ? { authorPhotoURL: profile.photoURL } : {}),
+    const words = {
       ...(title.trim() ? { title: title.trim() } : {}),
       body: body.trim(),
       ...(attached
@@ -205,70 +252,62 @@ export default function SpacePostComposer({
             }),
           }
         : {}),
-      ...(photoUrl ? { photoUrl } : {}),
-      likeCount: 0,
-      commentCount: 0,
-      createdAt: serverTimestamp(),
-    });
-    const finish = (message: string) => {
+    };
+    const draft = JSON.stringify([spaceId, words, photoPreview]);
+    if (postRef.current?.draft !== draft) {
+      postRef.current = { draft, postId: newSpacePostId(spaceId) };
+    }
+    try {
+      await publishSpacePost({
+        spaceId,
+        postId: postRef.current.postId,
+        ...words,
+        ...(photoUrl ? { photoUrl } : {}),
+      });
       haptic("light");
-      toast.success(message);
+      toast.success("Posted");
+      postRef.current = null;
       setTitle("");
       setBody("");
       setPicked(null);
       setLatestRemoved(false);
       pickPhoto(null);
       onOpenChange(false);
-      onPosted();
-    };
-    if (offline) {
-      write.catch((err) =>
-        logger.warn("[SpacePostComposer] queued post rejected", err)
-      );
-      finish("Post saved. It will go up when you reconnect.");
-      setBusy(false);
-      return;
-    }
-    try {
-      await write;
-      finish("Posted");
+      onPosted?.();
     } catch (err) {
       haptic("error");
-      // The rules refuse someone who has not joined and someone unverified
-      // alike, and the gate lets the second through while the launch is still
-      // checking the account. Anything else is not about the Space.
-      const notJoined =
-        (err as { code?: unknown } | null)?.code === "permission-denied" &&
-        !needsEmailVerification(user);
-      toast.error(
-        notJoined
-          ? "Couldn’t post. Check you’ve joined the space."
-          : "Couldn’t post. Try again."
-      );
+      logger.warn("[SpacePostComposer] post not made", err);
+      if (isRestrictedRefusal(err)) showRestrictedToast();
+      else toast.error(spacePostFailure(err, "Couldn’t post. Try again."));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <BottomSheet open={open} onOpenChange={handleOpenChange} title="New post">
+    <BottomSheet
+      open={open}
+      onOpenChange={handleOpenChange}
+      title={editing ? "Edit post" : "New post"}
+    >
       {/* Scrollable form body above a sticky submit footer so "Post to space"
           is always visible regardless of photo previews or session rows. */}
       <div className="px-[16px] pb-4 space-y-4 overflow-y-auto min-h-0 flex-1">
         {/* A composer opened while already offline gets no 30s grace: its
             own mount is the first chance to say what will happen. */}
         <SustainedOfflineBanner thresholdMs={0} bannerKey="space-post-offline">
-          Text posts save offline and go up when you reconnect. Photos need a
-          connection.
+          Posts need a connection. Try again when you’re back online.
         </SustainedOfflineBanner>
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value.slice(0, TITLE_MAX))}
-          placeholder="Title (optional)"
-          aria-label="Post title"
-          className="ds-input text-sm font-semibold"
-        />
+        {!editing && (
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value.slice(0, TITLE_MAX))}
+            placeholder="Title (optional)"
+            aria-label="Post title"
+            className="ds-input text-sm font-semibold"
+          />
+        )}
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value.slice(0, BODY_MAX))}
@@ -288,48 +327,50 @@ export default function SpacePostComposer({
 
         {/* Photo attach — hidden input, Button trigger, preview with
             remove. accept="image/*" surfaces camera + library on iOS. */}
-        <div className="space-y-2">
-          <SectionLabel>Photo</SectionLabel>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            aria-hidden
-            tabIndex={-1}
-            onChange={(e) => {
-              pickPhoto(e.target.files?.[0] ?? null);
-              e.target.value = "";
-            }}
-          />
-          {photoPreview ? (
-            <div className="relative rounded-xl overflow-hidden">
-              <img
-                src={photoPreview}
-                alt="Attachment preview"
-                className="w-full max-h-64 object-cover"
-              />
-              <IconButton
-                onClick={() => pickPhoto(null)}
-                aria-label="Remove photo"
-                icon={<X />}
-                className="absolute top-2 right-2 rounded-full bg-card/90 hover:bg-card"
-              />
-            </div>
-          ) : (
-            <Button
-              variant="secondary"
-              fullWidth
-              leftIcon={<Camera className="size-4" />}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              Add a photo
-            </Button>
-          )}
-        </div>
+        {!editing && (
+          <div className="space-y-2">
+            <SectionLabel>Photo</SectionLabel>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              aria-hidden
+              tabIndex={-1}
+              onChange={(e) => {
+                pickPhoto(e.target.files?.[0] ?? null);
+                e.target.value = "";
+              }}
+            />
+            {photoPreview ? (
+              <div className="relative rounded-xl overflow-hidden">
+                <img
+                  src={photoPreview}
+                  alt="Attachment preview"
+                  className="w-full max-h-64 object-cover"
+                />
+                <IconButton
+                  onClick={() => pickPhoto(null)}
+                  aria-label="Remove photo"
+                  icon={<X />}
+                  className="absolute top-2 right-2 rounded-full bg-card/90 hover:bg-card"
+                />
+              </div>
+            ) : (
+              <Button
+                variant="secondary"
+                fullWidth
+                leftIcon={<Camera className="size-4" />}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Add a photo
+              </Button>
+            )}
+          </div>
+        )}
 
         {/* Attach a recent session */}
-        {sessions.length > 0 && (
+        {!editing && sessions.length > 0 && (
           <div className="space-y-2">
             <SectionLabel>Attach a session</SectionLabel>
             {attached ? (
@@ -424,7 +465,7 @@ export default function SpacePostComposer({
           loading={busy}
           disabled={!canPost}
         >
-          Post to space
+          {editing ? "Save" : "Post to space"}
         </Button>
       </div>
     </BottomSheet>

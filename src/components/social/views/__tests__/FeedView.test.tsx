@@ -115,14 +115,17 @@ vi.mock("@/features/spaces/SpacePostCard", () => ({
     onToggleLike,
     onOpenComments,
     commentDelta,
+    spaceContext,
   }: {
     postId: string;
     onToggleLike?: () => void;
     onOpenComments?: () => void;
     commentDelta: number;
+    spaceContext?: React.ReactNode;
   }) => (
     <div data-testid="space-post" data-comment-delta={commentDelta}>
       {postId}
+      {spaceContext}
       {onToggleLike && <button onClick={onToggleLike}>Give props</button>}
       {onOpenComments && <button onClick={onOpenComments}>Comments</button>}
     </div>
