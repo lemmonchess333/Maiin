@@ -317,7 +317,7 @@ AI food analysis
 A meal or label photo, or a typed meal (Pro), goes to Google's Gemini on Vertex AI only after the user allows it on a sheet that names Google. The user checks results before logging. Photos are kept on the phone for 90 days for the diary, never on our servers. Switch it off in Settings > Social & privacy.
 
 Apple Health
-Steps, and with Pro sleep, resting heart rate and HRV, are read on the phone to check the calorie target's activity level and say how ready the user is. They are never stored on our servers. If the user turns it on, running workouts are also added to their account as runs, stored like any other. No Health data is used for advertising. This build writes nothing to Health and has no Watch app; its write string is there for the Health plugin.
+Steps, and with Pro sleep, resting heart rate and HRV, are read on the phone to check the calorie target's activity level and say how ready the user is. They are never stored on our servers. If the user turns it on, running workouts are also read and added to their account as runs, stored like any other run. No Health data is used for advertising. This build writes nothing to Health and has no Watch app; its write string is there for the Health plugin.
 
 Background modes
 All three are for a run with the screen locked. Location: a GPS run asks for it as it starts and keeps recording; iOS may later offer Always. Audio: spoken cues such as each split (run setup > Run controls > Voice cues, on by default) play over the user's music. To check: start a run, lock the phone, hear the first split. Bluetooth: Settings > Run plan pairs a heart-rate strap.
