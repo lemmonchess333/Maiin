@@ -3,6 +3,7 @@ import { commentReportTargetId } from "@/lib/reportTargetIds";
 import { useActivityComments } from "@/hooks/useActivityComments";
 import VisiblePost from "./VisiblePost";
 import { postPhotosOf } from "@/lib/postPhotos";
+import PostPhotoThumb from "./PostPhotoThumb";
 import CommentPanels from "./CommentPanels";
 import CommentSheetFrame from "./CommentSheetFrame";
 import ActivityCommentRows from "./ActivityCommentRows";
@@ -87,15 +88,7 @@ export default function CommentSheet({
             <VisiblePost key={activityId} id={activityId}>
               {(item) => {
                 const photo = postPhotosOf(item.activity?.photos)[0]?.url;
-                return photo ? (
-                  <img
-                    key={photo}
-                    src={photo}
-                    alt=""
-                    onError={(e) => (e.currentTarget.hidden = true)}
-                    className="size-14 rounded-xl object-cover"
-                  />
-                ) : null;
+                return photo ? <PostPhotoThumb url={photo} /> : null;
               }}
             </VisiblePost>
           )}

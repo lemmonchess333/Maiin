@@ -714,7 +714,7 @@
       "domain": "F_usage",
       "type": "rangeQueryByDocIdPrefix",
       "path": "rateLimits",
-      "docIdPattern": "${uid}_${action} \u2014 verified in functions/index.js:129. All rateLimits docs follow this exact pattern; range query `documentId >= '${uid}_' AND documentId < '${uid}_\\uf8ff'` is safe and matches only this user's rate-limit docs.",
+      "docIdPattern": "${uid}_${action} \u2014 verified in functions/index.js:129. All rateLimits docs follow this exact pattern, or it with `_${window}` after (isOverCount, functions/rateLimiter.js); range query `documentId >= '${uid}_' AND documentId < '${uid}_\\uf8ff'` is safe and matches only this user's rate-limit docs.",
       "aliases": [],
       "containsPersonalData": true,
       "piiCategory": "uid",

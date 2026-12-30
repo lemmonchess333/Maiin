@@ -57,7 +57,7 @@ it, and what it must never show. Its contracts, in its order:
   lift boards; runs added from Apple Health; a goal-race run's race id;
   the answer about each swap; the marathon behind a race plan; a calf
   raise taken out; a pace kept under resting burn.
-- **People:** blocks; reports filed once; health details on agreement; email verified after
+- **People:** blocks; reports filed once; photos checked and handed out; health details on agreement; email verified after
   the plan; public text read first; verified email for public writes;
   restricted accounts;
   followers you accept; shared cards; follow counts.

@@ -6,16 +6,16 @@
  * What the post and its readers depend on:
  *   - the image is drawn from the post's shared route and nothing else,
  *     and only when the post shares one;
- *   - both images are uploaded to the post's own folder and screened
- *     before the post names them, and a refused or failed one is never
+ *   - both images are sent as the post's own to be checked before they
+ *     are kept or the post names them, and a refused or failed one is never
  *     named;
  *   - nothing waits on it and nothing hears from it: offline, without
  *     WebGL or on any failure it stops, and the post is as it was;
  *   - a post's map is made once.
  *
  * MapLibre is not run here (jsdom has no WebGL): the renderer is mocked
- * and handed back two blobs. Storage and the screening callable are
- * mocked at their SDK boundary; Firestore is the shared fake (ADR-0009).
+ * and handed back two blobs. The upload callable is
+ * mocked at its SDK boundary; Firestore is the shared fake (ADR-0009).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,24 +32,17 @@ vi.mock("../firebase", () => ({
   functions: {},
   auth: { currentUser: { uid: "runner" } },
 }));
-vi.mock("firebase/storage", () => ({
-  ref: (_storage: unknown, path: string) => ({ fullPath: path }),
-  uploadBytes: vi.fn(
-    async (r: { fullPath: string }, _blob: Blob, meta: object) => {
-      H.events.push(`upload ${r.fullPath} ${JSON.stringify(meta)}`);
-    }
-  ),
-  getDownloadURL: vi.fn(
-    async (r: { fullPath: string }) =>
-      `https://firebasestorage.googleapis.com/v0/b/adaptive-fitness-af8bb.firebasestorage.app/o/${encodeURIComponent(r.fullPath)}?alt=media&token=t`
-  ),
-}));
 vi.mock("firebase/functions", () => ({
-  httpsCallable: () => async (payload: { path: string }) => {
-    H.events.push(`screen ${payload.path}`);
-    if (H.screen === "unavailable") throw new Error("unavailable");
-    return { data: { ok: H.screen === "ok" } };
-  },
+  httpsCallable:
+    (_functions: unknown, name: string) =>
+    async ({ kind, activityId, id, base64 }: Record<string, string>) => {
+      H.events.push(`${name} ${kind} ${activityId}/${id} ${base64.length}`);
+      if (H.screen === "unavailable") throw new Error("unavailable");
+      if (H.screen === "refused") return { data: { ok: false } };
+      const path = `route-maps/runner/${activityId}/${id}.jpg`;
+      const url = `https://firebasestorage.googleapis.com/v0/b/adaptive-fitness-af8bb.firebasestorage.app/o/${encodeURIComponent(path)}`;
+      return { data: { ok: true, path, url } };
+    },
 }));
 vi.mock("../routeMapImage", () => ({
   renderRouteMapImages: vi.fn((line: unknown) => H.render!(line)),
@@ -103,22 +96,17 @@ const attach = (route = SHARED, id = postId) =>
   attachRouteMap({ uid: "runner", activityId: id, route });
 
 describe("attachRouteMap", () => {
-  it("draws the post's shared route, uploads both images to the post's folder, screens them and names them", async () => {
+  it("draws the post's shared route, sends both images to be checked and names them", async () => {
     await attach();
     expect(renderRouteMapImages).toHaveBeenCalledOnce();
     // The very line runPostRoute shared, not a trace of its own.
     expect(vi.mocked(renderRouteMapImages).mock.calls[0][0]).toBe(
       SHARED.mapLine
     );
-    const meta = JSON.stringify({
-      contentType: "image/jpeg",
-      cacheControl: "public, max-age=31536000, immutable",
-    });
+    const sent = 4 * Math.ceil(40_000 / 3);
     expect(H.events).toEqual([
-      `upload route-maps/runner/${postId}/light.jpg ${meta}`,
-      `screen route-maps/runner/${postId}/light.jpg`,
-      `upload route-maps/runner/${postId}/dark.jpg ${meta}`,
-      `screen route-maps/runner/${postId}/dark.jpg`,
+      `uploadPhoto map ${postId}/light ${sent}`,
+      `uploadPhoto map ${postId}/dark ${sent}`,
     ]);
     const routeMap = readDoc(`activities/${postId}`)?.routeMap as Record<
       string,
@@ -170,8 +158,7 @@ describe("attachRouteMap", () => {
       seedFirestore({ [`activities/${id}`]: { authorId: "runner" } });
       await expect(attach(SHARED, id)).resolves.toBeUndefined();
       expect(H.events).toEqual([
-        expect.stringContaining(`upload route-maps/runner/${id}/light.jpg`),
-        `screen route-maps/runner/${id}/light.jpg`,
+        expect.stringContaining(`uploadPhoto map ${id}/light`),
       ]);
       expect(readDoc(`activities/${id}`)?.routeMap).toBeUndefined();
     }

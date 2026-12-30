@@ -23,7 +23,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const admin = require("../../lib/adminSdk");
-const { isRateLimited } = require("../../rateLimiter");
+const { isOverCount, isRateLimited } = require("../../rateLimiter");
 
 const EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST;
 const suite = EMULATOR_HOST ? describe : describe.skip;
@@ -125,5 +125,42 @@ suite("rateLimiter — emulator integration", () => {
     expect(await isRateLimited(db, "user-f", "askGemini", 3, 60_000)).toBe(
       false
     );
+  });
+});
+
+suite("isOverCount: a page of photos asking together", () => {
+  beforeEach(clearCollections);
+
+  const NOW = Date.UTC(2026, 11, 30, 12, 0, 5);
+  const ask = (uid, max, now = NOW) =>
+    isOverCount(db, uid, "readActivityMedia", max, 60_000, { now });
+
+  it("lets a dozen through at once, counts every one, and none waits for another", async () => {
+    const startedAt = performance.now();
+    const answers = await Promise.all(
+      Array.from({ length: 12 }, () => ask("reader", 240))
+    );
+    const took = performance.now() - startedAt;
+    expect(answers).toEqual(Array(12).fill(false));
+    const [stored] = (await db.collection("rateLimits").get()).docs;
+    expect(stored.id).toMatch(/^reader_readActivityMedia_\d+$/);
+    expect(stored.data().count).toBe(12);
+    // The transaction it replaces takes 2 to 11 seconds for the same twelve.
+    expect(took).toBeLessThan(2000);
+  });
+
+  it("refuses past the limit, for that account alone, until the next minute", async () => {
+    for (let i = 0; i < 4; i += 1) await ask("reader", 3);
+    expect(await ask("reader", 3)).toBe(true);
+    expect(await ask("someone-else", 3)).toBe(false);
+    expect(await ask("reader", 3, NOW + 60_000)).toBe(false);
+  });
+
+  it("expires once its minute is over, so the TTL policy deletes it", async () => {
+    await ask("reader", 3);
+    const [stored] = (await db.collection("rateLimits").get()).docs;
+    const expiresAt = stored.data().expiresAt.toMillis();
+    expect(expiresAt).toBeGreaterThan(NOW + 60_000);
+    expect(expiresAt).toBeLessThanOrEqual(NOW + 120_000);
   });
 });

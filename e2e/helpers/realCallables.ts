@@ -36,6 +36,9 @@ export type PlanCallable =
 export type SpaceCallable =
   "publishSpacePostCallable" | "editSpacePostCallable";
 
+/** The callables a post's photos and maps go through (`photoServer.ts`). */
+export type PhotoCallable = "uploadPhoto" | "readActivityMedia";
+
 export const PLAN_CALLABLES: readonly PlanCallable[] = [
   "completeOnboarding",
   "configurePlan",
@@ -220,7 +223,9 @@ async function answer(route: Route, name: string, handler: CallableHandler) {
  */
 export async function routeRealCallables(
   page: Page,
-  names: readonly (PlanCallable | SpaceCallable)[] = PLAN_CALLABLES
+  names: readonly (
+    PlanCallable | SpaceCallable | PhotoCallable
+  )[] = PLAN_CALLABLES
 ): Promise<void> {
   const exported = require("../../functions/index.js") as Record<
     string,

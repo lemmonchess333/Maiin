@@ -102,6 +102,56 @@ async function isRateLimited(
   }
 }
 
+/**
+ * The same question for calls that arrive a dozen at a time and cost
+ * little, such as the photos on a page of the feed.
+ *
+ * `isRateLimited` reads and writes one document per account and action in a
+ * transaction, so calls that arrive together wait for each other: eight at
+ * once took seconds on the emulator. Here each call adds one to the
+ * account's count for this window and reads the count beside it, with no
+ * transaction, so none waits. Calls in flight together can each miss the
+ * others, so one burst may pass the limit by its own size. A count that
+ * cannot be read or written lets the call through: whoever asks must still
+ * decide for itself whether the account may have what it wants, and nothing
+ * paid for per call belongs behind this.
+ *
+ * One document a window, `{uid}_{action}_{window}`, which the rateLimits
+ * TTL policy deletes once the window is over, and account deletion with the
+ * rest of the account's (accountDeletionSocial.js scans the uid's prefix).
+ *
+ * @returns {Promise<boolean>} true if over the limit (should block)
+ */
+async function isOverCount(
+  db,
+  uid,
+  action,
+  maxCalls,
+  windowMs,
+  { now = Date.now() } = {}
+) {
+  const window = Math.floor(now / windowMs);
+  const ref = db.collection("rateLimits").doc(`${uid}_${action}_${window}`);
+  try {
+    const [before] = await Promise.all([
+      ref.get(),
+      ref.set(
+        {
+          count: admin.firestore.FieldValue.increment(1),
+          expiresAt: new Date((window + 2) * windowMs),
+        },
+        { merge: true }
+      ),
+    ]);
+    // The read may have met this call's own increment, or been before it.
+    return before.exists && before.data().count > maxCalls;
+  } catch (err) {
+    console.error(`Rate count error for ${uid}/${action}:`, err.message);
+    return false;
+  }
+}
+
 module.exports = {
+  isOverCount,
   isRateLimited,
 };

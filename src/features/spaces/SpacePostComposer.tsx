@@ -229,7 +229,7 @@ export default function SpacePostComposer({
     let photoUrl: string | null = null;
     if (photoFile) {
       try {
-        photoUrl = await uploadSpacePostPhoto(user.uid, photoFile);
+        photoUrl = await uploadSpacePostPhoto(photoFile);
       } catch (error) {
         haptic("error");
         toast.error(

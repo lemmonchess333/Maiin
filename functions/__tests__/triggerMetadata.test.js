@@ -488,6 +488,23 @@ const EXPECTED = {
     maxInstances: 100,
     secrets: [],
   },
+  // The same photos, checked before they are kept (lib/photoUpload.js), and
+  // a post's handed only to someone who may see it (lib/activityMedia.js).
+  uploadPhoto: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  readActivityMedia: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  readReportedActivityMedia: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
   screenUploadedPhoto: {
     kind: "event",
     maxInstances: 50,

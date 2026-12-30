@@ -4,8 +4,8 @@
  * call 2, `addPostPhotos` / `removePostPhoto`).
  *
  * What the post and its readers depend on:
- *   - each photo is re-encoded (1600 px, JPEG 0.82), uploaded beside the
- *     post under a new random id and screened before the post names it;
+ *   - each photo is re-encoded (1600 px, JPEG 0.82) and sent under a new
+ *     random id to be checked before it is kept or the post names it;
  *   - ONE update names the post's whole list, the photos it had first;
  *   - a refused photo is never named, and neither is one that failed or
  *     ran past its 30 s ceiling; the ones that passed are added anyway;
@@ -14,18 +14,25 @@
  *     and a file that will not delete does not undo the removal.
  *
  * The canvas encoder is mocked (jsdom has no canvas): it hands back a
- * blob and a size. Storage and the screening callable are mocked at their
+ * blob and a size. Storage and the upload callable are mocked at their
  * SDK boundary; Firestore is the shared fake (ADR-0009).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+/** The server's answer: an address, and no token on it. */
+const urlOf = vi.hoisted(
+  () => (path: string) =>
+    `https://firebasestorage.googleapis.com/v0/b/adaptive-fitness-af8bb.firebasestorage.app/o/${encodeURIComponent(path)}`
+);
 const H = vi.hoisted(() => ({
   events: [] as string[],
+  /** What each photo was sent as. */
+  places: [] as Record<string, string>[],
   /** Per file name: what the screen answers. */
   screen: {} as Record<string, "ok" | "refused" | "unavailable">,
   /** Per file name: an upload that never settles, or one that fails. */
   upload: {} as Record<string, "hang" | "fail">,
-  /** Which picked file each upload path came from. */
+  /** Which picked file each photo's id came from. */
   sourceOf: new Map<string, string>(),
   deleteFails: false,
   encoded: [] as { name: string; opts: unknown }[],
@@ -52,32 +59,27 @@ vi.mock("../imageEncode", () => ({
 }));
 vi.mock("firebase/storage", () => ({
   ref: (_storage: unknown, path: string) => ({ fullPath: path }),
-  uploadBytes: vi.fn(
-    async (r: { fullPath: string }, _blob: Blob, meta: object) => {
-      const source = H.current;
-      H.sourceOf.set(r.fullPath, source);
-      H.events.push(`upload ${source} ${JSON.stringify(meta)}`);
-      if (H.upload[source] === "hang") return new Promise(() => {});
-      if (H.upload[source] === "fail") throw new Error("network");
-    }
-  ),
-  getDownloadURL: vi.fn(
-    async (r: { fullPath: string }) =>
-      `https://firebasestorage.googleapis.com/v0/b/adaptive-fitness-af8bb.firebasestorage.app/o/${encodeURIComponent(r.fullPath)}?alt=media&token=t`
-  ),
   deleteObject: vi.fn(async (r: { fullPath: string }) => {
     H.events.push(`delete ${r.fullPath}`);
     if (H.deleteFails) throw new Error("storage/unauthorized");
   }),
 }));
 vi.mock("firebase/functions", () => ({
-  httpsCallable: () => async (payload: { path: string }) => {
-    const source = H.sourceOf.get(payload.path) ?? "";
-    H.events.push(`screen ${source}`);
-    const answer = H.screen[source] ?? "ok";
-    if (answer === "unavailable") throw new Error("unavailable");
-    return { data: { ok: answer === "ok" } };
-  },
+  httpsCallable:
+    (_functions: unknown, name: string) =>
+    async ({ base64, ...place }: Record<string, string>) => {
+      const source = H.current;
+      H.sourceOf.set(place.id, source);
+      H.events.push(`${name} ${source} ${base64.length}`);
+      H.places.push(place);
+      if (H.upload[source] === "hang") return new Promise(() => {});
+      if (H.upload[source] === "fail") throw new Error("network");
+      const answer = H.screen[source] ?? "ok";
+      if (answer === "unavailable") throw new Error("unavailable");
+      if (answer === "refused") return { data: { ok: false } };
+      const path = `post-photos/maya/${place.activityId}/${place.id}.jpg`;
+      return { data: { ok: true, path, url: urlOf(path) } };
+    },
 }));
 
 import {
@@ -98,7 +100,6 @@ import { knownPostPhotos, type PostPhoto } from "../postPhotos";
 
 const POST = "post-1";
 const file = (name: string) => new File([new Uint8Array(10)], name);
-const PATH = new RegExp(`^post-photos/maya/${POST}/([A-Za-z0-9]{20})\\.jpg$`);
 
 /** A photo already on the post. */
 const onPost = (id: string): PostPhoto => ({
@@ -115,6 +116,7 @@ const updates = () => writeLog().filter((w) => w.path === `activities/${POST}`);
 beforeEach(() => {
   resetFirestore();
   H.events = [];
+  H.places = [];
   H.screen = {};
   H.upload = {};
   H.sourceOf = new Map();
@@ -132,7 +134,6 @@ afterEach(async () => {
 describe("addPostPhotos", () => {
   it("encodes, uploads beside the post, screens each, then names the whole list in one update", async () => {
     const result = await addPostPhotos({
-      uid: "maya",
       activityId: POST,
       current: [onPost("Existing01")],
       files: [file("a.heic"), file("b.jpg")],
@@ -143,30 +144,33 @@ describe("addPostPhotos", () => {
       { name: "a.heic", opts: { maxEdge: 1600, quality: 0.82 } },
       { name: "b.jpg", opts: { maxEdge: 1600, quality: 0.82 } },
     ]);
-    const meta = JSON.stringify({
-      contentType: "image/jpeg",
-      cacheControl: "public, max-age=31536000, immutable",
-    });
-    // Each screened before the next starts, and before anything is named.
+    // The whole photo each time, one after the other, to be checked before
+    // it is kept and before anything is named.
+    const sent = 4 * Math.ceil(200_000 / 3);
     expect(H.events).toEqual([
-      `upload a.heic ${meta}`,
-      "screen a.heic",
-      `upload b.jpg ${meta}`,
-      "screen b.jpg",
+      `uploadPhoto a.heic ${sent}`,
+      `uploadPhoto b.jpg ${sent}`,
     ]);
-    const paths = [...H.sourceOf.keys()];
-    expect(paths).toHaveLength(2);
-    for (const path of paths) expect(path).toMatch(PATH);
     // Never an index: two new ids, neither the old one's.
-    const ids = paths.map((p) => PATH.exec(p)![1]);
-    expect(new Set(ids).size).toBe(2);
+    const ids = [...H.sourceOf.keys()];
+    expect(ids).toHaveLength(2);
+    for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9]{20}$/);
+    expect(H.places).toEqual(
+      ids.map((id) => ({ kind: "photo", activityId: POST, id }))
+    );
 
     expect(updates()).toHaveLength(1);
     const named = photosOnPost();
     expect(named.map((p) => p.id)).toEqual(["Existing01", ...ids]);
+    // The one it had keeps its address and loses the link it carried.
+    expect(onPost("Existing01").url).toContain("token=");
+    expect(named[0]).toEqual({
+      ...onPost("Existing01"),
+      url: urlOf(`post-photos/maya/${POST}/Existing01.jpg`),
+    });
     expect(named[1]).toEqual({
       id: ids[0],
-      url: expect.stringContaining(encodeURIComponent(paths[0])),
+      url: urlOf(`post-photos/maya/${POST}/${ids[0]}.jpg`),
       w: 1600,
       h: 1200,
     });
@@ -184,7 +188,6 @@ describe("addPostPhotos", () => {
     const dropped = file("dropped.jpg");
     const unchecked = file("unchecked.jpg");
     const result = await addPostPhotos({
-      uid: "maya",
       activityId: POST,
       current: [],
       files: [file("good.jpg"), file("refused.jpg"), dropped, unchecked],
@@ -196,9 +199,7 @@ describe("addPostPhotos", () => {
     expect(result.failed).toEqual([dropped, unchecked]);
     const named = photosOnPost();
     expect(named).toHaveLength(1);
-    expect(H.sourceOf.get(`post-photos/maya/${POST}/${named[0].id}.jpg`)).toBe(
-      "good.jpg"
-    );
+    expect(H.sourceOf.get(named[0].id)).toBe("good.jpg");
     expect(updates()).toHaveLength(1);
   });
 
@@ -206,15 +207,14 @@ describe("addPostPhotos", () => {
     H.screen["a.jpg"] = "refused";
     H.screen["b.jpg"] = "refused";
     const result = await addPostPhotos({
-      uid: "maya",
       activityId: POST,
       current: [onPost("Existing01")],
       files: [file("a.jpg"), file("b.jpg")],
     });
     expect(result).toMatchObject({ added: 0, refused: 2, failed: [] });
     expect(result.photos).toEqual([onPost("Existing01")]);
-    // Anchor: both were uploaded and screened, and still no write.
-    expect(H.events.filter((e) => e.startsWith("screen"))).toHaveLength(2);
+    // Anchor: both were sent and refused, and still no write.
+    expect(H.events).toHaveLength(2);
     expect(updates()).toHaveLength(0);
   });
 
@@ -223,7 +223,6 @@ describe("addPostPhotos", () => {
     H.upload["slow.jpg"] = "hang";
     const slow = file("slow.jpg");
     const pending = addPostPhotos({
-      uid: "maya",
       activityId: POST,
       current: [],
       files: [slow, file("quick.jpg")],
@@ -240,7 +239,6 @@ describe("addPostPhotos", () => {
 
   it("adds no more than four, the first picked first", async () => {
     const result = await addPostPhotos({
-      uid: "maya",
       activityId: POST,
       current: [
         onPost("Existing01"),
@@ -255,7 +253,6 @@ describe("addPostPhotos", () => {
 
     H.encoded = [];
     const full = await addPostPhotos({
-      uid: "maya",
       activityId: POST,
       current: photosOnPost(),
       files: [file("five.jpg")],
@@ -269,7 +266,6 @@ describe("addPostPhotos", () => {
     const a = file("a.jpg");
     const b = file("b.jpg");
     const result = await addPostPhotos({
-      uid: "maya",
       activityId: "post-1",
       current: [onPost("Existing01")],
       files: [a, b],
@@ -343,7 +339,6 @@ describe("removePostPhoto", () => {
 describe("encodeJpeg is the one encoder", () => {
   it("is what the uploader calls, so no photo leaves as the file picked", async () => {
     await addPostPhotos({
-      uid: "maya",
       activityId: POST,
       current: [],
       files: [file("a.jpg")],
