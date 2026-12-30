@@ -28,6 +28,7 @@ export default function CompactRestTimer({
   onUndo,
   onEdit,
   expandOnStart = false,
+  onRestart,
 }: {
   endsAt?: number;
   title?: string;
@@ -37,6 +38,7 @@ export default function CompactRestTimer({
   onUndo?: () => void;
   onEdit?: () => void;
   expandOnStart?: boolean;
+  onRestart?: (duration?: number) => void;
   seconds: number;
   target: number;
   next?: RestNextSet;
@@ -46,9 +48,11 @@ export default function CompactRestTimer({
 }) {
   const [expanded, setExpanded] = useState(expandOnStart);
   const present = useIsPresent();
+  const [revealFrom, setRevealFrom] = useState<string>();
   // Returning to the foreground can precede the next clock tick. Read
   // the deadline directly so an expired rest opens the next set.
   const openFromLockScreen = useEffectEvent(() => {
+    setRevealFrom(undefined);
     if (present)
       setExpanded(
         paused ||
@@ -63,16 +67,16 @@ export default function CompactRestTimer({
 
   return (
     <div
-      className="@container relative space-y-1 px-4 pt-3"
+      className="@container relative mx-[17px] min-h-[65px] rounded-2xl bg-card px-3 py-2 flex flex-col justify-center gap-1"
       role="group"
       inert={!present}
       aria-hidden={!present || undefined}
       aria-label="Rest timer"
     >
-      {/* The rest running out, along the top edge of the bar it belongs to. */}
+      {/* Inset the line so it stays inside the corners of the compact bar. */}
       <span
         aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-[4px] bg-foreground/15"
+        className="absolute inset-x-4 bottom-0 h-[3px] overflow-hidden rounded-full"
       >
         <span
           data-rest-line
@@ -91,7 +95,7 @@ export default function CompactRestTimer({
         <div className="flex min-w-0 items-center gap-2">
           <ExerciseThumb exerciseId={newExercise.exerciseId} size="sm" />
           <p className="min-w-0 leading-tight">
-            <span className="block truncate text-sm text-muted-foreground">
+            <span className="block truncate -order-1 text-base text-foreground">
               Next ·{" "}
               {newExercise.exerciseName ? `${newExercise.exerciseName} · ` : ""}
               {newExercise.name}
@@ -105,8 +109,16 @@ export default function CompactRestTimer({
       <div className="flex flex-wrap items-center justify-between gap-x-[8px] gap-y-1">
         <Button
           variant="ghost"
-          onClick={() => {
+          onClick={(event) => {
             haptic("light");
+            const box = event.currentTarget
+              .closest('[role="group"]')
+              ?.getBoundingClientRect();
+            setRevealFrom(
+              box?.width && window.innerWidth <= 512
+                ? `inset(${box.top}px ${window.innerWidth - box.right}px ${window.innerHeight - box.bottom}px ${box.left}px round 22px)`
+                : undefined
+            );
             setExpanded(true);
           }}
           aria-expanded={expanded}
@@ -119,12 +131,18 @@ export default function CompactRestTimer({
           </span>
           <span
             className={cn(
-              "text-sm text-muted-foreground",
+              "-order-1 text-base text-foreground",
               // −15 s goes once the rest is over, so its words have the room.
               done ? "@max-[15em]:sr-only" : "@max-[19em]:hidden"
             )}
           >
-            {done ? "Rest done" : paused ? "Paused" : "Rest"}
+            {done
+              ? onRestart
+                ? "Ready"
+                : "Rest done"
+              : paused
+                ? "Paused"
+                : "Rest"}
           </span>
           <ChevronUp className="size-4" aria-hidden="true" />
         </Button>
@@ -164,24 +182,24 @@ export default function CompactRestTimer({
           <Button
             variant="secondary"
             className={cn(
-              "whitespace-nowrap px-3 text-sm @max-[19em]:px-2 @max-[15em]:px-[12px]",
-              SECONDARY_ON_CARD_EDGE
+              "whitespace-nowrap px-3 text-sm @max-[19em]:px-2",
+              onUndo
+                ? "bg-transparent shadow-none text-[var(--ds-dial-accent)] px-2 text-base"
+                : SECONDARY_ON_CARD_EDGE
             )}
             onClick={() => {
               haptic("light");
-              onStop();
+              if (done && onRestart) onRestart();
+              else onStop();
             }}
           >
-            Skip rest
+            {done && onRestart ? "Reset rest" : "Skip rest"}
           </Button>
           {onUndo && (
             <Button
-              variant="secondary"
+              variant="ghost"
               aria-label="Undo last set"
-              className={cn(
-                "whitespace-nowrap px-3 text-sm @max-[19em]:px-2",
-                SECONDARY_ON_CARD_EDGE
-              )}
+              className="whitespace-nowrap px-2 text-base text-[var(--ds-dial-accent)]"
               onClick={onUndo}
             >
               Undo set
@@ -191,6 +209,9 @@ export default function CompactRestTimer({
       </div>
       <BetweenSets
         open={present && expanded}
+        revealFrom={revealFrom}
+        onRestart={onRestart}
+        endsAt={endsAt}
         onClose={() => setExpanded(false)}
         title={title}
         next={next}

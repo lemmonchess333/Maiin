@@ -473,6 +473,9 @@ reference at `/dev/ui`):
 - **Weekly Review** uses three distinct session photographs, in the same
   order on Home and in the review. Keep a later session's own photograph
   available when choosing an alternative for a repeated lift or run.
+- **Between sets** uses the large lilac dial and the paired `--ds-dial-*`
+  colours. The marker follows the countdown. Keep the 15-second controls and
+  pause under the clock, and the editable logged set below those controls.
 - **An offer about the week is one row** (`OfferRow`): what is offered and a
   chevron, on a white card. The reason, the yes and "Not this week" are in the
   sheet it opens. A tinted card with its own buttons, between the session and
