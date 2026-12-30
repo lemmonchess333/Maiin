@@ -9791,6 +9791,16 @@ On an iPhone:
       Support and in Settings, open Mail with the questions filled in. Settings
       → Terms → "Support page" opens Support at its top, and Back returns to
       section 7.
+- [ ] **Moderators.** After the release the `_engine.role` index says Enabled
+      in the Firebase console. Add a second account by email, then by profile
+      link. Passing: that phone shows Settings → Support & legal → Moderation
+      queue without an update, a report about that account is not in its list,
+      and removing it closes the page while it is open. Restricting a moderator
+      takes them off the list.
+- [ ] **Moderators with VoiceOver, and the keyboard.** Each Remove says whom,
+      the question is read, and focus lands on the Moderators heading after
+      adding and after removing. On a small iPhone the keyboard leaves Find
+      account in view.
 
 Known and left:
 

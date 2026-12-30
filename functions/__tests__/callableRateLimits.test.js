@@ -13,8 +13,10 @@ const require = createRequire(import.meta.url);
 
 process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || "demo-tropos";
 
+const admin = require("../lib/adminSdk");
 const rateLimiter = require("../rateLimiter");
 const accountDeletionLocks = require("../lib/accountDeletionLocks");
+const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
 const {
   applyProgramCommand,
   backfillMyActivityCategories,
@@ -22,6 +24,7 @@ const {
   readReportedActivityMedia,
   recreditMyLiftVolume,
   sendTestPush,
+  setModerator,
   uploadPhoto,
 } = require("../index");
 
@@ -36,6 +39,7 @@ const realActorLock = accountDeletionLocks.assertCallableActorNotDeleting;
 const realAdmins = process.env.ADMIN_UIDS;
 /** The smallest upload the callable takes: a JPEG's first bytes. */
 const PROFILE_PHOTO = { kind: "profile", base64: "/9j/4AEC" };
+const NEW_MODERATOR = { action: "add", uid: "uid-other" };
 
 let limiterCalls;
 let order;
@@ -176,9 +180,20 @@ describe("photos — rate limits", () => {
 
   it("readReportedActivityMedia is a moderator's, before the limiter", async () => {
     process.env.ADMIN_UIDS = "someone-else";
-    await expect(
-      readReportedActivityMedia.run({}, CONTEXT)
-    ).rejects.toMatchObject({ code: "permission-denied" });
+    // Whether they are one is the caller's own record, read each time.
+    Object.defineProperty(admin, "firestore", {
+      value: () => memoryFirestore({}),
+      configurable: true,
+      writable: true,
+    });
+    try {
+      await expect(
+        readReportedActivityMedia.run({}, CONTEXT)
+      ).rejects.toMatchObject({ code: "permission-denied" });
+    } finally {
+      // The own property shadowed firebase-admin's prototype getter.
+      delete admin.firestore;
+    }
     expect(order).toEqual([]);
   });
 });
@@ -197,6 +212,7 @@ describe("rate-limited callables — deletion lock first", () => {
     ["uploadPhoto", uploadPhoto, PROFILE_PHOTO],
     ["readActivityMedia", readActivityMedia, {}],
     ["readReportedActivityMedia", readReportedActivityMedia, {}],
+    ["setModerator", setModerator, NEW_MODERATOR],
   ];
 
   it.each(CALLS)(
@@ -238,6 +254,7 @@ describe("rate-limited callables — auth precedence", () => {
     ["uploadPhoto", uploadPhoto],
     ["readActivityMedia", readActivityMedia],
     ["readReportedActivityMedia", readReportedActivityMedia],
+    ["setModerator", setModerator],
   ])(
     "%s rejects unauthenticated before consulting the limiter",
     async (_n, fn) => {

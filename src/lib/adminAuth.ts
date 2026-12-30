@@ -1,13 +1,12 @@
 /**
- * Client-side admin gate. Mirrors `functions/adminAuth.js` — the
- * server is the trust boundary, this one only controls UI
- * visibility (hide the /admin/moderation link from non-admins,
- * redirect away on direct navigation).
+ * Whether an account is the owner's, on the client. Mirrors `isAdminUid` in
+ * `functions/adminAuth.js`: the server is the trust boundary, and this only
+ * decides what is shown. A moderator the owner added is not in it
+ * (src/hooks/useModeratorAccess.ts reads that).
  *
- * Allowlist comes from `VITE_ADMIN_UIDS` at build time. Empty
- * env var → no admins → the moderation route renders a 403
- * placeholder for any signed-in user. Operator sets the env via
- * a `.env.production` entry or the deploy workflow's `env:` block.
+ * The list comes from `VITE_ADMIN_UIDS` at build time. Empty, and nobody is
+ * the owner here. Operator sets the env via a `.env.production` entry or the
+ * deploy workflow's `env:` block.
  */
 
 function getAdminAllowlist(): Set<string> {

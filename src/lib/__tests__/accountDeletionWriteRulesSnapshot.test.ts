@@ -165,6 +165,11 @@ const INFRASTRUCTURE_AND_READ_ONLY = [
   // by the sharedCard callable (actor-locked for deletion, the freeze read
   // in its transaction); the executor sweeps by the ownerUid field.
   "match /sharedCards/{token}",
+  // Whether the account is a moderator: its own to `get`, and nobody's to
+  // write (`allow list, write: if false`). Written only by setModerator,
+  // which reads the account's deletion freeze in its transaction, and swept
+  // with the rest of `_engine`.
+  "match /users/{uid}/_engine/moderator",
   // SOC-P2c — space-post likes. Client READ only ("did I like this");
   // ALL writes are server-only via toggleSpacePostLikeCallable, whose
   // deletion actor-lock (assertCallableActorNotDeleting) covers the

@@ -40,7 +40,7 @@ where):
 | Name                      | Value                                                                     |
 | ------------------------- | ------------------------------------------------------------------------- |
 | `REVENUECAT_SANDBOX_UIDS` | `<your uid>,<demo uid>` (comma, no spaces)                                |
-| `ADMIN_UIDS`              | `<your uid>` (opens the moderation page for you)                          |
+| `ADMIN_UIDS`              | `<your uid>` (makes you the owner: you alone add and remove moderators)   |
 | `MODERATION_ALERT_EMAIL`  | the inbox report alerts should reach, e.g. your own email                 |
 | `MODERATION_PAGE_URL`     | leave unset: alerts then link to the preview's moderation page            |
 | `RESEND_FROM`             | `Tropos <no-reply@troposfit.com>` (**only after Part 2.1 says Verified**) |
@@ -61,6 +61,11 @@ it. The `ADMIN_UIDS` variable now covers it.
    `https://lemmonchess333.github.io/Maiin/admin/moderation`. You should see
    "All clear. No pending reports." If it says "Not authorised", the uid in
    `ADMIN_UIDS` is wrong.
+
+To add a moderator, use the app: Settings → Support & legal → Moderation
+queue → Moderators. Type their email address, check the name and photo, then
+Make moderator. It works at once. Never add them to `ADMIN_UIDS`, which would
+make them an owner.
 
 ---
 
