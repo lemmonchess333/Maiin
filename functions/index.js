@@ -248,6 +248,9 @@ const activityModeration = lazyMod("./lib/activityModeration");
 const reportAlert = lazyMod("./lib/reportAlert");
 const reportedCopy = lazyMod("./lib/reportedCopy");
 const moderationHold = lazyMod("./lib/moderationHold");
+const keptReports = lazyMod("./lib/keptReports");
+const decisionFinish = lazyMod("./lib/decisionFinish");
+const decisionNotices = lazyMod("./lib/decisionNotices");
 const profileRemoval = lazyMod("./lib/profileRemoval");
 const reportFiling = lazyMod("./lib/reportFiling");
 // Retried triggers: the window an event is retried in, and the side
@@ -7670,10 +7673,11 @@ async function deliverPostToFeeds(postRef, data) {
 
 /**
  * Posts still waiting to be read (lib/heldPosts.js): the ones
- * onActivityCreated did not reach within its day of retries. And the copies
- * kept with moderation decisions, once those can no longer be put back
- * (lib/moderationHold.js). At ten past, clear of the jobs on the hour and
- * at half past.
+ * onActivityCreated did not reach within its day of retries. What a
+ * moderator's decision still has to do (lib/decisionFinish.js). And the
+ * copies kept with those decisions, once their time is up
+ * (lib/moderationHold.js, lib/keptReports.js). At ten past, clear of the jobs
+ * on the hour and at half past.
  */
 exports.hourlyHeldPostSweep = functions
   .runWith(SCHEDULED_CAP)
@@ -7696,9 +7700,20 @@ exports.hourlyHeldPostSweep = functions
         serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
         logger: functions.logger,
       });
+      const getBucket = () => admin.storage().bucket();
+      summary.decisionsFinished = await decisionFinish.sweepUnfinished({
+        firestore: db,
+        getBucket,
+        deleteField: admin.firestore.FieldValue.delete,
+        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+        now: Date.now(),
+        logger: functions.logger,
+      });
       summary.copiesEnded = await moderationHold.sweepExpired({
         firestore: db,
         now: Date.now(),
+        getBucket,
+        logger: functions.logger,
       });
       functions.logger.info("hourlyHeldPostSweep.done", summary);
       return summary;
@@ -7892,6 +7907,14 @@ exports.onActivityDeleted = functions
         activityId,
         removed,
       });
+      // Its pictures may be ones a moderator is keeping (lib/keptReports.js).
+      if ((snap.data() || {}).flagged === true)
+        await keptReports.lockBeforeDeletion({
+          firestore: admin.firestore(),
+          getBucket: () => admin.storage().bucket(),
+          targetType: "activity",
+          targetId: activityId,
+        });
       const mapFolder = await routeMapFiles.deleteRouteMapFiles({
         data: snap.data(),
         activityId,
@@ -8663,6 +8686,14 @@ exports.listPendingReports = functions
           }
         }
 
+        const childSafety =
+          target !== null &&
+          (await keptReports.mustKeep({
+            firestore,
+            tx: { get: (ref) => ref.get() },
+            report,
+            authority,
+          }));
         return {
           reportId: reportDoc.id,
           // Who reported is the owner's to know, and no moderator's.
@@ -8687,6 +8718,19 @@ exports.listPendingReports = functions
             target !== null && adminAuth.isAdminUid(target.targetUid),
           // Gone since it was reported: `target` holds the words kept.
           targetRemoved: !!(target && target.removed),
+          // Reported as a danger to a child, here or by someone else: what
+          // is taken down is locked and kept (lib/keptReports.js).
+          childSafety,
+          // Whether the person it is about hears what is done about it
+          // (lib/decisionNotices.js).
+          writerTold:
+            target !== null &&
+            !childSafety &&
+            (await decisionNotices.writerIsTold({
+              firestore,
+              record: authority,
+              report,
+            })),
           // A removal of this profile's photo and name that stopped part
           // way: the profile is empty, and what they wrote is not done.
           identityUnfinished:
@@ -8736,6 +8780,10 @@ exports.listPendingReports = functions
  * post), a space post or a segment is deleted, and kept for 30 days for
  * decideHiddenContent to put back. See reportTargets.queueContentHide and
  * lib/moderationHold.js.
+ *
+ * On something reported as a danger to a child, either action takes it down
+ * and nothing about it is deleted: it is locked and kept
+ * (lib/keptReports.js). A profile loses its photo.
  */
 // S4e (PR #722): resolveReport gains an optional `restrictUser` field
 // that atomically writes to globalRestrictedUids/{targetUid} alongside
@@ -8807,11 +8855,21 @@ exports.resolveReport = functions
       // The words a dismissed report was made about go with it. Something
       // done about it keeps them while that can be put back
       // (lib/moderationHold.js).
-      const forgetWords = () => {
-        if (authority && "reported" in authority)
-          transaction.update(authorityRef, {
-            reported: admin.firestore.FieldValue.delete(),
-          });
+      const dismissed = () => {
+        // Something of theirs was already taken down for it: that is kept.
+        const forgotten = authority.kept
+          ? []
+          : ["reported", "childSafety"].filter((field) => field in authority);
+        transaction.update(authorityRef, {
+          ...Object.fromEntries(
+            forgotten.map((field) => [
+              field,
+              admin.firestore.FieldValue.delete(),
+            ])
+          ),
+          // Whoever reported it is told it was looked at.
+          ...moderationHold.unfinished(Date.now()),
+        });
       };
       // Legacy / direct-write reports have no server-issued authority. They may
       // be dismissed, but their attacker-controlled fields can never select a
@@ -8856,7 +8914,7 @@ exports.resolveReport = functions
             restrictAppliedByAdmin: false,
             targetResolution: "unavailable",
           });
-          forgetWords();
+          dismissed();
           return;
         }
       }
@@ -8875,6 +8933,27 @@ exports.resolveReport = functions
 
       if (hideActivity) moderators.assertNotOwners(target.targetUid);
       // Read here, before the first write, as a transaction asks.
+      const keep =
+        (hideActivity || restrictUser) &&
+        (await keptReports.mustKeep({
+          firestore,
+          tx: transaction,
+          report,
+          authority,
+        }));
+      const hide =
+        hideActivity ||
+        (keep &&
+          !target.removed &&
+          reportTargets.HIDEABLE_TARGET_TYPES.includes(target.targetType));
+      const removePhoto =
+        keep && target.targetType === "user"
+          ? await profileRemoval.readPhotoRemoval({
+              firestore,
+              tx: transaction,
+              uid: target.targetUid,
+            })
+          : null;
       const endRole = restrictUser
         ? await moderators.readRestrictable({
             firestore,
@@ -8886,7 +8965,7 @@ exports.resolveReport = functions
 
       // Activities are flagged and made private; comments and space posts
       // are deleted (reportTargets.queueContentHide says why).
-      const hideOutcome = hideActivity
+      const hideOutcome = hide
         ? reportTargets.queueContentHide({
             transaction,
             target,
@@ -8894,34 +8973,42 @@ exports.resolveReport = functions
             serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
             increment: admin.firestore.FieldValue.increment,
             deleteField: admin.firestore.FieldValue.delete,
+            keep,
           })
         : null;
+      if (removePhoto) removePhoto();
 
       transaction.update(reportRef, {
         status: "resolved",
         resolvedBy: context.auth.uid,
         resolvedAt: admin.firestore.FieldValue.serverTimestamp(),
-        hideAppliedByAdmin: hideActivity,
+        hideAppliedByAdmin: hide,
         ...(hideOutcome ? { hideOutcome } : {}),
         restrictAppliedByAdmin: restrictUser,
         targetResolution: target.removed ? "removed" : "revalidated",
       });
       const now = Date.now();
-      if (hideActivity)
-        transaction.update(
-          authorityRef,
-          moderationHold.hiddenByModerator({
-            target,
-            report,
-            adminUid: context.auth.uid,
-            now,
-          })
-        );
+      const decided = {
+        target,
+        record: authority,
+        report,
+        adminUid: context.auth.uid,
+        now,
+        keep,
+      };
+      if (hide || keep)
+        transaction.update(authorityRef, {
+          ...(hide
+            ? moderationHold.hiddenByModerator(decided)
+            : moderationHold.keptByModerator(decided)),
+          ...moderationHold.unfinished(now),
+        });
       else if (restrictUser)
         transaction.update(authorityRef, {
           expiresAt: moderationHold.endsAt(now),
+          ...moderationHold.unfinished(now),
         });
-      else forgetWords();
+      else dismissed();
 
       if (restrictUser) {
         const restrictionRef = firestore
@@ -8941,8 +9028,20 @@ exports.resolveReport = functions
         endRole();
       }
     });
+    await finishDecision(reportId);
 
     return { ok: true };
+  });
+
+/** What a decision still has to do once it is committed. */
+const finishDecision = (id) =>
+  decisionFinish.finishOrLeave({
+    firestore: admin.firestore(),
+    getBucket: () => admin.storage().bucket(),
+    deleteField: admin.firestore.FieldValue.delete,
+    serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+    logger: functions.logger,
+    id,
   });
 
 /** What the moderation page says when something cannot be put back
@@ -8958,12 +9057,15 @@ const HOLD_REFUSALS = Object.freeze({
   restricted:
     "This account is restricted, so nothing new of theirs goes up. Lift the restriction first.",
   "put-back": "This has already been put back.",
+  "owner-only":
+    "This was reported as a danger to a child, so only the owner can put it back.",
   own: OWN_REPORT,
 });
 
 /**
- * For moderators: the posts the word filter is holding, and what a
- * moderator hid in the last 30 days (lib/moderationHold.js).
+ * For moderators: the posts the word filter is holding, what a moderator hid
+ * in the last 30 days (lib/moderationHold.js), and what is kept and locked
+ * (lib/keptReports.js), which only the owner can put back.
  */
 exports.listHiddenContent = functions
   .runWith(ADMIN_HTTP_CAP)
@@ -8983,9 +9085,30 @@ exports.listHiddenContent = functions
       now: Date.now(),
       logger: functions.logger,
     });
+    const owner = adminAuth.isAdminUid(context.auth.uid);
     return {
-      hidden: hidden.filter((row) =>
-        adminAuth.mayDecideAbout(context.auth.uid, row.targetUid)
+      hidden: await Promise.all(
+        hidden
+          .filter((row) =>
+            adminAuth.mayDecideAbout(context.auth.uid, row.targetUid)
+          )
+          .map(async (row) => ({
+            ...row,
+            // Whether its writer hears of what is decided here next.
+            writerTold: await decisionNotices.heldIsTold({
+              firestore: admin.firestore(),
+              row,
+            }),
+            // Where its files are is for the owner, who reports them.
+            ...(row.kept && owner
+              ? {
+                  kept: {
+                    ...row.kept,
+                    folder: keptReports.keptFolder(row.id),
+                  },
+                }
+              : {}),
+          }))
       ),
     };
   });
@@ -9030,6 +9153,7 @@ exports.decideHiddenContent = functions
       } else {
         const done = await moderationHold.putBack({
           ...args,
+          isOwner: adminAuth.isAdminUid,
           deleteField: admin.firestore.FieldValue.delete,
           increment: admin.firestore.FieldValue.increment,
         });
@@ -9038,6 +9162,7 @@ exports.decideHiddenContent = functions
         if (done.targetType === "activity" && done.neverShown)
           await deliverHeldPost(firestore, done.ref);
       }
+      await finishDecision(id);
     } catch (error) {
       if (error instanceof moderationHold.HoldError)
         throw new functions.https.HttpsError(
@@ -9070,7 +9195,8 @@ async function deliverHeldPost(firestore, ref) {
  * A moderation record has gone: at its end, or with the account of the
  * person who wrote what it was about. What a put back would have needed goes
  * too: a hidden Space post's likes, comments and photo, everyone's times on
- * a hidden segment (lib/moderationHold.js).
+ * a hidden segment (lib/moderationHold.js). And the folder of what was kept
+ * and locked (lib/keptReports.js).
  */
 exports.onReportAuthorityDeleted = functions
   .runWith({ ...TRIGGER_CAP, failurePolicy: true })
@@ -9081,6 +9207,7 @@ exports.onReportAuthorityDeleted = functions
     try {
       await moderationHold.finishRemoval({
         firestore: admin.firestore(),
+        id: context.params.reportId,
         record: snap.data(),
         getBucket: () => admin.storage().bucket(),
         removeSegment: segments.removeSegment,
@@ -9125,18 +9252,27 @@ exports.listRestrictedUsers = functions
     const restricted = await Promise.all(
       snap.docs.map(async (restrictionDoc) => {
         const row = restrictionDoc.data() || {};
-        const [profileSnap, identityUnfinished] = await Promise.all([
-          firestore
-            .collection("users")
-            .doc(restrictionDoc.id)
-            .collection("public")
-            .doc("profile")
-            .get(),
-          profileRemoval.removalUnfinished({
-            firestore,
-            uid: restrictionDoc.id,
-          }),
-        ]);
+        const [profileSnap, identityUnfinished, identityTold, restrictionTold] =
+          await Promise.all([
+            firestore
+              .collection("users")
+              .doc(restrictionDoc.id)
+              .collection("public")
+              .doc("profile")
+              .get(),
+            profileRemoval.removalUnfinished({
+              firestore,
+              uid: restrictionDoc.id,
+            }),
+            decisionNotices.identityIsTold({
+              firestore,
+              uid: restrictionDoc.id,
+            }),
+            decisionNotices.restrictionIsTold({
+              firestore,
+              uid: restrictionDoc.id,
+            }),
+          ]);
         const profile = (profileSnap.exists && profileSnap.data()) || {};
         return {
           uid: restrictionDoc.id,
@@ -9145,6 +9281,10 @@ exports.listRestrictedUsers = functions
           // take them down from here too (removeProfileIdentity).
           hasPhoto: !!profile.photoURL,
           identityUnfinished,
+          // Whether they hear of losing their photo and name, and of the
+          // restriction being lifted (lib/decisionNotices.js).
+          identityTold,
+          restrictionTold,
           restrictedAt:
             row.restrictedAt && typeof row.restrictedAt.toMillis === "function"
               ? row.restrictedAt.toMillis()
@@ -9221,6 +9361,19 @@ exports.liftRestriction = functions
       }
       return true;
     });
+    // Said or not, it is lifted, and a second tap says it again.
+    try {
+      await decisionNotices.tellLifted({
+        firestore,
+        uid,
+        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+      });
+    } catch (err) {
+      functions.logger.error("liftRestriction.tell_failed", {
+        uid,
+        message: err && err.message,
+      });
+    }
 
     functions.logger.info("liftRestriction", {
       adminUid: context.auth.uid,
@@ -9267,12 +9420,15 @@ exports.removeProfileIdentity = functions
     moderators.assertNotOwners(uid);
 
     const firestore = admin.firestore();
-    const { removed, finished, copies } =
+    const { removed, finished, keptWith, copies } =
       await profileRemoval.removeProfileIdentity({
         firestore,
         uid,
+        adminUid: context.auth.uid,
+        reportId,
         getBucket: () => admin.storage().bucket(),
         deleteField: admin.firestore.FieldValue.delete,
+        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
       });
     if (removed && finished && reportId) {
       const reportRef = firestore.collection("reports").doc(reportId);
@@ -9297,8 +9453,10 @@ exports.removeProfileIdentity = functions
       uid,
       removed,
       finished,
+      kept: !!keptWith,
       copies,
     });
+    if (keptWith) await finishDecision(keptWith);
     return { ok: true, removed, finished };
   });
 

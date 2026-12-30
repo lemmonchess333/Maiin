@@ -297,6 +297,13 @@ const VALID_NOTIFICATION_TYPES = [
   // The recipient shared their day's posts and this one stayed private to
   // them (sharedPosts.js). From Tropos: it names nobody, and opens the post.
   "post_kept_private",
+  // What a moderator decided about something the recipient wrote, or their
+  // profile, or their account (decisionNotices.js). From Tropos: it names
+  // nobody, and opens Support & legal.
+  "moderation_decision",
+  // That a report the recipient made is settled (decisionNotices.js). From
+  // Tropos: it names nobody, and opens nothing.
+  "report_outcome",
 ];
 
 function sanitiseNotificationData(data) {
@@ -330,6 +337,10 @@ function sanitiseNotificationData(data) {
   // A follow request made by joining from the recipient's invite (Soc15
   // call 4 and its STATUS line): the tray says so.
   if (data.fromInvite === true) out.fromInvite = true;
+  // Which decision a moderation row says, so the same one is not told twice.
+  if (typeof data.decision === "string" && data.decision) {
+    out.decision = data.decision.slice(0, 32);
+  }
   return out;
 }
 
@@ -410,13 +421,18 @@ function laterThan(a, b) {
 
 /**
  * Why a notice at a fixed id is not written again, or null when it is:
- * there already (`keepExisting`), written less than `quietForMs` ago, or
- * the same or an older source event (`receipt`).
+ * there already (`keepExisting`), saying this already (`isRepeat`), written
+ * less than `quietForMs` ago, or the same or an older source event
+ * (`receipt`).
  */
-function alreadyTold(previous, { keepExisting, quietForMs, receipt }) {
+function alreadyTold(
+  previous,
+  { keepExisting, isRepeat, quietForMs, receipt }
+) {
   if (!previous.exists) return null;
   if (keepExisting) return { duplicate: true };
   const row = previous.data() || {};
+  if (isRepeat && isRepeat(row)) return { duplicate: true };
   if (quietForMs > 0) {
     const writtenAt = millisOf(row.createdAt);
     if (writtenAt !== null && Date.now() - writtenAt < quietForMs) {
@@ -454,6 +470,9 @@ function alreadyTold(previous, { keepExisting, quietForMs, receipt }) {
  *     already there as it is: the same notice again, such as props taken
  *     back and given again, is not news. Nothing is rewritten, so the row
  *     keeps its time and does not come back as unread.
+ *   - `isRepeat(row)` (with a `notificationId`) does the same for a row it
+ *     says is this notice already, and replaces any other: a row that says
+ *     where something stands, and is told only when that changes.
  *   - `quietForMs` (with a `notificationId`) does the same for a row
  *     written less than that long ago, and refreshes an older one: the
  *     same person asking again within the window is not news either. A
@@ -479,6 +498,7 @@ async function createNotification({
   notificationId,
   sourceEvent,
   keepExisting = false,
+  isRepeat,
   quietForMs = 0,
   isOverAllowance,
 }) {
@@ -532,9 +552,10 @@ async function createNotification({
   const hasFixedId = typeof notificationId === "string" && notificationId !== "";
   const itemRef = hasFixedId ? items.doc(notificationId) : items.doc();
   const receipt = hasFixedId ? validSourceEvent(sourceEvent) : null;
-  const once = { keepExisting, quietForMs, receipt };
+  const once = { keepExisting, isRepeat, quietForMs, receipt };
   const readsPrevious =
-    hasFixedId && (keepExisting || quietForMs > 0 || receipt !== null);
+    hasFixedId &&
+    (keepExisting || !!isRepeat || quietForMs > 0 || receipt !== null);
 
   if (isOverAllowance) {
     // Read once before counting, so a notice that would not be written

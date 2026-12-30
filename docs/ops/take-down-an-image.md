@@ -7,8 +7,13 @@ promise the same. They need no account to ask.
 
 **If anyone in it may be under 18, stop here.** Do not copy, forward,
 download or delete it. If a child is in danger now, call 999. Report it to
-the National Crime Agency's portal first: the picture goes in the report,
-and the law has you keep it for a year.
+the National Crime Agency's portal, and on the moderation page press **Hide
+content** on the report whose reason is "Child safety" (if there is none,
+report it in the app yourself with that reason first). That locks it and
+keeps it for 13 months: nobody can open it in the app, and the person who
+posted it is not told. Send your report within a month, so that the year the
+law asks for fits. Signed in as the owner, the page names the folder the
+files are in, inside `kept-reports/`, for when the Agency asks for them.
 
 ## 1. Write down the time, then answer
 
@@ -44,13 +49,14 @@ Firebase console, project `adaptive-fitness-af8bb`.
 - **On a post about a workout or a run:** Firestore, `activities`, the
   document, its menu, **Delete document**. The server then removes it from
   every feed and deletes all its photos. Use this and not Hide content,
-  which hides the post and keeps its files.
+  which hides the post, closes the links to its photos and maps, and keeps
+  the files.
 - **In a Space post:** Firestore, the document, its menu, **Delete
   document**. The server then deletes its photo. On the moderation page
   **Hide content** does the same, but only on a report whose reason is
-  "Intimate image shared without consent" or "Child safety". Under any other
-  reason it shuts the photo's link and keeps the file for 30 days, so that
-  the decision can be put back.
+  "Intimate image shared without consent". Under "Child safety" it locks the
+  photo instead (see the top). Under any other reason it shuts the photo's
+  link and keeps the file for 30 days, so that the decision can be put back.
 - **As a profile photo:** the moderation page, the report, **Remove photo and
   name**. It empties `profile-photos/UID/`, the profile, and the copies on
   their posts and comments of the last 90 days. If the page says "Remove

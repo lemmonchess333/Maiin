@@ -9724,9 +9724,21 @@ After the release:
       old posts and comments say "Athlete" with no photo, and the report has
       gone from the queue.
 - [ ] **Put back.** From a second account, report a comment, Hide content, then
-      Put back. Passing: the comment is back with its reactions, the count is
-      right and nobody got a notice. Then hide a Space post with a photo:
+      Put back. Passing: the comment is back with its
+      reactions, the count is right, and its writer has one row in Notifications,
+      which said it was taken down and now says it is back. Then hide a Space post with a photo:
       its old photo link stops opening, and opens again after Put back.
+- [ ] **Child safety is locked, not deleted.** With a second account and any
+      picture of your own, report your own Space post as Child safety and press
+      Hide content. Passing: the photo's old link opens nothing, the file is in
+      `kept-reports/` in Storage and nowhere else, the page lists it as locked
+      with no picture, and the owner can put the words back.
+- [ ] **A hidden feed post's links close.** Hide an older feed post whose photo
+      has a link of its own. Passing: the link opens nothing, and opens again
+      after Put back.
+- [ ] **What was locked goes at its end.** With the `expiresAt` of the test
+      record above set to yesterday, the next run of `hourlyHeldPostSweep`
+      deletes its folder in `kept-reports/`, and then the record.
 - [ ] **What a report kept is cleared.** Thirty days after the first Hide
       content in production, its `reportAuthority` record has gone.
 - [ ] **A heavier sweep.** Functions → `weeklyPerformanceRollup`,
@@ -9743,6 +9755,11 @@ On an iPhone:
 - [ ] **The moderation queue.** Settings → Support & legal → Moderation queue as
       the owner. Passing: the back button sits clear of the notch, and another
       account has no such row.
+- [ ] **What a moderator decided, in Notifications.** Hide a second account's
+      comment that a third reported. Passing: the writer has one row saying what
+      went and why, which opens Support & legal; the person who reported it has
+      one that opens nothing. VoiceOver reads each whole, and both fit at the
+      largest text, as do the lines above the buttons on the moderation page.
 - [ ] **The thank-you after a report.** Report a post with Hide on. Passing:
       "Thanks. We got your report." stays after the post leaves, each help
       link opens in the browser and comes back, and it fits at the largest

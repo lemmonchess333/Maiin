@@ -72,6 +72,12 @@ const LEGAL_BASES: ReadonlyArray<{ purpose: string; basis: string }> = [
       "Security, stopping abuse and moderation, including the records kept after an account is deleted",
     basis: "Legitimate interests: keeping Tropos and the people on it safe.",
   },
+  {
+    purpose:
+      "Reporting child sexual abuse to the National Crime Agency, and keeping what we report",
+    basis:
+      "Legal obligation: the Online Safety Act 2023 and the 2026 regulations on these reports.",
+  },
 ];
 
 export default function PrivacyPolicy() {
@@ -291,8 +297,11 @@ export default function PrivacyPolicy() {
             the notices in your tray, such as “Sam gave you props”. One about
             something a person did carries their name, so when you give props,
             comment, follow or join from an invite, your name goes into the
-            other person’s tray. Each notice is deleted after 90 days, and when
-            either account is deleted.
+            other person’s tray. If a moderator takes down something you shared,
+            or restricts your account, a notice usually tells you, with the
+            first few of your words. If you report something, a notice tells you
+            when we have looked at it. Neither says who reported what. Each
+            notice is deleted after 90 days, and when either account is deleted.
           </li>
           <li>
             <strong className="text-foreground">Subscription Records:</strong>{" "}
@@ -758,7 +767,14 @@ export default function PrivacyPolicy() {
             is deleted. What a moderator or our word filter hides is kept out of
             sight for up to 30 days, so that the decision can be reversed, and
             is then deleted. A workout or run you posted stays in your own
-            history, seen by nobody else, until you delete it.
+            history, seen by nobody else, until you delete it. Something
+            reported for child safety is different: if we take it down, we do
+            not delete it. We lock it and its photos where nobody can open them
+            in the app, and keep with it a copy of what the account shared, and
+            who it was in touch with, in the two weeks before. The law asks us
+            to report such content to the National Crime Agency and to keep it.
+            We delete it all after 13 months, or sooner if the account is
+            deleted.
           </li>
           <li>
             <strong className="text-foreground">
@@ -920,6 +936,15 @@ export default function PrivacyPolicy() {
         <p>
           These services have their own privacy policies governing data
           handling.
+        </p>
+        <p>
+          <strong className="text-foreground">
+            The National Crime Agency.
+          </strong>{" "}
+          UK law asks us to report content on Tropos that appears to show child
+          sexual abuse. A report holds the content, what the account shared and
+          who it was in touch with around that time, and what we know about the
+          account.
         </p>
         <p>
           <strong className="text-foreground">Where your data goes.</strong>{" "}

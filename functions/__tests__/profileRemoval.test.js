@@ -300,6 +300,7 @@ describe("Remove photo and name", () => {
           uid: "ann",
           getBucket: () => ({ deleteFiles }),
           deleteField: fieldDelete,
+          serverTimestamp: () => new Date(),
         })
         .finally(() => {
           vi.restoreAllMocks();
@@ -338,6 +339,7 @@ describe("Remove photo and name", () => {
         uid: "ann",
         getBucket: () => ({ deleteFiles }),
         deleteField: fieldDelete,
+        serverTimestamp: () => new Date(),
         timeLimitMs,
       });
     expect((await press(undefined)).finished).toBe(true);

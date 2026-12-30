@@ -13,6 +13,9 @@ follows [Semantic Versioning](https://semver.org/).
   licences page.
 - **Reporting says what happens next.** You are told we got it and will look
   within 24 hours, with UK helplines when the reason calls for them.
+- **You are told what was decided.** If something you shared is taken down, or
+  put back, a notice says so and how to ask for another look. If you reported
+  something, a notice says when we have looked at it.
 - **Setup asks for kilometres or miles**, starting with the one your region
   uses, and keeps to it in your plan.
 - **A retired pair of shoes can be used again.**
