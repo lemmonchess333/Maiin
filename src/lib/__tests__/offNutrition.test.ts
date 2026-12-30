@@ -301,6 +301,24 @@ describe("energy given only in kilojoules", () => {
     ).toBe(400);
   });
 
+  it("counts for more than macros with one of them left out", () => {
+    // Crisps with only their protein filled in read 1 kcal a packet.
+    for (const [nutriments, serving_size, kcal] of [
+      [{ "energy-kj_100g": 1883, proteins_100g: 1 }, "30 g", 135],
+      [{ "energy-kj_100g": 2000, fat_100g: 5 }, undefined, 478],
+      [{ energy_100g: 1500, carbohydrates_100g: 10 }, undefined, 359],
+      // The two macros there are, when there is no energy at all.
+      [
+        { "energy-kcal_100g": 0, proteins_100g: 10, fat_100g: 10 },
+        undefined,
+        130,
+      ],
+    ] as const)
+      expect(
+        offProductToPortion(bar({ serving_size, nutriments })).calories
+      ).toBe(kcal);
+  });
+
   it("gives way to the kilocalories when both are there", () => {
     expect(
       offProductToPortion(

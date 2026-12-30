@@ -13,7 +13,7 @@ describe("typedMealQuestion", () => {
       typedMealQuestion(parseFoodText("2 eggs, 3 rice, battered sausage"))
         ?.description
     ).toBe(
-      "“Rice (x3)” was read as 474g of rice, 600 kcal. “Battered sausage” was read as 56g of sausage, 170 kcal. “battered” wasn’t recognised."
+      "“Rice (x3)” was read as 474g of rice, 600 kcal. “Battered sausage” was read as 56g of sausage, 170 kcal. “battered” wasn’t counted."
     );
   });
 
@@ -24,10 +24,10 @@ describe("typedMealQuestion", () => {
         { ...row, check: { readAs: "900g of chicken", unread } },
       ])?.description;
     expect(ask(["zesty", "bites"])).toMatch(
-      /“zesty” and “bites” weren’t recognised\.$/
+      /“zesty” and “bites” weren’t counted\.$/
     );
     expect(ask(["very", "zesty", "bites"])).toMatch(
-      /“very”, “zesty” and “bites” weren’t recognised\.$/
+      /“very”, “zesty” and “bites” weren’t counted\.$/
     );
   });
 });

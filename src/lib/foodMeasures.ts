@@ -133,11 +133,11 @@ const HELPINGS = new Set([
 ]);
 /** These hold one serving of a drink or a soup, and nothing known of
  *  anything else. */
-const VESSELS = new Set(["glass", "mug", "can", "bottle", "carton"]);
+const VESSELS = new Set(["glass", "mug", "can", "tin", "bottle", "carton"]);
 /** One of these is one bag, of the foods sold in small ones. */
 const PACKS = new Set(["bag", "pack", "packet"]);
 const SMALL_BAGS =
-  /crisps|chips|fries|popcorn|sandwich|sushi|maltesers|twix|bounty|cheddars|prawn crackers|doritos|walkers/;
+  /crisps|chips|fries|popcorn|sandwich|sushi|maltesers|twix|bounty|cheddars|prawn crackers|doritos|walkers|wotsits|monster munch|quavers|skips|hula hoops|rolos/;
 
 const ALIASES: Record<string, string> = {
   tablespoon: "tbsp",
@@ -184,6 +184,14 @@ const AFTER_RE = new RegExp(
   `^(.+?)\\s+(slice|rasher|fillet|square|bar|piece|stick|chunk|wedge)${PLURAL}$`
 );
 
+/** Written after a food, these are a cut of it only where the food comes that
+ *  way: a "strawberry bar" is not strawberries, nor are "halloumi sticks"
+ *  plain halloumi. */
+const COMES_IN: Record<string, RegExp> = {
+  bar: /\b(?:chocolate|dairy milk|galaxy|snickers|twix|bounty|kit ?kat|milky way|wispa|twirl|yorkie|freddo|flake)$/,
+  stick: /\b(?:carrot|celery|cucumber|pepper|courgette|apple)s?$/,
+};
+
 export interface Measure {
   unit: string;
   /** "small", "large": which glass. */
@@ -202,7 +210,8 @@ export function takeMeasure(text: string): Measure | null {
     return { unit, size: before[1], food: before[3] };
   }
   const after = text.match(AFTER_RE);
-  return after ? { unit: after[2], food: after[1], after: true } : null;
+  if (!after || COMES_IN[after[2]]?.test(after[1]) === false) return null;
+  return { unit: after[2], food: after[1], after: true };
 }
 
 /** The grams or ml in one of the measure, or null when it is not known.

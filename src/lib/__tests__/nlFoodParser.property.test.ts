@@ -51,12 +51,33 @@ describe("the typed-meal reader", () => {
         const { calories, serving } = FOOD_DB[name];
         const [row] = parseFoodText(`${count} ${name}`);
         // "150g cooked", "28g bag": a weight, and not of one of anything.
-        if (!/^\d+(?:\.\d+)?g\b/.test(serving) || calories === 0) return;
+        // Nor is "1 portion (200g)", "1 bowl (300g)" or "1 bag (20g)".
+        const manyInOne =
+          /^(?:\d+(?:\.\d+)?g|1 (?:portion|serving|bowl|plate|(?:small )?bag))\b/;
+        if (!manyInOne.test(serving) || calories === 0) return;
         if (ONE_IS_A_PORTION.has(name)) return;
         const multipliedPortions =
           Math.abs(row.calories - calories * count) <= 1;
         if (multipliedPortions) expect(row.check).toBeDefined();
       })
+    );
+  });
+
+  it("reads two counted foods the same with or without the comma", () => {
+    assertProperty(
+      fc.property(
+        food,
+        food,
+        fc.integer({ min: 1, max: 6 }),
+        fc.integer({ min: 1, max: 6 }),
+        (first, second, many, few) => {
+          const kcal = (text: string) =>
+            parseFoodText(text).reduce((sum, row) => sum + row.calories, 0);
+          expect(kcal(`${many} ${first} ${few} ${second}`)).toBe(
+            kcal(`${many} ${first}, ${few} ${second}`)
+          );
+        }
+      )
     );
   });
 

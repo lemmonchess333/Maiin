@@ -296,3 +296,18 @@ Social page: Together keeps one quiet row for the league (DESIGN_DECISIONS
 §14ar), and that row and Monday's notice both open the page. Its priority,
 its fourteen days and its once a device are unchanged. It waits while the
 page's Leave confirmation is open.
+
+## Amendment 2026-12-30 — a loss ended by a weigh-in
+
+A weigh-in under a BMI of 18.5 while the plan is a loss now saves the
+maintenance plan (`weighInProfilePatch`), and Home says so.
+
+- **It is a tier-4 surface**, `deficit-stopped`, priority 29, above every
+  return and the goal-reached question: the calorie target has already
+  moved, and it is what the other numbers on Home are about. The trial's
+  end and the weekly check still go first, and it waits for the next open.
+- **Said once, whatever was answered before.** It has its own mark on the
+  phone that took the weigh-in (`deficitStopped.ts`), so an earlier "Keep my
+  current plan" on the goal-reached question does not cover it. Undoing the
+  weigh-in, or typing the right weight over it, puts the plan back and
+  clears the mark.

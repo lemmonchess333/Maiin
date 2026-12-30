@@ -118,6 +118,12 @@ function stated(nutr: Record<string, unknown>, key: string): boolean {
   return Number.isFinite(Number(raw));
 }
 
+function hasAllMacros(nutr: Record<string, unknown>): boolean {
+  return ["proteins_100g", "carbohydrates_100g", "fat_100g"].every((key) =>
+    stated(nutr, key)
+  );
+}
+
 /** Calories per 100 g from the energy in kJ, which `energy_100g` is
  *  whatever unit was typed in. */
 function offKcalFromKj(nutr: Record<string, unknown>): number {
@@ -136,10 +142,7 @@ export function offHasNutrition(p: OffProductLike): boolean {
   return (
     ["energy-kcal_100g", "energy-kj_100g", "energy_100g"].some((key) =>
       stated(nutr, key)
-    ) ||
-    ["proteins_100g", "carbohydrates_100g", "fat_100g"].every((key) =>
-      stated(nutr, key)
-    )
+    ) || hasAllMacros(nutr)
   );
 }
 
@@ -166,10 +169,15 @@ export function offProductToPortion(
   const carbs = macro(carb100 * factor);
   const fat = macro(fat100 * factor);
   const kcal100 = safeNum(nutr["energy-kcal_100g"]);
+  const fromMacros = 4 * protein + 4 * carbs + 9 * fat;
+  const fromKj = offKcalFromKj(nutr) * factor;
+  // The kilojoules know of a macro the entry leaves out; its sum does not.
   const calories = whole(
     kcal100 > 0
       ? kcal100 * factor
-      : 4 * protein + 4 * carbs + 9 * fat || offKcalFromKj(nutr) * factor
+      : hasAllMacros(nutr)
+        ? fromMacros || fromKj
+        : fromKj || fromMacros
   );
 
   const fiber100 = safeNum(nutr["fiber_100g"]);

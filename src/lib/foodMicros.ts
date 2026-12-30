@@ -202,6 +202,7 @@ const MICRO_ROWS: readonly MicroRow[] = [
     20,
     [0, 0, 0, 0, 0, 0, 0, 160],
     true,
+    /\bmonster\s+munch\b/i,
   ],
   [/\b(dark\s+chocolate|cocoa|cacao)\b/i, 170, [200, 22, 3.3, 64, 0, 0, 7, 24]],
 ];

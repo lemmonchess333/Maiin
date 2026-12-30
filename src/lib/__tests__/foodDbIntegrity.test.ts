@@ -61,7 +61,10 @@ const ALCOHOL = new Set([
   "sherry",
   "vodka",
   "gin and tonic",
+  "double gin and tonic",
+  "vodka and soda",
   "baileys",
+  "margarita",
 ]);
 
 /**
@@ -91,6 +94,9 @@ const COMPOSITE_SERVINGS = new Set([
   "ramen",
   "pho",
   "pie",
+  // No weight is published for these two.
+  "sausage and egg mcmuffin",
+  "bacon and egg mcmuffin",
 ]);
 
 describe("FOOD_DB — the fixture reads the real table", () => {

@@ -1,7 +1,9 @@
 import Card from "@/components/ui/Card";
 import SectionHeading from "@/components/ui/SectionHeading";
+import InlineNumerals from "@/components/ui/InlineNumerals";
 import type { WeightTrendPoint } from "@/hooks/useBodyweightTrend";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { flooredPaceLabel, flooredPaceLine } from "@/lib/paceAtFloor";
 import {
   bodyWeightRateUnit,
   formatStonePounds,
@@ -58,7 +60,12 @@ function comparison(
  * four weeks of the trend (`recentWeeklyRate`), the same rate the chart's
  * "at this rate" date now uses, so the two cannot disagree. The target is
  * the user's own, and only when their phase agrees with its sign
- * (`attestedWeeklyRateKg`); a maintainer sees the rate alone.
+ * (`attestedWeeklyRateKg`); a maintainer sees the rate alone, and so does
+ * anyone whose trend has met their goal: "Slower than your target" would ask
+ * them to go on. Where 1,200 kcal decides the pace and not the pace picked,
+ * the target is what 1,200 kcal loses, and the card says so as Settings does:
+ * held to the pace picked, someone eating exactly their target read "Slower
+ * than your target" for good.
  *
  * Weekly averages are the figure a daily weigher and a weekly one can
  * both compare: one morning swings by more than a week's real change.
@@ -69,7 +76,8 @@ function comparison(
 export default function WeightRateCard({
   points,
   unit,
-  targetKgPerWeek,
+  targetKgPerWeek: pickedKgPerWeek,
+  flooredPaceKg = null,
   hideNumber,
   today,
 }: {
@@ -77,6 +85,9 @@ export default function WeightRateCard({
   unit: BodyWeightUnit;
   /** The user's attested weekly rate, signed kg, or null. */
   targetKgPerWeek: number | null;
+  /** What the target loses where the lowest target decides it, or null
+   *  (`savedPaceAtFloor`). */
+  flooredPaceKg?: number | null;
   hideNumber: boolean;
   today: Date;
 }) {
@@ -85,6 +96,14 @@ export default function WeightRateCard({
   const weeks = weeklyWeightAverages(points, { today });
   if (!rate && weeks.length === 0) return null;
 
+  const floored = pickedKgPerWeek === null ? null : flooredPaceKg;
+  // A floor that holds the weight steady leaves no rate to be held to.
+  const targetKgPerWeek =
+    floored === null
+      ? pickedKgPerWeek
+      : flooredPaceLabel(floored, unit) === null
+        ? null
+        : -floored;
   const rateUnit = bodyWeightRateUnit(unit);
   const spanWeeks = rate
     ? Math.round(
@@ -127,7 +146,9 @@ export default function WeightRateCard({
 
       {rate && (
         <div className="space-y-2">
-          <div className="grid grid-cols-2 gap-2">
+          {/* Side by side while "last 4 weeks", which stays together, fits
+              its half: at 200% text it ran over the target's. */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6.5rem),1fr))] gap-2">
             <div className="min-w-0">
               <span className="block whitespace-nowrap text-h2 font-extrabold font-figure text-foreground">
                 {signed(rate.kgPerWeek, unit, 2)}
@@ -149,6 +170,11 @@ export default function WeightRateCard({
           </div>
           {verdict && (
             <p className="text-sm font-semibold text-foreground">{verdict}</p>
+          )}
+          {floored !== null && (
+            <p className="text-sm text-muted-foreground text-pretty">
+              <InlineNumerals>{flooredPaceLine(floored, unit)}</InlineNumerals>
+            </p>
           )}
         </div>
       )}

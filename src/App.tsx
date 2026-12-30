@@ -20,6 +20,7 @@ import { logger } from "@/lib/logger";
 import { holdForFirstScreen } from "@/lib/firstScreen";
 import { initialPathIsHome } from "@/lib/perfTelemetry";
 import { flushOnAppResume } from "@/lib/flushOnAppResume";
+import { PLAN_MOVED_EVENT } from "@/lib/deficitStopped";
 import { CONNECTED_TRAINING_RELEASED } from "@/lib/connectedTrainingRelease";
 import { DistanceUnitProvider } from "@/hooks/useDistanceUnit";
 import { LiftUnitProvider } from "@/hooks/useLiftUnit";
@@ -493,6 +494,18 @@ function AppRoutes() {
       window.removeEventListener("storage", resumeWater);
     };
   }, [uid]);
+
+  // A weigh-in that ends a loss writes the new plan on the server, not in
+  // the app's copy, so the copy is read again (`deficitStopped.ts`).
+  useEffect(() => {
+    const readAgain = () => {
+      refreshProfile().catch((err: unknown) =>
+        logger.warn("[App] profile refresh after a weigh-in failed", err)
+      );
+    };
+    window.addEventListener(PLAN_MOVED_EVENT, readAgain);
+    return () => window.removeEventListener(PLAN_MOVED_EVENT, readAgain);
+  }, [refreshProfile]);
 
   // Keep one splash mounted across the three branches. Only look for
   // Home if the router can actually show it. A consent or deletion

@@ -6,6 +6,7 @@ import { m } from "framer-motion";
 import {
   bodyWeightRateUnit,
   formatBodyWeight,
+  formatBodyWeightDelta,
   formatWeightInUnit,
   kgToLb,
   lbToKg,
@@ -20,6 +21,10 @@ import { ACTIVITY_LABELS } from "@/lib/tdee";
 import type { ActivityLevel, TDEEResult } from "@/lib/tdee";
 import {
   buildGoalWeightPersistPayload,
+  buildKeptGoalPayload,
+  directionForTarget,
+  goalReachedOffer,
+  MAINTAIN_DEADBAND_KG,
   type ActivityLevelSource,
   type GoalWeightPlan,
 } from "@/lib/goalWeightPlan";
@@ -35,6 +40,7 @@ import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { usePlannedTraining } from "@/hooks/usePlannedTraining";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Button } from "@/components/ui/Button";
+import InlineNumerals from "@/components/ui/InlineNumerals";
 import { IconButton } from "@/components/ui/IconButton";
 import { resolveTargetDrift, shouldShowTargetDrift } from "@/lib/targetDrift";
 import AccordionSection from "@/components/AccordionSection";
@@ -58,6 +64,14 @@ import { targetLeavesLittle } from "@/lib/foodAfterTraining";
 import { cutRateKg } from "@/lib/raceBuildCut";
 import { useLowTargetKept } from "@/hooks/useLowTargetOffer";
 import { MIN_TARGET_CALORIES } from "@/lib/macroConstants";
+import {
+  flooredPaceLine,
+  learnedPaceAtFloor,
+  paceAtFloor,
+} from "@/lib/paceAtFloor";
+import { appliedLearnedTarget, type CapState } from "@/lib/adaptiveTarget";
+import { getNutritionPhase } from "@/lib/nutritionPhase";
+import { mirrorProgramGoal } from "@/lib/resolveProgramGoalMirror";
 import DeficitBmiNotice from "@/components/nutrition/DeficitBmiNotice";
 
 interface NutritionSectionProps {
@@ -73,6 +87,10 @@ interface NutritionSectionProps {
   setGoalWeightKg: (v: number) => void;
   weeklyRateKg: number;
   setWeeklyRateKg: (v: number) => void;
+  /** The goal or pace was changed here and is not saved yet. Until then the
+   *  plan is the stored one, and nothing else saved here may turn it round
+   *  (`buildKeptGoalPayload`). */
+  goalEdited?: boolean;
   goalPlan: GoalWeightPlan;
   /** The engine's own result type rather than a hand-copied shape — the
    *  inline duplicate here silently omitted every field added to TDEEResult
@@ -108,6 +126,7 @@ export default function NutritionSection({
   setGoalWeightKg,
   weeklyRateKg,
   setWeeklyRateKg,
+  goalEdited = false,
   goalPlan,
   tdee,
   updateProfile,
@@ -129,6 +148,21 @@ export default function NutritionSection({
   /** A level on its way to the profile: the stored target is the old one's
    *  until then, which is not the body having changed. */
   const [savingLevel, setSavingLevel] = useState(false);
+  /** The plan with something other than the goal changed. */
+  const planWith = (change: {
+    activityLevel?: ActivityLevel;
+    customCalorieTarget?: number;
+  }) => {
+    const body = { ...profile, age, activityLevel, ...change };
+    return goalEdited
+      ? buildGoalWeightPersistPayload({
+          profile: body,
+          currentKg,
+          targetKg: goalWeightKg,
+          rateKgPerWeek: weeklyRateKg,
+        })
+      : buildKeptGoalPayload(body);
+  };
   const saveLevel = async (
     level: ActivityLevel,
     activityLevelSource: ActivityLevelSource
@@ -140,12 +174,7 @@ export default function NutritionSection({
     setSavingLevel(true);
     // The level and the target it gives in one save. Saved apart, the drift
     // notice below stood in between and said the body had changed.
-    const { payload } = buildGoalWeightPersistPayload({
-      profile: { ...profile, age, activityLevel: level },
-      currentKg,
-      targetKg: goalWeightKg,
-      rateKgPerWeek: weeklyRateKg,
-    });
+    const { payload } = planWith({ activityLevel: level });
     const result = await updateProfile({
       ...payload,
       activityLevel: level,
@@ -192,12 +221,7 @@ export default function NutritionSection({
       : `${chosen ? "You chose this level. " : ""}Your plan has ${planWeek}, which works out at ${ACTIVITY_SHORT_NAMES[planLevel]}.`;
 
   const overrideRecipe = (customCalorieTarget?: number) =>
-    buildGoalWeightPersistPayload({
-      profile: { ...profile, age, activityLevel, customCalorieTarget },
-      currentKg,
-      targetKg: goalWeightKg,
-      rateKgPerWeek: weeklyRateKg,
-    });
+    planWith({ customCalorieTarget });
 
   /* The stored target was set from the body the user had at the time;
      `tdee.tdee` is maintenance for the body they have now. A cut therefore
@@ -232,11 +256,23 @@ export default function NutritionSection({
     tdee.tdee,
     profile?.weeklyRateKg
   );
+  /* The plan stored is still the one that got them here, and the one on this
+     screen is maintenance: Home asks once, and this is where the answer can
+     still be changed. */
+  const reached =
+    !!onRecalculate &&
+    !savingLevel &&
+    !goalEdited &&
+    adaptiveStatus.kind !== "manual" &&
+    goalReachedOffer(profile) !== null;
   const showDrift =
     !!onRecalculate &&
     !savingLevel &&
+    !reached &&
     shouldShowTargetDrift({
       drift,
+      freshTargetCalories: tdee.targetCalories,
+      storedTargetCalories: profile.targetCalories,
       isManualOverride: adaptiveStatus.kind === "manual",
       isAdaptiveEngaged: adaptiveStatus.kind === "adapting",
     });
@@ -252,12 +288,24 @@ export default function NutritionSection({
       : null;
   const weightUnit = resolveBodyWeightUnit(profile.preferredWeightUnit);
   const rateUnit = bodyWeightRateUnit(weightUnit);
+  /* The weigh-in it was read from, not "goal reached": Progress reads the
+     trend, which says how far there is to go for weeks after one. */
+  const withinGoal =
+    weightUnit === "kg"
+      ? `${MAINTAIN_DEADBAND_KG} kg`
+      : formatBodyWeightDelta(MAINTAIN_DEADBAND_KG, weightUnit);
   /* The target in force against what the body uses at rest, for the goal as
      it is being set: a learned target as it was last applied, else the one
      on this screen. */
   const learnedTarget =
     adaptiveStatus.kind === "adapting"
-      ? profile.adaptiveCapState?.lastApplied
+      ? (appliedLearnedTarget(profile.adaptiveCapState) ?? undefined)
+      : undefined;
+  /* What a blank override gives a member whose target has adapted. */
+  const learnedWithoutOverride =
+    adaptiveCalorieStatus({ ...profile, customCalorieTarget: 0 }, isPro)
+      .kind === "adapting"
+      ? (appliedLearnedTarget(profile.adaptiveCapState) ?? undefined)
       : undefined;
   const settingGoal: UserProfile = {
     ...profile,
@@ -272,6 +320,18 @@ export default function NutritionSection({
     },
   };
   const targetInForce = learnedTarget ?? tdee.targetCalories;
+  /* What the target loses where 1,200 kcal, and not the pace, decides it. An
+     adapting target is held up against the burn it has learned. */
+  const learnedBurn =
+    learnedTarget !== undefined
+      ? (profile.adaptiveCapState as CapState).maintenance
+      : undefined;
+  const floored =
+    adaptiveStatus.kind === "manual"
+      ? null
+      : learnedBurn
+        ? learnedPaceAtFloor(goalPlan, learnedBurn)
+        : paceAtFloor(goalPlan, tdee);
   const leavesLittle =
     tdee.deficit < 0 && !planPending
       ? targetLeavesLittle(settingGoal, targetInForce, planned, logged)
@@ -590,14 +650,19 @@ export default function NutritionSection({
               </span>
             ) : (
               <span className="ml-auto text-xs font-mono tabular-nums font-medium text-foreground">
-                {withSign(
-                  goalPlan.dailyOffset,
-                  formatCalories(Math.abs(goalPlan.dailyOffset))
-                )}{" "}
+                {withSign(tdee.deficit, formatCalories(Math.abs(tdee.deficit)))}{" "}
                 {CALORIE_UNIT}/day
               </span>
             )}
           </div>
+
+          {floored !== null && (
+            <p className="text-xs text-muted-foreground text-pretty">
+              <InlineNumerals>
+                {flooredPaceLine(floored, weightUnit)}
+              </InlineNumerals>
+            </p>
+          )}
 
           {goalPlan.deficitBlockedByBmi && <DeficitBmiNotice />}
 
@@ -663,7 +728,7 @@ export default function NutritionSection({
                   adaptiveStatus,
                   // The learned value, so the line can't claim the formula
                   // figure above it is the adapted one.
-                  profile?.adaptiveCapState?.lastApplied,
+                  learnedTarget,
                   isPro
                 )}
                 {storedInUse !== null && (
@@ -705,6 +770,31 @@ export default function NutritionSection({
                     )}
                   </div>
                 )}
+              {reached && (
+                <div className="pt-2 space-y-2">
+                  <p className="text-micro leading-snug text-muted-foreground text-pretty">
+                    Your last weigh-in is{" "}
+                    {directionForTarget(
+                      profile.weightKg ?? 0,
+                      profile.goalWeightKg ?? 0
+                    ) === "maintain"
+                      ? `within ${withinGoal} of`
+                      : "past"}{" "}
+                    your goal, so this works out at maintenance.
+                  </p>
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    className="py-2"
+                    onClick={() => {
+                      haptic("medium");
+                      onRecalculate?.();
+                    }}
+                  >
+                    Switch to maintenance
+                  </Button>
+                </div>
+              )}
               {showDrift && drift && (
                 <div className="pt-2 space-y-2">
                   <p className="text-micro leading-snug text-warning-strong">
@@ -879,16 +969,27 @@ export default function NutritionSection({
               key={profile.uid}
               value={profile.customCalorieTarget || undefined}
               calculatedTarget={overrideRecipe().formulaTdee.targetCalories}
+              learnedTarget={learnedWithoutOverride}
               onSave={(customCalorieTarget) => {
                 const { payload } = overrideRecipe(customCalorieTarget);
                 // Undefined is stripped by the guarded merge and cannot clear
                 // a stored override. Zero is the existing no-override value
                 // understood by both the client and server target resolvers.
                 // Persist the stored targets together, including on reset.
+                // Back on a calculated target with the goal reached, that is
+                // maintenance, so the plan it belongs to is saved with it.
+                const plan =
+                  !customCalorieTarget &&
+                  payload.program.goal !== getNutritionPhase(profile)
+                    ? payload
+                    : null;
+                if (plan)
+                  void mirrorProgramGoal(profile.uid, plan.program.goal);
                 return updateProfile({
                   customCalorieTarget: customCalorieTarget ?? 0,
                   targetCalories: payload.targetCalories,
                   targetProtein: payload.targetProtein,
+                  ...plan,
                 });
               }}
             />

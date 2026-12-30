@@ -27,8 +27,8 @@ vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 import FoodSuggestionsDropdown, {
   type OnlineSearch,
   type QuickAddSection,
-  type OFFResult,
 } from "../FoodSuggestionsDropdown";
+import type { OFFResult } from "@/lib/offSearch";
 import type { QuickAddItem } from "@/lib/quickAddOrder";
 
 function makePantry(over: Partial<PantrySuggestion> = {}): PantrySuggestion {

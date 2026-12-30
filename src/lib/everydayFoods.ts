@@ -63,7 +63,7 @@ const FOODS: readonly Entry[] = [
     "3 goujons",
     35,
   ],
-  // CoFID’s frozen chicken kiev, baked.
+  // CoFID’s older survey of meat products: frozen, baked.
   ["chicken kiev|chicken kyiv|kiev|kyiv", 268, 19, 11, 17, 130, "1 kiev"],
   [
     "fried chicken|southern fried chicken",
@@ -99,15 +99,8 @@ const FOODS: readonly Entry[] = [
   ["chips", 214, 3.5, 33.2, 8.4, 165, "1 portion", 10],
   ["oven chips", 189, 3.2, 35.3, 4.9, 165, "1 portion", 10],
   ["potato wedges|wedges", 176, 2.8, 30.6, 5.5, 150, "1 portion", 25],
-  [
-    "sweet potato fries|sweet potato wedges",
-    139,
-    2.9,
-    24.7,
-    3.9,
-    120,
-    "1 portion",
-  ],
+  ["sweet potato fries", 139, 2.9, 24.7, 3.9, 120, "1 portion", 5],
+  ["sweet potato wedges", 139, 2.9, 24.7, 3.9, 120, "1 portion", 25],
   ["hash browns", 190, 2.5, 28.1, 8.3, 45, "1 hash brown"],
   ["potato waffles", 190, 2.5, 28.1, 8.3, 56, "1 waffle"],
   ["sausage rolls", 352, 8.4, 27, 24.1, 100, "1 sausage roll"],
@@ -126,7 +119,7 @@ const FOODS: readonly Entry[] = [
   ["cornish pasty|pasty", 278, 7, 24, 17.8, 180, "1 pasty"],
   ["cheese and onion pasty|cheese pasty", 327, 8.2, 30.4, 20, 130, "1 pasty"],
   [
-    "steak bake|steak slice|chicken bake|chicken slice",
+    "steak bake|steak slice|chicken bake|chicken and mushroom slice|chicken and mushroom bake",
     289,
     8.1,
     23.9,
@@ -157,8 +150,21 @@ const FOODS: readonly Entry[] = [
     30,
   ],
   ["doner kebab|donner kebab", 248, 14.1, 12.5, 16, 300, "1 kebab"],
-  ["bbq ribs|ribs|spare ribs", 281, 26.3, 5.8, 17.1, 200, "1 portion"],
-  ["crispy duck|duck pancakes", 331, 27.9, 0.3, 24.2, 100, "1 portion"],
+  ["bbq ribs|ribs|spare ribs", 281, 26.3, 5.8, 17.1, 200, "1 portion", 40],
+  ["crispy duck", 331, 27.9, 0.3, 24.2, 100, "1 portion"],
+  // 25 g of the duck above, a 15 g pancake and hoisin sauce in each.
+  [
+    "duck pancakes|crispy duck pancakes|hoisin duck pancakes",
+    271,
+    17.8,
+    17.8,
+    13.3,
+    135,
+    "3 pancakes",
+    45,
+  ],
+  ["prawn toast|sesame prawn toast", 382, 12.9, 16.7, 29.8, 60, "3 toasts", 20],
+  ["saveloy", 296, 13.8, 10.8, 22.3, 65, "1 saveloy"],
   ["scampi", 243, 10.6, 22.2, 13, 120, "1 portion", 12],
 
   // ── Burgers and buns ──
@@ -216,7 +222,7 @@ const FOODS: readonly Entry[] = [
   ["special k", 373, 11.8, 83.4, 1.4, 30],
   ["bran flakes", 333, 9.6, 73.3, 2.2, 30],
   ["fruit and fibre|fruit n fibre", 348, 8, 70.3, 5.8, 40],
-  ["shreddies", 333, 9.6, 73.3, 2.2, 40],
+  ["shreddies", 339, 8.7, 75.7, 2.3, 40],
   [
     "ready brek|instant porridge|instant oats",
     95,
@@ -254,7 +260,7 @@ const FOODS: readonly Entry[] = [
   // Label (Sainsbury’s).
   ["brioche|brioche bun", 287, 9.2, 45.5, 6.8, 50, "1 bun"],
   ["chapatis|roti|rotis", 202, 7.3, 43.7, 1, 45, "1 chapati"],
-  ["breadsticks", 389, 10.9, 72.9, 8.1, 20, "4 breadsticks", 5],
+  ["breadsticks|bread sticks", 389, 10.9, 72.9, 8.1, 20, "4 breadsticks", 5],
   ["cream crackers", 445, 8.9, 69.7, 16.4, 24, "3 crackers", 8],
   ["oatcakes", 453, 9.3, 62.8, 20, 20, "2 oatcakes", 10],
   ["ryvita|crispbread", 284, 8.6, 63.4, 1.4, 20, "2 slices", 10],
@@ -267,7 +273,7 @@ const FOODS: readonly Entry[] = [
   ["lamb chops|lamb cutlet", 305, 26.5, 0, 22.1, 70, "1 chop"],
   ["chicken drumsticks|drumsticks", 185, 25.8, 0, 9.1, 60, "1 drumstick"],
   ["chicken leg", 236, 20.9, 0, 16.9, 140, "1 leg"],
-  ["turkey slices", 114, 23, 1.2, 1.9, 60, "3 slices", 20],
+  ["turkey slices|chicken slices", 114, 23, 1.2, 1.9, 60, "3 slices", 20],
   ["corned beef", 205, 25.9, 1, 10.9, 70, "2 slices", 35],
   ["salami", 438, 20.9, 0.5, 39.2, 25, "5 slices", 5],
   ["pepperoni", 504, 25.1, 1.9, 44, 25, "10 slices", 2.5],
@@ -282,6 +288,7 @@ const FOODS: readonly Entry[] = [
   ["sea bass|seabass", 154, 23.2, 0, 6.8, 120, "1 fillet"],
   ["trout", 150, 23.8, 0, 6.1, 120, "1 fillet"],
   ["plaice", 99, 21.3, 0, 1.6, 130, "1 fillet"],
+  ["lemon sole|dover sole|sole", 91, 21.5, 0, 0.6, 130, "1 fillet"],
   ["kippers", 245, 21.7, 0, 17.6, 130, "1 fillet"],
   ["mussels", 104, 17.7, 3.5, 2.2, 90, "1 portion", 7],
   ["quorn|quorn pieces|quorn mince", 73, 14, 1.1, 1.4, 100, "100g"],
@@ -294,6 +301,8 @@ const FOODS: readonly Entry[] = [
     50,
     "1 sausage",
   ],
+  ["venison|venison steak", 165, 35.6, 0, 2.5, 150, "150g cooked"],
+  ["spanish omelette|spanish tortilla", 112, 5.6, 5.9, 7.6, 200, "1 portion"],
   ["egg whites", 52, 13, 0, 0, 33, "1 white"],
   ["egg yolk", 360, 16.7, 0, 32.6, 17, "1 yolk"],
 
@@ -304,6 +313,7 @@ const FOODS: readonly Entry[] = [
   ["dry couscous", 364, 12, 79.2, 2.1, 60, "60g dry"],
   ["dry lentils", 311, 25.6, 51.2, 1.8, 60, "60g dry"],
   ["dry quinoa", 309, 13.8, 55.7, 5, 60, "60g dry"],
+  ["dry bulgur wheat", 352, 10.6, 77.8, 2, 60, "60g dry"],
   ["raw chicken|raw chicken breast", 106, 24, 0, 1.1, 180, "180g raw"],
   ["raw mince|raw beef mince", 225, 19.7, 0, 16.2, 125, "125g raw"],
   ["raw salmon", 217, 20.4, 0, 15, 150, "150g raw"],
@@ -312,8 +322,9 @@ const FOODS: readonly Entry[] = [
   ["turkey mince", 176, 28.6, 0, 6.8, 125, "125g cooked"],
 
   // ── Rice, pulses and potatoes ──
-  // Quinoa, cooked: US Department of Agriculture.
+  // Quinoa and bulgur, cooked: US Department of Agriculture.
   ["quinoa", 120, 4.4, 21.3, 1.9, 150, "150g cooked"],
+  ["bulgur wheat|bulgur|bulgar wheat", 83, 3.1, 18.6, 0.2, 150, "150g cooked"],
   ["pilau rice", 134, 2.5, 24.3, 3.7, 180, "1 portion"],
   ["baked beans|beans", 81, 5, 15, 0.5, 200, "1/2 tin"],
   [
@@ -384,7 +395,8 @@ const FOODS: readonly Entry[] = [
     350,
     "1 portion",
   ],
-  ["ravioli|tortellini", 200, 10.1, 31.3, 4.7, 200, "1 portion"],
+  ["ravioli", 200, 10.1, 31.3, 4.7, 200, "1 portion", 12],
+  ["tortellini", 200, 10.1, 31.3, 4.7, 200, "1 portion", 5],
   ["risotto|mushroom risotto", 139, 3.8, 18.5, 6.1, 300, "1 portion"],
   ["enchiladas", 153, 9.6, 11.1, 8.2, 150, "1 enchilada"],
   ["cauliflower cheese", 97, 5.3, 6.2, 5.9, 200, "1 portion"],
@@ -467,10 +479,16 @@ const FOODS: readonly Entry[] = [
   ["guacamole", 128, 1.4, 2.2, 12.7, 60, "1 portion"],
   ["tzatziki|raita", 76, 3.4, 3.4, 5.5, 60, "1 portion"],
   ["sweetcorn", 78, 2.6, 13.9, 1.7, 80],
+  ["baby corn|baby sweetcorn", 31, 2.2, 4.6, 0.6, 80, "1 portion", 12],
   ["mixed vegetables|mixed veg|vegetables|veg|veggies", 42, 3.3, 6.6, 0.5, 90],
   ["roast parsnips|parsnips", 158, 2.4, 28.8, 4.5, 90, "1 portion", 45],
   ["beetroot", 53, 1.6, 11.6, 0.3, 60, "2 beetroot", 30],
   ["brussels sprouts|sprouts", 32, 3.1, 4.2, 0.4, 90, "1 portion", 10],
+  ["swede|mashed swede|neeps", 26, 0.7, 5.8, 0.1, 90],
+  ["turnip", 12, 0.6, 2, 0.2, 90],
+  ["yam", 118, 1.6, 29.3, 0.2, 150, "1 portion"],
+  ["plantain|fried plantain", 267, 1.5, 47.5, 9.2, 120, "1 portion"],
+  ["okra", 16, 1.8, 1.9, 0.2, 80],
   ["leeks", 16, 1.2, 2.5, 0.2, 80],
   ["butternut squash", 39, 1.4, 8.4, 0.2, 80],
   ["olives", 103, 0.9, 0, 11, 30, "10 olives", 3],
@@ -514,7 +532,7 @@ const FOODS: readonly Entry[] = [
     "1 pot",
   ],
   [
-    "fruit yogurt|fruit yoghurt|strawberry yogurt|strawberry yoghurt",
+    "fruit yogurt|fruit yoghurt|strawberry yogurt|strawberry yoghurt|activia",
     78,
     4.2,
     13.7,
@@ -522,9 +540,20 @@ const FOODS: readonly Entry[] = [
     125,
     "1 pot",
   ],
+  ["muller light|diet yogurt|diet yoghurt", 59, 4.8, 10.1, 0.2, 160, "1 pot"],
+  ["muller corner|fruit corner", 106, 4.1, 16.2, 3.2, 135, "1 pot"],
+  ["crunch corner", 148, 4.2, 21.5, 5.6, 135, "1 pot"],
   // Label.
-  ["skyr", 60, 10, 4, 0.2, 150, "1 pot"],
-  ["fromage frais", 99, 5.8, 13.2, 2.9, 50, "1 pot"],
+  [
+    "skyr|protein yogurt|protein yoghurt|high protein yogurt|high protein yoghurt",
+    60,
+    10,
+    4,
+    0.2,
+    150,
+    "1 pot",
+  ],
+  ["fromage frais|petits filous|petit filous", 99, 5.8, 13.2, 2.9, 50, "1 pot"],
   ["quark", 74, 14.6, 4, 0, 100, "100g"],
   ["custard", 98, 2.7, 16.3, 2.9, 120, "1 portion"],
   ["double cream", 496, 1.6, 1.7, 53.7, 30, "2 tbsp"],
@@ -545,6 +574,21 @@ const FOODS: readonly Entry[] = [
   ],
   ["brown sauce|hp sauce", 98, 1.2, 22.2, 0.1, 15, "1 tbsp"],
   ["bbq sauce|barbecue sauce", 140, 1, 36.1, 0.1, 15, "1 tbsp"],
+  ["curry sauce|chip shop curry sauce", 92, 1.1, 9.8, 5.7, 100, "1 portion"],
+  ["mango chutney|chutney", 189, 0.7, 48.3, 0.1, 15, "1 tbsp"],
+  [
+    "mustard|english mustard|dijon mustard|wholegrain mustard",
+    139,
+    7.1,
+    9.7,
+    8.2,
+    5,
+    "1 tsp",
+  ],
+  ["mint sauce", 101, 1.6, 21.5, 0, 10, "2 tsp"],
+  ["tartare sauce|tartar sauce", 299, 1.3, 17.9, 24.6, 15, "1 tbsp"],
+  ["horseradish sauce|horseradish", 153, 2.5, 17.9, 8.4, 10, "2 tsp"],
+  ["lemon juice|lemon|lime|lime juice", 7, 0.3, 1.6, 0, 15, "1 tbsp"],
   ["chilli sauce", 40, 1.3, 7.3, 0.8, 15, "1 tbsp"],
   ["syrup|golden syrup", 298, 0.3, 79, 0, 20, "1 tbsp"],
   ["soy sauce", 79, 3, 17.9, 0, 15, "1 tbsp"],
@@ -610,6 +654,25 @@ const FOODS: readonly Entry[] = [
   ],
   ["dark chocolate|plain chocolate", 510, 5, 63.5, 28, 30, "3 squares", 10],
   ["white chocolate", 529, 8, 58.3, 30.9, 30, "4 squares", 7.5],
+  ["wispa", 519, 7.3, 56, 31.1, 36, "1 bar"],
+  ["twirl", 519, 7.3, 56, 31.1, 43, "2 fingers"],
+  ["flake", 519, 7.3, 56, 31.1, 32, "1 bar"],
+  ["freddo", 519, 7.3, 56, 31.1, 18, "1 bar"],
+  ["yorkie", 519, 7.3, 56, 31.1, 46, "1 bar"],
+  ["curly wurly", 493, 4.2, 70.2, 23.6, 21.5, "1 bar"],
+  ["rolos", 493, 4.2, 70.2, 23.6, 52, "1 tube", 5.2],
+  ["picnic bar|lion bar", 501, 5.2, 66.2, 25.8, 48, "1 bar"],
+  [
+    "chocolates|quality street|celebrations|heroes|roses",
+    447,
+    4.9,
+    62.9,
+    21.3,
+    27,
+    "3 chocolates",
+    9,
+  ],
+  ["after eights", 431, 3.7, 71.9, 16.3, 24, "3 mints", 8],
   // Mars bar: label.
   ["mars bar|mars", 448, 4.3, 69, 17, 51, "1 bar"],
   ["snickers", 479, 7.5, 52.1, 28.2, 48, "1 bar"],
@@ -621,7 +684,7 @@ const FOODS: readonly Entry[] = [
   ["creme egg", 425, 4, 71, 15.9, 40, "1 egg"],
   ["penguin|club biscuit", 509, 5.5, 61.1, 28.6, 24.5, "1 bar"],
   [
-    "sweets|wine gums|haribo|jelly sweets",
+    "sweets|wine gums|haribo|jelly sweets|fruit pastilles",
     324,
     6.5,
     79.5,
@@ -632,6 +695,10 @@ const FOODS: readonly Entry[] = [
   ],
   ["jelly babies", 324, 6.5, 79.5, 0, 36, "6 sweets", 6],
   ["marshmallows", 327, 3.9, 83.1, 0, 20, "4 marshmallows", 5],
+  ["toffees", 387, 2.1, 62.9, 15.9, 24, "3 toffees", 8],
+  ["mints|polos|mint imperials", 393, 0.5, 102.7, 0.7, 6, "3 mints", 2],
+  ["liquorice allsorts|liquorice", 349, 3.7, 76.7, 5.2, 30, "5 sweets", 6],
+  ["turkish delight", 295, 0.6, 77.9, 0, 30, "2 pieces", 15],
   ["fudge", 435, 3.4, 80.8, 13.1, 20, "2 pieces", 10],
 
   // ── Puddings and cakes ──
@@ -673,6 +740,7 @@ const FOODS: readonly Entry[] = [
     60,
     "1 slice",
   ],
+  ["fruit cake|christmas cake", 334, 4.5, 55.2, 12.1, 70, "1 slice"],
   ["jam tarts", 353, 3.2, 58.2, 13.5, 35, "1 tart"],
   ["custard tart|egg custard", 275, 5.8, 25.2, 17.4, 90, "1 tart"],
   ["banana split", 205, 2.3, 23.9, 11.8, 200, "1 sundae"],
@@ -682,6 +750,15 @@ const FOODS: readonly Entry[] = [
   ["chocolate eclair|eclair", 387, 6.1, 28.2, 28.5, 40, "1 eclair"],
   ["bakewell tart", 411, 3.1, 65.9, 16.8, 45, "1 tart"],
   ["ice cream cone|cornetto", 292, 3.5, 39.6, 14.4, 60, "1 cone"],
+  // CoFID’s luxury ice cream, which names the brand.
+  [
+    "ben and jerry's|ben & jerry's|ben and jerrys|haagen dazs",
+    262,
+    4.2,
+    32.2,
+    13.9,
+    100,
+  ],
   ["magnum|choc ice", 336, 3.9, 34.9, 21.1, 70, "1 ice cream"],
   ["ice lolly|lolly", 73, 0.1, 18.6, 0.3, 73, "1 lolly"],
 
@@ -703,7 +780,8 @@ const FOODS: readonly Entry[] = [
   ["blackberries", 27, 1.1, 5.6, 0.2, 80, "80g", 5],
   ["pomegranate", 51, 1.3, 11.8, 0.2, 80],
   ["fruit cocktail|tinned fruit", 45, 0.4, 11.7, 0, 120, "1 portion"],
-  ["fruit salad", 59, 0.7, 14.3, 0.3, 150, "1 bowl"],
+  ["dried fruit|dried mixed fruit|sultanas", 268, 2.3, 68.1, 0.4, 30],
+  ["fruit salad|fruit|mixed fruit", 59, 0.7, 14.3, 0.3, 150, "1 bowl"],
 
   // ── Nuts and nibbles ──
   ["mixed nuts", 581, 23.8, 11.6, 49.1, 30],
@@ -711,6 +789,18 @@ const FOODS: readonly Entry[] = [
   ["brazil nuts", 683, 14.3, 3.1, 68.2, 30, "6 nuts", 5],
   ["hazelnuts", 650, 14.1, 6, 63.5, 30, "30g", 1],
   ["pecans", 689, 9.2, 5.8, 70.1, 30, "30g", 1.5],
+  // Corn snacks and potato rings, by the names people know them by.
+  ["wotsits|quavers|skips", 526, 6, 60.8, 30.4, 20, "1 bag", 1],
+  ["monster munch", 526, 6, 60.8, 30.4, 20, "1 bag", 2.5],
+  ["hula hoops", 480, 3.6, 70.5, 22.4, 24, "1 bag", 0.8],
+  [
+    "sweet popcorn|toffee popcorn|sweet and salty popcorn|butterkist",
+    469,
+    6.9,
+    60.7,
+    23.8,
+    30,
+  ],
   ["pringles", 519, 4.3, 57.4, 31.8, 30, "15 crisps", 2],
   ["bombay mix", 503, 18.8, 35.1, 32.9, 30],
   ["pork scratchings", 606, 47.9, 0.2, 46, 30],
@@ -731,7 +821,7 @@ const DRINKS: readonly Entry[] = [
   ["chocolate milk", 72, 3.6, 11.7, 1.5, 330],
   ["milkshake", 88, 3.7, 15.3, 1.8, 330],
   ["horlicks|ovaltine", 83, 4.1, 13.5, 1.8, 250, "1 mug"],
-  ["water|sparkling water|tap water", 0, 0, 0, 0, 250],
+  ["water|sparkling water|tap water|soda water", 0, 0, 0, 0, 250],
   // The other sugar-reduced soft drinks are counted as lemonade.
   [
     "lemonade|7up|7 up|sprite|fanta|tango|dr pepper|irn bru|irn-bru|ginger beer|ginger ale|fizzy drink",
@@ -743,7 +833,7 @@ const DRINKS: readonly Entry[] = [
     "1 can",
   ],
   ["tonic water|tonic", 22, 0, 5.9, 0, 150],
-  ["squash|orange squash|cordial", 7, 0, 1.8, 0, 250],
+  ["squash|orange squash|cordial|lime and soda", 7, 0, 1.8, 0, 250],
   ["lucozade", 60, 0, 16, 0, 380, "1 bottle"],
   // Lucozade Sport and SiS GO Isotonic gel: labels.
   [
@@ -789,8 +879,19 @@ const DRINKS: readonly Entry[] = [
   ["port", 157, 0.1, 12, 0, 50, "1 glass"],
   ["sherry", 116, 0.1, 5.9, 0, 50, "1 glass"],
   ["vodka|gin|whisky|whiskey|rum|brandy|tequila", 222, 0, 0, 0, 25, "1 single"],
-  // 25 ml of gin and 150 ml of tonic, from the two rows above.
+  // 25 or 50 ml of a spirit and 150 ml of tonic or soda water, from the
+  // rows above.
   ["gin and tonic|g and t|vodka tonic", 51, 0, 5.1, 0, 175, "1 glass"],
+  [
+    "vodka and soda|vodka soda|vodka lime and soda|gin and soda|whisky and soda",
+    32,
+    0,
+    0,
+    0,
+    175,
+    "1 glass",
+  ],
+  ["double gin and tonic|double g and t", 72, 0, 4.4, 0, 200, "1 glass"],
   ["baileys|irish cream", 305, 3, 21.8, 13, 50, "1 glass"],
 ];
 
@@ -842,8 +943,17 @@ const PLATES: readonly (readonly [
     25,
     "1 sandwich (159g)",
   ],
-  // McDonald’s UK.
-  ["double cheeseburger", 445, 26, 32, 23, "1 burger (155g)"],
+  // McDonald’s UK: its calories today, beside an earlier listing’s macros.
+  ["double cheeseburger", 438, 26, 32, 23, "1 burger (155g)"],
+  ["sausage and egg mcmuffin", 423, 25, 27, 24, "1 McMuffin"],
+  [
+    "bacon and egg mcmuffin|egg mcmuffin|mcmuffin",
+    335,
+    21,
+    27,
+    16,
+    "1 McMuffin",
+  ],
   // CoFID’s sandwiches, by the pack.
   [
     "blt|bacon lettuce and tomato sandwich",
@@ -888,8 +998,25 @@ const PLATES: readonly (readonly [
     18,
     "1 plate (360g)",
   ],
+  // 130 g of coated chicken breast, 150 g of curry sauce and 180 g of rice.
+  [
+    "chicken katsu curry|katsu curry|chicken katsu",
+    670,
+    29,
+    86,
+    24,
+    "1 plate (460g)",
+  ],
+  // 90 g of chicken, onions and peppers in a tortilla.
+  ["chicken fajitas|fajitas", 263, 19, 26, 10, "1 fajita (135g)"],
+  // 150 g of haggis, 90 g of swede and 200 g of mash.
+  ["haggis neeps and tatties", 714, 21, 68, 41, "1 plate (440g)"],
+  // CoFID’s cone of vanilla ice cream, 90 g, and an 8 g flake.
+  ["99 flake|99 ice cream", 222, 3, 33, 9, "1 cone (98g)"],
   // CoFID’s cheese and tomato, for a pizza bought whole.
-  ["whole pizza", 952, 43, 126, 34, "1 pizza (350g)"],
+  ["whole pizza|margherita", 952, 43, 126, 34, "1 pizza (350g)"],
+  // 50 ml of tequila, 25 ml of orange liqueur and lime juice.
+  ["margarita", 192, 0, 6, 0, "1 glass (100ml)"],
   // Leaves, 30 g of dressing, Parmesan and croutons, then 100 g of chicken.
   ["caesar salad", 290, 8, 14, 22, "1 bowl (160g)"],
   ["chicken caesar salad", 438, 40, 14, 24, "1 bowl (260g)"],
@@ -905,6 +1032,8 @@ export const EVERYDAY_OTHER_NAMES: Record<string, string> = {
   "chili con carne": "chilli con carne",
   "sausage and mash": "bangers and mash",
   "sausages and mash": "bangers and mash",
+  bangers: "sausage",
+  tatties: "mashed potato",
   "jacket spud": "jacket potato",
   "baked potato": "jacket potato",
   "corn on the cob": "corn",
@@ -937,6 +1066,17 @@ export const EVERYDAY_OTHER_NAMES: Record<string, string> = {
   "fat free greek yogurt": "greek yogurt",
   "garden peas": "peas",
   "petits pois": "peas",
+  "runner beans": "green beans",
+  "mixed berries": "berries",
+  "fruit juice": "juice",
+  "cranberry juice": "juice",
+  "whey protein": "whey",
+  "whey protein powder": "whey",
+  "whey shake": "whey",
+  "fish sticks": "fish fingers",
+  "lemon drizzle cake": "cake",
+  "lemon drizzle": "cake",
+  "birthday cake": "cake",
   "green tea": "tea",
   "herbal tea": "tea",
   "peppermint tea": "tea",
@@ -946,6 +1086,9 @@ export const EVERYDAY_OTHER_NAMES: Record<string, string> = {
   "full fat milk": "milk",
   "whole milk": "milk",
   "milk chocolate": "chocolate",
+  "kiwi fruit": "kiwi",
+  kiwifruit: "kiwi",
+  "grape fruit": "grapefruit",
   // Snacks and drinks.
   doritos: "tortilla chips",
   walkers: "crisps",
@@ -968,6 +1111,8 @@ export const EVERYDAY_OTHER_NAMES: Record<string, string> = {
   fosters: "beer",
   strongbow: "cider",
   magners: "cider",
+  rose: "wine",
+  "rose wine": "wine",
   merlot: "wine",
   malbec: "wine",
   rioja: "wine",
@@ -977,6 +1122,8 @@ export const EVERYDAY_OTHER_NAMES: Record<string, string> = {
   chardonnay: "wine",
   "red bull": "energy drink",
   "monster energy": "energy drink",
+  monster: "energy drink",
+  "monster ultra": "diet coke",
 };
 
 const whole = (n: number) => Math.round(n);

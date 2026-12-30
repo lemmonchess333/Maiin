@@ -1752,7 +1752,31 @@ const PIECE_GRAMS: Record<string, number> = {
   cucumber: 200,
   grapefruit: 246,
   mango: 165,
+  cracker: 3,
+  crackers: 3,
+  "rice cake": 9,
 };
+
+/** Foods people buy by the bag or the portion. "10 chips" are ten chips; "2
+ *  crisps" are more likely two packets than 4 g, so so few are a guess. */
+const BY_THE_BAG = new Set([
+  "chips",
+  "oven chips",
+  "sweet potato fries",
+  "fries",
+  "crisps",
+  "tortilla chips",
+  "doritos",
+  "prawn crackers",
+  "wotsits",
+  "monster munch",
+  "quavers",
+  "skips",
+  "hula hoops",
+  "ravioli",
+  "tortellini",
+]);
+const FEW = 3;
 
 /** The grams of one piece when `rest` names the food itself, plural or
  *  not, and nothing it comes in. */
@@ -1817,6 +1841,10 @@ const LEADING_VOL_RE = new RegExp(
   `^(\\d+(?:\\.\\d+)?)\\s*(${VOL_UNIT_RE})\\b\\s+(?:of\\s+)?(.+)`,
   "i"
 );
+const LEADING_AMOUNT_RE = new RegExp(
+  `^(\\d+(?:\\.\\d+)?)\\s*(fl\\.?\\s*oz|${MASS_UNIT_RE}|${VOL_UNIT_RE})\\b\\s+(?:of\\s+)?(.+)`,
+  "i"
+);
 const WRITTEN_UNIT_RE = new RegExp(
   `^(fl\\.?\\s*oz|fluid\\s+ounces?|${MASS_UNIT_RE}|${VOL_UNIT_RE})\\b\\s+(?:of\\s+)?(.+)`,
   "i"
@@ -1825,11 +1853,38 @@ const TRAILING_UNIT_RE = new RegExp(
   `^(.+?)\\s+(\\d+(?:\\.\\d+)?)\\s*(fl\\.?\\s*oz|fluid\\s+ounces?|${MASS_UNIT_RE}|${VOL_UNIT_RE})$`,
   "i"
 );
+const AMOUNT = `\\d+(?:\\.\\d+)?\\s*(?:fl\\.?\\s*oz|${MASS_UNIT_RE}|${VOL_UNIT_RE})\\b`;
+
+const THOUSANDS_FIRST_RE = new RegExp(
+  `(^|[,\\n]\\s*)(\\d{1,3}),(?=\\d{3}\\s*(?:${MASS_UNIT_RE}|${VOL_UNIT_RE})\\b)`,
+  "gi"
+);
+const THOUSANDS_LAST_RE = new RegExp(
+  `(\\d{1,3}),(?=\\d{3}\\s*(?:${MASS_UNIT_RE}|${VOL_UNIT_RE})\\s*(?:$|[,\\n]))`,
+  "gi"
+);
+/** The commas inside a number taken out, so that those left stand between
+ *  foods: "1,5 bananas" is 1.5 and "1,500g potatoes" is 1500g. "2 eggs,100g
+ *  ham" keeps its comma: the 100g there has a food before it. */
+export function withoutNumberCommas(input: string): string {
+  return input
+    .replace(/(\d),(\d{1,2})(?!\d)/g, "$1.$2")
+    .replace(THOUSANDS_FIRST_RE, "$1$2")
+    .replace(THOUSANDS_LAST_RE, "$1");
+}
+
+const LAST_COUNTED_RE = new RegExp(
+  `^.*[a-z] (?=(?:\\d+|${AMOUNT}) [a-z])`,
+  "i"
+);
 /** The food named in the last part of what is typed, without its amount:
  *  "2 eggs, 200g chick" is "chick", "a tin of tun" is "tun". A name that
- *  opens with a number ("7 up") keeps it. */
+ *  opens with a number ("7 up") keeps it, and a second count opens a new
+ *  part, comma or not ("3 eggs 1 toa" is "toa"). */
 export function foodSearchWords(input: string): string {
-  const last = (input.split(",").pop() ?? "").trim();
+  const last = (withoutNumberCommas(input).split(",").pop() ?? "")
+    .trim()
+    .replace(LAST_COUNTED_RE, "");
   const { rest } = extractQty(last);
   const text = readable(rest);
   // "Double cr" is on its way to double cream, not a double of "cr".
@@ -1854,8 +1909,7 @@ export function applyFoodSuggestionToInput(
   input: string,
   suggestionName: string
 ): string {
-  const normalized = input.replace(/(\d),(\d{1,2})(?!\d)/g, "$1.$2");
-  const parts = normalized.split(/,/);
+  const parts = withoutNumberCommas(input).split(/,/);
   const lastPart = (parts[parts.length - 1] || "").trim();
   const words = foodSearchWords(lastPart);
   const rawPrefix = lastPart.endsWith(words)
@@ -1948,6 +2002,9 @@ const NUMBER_WORD_RE = new RegExp(
   `^(${Object.keys(NUMBER_WORDS).join("|")})\\s+(.+)`,
   "i"
 );
+/** Dishes named by a number, in the singular: "3 bean salad". */
+const NUMBERED_DISH_RE =
+  /^(?:two|three|four|five|[2-5])[- ](?:cheese|bean|meat) (?:pizza|pasta|salad|chilli|chili|soup|stew)$/i;
 const UNICODE_FRACTIONS: Record<string, number> = {
   "½": 1 / 2,
   "¼": 1 / 4,
@@ -2036,7 +2093,7 @@ function countedName(rest: string, qty: number): string {
  * between number and unit is normalised out ("200 g" → "200g") for
  * a tidy display.
  */
-function extractQty(segment: string): {
+function extractQty(typed: string): {
   qty: number;
   grams?: number;
   ml?: number;
@@ -2048,10 +2105,28 @@ function extractQty(segment: string): {
   counted?: boolean;
   rest: string;
 } {
-  // A name that opens with a number is a name: "7up" is not seven of "up".
-  if (FOOD_DB[segment.toLowerCase()]) return { qty: 1, rest: segment };
+  // "A 300g pizza" is 300g, and "an 8oz steak" 8oz.
+  const segment = typed.replace(/^an?\s+(?=\d)/i, "");
+  // A name that opens with a number is a name: "7up" is not seven of "up",
+  // nor "four cheese pizza" four of them.
+  if (FOOD_DB[segment.toLowerCase()] || NUMBERED_DISH_RE.test(segment))
+    return { qty: 1, rest: segment };
+  // Nor is "2 g and t" two grams.
+  const ofName = segment.match(/^(\d+) (.+)/);
+  if (ofName && exactKey(readable(ofName[2])))
+    return { qty: Number(ofName[1]), counted: true, rest: ofName[2] };
   // "2x eggs", "2 x eggs", and "eggs x2", "eggs (x2)" as the diary writes it.
   const timesBefore = segment.match(/^(\d+(?:\.\d+)?)\s*[x×]\s+(.+)/i);
+  // "2 x 30g cheese" is 60g.
+  const each = timesBefore?.[2].match(LEADING_AMOUNT_RE);
+  if (timesBefore && each) {
+    const parsed = parseUnitMeasure(
+      parseFloat(timesBefore[1]) * parseFloat(each[1]),
+      each[2],
+      each[3].trim()
+    );
+    if (parsed) return parsed;
+  }
   if (timesBefore)
     return {
       qty: parseFloat(timesBefore[1]),
@@ -2071,8 +2146,17 @@ function extractQty(segment: string): {
   if (/^\d+(?:\.\d+)?\s*-?\s*(?:["”″]|inch(?:es)?\b)/i.test(segment))
     return { qty: 1, counted: true, rest: segment };
   const pack = segment.match(/^(?:an?\s+)?(\d+)[\s-]*packs?\s+(?:of\s+)?(.+)/i);
-  if (pack)
-    return { qty: Number(pack[1]), counted: true, rest: pack[2].trim() };
+  if (pack) {
+    const food = pack[2].trim();
+    return {
+      qty: Number(pack[1]),
+      counted: true,
+      // Six bags of crisps, not six crisps.
+      rest: /\b(?:crisps|chips|walkers|doritos)$/i.test(food)
+        ? `packets of ${food}`
+        : food,
+    };
+  }
   // "a kilo of chicken", "an ounce of cheese", "a litre of milk".
   const article = segment.match(/^an?\s+(.+)/i);
   const oneUnit = article?.[1].match(WRITTEN_UNIT_RE);
@@ -2204,6 +2288,14 @@ function extractQty(segment: string): {
   if (aMatch) {
     return { qty: 1, counted: true, rest: aMatch[1].trim() };
   }
+  // "eggs 2" is two eggs.
+  const countAfter = segment.match(/^([a-z][a-z' -]*) ([1-9]|1[0-2])$/i);
+  if (countAfter)
+    return {
+      qty: Number(countAfter[2]),
+      counted: true,
+      rest: countAfter[1].trim(),
+    };
   return { qty: 1, rest: segment };
 }
 
@@ -2280,6 +2372,14 @@ interface Portion {
   guessed: boolean;
 }
 
+/** A gram of these is about a millilitre, so either measure will do. */
+const GRAM_PER_ML_RE =
+  /^(?:(?:double |single )?cream|creme fraiche|custard|gravy)$|\bsoup$/;
+
+/** A helping, which holds many of the food: "4 ribs" are not four portions
+ *  of ribs. One of anything else is one of the food. */
+const A_HELPING_RE = /^1 (?:portion|serving|bowl|plate)\b/;
+
 /** Scale only against a compatible reference. Mass and volume cannot be
  *  interchanged without food-specific conversion data. */
 function foodPortion(
@@ -2297,14 +2397,23 @@ function foodPortion(
   const measure = typed?.after && !amount.counted ? null : typed;
   if (amount.counted || measure) {
     const piece = amount.counted ? pieceGrams(key, text) : null;
-    if (piece && servingGrams) return known((qty * piece) / servingGrams);
+    if (piece && servingGrams)
+      return {
+        times: (qty * piece) / servingGrams,
+        guessed: qty > 0 && qty <= FEW && BY_THE_BAG.has(key),
+      };
     const units = servingUnits(serving, text);
     if (units) return known(qty / units);
   }
-  if (amount.grams !== undefined)
-    return servingGrams ? known(amount.grams / servingGrams) : null;
-  if (amount.ml !== undefined)
-    return servingMl ? known(amount.ml / servingMl) : null;
+  const either = GRAM_PER_ML_RE.test(key) ? (servingGrams ?? servingMl) : null;
+  if (amount.grams !== undefined) {
+    const whole = servingGrams ?? either;
+    return whole ? known(amount.grams / whole) : null;
+  }
+  if (amount.ml !== undefined) {
+    const whole = servingMl ?? either;
+    return whole ? known(amount.ml / whole) : null;
+  }
   if (!amount.counted && !measure) return known(qty);
   if (measure) {
     const holds = measureHolds(
@@ -2321,7 +2430,9 @@ function foodPortion(
     if (
       isOneServing(measure, key, servingMl !== null) ||
       new RegExp(`^1 [a-z ]*\\b${measure.unit}\\b`).test(serving) ||
-      (measure.unit === "piece" && (qty === 1 || serving.startsWith("1 ")))
+      (measure.unit === "piece" &&
+        (qty === 1 ||
+          (serving.startsWith("1 ") && !A_HELPING_RE.test(serving))))
     )
       return known(qty);
     return { times: qty, guessed: true };
@@ -2329,10 +2440,13 @@ function foodPortion(
   // "6 pieces" of sushi: a count of the food is a count of its pieces.
   const pieces = serving.match(/^(\d+) pieces/);
   if (pieces) return known(qty / Number(pieces[1]));
-  // A row for one of something, or a drink, counts itself; so does a plate
-  // with no weight. A weighed portion does not.
+  // A row for one of something, or a drink, counts itself; so does a row
+  // with no weight. A weighed portion does not, nor does a helping.
   const countsItself =
-    /^1 (?!tbsp)/.test(serving) || servingMl !== null || servingGrams === null;
+    !A_HELPING_RE.test(serving) &&
+    (/^1 (?!tbsp)/.test(serving) ||
+      servingMl !== null ||
+      servingGrams === null);
   return {
     times: qty,
     guessed: qty !== 0 && qty !== 1 && !countsItself,
@@ -2534,16 +2648,25 @@ const PLAIN_WORDS = new Set(
     "greek italian indian chinese thai irish scottish welsh british english spanish american mexican " +
     "fresh frozen tinned canned homemade home made plain organic lean whole wholemeal wholegrain wholewheat granary seeded multigrain " +
     "sliced diced chopped grated shredded crushed peeled ripe leftover hot cold warm iced chilled " +
-    "vanilla crispy smashed mashed overnight malt king tiger baby garden salted unsalted skinless boneless seedless crunchy smooth thick thin mature mild extra strong instant decaf " +
-    "tesco asda aldi lidl sainsbury's sainsburys morrisons waitrose co-op heinz warburtons hovis kingsmill greggs kellogg's kelloggs cadbury cadbury's birds eye mcvitie's mcvities mccain mcdonald's mcdonalds " +
+    "margherita curly microwave vanilla mint choc crispy smashed mashed overnight malt king tiger baby garden salted unsalted skinless boneless seedless crunchy smooth thick thin mature mild extra strong instant decaf " +
+    "tesco asda aldi lidl sainsbury's sainsburys morrisons waitrose co-op heinz warburtons hovis kingsmill greggs kellogg's kelloggs cadbury cadbury's birds eye mcvitie's mcvities mccain mcdonald's mcdonalds costa starbucks nero pret innocent tropicana arla uncle ben's bens tilda " +
     "sirloin rump ribeye rib-eye fillet breast thigh leg joint side bits chunks cubes strips leaves florets spears pieces piece slice slices portion " +
     "glass cup mug bowl plate tin can"
   ).split(" ")
 );
 
+/** "12 inch", "12\"": how wide a pizza is, and no amount of it. */
+const INCHES_RE = /\d+(?:\.\d+)?\s*-?\s*(?:["”″]|inch(?:es)?\b)/gi;
+/** A number left beside a food, with its unit. Not a percentage: "0% fat". */
+const LOOSE_AMOUNT_RE = new RegExp(
+  `${AMOUNT}|\\b\\d+(?:\\.\\d+)?\\b(?!\\s*%)`,
+  "g"
+);
+const WHOLE_BIRD_RE = /\bwhole (?:[a-z]+ )?(?:chicken|duck|turkey)$/;
+
 /** Two or three words that together change nothing. */
 const PLAIN_PHRASES_RE =
-  /\b(?:gluten|dairy|lactose)[- ]free\b|\bfree[- ]range\b|\bfull[- ]fat\b|\bair[- ]fried\b|\bdry[- ]fried\b|\bin (?:spring |salt )?(?:water|brine)\b|\bon the (?:bone|side)\b|\bno added sugar\b|\b(?:no|without|hold the) (?:any )?(?:added )?(?:sugar|sugars|milk|butter|salt|ice|cream|sauce|dressing|mayo|mayonnaise|oil)\b/g;
+  /\b(?:gluten|dairy|lactose)[- ]free\b|\bmixed lea(?:f|ves)\b|\bwhole (?:wheat|grain)\b|\bfree[- ]range\b|\bfull[- ]fat\b|\bair[- ]fried\b|\bdry[- ]fried\b|\bin (?:spring |salt )?(?:water|brine)\b|\bon the (?:bone|side)\b|\bno added sugar\b|\b(?:no|without|hold the) (?:any )?(?:added )?(?:sugar|sugars|milk|butter|salt|ice|cream|sauce|dressing|mayo|mayonnaise|oil)\b/g;
 /** Words that change the figures by an amount no row knows, and hold a
  *  food's name that is not the food: "sugar free jelly" is not sugar. */
 const CHANGED_PHRASES_RE =
@@ -2573,7 +2696,9 @@ const SOFT_DRINKS = new Set([
   "soda",
   "energy drink",
   "red bull",
+  "monster",
   "monster energy",
+  "lucozade",
 ]);
 
 /** The row for a food weighed before cooking, by the row for it cooked. */
@@ -2595,6 +2720,8 @@ const DRY_ROWS: Record<string, string> = {
   "rice noodles": "dry noodles",
   couscous: "dry couscous",
   quinoa: "dry quinoa",
+  bulgur: "dry bulgur wheat",
+  "bulgur wheat": "dry bulgur wheat",
   lentils: "dry lentils",
 };
 const RAW_ROWS: Record<string, string> = {
@@ -2634,6 +2761,18 @@ const CONDIMENTS = new Set([
   "syrup",
   "golden syrup",
   "gravy",
+  "mustard",
+  "english mustard",
+  "dijon mustard",
+  "wholegrain mustard",
+  "mint sauce",
+  "tartare sauce",
+  "horseradish",
+  "horseradish sauce",
+  "lemon",
+  "lemon juice",
+  "lime",
+  "lime juice",
 ]);
 
 /** Every way the table's names are written, by the row they mean: the names
@@ -2643,8 +2782,8 @@ const NAMES: Record<string, string> = {};
 for (const key of Object.keys(FOOD_DB)) NAMES[key] = key;
 for (const key of Object.keys(FOOD_DB)) {
   const one = key.split(" ").map(depluralize).join(" ");
-  // "Sweets" are a food; "sweet" is how one tastes.
-  if (one !== "sweet") NAMES[one] ??= key;
+  // "Sweets" and "mints" are foods; "sweet" and "mint" are how one tastes.
+  if (one !== "sweet" && one !== "mint") NAMES[one] ??= key;
 }
 
 /** The row a phrase is the exact name of, plural or not. */
@@ -2724,7 +2863,34 @@ interface Dish {
   head: string;
   added: string[];
   unread: string[];
+  /** The words name two foods, or no amount of one, so the person is asked. */
+  unsure?: boolean;
+  /** The misspelt words it was read from. */
+  misspelt?: string;
 }
+
+/** Two foods by one name. A chicken slice is a pasty from the bakery and a
+ *  slice of cooked chicken; more than one ("3 chicken slices") is meat. */
+const EITHER_FOOD: Record<string, string> = {
+  "chicken slice": "chicken bake",
+  "steak slice": "steak bake",
+  "steak slices": "steak bake",
+};
+
+/** Bases with things put on them. With one of these typed first, what
+ *  follows is on it: "jacket potato cheese" is a jacket potato. */
+const TOPPED_BASES = new Set([
+  "jacket potato",
+  "baked potato",
+  "jacket spud",
+  "toast",
+  "bagel",
+  "crumpets",
+  "porridge",
+  "omelette",
+  "omelet",
+  "salad",
+]);
 
 const sameRow = (a: string, b: string) =>
   FOOD_DB[a] === FOOD_DB[b] ||
@@ -2745,7 +2911,9 @@ const sameRow = (a: string, b: string) =>
  * comes back in `unread`.
  */
 function matchDish(typed: string): Dish | null {
-  const text = readable(typed);
+  const text = readable(typed.replace(INCHES_RE, " "));
+  const either = EITHER_FOOD[text];
+  if (either) return { head: either, added: [], unread: [], unsure: true };
   const exact = exactKey(text);
   if (exact) return { head: exact, added: [], unread: [] };
   const measure = takeMeasure(text);
@@ -2780,7 +2948,7 @@ function matchDish(typed: string): Dish | null {
 
   if (named.length === 0) {
     const typo = closestTypo([plain, singular]);
-    return typo ? { head: typo, added: [], unread } : null;
+    return typo ? { head: typo, added: [], unread, misspelt: plain } : null;
   }
 
   let left = words;
@@ -2794,7 +2962,12 @@ function matchDish(typed: string): Dish | null {
     return !kinds || !foods.some((other) => kinds.includes(other));
   });
   const dishes = foods.filter((key) => !CONDIMENTS.has(key));
-  let head = (dishes.length > 0 ? dishes : foods).at(-1)!;
+  const topped =
+    TOPPED_BASES.has(dishes[0]) &&
+    dishes
+      .slice(1)
+      .every((key) => !DISH_BASES.has(key) && !MADE_DISH_RE.test(key));
+  let head = topped ? dishes[0] : (dishes.length > 0 ? dishes : foods).at(-1)!;
   const rest = [...foods];
   rest.splice(rest.lastIndexOf(head), 1);
 
@@ -2827,6 +3000,15 @@ function matchDish(typed: string): Dish | null {
     : others.filter((key) => CONDIMENTS.has(key));
   if (!DISH_BASES.has(head) && !MADE_DISH_RE.test(head))
     unread.unshift(...others.filter((key) => !CONDIMENTS.has(key)));
+  // A whole chicken is not the one portion its row is.
+  if (WHOLE_BIRD_RE.test(text) && /^(?:chicken|duck|turkey)$/.test(head))
+    unread.push("whole");
+  if (NUMBERED_DISH_RE.test(text)) left = left.replace(/^\s*\S+/, " ");
+  // An amount nothing was scaled by: the butter's in "toast 10g butter".
+  left = left.replace(LOOSE_AMOUNT_RE, (amount) => {
+    unread.push(amount.trim());
+    return " ";
+  });
   for (const word of left.split(/[^a-z'-]+/)) {
     if (word.length < 2 || PLAIN_WORDS.has(word)) continue;
     if (PLAIN_WORDS.has(depluralize(word))) continue;
@@ -2837,14 +3019,32 @@ function matchDish(typed: string): Dish | null {
   return { head, added, unread };
 }
 
-/** The dish an amount is of. A pizza counted with no slice in it is a whole
- *  one: its row is a slice, so "a pizza" logged 285 kcal. */
+/** The dish an amount is of. The pizza row is a slice, so "a pizza" and
+ *  "large pepperoni pizza" logged 285 kcal. One counted, or named by its size
+ *  or its kind, is a whole one unless slices were typed. "Pizza" alone could
+ *  be either, so it stays a slice and is asked about. */
 function dishOf(amount: ReturnType<typeof extractQty>): Dish | null {
   const dish = matchDish(amount.rest);
-  if (dish?.head !== "pizza" || !amount.counted) return dish;
-  return measureIn(readable(amount.rest))
-    ? dish
-    : { ...dish, head: "whole pizza" };
+  if (dish?.head !== "pizza" && dish?.head !== "margherita") return dish;
+  const text = readable(amount.rest);
+  if (measureIn(text)) return { ...dish, head: "pizza" };
+  if (amount.grams !== undefined || amount.ml !== undefined) return dish;
+  if (!amount.counted && text.replace(NO_KIND_RE, "").trim() === "pizza")
+    return { ...dish, unsure: true };
+  return { ...dish, head: "whole pizza" };
+}
+const NO_KIND_RE =
+  /\b(?:leftover|cold|hot|warm|home-?made|home made|my|the|some)\b/g;
+
+/** The phrase with a misspelt food spelt as its row is, so the diary and the
+ *  message after a log say what was counted: "graze" is one slip from grape. */
+function spelt(phrase: string): string {
+  const { misspelt, head } = matchDish(extractQty(phrase).rest) ?? {};
+  if (!misspelt || !head) return phrase;
+  const at = phrase.toLowerCase().lastIndexOf(misspelt);
+  return at < 0
+    ? phrase
+    : `${phrase.slice(0, at)}${head}${phrase.slice(at + misspelt.length)}`;
 }
 
 /** The row a phrase names, ignoring what is added to it. */
@@ -2993,10 +3193,17 @@ function isTwoFillings(first: string, last: string): boolean {
 
 function splitConjunctions(segment: string): string[] {
   if (!CONJUNCTION_SPLIT_RE.test(segment)) return [segment];
-  const lower = readable(extractQty(segment).rest);
-  if (exactKey(lower)) return [segment];
-  for (const key of CONJUNCTION_KEYS)
-    if (new RegExp(nameRe(key).source).test(lower)) return [segment];
+  const { qty, counted, rest } = extractQty(segment);
+  const lower = readable(rest);
+  // "4 sausages and mash" is four sausages and one mash, where "2 fish and
+  // chips" is two suppers.
+  const countsTheFirst =
+    counted && qty > 1 && /^(?:sausages|bangers) and /.test(lower);
+  if (!countsTheFirst) {
+    if (exactKey(lower)) return [segment];
+    for (const key of CONJUNCTION_KEYS)
+      if (new RegExp(nameRe(key).source).test(lower)) return [segment];
+  }
   const sides = segment.split(AND_SPLIT_RE);
   if (sides.length === 2 && isTwoFillings(sides[0], sides[1])) return [segment];
   const splitOn = (part: string): string[] => {
@@ -3015,6 +3222,51 @@ function splitConjunctions(segment: string): string[] {
   return parts;
 }
 
+/** "3 eggs 1 toast", typed without a comma, are two foods: read as one, the
+ *  toast was multiplied by the eggs. So are "200g chicken 150g rice" and
+ *  "chicken 200g rice 150g". */
+function splitAtCounts(segment: string): string[] {
+  if (exactKey(readable(extractQty(segment).rest))) return [segment];
+  for (const gap of segment.matchAll(NEXT_AMOUNT_RE)) {
+    const at = gap.index + 1;
+    const first = segment.slice(0, at);
+    const last = segment.slice(at + 1);
+    if (/(?:\b(?:with|and|on|of|x)|[&+])$/i.test(first)) continue;
+    const amount = last.match(LEADING_AMOUNT_RE);
+    // Before a second amount, or beside one, the first is of the food before.
+    if (amount && (/^\d/.test(amount[3]) || TRAILING_UNIT_RE.test(amount[3]))) {
+      const end = at + 1 + last.length - amount[3].length;
+      const before = segment.slice(0, end).trim();
+      const after = segment.slice(end);
+      if (partResolves(before) && partResolves(after))
+        return [before, ...splitAtCounts(after)];
+      continue;
+    }
+    if (!partResolves(first) || !partResolves(last)) continue;
+    if (amount ? isBeside(first, last) : extractQty(last).counted)
+      return [first, ...splitAtCounts(last)];
+  }
+  return [segment];
+}
+const NEXT_AMOUNT_RE = new RegExp(
+  `[a-z](?= (?:\\d+(?:\\.\\d+)? [a-z\\d]|${AMOUNT}\\s+[a-z\\d]))`,
+  "gi"
+);
+
+/** Whether a measured food is one more, and not the amount of the food before
+ *  it: "2 slices toast 10g butter", where "porridge 40g oats" and "chicken
+ *  200g rice" could be either. */
+function isBeside(first: string, last: string): boolean {
+  const key = findBestMatch(extractQty(last).rest);
+  if (key !== null && CONDIMENTS.has(key)) return true;
+  const before = extractQty(first);
+  return (
+    before.counted === true ||
+    before.grams !== undefined ||
+    before.ml !== undefined
+  );
+}
+
 /**
  * Milk in a cup of tea or coffee is a splash, not the glass its row
  * describes: "tea with milk" added 240 ml of milk to the cup, 152 kcal
@@ -3022,12 +3274,14 @@ function splitConjunctions(segment: string): string[] {
  * about 30 ml.
  */
 const SPLASH_ML = 30;
-const CUP_DRINKS = new Set(["tea", "coffee", "espresso"]);
+const CUP_DRINKS = ["tea", "coffee", "espresso", "americano"];
 
 /** How much of an added food's serving goes into the food it was added
  *  to ("tea with milk" → a splash of the milk). */
 function addedShare(baseKey: string | null, key: string): number {
-  if (!baseKey || !CUP_DRINKS.has(baseKey)) return 1;
+  // By the row, so that an Earl Grey is a tea.
+  if (!CUP_DRINKS.some((cup) => baseKey && FOOD_DB[cup] === FOOD_DB[baseKey]))
+    return 1;
   if (key !== "milk" && !key.endsWith(" milk")) return 1;
   const ml = parseServingMl(FOOD_DB[key].serving);
   return ml ? SPLASH_ML / ml : 1;
@@ -3038,7 +3292,7 @@ function addedShare(baseKey: string | null, key: string): number {
 const OPENING_RE =
   /^(?:(?:i\s+|i[’']ve\s+|we\s+)?(?:just\s+|also\s+)?(?:had|ate|eaten|drank)\s+|(?:for\s+)?(?:breakfast|lunch|dinner|tea|a snack)\s*(?:was|:|-)\s*|for\s+(?:breakfast|lunch|dinner)\s+|about\s+|around\s+|roughly\s+|approx(?:imately|\.)?\s+|some\s+)+/i;
 const CLOSING_RE =
-  /\s+(?:for\s+(?:my\s+)?(?:breakfast|lunch|dinner|tea|supper|a snack)|today|this morning|last night|please)[.!]*$/i;
+  /\s+(?:for\s+(?:my\s+)?(?:breakfast|lunch|dinner|tea|supper|a snack)|with ice|today|this morning|last night|please)[.!]*$/i;
 
 /** What a row was read as, for the person to check: "900g of chicken",
  *  "2 × pizza (1 slice)". */
@@ -3100,16 +3354,25 @@ function unresolvedQuantity(text: string, key: string): ParsedFood {
 export function parseFoodText(input: string): ParsedFood[] {
   if (!input.trim()) return [];
 
-  // Normalize European decimal commas ("1,5kg chicken", "0,5 avocado") before
-  // splitting on commas, while leaving thousands separators ("1,500g") intact.
-  const normalizedInput = input.replace(/(\d),(\d{1,2})(?!\d)/g, "$1.$2");
+  // An amount in brackets is one: "chicken (200g)".
+  const normalizedInput = withoutNumberCommas(input).replace(
+    /\s*\(\s*(\d[^()]*)\)/g,
+    " $1"
+  );
 
   // Split on commas, newlines, then on conjunctions (see above).
   const segments = normalizedInput
     .split(/[,\n]+/)
     .map((s) => s.trim().replace(OPENING_RE, "").replace(CLOSING_RE, "").trim())
     .filter(Boolean)
-    .flatMap(splitConjunctions);
+    .flatMap(splitAtCounts)
+    .flatMap(splitConjunctions)
+    .map((segment) =>
+      segment
+        .split(/(\s+with\s+)/i)
+        .map(spelt)
+        .join("")
+    );
 
   const results: ParsedFood[] = [];
 
@@ -3222,7 +3485,7 @@ export function parseFoodText(input: string): ParsedFood[] {
               (word) => !/^splash(?:es)?$/.test(word)
             )
           );
-          guessed ||= typed.guessed && !impliedSplash;
+          guessed ||= (typed.guessed && !impliedSplash) || dish.unsure === true;
           totalCal += item.calories * share;
           totalP += item.protein * share;
           totalC += item.carbs * share;
@@ -3293,7 +3556,7 @@ export function parseFoodText(input: string): ParsedFood[] {
       const multiplier = portion.times;
       const unread = unreadWords(dish, portion, { qty, counted, rest });
       const check =
-        portion.guessed || unread.length > 0
+        portion.guessed || dish.unsure || unread.length > 0
           ? { readAs: readAs(dish, multiplier), unread }
           : null;
       // Name preserves the user's wording: typed portion ("200g chicken")

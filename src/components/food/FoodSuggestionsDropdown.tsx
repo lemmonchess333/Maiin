@@ -25,7 +25,7 @@ import type { FoodKind, RecipeData } from "@/lib/recipeMath";
 import type { AthleteMicroKey } from "@/lib/microTargets";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { OFF_CREDIT } from "@/lib/offNutrition";
-import { OFF_SEARCH_TROUBLE } from "@/lib/offSearch";
+import { OFF_SEARCH_TROUBLE, type OFFResult } from "@/lib/offSearch";
 import { joinFacts } from "@/utils/formatters";
 
 /* Long-press gesture constants — moved verbatim from the retired
@@ -278,30 +278,6 @@ export interface PantrySuggestion {
   source: "manual" | "photo" | "barcode" | "search" | "nl";
   kind?: FoodKind;
   recipe?: RecipeData;
-}
-
-export interface OFFResult {
-  name: string;
-  brand: string;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  fiber?: number;
-  sugar?: number;
-  sodium?: number;
-  micros?: import("@/hooks/useMeals").MealMicros;
-  servingSize: string;
-  /** One of the foods the app itself knows, not an Open Food Facts product:
-   *  no credit, and nothing was looked up online. */
-  known?: true;
-  /** F2: signal from the OFF mapper that a real serving size was
-   *  available ('high') vs the fall-back per-100g default ('low').
-   *  Drives the "Per-100g data only · Confirm serving size" banner
-   *  in ServingSizeDrawer so the user knows the macro numbers are
-   *  per 100g, not per actual serving. Optional for back-compat
-   *  with existing fixtures. */
-  unitConfidence?: "high" | "low";
 }
 
 /** Empty-query mode payload (wave2 D). Non-null ONLY while the input is

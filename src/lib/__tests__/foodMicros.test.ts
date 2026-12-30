@@ -120,6 +120,8 @@ describe("estimateFoodMicros and summarizeDayAthleteMicros", () => {
     expect(estimateFoodMicros("Green tea", 2)?.caffeine).toBe(45);
     for (const name of ["Rich tea biscuits", "Tea cakes"])
       expect(estimateFoodMicros(name, 168)?.caffeine).toBeUndefined();
+    expect(estimateFoodMicros("Monster", 110)?.caffeine).toBeGreaterThan(0);
+    expect(estimateFoodMicros("Monster munch", 105)?.caffeine).toBeUndefined();
     for (const name of ["Dairy milk", "Milk chocolate"])
       expect(estimateFoodMicros(name, 240)?.calcium).toBeUndefined();
   });

@@ -550,7 +550,13 @@ describe("FoodComposerCard: the list, for someone who cannot see it", () => {
   it.each([
     [{ suggestions: [match("Toast")] }, "1 food found"],
     [{ typedMeal: { name: "Beans, Toast", calories: 242 } }, "1 food found"],
-    [{ online: online("ready") }, "No foods found"],
+    // Words Send can log are not "No foods found": a guess it asks about, or
+    // any meal the AI reads.
+    [
+      { online: online("ready"), typedReadable: true },
+      "No match in the list. Log meal logs what you typed.",
+    ],
+    [{ online: online("ready"), typedReadable: false }, "No foods found"],
     [{ online: online("searching") }, "Searching online…"],
     [
       {

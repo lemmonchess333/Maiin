@@ -298,6 +298,14 @@ describe("foodArtKindFor", () => {
     ["Strawberries and cream", "strawberry"],
     ["Cream cheese", "cheese"],
     ["Double cream", "milk"],
+    ["Monster munch", "crisps"],
+    ["Monster", "soda"],
+    ["Lemon drizzle", "cake"],
+    ["99 flake", "icecream"],
+    ["Flake", "chocolate"],
+    ["Sticky toffee pudding", "pudding"],
+    ["Toffees", "candy"],
+    ["Muller corner", "yogurt"],
   ])("resolves compound precedence: %s -> %s", (name, kind) => {
     expect(foodArtKindFor([name])).toBe(kind);
   });

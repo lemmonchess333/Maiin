@@ -54,6 +54,7 @@ import { duplicatedServingPayload } from "@/lib/servingEdit";
 import {
   applyFoodSuggestionToInput,
   foodSearchWords,
+  withoutNumberCommas,
   parseFoodText,
   getFoodSuggestions,
 } from "@/lib/nlFoodParser";
@@ -106,7 +107,11 @@ const FoodWaterRow = lazyRetry(() => import("@/components/food/FoodWaterRow"));
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { validateFoodEntry } from "@/lib/foodValidation";
-import { searchOpenFoodFacts, type OffSearchAnswer } from "@/lib/offSearch";
+import {
+  searchOpenFoodFacts,
+  type OFFResult,
+  type OffSearchAnswer,
+} from "@/lib/offSearch";
 import { typedMealLogged, typedMealQuestion } from "@/lib/typedMealCheck";
 import {
   compareQuickAddTallies,
@@ -178,7 +183,6 @@ import type {
   PantrySuggestion,
   QuickAddSection,
   OnlineSearch,
-  OFFResult,
 } from "@/components/food/FoodSuggestionsDropdown";
 import {
   MEAL_LABELS,
@@ -928,11 +932,13 @@ export default function Food() {
     return () => document.removeEventListener("pointerdown", handler);
   }, [openRowId]);
 
+  // A comma inside a number ("1,5 bananas") does not start another food.
+  const typedText = useMemo(() => withoutNumberCommas(nlInput), [nlInput]);
   const suggestions = useMemo(() => {
-    const parts = nlInput.split(/,/);
+    const parts = typedText.split(/,/);
     const lastPart = (parts[parts.length - 1] || "").trim();
     return lastPart.length >= 2 ? getFoodSuggestions(lastPart, 4) : [];
-  }, [nlInput]);
+  }, [typedText]);
 
   /** Pantry typeahead — case-insensitive substring match across the
    *  user's whole favourites collection. F2d locked decision: gate
@@ -944,7 +950,7 @@ export default function Food() {
    *  full FoodFavourite (with Timestamp + timeOfDay) doesn't leak
    *  into the presentational component's prop contract. */
   const pantrySuggestions = useMemo<PantrySuggestion[]>(() => {
-    const parts = nlInput.split(/,/);
+    const parts = typedText.split(/,/);
     const lastPart = (parts[parts.length - 1] || "").trim();
     if (lastPart.length < 2) return [];
     const needle = lastPart.toLowerCase();
@@ -968,13 +974,13 @@ export default function Food() {
         ...(f.kind ? { kind: f.kind } : {}),
         ...(f.recipe ? { recipe: f.recipe } : {}),
       }));
-  }, [nlInput, visibleFavourites]);
+  }, [typedText, visibleFavourites]);
 
   /* What an online search would ask for: the food being typed, without the
      amount before it. Nothing is asked until the person asks. */
-  const lastComma = nlInput.lastIndexOf(",");
-  const lastFood = nlInput.slice(lastComma + 1).trim();
-  const earlierFoods = nlInput.slice(0, Math.max(0, lastComma));
+  const lastComma = typedText.lastIndexOf(",");
+  const lastFood = typedText.slice(lastComma + 1).trim();
+  const earlierFoods = typedText.slice(0, Math.max(0, lastComma));
   const lastFoodWords = useMemo(() => foodSearchWords(lastFood), [lastFood]);
   const offSearchQuery =
     suggestionsActive && lastFoodWords.length >= 2 ? lastFoodWords : null;
@@ -996,21 +1002,27 @@ export default function Food() {
   /* Pro's typed meals are read by the AI unless the person has said no, so
      what the phone makes of the words is not what Send would log. */
   const aiReads = isPro && aiConsent.gate.status !== "off";
-  /* With nothing in the list, what the phone reads the words as. A guess is
-     left out: Send asks about it first. */
-  const typedMeal = useMemo(() => {
+  /* With nothing in the list, what the phone reads the words as, or null
+     where Send could only say it cannot. */
+  const typedRows = useMemo(() => {
     if (hasLocalMatches || aiReads || nlInput.trim().length < 2) return null;
     const rows = parseFoodText(nlInput);
-    if (
-      rows.length === 0 ||
-      rows.some((row) => row.unrecognized || row.quantityIssue || row.check)
-    )
-      return null;
-    return {
-      name: rows.map((row) => row.name).join(", "),
-      calories: rows.reduce((sum, row) => sum + row.calories, 0),
-    };
+    return rows.length === 0 ||
+      rows.some((row) => row.unrecognized || row.quantityIssue)
+      ? null
+      : rows;
   }, [nlInput, hasLocalMatches, aiReads]);
+  /* A guess is left out of the list: Send asks about it first. */
+  const typedMeal = useMemo(
+    () =>
+      typedRows === null || typedRows.some((row) => row.check)
+        ? null
+        : {
+            name: typedRows.map((row) => row.name).join(", "),
+            calories: typedRows.reduce((sum, row) => sum + row.calories, 0),
+          },
+    [typedRows]
+  );
   const showSuggestions =
     suggestionsActive &&
     (hasLocalMatches || typedMeal !== null || offSearchQuery !== null);
@@ -1321,7 +1333,7 @@ export default function Food() {
             inputRef.current?.blur();
           setInputFocused(false);
         }
-        const typed = nlInput
+        const typed = typedText
           .split(/[,\n]+/)
           .filter((part) => part.trim() !== "").length;
         /* Source-aware success copy. AI-parsed entries surface
@@ -2711,6 +2723,7 @@ export default function Food() {
           quickAdd={quickAddSection}
           online={online}
           typedMeal={typedMeal}
+          typedReadable={aiReads || typedRows !== null}
           onSelectSuggestion={handleSuggestionSelect}
           onSelectOff={handleOFFSelect}
           onSelectPantry={handlePantrySelect}

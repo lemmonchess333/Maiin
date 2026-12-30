@@ -28,7 +28,11 @@ import type {
 import { OBJECTIONABLE_NAME_MESSAGE } from "@/lib/profanityFilter";
 import { DISPLAY_NAME_LENGTH_MESSAGE } from "@/lib/displayName";
 import { localDateString } from "@/lib/dateHelpers";
-import { buildGoalWeightPersistPayload } from "@/lib/goalWeightPlan";
+import {
+  buildGoalWeightPersistPayload,
+  buildMaintenancePayload,
+} from "@/lib/goalWeightPlan";
+import { mirrorProgramGoal } from "@/lib/resolveProgramGoalMirror";
 
 afterEach(() => cleanup());
 
@@ -37,6 +41,9 @@ const { queueWeightEntry, flushQueuedWeights } = vi.hoisted(() => ({
   flushQueuedWeights: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/weightQueue", () => ({ queueWeightEntry, flushQueuedWeights }));
+vi.mock("@/lib/resolveProgramGoalMirror", () => ({
+  mirrorProgramGoal: vi.fn(async () => {}),
+}));
 beforeEach(() => {
   queueWeightEntry.mockClear();
   flushQueuedWeights.mockClear();
@@ -1071,5 +1078,64 @@ describe("ProfileInfoSection — the display name", () => {
       await pending.promise;
     });
     expect(setName).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProfileInfoSection — a weight past the goal", () => {
+  /** Set out to lose to 70 kg, and 1.2 kg past it. */
+  const past = makeProfile({
+    weightKg: 68.8,
+    heightCm: 178,
+    birthYear: 1996,
+    sex: "male",
+    activityLevel: "moderate",
+    goalWeightKg: 70,
+    weeklyRateKg: -0.5,
+    program: { goal: "cut", currentPhase: "base" },
+  } as Partial<UserProfile>);
+  const field = (name: RegExp | string, value: string) => {
+    const input = screen.getByLabelText(name);
+    fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+  };
+
+  it.each<[string, () => void, Partial<UserProfile>]>([
+    ["a height", () => field("Height (cm)", "180"), { heightCm: 180 }],
+    [
+      "a year of birth",
+      () => field(/year of birth/i, "1980"),
+      { birthYear: 1980 },
+    ],
+    [
+      "a sex",
+      () => fireEvent.click(screen.getByRole("radio", { name: "Female" })),
+      { sex: "female", gender: "female" },
+    ],
+  ])(
+    "%s corrected gives maintenance, not a surplus",
+    async (_n, act, change) => {
+      vi.mocked(mirrorProgramGoal).mockClear();
+      const { updateProfile } = renderSection(past);
+      act();
+      await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
+      expect(updateProfile.mock.calls[0][0]).toEqual({
+        ...buildMaintenancePayload({ ...past, ...change } as never),
+        ...change,
+      });
+      // The lifting plan's copy of the goal goes with it.
+      await waitFor(() =>
+        expect(mirrorProgramGoal).toHaveBeenCalledWith("u-1", "recomp")
+      );
+    }
+  );
+
+  it("leaves the lifting plan alone while the plan is still theirs", async () => {
+    vi.mocked(mirrorProgramGoal).mockClear();
+    const { updateProfile } = renderSection({ ...past, weightKg: 76 });
+    field("Height (cm)", "180");
+    await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
+    expect(updateProfile.mock.calls[0][0].program?.goal).toBe("cut");
+    await Promise.resolve();
+    expect(mirrorProgramGoal).not.toHaveBeenCalled();
   });
 });

@@ -22,7 +22,7 @@
  * else findable.
  */
 import { CapacitorHttp } from "@capacitor/core";
-import type { OFFResult } from "@/components/food/FoodSuggestionsDropdown";
+import type { MealMicros } from "@/hooks/useMeals";
 import { offHasNutrition, offProductToPortion } from "@/lib/offNutrition";
 import { isNativePlatform } from "@/lib/platform";
 
@@ -41,6 +41,30 @@ const REMEMBERED = 30;
 
 const FIELDS =
   "code,product_name,brands,nutriments,serving_size,unique_scans_n";
+
+export interface OFFResult {
+  name: string;
+  brand: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: MealMicros;
+  servingSize: string;
+  /** One of the foods the app itself knows, not an Open Food Facts product:
+   *  no credit, and nothing was looked up online. */
+  known?: true;
+  /** F2: signal from the OFF mapper that a real serving size was
+   *  available ('high') vs the fall-back per-100g default ('low').
+   *  Drives the "Per-100g data only · Confirm serving size" banner
+   *  in ServingSizeDrawer so the user knows the macro numbers are
+   *  per 100g, not per actual serving. Optional for back-compat
+   *  with existing fixtures. */
+  unitConfidence?: "high" | "low";
+}
 
 /** What a search came to. `busy` is this phone holding itself back; nothing
  *  was asked. */

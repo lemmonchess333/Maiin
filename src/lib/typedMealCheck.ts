@@ -31,7 +31,7 @@ export function typedMealQuestion(
         const { unread } = check!;
         return unread.length === 0
           ? read
-          : `${read} ${quotedList(unread)} ${unread.length === 1 ? "wasn’t" : "weren’t"} recognised.`;
+          : `${read} ${quotedList(unread)} ${unread.length === 1 ? "wasn’t" : "weren’t"} counted.`;
       })
       .join(" "),
   };

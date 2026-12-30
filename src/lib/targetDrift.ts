@@ -88,7 +88,10 @@ export function resolveTargetDrift(
 /**
  * Should the drift be SHOWN, given who is looking?
  *
- * Two populations already have an answer and must not be nagged:
+ * Three populations must not be nagged:
+ * - someone whose target worked out again today is the one they have. The
+ *   gap is the 1,200 kcal floor's, not their body's, and Recalculate would
+ *   save the same number under the same notice;
  * - a manual override is the user pinning a number on purpose, and
  *   recalculating would overwrite the thing they chose;
  * - an engaged adaptive target is already tracking maintenance, which is the
@@ -97,10 +100,16 @@ export function resolveTargetDrift(
  */
 export function shouldShowTargetDrift(args: {
   drift: TargetDrift | null;
+  freshTargetCalories: number;
+  storedTargetCalories: number | null | undefined;
   isManualOverride: boolean;
   isAdaptiveEngaged: boolean;
 }): boolean {
   if (!args.drift || !args.drift.material) return false;
+  if (
+    Math.abs(args.freshTargetCalories - (args.storedTargetCalories ?? 0)) < 10
+  )
+    return false;
   if (args.isManualOverride) return false;
   if (args.isAdaptiveEngaged) return false;
   return true;

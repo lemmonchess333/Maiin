@@ -4,9 +4,8 @@ import IconButton from "@/components/ui/IconButton";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import type { FoodSuggestion } from "@/lib/nlFoodParser";
-import { OFF_SEARCH_TROUBLE } from "@/lib/offSearch";
+import { OFF_SEARCH_TROUBLE, type OFFResult } from "@/lib/offSearch";
 import FoodSuggestionsDropdown, {
-  type OFFResult,
   type PantrySuggestion,
   type QuickAddSection,
   type OnlineSearch,
@@ -76,6 +75,8 @@ interface FoodComposerCardProps {
   online?: OnlineSearch | null;
   /** What Send would log, when no food in the list is it. */
   typedMeal?: TypedMeal | null;
+  /** Send can log the words as typed, matched in the list or not. */
+  typedReadable?: boolean;
   onSelectSuggestion: (s: FoodSuggestion) => void;
   onSelectOff: (food: OFFResult) => void;
   onSelectPantry: (p: PantrySuggestion) => void;
@@ -110,10 +111,12 @@ const foodCount = (n: number) => `${n} ${n === 1 ? "food" : "foods"}`;
 /** The list in a line, for a reader that cannot see it open. */
 function foodListNews({
   onPhone,
+  readable,
   online,
   onlineFoods,
 }: {
   onPhone: number;
+  readable: boolean;
   online: OnlineSearch["state"] | undefined;
   onlineFoods: number;
 }): string {
@@ -122,7 +125,11 @@ function foodListNews({
   if (online === "none") return "No foods found online";
   if (online === "failed" || online === "busy")
     return OFF_SEARCH_TROUBLE[online];
-  return onPhone > 0 ? `${foodCount(onPhone)} found` : "No foods found";
+  if (onPhone > 0) return `${foodCount(onPhone)} found`;
+  // By the name its button is read out as.
+  return readable
+    ? "No match in the list. Log meal logs what you typed."
+    : "No foods found";
 }
 
 /**
@@ -179,6 +186,7 @@ function FoodComposerCard({
   quickAdd = null,
   online = null,
   typedMeal = null,
+  typedReadable = false,
   onSelectSuggestion,
   onSelectOff,
   onSelectPantry,
@@ -221,6 +229,7 @@ function FoodComposerCard({
           onPhone:
             pantryResults.length + suggestions.length ||
             (typedMeal !== null ? 1 : 0),
+          readable: typedReadable,
           online: online?.state,
           onlineFoods: offResults.length,
         })

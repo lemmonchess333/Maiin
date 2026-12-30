@@ -542,21 +542,21 @@ describe("a typo never turns one food into another", () => {
      coffee, a pasty as pasta. None here has a row of its own; the ones
      that have one now are below. */
   it.each([
-    ["bangers", "burger"],
     ["hake", "cake"],
-    ["toffee", "coffee"],
     ["roast", "toast"],
     ["chops", "chips"],
     ["batter", "butter"],
     ["soba", "soda"],
     ["beet", "beef"],
-    ["lemon", "melon"],
     ["salsa", "salad"],
   ])("%s is not %s", (word) => {
     expect(parseFoodText(word)[0].unrecognized).toBe(true);
   });
 
   it.each([
+    ["bangers", "burger"],
+    ["toffee", "coffee"],
+    ["lemon", "melon"],
     ["cider", "liver"],
     ["quiche", "juice"],
     ["gammon", "salmon"],
@@ -608,6 +608,22 @@ describe("a typo never turns one food into another", () => {
       carbs: meant.carbs,
       fat: meant.fat,
     });
+  });
+});
+
+describe("a food read from a misspelling is named as what was counted", () => {
+  /* "Graze" is one letter from grape. Under its own name in the diary, a
+     bag of nuts was 62 kcal and nothing said why. */
+  it.each([
+    ["graze", "Grape"],
+    ["2 slices of chedar", "Slices of cheddar (x2)"],
+    ["200g chiken", "200g chicken"],
+    ["chiken with rice", "Chicken with rice"],
+    ["toast with buter", "Toast with butter"],
+  ])("%s is %s", (typed, name) => {
+    const rows = parseFoodText(typed);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].name).toContain(name);
   });
 });
 

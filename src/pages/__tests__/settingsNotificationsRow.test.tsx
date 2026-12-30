@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { groupText } from "@/test/localeGrouping";
 
 const state = vi.hoisted(() => ({
   permission: "granted" as string,
@@ -14,6 +15,7 @@ const state = vi.hoisted(() => ({
   shoes: [] as { retired: boolean }[],
   steps: "unavailable" as string,
   profile: {} as Record<string, unknown>,
+  isPro: false,
 }));
 vi.mock("@/lib/notifications", () => ({
   getNotificationPermissionState: () => Promise.resolve(state.permission),
@@ -47,7 +49,12 @@ vi.mock("@/lib/auth", () => ({
   }),
 }));
 vi.mock("@/lib/subscription", () => ({
-  useSubscription: () => ({ isInTrial: false, trialDaysLeft: 0, tier: "free" }),
+  useSubscription: () => ({
+    isInTrial: false,
+    trialDaysLeft: 0,
+    tier: state.isPro ? "pro" : "free",
+    isPro: state.isPro,
+  }),
 }));
 vi.mock("@/components/settings/SettingsAvatar", () => ({
   default: () => null,
@@ -81,6 +88,7 @@ beforeEach(() => {
     shoes: [],
     steps: "unavailable",
     profile: {},
+    isPro: false,
   });
 });
 afterEach(cleanup);
@@ -122,6 +130,24 @@ describe("the Settings list's values", () => {
     expect(await row(/^NutritionNot set up$/)).toBeInTheDocument();
     expect(await row(/^ShoesNone$/)).toBeInTheDocument();
     expect(await row(/^Apple HealthOn iPhone$/)).toBeInTheDocument();
+  });
+
+  it("names the calorie target in use, the learned one for Pro alone", async () => {
+    state.profile = {
+      targetCalories: 2300,
+      adaptiveCapState: {
+        // Stored before learned targets were floored.
+        lastApplied: 1000,
+        lastAppliedAt: "2026-05-01T00:00:00.000Z",
+      },
+    };
+    const kcal = (n: number) => new RegExp(`^Nutrition${groupText(n)} kcal$`);
+    renderList();
+    expect(await row(kcal(2300))).toBeInTheDocument();
+    cleanup();
+    state.isPro = true;
+    renderList();
+    expect(await row(kcal(1200))).toBeInTheDocument();
   });
 
   /* Absent is on, as the rules read it: a new account approves its followers. */

@@ -15,7 +15,14 @@ import {
 } from "@/hooks/useBodyweightTrend";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
-import { userGoalWeightKg, projectGoalDate } from "@/utils/weightTrend";
+import {
+  daysBetween,
+  goalWeightMet,
+  trendDirection,
+  userGoalWeightKg,
+  projectGoalDate,
+} from "@/utils/weightTrend";
+import { switchToMaintenance } from "@/lib/switchToMaintenance";
 import {
   formatBodyWeight,
   formatBodyWeightDelta,
@@ -95,7 +102,9 @@ function WeightCursor({
 }) {
   const plot = usePlotArea();
   if (!plot) return null;
-  const transition = sliding ? "" : "motion-safe:transition-transform motion-safe:duration-[320ms]";
+  const transition = sliding
+    ? ""
+    : "motion-safe:transition-transform motion-safe:duration-[320ms]";
   return (
     <g className="pointer-events-none text-teal">
       <g className={transition} style={{ transform: `translateX(${cx}px)` }}>
@@ -145,7 +154,8 @@ export function TrendWeight({
   /** Pre-loaded trend points from History so Body avoids a duplicate fetch. */
   points?: WeightTrendPoint[];
 } = {}) {
-  const { profile } = useAuth();
+  const { user, profile, updateProfile } = useAuth();
+  const [switching, setSwitching] = useState(false);
   const todayKey = useLocalDateKey();
   /* One reading per day, invalid weights dropped, then the EMA — shared
      with the Analytics overview's Body weight row, so the row quotes the
@@ -266,13 +276,17 @@ export function TrendWeight({
   // The goal the user set, shared with the Weekly Review so the two show
   // the same one (weightTrend.userGoalWeightKg).
   const goalWeight = userGoalWeightKg(profile);
+  const goalMet = goalWeightMet(profile, currentTrend);
 
   const goalDisplay =
     goalWeight && Number.isFinite(goalWeight)
       ? formatBodyWeight(goalWeight, unit, { stripTrailingZero: true })
       : null;
   const goalDiff =
-    goalWeight && Number.isFinite(currentTrend) && Number.isFinite(goalWeight)
+    goalWeight &&
+    !goalMet &&
+    Number.isFinite(currentTrend) &&
+    Number.isFinite(goalWeight)
       ? formatBodyWeightDelta(Math.abs(currentTrend - goalWeight), unit, 1)
       : null;
 
@@ -318,7 +332,7 @@ export function TrendWeight({
   // reuses this exact projection instead of re-deriving it.
   const projectedGoal = projectGoalDate({
     trendSeries: data,
-    goalWeight,
+    goalWeight: goalMet ? undefined : goalWeight,
     hasProjection: hasEnoughForProjection,
   });
 
@@ -333,8 +347,13 @@ export function TrendWeight({
   const hiddenHeadline = (() => {
     if (!hideNumber) return null;
     if (index === 0) return "First in this period";
-    if (Math.abs(change) < 0.2) return "Holding steady";
-    if (goalWeight && Number.isFinite(goalWeight)) {
+    const way = trendDirection(
+      change,
+      daysBetween(chartData[0].date, selected.date)
+    );
+    if (way === "flat") return "Holding steady";
+    // Past the goal, each kilo on would read as a step away from it.
+    if (goalWeight && !goalMet) {
       const towardGoal =
         Math.abs(goalWeight - selected.trend) <
         Math.abs(goalWeight - chartData[0].trend);
@@ -342,8 +361,21 @@ export function TrendWeight({
         ? "Trending toward your goal"
         : "Trending away from goal";
     }
-    return change < 0 ? "Trending down" : "Trending up";
+    return `Trending ${way}`;
   })();
+
+  const maintain = async () => {
+    if (!user?.uid || !profile || switching) return;
+    haptic("medium");
+    setSwitching(true);
+    try {
+      await switchToMaintenance({ uid: user.uid, profile, updateProfile });
+    } catch {
+      // It has said so; the button stays to try again.
+    } finally {
+      setSwitching(false);
+    }
+  };
 
   return (
     /* On the page, not in a card: this is what Body is opened for, and its
@@ -396,6 +428,13 @@ export function TrendWeight({
                 ? "Weight hidden"
                 : `Trend weight · Weighed in at ${formatBodyWeight(activePoint.actual, unit)}`}
             </>
+          ) : goalMet ? (
+            <>
+              {!hideNumber && "Trend weight. "}
+              <span className="font-semibold text-foreground">
+                Goal reached
+              </span>
+            </>
           ) : hideNumber ? (
             projectedGoal && (
               <>
@@ -426,7 +465,7 @@ export function TrendWeight({
         {!projectedGoal &&
           !activePoint &&
           goalWeight &&
-          Number.isFinite(goalWeight) &&
+          !goalMet &&
           !hasEnoughForProjection && (
             <p className="text-sm text-muted-foreground">
               {moreForDate > 0
@@ -438,6 +477,18 @@ export function TrendWeight({
           <p className="text-xs text-muted-foreground">
             Showing all weigh-ins (&lt;3 in range)
           </p>
+        )}
+        {/* Stays while an older weigh-in is chosen: the chart below must not
+            move under the finger. */}
+        {goalMet && (
+          <Button
+            variant="secondary"
+            className="mt-2"
+            loading={switching}
+            onClick={() => void maintain()}
+          >
+            Switch to maintenance
+          </Button>
         )}
       </div>
 
@@ -594,11 +645,7 @@ export function TrendWeight({
               x={timeline[index].day}
               y={selected.trend}
               shape={({ cx, cy }) => (
-                <WeightCursor
-                  cx={cx}
-                  cy={cy}
-                  sliding={finger != null}
-                />
+                <WeightCursor cx={cx} cy={cy} sliding={finger != null} />
               )}
             />
             <Scatter

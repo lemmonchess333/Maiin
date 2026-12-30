@@ -50,6 +50,109 @@ function shownAt(weightKg: number) {
   );
 }
 
+describe("weighInProfilePatch under a BMI of 18.5", () => {
+  /* 170 cm: a BMI of 18.5 is 53.5 kg. The limit was only read while a goal
+     was being set, so a 54 kg goal, passed, kept its 1,276 kcal at 48 kg. */
+  const CUTTER = {
+    weightKg: 54,
+    heightCm: 170,
+    age: 30,
+    activityLevel: "moderate" as const,
+    sex: "female" as const,
+    goalWeightKg: 54,
+    weeklyRateKg: -0.75,
+    targetCalories: 1276,
+    program: { goal: "cut", currentPhase: "build" },
+  };
+  const appliedAt = "2026-05-18T12:00:00.000Z";
+
+  it("ends the loss for the formula's target and the learned one", () => {
+    const patch = weighInProfilePatch(
+      {
+        ...CUTTER,
+        adaptiveCapState: {
+          lastApplied: 1275,
+          lastAppliedAt: appliedAt,
+          maintenance: 2100,
+        },
+      },
+      53.4
+    )!;
+    expect(patch).toMatchObject({
+      weightKg: 53.4,
+      goalWeightKg: 53.4,
+      weeklyRateKg: 0,
+      program: { goal: "recomp", currentPhase: "build" },
+      adaptiveCapState: {
+        lastApplied: 2100,
+        lastAppliedAt: appliedAt,
+        maintenance: 2100,
+      },
+    });
+    expect(patch.targetCalories).toBeGreaterThan(1850);
+  });
+
+  it("ends it when the same weight is logged again", () => {
+    // Set up before the limit was read on a weigh-in, or a height put right.
+    expect(
+      weighInProfilePatch({ ...CUTTER, weightKg: 52 }, 52)?.weeklyRateKg
+    ).toBe(0);
+  });
+
+  it("ends a loss with no weekly pace stored, from its goal band", () => {
+    const patch = weighInProfilePatch({ ...CUTTER, weeklyRateKg: null }, 52);
+    expect(patch?.program?.goal).toBe("recomp");
+  });
+
+  it("leaves the plan alone at 18.5 and over, on a gain, and with no height", () => {
+    const plain = ["targetProtein", "weightKg"];
+    const keys = (patch: object | null) => Object.keys(patch ?? {}).sort();
+    expect(keys(weighInProfilePatch(CUTTER, 53.5))).toEqual(plain);
+    expect(
+      keys(
+        weighInProfilePatch(
+          { ...CUTTER, weeklyRateKg: 0.25, program: { goal: "lean bulk" } },
+          50
+        )
+      )
+    ).toEqual(plain);
+    expect(
+      keys(weighInProfilePatch({ ...CUTTER, heightCm: null }, 50))
+    ).toEqual(plain);
+  });
+
+  it("takes the goal back up with the weight, and only a goal under it", () => {
+    const ended = { ...CUTTER, ...weighInProfilePatch(CUTTER, 50) };
+    expect(ended.goalWeightKg).toBe(50);
+    // Settings showed "50.0 kg target", a loss, to someone gaining it back.
+    expect(weighInProfilePatch(ended, 56.24)).toMatchObject({
+      weightKg: 56.24,
+      goalWeightKg: 56.2,
+    });
+    expect(weighInProfilePatch(ended, 49)).not.toHaveProperty("goalWeightKg");
+    // Holding at a goal over the limit, or gaining from under it, is the
+    // person's own.
+    const holding = { ...ended, weightKg: 60, goalWeightKg: 60 };
+    expect(weighInProfilePatch(holding, 61)).not.toHaveProperty("goalWeightKg");
+    const gaining = {
+      ...ended,
+      goalWeightKg: 53,
+      weeklyRateKg: 0.25,
+      program: { goal: "lean bulk" },
+    };
+    expect(weighInProfilePatch(gaining, 54)).not.toHaveProperty("goalWeightKg");
+  });
+
+  it("leaves a target the person set themselves", () => {
+    const patch = weighInProfilePatch(
+      { ...CUTTER, customCalorieTarget: 1500 },
+      52
+    )!;
+    expect(patch.targetCalories).toBe(1500);
+    expect(patch.program?.goal).toBe("recomp");
+  });
+});
+
 describe("weighInProfilePatch", () => {
   it("writes the protein the Food page would render at the new weight", () => {
     /* The contract, stated as the equality that matters: what the weigh-in

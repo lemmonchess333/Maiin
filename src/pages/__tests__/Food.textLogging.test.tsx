@@ -12,6 +12,7 @@ import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { restoreRealTimers } from "@/test/fakeTimers";
+import { groupText } from "@/test/localeGrouping";
 import type { Meal } from "@/hooks/useMeals";
 
 const api = vi.hoisted(() => ({
@@ -950,10 +951,14 @@ describe("food daily log consistency", () => {
   });
 });
 
-/* A free account's page, where the phone reads the words itself. */
-function openFreeFood(answer: (url: string) => unknown = () => ({ hits: [] })) {
+/* The page with the box focused: a free account's, where the phone reads the
+   words itself, unless said otherwise. */
+function openFood(
+  answer: (url: string) => unknown = () => ({ hits: [] }),
+  isPro = false
+) {
   sessionStorage.clear();
-  api.isPro = false;
+  api.isPro = isPro;
   const fetchMock = vi.fn(async (url: string) => ({
     ok: true,
     json: async () => answer(url),
@@ -994,7 +999,7 @@ const PARTY_RINGS = {
    asked for food from a country that does not exist. */
 describe("the online search", () => {
   it("runs from its row and never from typing", async () => {
-    const food = openFreeFood(() => ({ hits: [PARTY_RINGS] }));
+    const food = openFood(() => ({ hits: [PARTY_RINGS] }));
     for (const text of ["pa", "party ri", "2 party rings"]) food.type(text);
     await act(() => new Promise((done) => setTimeout(done, 700)));
     expect(food.searches()).toEqual([]);
@@ -1015,7 +1020,7 @@ describe("the online search", () => {
   });
 
   it("keeps the foods written before the one that was found", async () => {
-    const food = openFreeFood(() => ({ hits: [PARTY_RINGS] }));
+    const food = openFood(() => ({ hits: [PARTY_RINGS] }));
     food.type("2 eggs, party rings");
     fireEvent.click(screen.getByText("Search online for “party rings”"));
     fireEvent.click(
@@ -1026,7 +1031,7 @@ describe("the online search", () => {
 
   it("shows an answer only for the words it was for", async () => {
     let finish!: (body: unknown) => void;
-    const food = openFreeFood(() => new Promise((done) => (finish = done)));
+    const food = openFood(() => new Promise((done) => (finish = done)));
     food.type("party rings");
     fireEvent.click(screen.getByText("Search online for “party rings”"));
     await waitFor(() => expect(finish).toBeDefined());
@@ -1048,7 +1053,7 @@ describe("the online search", () => {
     const error = vi.spyOn(toast, "error");
     try {
       let up = false;
-      const food = openFreeFood(() => {
+      const food = openFood(() => {
         if (!up) throw new Error("down");
         return { hits: [] };
       });
@@ -1071,7 +1076,7 @@ describe("the online search", () => {
 
 describe("Return in the meal box", () => {
   it("logs a meal the phone can read, first time", async () => {
-    const food = openFreeFood();
+    const food = openFood();
     food.type("beans on toast");
     expect(
       screen.getByRole("button", { name: "Log Beans, Toast" })
@@ -1084,7 +1089,7 @@ describe("Return in the meal box", () => {
   it("looks up a food nothing here can read, and says so if asked again", async () => {
     const warning = vi.spyOn(toast, "warning");
     try {
-      const food = openFreeFood();
+      const food = openFood();
       food.type("2 eggs, zzqxv");
       food.enter();
       expect(await screen.findByText("No matches online")).toBeInTheDocument();
@@ -1108,7 +1113,7 @@ describe("Return in the meal box", () => {
   it("names the food it could not read when that is not the last one", async () => {
     const warning = vi.spyOn(toast, "warning");
     try {
-      const food = openFreeFood();
+      const food = openFood();
       food.type("zzqxv, partyringz");
       food.enter();
       await waitFor(() => expect(warning).toHaveBeenCalled());
@@ -1122,26 +1127,26 @@ describe("Return in the meal box", () => {
 /* "6 chicken nuggets" was saved as six chicken breasts, 1,488 kcal, and the
    only word about it was "1 item logged". */
 describe("a typed meal the phone is not sure of", () => {
-  const send = (food: ReturnType<typeof openFreeFood>, text: string) => {
+  const send = (food: ReturnType<typeof openFood>, text: string) => {
     food.type(text);
     fireEvent.click(screen.getByLabelText("Log meal"));
   };
 
   it("is shown with its calories before anything is saved", async () => {
-    const food = openFreeFood();
+    const food = openFood();
     send(food, "6 chicken bites");
     const question = await screen.findByRole("alertdialog", {
       name: "Is this right?",
     });
     expect(question).toHaveTextContent(
-      "“Chicken bites (x6)” was read as 900g of chicken, 1,488 kcal. “bites” wasn’t recognised."
+      `“Chicken bites (x6)” was read as 900g of chicken, ${groupText(1488)} kcal. “bites” wasn’t counted.`
     );
     expect(api.createMealEntry).not.toHaveBeenCalled();
     expect(api.addFavourite).not.toHaveBeenCalled();
   });
 
   it("is saved on Log, without the working behind it", async () => {
-    const food = openFreeFood();
+    const food = openFood();
     send(food, "6 chicken bites");
     const question = await screen.findByRole("alertdialog");
     fireEvent.click(within(question).getByRole("button", { name: "Log" }));
@@ -1153,7 +1158,7 @@ describe("a typed meal the phone is not sure of", () => {
   });
 
   it("goes back to the words on Edit, with nothing saved", async () => {
-    const food = openFreeFood();
+    const food = openFood();
     send(food, "6 chicken bites");
     const question = await screen.findByRole("alertdialog");
     fireEvent.click(within(question).getByRole("button", { name: "Edit" }));
@@ -1164,7 +1169,7 @@ describe("a typed meal the phone is not sure of", () => {
   });
 
   it("is not asked about when every word was read, and the toast says what was", async () => {
-    const food = openFreeFood();
+    const food = openFood();
     send(food, "6 chicken nuggets");
     await waitFor(() => expect(api.notifyMealsLogged).toHaveBeenCalledOnce());
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -1173,8 +1178,34 @@ describe("a typed meal the phone is not sure of", () => {
     );
   });
 
+  it("counts a decimal comma as part of its number, not as a second food", async () => {
+    const food = openFood();
+    send(food, "1,5 bananas");
+    await waitFor(() => expect(api.notifyMealsLogged).toHaveBeenCalledOnce());
+    expect(api.notifyMealsLogged.mock.calls[0][2]).toBe(
+      "Logged Bananas (x1.5), 158 kcal"
+    );
+  });
+
+  it.each([
+    ["a guess", false, "6 chicken bites", true],
+    ["words the AI reads", true, "chicken and party rings bake", true],
+    ["words nothing here can read", false, "zzqxv", false],
+  ])("tells VoiceOver whether %s can be logged", async (_, pro, text, can) => {
+    openFood(undefined, pro).type(text);
+    expect(
+      await screen.findByText(
+        can
+          ? "No match in the list. Log meal logs what you typed."
+          : "No foods found",
+        {},
+        { timeout: 2000 }
+      )
+    ).toHaveAttribute("role", "status");
+  });
+
   it("is asked about for a Pro account too, when the phone read it", async () => {
-    const food = openFreeFood(() => ({ items: [] }));
+    const food = openFood(() => ({ items: [] }));
     cleanup();
     api.isPro = true;
     render(

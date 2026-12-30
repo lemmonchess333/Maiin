@@ -64,6 +64,35 @@ test.describe("Responsive — authenticated fragile routes (390px)", () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  // A 12 mini or an SE. Beside the calorie wheel, three-figure grams left cut
+  // "Protein" to "Prot…" and put their "left" on a second line.
+  test("Home: the food card's macros keep one line each at 375px", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("", { waitUntil: "domcontentloaded" });
+    const macros = page
+      .getByRole("region", { name: "Today’s food" })
+      .locator("[data-macro]");
+    await expect(macros.first()).toContainText(/\d{3}g left/);
+    const broken = await macros.evaluateAll((tiles) =>
+      tiles.flatMap((tile) => {
+        const name = tile.querySelector<HTMLElement>(".truncate")!;
+        const figure = tile.querySelector("[data-macro-unit]")!.parentElement!;
+        const word = figure.nextElementSibling!;
+        const oneLine =
+          Math.abs(
+            word.getBoundingClientRect().bottom -
+              figure.getBoundingClientRect().bottom
+          ) < 8;
+        return oneLine && name.scrollWidth <= name.clientWidth
+          ? []
+          : [tile.textContent];
+      })
+    );
+    expect(broken).toEqual([]);
+  });
+
   test("Food: no horizontal overflow, bottom nav present", async ({ page }) => {
     await page.goto("food", { waitUntil: "domcontentloaded" });
     await expect(page.locator("nav[data-tab-bar]")).toBeVisible();

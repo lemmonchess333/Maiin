@@ -24,17 +24,22 @@
  *   learned, an un-ready gate HOLDS the last applied value rather than
  *   reverting to formula (see the stale-hold branch), so the cap's no-jump
  *   guarantee survives a logging lapse in both directions.
+ * - A learned number is never under MIN_TARGET_CALORIES, one read back from
+ *   the profile included, and an estimate under resting burn is held back like
+ *   an un-ready one, with the warmup bar asking about part-logged days
+ *   (`adaptiveTdee.ts`). One applied already is dropped (`capStateToKeep`).
  */
 
 import {
   estimateAdaptiveTDEE,
   computeWarmupProgress,
   warmupNeed,
+  type AdaptiveTdeeResult,
   type WarmupNeed,
 } from "./adaptiveTdee";
 import { clamp } from "@/lib/utils";
 import {
-  floorTargetCalories,
+  floorLearnedTarget,
   ESSENTIAL_FAT_FLOOR_PER_KG,
 } from "./macroConstants";
 
@@ -146,25 +151,27 @@ export function applyWeeklyCap(
   input: ApplyWeeklyCapInput
 ): ApplyWeeklyCapResult {
   const maxStep = input.maxStep ?? MAX_WEEKLY_STEP_KCAL;
-  const raw = Math.round(input.rawLearned);
+  const raw = floorLearnedTarget(input.rawLearned);
 
   // Seed from the formula target with a far-past anchor so the first step is
   // due immediately and bounded off the formula (no-jump guarantee).
   const prev: CapState = input.prev ?? {
-    lastApplied: Math.round(input.formulaTarget),
+    lastApplied: floorLearnedTarget(input.formulaTarget),
     lastAppliedAt: "1970-01-01T00:00:00.000Z",
   };
+
+  const held = floorLearnedTarget(prev.lastApplied);
 
   const daysSince =
     (input.now.getTime() - Date.parse(prev.lastAppliedAt)) / 86_400_000;
 
   // Within the cadence window — hold the last applied value.
   if (daysSince < CAP_CADENCE_DAYS) {
-    return { applied: prev.lastApplied, capState: prev, changed: false };
+    return { applied: held, capState: prev, changed: false };
   }
 
-  const step = clamp(raw - prev.lastApplied, -maxStep, maxStep);
-  const applied = prev.lastApplied + step;
+  const step = clamp(raw - held, -maxStep, maxStep);
+  const applied = held + step;
   return {
     applied,
     capState: { lastApplied: applied, lastAppliedAt: input.now.toISOString() },
@@ -226,7 +233,7 @@ export interface AdaptiveTdeeView {
   maintenance: number | null;
   /**
    * The personal target the estimate points at today (learned maintenance
-   * plus the goal's offset, with the same floor as the formula), for any
+   * plus the goal's offset, never under 1200), for any
    * account it is worked out for (Q49, Q87); null until the gate clears.
    * Pro moves `value` toward it through the weekly cap; a free account is
    * told it and keeps the formula.
@@ -253,6 +260,9 @@ export interface ResolveAdaptiveTargetInput {
    * carry the same offset, so the deficit is preserved through the handoff.
    */
   goalOffset: number;
+  /** What the body uses at rest in a day (`knownRestingBurn`), or null where
+   *  it is not known: an estimate under it is held back. */
+  restingBurn?: number | null;
   /** Trailing-window intake, summed per date (loaded by the hook). */
   intakeByDay: { dateKey: string; kcal: number }[];
   /** Raw dated weigh-ins within the window (loaded by the hook). */
@@ -281,7 +291,8 @@ export interface ResolveAdaptiveTargetInput {
 
 export interface ResolveAdaptiveTargetResult {
   view: AdaptiveTdeeView;
-  /** Cap state to persist when `capChanged`; null when no cap was applied. */
+  /** Cap state to persist when `capChanged`, null then for one to drop; null
+   *  otherwise when no cap was applied. */
   capState: CapState | null;
   /** True when the cap moved this resolve and `capState` should be persisted. */
   capChanged: boolean;
@@ -303,13 +314,30 @@ function inactiveView(formulaTarget: number): AdaptiveTdeeView {
 }
 
 /** The target a ready estimate points at: learned maintenance plus the
- *  goal's offset, floored as `calculateTDEE` floors the formula (NUTR-L5). */
+ *  goal's offset, never under MIN_TARGET_CALORIES (NUTR-L5). */
 function personalTargetFrom(
   learnedTDEE: number | null,
   goalOffset: number
 ): number | null {
   if (learnedTDEE == null || !Number.isFinite(learnedTDEE)) return null;
-  return Math.round(floorTargetCalories(learnedTDEE + goalOffset, learnedTDEE));
+  return floorLearnedTarget(learnedTDEE + goalOffset);
+}
+
+/**
+ * The stored cap state, unless the burn it was learned with is under what the
+ * body uses at rest. That was food left out of the diary, and an estimate like
+ * it is no longer taken up (`partLogged`), so holding on to it kept a target
+ * of 1,450 for someone who uses 2,300, for as long as their days stayed part
+ * logged. An offer that says where Pro would start asks this too.
+ */
+export function capStateToKeep(
+  capState: CapState | null,
+  restingBurn: number | null | undefined
+): CapState | null {
+  const burn = capState?.maintenance;
+  return typeof burn === "number" && restingBurn != null && burn < restingBurn
+    ? null
+    : capState;
 }
 
 /**
@@ -328,10 +356,10 @@ export function resolveAdaptiveTarget(
     isManualOverride,
     formulaTarget,
     goalOffset,
+    restingBurn,
     intakeByDay,
     weighIns,
     loaded,
-    capPrev,
     now,
     latched,
     frozen,
@@ -345,13 +373,28 @@ export function resolveAdaptiveTarget(
     };
   }
 
+  // Fallen behind the window. Days that are only part logged have not, and
+  // have their own line to say.
+  const hasStalled = (
+    result: Pick<AdaptiveTdeeResult, "ready" | "partLogged">,
+    liveFraction: number
+  ) =>
+    loaded &&
+    !result.ready &&
+    !result.partLogged &&
+    liveFraction + 0.001 < latched;
+
   // A free account (Q49, Q87): the estimate is worked out and shown as
   // progress, then as a personal target once the gate clears, but never
   // applied: the target stays the formula and no cap moves or is stored.
   // A downgraded account's leftover cap state is left alone for when it
   // comes back to Pro.
   if (!isAdaptiveActive({ hasUser, isPro, isManualOverride })) {
-    const result = estimateAdaptiveTDEE({ intakeByDay, weighIns });
+    const result = estimateAdaptiveTDEE({
+      intakeByDay,
+      weighIns,
+      restingBurn,
+    });
     const liveFraction = computeWarmupProgress(result).fraction;
     return {
       view: {
@@ -361,7 +404,7 @@ export function resolveAdaptiveTarget(
         value: formulaTarget,
         showWarmup: loaded && !result.ready,
         warmupFraction: Math.max(latched, liveFraction),
-        stalled: loaded && !result.ready && liveFraction + 0.001 < latched,
+        stalled: hasStalled(result, liveFraction),
         warmupNeed: loaded ? warmupNeed(result) : null,
         maintenance: null,
         personalTarget: result.ready
@@ -373,6 +416,9 @@ export function resolveAdaptiveTarget(
     };
   }
 
+  const capPrev = capStateToKeep(input.capPrev, restingBurn);
+  const dropped = input.capPrev !== null && capPrev === null;
+
   // Taper freeze: hold the persisted pre-taper learned value, no cap advance.
   // Only when a learned value already exists (capPrev) — otherwise there's
   // nothing to freeze, so fall through to the normal (formula/warmup) path.
@@ -382,7 +428,7 @@ export function resolveAdaptiveTarget(
         active: true,
         ready: true,
         source: "learned",
-        value: capPrev.lastApplied,
+        value: floorLearnedTarget(capPrev.lastApplied),
         showWarmup: false,
         warmupFraction: Math.max(latched, 1),
         stalled: false,
@@ -401,7 +447,11 @@ export function resolveAdaptiveTarget(
     };
   }
 
-  const result = estimateAdaptiveTDEE({ intakeByDay, weighIns });
+  const result = estimateAdaptiveTDEE({
+    intakeByDay,
+    weighIns,
+    restingBurn,
+  });
 
   /* Stale-hold (2026-08-05): once learned, an un-ready gate stops UPDATES —
      it does not evaporate the estimate.
@@ -438,10 +488,10 @@ export function resolveAdaptiveTarget(
         active: true,
         ready: false,
         source: "learned",
-        value: capPrev.lastApplied,
+        value: floorLearnedTarget(capPrev.lastApplied),
         showWarmup: loaded,
         warmupFraction: Math.max(latched, liveFraction),
-        stalled: loaded && liveFraction + 0.001 < latched,
+        stalled: hasStalled(result, liveFraction),
         warmupNeed: loaded ? warmupNeed(result) : null,
         maintenance:
           typeof capPrev.maintenance === "number" &&
@@ -463,8 +513,8 @@ export function resolveAdaptiveTarget(
   // learned target preserves the deficit/surplus (C-NUTRITION). The cap is
   // seeded from `formulaTarget` (which already carries the offset), so both
   // endpoints share it and the formula→learned handoff stays continuous.
-  // NUTR-L5: the same safety floor as `calculateTDEE` — the offset can never
-  // push the learned target below min(learned maintenance, MIN_TARGET_CALORIES).
+  // NUTR-L5: the offset can never push the learned target below
+  // MIN_TARGET_CALORIES.
   const personalTarget = result.ready
     ? personalTargetFrom(result.learnedTDEE, goalOffset)
     : null;
@@ -488,7 +538,7 @@ export function resolveAdaptiveTarget(
 
   const liveFraction = computeWarmupProgress(result).fraction;
   const warmupFraction = Math.max(latched, liveFraction);
-  const stalled = loaded && !result.ready && liveFraction + 0.001 < latched;
+  const stalled = hasStalled(result, liveFraction);
 
   const roundedMaintenance =
     result.learnedTDEE != null ? Math.round(result.learnedTDEE) : undefined;
@@ -523,7 +573,9 @@ export function resolveAdaptiveTarget(
       personalTarget,
     },
     capState: nextCapState,
-    capChanged: cap?.changed ?? false,
+    // The dropped one goes from the profile too, or Settings and the server's
+    // adherence score still read it.
+    capChanged: cap?.changed || dropped,
   };
 }
 
@@ -551,6 +603,14 @@ export function hasAppliedLearnedTarget(capState: unknown): boolean {
   const at = cs.lastAppliedAt;
   if (typeof at !== "string" || at === CAP_STATE_EPOCH) return false;
   return Number.isFinite(Date.parse(at));
+}
+
+/** The learned target a profile holds, never under the floor one stored
+ *  before it could be; null before one has been applied. */
+export function appliedLearnedTarget(capState: unknown): number | null {
+  return hasAppliedLearnedTarget(capState)
+    ? floorLearnedTarget((capState as CapState).lastApplied)
+    : null;
 }
 
 /**
@@ -595,13 +655,12 @@ export function resolveSnapshotCalorieTarget(
       : null);
   if (formulaTarget == null) return null;
 
-  const capState = profile ? profile.adaptiveCapState : null;
-  const applied = hasAppliedLearnedTarget(capState);
+  const learned = appliedLearnedTarget(profile?.adaptiveCapState);
   const resolved = resolveTargetSource({
     isPro,
-    ready: applied,
+    ready: learned !== null,
     formulaTarget,
-    learnedApplied: applied ? (capState as CapState).lastApplied : null,
+    learnedApplied: learned,
     isManualOverride: customTarget !== null,
   });
   // Nutr3: an infeasible target is no target — mirror of the server's

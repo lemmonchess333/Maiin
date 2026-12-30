@@ -22,7 +22,11 @@ import { paceIn, paceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import { distanceLabel } from "@/lib/runLabels";
 import { kgToLb, type BodyWeightUnit } from "@/lib/weightUnits";
 import { keepTogether } from "@/utils/formatters";
-import { STEADY_RATE_KG } from "@/utils/weightTrend";
+import {
+  RATE_WINDOW_DAYS,
+  STEADY_RATE_KG,
+  trendDirection,
+} from "@/utils/weightTrend";
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
@@ -103,9 +107,13 @@ export function bodyLine({
   hideNumber: boolean;
 }): string | null {
   if (kgPerWeek === null) return null;
+  if (hideNumber) {
+    const change = (kgPerWeek * RATE_WINDOW_DAYS) / 7;
+    const way = trendDirection(change, RATE_WINDOW_DAYS);
+    return way === "flat" ? "Holding steady" : `Trending ${way}`;
+  }
   if (Math.abs(kgPerWeek) < STEADY_RATE_KG) return "Holding steady";
   const direction = kgPerWeek < 0 ? "Down" : "Up";
-  if (hideNumber) return `Trending ${direction.toLowerCase()}`;
   const v = Math.abs(unit === "kg" ? kgPerWeek : kgToLb(kgPerWeek));
   const unitText = unit === "st" ? "lb" : unit;
   return `${direction} ${keepTogether(`${v.toFixed(2)} ${unitText}`)} a week`;

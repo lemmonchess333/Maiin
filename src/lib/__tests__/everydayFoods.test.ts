@@ -4,6 +4,7 @@ import {
   foodSearchWords,
   getFoodSuggestions,
   parseFoodText,
+  withoutNumberCommas,
   type ParsedFood,
 } from "@/lib/nlFoodParser";
 
@@ -44,6 +45,11 @@ const READ_WITHOUT_ASKING: readonly [string, number, number][] = [
   ["10 crisps", 80, 130],
   ["20 peanuts", 90, 140],
   ["2 salmon fillets", 450, 650],
+  ["4 sausages and mash", 750, 1100],
+  ["2 eggs 2 toast", 270, 360],
+  ["3 eggs 1 toast", 270, 360],
+  ["5 celebrations", 170, 250],
+  ["2 chicken fajitas", 400, 700],
   ["6 sushi", 180, 350],
 
   // Measures and containers.
@@ -64,6 +70,10 @@ const READ_WITHOUT_ASKING: readonly [string, number, number][] = [
   ["shot of vodka", 50, 65],
   ["a kilo of chicken", 1450, 1800],
   ["6 pack of beer", 780, 1000],
+  ["6 pack of crisps", 700, 1000],
+  ["tin of beer", 120, 170],
+  ["half a tub of hummus", 140, 320],
+  ["chicken breast (200g)", 300, 360],
 
   // Breakfast.
   ["2 weetabix with milk", 200, 300],
@@ -72,6 +82,8 @@ const READ_WITHOUT_ASKING: readonly [string, number, number][] = [
   ["bacon roll", 280, 450],
   ["bacon sandwich", 320, 480],
   ["i had 2 eggs for breakfast", 140, 180],
+  ["shreddies with milk", 220, 330],
+  ["sausage and egg mcmuffin", 380, 470],
 
   // Lunch.
   ["sausage roll", 300, 450],
@@ -83,7 +95,11 @@ const READ_WITHOUT_ASKING: readonly [string, number, number][] = [
   ["tomato soup", 120, 210],
   ["scotch egg", 230, 330],
   ["chicken caesar salad", 250, 550],
+  ["cheese and chutney sandwich", 330, 520],
+  ["ham and mustard sandwich", 270, 420],
+  ["packet of quavers", 80, 115],
 
+  ["mcmuffin", 290, 440],
   // Dinner.
   ["fish and chips", 750, 1100],
   ["sunday roast", 550, 950],
@@ -93,7 +109,57 @@ const READ_WITHOUT_ASKING: readonly [string, number, number][] = [
   ["chow mein", 400, 700],
   ["6 chicken nuggets with chips", 500, 750],
   ["a pizza", 750, 1200],
-  ["ham and pineapple pizza", 200, 360],
+  // Named by its kind or its size it is a whole one, as a counted one is.
+  ["margherita pizza", 750, 1200],
+  ["large pepperoni pizza", 750, 1300],
+  ["frozen pizza", 750, 1200],
+  ["12 inch pizza", 750, 1200],
+  ["half a 12 inch pizza", 375, 600],
+  ["four cheese pizza", 750, 1200],
+  ["2 slices of pepperoni pizza", 500, 700],
+  ["a slice of margherita", 220, 340],
+  ["chicken katsu curry", 550, 900],
+  ["chips and curry sauce", 350, 550],
+  ["3 poppadoms and mango chutney", 150, 290],
+  ["fried plantain", 220, 380],
+  ["ham and pineapple pizza", 750, 1200],
+  ["jacket potato cheese and beans", 420, 600],
+
+  // A count of pieces, where the row is a portion of them.
+  ["4 ribs", 350, 600],
+  ["8 ravioli", 150, 260],
+  ["10 tortellini", 70, 160],
+  ["4 duck pancakes", 380, 600],
+  ["10 sweet potato fries", 50, 110],
+  ["3 prawn toasts", 170, 290],
+  ["6 baby corn", 15, 35],
+  ["10 hula hoops", 30, 60],
+  ["10 wotsits", 40, 80],
+  // Slices of cooked meat, which used to be three pasties.
+  ["3 chicken slices", 50, 120],
+  ["3 turkey slices", 50, 120],
+  ["ham and chicken slices", 120, 280],
+  ["chicken bake", 350, 460],
+
+  // One topping goes over a plate of crackers.
+  ["4 crackers with cheese", 130, 260],
+  ["10 crackers with cheese", 200, 330],
+  ["4 crackers with hummus", 170, 300],
+  ["3 rice cakes with peanut butter", 240, 340],
+
+  // An amount typed beside a food belongs to one of them.
+  ["2 slices toast 10g butter", 210, 260],
+  ["toast 10g butter", 130, 180],
+  ["200g chicken 150g rice", 480, 580],
+  ["chicken 200g rice 150g", 480, 580],
+  ["a 200g steak", 480, 620],
+  ["2 x 30g cheese", 220, 260],
+  ["1,500g potatoes", 1000, 1500],
+  ["2 eggs,100g ham", 260, 340],
+  ["1,5 bananas", 130, 180],
+  ["100ml double cream", 440, 520],
+  ["100g double cream", 440, 520],
+  ["200ml tomato soup", 80, 130],
 
   // Weighed before it is cooked.
   ["75g uncooked pasta", 240, 280],
@@ -104,9 +170,21 @@ const READ_WITHOUT_ASKING: readonly [string, number, number][] = [
   ["a mars bar", 210, 240],
   ["apple crumble and custard", 380, 560],
   ["2 satsumas", 40, 75],
+  ["a kiwi fruit", 30, 60],
   ["scone with jam", 260, 360],
+  ["freddo", 85, 105],
+  ["piece of fruit", 40, 110],
+  ["muller corner", 125, 200],
+  ["mint choc chip ice cream", 170, 260],
+  ["lemon drizzle cake", 230, 400],
   ["gin and tonic", 75, 130],
   ["double vodka and diet coke", 95, 125],
+  ["vodka and coke with ice", 160, 210],
+  ["lucozade zero", 0, 10],
+  ["margarita", 150, 260],
+  ["vodka lime and soda", 50, 80],
+  ["americano with milk", 15, 45],
+  ["coffee 2 sugars", 30, 45],
   ["sugar free lemonade", 0, 5],
   ["tea no sugar", 0, 10],
   ["pint of water", 0, 0],
@@ -151,6 +229,29 @@ describe("a guess says so", () => {
     // A measure with no weight for that food.
     ["2 pieces of chicken", "300g of chicken", ["piece"]],
     ["punnet of strawberries", "152g of strawberries", ["punnet"]],
+    // So few of what comes by the bag are not two of them.
+    ["2 crisps", "4g of crisps", []],
+    ["2 wotsits", "2g of wotsits", []],
+    ["2 ravioli", "24g of ravioli", []],
+    // Four of a food are not four portions, bowls or plates of it.
+    ["3 plantain", "360g of plantain", []],
+    ["2 moussaka", "660g of moussaka", []],
+    ["3 nachos", "3 × nachos, 1 serving", []],
+    ["3 pieces of lasagne", "900g of lasagne", ["piece"]],
+    // A slice or a whole one.
+    ["pizza", "pizza, 1 slice", []],
+    ["leftover pizza", "pizza, 1 slice", []],
+    // Cooked chicken by the slice, or the bakery's pasty.
+    ["a chicken slice", "140g of chicken bake", []],
+    ["a steak slice", "140g of steak bake", []],
+    // An amount that could be of either food, or was scaled by neither.
+    ["porridge 40g oats", "40g of oats", ["40g"]],
+    ["chicken 200g rice", "rice with chicken, 158g cooked", ["200g"]],
+    // One portion of chicken is not a bird.
+    ["a whole roast chicken", "150g of chicken", ["whole"]],
+    // A bar or a stick is a cut of a food only where it comes that way.
+    ["strawberry bar", "12g of strawberry", ["bar"]],
+    ["halloumi sticks", "60g of halloumi", ["sticks"]],
   ])("%s was read as %s", (text, readAs, unread) => {
     const rows = parseFoodText(text);
     expect(rows).toHaveLength(1);
@@ -183,6 +284,11 @@ describe("a guess says so", () => {
       "wholemeal toast",
       "gluten free bread",
       "2 slices of toast",
+      "whole milk",
+      "whole wheat bread",
+      "carrot sticks",
+      "a snickers bar",
+      "mint tea",
     ])
       expect(parseFoodText(text)[0].check, text).toBeUndefined();
   });
@@ -207,12 +313,33 @@ describe("what goes on each, and what goes beside", () => {
     );
   });
 
+  it("a count before sausages and mash is of the sausages", () => {
+    expect(kcal("4 sausages and mash")).toBe(kcal("4 sausages") + kcal("mash"));
+    // Two suppers, where the dish itself is counted.
+    expect(kcal("2 fish and chips")).toBe(2 * kcal("fish and chips"));
+  });
+
   it("butter goes on each slice, and milk in each cup", () => {
     expect(kcal("2 toast with butter")).toBe(2 * kcal("toast with butter"));
     expect(kcal("2 teas with milk")).toBe(2 * kcal("tea with milk"));
     expect(kcal("2 bagels with cream cheese")).toBe(
       2 * kcal("bagel with cream cheese")
     );
+  });
+});
+
+describe("the commas inside a number", () => {
+  it("are taken out, and those between foods are kept", () => {
+    for (const [typed, read] of [
+      ["1,5 bananas", "1.5 bananas"],
+      ["eggs, 1,5kg chicken", "eggs, 1.5kg chicken"],
+      ["1,500g potatoes", "1500g potatoes"],
+      ["2 eggs, 1,500 ml water", "2 eggs, 1500 ml water"],
+      ["chicken 1,500g, rice", "chicken 1500g, rice"],
+      ["2 eggs,100g ham", "2 eggs,100g ham"],
+      ["eggs 2,100g ham", "eggs 2,100g ham"],
+    ])
+      expect(withoutNumberCommas(typed)).toBe(read);
   });
 });
 
@@ -235,6 +362,10 @@ describe("names a phone types its own way", () => {
       parseFoodText("lemonade")[0].calories
     );
     expect(parseFoodText("7 up")[0].name).toBe("7 up");
+    // Nor is "2 g and t" two grams of something.
+    expect(parseFoodText("2 g and t")[0].calories).toBe(
+      2 * parseFoodText("gin and tonic")[0].calories
+    );
   });
 });
 
@@ -246,8 +377,13 @@ describe("the food being typed, without its amount", () => {
     ["a tin of tun", "tun"],
     ["hobnobs", "hobnobs"],
     ["7 up", "7 up"],
+    ["3 eggs 1 toa", "toa"],
+    ["coffee with 2 sug", "sug"],
+    ["glass of 7 up", "7 up"],
     ["double cr", "double cr"],
     ["Heinz Beanz", "Heinz Beanz"],
+    ["1,5 bana", "bana"],
+    ["2 slices toast 10g but", "but"],
   ])("%s is %s", (typed, words) => {
     expect(foodSearchWords(typed)).toBe(words);
   });
@@ -259,6 +395,9 @@ describe("the food being typed, without its amount", () => {
     );
     expect(applyFoodSuggestionToInput("a dozen eg", "Eggs")).toBe(
       "a dozen eggs"
+    );
+    expect(applyFoodSuggestionToInput("3 eggs 1 toa", "Toast")).toBe(
+      "3 eggs 1 toast"
     );
     expect(applyFoodSuggestionToInput("6 chicken nug", "Chicken nuggets")).toBe(
       "6 chicken nuggets"

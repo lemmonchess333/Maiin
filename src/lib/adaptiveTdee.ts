@@ -31,6 +31,10 @@
  *   EXCLUDED, not counted as low. We deliberately do NOT try to detect moderate
  *   under-logging: the target is set in the user's own logged units, so a
  *   *consistent* bias cancels behaviourally (consistency, not accuracy).
+ *   The one limit is resting burn (`restingBurn`): a day cannot use less than
+ *   the body does lying still, so an estimate under it is not returned. Lunch
+ *   and dinner alone, 950 kcal a day at a steady weight, read as a 1,000 kcal
+ *   burn and walked a 2,300 kcal target down to it.
  * - MAINTENANCE by construction. Because the estimate reconciles intake against
  *   the real weight change, it returns the user's MAINTENANCE TDEE even while they
  *   are in a deficit — never their (lower) deficit intake.
@@ -55,6 +59,9 @@ export interface AdaptiveTdeeInput {
   minSpanDays?: number;
   /** Energy density of body-mass change. */
   kcalPerKg?: number;
+  /** What this body uses at rest in a day, where it is known
+   *  (`knownRestingBurn`): an estimate under it is held back. */
+  restingBurn?: number | null;
 }
 
 export interface AdaptiveTdeeResult {
@@ -70,6 +77,9 @@ export interface AdaptiveTdeeResult {
   spanDays: number;
   /** The fitted weight slope in kg/day; null when not ready. */
   slopeKgPerDay: number | null;
+  /** Set when there is enough data and it came out under resting burn, so
+   *  some of the days are probably only part logged. */
+  partLogged?: true;
 }
 
 export const ADAPTIVE_TDEE_DEFAULTS = {
@@ -203,6 +213,14 @@ export function estimateAdaptiveTDEE(
     Math.min(MAX_LEARNED_TDEE_KCAL, rawLearnedTDEE)
   );
 
+  if (input.restingBurn != null && learnedTDEE < input.restingBurn) {
+    return {
+      ...notReady,
+      trustedDays: alignedTrusted.length,
+      partLogged: true,
+    };
+  }
+
   return {
     ready: true,
     learnedTDEE,
@@ -259,22 +277,24 @@ export function computeWarmupProgress(
 /**
  * What the gate is furthest from having, for the warmup bar's one line: a
  * first weigh-in in the window, more weigh-ins, more days with food logged,
- * or only the two weeks to pass. Someone who logs every meal and never
+ * whole days of it (`partLogged`), or only the two weeks to pass. Someone who logs every meal and never
  * weighs in sat at 0% with nothing to say why (audit, 23 December 2026).
  *
  * It names the thing and never a count of it: the window slides, so "3 of 8
  * weigh-ins" would go down by itself (Nutr2 Q2, the numberless bar). Null
  * once the gate is clear.
  */
-export type WarmupNeed = "firstWeighIn" | "weighIns" | "food" | "time";
+export type WarmupNeed =
+  "firstWeighIn" | "weighIns" | "food" | "wholeDays" | "time";
 
 export function warmupNeed(
   result: Pick<
     AdaptiveTdeeResult,
-    "ready" | "trustedDays" | "weighInCount" | "spanDays"
+    "ready" | "trustedDays" | "weighInCount" | "spanDays" | "partLogged"
   >
 ): WarmupNeed | null {
   if (result.ready) return null;
+  if (result.partLogged) return "wholeDays";
   if (result.weighInCount === 0) return "firstWeighIn";
   const { minTrustedDays, minWeighIns, minSpanDays } = ADAPTIVE_TDEE_DEFAULTS;
   const food = result.trustedDays / minTrustedDays;
