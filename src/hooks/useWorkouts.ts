@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { estimateLiftBurn } from "@/lib/workoutBurn";
 import { logger } from "@/lib/logger";
 import { safeMerge } from "@/lib/offlineQueue";
+import { useRowsNamingExercises } from "@/lib/customExercises";
 import { noteActivitySnapshot } from "@/lib/activationTracker";
 import {
   RECENT_WORKOUTS,
@@ -103,17 +104,14 @@ export function useWorkouts(options: UseWorkoutsOptions = {}) {
      a failed read keeps the rows already shown (so a transient rule or
      network error doesn't empty the history view), and a workout finished
      offline shows at once. */
-  const {
-    items: workouts,
-    loading,
-    failed,
-    refresh,
-  } = useSavedSessions(
+  const { items, loading, failed, refresh } = useSavedSessions(
     SAVED_WORKOUTS,
     uid,
     COVERAGE_WINDOW[coverage],
     coverage === "recent" ? { onLoaded: noteRecentWorkouts } : {}
   );
+
+  const workouts = useRowsNamingExercises(uid, items);
 
   const saveWorkout = useCallback(
     async (workout: Omit<Workout, "id" | "createdAt">) => {

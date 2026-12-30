@@ -78,6 +78,12 @@ const USER_SUBCOLLECTIONS = Object.freeze([
   // App1 Q38): owner-only, a post id, a time and its author's id each.
   "hiddenPosts",
   "shoes",
+  // What a person adds for themselves (src/lib/accountList.ts): exercises
+  // they made, rides and swims, interval workouts, and the marks left where
+  // one was deleted. Owner-only.
+  "customExercises",
+  "crossTraining",
+  "customIntervals",
   // GPS privacy zones — the circles a user draws around home and work so
   // routes are trimmed before sharing. The most sensitive thing in the
   // tree, and it was orphaning on every deletion.

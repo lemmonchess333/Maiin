@@ -31,6 +31,10 @@ vi.mock("@/features/streaks/useStreaks", () => {
   started.add("StreaksProvider");
   return { StreaksProvider: () => null, useStreaks: () => ({}) };
 });
+vi.mock("@/components/AccountListsRoot", () => {
+  started.add("AccountListsRoot");
+  return { default: () => null };
+});
 vi.mock("@/hooks/RemindersProvider", () => {
   started.add("RemindersProvider");
   return { RemindersProvider: () => null };
@@ -52,6 +56,7 @@ const SHELL = [
   "firestore",
   "MotionRoot",
   "StreaksProvider",
+  "AccountListsRoot",
   "RemindersProvider",
   "DailyLogsProvider",
   "Layout",

@@ -114,6 +114,63 @@ describe("loading", () => {
   });
 });
 
+describe("what a pair is for", () => {
+  const ROLES_KEY = "u1:tropos.running.shoeRoles";
+  const roles = (result: Awaited<ReturnType<typeof mounted>>) =>
+    result.current.shoes.map((s) => [s.id, s.role]);
+
+  beforeEach(() => localStorage.clear());
+
+  it("is read from the pair, so every phone has it", async () => {
+    seedFirestore({
+      "users/u1/shoes/a": shoe("A", { role: "race" }),
+      "users/u1/shoes/b": shoe("B"),
+      "users/u1/shoes/c": shoe("C", { role: "slippers" }),
+    });
+    expect(roles(await mounted())).toEqual([
+      ["a", "race"],
+      ["b", null],
+      ["c", null],
+    ]);
+  });
+
+  it("is saved on the pair, and changed and taken off there", async () => {
+    seedFirestore({ "users/u1/shoes/a": shoe("A") });
+    const result = await mounted();
+    await act(() => result.current.setRole("a", "tempo"));
+    expect(readDoc("users/u1/shoes/a")?.role).toBe("tempo");
+    expect(roles(result)).toEqual([["a", "tempo"]]);
+
+    await act(() => result.current.setRole("a", null));
+    // Kept as null: with no field, another phone's old role would go up.
+    expect(readDoc("users/u1/shoes/a")).toHaveProperty("role", null);
+    expect(roles(result)).toEqual([["a", null]]);
+  });
+
+  it("shows the one this phone still holds, until the pair has its own", async () => {
+    localStorage.setItem(ROLES_KEY, JSON.stringify({ a: "daily", b: "race" }));
+    seedFirestore({
+      "users/u1/shoes/a": shoe("A"),
+      "users/u1/shoes/b": shoe("B", { role: null }),
+    });
+    const result = await mounted();
+    expect(roles(result)).toEqual([
+      ["a", "daily"],
+      ["b", null],
+    ]);
+
+    await act(() => result.current.setRole("a", null));
+    expect(roles(result)[0]).toEqual(["a", null]);
+    expect(JSON.parse(localStorage.getItem(ROLES_KEY)!)).toEqual({ b: "race" });
+  });
+
+  it("asks nothing and makes no pair when the pair has gone", async () => {
+    const result = await mounted();
+    await act(() => result.current.setRole("gone", "race"));
+    expect(readDoc("users/u1/shoes/gone")).toBeUndefined();
+  });
+});
+
 describe("addShoe", () => {
   it("makes the FIRST active shoe the default, and later ones not", async () => {
     const result = await mounted();

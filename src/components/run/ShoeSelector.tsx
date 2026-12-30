@@ -5,11 +5,9 @@ import { ShoeIcon } from "@/components/icons/TroposIcons";
 import { useNavigate } from "react-router-dom";
 import { storedKmLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
-import { useUidForStorageKey } from "@/lib/auth";
 import {
   SHOE_ROLE_LABEL,
   recommendedShoeForActivity,
-  useShoeRoles,
 } from "@/lib/shoeRotation";
 import type { ActivityType } from "@/types/run";
 import { haptic } from "@/lib/haptic";
@@ -34,16 +32,13 @@ export default function ShoeSelector({
   activityType = null,
 }: Props) {
   const unit = useDistanceUnit();
-  const storageUid = useUidForStorageKey();
   const { activeShoes, defaultShoe, loading } = useShoes();
-  const { roles } = useShoeRoles(storageUid);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
   const recommended = recommendedShoeForActivity(
     activeShoes,
     defaultShoe,
-    roles,
     activityType
   );
 
@@ -112,7 +107,7 @@ export default function ShoeSelector({
   const selectedDistance = selected
     ? storedKmLabel(selected.totalKm, unit)
     : null;
-  const selectedRole = selected ? roles[selected.id] : undefined;
+  const selectedRole = selected?.role;
 
   return (
     <>
@@ -176,7 +171,7 @@ export default function ShoeSelector({
           <div className="overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
             {activeShoes.map((shoe) => {
               const isSelected = shoe.id === selected?.id;
-              const role = roles[shoe.id];
+              const { role } = shoe;
               return (
                 <Button
                   key={shoe.id}
