@@ -16,6 +16,7 @@ import { useFollowingCount } from "@/hooks/useFollowingCount";
 import FeedView from "../components/social/views/FeedView";
 import CommunityView from "../components/social/views/CommunityView";
 import PeopleView from "../components/social/views/PeopleView";
+import SpacesDirectory from "@/features/spaces/SpacesDirectory";
 import { X, Search, Bell } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -124,6 +125,7 @@ export default function Social() {
     [setSearchParams]
   );
   const [peopleOpen, setPeopleOpen] = useState(false);
+  const [searchKind, setSearchKind] = useState<"people" | "spaces">("people");
   const findHandledRef = useRef(false);
   useEffect(() => {
     if (tabFromUrl !== "find") {
@@ -132,11 +134,13 @@ export default function Social() {
     }
     if (findHandledRef.current) return;
     findHandledRef.current = true;
+    setSearchKind("people");
     setPeopleOpen(true);
     setParam("tab", "together");
   }, [tabFromUrl, setParam]);
   const openPeople = useCallback(() => {
     haptic("light");
+    setSearchKind("people");
     setPeopleOpen(true);
     trackSocialEvent("social_tab_selected", { tab: "find" });
   }, []);
@@ -382,8 +386,7 @@ export default function Social() {
       />
 
       {/* ========== TOGETHER TAB ==========
-          The shared-goal surface: Circles lead, then Spaces /
-          Challenges. */}
+          The shared-goal surface: Discover, This week, then Circles. */}
       <CommunityView
         active={tab === "together"}
         uid={uid ?? undefined}
@@ -402,13 +405,13 @@ export default function Social() {
           ref={peopleDialogRef}
           role="dialog"
           aria-modal="true"
-          aria-label="People"
+          aria-label="Search"
           className="fixed inset-0 z-50 bg-background overflow-y-auto overscroll-contain pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]"
         >
           <div className="max-w-lg mx-auto px-4 pt-3 pb-[calc(2rem+var(--safe-bottom))] space-y-4">
             <div className="flex items-center gap-2">
               <IconButton
-                aria-label="Close people search"
+                aria-label={searchKind === "people" ? "Close people search" : "Close search"}
                 icon={<X className="size-5" />}
                 variant="ghost"
                 onClick={() => {
@@ -416,10 +419,20 @@ export default function Social() {
                   setPeopleOpen(false);
                 }}
               />
-              <SectionHeading as="h2">People</SectionHeading>
+              <SectionHeading as="h2">Search</SectionHeading>
             </div>
+            <SegmentedControl
+              ariaLabel="Search category"
+              value={searchKind}
+              onChange={setSearchKind}
+              options={[
+                { value: "people", label: "People" },
+                { value: "spaces", label: "Spaces & races" },
+              ]}
+            />
+            {searchKind === "spaces" ? <SpacesDirectory searchOnly /> : null}
             <PeopleView
-              active={peopleOpen}
+              active={peopleOpen && searchKind === "people"}
               blockedUsers={blockedUsers}
               blockedReady={blockedReady}
               openTogether={() => {

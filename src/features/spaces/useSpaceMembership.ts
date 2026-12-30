@@ -45,8 +45,12 @@ const unknownIn = (spaceId: string | undefined): Membership => ({
 });
 
 export function useSpaceMembership(spaceId: string | undefined) {
-  const { user, profile } = useAuth();
-  const { isRestricted } = useRestrictedStatus(user?.uid);
+  const { user } = useAuth();
+  /* The account, not the object that carries it: a new object for the same
+     person read the membership again, and a read landing while a join is on
+     its way showed Join once more. */
+  const uid = user?.uid;
+  const { isRestricted } = useRestrictedStatus(uid);
   const [membership, setMembership] = useState<Membership>(() =>
     unknownIn(spaceId)
   );
@@ -72,11 +76,11 @@ export function useSpaceMembership(spaceId: string | undefined) {
   );
 
   useEffect(() => {
-    if (!user || !spaceId || !spaceDef(spaceId)) return;
+    if (!uid || !spaceId || !spaceDef(spaceId)) return;
     let cancelled = false;
     (async () => {
       const [memberRes, countRes] = await Promise.allSettled([
-        getDoc(doc(db, "spaces", spaceId, "members", user.uid)),
+        getDoc(doc(db, "spaces", spaceId, "members", uid)),
         getCountFromServer(collection(db, "spaces", spaceId, "members")),
       ]);
       if (cancelled) return;
@@ -92,10 +96,10 @@ export function useSpaceMembership(spaceId: string | undefined) {
     return () => {
       cancelled = true;
     };
-  }, [user, spaceId, update]);
+  }, [uid, spaceId, update]);
 
   const join = useCallback(async () => {
-    if (!user || !spaceId || busy) return;
+    if (!uid || !spaceId || busy) return;
     if (isRestricted) {
       haptic("error");
       showRestrictedToast();
@@ -108,16 +112,28 @@ export function useSpaceMembership(spaceId: string | undefined) {
     }));
     haptic("light");
     try {
-      await setDocGuarded(doc(db, "spaces", spaceId, "members", user.uid), {
+      /* The name and photo the public profile shows, as joining a challenge
+         does: the rules refuse any other name, and the server publishes a
+         rename a moment after it is saved. Unread, the join carries neither.
+         Only real strings go in: a null fails the rules' `is string` checks
+         and denies the whole join. */
+      const shown = await getDoc(
+        doc(db, "users", uid, "public", "profile")
+      ).then(
+        (snap) => snap.data() ?? {},
+        () => ({}) as Record<string, unknown>
+      );
+      await setDocGuarded(doc(db, "spaces", spaceId, "members", uid), {
         joinedAt: serverTimestamp(),
-        /* Include identity fields only when they're real strings — a
-           null value fails the rules' `is string` checks and denies
-           the whole join (stripUndefined strips undefined, not null). */
-        ...(profile?.displayName ? { displayName: profile.displayName } : {}),
-        ...(profile?.photoURL ? { photoURL: profile.photoURL } : {}),
-        uid: user.uid,
+        ...(typeof shown.displayName === "string" && shown.displayName
+          ? { displayName: shown.displayName }
+          : {}),
+        ...(typeof shown.photoURL === "string" && shown.photoURL
+          ? { photoURL: shown.photoURL }
+          : {}),
+        uid: uid,
       });
-      invalidateSpacesDirectory(user.uid, spaceId);
+      invalidateSpacesDirectory(uid, spaceId);
     } catch {
       update(
         spaceId,
@@ -133,10 +149,10 @@ export function useSpaceMembership(spaceId: string | undefined) {
     } finally {
       setBusy(false);
     }
-  }, [user, profile, spaceId, busy, isRestricted, update]);
+  }, [uid, spaceId, busy, isRestricted, update]);
 
   const leave = useCallback(async () => {
-    if (!user || !spaceId || busy) return;
+    if (!uid || !spaceId || busy) return;
     setBusy(true);
     update(spaceId, (m) => ({
       joined: false,
@@ -145,8 +161,8 @@ export function useSpaceMembership(spaceId: string | undefined) {
     }));
     haptic("light");
     try {
-      await deleteDocGuarded(doc(db, "spaces", spaceId, "members", user.uid));
-      invalidateSpacesDirectory(user.uid, spaceId);
+      await deleteDocGuarded(doc(db, "spaces", spaceId, "members", uid));
+      invalidateSpacesDirectory(uid, spaceId);
     } catch {
       update(
         spaceId,
@@ -161,7 +177,7 @@ export function useSpaceMembership(spaceId: string | undefined) {
     } finally {
       setBusy(false);
     }
-  }, [user, spaceId, busy, update]);
+  }, [uid, spaceId, busy, update]);
 
   return { joined, memberCount, busy, join, leave, restricted: isRestricted };
 }

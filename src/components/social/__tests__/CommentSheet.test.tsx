@@ -111,7 +111,7 @@ beforeEach(() => {
   restriction.isRestricted = false;
   B.blocked = new Set<string>();
   B.addBlocked.mockImplementation((uid: string) => B.blocked.add(uid));
-  H.reportContent.mockResolvedValue(undefined);
+  H.reportContent.mockResolvedValue({ hidden: false, blocked: false });
   H.blockUser.mockResolvedValue(undefined);
   H.deleteComment.mockResolvedValue(undefined);
 });

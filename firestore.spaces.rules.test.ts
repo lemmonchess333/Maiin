@@ -37,6 +37,7 @@ import {
   limit,
   orderBy,
   query,
+  deleteField,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -677,9 +678,28 @@ suite("firestore.rules — community spaces", () => {
         });
       });
 
-    it("author edits own title/body; counters stay untouchable", async () => {
-      await seedPost(MEMBER);
-      await assertSucceeds(
+    /* The app edits a post through editSpacePostCallable, which reads the
+       words first. Nothing here may become a way round it. */
+    it("no author edits a post, in its words or its counters", async () => {
+      await seedPost(MEMBER, { editedAt: new Date() });
+      for (const change of [
+        { body: "Edited body." },
+        { title: "Edited" },
+        { body: "Edited body.", editedAt: serverTimestamp() },
+        { editedAt: serverTimestamp() },
+        { editedAt: deleteField() },
+      ])
+        await assertFails(
+          updateDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), change)
+        );
+      // Nor by writing the whole post again over itself.
+      await assertFails(
+        setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), {
+          ...validPost(MEMBER),
+          body: "Rewritten.",
+        })
+      );
+      await assertFails(
         updateDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), {
           body: "Edited body.",
           title: "Edited",
@@ -712,6 +732,29 @@ suite("firestore.rules — community spaces", () => {
       await assertSucceeds(
         deleteDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`))
       );
+    });
+
+    it("nobody posts with the edited mark already on", async () => {
+      await seedMember(MEMBER);
+      await assertFails(
+        setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), {
+          ...validPost(MEMBER),
+          editedAt: serverTimestamp(),
+        })
+      );
+    });
+
+    it("an official changes no one's words, their own included", async () => {
+      await seedOfficialConfig();
+      for (const author of [MEMBER, OFFICIAL]) {
+        await seedPost(author);
+        await assertFails(
+          updateDoc(doc(db(OFFICIAL), `spaces/${SPACE}/posts/p1`), {
+            body: "Reworded.",
+            pinned: true,
+          })
+        );
+      }
     });
 
     it("official can pin and moderate-delete another user's post", async () => {

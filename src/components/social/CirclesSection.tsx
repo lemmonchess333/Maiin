@@ -1237,7 +1237,7 @@ export default function CirclesSection({
           <div className="@container">
             <div className="flex gap-2 @max-[18em]:flex-col">
               <Button
-                variant="neutral"
+                variant="secondary"
                 className="flex-1"
                 onClick={() => {
                   if (refused()) return;

@@ -18,7 +18,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-const reportContentMock = vi.fn(async () => undefined);
+// What the server did beside filing the report; nothing, unless a test says.
+const reportContentMock = vi.fn(async () => ({
+  hidden: false,
+  blocked: false,
+}));
 const blockUserMock = vi.fn(async () => undefined);
 vi.mock("../../../lib/socialApi", async () => {
   const actual = await vi.importActual<typeof import("../../../lib/socialApi")>(
@@ -32,6 +36,9 @@ vi.mock("../../../lib/socialApi", async () => {
       blockUserMock(...(args as Parameters<typeof blockUserMock>)),
   };
 });
+
+const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 const hideMock = vi.fn();
 vi.mock("@/hooks/useHiddenActivities", () => ({
@@ -68,6 +75,8 @@ beforeEach(() => {
   blockUserMock.mockClear();
   hideMock.mockClear();
   addBlockedMock.mockClear();
+  toastMock.success.mockClear();
+  toastMock.error.mockClear();
 });
 
 describe("ReportModal — what it calls the thing being reported", () => {
@@ -349,6 +358,76 @@ describe("ReportModal — submit orchestration", () => {
     });
     expect(blockUserMock).toHaveBeenCalledTimes(1);
     expect(addBlockedMock).not.toHaveBeenCalled();
+  });
+
+  describe("a report that did not all go through", () => {
+    const submitAll = async (onClose = vi.fn()) => {
+      renderWith(
+        <ReportModal
+          targetType="activity"
+          targetId="act-1"
+          targetAuthorUid="u-other"
+          onClose={onClose}
+        />
+      );
+      fireEvent.click(screen.getByRole("radio", { name: /^Other$/i }));
+      fireEvent.click(
+        screen.getByRole("checkbox", { name: /Block this user/i })
+      );
+      await submit();
+      return onClose;
+    };
+    const submit = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /^Submit$/i }));
+      });
+
+    it("does not repeat what the server did with the report", async () => {
+      reportContentMock.mockResolvedValueOnce({ hidden: true, blocked: true });
+      const onClose = await submitAll();
+      expect(blockUserMock).not.toHaveBeenCalled();
+      expect(hideMock).not.toHaveBeenCalled();
+      expect(addBlockedMock).toHaveBeenCalledWith("u-other");
+      expect(toastMock.success).toHaveBeenCalledWith(
+        "Report submitted · user blocked · hidden from your feed."
+      );
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it("a lost connection leaves the form open and does neither alone", async () => {
+      // A block would end the follow a followers-only post is reported by.
+      reportContentMock.mockRejectedValueOnce(
+        Object.assign(new Error(), { code: "functions/unavailable" })
+      );
+      const onClose = await submitAll();
+      expect(blockUserMock).not.toHaveBeenCalled();
+      expect(hideMock).not.toHaveBeenCalled();
+      expect(toastMock.error).toHaveBeenCalledWith(
+        "Couldn’t complete that. Try again."
+      );
+      expect(onClose).not.toHaveBeenCalled();
+
+      // The same again, word for word, so the server can tell.
+      reportContentMock.mockResolvedValueOnce({ hidden: true, blocked: true });
+      await submit();
+      const [first, second] = reportContentMock.mock.calls as unknown[][];
+      expect(second).toEqual(first);
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it("a refused report still blocks and hides, and says which", async () => {
+      reportContentMock.mockRejectedValueOnce(
+        Object.assign(new Error(), { code: "functions/resource-exhausted" })
+      );
+      const onClose = await submitAll();
+      expect(blockUserMock).toHaveBeenCalledWith("u-self", "u-other");
+      expect(hideMock).toHaveBeenCalledWith("act-1", "u-other");
+      expect(toastMock.error).toHaveBeenCalledWith(
+        "User blocked · hidden from your feed. Too many reports. Try again later."
+      );
+      expect(toastMock.success).not.toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalled();
+    });
   });
 
   it("skips reportContent when only Hide is checked (informant-free fast path)", async () => {

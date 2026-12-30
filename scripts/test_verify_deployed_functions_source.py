@@ -274,7 +274,8 @@ class ChallengeSourceTargetsTest(unittest.TestCase):
         targets = verifier.source_targets()
         expected = {
             "onActivityCreated": {"index.js", "package-lock.json", "lib/socialFanout.js", "lib/feedIndex.js",
-                                  "lib/discoveryHidden.js"},
+                                  "lib/discoveryHidden.js", "lib/heldPosts.js", "profanityFilter.js"},
+            "hourlyHeldPostSweep": {"index.js", "lib/heldPosts.js", "lib/socialFanout.js", "profanityFilter.js"},
             "onGoalSpaceEventCreated": {"index.js", "package-lock.json", "rateLimiter.js", "lib/socialFanout.js"},
             "onFollowerCreated": {"index.js", "package-lock.json", "lib/socialFanout.js",
                                   "lib/followBackfill.js", "lib/feedIndex.js"},

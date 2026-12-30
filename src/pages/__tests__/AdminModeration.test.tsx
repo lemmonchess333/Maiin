@@ -199,10 +199,34 @@ describe("AdminModeration — a reported Space post", () => {
     renderPage();
     expect(await screen.findByText("Saturday long run")).toBeInTheDocument();
     expect(screen.getByText("Who is in")).toBeInTheDocument();
+    expect(screen.queryByText("When it was reported")).toBeNull();
     const list = screen.getByRole("list", {
       name: "Photos on the reported post",
     });
     expect(within(list).getByRole("img")).toHaveAttribute("src", photo);
+  });
+});
+
+describe("a Space post reworded since it was reported", () => {
+  it("shows what it says now and what it said then", async () => {
+    h.list.mockResolvedValue(
+      answer([
+        {
+          ...report("r1", ""),
+          targetType: "space_post",
+          targetId: "runners:p1",
+          reportedTargetType: "space_post",
+          reportedTargetId: "runners:p1",
+          target: { authorId: "poster", body: "Lovely run", photos: [] },
+          reportedBody: "Rude words",
+        },
+      ])
+    );
+    render(<AdminModeration />);
+    expect(await screen.findByText("Lovely run")).toBeInTheDocument();
+    expect(
+      screen.getByText("When it was reported").nextElementSibling
+    ).toHaveTextContent("Rude words");
   });
 });
 

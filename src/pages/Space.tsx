@@ -105,6 +105,10 @@ import { useSpacePostLikes } from "@/features/spaces/useSpacePostLikes";
 import RaceIdentityToggle from "@/features/spaces/RaceIdentityToggle";
 import SpaceCommentSheet from "@/features/spaces/SpaceCommentSheet";
 import SpacePostComposer from "@/features/spaces/SpacePostComposer";
+import {
+  withEdit,
+  type SpacePostEdited,
+} from "@/features/spaces/publishSpacePost";
 import { useRecentSessions } from "@/features/spaces/useRecentSessions";
 import {
   countPostsThisWeek,
@@ -596,6 +600,14 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
     setPosts((prev) => prev?.filter((p) => p.id !== postId) ?? prev);
   }, []);
 
+  const handleEdited = useCallback((postId: string, now: SpacePostEdited) => {
+    setPosts(
+      (prev) =>
+        prev?.map((p) => (p.id === postId ? withEdit(p, now) : p)) ?? prev
+    );
+  }, []);
+  const readPostsAgain = useCallback(() => setReloadNonce((n) => n + 1), []);
+
   const loadMore = async () => {
     if (!spaceId || !cursor || !hasMore || loadingMore) return;
     const mine = generation.current;
@@ -652,6 +664,8 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
         postId={post.id}
         post={post}
         onRemoved={handleRemoved}
+        onEdited={handleEdited}
+        onStale={readPostsAgain}
         liked={spaceLikes.liked.has(post.id)}
         likeDelta={spaceLikes.deltas[post.id] ?? 0}
         onToggleLike={user ? () => spaceLikes.toggle(post.id) : undefined}
