@@ -381,6 +381,7 @@ async function putBack({
   firestore,
   id,
   adminUid,
+  mayDecideAbout,
   deleteField,
   serverTimestamp,
   increment,
@@ -394,6 +395,8 @@ async function putBack({
       tx.get(reportRef),
     ]);
     const record = recordSnap.exists ? recordSnap.data() || {} : null;
+    if (record && !mayDecideAbout(adminUid, record.targetUid))
+      throw new HoldError("own");
     if (record && record.putBack && !record.takenDown)
       return {
         targetType: record.targetType,
@@ -459,6 +462,7 @@ async function keepHidden({
   firestore,
   id,
   adminUid,
+  mayDecideAbout,
   serverTimestamp,
   now = Date.now(),
 }) {
@@ -470,6 +474,8 @@ async function keepHidden({
       tx.get(reportRef),
     ]);
     const record = recordSnap.exists ? recordSnap.data() || {} : null;
+    if (record && !mayDecideAbout(adminUid, record.targetUid))
+      throw new HoldError("own");
     if (record && record.putBack && !record.takenDown)
       throw new HoldError("put-back");
     if (!record || !record.takenDown) throw new HoldError("gone");

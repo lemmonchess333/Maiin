@@ -751,13 +751,14 @@ export default function PrivacyPolicy() {
             </strong>{" "}
             when someone reports a post, comment, segment or profile, we keep a
             private copy of the reported words, and of where its photos were
-            stored, until a moderator settles the report. If we dismiss it, the
-            copy is deleted then. If we act on it, the copy is deleted after 30
-            days, or sooner if the account that wrote the words is deleted. What
-            a moderator or our word filter hides is kept out of sight for up to
-            30 days, so that the decision can be reversed, and is then deleted.
-            A workout or run you posted stays in your own history, seen by
-            nobody else, until you delete it.
+            stored, until a moderator settles the report. Moderators are people
+            we choose. They see what was reported, not who reported it. If we
+            dismiss it, the copy is deleted then. If we act on it, the copy is
+            deleted after 30 days, or sooner if the account that wrote the words
+            is deleted. What a moderator or our word filter hides is kept out of
+            sight for up to 30 days, so that the decision can be reversed, and
+            is then deleted. A workout or run you posted stays in your own
+            history, seen by nobody else, until you delete it.
           </li>
           <li>
             <strong className="text-foreground">

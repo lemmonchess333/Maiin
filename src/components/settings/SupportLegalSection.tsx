@@ -9,7 +9,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import AccordionSection from "@/components/AccordionSection";
-import { isAdminUid } from "@/lib/adminAuth";
+import { canModerate, useModeratorAccess } from "@/hooks/useModeratorAccess";
 import { useUid } from "@/lib/auth";
 import { reportHref } from "@/lib/reportMail";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
@@ -55,7 +55,7 @@ interface SupportLegalSectionProps {
 export default function SupportLegalSection({
   inline = false,
 }: SupportLegalSectionProps = {}) {
-  const isAdmin = isAdminUid(useUid());
+  const moderates = canModerate(useModeratorAccess(useUid()));
   return (
     <AccordionSection
       inline={inline}
@@ -83,9 +83,9 @@ export default function SupportLegalSection({
           description="Opens an email to the same address"
           href={reportHref()}
         />
-        {/* An app has no address bar to type the page into. Moderators see
-            this row, and nobody else does. */}
-        {isAdmin && (
+        {/* An app has no address bar to type the page into. The owner and
+            the moderators see this row, and nobody else does. */}
+        {moderates && (
           <SettingsRow
             icon={ShieldAlert}
             label="Moderation queue"

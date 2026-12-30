@@ -20,6 +20,8 @@
  *   - communityGoal: the community goal's credits, server-only in both
  *     directions, owner included. A client that could write its own
  *     credit, or delete one, could move the total everyone reads.
+ *   - _engine: the server's own records. An account may read whether it is
+ *     a moderator, by that one document; nothing else, and no writes.
  *   - hiddenPosts (App1 Q38): the owner reads, hides and unhides; the
  *     record is an id and a time; nobody else reads or writes it.
  *   - spaces/{id}/posts/{id}/likes and comments: any signed-in user reads,
@@ -39,13 +41,16 @@ import {
 import { readFileSync } from "node:fs";
 import {
   collection,
+  collectionGroup,
   doc,
   getDoc,
   getDocs,
+  query,
   setDoc,
   updateDoc,
   deleteDoc,
   serverTimestamp,
+  where,
 } from "firebase/firestore";
 
 const EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST;
@@ -380,6 +385,62 @@ suite(
             meters: 5000,
           })
         );
+      });
+    });
+
+    describe("users/{uid}/_engine — a moderator's own record, and nothing else", () => {
+      const engine = `users/${OWNER}/_engine`;
+      const role = { role: "moderator", addedBy: "tropos-owner" };
+
+      beforeEach(async () => {
+        await seed(`${engine}/moderator`, role);
+        await seed(`${engine}/identityRemoval`, { startedAt: 1 });
+      });
+
+      it("the account reads its own; nobody else reads it", async () => {
+        await assertSucceeds(getDoc(doc(asOwner(), `${engine}/moderator`)));
+        await assertFails(getDoc(doc(asOther(), `${engine}/moderator`)));
+        await assertFails(getDoc(doc(asAnon(), `${engine}/moderator`)));
+      });
+
+      it("an account that is not one reads that it has no record", async () => {
+        await assertSucceeds(
+          getDoc(doc(asOther(), `users/${OTHER}/_engine/moderator`))
+        );
+      });
+
+      it("nobody lists the collection or reads the server's other records", async () => {
+        for (const db of [asOwner(), asOther(), asAnon()]) {
+          await assertFails(getDocs(collection(db, engine)));
+          await assertFails(
+            getDocs(
+              query(collection(db, engine), where("role", "==", "moderator"))
+            )
+          );
+          await assertFails(
+            getDocs(
+              query(
+                collectionGroup(db, "_engine"),
+                where("role", "==", "moderator")
+              )
+            )
+          );
+          await assertFails(getDoc(doc(db, `${engine}/identityRemoval`)));
+        }
+      });
+
+      it("no client writes one — its own account included", async () => {
+        // Whoever could write this would be a moderator.
+        for (const db of [asOwner(), asOther(), asAnon()]) {
+          await assertFails(setDoc(doc(db, `${engine}/moderator`), role));
+          await assertFails(
+            updateDoc(doc(db, `${engine}/moderator`), { addedBy: "me" })
+          );
+          await assertFails(deleteDoc(doc(db, `${engine}/moderator`)));
+          await assertFails(
+            setDoc(doc(db, `users/${OTHER}/_engine/moderator`), role)
+          );
+        }
       });
     });
 

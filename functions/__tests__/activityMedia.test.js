@@ -253,7 +253,7 @@ describe("a moderator's read", () => {
       targetId: "post",
     },
   };
-  function queue({ docs = REPORTED, admins = ["mod"], ...rest } = {}) {
+  function queue({ docs = REPORTED, moderators = ["mod"], ...rest } = {}) {
     const w = world({ visibility: "private", docs, ...rest });
     const read = (uid = "mod", data = {}) =>
       readReportedMedia({
@@ -261,12 +261,12 @@ describe("a moderator's read", () => {
         bucket: w.bucket,
         uid,
         data: { reportId: "r1", id: ID, ...data },
-        assertAdmin: (who) => {
-          if (!admins.includes(who))
+        assertModerator: async (_firestore, who) => {
+          if (!moderators.includes(who))
             throw Object.assign(new Error("no"), { code: "permission-denied" });
         },
       });
-    return { ...w, admins, read };
+    return { ...w, moderators, read };
   }
 
   it("shows a reported private post's photo, whoever has blocked whom", async () => {
@@ -309,9 +309,9 @@ describe("a moderator's read", () => {
     for (const change of [
       (w) => (w.db.data.get("reports/r1").status = "dismissed"),
       (w) => (w.db.data.get(POST).photos = []),
-      (w) => w.admins.pop(),
+      (w) => w.moderators.pop(),
     ]) {
-      const w = queue({ admins: ["mod"] });
+      const w = queue({ moderators: ["mod"] });
       w.bucket.hooks.afterDownload = () => change(w);
       await expect(w.read()).rejects.toMatchObject({
         code: "permission-denied",

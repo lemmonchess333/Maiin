@@ -1,11 +1,10 @@
 /**
- * Admin moderation queue page.
+ * The moderation page, for the owner and the moderators the owner added.
  *
- * Hidden behind `VITE_ADMIN_UIDS` (client-side gate) — non-admin
- * users get a 403 placeholder. The actual report fetch goes
- * through the `listPendingReports` callable which re-checks
- * admin via `ADMIN_UIDS` on the server, so a curl-wielding
- * non-admin can't bypass.
+ * `useModeratorAccess` decides what is shown: anyone else is told the page is
+ * not theirs, and a moderator removed with it open that they are one no
+ * longer. Everything on it goes through callables that check the same on the
+ * server (functions/adminAuth.js), so calling them directly gets nobody in.
  *
  * v1 surface:
  *   - List of pending reports, the urgent ones first and then the oldest,
@@ -39,8 +38,11 @@
  *     needs an undo that is not the Firebase console. Restricting settles
  *     the report and leaves the photo and name up, so each links to its
  *     profile and offers to remove them too. Through the
- *     `listRestrictedUsers` and `liftRestriction` callables, which re-check
- *     admin like the queue's.
+ *     `listRestrictedUsers` and `liftRestriction` callables, which check who
+ *     asks as the queue's does.
+ *   - A report about the owner's account offers Dismiss alone
+ *     (`targetOwner`): the server refuses the rest.
+ *   - For the owner, who the moderators are (Moderators)
  *
  * Out of v1: pagination beyond 50, status filters
  * (pending/resolved), ban-user flow. Each is a small follow-up.
@@ -49,7 +51,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useUid } from "@/lib/auth";
 import { goBackOr } from "@/lib/backNavigation";
-import { isAdminUid } from "@/lib/adminAuth";
+import { canModerate, useModeratorAccess } from "@/hooks/useModeratorAccess";
 import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { httpsCallable } from "firebase/functions";
 import { toast } from "@/lib/toast";
@@ -65,6 +67,7 @@ import {
 import { getTimeAgo } from "@/lib/timeAgo";
 import { formatDayMonthYear, formatTimeOfDay } from "@/utils/formatters";
 import HiddenContent from "@/components/moderation/HiddenContent";
+import Moderators from "@/components/moderation/Moderators";
 import TargetPhotos from "@/components/moderation/TargetPhotos";
 import TargetWords from "@/components/moderation/TargetWords";
 import { BackButton } from "@/components/ui/BackButton";
@@ -88,6 +91,8 @@ interface Report {
    *  post or Space comment (reportTargets.HIDEABLE_TARGET_TYPES). Absent
    *  from a server older than the field. */
   targetHideable?: boolean;
+  /** The owner's own: it can be dismissed and nothing else. */
+  targetOwner?: boolean;
   /** Gone since it was reported: `target` holds the words kept. */
   targetRemoved?: boolean;
   /** Display-only diagnostics from the stored (untrusted) report doc. They
@@ -144,6 +149,7 @@ function hasIdentity(report: Report): boolean {
   return (
     report.targetType === "user" &&
     report.targetActionable &&
+    !report.targetOwner &&
     !!report.targetUid &&
     (!!report.target?.displayName ||
       targetPhotos(report.target).length > 0 ||
@@ -168,7 +174,7 @@ interface RestrictedAccount {
   lastActionedReport: string | null;
 }
 
-/** One read of the restricted accounts through the admin-gated callable. */
+/** One read of the restricted accounts through their callable. */
 async function readRestrictedAccounts(): Promise<RestrictedAccount[]> {
   const callable = httpsCallable<unknown, { restricted: RestrictedAccount[] }>(
     getFirebaseFunctions(),
@@ -178,8 +184,8 @@ async function readRestrictedAccounts(): Promise<RestrictedAccount[]> {
   return result.data.restricted;
 }
 
-/** One read of the pending queue through the admin-gated callable: the
- *  reports it shows, and how many are waiting in all. */
+/** One read of the pending queue through its callable: the reports it
+ *  shows, and how many are waiting in all. */
 async function readPendingReports() {
   const callable = httpsCallable<
     unknown,
@@ -240,6 +246,28 @@ function Frame({
   );
 }
 
+/** Why there is no page for this account, in place of it. It can come up with
+ *  the page open, so it is said aloud. */
+function Closed({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Frame className="pb-8 max-w-md md:max-w-lg space-y-2">
+      <div
+        role="alert"
+        className="rounded-2xl border border-border bg-card p-[16px] text-center"
+      >
+        <ShieldAlert
+          className="size-8 text-muted-foreground mx-auto mb-3"
+          aria-hidden="true"
+        />
+        <h1 className="text-h1 font-extrabold break-words hyphens-auto">
+          {title}
+        </h1>
+        <p className="text-sm text-muted-foreground mt-2">{children}</p>
+      </div>
+    </Frame>
+  );
+}
+
 /** Said beside the button while a removal has more to do. */
 function RemovalUnfinished() {
   return (
@@ -256,9 +284,10 @@ export default function AdminModeration() {
   /** Every report waiting, the ones past the first 50 included. */
   const [waiting, setWaiting] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  /** Moves on to have the hidden posts read again: what is there, and
-   *  whether its writer is restricted. */
-  const [hiddenVersion, setHiddenVersion] = useState(0);
+  /** Moves on to have the lists below read again: what is hidden and
+   *  whether its writer is restricted, and who the moderators are, since a
+   *  restriction ends the role. */
+  const [listsVersion, setListsVersion] = useState(0);
   const [busyReportId, setBusyReportId] = useState<string | null>(null);
   const [restricted, setRestricted] = useState<RestrictedAccount[] | null>(
     null
@@ -272,7 +301,8 @@ export default function AdminModeration() {
   /** The account whose photo and name are being removed. */
   const [removingUid, setRemovingUid] = useState<string | null>(null);
 
-  const isAdmin = isAdminUid(uid);
+  const access = useModeratorAccess(uid);
+  const allowed = canModerate(access);
 
   // Commits only when the read settles. The mount needs nothing cleared
   // first: `reports` starts null and `error` empty, which is the loading
@@ -291,9 +321,9 @@ export default function AdminModeration() {
   );
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!allowed) return;
     void loadReports();
-  }, [isAdmin, loadReports]);
+  }, [allowed, loadReports]);
 
   // Same shape as the queue's read: commits when it settles.
   const loadRestricted = useCallback(
@@ -313,16 +343,16 @@ export default function AdminModeration() {
   );
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!allowed) return;
     void loadRestricted();
-  }, [isAdmin, loadRestricted]);
+  }, [allowed, loadRestricted]);
 
   const refresh = () => {
     setError(null);
     setReports(null);
     void loadReports();
     void loadRestricted();
-    setHiddenVersion((v) => v + 1);
+    setListsVersion((v) => v + 1);
   };
 
   const lift = async (account: RestrictedAccount) => {
@@ -338,7 +368,7 @@ export default function AdminModeration() {
       setRestricted((prev) =>
         prev ? prev.filter((r) => r.uid !== account.uid) : prev
       );
-      setHiddenVersion((v) => v + 1);
+      setListsVersion((v) => v + 1);
     } catch (err: unknown) {
       toast.error(moderationError(err, "Lift failed."));
     } finally {
@@ -433,7 +463,7 @@ export default function AdminModeration() {
         prev ? prev.filter((r) => r.reportId !== reportId) : prev
       );
       setWaiting((n) => n - 1);
-      if (hideActivity || restrictUser) setHiddenVersion((v) => v + 1);
+      if (hideActivity || restrictUser) setListsVersion((v) => v + 1);
       if (restrictUser) void loadRestricted();
     } catch (err: unknown) {
       toast.error(moderationError(err, "Action failed."));
@@ -450,22 +480,45 @@ export default function AdminModeration() {
       </Frame>
     );
   }
-  if (!isAdmin) {
+  if (access === "checking") {
     return (
-      <Frame className="pb-8 max-w-md md:max-w-lg space-y-2">
-        <div className="rounded-2xl border border-border bg-card p-4 text-center">
-          <ShieldAlert className="size-8 text-muted-foreground mx-auto mb-3" />
-          <h1 className="text-h1 font-extrabold">Not authorised</h1>
-          <p className="text-sm text-muted-foreground mt-2">
-            This page is for Tropos moderators only.
-          </p>
+      <Frame className="pb-8 max-w-md md:max-w-lg">
+        <h1 className="text-h1 font-extrabold mb-2">Moderation</h1>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2
+            className="size-4 motion-safe:animate-spin"
+            aria-hidden="true"
+          />
+          <span>Checking your account…</span>
         </div>
       </Frame>
     );
   }
+  if (access === "unread") {
+    return (
+      <Closed title="Couldn’t open this page">
+        It’s for moderators, and your account couldn’t be checked. Check your
+        connection and open it again.
+      </Closed>
+    );
+  }
+  if (access === "removed") {
+    return (
+      <Closed title="You’re no longer a moderator">
+        You can’t read reports or act on them any more.
+      </Closed>
+    );
+  }
+  if (!allowed) {
+    return (
+      <Closed title="Not authorised">
+        This page is for Tropos moderators only.
+      </Closed>
+    );
+  }
 
   return (
-    <Frame className="pb-6 max-w-2xl space-y-4">
+    <Frame className="pb-[calc(var(--safe-bottom)+1.5rem)] max-w-2xl space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-h1 font-extrabold">Moderation queue</h1>
         <Button variant="secondary" onClick={refresh}>
@@ -643,6 +696,12 @@ export default function AdminModeration() {
                       action can be applied.
                     </p>
                   )}
+                  {report.targetOwner && (
+                    <p className="text-micro text-muted-foreground mt-1.5 basis-full">
+                      This is the owner’s account. It can’t be restricted, and
+                      only the owner can take down what’s on it.
+                    </p>
+                  )}
                   {canHide(report) && (
                     <Button
                       variant="destructive"
@@ -676,20 +735,22 @@ export default function AdminModeration() {
                   {/* Restrict user — writes globalRestrictedUids/{targetUid}
                       atomically with resolution. Gated on targetActionable so
                       a non-revalidated report can never restrict a user. */}
-                  {report.targetActionable && report.targetUid && (
-                    <Button
-                      variant="destructive-tinted"
-                      disabled={busy}
-                      onClick={() => void resolveReport(report, false, true)}
-                      aria-label="Restrict user. They can’t post, comment or follow anyone until the restriction is lifted."
-                      leftIcon={
-                        <UserX className="size-3.5" aria-hidden="true" />
-                      }
-                      className="flex-1 min-w-[6rem]"
-                    >
-                      Restrict user
-                    </Button>
-                  )}
+                  {report.targetActionable &&
+                    report.targetUid &&
+                    !report.targetOwner && (
+                      <Button
+                        variant="destructive-tinted"
+                        disabled={busy}
+                        onClick={() => void resolveReport(report, false, true)}
+                        aria-label="Restrict user. They can’t post, comment or follow anyone until the restriction is lifted."
+                        leftIcon={
+                          <UserX className="size-3.5" aria-hidden="true" />
+                        }
+                        className="flex-1 min-w-[6rem]"
+                      >
+                        Restrict user
+                      </Button>
+                    )}
                   {report.identityUnfinished && <RemovalUnfinished />}
                   {canHide(report) && report.targetType === "segment" && (
                     <p className="text-micro text-muted-foreground basis-full">
@@ -704,7 +765,7 @@ export default function AdminModeration() {
         </ul>
       )}
 
-      <HiddenContent version={hiddenVersion} />
+      <HiddenContent version={listsVersion} />
 
       <section aria-labelledby="restricted-heading" className="space-y-3 pt-4">
         <SectionHeading id="restricted-heading">
@@ -783,6 +844,8 @@ export default function AdminModeration() {
           </ul>
         )}
       </section>
+
+      {access === "owner" && <Moderators version={listsVersion} />}
 
       <ConfirmDialog
         open={liftTarget !== null}

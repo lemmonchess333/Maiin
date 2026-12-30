@@ -224,10 +224,10 @@ const ExerciseHistory = lazyRetry(pageCode.ExerciseHistory);
 // direct URL (/diagnostics) so the support flow is "open this URL
 // and screenshot it" without exposing it to the average user.
 const Diagnostics = lazyRetry(() => import("@/pages/Diagnostics"));
-// Admin moderation queue — hidden behind the client-side admin
-// allowlist (VITE_ADMIN_UIDS). Non-admin signed-in users see a
-// 403 placeholder; the underlying callable also re-checks admin
-// server-side so the route gate is UX only, not a trust boundary.
+// The moderation page, for the owner and the moderators the owner adds
+// (useModeratorAccess). Anyone else is told it is not theirs; its
+// callables check again on the server, so this gate is UX only, not a
+// trust boundary.
 const AdminModeration = lazyRetry(() => import("@/pages/AdminModeration"));
 
 // Dev-only brand bake-off comparison route. `import.meta.env.MODE` is
@@ -1167,10 +1167,8 @@ function SignedInRoutes({
                             </RouteErrorBoundary>
                           }
                         />
-                        {/* Admin moderation queue. Client gate via VITE_ADMIN_UIDS,
-            server gate via listPendingReports callable's ADMIN_UIDS
-            check — non-admin signed-in users see a 403 placeholder
-            from the page itself. */}
+                        {/* The moderation page says itself whom it is for
+            (useModeratorAccess), and its callables check again. */}
                         <Route
                           path="/admin/moderation"
                           element={
