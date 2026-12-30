@@ -189,6 +189,47 @@ describe("TrendWeight — the goal is the user's own", function () {
   });
 });
 
+describe("The day a change is counted from", () => {
+  const at = (date: string, actual: number) => ({
+    date,
+    actual,
+    trend: actual,
+  });
+  beforeEach(() => {
+    profileRef.current = { preferredWeightUnit: "kg", hideWeightNumber: false };
+  });
+  it("names its year when the change ends in a later one", () => {
+    render(
+      <TrendWeight
+        points={[
+          at("2025-08-22", 84),
+          at("2025-12-01", 82),
+          at("2026-12-28", 80),
+        ]}
+      />
+    );
+    expect(screen.getByText(/since 22 Aug 2025/)).toBeInTheDocument();
+  });
+  it("leaves the year out within one", () => {
+    render(
+      <TrendWeight
+        points={[
+          at("2026-08-22", 84),
+          at("2026-10-01", 82),
+          at("2026-12-28", 80),
+        ]}
+      />
+    );
+    expect(screen.getByText(/since 22 Aug$/)).toBeInTheDocument();
+  });
+  it("names it with two weigh-ins too", () => {
+    render(
+      <TrendWeight points={[at("2025-08-22", 84), at("2026-12-28", 80)]} />
+    );
+    expect(screen.getByText(/since 22 Aug 2025/)).toBeInTheDocument();
+  });
+});
+
 describe("Choosing a weight by date", () => {
   const history = () =>
     descendingSeries().map(({ date, weight }) => ({

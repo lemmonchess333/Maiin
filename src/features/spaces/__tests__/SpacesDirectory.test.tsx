@@ -111,10 +111,14 @@ function renderDirectory(props = {}) {
 describe("SpacesDirectory — Races & Events", () => {
   it("full directory requests races and renders them in their own row", () => {
     renderDirectory();
-    expect(mockUseSpacesDirectory).toHaveBeenCalledWith(true, {
-      country: "GB",
-      distance: "all",
-    }, undefined);
+    expect(mockUseSpacesDirectory).toHaveBeenCalledWith(
+      true,
+      {
+        country: "GB",
+        distance: "all",
+      },
+      undefined
+    );
     // Section headings, as every other page's groups have (DS3): they were
     // 12px grey labels beside Social's own "Circles" heading.
     expect(
@@ -335,13 +339,31 @@ describe("searching Spaces (Run27 call 11)", () => {
     expect(screen.getByText("No matching spaces")).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Clear search" })[0]);
     expect(search()).toHaveValue("");
-    expect(screen.getByText("Search by Space, race name or city.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Search by Space, race name or city.")
+    ).toBeInTheDocument();
+  });
+
+  it("searches what the page holds, and hands it each change", () => {
+    const onQueryChange = vi.fn();
+    renderDirectory({ searchOnly: true, query: "brighton", onQueryChange });
+    expect(search()).toHaveValue("brighton");
+    expect(
+      within(screen.getByRole("list", { name: "Spaces found" })).getByRole(
+        "link",
+        { name: /Brighton Marathon/ }
+      )
+    ).toBeInTheDocument();
+    fireEvent.change(search(), { target: { value: "berlin" } });
+    expect(onQueryChange).toHaveBeenCalledWith("berlin");
   });
 
   it("a single letter searches nothing yet", () => {
     renderDirectory({ searchOnly: true });
     fireEvent.change(search(), { target: { value: "b" } });
     expect(screen.queryByRole("list", { name: "Spaces found" })).toBeNull();
-    expect(screen.getByText("Search by Space, race name or city.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Search by Space, race name or city.")
+    ).toBeInTheDocument();
   });
 });

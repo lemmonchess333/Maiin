@@ -2,7 +2,7 @@
 
 ## What is implemented
 
-A compatible installed iPhone app can receive `https://troposfit.com/?invite=K7P49M2H` through Capacitor on cold launch or while open. Only HTTPS links on that exact origin and root path, with one valid invite code, are accepted. Other URLs do not become routes. The app keeps the code through sign-in and setup; a signed-in person reaches Find people to confirm using it. The server’s first-14-days rule, blocks, restrictions and Approve followers behavior are unchanged. Receiving a link never redeems it by itself.
+A compatible installed iPhone app can receive `https://troposfit.com/?invite=K7P49M2H` through Capacitor on cold launch or while open. Only HTTPS links on that exact origin and root path, with one valid invite code, are accepted. Other URLs do not become routes. The app keeps the code through sign-in and setup; a signed-in person reaches Search to confirm using it. The server’s first-14-days rule, blocks, restrictions and Approve followers behavior are unchanged. Receiving a link never redeems it by itself.
 
 Opened in a browser, troposfit.com's page (App1 Q52, `src/website/WebsiteInvite.tsx`) shows who sent it, the selectable code and an explicit Copy invite code action with success/failure feedback, and explains where to paste the code after installing. The web app's welcome and sign-up on the GitHub Pages preview do the same. A link opened before installation **does not survive installation automatically**: Safari and the native app do not share storage. Copy the code first, or return to the original message and tap its link after installing a compatible build. No clipboard is read automatically.
 
@@ -21,8 +21,8 @@ Status, 15 November 2026 (the owner's word to set it): steps 1 to 3 are done. Th
 Use synthetic accounts/codes. Do not test with customer accounts or media.
 
 - Installed app terminated: tap a fresh invite from Messages or Mail. Sign in and finish setup. The code survives and is redeemed once.
-- Installed app open: tap a new link on welcome, midway through setup, and with Find people open. The latest code replaces the pending one. Old lookup responses must not name the previous inviter. Cancel/dismiss/back and tap another link; Find people must reopen.
-- Clear or edit the invite field, dismiss it, then reopen the same invite link: the field refills and reopens. Manually replace a link's code and submit it: success/final refusal clears the old pending code, and a transient failure keeps the entered code, unless another link arrived during the request. A link received while the plan is already saving stays pending for confirmation in Find people; the older code is not redeemed.
+- Installed app open: tap a new link on welcome, midway through setup, and with Search open. The latest code replaces the pending one. Old lookup responses must not name the previous inviter. Cancel/dismiss/back and tap another link; Search must reopen.
+- Clear or edit the invite field, dismiss it, then reopen the same invite link: the field refills and reopens. Manually replace a link's code and submit it: success/final refusal clears the old pending code, and a transient failure keeps the entered code, unless another link arrived during the request. A link received while the plan is already saving stays pending for confirmation in Search; the older code is not redeemed.
 - Warm delivery before a slow cold-launch result: the newer code wins. Unmount/remount must neither lose the cold URL nor replay one already consumed.
 - New install: open a link in Safari, copy the code, install, and paste at “Invited by a friend?”; repeat by reopening the original message after installing. No promise of deferred deep linking.
 - Clipboard denied/unavailable: the code stays selectable and the page gives manual-copy instructions. Check light/dark, VoiceOver, 320px width, and large text.
