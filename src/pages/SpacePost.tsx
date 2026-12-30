@@ -40,6 +40,7 @@ import {
   type SpacePostDoc,
 } from "@/features/spaces/spaceTypes";
 import SpacePostCard from "@/features/spaces/SpacePostCard";
+import { withEdit } from "@/features/spaces/publishSpacePost";
 import SpaceCommentSheet from "@/features/spaces/SpaceCommentSheet";
 import { useSpacePostLikes } from "@/features/spaces/useSpacePostLikes";
 import { ActivityCardSkeleton } from "@/components/LoadingSkeleton";
@@ -206,6 +207,13 @@ function SpacePostPage({
             post={shown.post}
             // The author deleted it: back to the Space it was in.
             onRemoved={() => navigate(spacePath, { replace: true })}
+            onEdited={(_id, now) =>
+              setRead((r) =>
+                r.status === "ready" ? { ...r, post: withEdit(r.post, now) } : r
+              )
+            }
+            // Read again behind the sheet, so the author's words stay in it.
+            onStale={() => setAttempt((n) => n + 1)}
             liked={likes.liked.has(postId)}
             likeDelta={likes.deltas[postId] ?? 0}
             onToggleLike={uid ? () => likes.toggle(postId) : undefined}

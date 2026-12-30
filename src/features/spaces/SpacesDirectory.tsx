@@ -21,10 +21,8 @@
  * a member count and membership only), so no card says it. No animation
  * loops (WKWebView).
  *
- * Search (Run27 call 11): a field over the directory finds Spaces by name,
- * or a race by its city, among every Space and every race whatever the
- * chips say (`spaceSearch.ts`, on the device: Spaces are the app's own
- * config). While it holds a query, the results stand in for the rows.
+ * Search lives in the Social header overlay, using searchOnly mode to find
+ * any Space or race by name or city. Together itself has only browse rows.
  */
 import { useMemo, useState } from "react";
 import EmptyState from "@/components/ui/EmptyState";
@@ -396,9 +394,15 @@ function SpaceSearchField({
   );
 }
 
-export default function SpacesDirectory() {
+export default function SpacesDirectory({
+  searchOnly = false,
+}: { searchOnly?: boolean } = {}) {
   const [filters, setFilters] = useState(UK_RACE_FILTERS);
-  const { entries, upcomingRaces } = useSpacesDirectory(true, filters);
+  const { entries, upcomingRaces } = useSpacesDirectory(
+    true,
+    filters,
+    searchOnly ? { skipCounts: true } : undefined
+  );
   const [query, setQuery] = useState("");
   /* Every Space a search can find: every interest Space and every race,
      whatever the chips say, in the directory's own order. */
@@ -414,12 +418,12 @@ export default function SpacesDirectory() {
   const races = entries.filter((e) => e.def.kind === "race");
   const showRaces = upcomingRaces.length > 0;
   if (entries.length === 0 && !showRaces) return null;
-  const searching = searchKey(query).length >= SPACE_SEARCH_MIN_LENGTH;
+  const searching = searchOnly && searchKey(query).length >= SPACE_SEARCH_MIN_LENGTH;
   const results = searching ? searchSpaces(searchable, query) : [];
 
   return (
     <div className="space-y-4">
-      <SpaceSearchField value={query} onChange={setQuery} />
+      {searchOnly && <SpaceSearchField value={query} onChange={setQuery} />}
       {/* Always in the page, so a screen reader hears each new count. */}
       <p className="sr-only" aria-live="polite">
         {searching
@@ -428,7 +432,7 @@ export default function SpacesDirectory() {
             : `${results.length} spaces found`
           : ""}
       </p>
-      {searching ? (
+      {searchOnly && searching ? (
         results.length > 0 ? (
           <div className="space-y-2" role="list" aria-label="Spaces found">
             {results.map((def) => (
@@ -451,7 +455,10 @@ export default function SpacesDirectory() {
           />
         )
       ) : null}
-      {!searching && showRaces && (
+      {searchOnly && !searching && (
+        <p className="text-sm text-muted-foreground">Search by Space, race name or city.</p>
+      )}
+      {!searchOnly && showRaces && (
         <section className="space-y-2" aria-label="Races & events">
           <SectionHeading as="h3" size="compact">
             Races & events
@@ -480,7 +487,7 @@ export default function SpacesDirectory() {
           )}
         </section>
       )}
-      {!searching && interest.length > 0 && (
+      {!searchOnly && interest.length > 0 && (
         <CardRow label="Spaces" entries={interest} size="small" />
       )}
     </div>

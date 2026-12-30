@@ -380,18 +380,22 @@ describe("the featured monthly challenge", () => {
     );
   });
 
-  it("steps the weekly Join down when the page's filled button is Start a circle", async () => {
+  it("keeps Discover first and the weekly Join filled even with a Circle card", async () => {
     render(
       <MemoryRouter>
-        <ChallengeList weeklyLeads={false} />
+        <ChallengeList circles={<p>Circle slot</p>} spaces={<p>Spaces slot</p>} />
       </MemoryRouter>
     );
     await flushSnapshots();
     const join = await screen.findByRole("button", {
       name: "Join challenge",
     });
-    expect(join.className).toContain("bg-[var(--quiet-fill)]");
-    expect(join.className).not.toContain("bg-primary-strong");
+    expect(join).toHaveClass("bg-foreground", "text-background");
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(expect.arrayContaining(["Discover", "This week", "Circles"]));
+    expect(headings.indexOf("Discover")).toBeLessThan(headings.indexOf("This week"));
+    expect(headings.indexOf("This week")).toBeLessThan(headings.indexOf("Circles"));
+    expect(screen.getByRole("region", { name: "Discover" })).toContainElement(screen.getByText("Spaces slot"));
   });
 
   it("shows each joined challenge under You with its progress, featured first", async () => {
@@ -607,7 +611,7 @@ describe("while the person's own places are being read", () => {
       </MemoryRouter>
     );
 
-  it("holds the rows' room above Discover, then draws them in it", async () => {
+  it("holds the weekly rows’ room, then draws them in it", async () => {
     remember("together-week", 356);
     remember("together-weekly", 268);
     deferReads();
