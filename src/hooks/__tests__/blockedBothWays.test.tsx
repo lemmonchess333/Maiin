@@ -149,7 +149,10 @@ describe("every filtering surface reads both directions", () => {
     }
   );
 
-  it("only the profile reads one direction alone, for Unblock and not available", () => {
+  // The profile, for Unblock and "not available"; and the list a Circle's
+  // owner removes people from, which keeps the ones they blocked
+  // themselves (Together passes it down).
+  it("only a profile and a Circle's Remove list read one direction alone", () => {
     const oneWay = sourceFiles(join(ROOT, "src"))
       .filter((path) =>
         /\b(youBlocked|blockedYou)\b/.test(readFileSync(path, "utf8"))
@@ -157,7 +160,10 @@ describe("every filtering surface reads both directions", () => {
       .map((path) => relative(ROOT, path))
       .sort();
     expect(oneWay).toEqual([
+      "src/components/social/CirclesSection.tsx",
+      "src/components/social/views/CommunityView.tsx",
       "src/hooks/useBlockedUsers.ts",
+      "src/pages/Social.tsx",
       "src/pages/UserProfile.tsx",
     ]);
   });

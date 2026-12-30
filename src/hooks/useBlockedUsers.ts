@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useUid } from "../lib/auth";
 import { getBlockedUsers, subscribeBlockedBy } from "../lib/socialApi";
 import { captureError } from "../lib/errorReporting";
+import { forgetFollowState } from "./useFollowState";
 
 /* Module-level cache + listener registry so multiple components
  * (Social.tsx for feed filtering + ActivityCard for the block CTA)
@@ -105,6 +106,8 @@ function ensureBlockedBySubscribed(uid: string) {
           [...next].every((id) => known.has(id))
         )
           return;
+        // Their block took both follows away.
+        for (const id of next) if (!known?.has(id)) forgetFollowState(uid, id);
         blockedByCache.set(uid, next);
         blockedByReady.add(uid);
         notify(uid);
@@ -211,6 +214,8 @@ export function useBlockedUsers(): UseBlockedUsersReturn {
       const next = new Set<string>(cache.get(uid) ?? []);
       next.add(target);
       cache.set(uid, next);
+      // Blocking took both follows away, so an Unblock starts from nothing.
+      forgetFollowState(uid, target);
       notify(uid);
     },
     [uid]

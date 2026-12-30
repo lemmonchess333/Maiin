@@ -207,6 +207,54 @@ function triggerComputeKey(dateStr, todayKey) {
 
 // ── Firestore data fetching ──────────────────
 
+/** The most documents one compute reads of each kind: five weeks at more
+ *  than five sessions, or twenty-five meals, a day. The scheduled jobs hold
+ *  ten people's reads in memory at once, so one account with thousands of
+ *  documents could end the run for everyone. Tropos heuristic. */
+const WINDOW_READ_LIMITS = Object.freeze({
+  workouts: 200,
+  runs: 200,
+  meals: 1000,
+  bodyweightLogs: 200,
+});
+
+/** What the compute reads of a run. The rest of a saved run is its recorded
+ *  route, which is most of its size and which nothing here looks at. */
+const RUN_FIELDS = [
+  "date",
+  "completedAt",
+  "distance",
+  "duration",
+  "activityType",
+  "intervalData",
+  "isInvalid",
+  "savedAnyway",
+];
+
+/** What the compute reads of a meal: its day's totals, not its items. */
+const MEAL_FIELDS = ["date", "totalCalories", "totalProtein", "deletedAt"];
+
+/** One of the window's reads: the newest first, so a read that meets its
+ *  limit keeps the current week and says that older ones were left out. */
+async function readWindow(userRef, uid, name, { field, from, to, fields }) {
+  let query = userRef
+    .collection(name)
+    .where(field, ">=", from)
+    .where(field, "<=", to)
+    .orderBy(field, "desc")
+    .limit(WINDOW_READ_LIMITS[name]);
+  if (fields) query = query.select(...fields);
+  const snap = await query.get();
+  if (snap.docs.length >= WINDOW_READ_LIMITS[name]) {
+    console.warn("fetchWindowData: read limit reached", {
+      uid,
+      collection: name,
+      limit: WINDOW_READ_LIMITS[name],
+    });
+  }
+  return snap;
+}
+
 /**
  * Fetch all raw data for a user across a date window (covers both
  * current + baseline ranges in one query so we don't double-fetch).
@@ -233,29 +281,19 @@ async function fetchWindowData(uid, windowStart, windowEnd) {
   // performance recompute (onWorkoutCreated, onRunCreated, weekly
   // rollup, daily refresh — fired thousands of times per day at the
   // target user base).
+  const days = { field: "date", from: startStr, to: endStr };
   const [workoutsSnap, runsSnap, mealsResult, bwResult] = await Promise.all([
-    userRef
-      .collection("workouts")
-      .where("date", ">=", startStr)
-      .where("date", "<=", endStr)
-      .get(),
-    userRef
-      .collection("runs")
-      .where("completedAt", ">=", startTs)
-      .where("completedAt", "<=", endTs)
-      .get(),
-    userRef
-      .collection("meals")
-      .where("date", ">=", startStr)
-      .where("date", "<=", endStr)
-      .get()
-      .catch(() => null),
-    userRef
-      .collection("bodyweightLogs")
-      .where("date", ">=", startStr)
-      .where("date", "<=", endStr)
-      .get()
-      .catch(() => null),
+    readWindow(userRef, uid, "workouts", days),
+    readWindow(userRef, uid, "runs", {
+      field: "completedAt",
+      from: startTs,
+      to: endTs,
+      fields: RUN_FIELDS,
+    }),
+    readWindow(userRef, uid, "meals", { ...days, fields: MEAL_FIELDS }).catch(
+      () => null
+    ),
+    readWindow(userRef, uid, "bodyweightLogs", days).catch(() => null),
   ]);
 
   const workouts = workoutsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -308,8 +346,18 @@ async function fetchLifetimeData(uid) {
     await Promise.allSettled([
       userRef.collection("workouts").count().get(),
       userRef.collection("runs").count().get(),
-      userRef.collection("workouts").orderBy("date", "desc").limit(1).get(),
-      userRef.collection("runs").orderBy("completedAt", "desc").limit(1).get(),
+      userRef
+        .collection("workouts")
+        .orderBy("date", "desc")
+        .limit(1)
+        .select("date")
+        .get(),
+      userRef
+        .collection("runs")
+        .orderBy("completedAt", "desc")
+        .limit(1)
+        .select("completedAt")
+        .get(),
     ]);
 
   if (workoutsCountRes.status === "fulfilled") {
@@ -1029,6 +1077,7 @@ module.exports = {
   // destructure them from _internal keep working against the canonical source.
   _internal: {
     // server-specific
+    WINDOW_READ_LIMITS,
     dateKeyMinusN,
     personTodayKey,
     currentWindow,

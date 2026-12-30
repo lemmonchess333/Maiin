@@ -66,7 +66,11 @@ export default function Social() {
      completes. We only care about the Set here for filtering — the
      mutators are consumed by ActivityCard which calls useBlockedUsers
      itself. The module-level cache keeps the two instances in sync. */
-  const { blocked: blockedUsers, ready: blockedReady } = useBlockedUsers();
+  const {
+    blocked: blockedUsers,
+    youBlocked,
+    ready: blockedReady,
+  } = useBlockedUsers();
   // S4c: the posts the person hid filter the feed alongside blocked
   // users. Kept in the account since App1 Q38 (Settings → Social &
   // privacy → Hidden posts), so the feed waits for the list as it waits
@@ -384,6 +388,7 @@ export default function Social() {
         active={tab === "together"}
         uid={uid ?? undefined}
         blockedUsers={blockedUsers}
+        youBlocked={youBlocked}
         refreshRef={communityRefreshRef}
       />
 

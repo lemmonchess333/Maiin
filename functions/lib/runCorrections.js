@@ -22,7 +22,10 @@
  */
 const admin = require("./adminSdk");
 const { runMetersFor } = require("./lifetimeAccrual");
-const { runChallengeIncrements } = require("./challengeBackfill");
+const {
+  runChallengeIncrements,
+  fastestEffortSeconds,
+} = require("./challengeBackfill");
 const { markerDocId } = require("./challengeMarkers");
 const { resolveTier } = require("./challengeTiers");
 const {
@@ -242,8 +245,8 @@ async function reconcileInOne(
     (increment) => increment.metric === "fastest_effort"
   );
   const target = Number(challenge.targetDistance) || 0;
-  const reaches = Boolean(effort) && target > 0 && effort.meters >= target;
-  const runSeconds = reaches ? Math.round(effort.seconds) : null;
+  const runSeconds = fastestEffortSeconds(effort, target);
+  const reaches = runSeconds !== null;
   const next = await db.runTransaction(async (tx) => {
     const participant = await tx.get(participantRef);
     if (!participant.exists) return "none";
@@ -269,8 +272,7 @@ async function reconcileInOne(
       challengeDoc.id,
       challenge,
       uid,
-      effort.meters,
-      effort.seconds,
+      effort,
       runId,
       activityDateKey,
       sourceRef

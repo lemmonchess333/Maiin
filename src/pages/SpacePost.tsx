@@ -245,6 +245,7 @@ function SpacePostPage({
         <SpaceCommentSheet
           spaceId={shown.def.id}
           postId={postId}
+          postAuthorId={shown.post.authorId}
           open
           onOpenChange={(open) => {
             if (!open) setCommentsOpen(false);

@@ -13,7 +13,8 @@
  *     (joined server-side so the page doesn't need read access
  *     to /reports/ or to other users' activities), with a reported
  *     post's photos as thumbnails (Soc15 call 2), so the moderator sees
- *     the post as its readers did
+ *     the post as its readers did, and a reported profile's photo with a
+ *     link to the profile
  *   - "Dismiss" — mark resolved, leave target alone
  *   - "Hide content" — mark resolved AND take the reported content out
  *     of the app: an activity is flagged and made private; a comment
@@ -22,6 +23,9 @@
  *     it reads "Remove segment": the segment goes as its maker's Delete
  *     takes it, with every time anyone has on it. A segment's card names
  *     its maker and links to its page.
+ *   - "Remove photo and name", on a profile — both go from the profile and
+ *     from what the person wrote (`removeProfileIdentity`). The report stays
+ *     open after it: the person may still be restricted for it.
  *   - "Restrict user" — mark resolved AND restrict the target's author
  *   - Restricted accounts, each with Lift (S4e, STATUS 2026-10-06). Once a
  *     restriction stops posts, comments, props and follows, a mistaken one
@@ -69,7 +73,8 @@ interface ReportTarget {
   segmentId?: string;
   /** A reported post's photos (Soc15 call 2): the download URLs of its own
    *  uploads only, resolved by the server (functions/lib/postPhotos.js, and
-   *  for a Space post functions/lib/spacePostPhoto.js). */
+   *  for a Space post functions/lib/spacePostPhoto.js). A reported
+   *  profile's photo, when it has one. */
   photos?: string[];
 }
 
@@ -88,6 +93,8 @@ interface Report {
    *  post or Space comment (reportTargets.HIDEABLE_TARGET_TYPES). Absent
    *  from a server older than the field. */
   targetHideable?: boolean;
+  /** A comment deleted since it was reported: `target` holds its words. */
+  targetRemoved?: boolean;
   /** Display-only diagnostics from the stored (untrusted) report doc. They
    *  never select a target for an action. */
   reportedTargetType: string | null;
@@ -130,11 +137,25 @@ function reasonText(report: Report): string {
   return report.subReason ? `${label}: ${report.subReason}` : label;
 }
 
+/** A card's way to what was reported. */
+const OPEN_LINK =
+  "mt-1.5 inline-flex min-h-[44px] items-center text-sm font-semibold text-primary-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded";
+
 /** Whether Hide content applies. The server decides; a server older than
  *  `targetHideable` could hide activities only. */
 function canHide(report: Report): boolean {
   if (!report.targetActionable) return false;
   return report.targetHideable ?? report.targetType === "activity";
+}
+
+/** Whether a reported profile still has a photo or a name to take down. */
+function hasIdentity(report: Report): boolean {
+  return (
+    report.targetType === "user" &&
+    report.targetActionable &&
+    !!report.targetUid &&
+    (!!report.target?.displayName || targetPhotos(report).length > 0)
+  );
 }
 
 /** An account under a restriction, as `listRestrictedUsers` returns it. */
@@ -218,6 +239,8 @@ export default function AdminModeration() {
   const [restrictedError, setRestrictedError] = useState<string | null>(null);
   const [liftTarget, setLiftTarget] = useState<RestrictedAccount | null>(null);
   const [liftingUid, setLiftingUid] = useState<string | null>(null);
+  /** The profile report whose photo and name are about to be removed. */
+  const [identityTarget, setIdentityTarget] = useState<Report | null>(null);
 
   const isAdmin = isAdminUid(uid);
 
@@ -286,6 +309,38 @@ export default function AdminModeration() {
       toast.error(err instanceof Error ? err.message : "Lift failed.");
     } finally {
       setLiftingUid(null);
+    }
+  };
+
+  const removeIdentity = async (report: Report) => {
+    setIdentityTarget(null);
+    setBusyReportId(report.reportId);
+    try {
+      const callable = httpsCallable<
+        { uid: string | null; reportId: string },
+        { ok: boolean; removed: boolean }
+      >(getFirebaseFunctions(), "removeProfileIdentity");
+      const { data } = await callable({
+        uid: report.targetUid,
+        reportId: report.reportId,
+      });
+      if (!data.removed) {
+        toast.error("Nothing was removed. The account may have been deleted.");
+        return;
+      }
+      toast.success("Photo and name removed.");
+      setReports(
+        (prev) =>
+          prev?.map((r) =>
+            r.reportId === report.reportId
+              ? { ...r, target: { ...r.target, displayName: null, photos: [] } }
+              : r
+          ) ?? prev
+      );
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Removal failed.");
+    } finally {
+      setBusyReportId(null);
     }
   };
 
@@ -423,7 +478,11 @@ export default function AdminModeration() {
                   </p>
                   {targetPhotos(report).length > 0 && (
                     <ul
-                      aria-label="Photos on the reported post"
+                      aria-label={
+                        report.targetType === "user"
+                          ? "The reported profile’s photo"
+                          : "Photos on the reported post"
+                      }
                       className="mt-2 grid grid-cols-4 gap-2"
                     >
                       {targetPhotos(report).map((url, i, all) => (
@@ -436,7 +495,11 @@ export default function AdminModeration() {
                           >
                             <img
                               src={url}
-                              alt={`Reported post, ${i + 1} of ${all.length}`}
+                              alt={
+                                report.targetType === "user"
+                                  ? "Reported profile photo"
+                                  : `Reported post, ${i + 1} of ${all.length}`
+                              }
                               loading="lazy"
                               decoding="async"
                               className="size-full object-cover"
@@ -451,6 +514,25 @@ export default function AdminModeration() {
                       Already flagged by auto-filter
                     </p>
                   )}
+                  {report.targetRemoved && (
+                    <p className="text-xs text-muted-foreground mt-1.5">
+                      This comment has been deleted. These are the words it was
+                      reported for.
+                    </p>
+                  )}
+                  {report.targetType === "user" && report.targetUid && (
+                    <>
+                      <p className="mt-1.5 break-all font-mono text-xs text-muted-foreground">
+                        {report.targetUid}
+                      </p>
+                      <Link
+                        to={`/user/${report.targetUid}`}
+                        className={OPEN_LINK}
+                      >
+                        Open profile
+                      </Link>
+                    </>
+                  )}
                   {report.targetType === "segment" && report.target && (
                     <>
                       <p className="text-xs text-muted-foreground mt-1.5 break-words">
@@ -462,7 +544,7 @@ export default function AdminModeration() {
                       {report.target.segmentId && (
                         <Link
                           to={`/segment/${report.target.segmentId}`}
-                          className="mt-1.5 inline-flex min-h-[44px] items-center text-sm font-semibold text-primary-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
+                          className={OPEN_LINK}
                         >
                           Open segment
                         </Link>
@@ -510,6 +592,16 @@ export default function AdminModeration() {
                       {report.targetType === "segment"
                         ? "Remove segment"
                         : "Hide content"}
+                    </Button>
+                  )}
+                  {hasIdentity(report) && (
+                    <Button
+                      variant="destructive"
+                      disabled={busy}
+                      onClick={() => setIdentityTarget(report)}
+                      className="flex-1 min-w-fit px-[16px]"
+                    >
+                      Remove photo and name
                     </Button>
                   )}
                   {/* Restrict user — writes globalRestrictedUids/{targetUid}
@@ -612,6 +704,17 @@ export default function AdminModeration() {
           if (liftTarget) void lift(liftTarget);
         }}
         onCancel={() => setLiftTarget(null)}
+      />
+      <ConfirmDialog
+        open={identityTarget !== null}
+        title="Remove photo and name?"
+        description="Their photo is deleted. Their profile, posts and comments show “Athlete” instead of the name. They can choose new ones."
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => {
+          if (identityTarget) void removeIdentity(identityTarget);
+        }}
+        onCancel={() => setIdentityTarget(null)}
       />
     </div>
   );

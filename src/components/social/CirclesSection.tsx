@@ -51,6 +51,8 @@ import { Button } from "@/components/ui/Button";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cardClasses } from "@/components/ui/cardClasses";
 import CircleRow from "./CircleRow";
+import CircleRemoveMember from "./CircleRemoveMember";
+import { SHEET_ROW } from "./circleSheetRow";
 import ProfileLink from "./ProfileLink";
 import Avatar from "@/components/Avatar";
 import {
@@ -59,6 +61,7 @@ import {
   SECONDARY_ON_CARD_WHITE,
   optionTile,
 } from "@/components/ui/buttonClasses";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { OptionMark } from "@/components/ui/OptionMark";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -210,10 +213,6 @@ function formatTargetDate(iso: string): string {
  *  is the person alone, and "1 member" only says the room is empty. */
 const CIRCLE_SIZE_MIN_VISIBLE = 2;
 
-/** A plain row of the sheet's upkeep plate. */
-const SHEET_ROW =
-  "flex min-h-[48px] w-full items-center text-left text-sm font-medium text-foreground transition-colors hover:text-foreground/80";
-
 /** A Circle row's line under its name: "4 members · until 12 Sep", the
  *  size only from a pair, the date when it has one, or nothing. Ended
  *  circles read "ended" rather than "until". */
@@ -327,6 +326,7 @@ export type CirclesSectionState = "loading" | "none" | "solo" | "live";
 export default function CirclesSection({
   uid,
   blockedUsers,
+  youBlocked,
   distanceUnit,
   onStateChange,
   refreshRef,
@@ -336,6 +336,9 @@ export default function CirclesSection({
    *  hide blocked co-members. Optional so isolated mounts stay decoupled
    *  from AuthProvider. */
   blockedUsers?: ReadonlySet<string>;
+  /** The people the reader blocked. The sheet hides them, and an owner can
+   *  still take them out of the Circle. */
+  youBlocked?: ReadonlySet<string>;
   /** Reader's preferred distance unit for Circle meet-up placeholders. */
   distanceUnit?: DistanceUnit;
   /** Reports whether the user has a LIVE (multi-member) circle, a solo
@@ -360,6 +363,7 @@ export default function CirclesSection({
     renameCircle,
     joinCircle,
     leaveCircle,
+    removeMember,
     loadDetail,
     publishEvent,
     setWeeklyFocus,
@@ -428,6 +432,9 @@ export default function CirclesSection({
      moment its invite code's expiry is read against. */
   const [detailSeenAt, setDetailSeenAt] = useState(0);
   const [members, setMembers] = useState<GoalSpaceMember[] | null>(null);
+  /** The open Circle could not be read: the sheet says so and offers to try
+   *  again, and nothing that needs its members. */
+  const [detailFailed, setDetailFailed] = useState(false);
   const [events, setEvents] = useState<GoalSpaceEvent[]>([]);
   /* Run26 call 4: the open Circle's meet-ups, the plan sheet, and which
      meet-up an answer or a call-off is in flight for. */
@@ -551,14 +558,14 @@ export default function CirclesSection({
   const featuredKey = featuredId ? `${uid}:${featuredId}` : null;
   const [featuredRead, setFeaturedRead] = useState<{
     key: string;
-    detail: CircleDetail;
+    /** Null when it could not be read: the row is then its summary. */
+    detail: CircleDetail | null;
     /** When it landed: the moment its meet-ups are read as over or not. */
     at: number;
   } | null>(null);
-  const featuredDetail =
-    featuredRead !== null && featuredRead.key === featuredKey
-      ? featuredRead.detail
-      : null;
+  const featuredSettled =
+    featuredRead !== null && featuredRead.key === featuredKey;
+  const featuredDetail = featuredSettled ? featuredRead.detail : null;
   useEffect(() => {
     if (!featuredKey || !featuredId) return;
     let cancelled = false;
@@ -674,20 +681,33 @@ export default function CirclesSection({
       )
     : 0;
 
+  const detailSpaceIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    detailSpaceIdRef.current = detailOf?.space.id ?? null;
+  }, [detailOf?.space.id]);
+
   const detailGenRef = useRef(0);
-  const openDetail = async (c: CircleSummary) => {
+  /** Opens a Circle's sheet and reads it. False when it could not be read,
+   *  or another opened meanwhile. */
+  const openDetail = async (c: CircleSummary): Promise<boolean> => {
     haptic("light");
     const gen = ++detailGenRef.current;
     setDetailOf(c);
     setDetailSeenAt(Date.now());
     setMembers(null);
+    setDetailFailed(false);
     setRenameDraft(null);
     setConfirmingLeave(false);
     const detail = await loadDetail(c.space.id);
-    if (gen !== detailGenRef.current) return;
+    if (gen !== detailGenRef.current) return false;
+    if (!detail) {
+      setDetailFailed(true);
+      return false;
+    }
     setMembers(detail.members);
     setEvents(detail.events);
     setMeetups(detail.meetups);
+    return true;
   };
 
   /* Meet-ups change in two copies, as check-ins do: the open sheet's and
@@ -699,7 +719,7 @@ export default function CirclesSection({
     if (detailOf?.space.id === spaceId) setMeetups(patch);
     if (spaceId === featuredId) {
       setFeaturedRead((prev) =>
-        prev && prev.key === featuredKey
+        prev?.detail && prev.key === featuredKey
           ? {
               ...prev,
               detail: { ...prev.detail, meetups: patch(prev.detail.meetups) },
@@ -827,17 +847,60 @@ export default function CirclesSection({
   const leaveLines =
     confirmingLeave && uid && members ? ownerLeaveLines(members, uid) : null;
 
+  /* The owner takes someone out of the open Circle: out of both copies of
+     its members, with the new invite code and count carried into the open
+     sheet, as a renewed code is. */
+  const removeFromCircle = async (m: GoalSpaceMember): Promise<boolean> => {
+    if (!detailOf) return false;
+    const spaceId = detailOf.space.id;
+    const res = await removeMember(spaceId, m.uid);
+    if (!res.ok) {
+      toast.error("Couldn’t remove them. Try again.");
+      return false;
+    }
+    const without = (list: GoalSpaceMember[]) =>
+      list.filter((x) => x.uid !== m.uid);
+    if (detailSpaceIdRef.current === spaceId) {
+      setMembers((prev) => prev && without(prev));
+      // The old code has stopped working, so it is not offered again even
+      // when the new one could not be read.
+      setDetailOf(
+        res.circle ?? {
+          space: {
+            ...detailOf.space,
+            memberCount: detailOf.space.memberCount - 1,
+          },
+          inviteCode: null,
+          inviteCodeExpiresAt: null,
+        }
+      );
+      setDetailSeenAt(Date.now());
+    }
+    setFeaturedRead((prev) =>
+      prev?.detail && prev.key === `${uid}:${spaceId}`
+        ? {
+            ...prev,
+            detail: { ...prev.detail, members: without(prev.detail.members) },
+          }
+        : prev
+    );
+    toast.success(`Removed ${m.displayName}.`);
+    return true;
+  };
+
   /* A row's check-in: the weekly focus sheet, for the Circle it is on.
      The featured Circle's own check-in is already read; any other opens
-     its sheet first, which reads it, and the focus sheet over that. */
+     its sheet first, which reads it, and the focus sheet over that. So
+     does the featured one when it could not be read: the focus sheet has
+     to know whether this week's is already set. */
   const checkIn = async (c: CircleSummary) => {
     haptic("light");
-    if (c.space.id === featuredId) {
+    if (c.space.id === featuredId && !(featuredSettled && !featuredDetail)) {
       setFocusSource("featured");
       setFocusSheetOpen(true);
       return;
     }
-    await openDetail(c);
+    if (!(await openDetail(c))) return;
     setFocusSource("detail");
     setFocusSheetOpen(true);
   };
@@ -1003,11 +1066,6 @@ export default function CirclesSection({
     }
   };
 
-  const detailSpaceIdRef = useRef<string | null>(null);
-  useEffect(() => {
-    detailSpaceIdRef.current = detailOf?.space.id ?? null;
-  }, [detailOf?.space.id]);
-
   const publish = async (kind: "milestone" | "needs_support") => {
     if (!detailOf || publishBusyRef.current || refused()) return;
     const spaceId = detailOf.space.id;
@@ -1022,7 +1080,7 @@ export default function CirclesSection({
         if (
           gen === detailGenRef.current &&
           detailSpaceIdRef.current === spaceId &&
-          detail.events.length > 0
+          detail
         ) {
           setEvents(detail.events);
         }
@@ -1038,11 +1096,8 @@ export default function CirclesSection({
 
   // Mutations patch the events state LOCALLY from the callable's
   // result instead of refetching the whole detail: the callable told
-  // us exactly what changed, a refetch costs a full members+events
-  // round trip, and — worse — loadDetail's error fallback returns
-  // empty arrays, so a transient blip after a successful write would
-  // wipe the visible timeline (and with it the "has checked in" state
-  // that guards the focus-clearing path).
+  // us exactly what changed, and a refetch costs a full members+events
+  // round trip.
   //
   // SOCIAL-HOME-01: the submit targets whichever surface opened the
   // sheet (featured card or detail sheet) and refreshes BOTH copies of
@@ -1087,7 +1142,7 @@ export default function CirclesSection({
     };
     if (spaceId === featuredId) {
       setFeaturedRead((prev) =>
-        prev && prev.key === featuredKey
+        prev?.detail && prev.key === featuredKey
           ? {
               ...prev,
               detail: { ...prev.detail, events: patch(prev.detail.events) },
@@ -1227,9 +1282,7 @@ export default function CirclesSection({
              height it last had, so a line that adds to the row lands in
              room already there. */
           style={
-            featuredId !== null &&
-            featuredDetail === null &&
-            lastCardHeight !== null
+            featuredId !== null && !featuredSettled && lastCardHeight !== null
               ? { minHeight: lastCardHeight }
               : undefined
           }
@@ -1735,11 +1788,18 @@ export default function CirclesSection({
       >
         {detailOf && (
           <div className="overflow-y-auto min-h-0 px-[16px] space-y-4 pb-2">
-            {visibleMembers === null && (
-              <div className="flex justify-center py-6">
-                <Spinner label="Loading circle" />
-              </div>
-            )}
+            {visibleMembers === null &&
+              (detailFailed ? (
+                <ErrorState
+                  title="Couldn’t load this circle"
+                  description="Check your connection and try again."
+                  retry={{ onClick: () => void openDetail(detailOf) }}
+                />
+              ) : (
+                <div className="flex justify-center py-6">
+                  <Spinner label="Loading circle" />
+                </div>
+              ))}
 
             {visibleMembers !== null && (
               <>
@@ -2054,6 +2114,20 @@ export default function CirclesSection({
                         </div>
                       </div>
                     ))}
+
+                  {/* Someone the owner blocked is out of the sheet and
+                    still in the circle, so they are offered here. */}
+                  {detailOf.space.ownerId === uid && members && (
+                    <CircleRemoveMember
+                      members={members.filter(
+                        (m) =>
+                          m.uid !== uid &&
+                          (!isBlockedOther(m.uid) || youBlocked?.has(m.uid))
+                      )}
+                      active={detailOf.space.active}
+                      onRemove={removeFromCircle}
+                    />
+                  )}
 
                   {/* The owner's Leave says what happens to the circle
                     first: it passes to whoever joined earliest, which the

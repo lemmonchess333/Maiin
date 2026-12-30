@@ -1,6 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import type { DocumentSnapshot } from "firebase/firestore";
 import { MoreHorizontal, Trash2 } from "lucide-react";
 import { describeRejection } from "@/lib/callableErrors";
+import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import Avatar from "@/components/Avatar";
 import ProfileLink from "@/components/social/ProfileLink";
@@ -41,18 +49,20 @@ import {
  *
  * Moderation is the same as on the activity sheet (App Review 1.2):
  * someone else's comment can be reported (target `space_post_comment`)
- * and its author blocked, and a blocked author's comments drop out of the
- * list. Those happen in the sheet, in place of the list (CommentPanels).
- * Objectionable text is refused before it is sent, with the sentence the
- * callable refuses it with.
+ * and its author blocked, a blocked author's comments drop out of the
+ * list, and the post's author can delete anyone's. Those happen in the
+ * sheet, in place of the list (CommentPanels). Objectionable text is
+ * refused before it is sent, with the sentence the callable refuses it with.
  *
  * Reads are tap-gated by construction: the sheet only mounts its fetch
- * when opened. Adds/deletes report a count delta up so the card's
- * commentCount stays truthful without refetching the post.
+ * when opened. It lists the newest comments, oldest first, and reads the
+ * ones before them on a tap. Adds/deletes report a count delta up so the
+ * card's commentCount stays truthful without refetching the post.
  */
 export default function SpaceCommentSheet({
   spaceId,
   postId,
+  postAuthorId,
   open,
   onOpenChange,
   commentCount,
@@ -60,6 +70,7 @@ export default function SpaceCommentSheet({
 }: {
   spaceId: string;
   postId: string;
+  postAuthorId?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The count the post's card shows, for the sheet's title. */
@@ -74,9 +85,19 @@ export default function SpaceCommentSheet({
   const { isRestricted } = useRestrictedStatus(user?.uid);
   const [comments, setComments] = useState<SpacePostComment[] | null>(null);
   const [failed, setFailed] = useState(false);
+  /** Where the comments before the ones listed start; null without any. */
+  const [earlier, setEarlier] = useState<DocumentSnapshot | null>(null);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  /** The comment at the top of the list and where it stood, while earlier
+   *  ones go in above it. */
+  const keepPlaceRef = useRef<{ id: string; top: number } | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
+  // The comment being sent and its id, until it is known to have gone: the
+  // same words sent again after a lost answer are the same comment.
+  const attemptRef = useRef<{ text: string; clientId: string } | null>(null);
   const mountedRef = useRef(true);
   const scopeKey = `${spaceId}/${postId}`;
   const scopeKeyRef = useRef(scopeKey);
@@ -103,11 +124,13 @@ export default function SpaceCommentSheet({
   const load = useCallback(async () => {
     const keyAtStart = `${spaceId}/${postId}`;
     setComments(null);
+    setEarlier(null);
     setFailed(false);
     try {
-      const next = await getSpacePostComments(spaceId, postId);
+      const page = await getSpacePostComments(spaceId, postId);
       if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
-      setComments(next);
+      setComments(page.comments);
+      setEarlier(page.earlier);
     } catch (err) {
       if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
       // Said in the sheet, with Try again, not as "No comments yet".
@@ -116,6 +139,43 @@ export default function SpaceCommentSheet({
       setFailed(true);
     }
   }, [spaceId, postId]);
+
+  const rowTop = (id: string) =>
+    listRef.current
+      ?.querySelector(`[data-comment="${CSS.escape(id)}"]`)
+      ?.getBoundingClientRect().top;
+
+  const showEarlier = async () => {
+    if (!earlier || loadingEarlier) return;
+    const keyAtStart = scopeKey;
+    setLoadingEarlier(true);
+    try {
+      const page = await getSpacePostComments(spaceId, postId, earlier);
+      if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
+      const first = visibleComments?.[0]?.id;
+      const top = first && rowTop(first);
+      keepPlaceRef.current =
+        first && typeof top === "number" ? { id: first, top } : null;
+      setComments((prev) => [...page.comments, ...(prev ?? [])]);
+      setEarlier(page.earlier);
+    } catch (err) {
+      logger.error("[SpaceComments] earlier comments failed", err);
+      if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
+      toast.error("Couldn’t load earlier comments. Try again.");
+    } finally {
+      if (mountedRef.current) setLoadingEarlier(false);
+    }
+  };
+
+  // The comment being read stays where it was: an iPhone does not hold a
+  // list's place when rows go in above it.
+  useLayoutEffect(() => {
+    const kept = keepPlaceRef.current;
+    keepPlaceRef.current = null;
+    const now = kept && rowTop(kept.id);
+    if (kept && typeof now === "number" && listRef.current)
+      listRef.current.scrollTop += now - kept.top;
+  }, [comments]);
 
   // The word filter loads with the sheet, so Send rarely waits for it.
   useEffect(() => {
@@ -165,18 +225,27 @@ export default function SpaceCommentSheet({
       return;
     }
     haptic("light");
+    const attempt =
+      attemptRef.current?.text === trimmed
+        ? attemptRef.current
+        : { text: trimmed, clientId: crypto.randomUUID() };
+    attemptRef.current = attempt;
     try {
-      const commentId = await addSpacePostComment(
+      const { commentId, alreadyPosted } = await addSpacePostComment(
         spaceId,
         postId,
         trimmed,
         profile?.displayName || undefined,
-        profile?.photoURL || undefined
+        profile?.photoURL || undefined,
+        attempt.clientId
       );
-      onCountChange(1);
+      if (attemptRef.current === attempt) attemptRef.current = null;
+      // Read since the first send went through, it is counted and listed.
+      if (!alreadyPosted || !comments?.some((c) => c.id === commentId))
+        onCountChange(1);
       if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
       setComments((prev) => [
-        ...(prev ?? []),
+        ...(prev ?? []).filter((c) => c.id !== commentId),
         {
           id: commentId,
           authorId: user.uid,
@@ -255,6 +324,7 @@ export default function SpaceCommentSheet({
               ),
             })}
             onDelete={(comment) => void remove(comment.id)}
+            ownPost={!!user && user.uid === postAuthorId}
           />
         )
       }
@@ -263,7 +333,7 @@ export default function SpaceCommentSheet({
           ? failed
             ? "failed"
             : "loading"
-          : visibleComments.length === 0
+          : visibleComments.length === 0 && !earlier
             ? "empty"
             : null
       }
@@ -277,11 +347,26 @@ export default function SpaceCommentSheet({
         onRecheck: gate.recheck,
         isRestricted,
       }}
+      listRef={listRef}
     >
+      {visibleComments && earlier && (
+        <Button
+          variant="ghost"
+          fullWidth
+          loading={loadingEarlier}
+          onClick={() => void showEarlier()}
+        >
+          Show earlier comments
+        </Button>
+      )}
       {visibleComments?.map((c) => {
         const isOwn = user?.uid === c.authorId;
         return (
-          <div key={c.id} className="flex items-start gap-2.5">
+          <div
+            key={c.id}
+            data-comment={c.id}
+            className="flex items-start gap-2.5"
+          >
             <ProfileLink
               uid={c.authorId}
               ariaLabel={`View ${c.authorName || "athlete"}’s profile`}
@@ -321,7 +406,8 @@ export default function SpaceCommentSheet({
                 className="size-[44px] text-muted-foreground"
               />
             ) : c.authorId ? (
-              // Someone else's comment: Report and Block user.
+              // Someone else's comment: Report and Block user, and Delete
+              // on your own post.
               <IconButton
                 aria-label={
                   c.authorName

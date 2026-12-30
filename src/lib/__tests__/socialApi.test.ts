@@ -81,6 +81,9 @@ import {
   reportContent,
   getComments,
   getFeed,
+  addSpacePostComment,
+  getSpacePostComments,
+  SPACE_COMMENTS_PAGE,
 } from "../socialApi";
 
 beforeEach(() => {
@@ -121,6 +124,19 @@ describe("followOrRequest", () => {
     expect(readDoc("followRequests/user2/users/user1")).toBeTruthy();
     expect(allPaths()).not.toContain("following/user1/users/user2");
     expect(allPaths()).not.toContain("followers/user2/users/user1");
+  });
+
+  it("is a follow already when they accepted since, and asks nothing", async () => {
+    // The rules let nobody write a follow twice, so the follow is refused.
+    const edge = { followedAt: Timestamp.fromMillis(1_000), fromRequest: true };
+    seedFirestore({
+      "following/user1/users/user2": edge,
+      "followers/user2/users/user1": edge,
+    });
+    failNextFirestore("commit", { code: "permission-denied" });
+    expect(await followOrRequest("user1", "user2")).toBe("following");
+    expect(unfiredFailures()).toEqual([]);
+    expect(allPaths()).not.toContain("followRequests/user2/users/user1");
   });
 
   it("does not turn a failure that may clear into a request", async () => {
@@ -168,6 +184,26 @@ describe("answering a follow request", () => {
       "followers/user1/users/user2",
       "following/user2/users/user1",
     ]);
+  });
+
+  it("accepting someone who follows already clears their request", async () => {
+    seedFirestore({
+      "followRequests/user1/users/user2": { requestedAt: 1 },
+      "followers/user1/users/user2": { followedAt: 1 },
+    });
+    failNextFirestore("commit", { code: "permission-denied" });
+    await acceptFollowRequest("user1", "user2");
+    expect(unfiredFailures()).toEqual([]);
+    expect(allPaths()).not.toContain("followRequests/user1/users/user2");
+  });
+
+  it("an accept refused for another reason keeps the request", async () => {
+    seedFirestore({ "followRequests/user1/users/user2": { requestedAt: 1 } });
+    failNextFirestore("commit", { code: "permission-denied" });
+    await expect(acceptFollowRequest("user1", "user2")).rejects.toMatchObject({
+      code: "permission-denied",
+    });
+    expect(allPaths()).toContain("followRequests/user1/users/user2");
   });
 
   it("declining removes the request and writes no follow", async () => {
@@ -664,6 +700,34 @@ describe("getBlockedUsers", () => {
    comment sheet says "Couldn't load comments" only when getComments
    rejects, so an empty answer from the cache has to reject, or a thread
    never opened on this phone reads as "No comments yet". */
+describe("addSpacePostComment", () => {
+  it("sends the press's own id, and hands back whether it had already posted", async () => {
+    mockCallableInvoke.mockResolvedValue({
+      data: { commentId: "c9", alreadyPosted: true },
+    });
+    expect(
+      await addSpacePostComment(
+        "runners",
+        "p1",
+        "Nice one",
+        "Ann",
+        undefined,
+        "press-1234567890"
+      )
+    ).toEqual({ commentId: "c9", alreadyPosted: true });
+    expect(mockHttpsCallable.mock.calls[0][1]).toBe(
+      "addSpacePostCommentCallable"
+    );
+    expect(mockCallableInvoke).toHaveBeenCalledWith({
+      spaceId: "runners",
+      postId: "p1",
+      text: "Nice one",
+      clientId: "press-1234567890",
+      authorName: "Ann",
+    });
+  });
+});
+
 describe("getComments", () => {
   it("reads the thread newest first", async () => {
     seedFirestore({
@@ -690,5 +754,53 @@ describe("getComments", () => {
     setSnapshotMetadata("comments/a1/items", { fromCache: true });
     const result = await getComments("a1");
     expect(result.comments.map((c) => c.id)).toEqual(["c1"]);
+  });
+});
+
+/* The sheet read the 50 OLDEST, so the 51st comment on a busy post, the one
+   a notice had just opened, was never on screen. */
+describe("getSpacePostComments", () => {
+  const seedComments = (count: number) =>
+    seedFirestore(
+      Object.fromEntries(
+        Array.from({ length: count }, (_, i) => [
+          `spaces/s1/posts/p1/comments/c${i}`,
+          { text: `n${i}`, createdAt: Timestamp.fromMillis(1_000 + i) },
+        ])
+      )
+    );
+  const numbers = (page: { comments: { text: string }[] }) =>
+    page.comments.map((c) => Number(c.text.slice(1)));
+
+  // Every count around a page's edge, and one well past two pages.
+  it.each([1, 49, 50, 51, 100, 101, 120])(
+    "reads %i comments newest page first, each once and in order",
+    async (count) => {
+      seedComments(count);
+      const first = await getSpacePostComments("s1", "p1");
+      expect(numbers(first).at(-1)).toBe(count - 1);
+      expect(first.comments).toHaveLength(Math.min(count, SPACE_COMMENTS_PAGE));
+      let listed = numbers(first);
+      let page = first;
+      while (page.earlier) {
+        page = await getSpacePostComments("s1", "p1", page.earlier);
+        expect(page.comments.length).toBeGreaterThan(0);
+        listed = [...numbers(page), ...listed];
+      }
+      expect(listed).toEqual(Array.from({ length: count }, (_, i) => i));
+    }
+  );
+
+  it("says a post with none has none, and that an unread cache failed", async () => {
+    expect(await getSpacePostComments("s1", "p1")).toEqual({
+      comments: [],
+      earlier: null,
+    });
+    setSnapshotMetadata("spaces/s1/posts/p1/comments", {
+      fromCache: true,
+    });
+    await expect(getSpacePostComments("s1", "p1")).rejects.toThrow(
+      /no connection/
+    );
   });
 });

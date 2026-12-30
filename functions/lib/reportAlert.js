@@ -23,7 +23,13 @@
  * verificationEmail.js.
  */
 
+const { INTIMATE_IMAGE, isUrgentReport } = require("./reportTargets");
+
 const DEFAULT_ALERT_EMAIL = "support@troposfit.com";
+/** Where the moderation page opens: the preview site. troposfit.com is the
+ *  marketing site and has no such page. */
+const DEFAULT_QUEUE_URL =
+  "https://lemmonchess333.github.io/Maiin/admin/moderation";
 const DEFAULT_TIMEOUT_MS = 8000;
 
 /**
@@ -48,6 +54,10 @@ const ALERT_WINDOW_MS = 24 * 60 * 60 * 1000;
  * `isLimited(key, action, maxCalls, windowMs)` is the shared rate limiter,
  * which counts a call it allows and fails closed. The reporter's number is
  * checked first, so one account's reports past it use none of everyone's.
+ * An urgent report (reportTargets.URGENT_SUB_REASONS) has numbers of its
+ * own, the reporter's and everyone's: three reports of spam do not hold
+ * back a fourth of a child, and a day filled by throwaway accounts with
+ * ordinary reports still leaves room for it.
  * Everyone's is one counter per UTC day in `rateLimits`, with the
  * limiter's `expiresAt` for its TTL; when it cannot be read, no alert goes.
  * @returns {Promise<{send: boolean, last?: boolean, held?: string}>}
@@ -56,19 +66,22 @@ async function alertAllowance({
   firestore,
   reporterUid,
   isLimited,
+  urgent = false,
   now = new Date(),
 }) {
   if (
     await isLimited(
       reporterUid,
-      "reportAlert",
+      urgent ? "reportAlertUrgent" : "reportAlert",
       REPORTER_ALERTS_PER_DAY,
       ALERT_WINDOW_MS
     )
   )
     return { send: false, held: "reporter" };
   const day = now.toISOString().slice(0, 10);
-  const ref = firestore.collection("rateLimits").doc(`reportalert_all_${day}`);
+  const ref = firestore
+    .collection("rateLimits")
+    .doc(`reportalert_${urgent ? "urgent" : "all"}_${day}`);
   let before;
   try {
     before = await firestore.runTransaction(async (tx) => {
@@ -120,11 +133,16 @@ function alertRecipient(env = process.env) {
   return raw || DEFAULT_ALERT_EMAIL;
 }
 
-/** The moderation queue on the app's public origin (helpers.js
- *  getStripeReturnBaseUrl: PUBLIC_APP_BASE_URL, or the production default). */
-function moderationQueueUrl(baseUrl) {
-  const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-  return `${base}admin/moderation`;
+/** The moderation queue's address: the plain env var MODERATION_PAGE_URL
+ *  when it is a web address, or the page on the preview site. Its own
+ *  setting, because the app's public address (PUBLIC_APP_BASE_URL) is the
+ *  marketing site, where the link opened the home page. */
+function moderationQueueUrl(env = process.env) {
+  const raw =
+    typeof env.MODERATION_PAGE_URL === "string"
+      ? env.MODERATION_PAGE_URL.trim()
+      : "";
+  return /^https:\/\/[^\s/]+\//.test(raw) ? raw : DEFAULT_QUEUE_URL;
 }
 
 function escapeHtml(value) {
@@ -155,6 +173,7 @@ function buildReportAlertEmail({
   lastForNow = false,
 }) {
   const reason = reasonLine({ category, subReason });
+  const urgent = isUrgentReport({ subReason });
   const what = TARGET_LABELS[targetType] || "Something";
   const note =
     typeof freeformNote === "string" && freeformNote.trim()
@@ -171,7 +190,11 @@ function buildReportAlertEmail({
       <tr><td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;padding:28px;">
           <tr><td>
-            <h1 style="font-size:20px;font-weight:800;color:#1c1b22;margin:0 0 16px;">A report is waiting for review</h1>
+            <h1 style="font-size:20px;font-weight:800;color:#1c1b22;margin:0 0 16px;">${
+              urgent
+                ? "An urgent report is waiting for review"
+                : "A report is waiting for review"
+            }</h1>
             <table role="presentation" cellpadding="0" cellspacing="0">
               ${row("Reason", escapeHtml(reason))}
               ${row("Reported", escapeHtml(what))}
@@ -180,14 +203,22 @@ function buildReportAlertEmail({
             </table>
             ${
               lastForNow
-                ? `<p style="font-size:14px;line-height:1.5;color:#1c1b22;margin:20px 0 0;"><strong>This is the last alert until midnight UTC.</strong> Tropos sends at most ${ALERTS_PER_DAY} in a day. Reports that come in meanwhile are in the queue without an email.</p>`
+                ? `<p style="font-size:14px;line-height:1.5;color:#1c1b22;margin:20px 0 0;">${
+                    urgent
+                      ? `<strong>This is the last urgent alert until midnight UTC.</strong> Tropos sends at most ${ALERTS_PER_DAY} of them in a day. Urgent reports that come in meanwhile are at the top of the queue without an email.`
+                      : `<strong>This is the last alert until midnight UTC, except for urgent reports.</strong> Tropos sends at most ${ALERTS_PER_DAY} in a day. Other reports that come in meanwhile are in the queue without an email.`
+                  }</p>`
                 : ""
             }
             <p style="margin:24px 0 0;">
               <a href="${escapeHtml(queueUrl)}" style="display:inline-block;background:#6560C8;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 24px;border-radius:12px;">Open the moderation queue</a>
             </p>
             <p style="font-size:12px;line-height:1.5;color:#8e8e93;margin:20px 0 0;">
-              The Terms say reports are reviewed within 24 hours. If the button doesn't work, open this address:<br>
+              The Terms say reports are reviewed within 24 hours.${
+                subReason === INTIMATE_IMAGE
+                  ? " UK law gives 48 hours from the report to take an intimate image down, copies included."
+                  : ""
+              } If the button doesn't work, open this address:<br>
               <span style="color:#6560C8;word-break:break-all;">${escapeHtml(queueUrl)}</span>
             </p>
           </td></tr>
@@ -198,7 +229,9 @@ function buildReportAlertEmail({
 </html>`;
 
   return {
-    subject: `New report: ${CATEGORY_LABELS[category] || "Other"} (${what.toLowerCase()})`,
+    subject: urgent
+      ? `Urgent report: ${subReason} (${what.toLowerCase()})`
+      : `New report: ${CATEGORY_LABELS[category] || "Other"} (${what.toLowerCase()})`,
     html,
   };
 }
@@ -251,6 +284,7 @@ module.exports = {
   REPORTER_ALERTS_PER_DAY,
   alertAllowance,
   DEFAULT_ALERT_EMAIL,
+  DEFAULT_QUEUE_URL,
   CATEGORY_LABELS,
   TARGET_LABELS,
   alertRecipient,

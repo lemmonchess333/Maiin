@@ -74,6 +74,9 @@ export default function CommentSheet({
               targetId: commentReportTargetId(activityId, comment.id),
             })}
             onDelete={(comment) => void thread.remove(comment.id)}
+            ownPost={
+              !!thread.viewerUid && thread.viewerUid === activityAuthorId
+            }
           />
         )
       }

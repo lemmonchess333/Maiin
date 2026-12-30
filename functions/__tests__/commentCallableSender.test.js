@@ -182,7 +182,8 @@ describe.each([
     spyWriter().mockRejectedValue(new Error(`${prefix}: not authorized`));
     await expect(callable.run(ids, VERIFIED)).rejects.toMatchObject({
       code: "failed-precondition",
-      message: "You can only delete your own comments.",
+      message:
+        "You can only delete your own comments and comments on your posts.",
     });
   });
 

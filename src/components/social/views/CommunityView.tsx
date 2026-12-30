@@ -51,6 +51,8 @@ export interface CommunityViewProps {
   uid: string | undefined;
   /** Bidirectional block set so Circle surfaces hide blocked co-members. */
   blockedUsers?: ReadonlySet<string>;
+  /** The people the reader blocked, for an owner's Remove someone. */
+  youBlocked?: ReadonlySet<string>;
   /** Reader's preferred distance unit for Circle meet-up placeholders. */
   distanceUnit?: DistanceUnit;
   /** The shell's pull-to-refresh action for this tab (same ref
@@ -62,6 +64,7 @@ export default function CommunityView({
   active,
   uid,
   blockedUsers,
+  youBlocked,
   distanceUnit,
   refreshRef,
 }: CommunityViewProps) {
@@ -101,6 +104,7 @@ export default function CommunityView({
     <CirclesSection
       uid={uid}
       blockedUsers={blockedUsers}
+      youBlocked={youBlocked}
       distanceUnit={resolvedDistanceUnit}
       onStateChange={onCirclesState}
       refreshRef={circlesRefreshRef}

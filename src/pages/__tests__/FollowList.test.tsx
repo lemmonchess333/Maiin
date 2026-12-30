@@ -2,7 +2,7 @@
  * /followers and /following — your own lists (Mob2 call 7). Each row is
  * the person, with Follow; your followers each have Remove follower, which
  * asks first and takes the row away. Someone blocked either way is left
- * out. Firestore runs on the one fake (ADR-0009); the callable and the
+ * out. A search reads on past the pages on screen. Firestore runs on the one fake (ADR-0009); the callable and the
  * Follow button are stubbed.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -46,10 +46,19 @@ vi.mock("@/components/social/FollowButton", () => ({
 vi.mock("@/components/social/BlockAwareAvatar", () => ({
   default: () => null,
 }));
+vi.mock("@/lib/toast", () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
 
 import { Timestamp } from "firebase/firestore";
+import { toast } from "@/lib/toast";
 import FollowList from "../FollowList";
-import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
+import {
+  failNextFirestore,
+  readsAt,
+  resetFirestore,
+  seedFirestore,
+} from "@/test/firestoreHarness";
 
 const at = (minutes: number) =>
   Timestamp.fromMillis(Date.UTC(2026, 9, 1) + minutes * 60_000);
@@ -190,5 +199,84 @@ describe("who you follow", () => {
     expect(
       within(screen.getByRole("list", { name: "Following" })).getByText("Ada")
     ).toBeVisible();
+  });
+});
+
+/* The search filtered the pages on screen, so with 80 followers a person
+   past the first page was "No matching people". */
+describe("searching a list longer than one page", () => {
+  /** Person 0 followed first, so they are last in the list. */
+  function seedFollowers(count: number, names: Record<number, string> = {}) {
+    resetFirestore();
+    const tree: Record<string, Record<string, unknown>> = {};
+    for (let i = 0; i < count; i++) {
+      tree[`followers/me/users/u${i}`] = { followedAt: at(i) };
+      tree[`users/u${i}/public/profile`] = {
+        displayName: names[i] ?? `Runner ${i}`,
+      };
+    }
+    seedFirestore(tree);
+  }
+  const search = async (words: string) =>
+    fireEvent.change(await screen.findByLabelText("Search followers"), {
+      target: { value: words },
+    });
+  const pagesRead = () => readsAt("followers/me/users").length;
+
+  it("finds someone on the last page", async () => {
+    seedFollowers(80, { 0: "Zadie" });
+    renderAt("/followers");
+    await search("zadie");
+    expect(screen.queryByText("No matching people")).toBeNull();
+    expect(screen.getByRole("status", { name: "Searching" })).toBeVisible();
+    expect(await screen.findByRole("link", { name: "Zadie" })).toBeVisible();
+  });
+
+  it("says no one matches only once the whole list is read", async () => {
+    seedFollowers(80);
+    renderAt("/followers");
+    await search("zadie");
+    expect(await screen.findByText("No matching people")).toBeVisible();
+    expect(pagesRead()).toBe(Math.ceil(81 / 30));
+  });
+
+  it("stops after 300 people, says how far it got, and goes on when asked", async () => {
+    seedFollowers(320, { 0: "Zadie" });
+    renderAt("/followers");
+    await search("zadie");
+    expect(
+      await screen.findByText(
+        "Searched your newest 300 followers.",
+        undefined,
+        {
+          timeout: 8000,
+        }
+      )
+    ).toBeVisible();
+    expect(screen.queryByText("No matching people")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Keep searching" }));
+    expect(await screen.findByRole("link", { name: "Zadie" })).toBeVisible();
+  }, 20_000);
+
+  it("says it stopped when a page can’t be read, and tries again", async () => {
+    seedFollowers(80, { 0: "Zadie" });
+    renderAt("/followers");
+    await screen.findByLabelText("Search followers");
+    failNextFirestore("getDocs", { path: "followers/me/users" });
+    await search("zadie");
+    expect(await screen.findByText("No match so far")).toBeVisible();
+    expect(toast.error).toHaveBeenCalledWith(
+      "Couldn’t search the rest. Try again."
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Keep searching" }));
+    expect(await screen.findByRole("link", { name: "Zadie" })).toBeVisible();
+  });
+
+  it("reads one page until someone searches", async () => {
+    seedFollowers(80);
+    renderAt("/followers");
+    await screen.findByLabelText("Search followers");
+    expect(screen.getByRole("button", { name: "Show more" })).toBeVisible();
+    expect(pagesRead()).toBe(1);
   });
 });

@@ -413,7 +413,7 @@ describe("ReportModal — the reasons the legal audit asked for", () => {
       .filter((r) => r.closest('[aria-label="Sub-reason"]'))
       .map((r) => r.textContent);
 
-  it("offers Child safety, eating disorders and illegal content under Inappropriate content", () => {
+  it("offers an intimate image, child safety, eating disorders and illegal content under Inappropriate content", () => {
     renderWith(
       <ReportModal
         targetType="activity"
@@ -427,6 +427,7 @@ describe("ReportModal — the reasons the legal audit asked for", () => {
     );
     expect(subReasons()).toEqual([
       "Sexual or explicit",
+      "Intimate image shared without consent",
       "Child safety",
       "Hateful symbols or slurs",
       "Violent or graphic",

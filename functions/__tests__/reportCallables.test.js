@@ -165,7 +165,7 @@ describe("createReport — the alert to the owner", () => {
     expect(body.html).toContain("A comment on a space post");
     expect(body.html).toContain("Third time this week.");
     expect(body.html).toContain(
-      'href="https://troposfit.com/admin/moderation"'
+      'href="https://lemmonchess333.github.io/Maiin/admin/moderation"'
     );
     // No uids in the email: they stay behind the admin gate.
     expect(body.html).not.toContain("commenter");
@@ -266,6 +266,26 @@ describe("createReport — how many alerts go", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it("counts a reporter's urgent reports apart, so ordinary ones hold none back", async () => {
+    useMemoryFirestore(spaceCommentSeed());
+    const fetchMock = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const urgent = {
+      ...SPACE_COMMENT_REPORT,
+      category: "inappropriate",
+      subReason: "Intimate image shared without consent",
+    };
+
+    for (let i = 0; i < 4; i++)
+      await createReport.run(SPACE_COMMENT_REPORT, REPORTER);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    for (let i = 0; i < 4; i++) await createReport.run(urgent, REPORTER);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body).subject).toBe(
+      "Urgent report: Intimate image shared without consent (a comment on a space post)"
+    );
+  });
+
   it("says the day's last alert is the last, and sends none after it", async () => {
     const now = Date.now();
     const db = useMemoryFirestore({
@@ -280,7 +300,7 @@ describe("createReport — how many alerts go", () => {
     await createReport.run(SPACE_COMMENT_REPORT, REPORTER);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).html).toContain(
-      "This is the last alert until midnight UTC."
+      "This is the last alert until midnight UTC, except for urgent reports."
     );
 
     await createReport.run(SPACE_COMMENT_REPORT, {
@@ -288,6 +308,57 @@ describe("createReport — how many alerts go", () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(storedReports(db)).toHaveLength(2);
+  });
+});
+
+describe("createReport — an urgent report's alert", () => {
+  const URGENT = {
+    ...SPACE_COMMENT_REPORT,
+    category: "inappropriate",
+    subReason: "Child safety",
+  };
+  const today = () => new Date().toISOString().slice(0, 10);
+  const from = (uid) => ({ auth: { uid } });
+  let fetchMock;
+
+  beforeEach(() => {
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    rateLimiter.isRateLimited = realIsRateLimited;
+    fetchMock = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  it("goes out when ordinary reports have used up everyone's day", async () => {
+    useMemoryFirestore(spaceCommentSeed());
+    // Seventeen accounts, three each: the day's fifty.
+    for (let i = 0; i < 51; i++)
+      await createReport.run(
+        SPACE_COMMENT_REPORT,
+        from(`reporter-${Math.floor(i / 3)}`)
+      );
+    expect(fetchMock).toHaveBeenCalledTimes(50);
+
+    await createReport.run(URGENT, from("someone-else"));
+    expect(fetchMock).toHaveBeenCalledTimes(51);
+    expect(JSON.parse(fetchMock.mock.calls[50][1].body).subject).toMatch(
+      /^Urgent report: Child safety/
+    );
+  });
+
+  it("has a day's number of its own, and says when it is the last", async () => {
+    useMemoryFirestore({
+      ...spaceCommentSeed(),
+      [`rateLimits/reportalert_urgent_${today()}`]: { count: 49 },
+    });
+    await createReport.run(URGENT, from("reporter-1"));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).html).toContain(
+      "This is the last urgent alert until midnight UTC."
+    );
+    await createReport.run(URGENT, from("reporter-2"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // An ordinary report still has its own.
+    await createReport.run(SPACE_COMMENT_REPORT, from("reporter-3"));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -324,6 +395,35 @@ describe("listPendingReports — what Hide content can act on", () => {
       targetActionable: true,
       targetHideable: false,
     });
+  });
+});
+
+describe("listPendingReports — the order", () => {
+  it("puts urgent reports above the rest, each part as it was read", async () => {
+    vi.stubEnv("ADMIN_UIDS", "admin-1");
+    const profile = (uid) => ({
+      targetType: "user",
+      targetId: uid,
+      targetUid: uid,
+    });
+    const db = useMemoryFirestore({
+      ...pendingReport("r1", profile("u1")),
+      ...pendingReport("r2", profile("u2")),
+      ...pendingReport("r3", profile("u3")),
+      ...pendingReport("r4", profile("u4")),
+    });
+    for (const [id, subReason] of [
+      ["r2", "Intimate image shared without consent"],
+      ["r3", "Sexual or explicit"],
+      ["r4", "Child safety"],
+    ])
+      db.data.set(`reports/${id}`, {
+        ...db.data.get(`reports/${id}`),
+        subReason,
+      });
+
+    const { reports } = await listPendingReports.run({}, ADMIN);
+    expect(reports.map((r) => r.reportId)).toEqual(["r2", "r4", "r1", "r3"]);
   });
 });
 
@@ -546,11 +646,17 @@ describe("listRestrictedUsers and liftRestriction (S4e)", () => {
     },
   });
 
-  it("lists each restricted account with its name and report", async () => {
+  it("lists each restricted account with its report, and what of its name and photo is still up", async () => {
     useMemoryFirestore({
       ...restricted("u1", "r1"),
       ...restricted("u2", "r2"),
-      "users/u1/public/profile": { displayName: "Dana" },
+      "users/u1/public/profile": {
+        displayName: "Dana",
+        photoURL: "https://lh3.googleusercontent.com/a/dana",
+      },
+      // Taken off the profile, and not yet off everything u2 wrote.
+      "users/u2/public/profile": { displayName: null, photoURL: "" },
+      "users/u2/_engine/identityRemoval": { startedAt: 1 },
     });
 
     const { restricted: rows } = await listRestrictedUsers.run({}, ADMIN);
@@ -559,12 +665,16 @@ describe("listRestrictedUsers and liftRestriction (S4e)", () => {
       {
         uid: "u1",
         displayName: "Dana",
+        hasPhoto: true,
+        identityUnfinished: false,
         restrictedAt: null,
         lastActionedReport: "r1",
       },
       {
         uid: "u2",
         displayName: null,
+        hasPhoto: false,
+        identityUnfinished: true,
         restrictedAt: null,
         lastActionedReport: "r2",
       },
@@ -706,7 +816,7 @@ describe("a reported segment", () => {
       targetUid: "maker",
     });
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(body.subject).toBe("New report: Inappropriate content (a segment)");
+    expect(body.subject).toBe("Urgent report: Child safety (a segment)");
     expect(body.html).toContain("Inappropriate content: Child safety");
     expect(body.html).not.toContain("maker");
   });

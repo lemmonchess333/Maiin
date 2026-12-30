@@ -99,6 +99,11 @@ export interface CircleDetail {
 export type RenameOutcome =
   { ok: true; title: string } | { ok: false; reason: string };
 
+/** A removal either landed, with the Circle as it now stands (null when it
+ *  could not be read again), or did not. */
+export type RemoveOutcome =
+  { ok: true; circle: CircleSummary | null } | { ok: false };
+
 /** Planning a meet-up either landed, or was refused for a reason worth
  *  showing. */
 export type MeetupOutcome =
@@ -119,6 +124,28 @@ function fns() {
   return getFunctions();
 }
 
+/** One Circle as its row and its sheet draw it, the invite code for its
+ *  owner alone; null when there is no such Circle. */
+async function readCircle(
+  uid: string,
+  spaceId: string
+): Promise<CircleSummary | null> {
+  const snap = await getDoc(doc(db, "goalSpaces", spaceId));
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  const space = parseGoalSpace(data);
+  if (!space) return null;
+  const inviteCode =
+    space.ownerId === uid && typeof data.inviteCode === "string"
+      ? data.inviteCode
+      : null;
+  return {
+    space,
+    inviteCode,
+    inviteCodeExpiresAt: inviteCode === null ? null : inviteCodeExpiresAt(data),
+  };
+}
+
 /** One read of the account's Circle index: its journey links, then each
  *  linked space, newest first. Only the journeys read can fail the list —
  *  a space removed since its link was written (or one the rules now deny)
@@ -129,29 +156,9 @@ async function readCircleIndex(uid: string): Promise<CircleSummary[]> {
     .map((d) => d.data()?.goalSpaceId)
     .filter((id): id is string => typeof id === "string");
   const spaces = await Promise.all(
-    spaceIds.map(async (id) => {
-      try {
-        const snap = await getDoc(doc(db, "goalSpaces", id));
-        if (!snap.exists()) return null;
-        const data = snap.data();
-        const space = parseGoalSpace(data);
-        if (!space) return null;
-        const inviteCode =
-          space.ownerId === uid && typeof data.inviteCode === "string"
-            ? data.inviteCode
-            : null;
-        return {
-          space,
-          inviteCode,
-          inviteCodeExpiresAt:
-            inviteCode === null ? null : inviteCodeExpiresAt(data),
-        } satisfies CircleSummary;
-      } catch {
-        // Removed since the link was written (or rules denied) —
-        // skip rather than break the whole list.
-        return null;
-      }
-    })
+    // Removed since the link was written (or rules denied): skip it
+    // rather than break the whole list.
+    spaceIds.map((id) => readCircle(uid, id).catch(() => null))
   );
   return spaces
     .filter((s): s is CircleSummary => s !== null)
@@ -336,8 +343,35 @@ export function useGoalSpaces(uid: string | undefined) {
     [reload]
   );
 
+  /** The owner takes a member out: they lose the Circle at once, and the
+   *  server changes its invite code so the old one can't bring them back.
+   *  The Circle is read again for that code and its new count. */
+  const removeMember = useCallback(
+    async (spaceId: string, memberUid: string): Promise<RemoveOutcome> => {
+      if (!uid) return { ok: false };
+      try {
+        await httpsCallable(
+          fns(),
+          "removeGoalSpaceMember"
+        )({ spaceId, memberUid });
+      } catch (err) {
+        logger.error("goalSpaces: remove member failed", err);
+        return { ok: false };
+      }
+      const [circle] = await Promise.all([
+        readCircle(uid, spaceId).catch(() => null),
+        reload(),
+      ]);
+      return { ok: true, circle };
+    },
+    [uid, reload]
+  );
+
+  /** Who is in a Circle and what has happened in it, or null when it could
+   *  not be read. Never an empty Circle for a failed read: the sheet would
+   *  say nobody else is in it. */
   const loadDetail = useCallback(
-    async (spaceId: string): Promise<CircleDetail> => {
+    async (spaceId: string): Promise<CircleDetail | null> => {
       try {
         const ownCheckInRef = uid
           ? doc(db, "goalSpaces", spaceId, "events", `${uid}_${localWeekKey()}`)
@@ -352,12 +386,24 @@ export function useGoalSpaces(uid: string | undefined) {
                 limit(30)
               )
             ),
-            ownCheckInRef ? getDoc(ownCheckInRef) : Promise.resolve(null),
+            // With no signal, reading a check-in nobody has made fails,
+            // and the members and events the phone holds do not.
+            ownCheckInRef
+              ? getDoc(ownCheckInRef).catch((err: unknown) => {
+                  logger.warn("goalSpaces: own check-in read failed", err);
+                  return null;
+                })
+              : null,
             readMeetups(spaceId),
           ]);
         const members = membersSnap.docs
           .map((d) => d.data() as GoalSpaceMember)
           .sort((a, b) => a.joinedAt - b.joinedAt);
+        // A Circle always has its reader in it. With no signal, one this
+        // phone has never read answers with no members rather than failing.
+        if (!members.some((m) => m.uid === uid)) {
+          throw new Error("the reader is not in the members read");
+        }
         const events = eventsSnap.docs
           .map((d) => parseGoalSpaceEvent({ id: d.id, ...d.data() }))
           .filter((e): e is GoalSpaceEvent => e !== null);
@@ -378,7 +424,7 @@ export function useGoalSpaces(uid: string | undefined) {
         return { members, events, meetups };
       } catch (err) {
         logger.error("goalSpaces: detail failed", err);
-        return { members: [], events: [], meetups: [] };
+        return null;
       }
     },
     [uid]
@@ -569,6 +615,7 @@ export function useGoalSpaces(uid: string | undefined) {
     renameCircle,
     joinCircle,
     leaveCircle,
+    removeMember,
     loadDetail,
     publishEvent,
     setWeeklyFocus,

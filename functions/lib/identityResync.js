@@ -55,6 +55,13 @@
  *   copies keep the last good name.
  * - A restricted account reaches no one (S4e): its new name or photo is
  *   not carried into other people's threads. A removed photo still is.
+ * - A name a moderator removed (profileRemoval.js, `removed`) is taken off
+ *   every copy, restricted account or not, and reads as an unnamed person
+ *   does: "Athlete", or "Someone" in a notification. Neither age nor a cap
+ *   leaves one out: each kind is read page after page to its end, copies
+ *   already right are passed over, and a run that meets its `deadline`
+ *   says which kinds are not finished (`truncated`), for the next one to
+ *   carry on from.
  * - An account being deleted is left alone: each transaction reads the
  *   deletion state with the documents it writes, and stops when it is
  *   set. A document is only ever updated, never created, so a copy the
@@ -86,6 +93,10 @@ const CHUNK = 100;
 /** The longest sentence createNotification stores (socialFanout.js);
  *  pinned to it by identityResync.test.js. */
 const NOTIFICATION_MESSAGE_MAX = 200;
+
+/** How a copy names someone with no name, as the app does. */
+const NO_NAME = "Athlete";
+const NO_SENDER_NAME = "Someone";
 
 const COMMENT_PATH = /^comments\/[^/]+\/items\/[^/]+$/;
 const NOTIFICATION_PATH = /^notifications\/[^/]+\/items\/[^/]+$/;
@@ -152,14 +163,19 @@ function carriedName(value) {
 /**
  * What to write, from the public profile as it is now. `name` is the name
  * to carry, or undefined to leave names alone; `photo` is the photo URL,
- * null to remove photos, or undefined to leave them alone.
+ * null to remove photos, or undefined to leave them alone. `removed`: a
+ * moderator took the name down, so none to carry means take it off.
  */
-function wantedIdentity(profile, { fields, restricted }) {
+function wantedIdentity(profile, { fields, restricted, removed = false }) {
   const data = profile || {};
   const wanted = {};
-  if (fields.name && !restricted) {
-    const name = carriedName(data.displayName);
+  if (fields.name) {
+    const name = restricted ? null : carriedName(data.displayName);
     if (name) wanted.name = name;
+    else if (removed) {
+      wanted.name = NO_NAME;
+      wanted.senderName = NO_SENDER_NAME;
+    }
   }
   if (fields.photo) {
     const photo = publicPhotoUrl(data.photoURL) || null;
@@ -220,7 +236,8 @@ function propsGiverPatch(data, uid, wanted) {
 
 /** The update `data` (a copy of `kind`) needs to show `wanted`, or null. */
 function patchFor(data, kind, wanted, deleteField, uid) {
-  if (kind === "notification") return notificationPatch(data, wanted.name);
+  if (kind === "notification")
+    return notificationPatch(data, wanted.senderName || wanted.name);
   if (kind === "propsGiver") return propsGiverPatch(data, uid, wanted);
   const spec = KINDS[kind];
   const patch = {};
@@ -251,39 +268,61 @@ function isRecent(data, cutoff) {
 }
 
 /**
- * The copies to look at: `{ ref, kind }` for each, and which kinds were
- * cut short by their cap. Notifications hold a name and no photo, so they
- * are looked for only when there is a name to carry (`names`).
+ * The copies to look at, a page of `{ ref, kind }` at a time. A kind cut
+ * short is told to `cut`: by its cap, or with `toTheEnd`, which reads every
+ * page, by `outOfTime`. Notifications hold a name and no photo, so
+ * they are looked for only when there is a name to carry (`names`).
+ * `isRight(data, kind)` leaves out a copy that needs no change.
  */
-async function findCopies({ firestore, uid, cutoff, names }) {
-  const targets = [];
-  const truncated = [];
-  const add = (kind, docs, keep = () => true) => {
-    for (const doc of docs) {
-      if (keep(doc)) targets.push({ ref: doc.ref, kind });
+async function* copiesOf({
+  firestore,
+  uid,
+  cutoff,
+  challengeCutoff,
+  names,
+  cut,
+  toTheEnd,
+  outOfTime,
+  isRight,
+}) {
+  const pick = (kind, docs, keep = () => true) =>
+    docs
+      .filter((doc) => keep(doc) && !isRight(doc.data() || {}, kind))
+      .map((doc) => ({ ref: doc.ref, kind }));
+  /** One query of `kind`, `cap` documents at a time. */
+  async function* pages(kind, query, cap) {
+    for (let after = null; ; ) {
+      if (outOfTime()) return cut(kind);
+      const from = after ? query.startAfter(after) : query;
+      const { docs } = await from.limit(cap).get();
+      yield docs;
+      if (docs.length < cap) return;
+      if (!toTheEnd) return cut(kind);
+      after = docs[docs.length - 1];
     }
-  };
+  }
+  const activities = firestore.collection("activities");
 
-  const activities = await firestore
-    .collection("activities")
-    .where("authorId", "==", uid)
-    .where("visibility", "in", ["public", "followers", "private"])
-    .where("createdAt", ">=", new Date(cutoff))
-    .orderBy("createdAt", "desc")
-    .limit(ACTIVITY_CAP)
-    .get();
-  add("activity", activities.docs);
-  if (activities.docs.length >= ACTIVITY_CAP) truncated.push("activity");
+  for await (const docs of pages(
+    "activity",
+    activities
+      .where("authorId", "==", uid)
+      .where("visibility", "in", ["public", "followers", "private"])
+      .where("createdAt", ">=", new Date(cutoff))
+      .orderBy("createdAt", "desc"),
+    ACTIVITY_CAP
+  ))
+    yield pick("activity", docs);
 
-  const propped = await firestore
-    .collection("activities")
-    .where("recentPropsByUids", "array-contains", uid)
-    .where("createdAt", ">=", new Date(cutoff))
-    .orderBy("createdAt", "desc")
-    .limit(SCAN_CAP)
-    .get();
-  add("propsGiver", propped.docs);
-  if (propped.docs.length >= SCAN_CAP) truncated.push("propsGiver");
+  for await (const docs of pages(
+    "propsGiver",
+    activities
+      .where("recentPropsByUids", "array-contains", uid)
+      .where("createdAt", ">=", new Date(cutoff))
+      .orderBy("createdAt", "desc"),
+    SCAN_CAP
+  ))
+    yield pick("propsGiver", docs);
 
   const byAuthor = (group) =>
     firestore.collectionGroup(group).where("authorId", "==", uid);
@@ -294,47 +333,47 @@ async function findCopies({ firestore, uid, cutoff, names }) {
     ["spaceComment", byAuthor("comments"), SPACE_COMMENT_PATH],
   ];
   for (const [kind, query, path] of groups) {
-    const snap = await query.limit(SCAN_CAP).get();
-    add(kind, snap.docs, (doc) => {
-      const data = doc.data() || {};
-      return (
-        path.test(doc.ref.path) &&
-        data.official !== true &&
-        isRecent(data, cutoff)
-      );
-    });
-    if (snap.docs.length >= SCAN_CAP) truncated.push(kind);
+    for await (const docs of pages(kind, query, SCAN_CAP))
+      yield pick(kind, docs, (doc) => {
+        const data = doc.data() || {};
+        return (
+          path.test(doc.ref.path) &&
+          data.official !== true &&
+          isRecent(data, cutoff)
+        );
+      });
   }
 
   const memberships = SPACE_IDS.map((spaceId) =>
     firestore.doc(`spaces/${spaceId}/members/${uid}`)
   );
   const spaceMembers = await firestore.getAll(...memberships);
-  add("spaceMember", spaceMembers, (doc) => doc.exists);
+  yield pick("spaceMember", spaceMembers, (doc) => doc.exists);
 
-  const circles = await firestore
-    .collectionGroup("members")
-    .where("uid", "==", uid)
-    .limit(CIRCLE_CAP)
-    .get();
-  add("circleMember", circles.docs, (doc) =>
-    CIRCLE_MEMBER_PATH.test(doc.ref.path)
-  );
+  for await (const docs of pages(
+    "circleMember",
+    firestore.collectionGroup("members").where("uid", "==", uid),
+    CIRCLE_CAP
+  ))
+    yield pick("circleMember", docs, (doc) =>
+      CIRCLE_MEMBER_PATH.test(doc.ref.path)
+    );
 
-  const challenges = await firestore
-    .collection("challenges")
-    .where("endDate", ">=", new Date(cutoff))
-    .limit(CHALLENGE_CAP)
-    .select()
-    .get();
-  if (challenges.docs.length >= CHALLENGE_CAP) truncated.push("participant");
-  if (challenges.docs.length > 0) {
+  for await (const docs of pages(
+    "participant",
+    firestore
+      .collection("challenges")
+      .where("endDate", ">=", new Date(challengeCutoff))
+      .select("endDate"),
+    CHALLENGE_CAP
+  )) {
+    if (docs.length === 0) continue;
     const places = await firestore.getAll(
-      ...challenges.docs.map((c) =>
+      ...docs.map((c) =>
         firestore.doc(`challenges/${c.id}/participants/${uid}`)
       )
     );
-    add("participant", places, (doc) => doc.exists);
+    yield pick("participant", places, (doc) => doc.exists);
   }
 
   const membership = await firestore.doc(`leagueMembers/${uid}`).get();
@@ -343,38 +382,40 @@ async function findCopies({ firestore, uid, cutoff, names }) {
     const standing = await firestore
       .doc(`leagueGroups/${groupId}/standings/${uid}`)
       .get();
-    add("leagueStanding", [standing], (doc) => doc.exists);
+    yield pick("leagueStanding", [standing], (doc) => doc.exists);
   }
 
   if (names) {
     // Only a notification carries a fromUserId (see the header); the path
     // check keeps it that way if another kind ever does.
-    const sent = await firestore
-      .collectionGroup("items")
-      .where("fromUserId", "==", uid)
-      .where("createdAt", ">=", new Date(cutoff))
-      .orderBy("createdAt", "desc")
-      .limit(SCAN_CAP)
-      .get();
-    add("notification", sent.docs, (doc) =>
-      NOTIFICATION_PATH.test(doc.ref.path)
-    );
-    if (sent.docs.length >= SCAN_CAP) truncated.push("notification");
+    for await (const docs of pages(
+      "notification",
+      firestore
+        .collectionGroup("items")
+        .where("fromUserId", "==", uid)
+        .where("createdAt", ">=", new Date(cutoff))
+        .orderBy("createdAt", "desc"),
+      SCAN_CAP
+    ))
+      yield pick("notification", docs, (doc) =>
+        NOTIFICATION_PATH.test(doc.ref.path)
+      );
   }
-
-  return { targets, truncated };
 }
 
 /**
  * Carry `uid`'s current public name and/or photo (`fields` says which
  * changed) to the copies other people read. Returns what it did, as
- * counts, for the trigger's log; never a name.
+ * counts, for the trigger's log; never a name. `deadline` is when a
+ * removal (`removed`) stops where it is, in epoch milliseconds.
  */
 async function resyncAuthorIdentity({
   firestore,
   uid,
   fields,
+  removed = false,
   now,
+  deadline = Infinity,
   deleteField,
 }) {
   const result = { updated: {}, truncated: [], stopped: null };
@@ -387,32 +428,46 @@ async function resyncAuthorIdentity({
   const first = wantedIdentity((await profileRef.get()).data(), {
     fields,
     restricted,
+    removed,
   });
   if (first.name === undefined && first.photo === undefined) {
     result.stopped = "nothing-to-carry";
     return result;
   }
 
-  const cutoff = now - RECENT_DAYS * DAY_MS;
-  const { targets, truncated } = await findCopies({
+  const recent = now - RECENT_DAYS * DAY_MS;
+  const outOfTime = () => Date.now() >= deadline;
+  const cut = (kind) => {
+    if (!result.truncated.includes(kind)) result.truncated.push(kind);
+  };
+  const pages = copiesOf({
     firestore,
     uid,
-    cutoff,
+    cutoff: removed ? 0 : recent,
+    challengeCutoff: recent,
     names: first.name !== undefined,
+    cut,
+    toTheEnd: removed,
+    outOfTime,
+    isRight: (data, kind) =>
+      removed && patchFor(data, kind, first, deleteField, uid) === null,
   });
-  result.truncated = truncated;
 
-  for (let i = 0; i < targets.length; i += CHUNK) {
-    const chunk = targets.slice(i, i + CHUNK);
-    const outcome = await firestore.runTransaction(async (tx) => {
+  const carry = (chunk) =>
+    firestore.runTransaction(async (tx) => {
       const [profile, live, ...snaps] = await Promise.all([
         tx.get(profileRef),
         transactionAccountsLive({ firestore, tx, uids: [uid] }),
         ...chunk.map((t) => tx.get(t.ref)),
       ]);
       if (!live) return { stopped: "deleting" };
-      if (!profile.exists) return { stopped: "no-profile" };
-      const wanted = wantedIdentity(profile.data(), { fields, restricted });
+      // A removed name comes off the copies of someone with no profile too.
+      if (!profile.exists && !removed) return { stopped: "no-profile" };
+      const wanted = wantedIdentity(profile.data(), {
+        fields,
+        restricted,
+        removed,
+      });
       const counts = {};
       snaps.forEach((snap, index) => {
         if (!snap.exists) return;
@@ -428,12 +483,22 @@ async function resyncAuthorIdentity({
       });
       return { counts };
     });
-    if (outcome.stopped) {
-      result.stopped = outcome.stopped;
-      return result;
-    }
-    for (const [kind, n] of Object.entries(outcome.counts)) {
-      result.updated[kind] = (result.updated[kind] || 0) + n;
+
+  for await (const targets of pages) {
+    for (let i = 0; i < targets.length; i += CHUNK) {
+      const chunk = targets.slice(i, i + CHUNK);
+      if (outOfTime()) {
+        cut(chunk[0].kind);
+        break;
+      }
+      const outcome = await carry(chunk);
+      if (outcome.stopped) {
+        result.stopped = outcome.stopped;
+        return result;
+      }
+      for (const [kind, n] of Object.entries(outcome.counts)) {
+        result.updated[kind] = (result.updated[kind] || 0) + n;
+      }
     }
   }
   return result;
