@@ -693,13 +693,17 @@ describe("rest day — tomorrow's session", function () {
     expect(navigate).toHaveBeenCalledExactlyOnceWith("/program?day=3");
   });
 
-  it("offers nothing to open when tomorrow is rest too", function () {
+  it("offers just the optional breathing guide when tomorrow is rest too", async function () {
     renderCards(restDay({ kind: "rest", tomorrow: null }));
     expect(
       screen.getByRole("heading", { name: "Rest day" })
     ).toBeInTheDocument();
     expect(screen.queryByText("Tomorrow")).toBeNull();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /Take a minute/ }));
+    expect(
+      await screen.findByRole("dialog", { name: "Take a minute" })
+    ).toBeInTheDocument();
   });
 
   it("names a race plan's next session beyond tomorrow by its day", function () {

@@ -476,6 +476,9 @@ reference at `/dev/ui`):
 - **Between sets** uses the large lilac dial and the paired `--ds-dial-*`
   colours. The marker follows the countdown. Keep the 15-second controls and
   pause under the clock, and the editable logged set below those controls.
+- **Rest day** keeps its photograph. Take a minute guides six breaths on the
+  selected landscape. Changing scenery pauses the exercise. Keep the prompts,
+  time and controls available with reduced motion.
 - **An offer about the week is one row** (`OfferRow`): what is offered and a
   chevron, on a white card. The reason, the yes and "Not this week" are in the
   sheet it opens. A tinted card with its own buttons, between the session and
