@@ -23,6 +23,7 @@ import {
   within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { localWeekKey } from "@/lib/dateHelpers";
 import { loadWordFilter } from "@/lib/wordFilter";
 import type { CircleSummary } from "@/features/goalSpace/useGoalSpaces";
 
@@ -377,5 +378,37 @@ describe("a Circle that could not be read", () => {
       await sheet.findByText("Couldn’t load this circle")
     ).toBeInTheDocument();
     expect(screen.queryByTestId("focus-sheet")).toBeNull();
+  });
+
+  it("fills in its row too once it has been opened and read", async () => {
+    const loadDetail = vi.fn(async () => null as unknown);
+    mockUseGoalSpaces.mockReturnValue(hookValue({ loadDetail }));
+    renderSection();
+    await waitFor(() => expect(loadDetail).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(
+      screen.getByRole("button", { name: "Check in" })
+    ).toBeInTheDocument();
+
+    loadDetail.mockResolvedValue({
+      members: MEMBERS,
+      events: [
+        {
+          id: "e1",
+          uid: "me",
+          kind: "weekly_check_in",
+          weekKey: localWeekKey(),
+          focus: ["two_runs"],
+          backedBy: [],
+          createdAt: Date.now(),
+        },
+      ],
+      meetups: [],
+    });
+    await openSheet();
+    // The page behind the open sheet is hidden from the reader until it shuts.
+    expect(
+      await screen.findByRole("button", { name: "Change focus", hidden: true })
+    ).toBeInTheDocument();
   });
 });

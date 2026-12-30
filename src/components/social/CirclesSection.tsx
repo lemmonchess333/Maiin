@@ -715,6 +715,9 @@ export default function CirclesSection({
     setMembers(detail.members);
     setEvents(detail.events);
     setMeetups(detail.meetups);
+    // The row's own read may have failed: it draws from this one then.
+    if (featuredKey && c.space.id === featuredId)
+      setFeaturedRead({ key: featuredKey, detail, at: Date.now() });
     return true;
   };
 

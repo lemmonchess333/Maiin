@@ -81,6 +81,13 @@ function world(extra = {}) {
       createdAt: ago(200),
       ...copy,
     },
+    "challenges/over": { endDate: ago(300) },
+    "challenges/over/participants/ann": {
+      userId: "ann",
+      displayName: "Ann",
+      photoURL: PHOTO,
+      progress: 12,
+    },
     "notifications/bo/items/n1": {
       fromUserId: "ann",
       fromName: "Ann",
@@ -189,6 +196,9 @@ describe("Remove photo and name", () => {
     expect(at(db, "activities/bos").recentPropsBy).toEqual([
       { uid: "ann", name: "Athlete" },
     ]);
+    const place = at(db, "challenges/over/participants/ann");
+    expect(place.progress).toBe(12);
+    expect(JSON.stringify(place)).not.toMatch(/"Ann"|profile-photos/);
     expect(at(db, "notifications/bo/items/n1")).toMatchObject({
       fromName: "Someone",
       message: "Someone gave you props",

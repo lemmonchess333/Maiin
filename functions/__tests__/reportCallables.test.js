@@ -616,6 +616,64 @@ describe("listPendingReports — the order", () => {
     const { reports } = await listPendingReports.run({}, ADMIN);
     expect(reports.map((r) => r.reportId)).toEqual(["r2", "r4", "r1", "r3"]);
   });
+
+  it("lists an urgent report however many ordinary ones are ahead of it", async () => {
+    vi.stubEnv("ADMIN_UIDS", "admin-1");
+    // The test database reads in the order of the ids, so the urgent ones
+    // are past the page, and the first of the ordinary ones are on it.
+    const ids = Array.from({ length: 60 }, (_, i) => `a${10 + i}`);
+    const seed = {};
+    for (const id of [...ids, "z1", "z2", "z3"])
+      Object.assign(
+        seed,
+        pendingReport(id, { targetType: "user", targetId: id, targetUid: id })
+      );
+    const db = useMemoryFirestore(seed);
+    const set = (id, more) =>
+      db.data.set(`reports/${id}`, {
+        ...db.data.get(`reports/${id}`),
+        ...more,
+      });
+    set("z1", { subReason: "Child safety" });
+    set("z2", { subReason: "Child safety", status: "resolved" });
+    set("z3", { subReason: "Intimate image shared without consent" });
+    // One on both reads is listed once.
+    set("a10", { subReason: "Child safety" });
+
+    const { reports } = await listPendingReports.run({}, ADMIN);
+    expect(reports.map((r) => r.reportId)).toEqual([
+      "a10",
+      "z1",
+      "z3",
+      ...ids.slice(1, 50),
+    ]);
+  });
+
+  it("still shows the queue when the urgent ones can't be read on their own", async () => {
+    vi.stubEnv("ADMIN_UIDS", "admin-1");
+    const db = useMemoryFirestore(
+      pendingReport("r1", {
+        targetType: "user",
+        targetId: "u1",
+        targetUid: "u1",
+      })
+    );
+    const collection = db.collection;
+    db.collection = (name) => {
+      const query = collection(name);
+      if (name !== "reports") return query;
+      const where = query.where;
+      query.where = (field, ...rest) => {
+        if (field !== "subReason") return where(field, ...rest);
+        return {
+          limit: () => ({ get: () => Promise.reject(new Error("no index")) }),
+        };
+      };
+      return query;
+    };
+    const { reports } = await listPendingReports.run({}, ADMIN);
+    expect(reports.map((r) => r.reportId)).toEqual(["r1"]);
+  });
 });
 
 describe("resolveReport — Hide content", () => {

@@ -59,7 +59,8 @@ it, and what it must never show. Its contracts, in its order:
   raise taken out; a pace kept under resting burn.
 - **People:** blocks; reports filed once; health details on agreement; email verified after
   the plan; public text read first; verified email for public writes;
-  restricted accounts;
+  shared posts a day, under the account's own name; comments taken down;
+  a photo and name a moderator removes; restricted accounts;
   followers you accept; shared cards; follow counts.
 - **Messages:** notification switches and the pushes that follow them;
   the push budget and reminders that stay on; one switch and time per

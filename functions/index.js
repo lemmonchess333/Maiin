@@ -4943,7 +4943,15 @@ exports.onActivitySpaceRows = functions
     const after = change.after.exists ? change.after.data() : null;
     if (!spaceFeed.activityWriteMayMoveRows(before, after)) return null;
     if (before && !sharedPosts.isShared(before) && sharedPosts.isShared(after))
-      await postMayBeShared(change.after.ref, after, { asked: true });
+      await postMayBeShared(change.after.ref, after, {
+        asked: true,
+        // By when it was widened: a retry of this write leaves a notice its
+        // author has read as it is, and widening it again brings it back.
+        sourceEvent: socialFanout.notificationSourceEvent(
+          { createTime: change.after.updateTime },
+          context
+        ),
+      });
     await spaceFeed.syncActivityRows(db, context.params.activityId);
     return null;
   });
@@ -7501,7 +7509,11 @@ exports.recreditMyLiftVolume = functions
  * the caller's trigger is retried. `asked`: they gave it its audience by
  * hand just now, so the notice comes back unread, for this post.
  */
-async function tellKeptPrivate(postRef, data, { asked = false } = {}) {
+async function tellKeptPrivate(
+  postRef,
+  data,
+  { asked = false, sourceEvent } = {}
+) {
   functions.logger.info("sharedPosts.over_daily_limit", {
     activityId: postRef.id,
     authorId: data.authorId,
@@ -7512,6 +7524,7 @@ async function tellKeptPrivate(postRef, data, { asked = false } = {}) {
     activityId: postRef.id,
     serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
     asked,
+    sourceEvent,
   });
 }
 
@@ -8276,6 +8289,10 @@ exports.createReport = functions
     return answer;
   });
 
+/** How many pending reports the queue reads at once, and how many urgent
+ *  ones besides. */
+const QUEUE_PAGE = 50;
+
 exports.listPendingReports = functions
   .runWith(ADMIN_HTTP_CAP)
   .https.onCall(async (_data, context) => {
@@ -8288,15 +8305,31 @@ exports.listPendingReports = functions
     adminAuth.assertAdminCallable(context.auth.uid);
 
     const firestore = admin.firestore();
-    const reportsSnap = await firestore
+    const pending = firestore
       .collection("reports")
-      .where("status", "==", "pending")
-      .orderBy("createdAt", "desc")
-      .limit(50)
-      .get();
+      .where("status", "==", "pending");
+    const [newest, urgent] = await Promise.all([
+      pending.orderBy("createdAt", "desc").limit(QUEUE_PAGE).get(),
+      // Read on their own, so a day of ordinary reports cannot push one off
+      // the end. No order asked for: that would take an index of its own.
+      // Refused, it leaves the page as it was, not without a queue.
+      pending
+        .where("subReason", "in", [...reportTargets.URGENT_SUB_REASONS])
+        .limit(QUEUE_PAGE)
+        .get()
+        .catch((err) => {
+          functions.logger.error("listPendingReports.urgent_read_failed", {
+            message: err && err.message,
+          });
+          return { docs: [] };
+        }),
+    ]);
+    const listed = new Map(
+      [...urgent.docs, ...newest.docs].map((doc) => [doc.id, doc])
+    );
 
     const reports = await Promise.all(
-      reportsSnap.docs.map(async (reportDoc) => {
+      [...listed.values()].map(async (reportDoc) => {
         const report = reportDoc.data() || {};
         const authoritySnap = await firestore
           .collection("reportAuthority")
@@ -8384,12 +8417,7 @@ exports.listPendingReports = functions
       })
     );
 
-    // Newest first as read, with the urgent ones above the rest.
-    reports.sort(
-      (a, b) =>
-        Number(reportTargets.isUrgentReport(b)) -
-        Number(reportTargets.isUrgentReport(a))
-    );
+    reports.sort(reportTargets.queueOrder);
     return { reports };
   });
 

@@ -72,6 +72,15 @@ function isUrgentReport(report) {
   return !!report && URGENT_SUB_REASONS.includes(report.subReason);
 }
 
+/** The moderation queue's order, over reports as it answers with them: the
+ *  urgent ones above the rest, each part newest first. */
+function queueOrder(a, b) {
+  return (
+    Number(isUrgentReport(b)) - Number(isUrgentReport(a)) ||
+    (b.createdAt || 0) - (a.createdAt || 0)
+  );
+}
+
 const ALLOWED_CREATE_KEYS = new Set([
   "targetType",
   "targetId",
@@ -494,6 +503,7 @@ module.exports = {
   INTIMATE_IMAGE,
   URGENT_SUB_REASONS,
   isUrgentReport,
+  queueOrder,
   ReportTargetError,
   isReportTargetError,
   normalizeCreateReportInput,

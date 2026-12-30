@@ -150,6 +150,7 @@ async function tellAuthor({
   activityId,
   serverTimestamp,
   asked = false,
+  sourceEvent,
 }) {
   return createNotification({
     firestore,
@@ -158,6 +159,7 @@ async function tellAuthor({
     anonymous: true,
     notificationId: POST_KEPT_PRIVATE_TYPE,
     quietForMs: asked ? 0 : DAY_MS,
+    sourceEvent,
     data: {
       type: POST_KEPT_PRIVATE_TYPE,
       activityId,

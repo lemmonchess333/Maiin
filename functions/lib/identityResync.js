@@ -444,7 +444,7 @@ async function resyncAuthorIdentity({
     firestore,
     uid,
     cutoff: removed ? 0 : recent,
-    challengeCutoff: recent,
+    challengeCutoff: removed ? 0 : recent,
     names: first.name !== undefined,
     cut,
     toTheEnd: removed,

@@ -127,25 +127,37 @@ function deliver(id) {
   );
 }
 
-/** The author changes who can see a post, and the trigger that fires. */
+let audienceChanges = 0;
+
+/** The author changes who can see a post, and the trigger that fires.
+ *  Answers with the same event delivered once more. */
 async function setAudience(id, visibility) {
   const before = structuredClone(at(id));
   await db.doc(`activities/${id}`).update({ visibility });
-  await onActivitySpaceRows.run(
-    {
-      before: { exists: true, data: () => before },
-      after: {
-        exists: true,
-        ref: db.doc(`activities/${id}`),
-        data: () => structuredClone(at(id)),
+  const after = structuredClone(at(id));
+  const change = ++audienceChanges;
+  // A post is made once and written many times: its createTime never moves.
+  const seconds = Math.floor(Date.now() / 1000);
+  const deliverChange = () =>
+    onActivitySpaceRows.run(
+      {
+        before: { exists: true, data: () => before },
+        after: {
+          exists: true,
+          ref: db.doc(`activities/${id}`),
+          data: () => structuredClone(after),
+          createTime: { seconds: 1, nanoseconds: 0 },
+          updateTime: { seconds, nanoseconds: change },
+        },
       },
-    },
-    {
-      eventId: `audience-${id}`,
-      timestamp: new Date().toISOString(),
-      params: { activityId: id },
-    }
-  );
+      {
+        eventId: `audience-${id}-${change}`,
+        timestamp: new Date().toISOString(),
+        params: { activityId: id },
+      }
+    );
+  await deliverChange();
+  return deliverChange;
 }
 
 async function fillTheDay(more = {}) {
@@ -324,8 +336,13 @@ describe.each(WAYS)(
         read: false,
       });
       await read();
-      await setAudience("over2", "public");
+      const again = await setAudience("over2", "public");
       expect(db.data.get(NOTICE).read).toBe(false);
+
+      // The same change delivered twice is one thing to be told.
+      await read();
+      await again();
+      expect(db.data.get(NOTICE).read).toBe(true);
     });
 
     it("asks nothing when a post is narrowed or left as it was", async () => {

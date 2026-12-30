@@ -312,6 +312,30 @@ describe("useUserProfileData — following from the page", () => {
     act(() => result.current.adjustFollowers(1));
     expect(result.current.followers).toBe(1);
   });
+
+  it("reads the count again for a request they had accepted already", async () => {
+    seedFirestore({
+      "users/alice/public/profile": { displayName: "Alice" },
+      "users/bob/public/profile": { displayName: "Bob" },
+    });
+    const { result, rerender } = renderHook(
+      ({ uid }) => useUserProfileData(uid, "viewer"),
+      { initialProps: { uid: "alice" } }
+    );
+    await waitFor(() => expect(result.current.followers).toBe(2));
+    counts.followers = 3;
+    const recount = result.current.recountFollowers;
+    act(() => recount());
+    await waitFor(() => expect(result.current.followers).toBe(3));
+
+    // An answer that lands on the next person's page is not theirs.
+    counts.followers = 8;
+    rerender({ uid: "bob" });
+    await waitFor(() => expect(result.current.followers).toBe(8));
+    counts.followers = 1;
+    await act(async () => recount());
+    expect(result.current.followers).toBe(8);
+  });
 });
 
 describe("useUserProfileData — the trophy case (Soc15)", () => {
