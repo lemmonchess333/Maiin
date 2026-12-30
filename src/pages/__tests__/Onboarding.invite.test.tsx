@@ -181,7 +181,7 @@ describe("setup's invite field", () => {
     await goToToday();
     await waitFor(() =>
       expect(h.toast.error).toHaveBeenCalledWith(
-        "That invite code didn’t look right. You can enter it again in Social, under Find people."
+        "That invite code didn’t look right. You can enter it again in Social, under Search."
       )
     );
     expect(h.redeem).not.toHaveBeenCalled();
@@ -253,7 +253,7 @@ it.each(["plan", "refresh"])(
     });
     await waitFor(() =>
       expect(h.toast.success).toHaveBeenCalledWith(
-        "Your latest invite is saved. Open Social, then Find people to use it."
+        "Your latest invite is saved. Open Social, then Search, to use it."
       )
     );
     expect(h.redeem).not.toHaveBeenCalled();
