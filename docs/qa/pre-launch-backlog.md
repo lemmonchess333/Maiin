@@ -2366,9 +2366,11 @@ TestFlight script names each one.
       `weeklyPerformanceRollup`, `dailyPerformanceRefresh`,
       `dailyRaceReconciliationSweep`, `hourlyStreakNudge` and
       `hourlyChallengeAnnouncements`. Passing: each run's first and last
-      lines are well under 540 s apart. One near the limit is cut off with no
-      error and the rest of its users left as they were: shard it by
-      `lastActiveAt` rather than raising its memory.
+      lines are well under 540 s apart. A sweep that runs out of time says so
+      in its run record (`stoppedAtTimeLimit`) and leaves the rest of its
+      users as they were. `hourlyStreakNudge` goes through accounts by id and
+      the others by `lastActiveAt`: let a cut-short run carry on where it
+      stopped before raising its memory.
 - [ ] **A lawyer reads the Privacy Policy and the Terms.** Not a check:
       every claim in them was verified against the code, and that is not a
       legal review.
@@ -9706,3 +9708,109 @@ Checked in Chromium in both themes, at 393 and 320 px and to double text.
       Keep editing brings the sheet back whole, not half way down.
 - [ ] **Save and rebuild** on an account that can be thrown away: the button
       shows it is saving, the sheet closes, and Train has the new lift plan.
+
+## The faults fixed before launch (30 December 2026)
+
+Reports and Circles, setup and money, race weeks and Home, the website and
+legal pages: about 170 faults found by reading the code, fixed in #3982 to
+#3985. The unit, rules and emulator suites cover the logic. These need the
+release or a phone.
+
+After the release:
+
+- [ ] **Remove photo and name**, on a test account someone has reported.
+      Passing: `profile-photos/{uid}` is empty in Storage, the profile and its
+      old posts and comments say "Athlete" with no photo, and the report has
+      gone from the queue.
+- [ ] **A heavier sweep.** Functions → `weeklyPerformanceRollup`,
+      `dailyPerformanceRefresh` and `hourlyStreakNudge` show 1 GB, and their
+      first runs finish inside 540 s.
+- [ ] **Renewals are checked daily.** After 04:00 UTC, `jobRuns/trialReminderSweep`
+      says how many renewals it read, and that none failed.
+- [ ] **A backup put back changes no total.** Note lifetime distance, a running
+      challenge and the league figure, restore a backup into the same account.
+      Passing: none moves. Delete one run and restore again: it counts once.
+
+On an iPhone:
+
+- [ ] **The moderation queue.** Settings → Support & legal → Moderation queue as
+      the owner. Passing: the back button sits clear of the notch, and another
+      account has no such row.
+- [ ] **Removing someone from a Circle, with VoiceOver.** Remove someone, a name,
+      Cancel, Cancel. Passing: it reads the list, the question, the list and
+      the row. With the other person's app open on the Circle, removing them
+      says "You’re no longer in this circle." there.
+- [ ] **Long comments.** A Space post with more than 50 comments opens at the
+      newest, and the keyboard does not hide the last one.
+- [ ] **A Circle with no signal.** In aeroplane mode, one this phone has not
+      read says it couldn't load and offers no Leave.
+- [ ] **Reminders with only food logged.** With push on, the evening reminder
+      and Monday's review still arrive.
+- [ ] **Units at setup.** A phone with a US region starts in miles and a UK one
+      in kilometres. iOS sometimes sends only "en", which gives kilometres. Go
+      through with a race and without: every distance follows the unit except a
+      race's own name (5K, 50K).
+- [ ] **The health agreement.** The Google Analytics line, Turn off and the
+      Privacy Policy link show without scrolling, and swiping hard past the end
+      of Fine-tune does not move the page.
+- [ ] **Pro comes back by itself.** With the webhook paused in sandbox, let a
+      renewal pass and open the app. Passing: Pro is on without Restore.
+- [ ] **A progress photo** from the camera and one from the library each upload
+      at about 1 MB or less and show afterwards.
+- [ ] **A backup through the share sheet.** Export, save to Files, delete one
+      run, restore. Passing: only that run comes back.
+- [ ] **A name saved on the way out.** Settings → Profile, change the name and
+      swipe back without leaving the box. Passing: the new name is saved.
+- [ ] **A free run on Home.** Finish one on a day with no lift. Passing: Home
+      and the Today widget both say it is done and tapping opens it. A
+      treadmill run with no distance reads done on the widget too.
+- [ ] **Race day.** Home says "Start race". After saving it, Train shows the
+      rest line, no Start free run and no race-week card. At 320 px with the
+      largest text "Start your half marathon" stays inside its button.
+- [ ] **Race week with 3 or 4 lifting days.** Two days before, Train offers no
+      "Start next week" and Your plan says "Rest before your race". On the
+      Monday after, the plan moves on by itself.
+- [ ] **Running days changed mid-week.** After the long run, change the running
+      days. Passing: the long run is not asked for again and today's run stays
+      ticked.
+- [ ] **Credits and licences.** Settings → Support & legal. Passing: the links
+      open in Safari. In aeroplane mode Open-source licences offers Try again,
+      and with VoiceOver the list then reads paragraph by paragraph.
+- [ ] **Reports by email.** Report by email and Report an intimate image, on
+      Support and in Settings, open Mail with the questions filled in. Settings
+      → Terms → "Support page" opens Support at its top, and Back returns to
+      section 7.
+
+Known and left:
+
+- A saved workout has no size limit in `firestore.rules`.
+- Finding someone by surname needs the server to store the words of each name.
+- After an unfollow, the Following list drops their posts when it is refreshed.
+- A follow notice whose write fails and is tried again can count twice against
+  the hourly allowance.
+- A backup over 150 MB (about 1,800 runs with routes) cannot be restored, and
+  photos, goals and the plan are not in one.
+- During an Apple billing problem "Renews" can be the end of the grace period.
+- When recent runs cannot be read, the weekly layout, Reset programme and
+  Rebuild my plan still build as if nothing was run this week. Rebuild also
+  misses saved runs that were not ticked.
+- A long or hard run moved by hand to the day before a race that then moves
+  into this week stays there, and a swapped run on a day you no longer run
+  stays beside the new days.
+- The Weekly review of the week someone joins, opened a week later, uses the
+  smaller lift total.
+- At 320 px with 2× text: setup's race distances are cut short, Train's race-day
+  card and "Ready for intermediate programming?" run past their box, and so do
+  the run plan's phase labels.
+- Train writes "1 sets × 10–15 reps" in a taper week, and "Down from 60 kg × 8,
+  9 Dec" can break before the 8.
+- Link buttons whose label wraps at very large text are left-aligned
+  (`buttonClasses.ts`); the three on Support are centred.
+- Five exercises have no drawing: wall, incline and knee push-up, band-assisted
+  pull-up and pull-up negative.
+- The 14-day line could sit under the price too (`proPlans.ts`).
+- The Privacy Policy's Mapbox paragraph goes once the saved-route audit in
+  `docs/road-aware-route-planning.md` is done.
+- `unit` could run over two machines. It is the required check, and GitHub
+  counts a job skipped because another failed as passed, so the joining job
+  needs `if: always()` and must fail unless every part passed.

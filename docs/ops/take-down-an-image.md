@@ -47,11 +47,11 @@ Firebase console, project `adaptive-fitness-af8bb`.
   which hides the post and keeps its files.
 - **In a Space post:** the moderation page, the report, **Hide content**, or
   delete the document in Firestore. Both delete the post and its photo.
-- **As a profile photo:** the moderation page cannot do this yet.
-  1. Storage, `profile-photos/UID/`: delete every file.
-  2. Firestore, `users`, `UID`: set `photoURL` to an empty text.
-  3. In the same document, `public`, `profile`: the same. The server then
-     takes it off their posts and comments of the last 90 days.
+- **As a profile photo:** the moderation page, the report, **Remove photo and
+  name**. It empties `profile-photos/UID/`, the profile, and the copies on
+  their posts and comments of the last 90 days. If the page says "Remove
+  again to finish", press it again. A report by email is not on that page, so
+  first open the person's profile in the app and tap **Report user** yourself.
 
 **Check it.** In Storage, look in the account's folders (step 4 lists them):
 the picture must be gone. If step 2 gave you an address, try it in a new
@@ -69,10 +69,10 @@ Nothing in Tropos compares pictures, so this is by eye.
 
 ## 5. Stop it happening again
 
-1. A report by email is not on the
-   [moderation page](https://lemmonchess333.github.io/Maiin/admin/moderation).
-   In the app, open the person's profile and tap **Report user** yourself,
-   then choose **Restrict user** on the page.
+1. On the
+   [moderation page](https://lemmonchess333.github.io/Maiin/admin/moderation),
+   the report, **Restrict user**. For a report by email, tap **Report user** on
+   the person's profile in the app first, so that there is one.
 2. Restricting stops what reaches other people. To close the account to them
    as well: Firebase console, Authentication, the account's row, **Disable
    account**. A phone that is signed in now stays so for up to an hour, so

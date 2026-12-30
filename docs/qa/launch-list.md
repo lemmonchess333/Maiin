@@ -412,7 +412,8 @@ Do A1 to A5 now. A6 and A7 wait for the build and the checks on it.
       open a post's comments, tap ⋯ on the first account's comment, report
       it with a note, then block the first account. Passing: the form
       scrolls to Submit; within a minute "New report: …" reaches
-      support@troposfit.com with a link that opens the moderation queue;
+      support@troposfit.com with a link that opens the moderation queue, and
+      as yourself Settings, Support & legal, Moderation queue shows it too;
       after the block, each account's posts and comments are gone for the
       other and the profile reads "This profile isn't available". Signed out,
       Support's "Report by email" opens a new email to
@@ -427,7 +428,12 @@ Do A1 to A5 now. A6 and A7 wait for the build and the checks on it.
       subscription to lapse (a few minutes). Passing: Apple's sheet opens
       and Pro is on at once (a photo scan works), the Pro card shows "Free
       trial until …" with the last day to cancel, Restore turns Pro on, and
-      after the lapse the account reads Free. A purchase on a fresh account
+      after the lapse the account reads Free. While account A's Pro is still
+      running, sign in as account B on the same Apple Account and tap Restore,
+      then Buy: Pro either moves to B, or the page says it belongs to another
+      Tropos account, and it never says the purchase failed. Back as A, delete
+      and reinstall the app and tap Restore: Pro comes back. A purchase on a
+      fresh account
       not on `REVENUECAT_SANDBOX_UIDS` also unlocks Pro (only web/Play
       sandbox links require the allow-list).
       From: "Sign-up at the end of setup, then a trial offer (A6)";

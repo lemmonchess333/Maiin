@@ -96,15 +96,15 @@ describe("the page on taking an image down", () => {
     expect(trigger).toContain("deleteOrphanedPhoto(");
   });
 
-  it("clears a profile photo as the app's own Remove photo does", () => {
-    // Hide content cannot: a reported person has nothing to hide.
+  it("takes a profile photo down with Remove photo and name, for Hide content cannot", () => {
     expect(() => hide("user")).toThrow("not a hideable target");
-    expect(read("src/lib/profilePhotoUpload.ts")).toContain(
-      '{ photoURL: "", photoStoragePath: null }'
+    expect(page).toMatch(
+      /\*\*As a profile photo:\*\* [^*]*\*\*Remove photo and name\*\*/
     );
-    expect(page).toContain("`users`, `UID`: set `photoURL` to an empty text");
-    expect(page).toContain("`public`, `profile`: the same");
-    expect(serverIndex).toContain('.document("users/{uid}/public/{docId}")');
+    const removal = read("functions/lib/profileRemoval.js");
+    expect(removal).toContain("deleteFiles({ prefix: `profile-photos/${uid}/`");
+    expect(removal).toContain("resyncAuthorIdentity({");
+    expect(moderation).toContain("Remove again to finish");
     const days = /RECENT_DAYS = (\d+)/.exec(
       read("functions/lib/identityResync.js")
     )?.[1];
@@ -116,7 +116,11 @@ describe("the page on taking an image down", () => {
     const app = read("src/App.tsx");
     expect(app).toContain('path="/activity/:activityId"');
     expect(app).toContain('path="/space/:spaceId/post/:postId"');
-    for (const button of ["Hide content", "Restrict user"]) {
+    for (const button of [
+      "Hide content",
+      "Remove photo and name",
+      "Restrict user",
+    ]) {
       expect(page).toContain(`**${button}**`);
       expect(moderation).toContain(button);
     }

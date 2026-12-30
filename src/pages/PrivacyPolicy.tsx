@@ -680,7 +680,10 @@ export default function PrivacyPolicy() {
             <strong className="text-foreground">
               Right to data portability:
             </strong>{" "}
-            You can export your data in CSV format through the app’s settings.
+            In Settings you can export your workouts, runs, meals and weight as
+            CSV files, or as one Tropos backup that can be put back into an
+            account. Photos, goals, your plan and your posts are not in either;
+            ask us at support@troposfit.com for a copy of those.
           </li>
           <li>
             <strong className="text-foreground">Right to object:</strong> You

@@ -8,6 +8,13 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Report something without an account.** Support has a form by email, with a
+  promise to act on intimate images within 48 hours. Settings has a Credits and
+  licences page.
+- **Setup asks for kilometres or miles**, starting with the one your region
+  uses, and keeps to it in your plan.
+- **A retired pair of shoes can be used again.**
+
 - **Lifting and running share a plan.** Tropos looks for room between a heavy
   leg session and a demanding run. Train offers a lighter option when space is
   tight. You can keep the full workout.
@@ -48,6 +55,19 @@ follows [Semantic Versioning](https://semver.org/).
   visible.
 
 ### Changed
+
+- **A free run counts on Home.** Home shows it as done, with its distance and
+  time, and opens it. On race day the button says "Start race", and afterwards
+  Train tells you to rest.
+- **A shorter session only when it helps.** "Time today" offers one when it
+  saves a useful amount of time.
+- **Progress and Lifting agree.** One count of the lifts that went up, and all
+  14 muscles listed.
+- **Distances follow your unit** in race choices, and UK races share one flag.
+- **Restoring a backup adds only what is missing.** It is now called a Tropos
+  backup, and says what it holds.
+- **The Terms cover your 14 days to cancel**, and the Privacy Policy says how
+  long a database backup can hold what you deleted.
 
 - **Sessions share automatically once you say so.** The first time you finish
   a run or workout, the finish screen asks once: share with followers, share
@@ -173,6 +193,14 @@ follows [Semantic Versioning](https://semver.org/).
   the updated app survive future updates normally.
 
 ### Fixed
+
+- Changing your running days keeps a long run or faster session you have
+  already done, a race always shows on its own day, and the week you join counts
+  a workout done on a rest day.
+- Pro that renewed while the app was closed comes back by itself. Pro bought on
+  another Tropos account says so, and no longer says the purchase failed.
+- Photos and names a moderator takes down go from old posts and comments too.
+- A new name is saved when you go straight back.
 
 - **Typed food portions log the right amount.** 36 built-in foods held
   per-100 g figures under a smaller serving, so a typed portion scaled

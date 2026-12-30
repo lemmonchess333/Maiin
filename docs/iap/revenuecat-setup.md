@@ -95,6 +95,10 @@ store returns "product not found":
      second account (launch list, phone check 16).
    - Until then it was "Keep with original App User ID" (#1097). Under that,
      a returning person who made a new account paid and got nothing.
+   - When the purchase stays with the account that made it, the SDK answers
+     with code 7 (`RECEIPT_ALREADY_IN_USE_ERROR`) or 13
+     (`RECEIPT_IN_USE_BY_OTHER_SUBSCRIBER_ERROR`), and the app says Pro
+     belongs to another Tropos account.
 
 7. **Collect the three keys:**
    - **Public SDK key** (Apple app → API keys, the `appl_…` public key) — goes
