@@ -10,9 +10,11 @@
  * need every Space written to the database first.
  *
  * A query matches a Space when every word of it is found somewhere in the
- * Space's name or its race's city, ignoring case, accents and apostrophes
- * ("womens" finds "Women's Running", "zurich" finds Zürich). Results come
- * in the directory's own order, with names that start with the query first.
+ * Space's name, its race's city or the line under its name, ignoring case,
+ * accents and apostrophes ("womens" finds "Women's Running", "zurich" finds
+ * Zürich, "south downs" the race run across them). Results come in the
+ * directory's own order: names that start with the query first, then the
+ * names and cities that hold it, then the lines that do.
  */
 import type { SpaceDef } from "./spaceDefs";
 
@@ -30,23 +32,37 @@ export function searchKey(text: string): string {
     .trim();
 }
 
-/** Whether `query` finds `def`: each of its words in the name or city. */
-export function spaceMatches(def: SpaceDef, query: string): boolean {
+const nameAndCity = (def: SpaceDef) => `${def.name} ${def.event?.city ?? ""}`;
+
+function holdsEvery(text: string, query: string): boolean {
   const words = searchKey(query).split(" ").filter(Boolean);
   if (words.length === 0) return false;
-  const haystack = searchKey(`${def.name} ${def.event?.city ?? ""}`);
+  const haystack = searchKey(text);
   return words.every((word) => haystack.includes(word));
 }
 
+/** Whether `query` finds `def`: each of its words in the name, the city or
+ *  the tagline. */
+export function spaceMatches(def: SpaceDef, query: string): boolean {
+  return holdsEvery(`${nameAndCity(def)} ${def.tagline}`, query);
+}
+
 /**
- * The Spaces `query` finds among `defs`, names that start with it first,
- * then the rest, each group in the order `defs` came in. A query shorter
- * than SPACE_SEARCH_MIN_LENGTH finds nothing.
+ * The Spaces `query` finds among `defs`: names that start with it first,
+ * then the other names and cities, then those only the tagline finds, each
+ * group in the order `defs` came in. A query shorter than
+ * SPACE_SEARCH_MIN_LENGTH finds nothing.
  */
 export function searchSpaces(defs: SpaceDef[], query: string): SpaceDef[] {
   const key = searchKey(query);
   if (key.length < SPACE_SEARCH_MIN_LENGTH) return [];
-  const found = defs.filter((def) => spaceMatches(def, query));
-  const leads = (def: SpaceDef) => searchKey(def.name).startsWith(key);
-  return [...found.filter(leads), ...found.filter((def) => !leads(def))];
+  const place = (def: SpaceDef) =>
+    searchKey(def.name).startsWith(key)
+      ? 0
+      : holdsEvery(nameAndCity(def), query)
+        ? 1
+        : 2;
+  return defs
+    .filter((def) => spaceMatches(def, query))
+    .sort((a, b) => place(a) - place(b));
 }

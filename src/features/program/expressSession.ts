@@ -325,41 +325,6 @@ export function buildExpressSession(
   return finish();
 }
 
-/**
- * Which variants are worth OFFERING for this day. Only budgets whose
- * TRIM actually changes the session are surfaced.
- *
- * The gate asks the builder, not the clock. It used to compare the
- * rest-aware wall-clock estimate against the budget, but the trim loop
- * measures in working sets at 2.5 min/set (the deliberate seam
- * documented in `buildExpressSession`) — so a 17-set day could read
- * 56 wall-clock minutes, clear the 45 gate, and then trim NOTHING,
- * producing a "45 min · no changes needed" row in the chooser. A row
- * that admits it does nothing is noise (operator screenshot,
- * 2026-08-05). Building the trim to decide the offer makes the gate
- * agree with the outcome by construction, whichever side of the seam
- * a future product decision lands on.
- *
- * Two identical trims collapse to the tighter budget: if the same cut
- * satisfies both 45 and 30, offering it twice under two labels is the
- * same choice dressed as two.
- */
-export function expressChoices(
-  day: WorkoutDay
-): Array<"full" | ExpressVariant> {
-  const changes = (t: ExpressTrim) =>
-    t.droppedExercises.length > 0 || t.reducedSets.length > 0;
-  const key = (t: ExpressTrim) => JSON.stringify(t);
-
-  const t45 = buildExpressSession(day, "express45").trim;
-  const t30 = buildExpressSession(day, "express30").trim;
-
-  const choices: Array<"full" | ExpressVariant> = ["full"];
-  if (changes(t45) && key(t45) !== key(t30)) choices.push("express45");
-  if (changes(t30)) choices.push("express30");
-  return choices;
-}
-
 /** Short human summary of a trim, for the chooser sheet copy. */
 export function summarizeTrim(trim: ExpressTrim): string {
   const parts: string[] = [];
@@ -380,13 +345,15 @@ export function summarizeTrim(trim: ExpressTrim): string {
   return parts.length > 0 ? parts.join(" · ") : "no changes needed";
 }
 
-/** The least a shorter choice saves against the one before it: about 10
- *  minutes, which 8 rounds to. A workout 3 minutes shorter is no help to
- *  someone short of time, and its card pushed the exercises off a small
- *  phone's first screen. */
+/** The least a shorter choice saves against the one before it. About 10
+ *  minutes is what someone short of time can use, and these are estimates,
+ *  so 8 counts. A choice 3 minutes shorter pushed the exercises off a small
+ *  phone's first screen for nothing. */
 export const MIN_MINUTES_SAVED = 8;
 
-/** Keep a promise about time only when the actual plan can meet it, and
+/** The lengths a session is offered in, for the "Time today" card and the
+ * "Short on time?" sheet alike.
+ * Keep a promise about time only when the actual plan can meet it, and
  * offer it only when it saves enough to choose (`MIN_MINUTES_SAVED`).
  * A pair is one unit. Never drop just its partner for a shorter option. */
 export function sessionLengthChoices(

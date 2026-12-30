@@ -11,6 +11,7 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import {
   continuedBlockWeeks,
   continuingRacePlan,
+  preserveEditedRunDays,
   rebuiltWeekFromToday,
   keptInFirstWeek,
 } from "../racePlanContinuation";
@@ -426,6 +427,10 @@ describe("a week rebuilt by a change to its layout (Run19)", () => {
     ...extra,
   });
 
+  const days = {
+    weekSchedule: [2, 6, 0].map((day) => ({ day, type: "run" as const })),
+  };
+
   it("keeps the days already gone as they were, and the rebuilt week from today", () => {
     const done = day("2026-10-05", "done", { status: "completed_exact" });
     const skipped = day("2026-10-07", "skipped", { status: "skipped" });
@@ -441,7 +446,8 @@ describe("a week rebuilt by a change to its layout (Run19)", () => {
         { runDays: [done, skipped, missed, sundayBefore] },
         rebuilt,
         saturday,
-        monday
+        monday,
+        days
       )
     ).toEqual([done, skipped, missed, rebuilt[1], rebuilt[2]]);
   });
@@ -450,8 +456,87 @@ describe("a week rebuilt by a change to its layout (Run19)", () => {
     const lastWeek = day("2026-10-01", "last-week", { weekKey: "2026-09-28" });
     const rebuilt = [day("2026-10-11", "sunday-new")];
     expect(
-      rebuiltWeekFromToday({ runDays: [lastWeek] }, rebuilt, saturday, monday)
+      rebuiltWeekFromToday(
+        { runDays: [lastWeek] },
+        rebuilt,
+        saturday,
+        monday,
+        days
+      )
     ).toEqual(rebuilt);
+  });
+});
+
+describe("a long run the new layout puts on a day already run", () => {
+  const monday = "2026-10-05";
+  const tuesday = "2026-10-06";
+  const row = (
+    date: string,
+    templateId: string,
+    extra: Partial<ScheduledRunDay> = {}
+  ): ScheduledRunDay => ({
+    id: `${date}-${templateId}`,
+    dayIndex: new Date(`${date}T12:00:00`).getDay(),
+    templateId,
+    type: templateId.startsWith("long") ? "long_run" : "easy",
+    completed: false,
+    status: "planned",
+    date,
+    weekKey: monday,
+    ...extra,
+  });
+  /** Tuesday's run done and Saturday's long run to do, then Tuesday,
+   *  Thursday and Saturday, its long run on the Tuesday. */
+  const laid = (over: {
+    lifts?: number[];
+    raceDate?: string;
+  }): ScheduledRunDay[] =>
+    preserveEditedRunDays(
+      {
+        runDays: [
+          row(tuesday, "easy_30", { status: "completed_exact" }),
+          row("2026-10-09", "easy_40"),
+          row("2026-10-10", "long_12k"),
+        ],
+        days: {
+          weekSchedule: [2, 4, 6].map((day) => ({
+            day,
+            type: over.lifts?.includes(day) ? "both" : "run",
+          })),
+          raceDate: over.raceDate,
+        },
+      },
+      [
+        row(tuesday, "long_12k"),
+        row("2026-10-08", "easy_30"),
+        row("2026-10-10", "easy_40"),
+      ],
+      tuesday
+    );
+  const long = (runs: ScheduledRunDay[]) =>
+    runs.find((run) => run.templateId === "long_12k");
+
+  it("goes to the free day nearest the one it was on, in place of its easy run", () => {
+    const runs = laid({});
+    expect(runs.map((run) => `${run.date} ${run.templateId}`)).toEqual([
+      "2026-10-06 easy_30",
+      "2026-10-08 easy_30",
+      "2026-10-10 long_12k",
+    ]);
+    expect(long(runs)).toMatchObject({ dayIndex: 6, weekKey: monday });
+    expect(long(runs)).not.toHaveProperty("clashesWithLift");
+  });
+
+  it("goes to a day with no lifting first, and says so when both have some", () => {
+    expect(long(laid({ lifts: [6] }))?.date).toBe("2026-10-08");
+    expect(long(laid({ lifts: [4, 6] }))).toMatchObject({
+      date: "2026-10-10",
+      clashesWithLift: true,
+    });
+  });
+
+  it("never the day before a race", () => {
+    expect(long(laid({ raceDate: "2026-10-11" }))?.date).toBe("2026-10-08");
   });
 });
 
@@ -709,22 +794,26 @@ describe("keptInFirstWeek", () => {
     ] as unknown as ScheduledRunDay[];
     const manualCompletions = {};
     const recentRuns: DatedRun[] = [];
+    const days = { weekSchedule: [] };
     const existing = {
       runDays: [planned, out, skipped],
       manualCompletions,
     };
-    expect(keptInFirstWeek(existing, {} as RunPlan, recentRuns)).toEqual({
+    expect(keptInFirstWeek(existing, {} as RunPlan, recentRuns, days)).toEqual({
       ...existing,
       recentRuns,
+      days,
     });
-    expect(keptInFirstWeek(existing, undefined, recentRuns)).toEqual({
+    expect(keptInFirstWeek(existing, undefined, recentRuns, days)).toEqual({
       ...existing,
       recentRuns,
+      days,
       isNewPlan: true,
     });
-    expect(keptInFirstWeek(null, undefined, null)).toEqual({
+    expect(keptInFirstWeek(null, undefined, null, days)).toEqual({
       runDays: [],
       recentRuns: null,
+      days,
       isNewPlan: true,
     });
   });

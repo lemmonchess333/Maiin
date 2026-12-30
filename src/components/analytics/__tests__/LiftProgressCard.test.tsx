@@ -171,7 +171,7 @@ describe("the card's reading", () => {
       moved("up", "up", "level")
     );
     expect(screen.getByTestId("chart-reading")).toHaveTextContent(
-      "2 of 3 lifts went up in the last 4 weeks."
+      "Your best sets went up on 2 of 3 lifts in the last 4 weeks."
     );
   });
 

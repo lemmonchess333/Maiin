@@ -660,6 +660,74 @@ describe("todaySession — a free run already done today", () => {
     expect(session.rest).toMatchObject({ done: { target: "/run/r2" } });
   });
 
+  it("leaves Start for a run that counts in no total", () => {
+    const notCounted: [string, Partial<SavedRun>][] = [
+      // 12 km in five minutes, saved over the warning.
+      [
+        "saved anyway",
+        {
+          activityType: "treadmill",
+          distance: 12_000,
+          duration: 300,
+          isInvalid: true,
+          savedAnyway: true,
+        },
+      ],
+      ["a tap by mistake", { distance: 20, duration: 12 }],
+      [
+        "a treadmill tapped by mistake",
+        { place: "treadmill", distance: 0, duration: 12 },
+      ],
+      ["no fix all the way", { activityType: "freerun", distance: 0 }],
+    ];
+    for (const [what, run] of notCounted) {
+      const session = todaySession(
+        input({
+          profile: freeRunner,
+          runs: [{ ...saved("r1", WEDNESDAY), ...run } as SavedRun],
+        })
+      );
+      expect(session.rest, what).toEqual({
+        kind: "free-run",
+        startTarget: "/run?start=1",
+      });
+    }
+  });
+
+  it("is an earlier run that counts, under a later one that does not", () => {
+    const session = todaySession(
+      input({
+        profile: freeRunner,
+        runs: [
+          { ...saved("r2", WEDNESDAY, 20), duration: 12 },
+          saved("r1", WEDNESDAY),
+        ],
+      })
+    );
+    expect(session.rest).toMatchObject({ done });
+  });
+
+  it("is a treadmill run whose distance was never typed in", () => {
+    const session = todaySession(
+      input({
+        profile: freeRunner,
+        // The app flags a run with no distance as it saves it.
+        runs: [
+          {
+            ...saved("r1", WEDNESDAY, 0),
+            duration: 1800,
+            place: "treadmill",
+            isInvalid: true,
+            savedAnyway: true,
+          } as SavedRun,
+        ],
+      })
+    );
+    expect(session.rest).toMatchObject({
+      done: { target: "/run/r1", distanceM: 0, duration: 1800 },
+    });
+  });
+
   it("gives another run under way its own strip, and keeps the one done", () => {
     const session = todaySession(
       input({

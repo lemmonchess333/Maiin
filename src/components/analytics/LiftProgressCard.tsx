@@ -152,8 +152,9 @@ export default function LiftProgressCard({
         <p className="text-sm text-muted-foreground">
           Each session’s top set · {subtitle}
         </p>
-        {/* The count the page before this one opened with, in the same
-            words: "9 of 14 lifts went up in the last 4 weeks." */}
+        {/* The count the page before this one opened with, and what it is a
+            count of: "Your best sets went up on 9 of 14 lifts in the last
+            4 weeks." */}
         <ChartReading line={reading} className="mt-1" />
       </div>
       {rows.length === 0 && (

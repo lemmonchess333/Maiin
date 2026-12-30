@@ -255,26 +255,26 @@ const ofLifts = (n: number, of: number) =>
   keepTogether(`${n} of ${of} ${of === 1 ? "lift" : "lifts"}`);
 
 /** How the lifts moved, none of them left out. */
-function liftsWentUp({
-  liftsUp: up,
-  liftsCompared: all,
-  sinceFirst,
-}: Pick<ProgressStory, "liftsUp" | "liftsCompared" | "sinceFirst">): string {
-  const over = sinceFirst ? "since you first did them" : "in the last 4 weeks";
+function liftsMoved(story: ProgressStory): string {
+  const { liftsUp: up, liftsCompared: all } = story;
+  const over = story.sinceFirst
+    ? "since you first did them"
+    : "in the last 4 weeks";
   if (all === 1)
-    return sinceFirst
+    return story.sinceFirst
       ? "Up since you first did it."
       : "Up in the last 4 weeks.";
   return up === all
-    ? `${allLifts(all)} went up ${over}.`
+    ? `${all === 2 ? "Both" : `All ${all}`} lifts went up ${over}.`
     : `${ofLifts(up, all)} went up ${over}.`;
 }
 
-const allLifts = (n: number) => `${n === 2 ? "Both" : `All ${n}`} lifts`;
-
-/** The Lifting page's line over its lifts: the story's own count in the
- *  story's own words, so one tap never changes the number. With none up,
- *  how many came down, or that they held. */
+/** The Lifting page's line over its lifts: the story's own count, so one
+ *  tap never changes the number, and what it counts, a lift's best set in
+ *  these weeks against its best before them. The rows under it set the
+ *  latest session beside an earlier one, so after an easy day "3 of 4
+ *  lifts went up" stood over three that said "Down from". With none up, how
+ *  many came down, or that they held. */
 export function liftsMovedLine({
   changes,
   sinceFirst,
@@ -283,20 +283,20 @@ export function liftsMovedLine({
   if (all === 0) return null;
   const going = (way: LiftChange["direction"]) =>
     changes.filter((l) => l.direction === way).length;
-  if (going("up") > 0)
-    return liftsWentUp({
-      liftsUp: going("up"),
-      liftsCompared: all,
-      sinceFirst,
-    });
-  const down = going("down");
   const over = sinceFirst
     ? `since you first did ${all === 1 ? "it" : "them"}`
     : "in the last 4 weeks";
-  if (all === 1) return `${down ? "Down" : "Held"} ${over}.`;
-  return down > 0
-    ? `${ofLifts(down, all)} came down ${over}.`
-    : `${allLifts(all)} held ${over}.`;
+  const say = (n: number, moved: string) => {
+    if (all === 1) return `Your best set ${moved} ${over}.`;
+    const on =
+      n < all
+        ? ofLifts(n, all)
+        : keepTogether(`${all === 2 ? "both" : `all ${all}`} lifts`);
+    return `Your best sets ${moved} on ${on} ${over}.`;
+  };
+  if (going("up") > 0) return say(going("up"), "went up");
+  if (going("down") > 0) return say(going("down"), "came down");
+  return say(all, "held");
 }
 
 const HEADLINE: Record<
@@ -407,11 +407,11 @@ function evidenceOf(story: ProgressStory, units: StoryUnits): string {
         : "A month of runs and this page shows what changed.";
     case "both":
       return story.run
-        ? `${liftsWentUp(story)} ${alsoRunning(story.run)}`
-        : liftsWentUp(story);
+        ? `${liftsMoved(story)} ${alsoRunning(story.run)}`
+        : liftsMoved(story);
     case "stronger":
     case "liftUp":
-      return liftsWentUp(story);
+      return liftsMoved(story);
     case "running":
       return story.run ? runEvidence(story.run) : "";
     case "keptOnCut": {

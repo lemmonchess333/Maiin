@@ -101,10 +101,10 @@
  * The counts are `trainingWeek`'s (`count`), not this module's: every
  * weekly count comes from one module (App1 Q14), and the grill keeps them
  * as they are (Q43), with the owner's change for race week, and in the
- * week an account began no total under the plan's lifts its days hold
- * (`liftsBesideDays`). The prototype counted the same way. The sessions drawn agree with the counts except
- * where the plan knows more than the saved list, each pinned in
- * `layOutWeek.test.ts`:
+ * week an account began a first workout on a rest day in the total
+ * (`liftsBesideDays`). The prototype counted the same way. The sessions
+ * drawn agree with the counts except where the plan knows more than the
+ * saved list, each pinned in `layOutWeek.test.ts`:
  *
  *   - a lift in `doneOffWeek` is drawn done and counted in the week its
  *     session was saved in, not this one;
@@ -859,9 +859,15 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
       lifts: liftsBesideDays(count.lifts, {
         weekKey,
         startKey,
-        planLiftsOnDays: days
-          .flatMap((day) => day.sessions)
-          .filter((s) => s.sport === "lift" && s.plan).length,
+        inPlan: plan.length - raceRest.length,
+        days: days.map(({ liftDay, sessions }) => {
+          const laid = sessions.filter(isPlanLift);
+          return {
+            liftDay,
+            laid: laid.length,
+            done: laid.filter((lift) => lift.state === "done").length,
+          };
+        }),
       }),
     },
   };

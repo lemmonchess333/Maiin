@@ -770,6 +770,22 @@ describe("the free run line: this week's distance against last week's", () => {
     ).toBe("Finish a run and it counts here");
   });
 
+  it("asks for no run beside one just done with no distance typed in", () => {
+    const input = { todayKey: TODAY, unit: "km" as const, first: false };
+    const treadmill = run(TODAY, 0);
+    expect(
+      freeRunHeroLine({ ...input, runs: [treadmill], doneToday: true })
+    ).toBeNull();
+    // Last week's distance is still worth having beside it.
+    expect(
+      freeRunHeroLine({
+        ...input,
+        runs: [run("2026-09-15", 9_000), treadmill],
+        doneToday: true,
+      })
+    ).toMatchObject({ title: "0 km this week", detail: "9.0 km last week" });
+  });
+
   it("speaks the reader's unit", () => {
     expect(
       freeRunHeroLine({

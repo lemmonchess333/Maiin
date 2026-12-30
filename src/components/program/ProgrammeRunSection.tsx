@@ -2625,8 +2625,9 @@ export default function ProgrammeRunSection({
                   ) : (
                     // No startable run on the selected day: done, skipped, or
                     // nothing planned. The same card as a planned run, so every
-                    // day is drawn at one size, as the Lift tab's are; it always
-                    // offers a free run.
+                    // day is drawn at one size, as the Lift tab's are; it
+                    // offers a free run, except once the race is run or while
+                    // the runs are off.
                     <SessionCommandCard
                       sport="run"
                       turn={{

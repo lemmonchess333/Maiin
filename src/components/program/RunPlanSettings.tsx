@@ -828,6 +828,20 @@ export default function RunPlanSettings({
     );
     return datedRuns(recentRuns.filter((run) => runEvidenceDate(run) >= from));
   }, [recentRuns, recentLoading, recentFailed, today]);
+  /* A save lays this week again around the runs done in it. Made before
+     they were read, it asked for a long run already done a second time and
+     dropped today's finished run, so over a week of runs it waits for them
+     as it waits for the programme. */
+  const readsRuns =
+    runMode !== "freeform" && (programState?.runDays?.length ?? 0) > 0;
+  const saveReadiness: ProgramReadiness =
+    readiness !== "ready" || !readsRuns
+      ? readiness
+      : recentLoading
+        ? "pending"
+        : recentFailed
+          ? "failed"
+          : "ready";
   const planChanged =
     runMode !== saved.runMode ||
     (runMode === "starter" && weeklyRunDays !== saved.weeklyRunDays) ||
@@ -1241,9 +1255,10 @@ export default function RunPlanSettings({
     if (
       saving ||
       !dirty ||
-      // Not before the programme has loaded: see `readiness`. The button
-      // waits too; this holds for any other way in.
-      readiness !== "ready" ||
+      // Not before the programme has loaded, nor the runs a save reads: see
+      // `saveReadiness`. The button waits too; this holds for any other way
+      // in.
+      saveReadiness !== "ready" ||
       raceDateInvalid ||
       raceTimeInvalid ||
       raceClimbInvalid ||
@@ -1570,7 +1585,7 @@ export default function RunPlanSettings({
      (`aria-disabled` + the muted treatment), and spends the tap moving
      the user to the field that needs fixing. `disabled` proper is kept
      for the states with nothing to reveal: not dirty, mid-save, or the
-     programme not loaded (`readiness`). Loading, the button takes the
+     programme or runs not loaded (`saveReadiness`). Loading, it takes the
      primitive's loading state; failed, one line above it says so. An
      invalid field outranks both, since its tap sends nothing and the
      field needs fixing either way. */
@@ -1582,9 +1597,9 @@ export default function RunPlanSettings({
     raceTimeInvalid ||
     baselineInvalid ||
     goalInvalid;
-  const programReady = readiness === "ready";
-  const loadFailed = readiness === "failed" && !saving;
-  const waitingForProgramme = !invalid && !saving && readiness === "pending";
+  const saveReady = saveReadiness === "ready";
+  const loadFailed = saveReadiness === "failed" && !saving;
+  const waitingToSave = !invalid && !saving && saveReadiness === "pending";
   function revealInvalidField(): void {
     // Date first: it sits higher on the page and is the required one.
     const target =
@@ -2063,7 +2078,9 @@ export default function RunPlanSettings({
               id="run-plan-load-failed"
               className="mb-2 text-center text-xs text-muted-foreground"
             >
-              Couldn’t load your programme. Reopen this page to try again.
+              Couldn’t load your{" "}
+              {readiness === "failed" ? "programme" : "recent runs"}. Reopen
+              this page to try again.
             </p>
           )}
           {/* Keyed by the goal chosen, so a new goal draws a new button.
@@ -2078,17 +2095,17 @@ export default function RunPlanSettings({
             variant="sport"
             fullWidth
             onClick={invalid ? revealInvalidField : handleSave}
-            disabled={!dirty || saving || (!invalid && !programReady)}
-            loading={waitingForProgramme}
+            disabled={!dirty || saving || (!invalid && !saveReady)}
+            loading={waitingToSave}
             // The spinner replaces the label, so the label stays the name.
-            aria-label={waitingForProgramme ? saveLabel : undefined}
+            aria-label={waitingToSave ? saveLabel : undefined}
             aria-disabled={invalid || undefined}
             aria-describedby={loadFailed ? "run-plan-load-failed" : undefined}
             className={cn(
               // The bar's own shape and muted treatment, kept from before
               // the primitive.
               "rounded-2xl py-3.5 font-bold disabled:opacity-60",
-              (!dirty || invalid || saving || !programReady) &&
+              (!dirty || invalid || saving || !saveReady) &&
                 "bg-muted chip-edge text-muted-foreground opacity-60"
             )}
           >

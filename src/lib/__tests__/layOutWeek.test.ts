@@ -1123,6 +1123,23 @@ describe("the week an account began, with a first workout on a rest day", () => 
     expect(last.count.lifts).toEqual({ done: 3, planned: 3 });
   });
 
+  it("keeps one total all week, with a lift missed", () => {
+    const counts = (marks: WorkoutDay[], days: string[], on: string[]) =>
+      on.map((today) => joined(today, marks, days).count.lifts);
+    // Wednesday's lift missed: the total went down to 2 on Thursday.
+    expect(
+      counts([doneOn(A, TUE), B, C], [TUE], [TUE, WED, THU, FRI, SAT, SUN])
+    ).toEqual(Array(6).fill({ done: 1, planned: 3 }));
+    // Friday's missed: Saturday said "Lifts 2 of 2", a week finished.
+    expect(
+      counts(
+        [doneOn(A, TUE), doneOn(B, WED), C],
+        [TUE, WED],
+        [WED, THU, FRI, SAT, SUN]
+      )
+    ).toEqual(Array(5).fill({ done: 2, planned: 3 }));
+  });
+
   it("asks for the lift days left until then, and for no workout outside the plan", () => {
     expect(joined(TUE, [A, B, C], []).count.lifts).toEqual({
       done: 0,

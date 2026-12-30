@@ -369,11 +369,13 @@ describe("the Lifting page's line", () => {
       " "
     ) ?? null;
 
-  it("is the headline's evidence word for word, an easy day since or not", () => {
+  it("gives the headline's count and says it is of best sets, an easy day since or not", () => {
     const up = twoMonths(SETS(65, 55, 80));
     const easy = [...up, lifted(0, SETS(40, 30, 50))];
     for (const workouts of [up, easy]) {
-      expect(line(workouts)).toBe("2 of 3 lifts went up in the last 4 weeks.");
+      expect(line(workouts)).toBe(
+        "Your best sets went up on 2 of 3 lifts in the last 4 weeks."
+      );
       const story = progressStory(account({ workouts }))!;
       expect(
         storyWords(story, {
@@ -382,16 +384,33 @@ describe("the Lifting page's line", () => {
           bodyWeight: "kg",
           todayKey: storyDay(0),
         }).evidence.replace(/\u00A0/g, " ")
-      ).toBe(line(workouts));
+      ).toBe("2 of 3 lifts went up in the last 4 weeks.");
     }
   });
 
   it("says how many came down when none went up, and when all held", () => {
     expect(line(twoMonths(SETS(50, 50, 80)))).toBe(
-      "1 of 3 lifts came down in the last 4 weeks."
+      "Your best sets came down on 1 of 3 lifts in the last 4 weeks."
     );
     expect(line(twoMonths(SETS(60, 50, 80)))).toBe(
-      "All 3 lifts held in the last 4 weeks."
+      "Your best sets held on all 3 lifts in the last 4 weeks."
+    );
+  });
+
+  it("says one lift, and two, as people do", () => {
+    const only = (now: number, n: number) =>
+      twoMonths(SETS(now, now - 10, 80)).map((w) => ({
+        ...w,
+        exercises: w.exercises?.slice(0, n),
+      }));
+    expect(line(only(65, 1))).toBe(
+      "Your best set went up in the last 4 weeks."
+    );
+    expect(line(only(65, 2))).toBe(
+      "Your best sets went up on both lifts in the last 4 weeks."
+    );
+    expect(line(only(50, 1))).toBe(
+      "Your best set came down in the last 4 weeks."
     );
   });
 
@@ -401,7 +420,9 @@ describe("the Lifting page's line", () => {
       lifted(13, SETS(60, 50, 80)),
       lifted(3, SETS(65, 55, 85)),
     ];
-    expect(line(first)).toBe("All 3 lifts went up since you first did them.");
+    expect(line(first)).toBe(
+      "Your best sets went up on all 3 lifts since you first did them."
+    );
     expect(line(first.slice(0, 2))).toBeNull();
   });
 });

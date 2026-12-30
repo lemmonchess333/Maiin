@@ -31,6 +31,11 @@ import { lockedPlanRunStarts } from "@/lib/racePlanAccess";
 import { START_ON_ARRIVAL_PARAM } from "@/features/run/startOnArrival";
 import { runDoseLine } from "@/lib/runDose";
 import {
+  MIN_RUN_DURATION_SECONDS,
+  requiresManualDistance,
+  type RunSource,
+} from "@/lib/runGuards";
+import {
   ADJUST_WEEK_PATH,
   liftsWait,
   PAUSE_CHECK,
@@ -156,7 +161,7 @@ export interface TodaySessionInput {
   week: WeekLayout;
   /** The saved runs the week was laid out from: a free run done today is
    *  named by its own distance and time. Absent reads as none. */
-  runs?: readonly { id: string; distance?: number; duration?: number }[];
+  runs?: readonly SavedRunToday[];
   /** A half, marathon or ultra plan past its free first week
    *  (`useRacePlanLocked`): its planned sessions do not start, the race
    *  itself does. Absent reads as not locked. */
@@ -234,6 +239,13 @@ export interface TodayLift {
    *  Absent reads as not. */
   inProgress?: SessionInProgress | null;
 }
+
+/** What a card reads of a run saved today. */
+type SavedRunToday = RunSource & {
+  id: string;
+  distance?: number;
+  duration?: number;
+};
 
 /** A free run done today: what the card says of it, and where it opens. */
 export interface DoneRun {
@@ -562,7 +574,9 @@ export function todaySession(input: TodaySessionInput): TodaySession {
 /**
  * The run done today outside the plan, or null: the one the week lays on
  * today as done, which its strip fills and Train's day card opens. The
- * newest of several, as Train's card leads with.
+ * newest of several, as Train's card leads with. A run that counts in no
+ * total, saved over a warning or a few seconds long, leaves the card's
+ * Start in place.
  */
 function doneRunToday(input: TodaySessionInput): DoneRun | null {
   const day = input.week.days.find((d) => d.date === input.today);
@@ -570,7 +584,7 @@ function doneRunToday(input: TodaySessionInput): DoneRun | null {
     if (session.sport !== "run" || session.plan || session.state !== "done")
       continue;
     const run = input.runs?.find((r) => r.id === session.savedRunId);
-    if (run)
+    if (run && (session.counts || isUntypedDistance(run)))
       return {
         target: `/run/${run.id}`,
         distanceM: run.distance ?? 0,
@@ -578,6 +592,16 @@ function doneRunToday(input: TodaySessionInput): DoneRun | null {
       };
   }
   return null;
+}
+
+/** A run on a treadmill, or tracked without GPS, whose distance was never
+ *  typed in. It adds no kilometres, and it was run all the same. */
+function isUntypedDistance(run: SavedRunToday): boolean {
+  return (
+    requiresManualDistance(run) &&
+    !run.distance &&
+    (run.duration ?? 0) >= MIN_RUN_DURATION_SECONDS
+  );
 }
 
 /** Today's card for the lift the week lays on today. */

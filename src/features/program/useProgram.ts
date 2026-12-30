@@ -17,7 +17,6 @@ import {
 import { ProgrammeConflictError, sameStoredValue } from "./stateTransition";
 import {
   raceWeekNeedsBuilding,
-  rollingGoalOf,
   runModeWithPlan,
   runWeekKeyOf,
   starterWeekNeedsBuilding,
@@ -2718,9 +2717,10 @@ export function useProgram() {
         "recomp") as ProgramState["goal"];
       const weeklyTarget =
         weeklyTargetOverride ?? profile.weeklyWorkoutsTarget ?? 4;
+      // Every plan with runs, as `refreshRunSchedule` reads them: a starter's
+      // finished run was lost, and asked for again, without them.
       const read =
-        (profile.runMode === "race_prep" && profile.raceGoal) ||
-        rollingGoalOf(programState, profile)
+        runModeWithPlan(profile, programState) !== "freeform"
           ? await resolveLayoff()
           : NOTHING_READ;
       // Each lift's last session, for the lifts the reset builds with no

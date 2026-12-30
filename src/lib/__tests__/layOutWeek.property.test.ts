@@ -459,11 +459,11 @@ describe("layOutWeek: the plan's lifts", () => {
     );
   });
 
-  it("counts as trainingWeek does, and never under the plan's lifts a joining week holds", () => {
+  it("counts as trainingWeek does, but for a joining week's lifts over its lift days", () => {
     assertProperty(
       fc.property(drawn, (d) => {
         const input = build(d);
-        const { count, days } = layOutWeek(input);
+        const { count, days, raceRest } = layOutWeek(input);
         const counted = trainingWeek({
           weekKey: input.weekKey,
           profile: input.profile,
@@ -480,10 +480,43 @@ describe("layOutWeek: the plan's lifts", () => {
           expect(count.lifts.planned).toBe(counted.lifts.planned);
           return;
         }
-        const held = days
-          .flatMap((day) => day.sessions)
-          .filter((s) => s.sport === "lift" && s.plan).length;
-        expect(count.lifts.planned).toBe(Math.max(counted.lifts.planned, held));
+        const onDays = days.map((day) => ({
+          liftDay: day.liftDay,
+          lifts: day.sessions.filter(isPlanLift),
+        }));
+        const held = onDays.reduce((n, day) => n + day.lifts.length, 0);
+        expect(count.lifts.planned).toBeGreaterThanOrEqual(
+          Math.max(counted.lifts.planned, held)
+        );
+        // Never more than the plan has, or than its lift days ask for.
+        expect(count.lifts.planned).toBeLessThanOrEqual(
+          Math.max(counted.lifts.planned, d.marks.length - raceRest.length)
+        );
+        // With no lift done or under way over the lift days, it is theirs.
+        if (onDays.every(({ liftDay, lifts }) => liftDay || !lifts.length))
+          if (onDays.every(({ lifts }) => lifts.length <= 1))
+            expect(count.lifts.planned).toBe(counted.lifts.planned);
+      })
+    );
+  });
+
+  it("a week's lift total stands to Sunday, whatever is missed", () => {
+    assertProperty(
+      fc.property(drawn, (d) => {
+        const read = (todayIndex: number) =>
+          layOutWeek(
+            build({
+              ...d,
+              todayIndex,
+              race: null,
+              underWay: null,
+              otherWeek: 0,
+            })
+          ).count.lifts;
+        const totals = [0, 1, 2, 3, 4, 5, 6]
+          .filter((i) => i >= d.todayIndex)
+          .map(read);
+        for (const total of totals) expect(total).toEqual(totals[0]);
       })
     );
   });

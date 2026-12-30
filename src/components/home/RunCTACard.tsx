@@ -298,11 +298,13 @@ export default function RunCTACard({
   };
   const underWay = startable && variant === "hero" ? inProgress : null;
 
+  // Padding in px: at the largest text the word needs the room on a small
+  // phone, and the chip ran to the screen's edge.
   const state = (
     <p
       className={
         isCompleted
-          ? "pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent"
+          ? "pointer-events-none inline-flex min-h-11 items-center gap-[6px] rounded-full bg-muted px-[16px] text-sm font-semibold text-foreground chip-edge dark:border-transparent"
           : "pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground"
       }
     >
@@ -370,10 +372,18 @@ export default function RunCTACard({
         <HeroActions openLabel={openLabel} onOpen={openDay}>
           <Button
             variant="neutral"
-            className="pointer-events-auto w-full min-w-0 text-base"
+            /* The right side grows with the text: "Start your half marathon"
+               takes three lines on a small phone at the largest, and the
+               first and last ran up to the pill's round end. */
+            className="pointer-events-auto w-full min-w-0 gap-[8px] pr-4 text-base"
             onClick={start}
           >
-            <Play className="size-4 fill-current" aria-hidden="true" />
+            {/* px, as the disc's own icon is: at the largest text the race
+                day's label needs the room. */}
+            <Play
+              className="size-[16px] shrink-0 fill-current"
+              aria-hidden="true"
+            />
             {startLabel ?? "Start run"}
           </Button>
         </HeroActions>

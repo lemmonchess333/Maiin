@@ -10,8 +10,9 @@
  * race given a sooner day landed on a run already swapped, skipped or moved,
  * and left the plan with no race in it; a race marked as not started and
  * then given a new date had Home say the week's runs had not loaded until
- * Monday; and a plan made at a weekend lost its first week when one run of
- * it was changed and the plan saved again.
+ * Monday; a plan made at a weekend lost its first week when one run of it
+ * was changed and the plan saved again; and a long run still to do left the
+ * week when the new running days put it on a day gone or already run.
  */
 import { describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
@@ -22,6 +23,7 @@ vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 import type { UserProfile } from "@/lib/auth";
 import { claimMapFor, doneRunIds } from "@/lib/runClaims";
 import { getNutritionPhase } from "@/lib/nutritionPhase";
+import { getRaceGoalPlannerState } from "@/lib/raceGoalPlanner";
 import { isDemandingScheduledRun, isLongScheduledRun } from "@/lib/runSpacing";
 import { isScheduledRaceRunDay } from "@/lib/workoutTemplates";
 import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
@@ -51,6 +53,8 @@ import { layoutRunWeek } from "../layoutRunWeek";
 import { cameThroughStarter, profileNewRunnerUntil } from "../newRunner";
 import { buildPlan } from "../planBuilder";
 import { raceWeekNeedsBuilding, rollingGoalOf } from "../programMaintenance";
+import { betterPlan, pausedPlan } from "../runPauseChange";
+import { rebuildChangesWeek } from "../rebuildPreview";
 import type {
   ProgramState,
   RaceDistance,
@@ -224,6 +228,22 @@ const isFaster = (run: ScheduledRunDay) =>
 const runOn = (at: SeasonAt, day: string) =>
   at.state.runDays!.find((run) => run.date === day)!;
 
+/** Whether every long run has a day between it and the week's other hard
+ *  runs. */
+const runsApart = (runs: readonly ScheduledRunDay[]) => {
+  const hard = runs.filter((run) => isLongScheduledRun(run) || isFaster(run));
+  return hard
+    .filter(isLongScheduledRun)
+    .every((long) =>
+      hard.every(
+        (run) =>
+          run === long ||
+          (run.date! !== addDays(long.date!, 1) &&
+            run.date! !== addDays(long.date!, -1))
+      )
+    );
+};
+
 const LAYING = [
   { what: "the weekly layout", lay: layoutTo },
   {
@@ -325,6 +345,236 @@ describe.each(LAYING)(
     });
   }
 );
+
+/* ── a session still to do ─────────────────────────────────────────── */
+
+describe.each(LAYING)(
+  "$what keeps a long run and a faster session still to do",
+  ({ lay }) => {
+    const TUE = seasonDay(6, 1);
+    const WED = seasonDay(6, 2);
+    const hardIn = (at: SeasonAt, today: string) =>
+      at.state
+        .runDays!.filter((run) => run.date! >= today)
+        .filter((run) => isLongScheduledRun(run) || isFaster(run))
+        .map((run) => DAYS[run.dayIndex]);
+
+    it("today's run done, the new days put the long run on today: it goes to the day left", () => {
+      // Mon and Tue run, Sat's 20 km to do, then Tue, Wed and Fri: it was
+      // laid on Tuesday, and left Friday a rest day and the week with none.
+      const at = save(followedTo(marathonRunner(16, 3), "MoTuSa", TUE), TUE);
+      const before = week(at, TUE);
+      expect(before[2]).toMatch(/^Sa long_/);
+      const laid = lay(at, "TuWeFr", TUE);
+      expect(week(laid, TUE)).toEqual([
+        ...before.slice(0, 2),
+        before[2].replace("Sa ", "Fr "),
+      ]);
+      // It is a run of its own day, so a tap on it opens it.
+      const friday = runOn(laid, seasonDay(6, 4));
+      expect(friday).toMatchObject({ dayIndex: 5, status: "planned" });
+      expect(friday.id).not.toBe(runOn(at, seasonDay(6, 5)).id);
+      expect(new Set(laid.state.runDays!.map((run) => run.id)).size).toBe(3);
+    });
+
+    it("the new days put it on a day already gone", () => {
+      // Wednesday to Monday, Wednesday and Sunday's long run laid on Monday.
+      const at = followedTo(marathonRunner(16, 3), "WeFrSu", WED);
+      expect(toDo(at, WED)).toHaveLength(3);
+      for (const days of ["MoWeSa", "MoTuFr", "MoWeFr", "MoTuSa"]) {
+        const laid = lay(at, days, WED).state.runDays!;
+        expect(laid.filter(isLongScheduledRun), days).toHaveLength(1);
+        expect(runsApart(laid), days).toBe(true);
+      }
+    });
+
+    it("with room for one of the two, the long run is the one kept", () => {
+      const at = followedTo(marathonRunner(16, 3), "FrSaSu", WED);
+      expect(hardIn(at, WED)).toHaveLength(2);
+      const laid = lay(at, "MoWeTh", WED);
+      const open = laid.state.runDays!.filter((run) => run.date! >= WED);
+      expect(open.filter(isLongScheduledRun)).toHaveLength(1);
+      expect(open.filter(isFaster)).toEqual([]);
+      expect(open).toHaveLength(2);
+    });
+
+    it("never the day after a hard run done: the week goes without it", () => {
+      const at = save(followedTo(marathonRunner(16, 3), "TuThSa", TUE), TUE);
+      expect(isFaster(runOn(at, TUE))).toBe(true);
+      // Wednesday is the one day left.
+      const laid = lay(at, "MoTuWe", TUE);
+      expect(toDo(laid, TUE)).toEqual([expect.stringMatching(/^We easy_/)]);
+    });
+
+    it("asks a runner who has done all three for nothing more", () => {
+      const friday = seasonDay(6, 4);
+      const at = save(
+        followedTo(marathonRunner(16, 3), "MoWeFr", friday),
+        friday
+      );
+      expect(toDo(at, friday)).toEqual([]);
+      for (const days of ["MoSaSu", "SuTuSa", "MoWeSa"])
+        expect(week(lay(at, days, friday), friday), days).toEqual(
+          week(at, friday)
+        );
+    });
+  }
+);
+
+/* ── back from a break ─────────────────────────────────────────────── */
+
+describe("a long run still to do is not the first run back from a break", () => {
+  const RUNNERS = [
+    { who: "a half plan", runner: (days: number) => halfRunner(12, days) },
+    {
+      who: "a plan with no race date",
+      runner: (days: number) => noDateRunner("keep_fit", days),
+    },
+  ];
+  /** `lastRun` the day of their last run, the app opened every day since. */
+  const backOn = (
+    who: ReturnRunner,
+    days: string,
+    lastRun: string,
+    today: string
+  ) => {
+    let at = save(followedTo(who, days, lastRun), lastRun);
+    for (let day = addDays(lastRun, 1); day <= today; day = addDays(day, 1))
+      at = openOn(at, day);
+    return at;
+  };
+  const firstRunBack = (at: SeasonAt, today: string) =>
+    at.state.runDays!.find((run) => run.date! >= today)!;
+
+  it.each(RUNNERS)(
+    "$who, opened the day after the long run was missed: it waits for the next run",
+    ({ runner }) => {
+      // Twelve days off, over a Monday long run. Tuesday was given it.
+      const tuesday = seasonDay(5, 1);
+      const at = backOn(runner(4), "MoTuWeTh", seasonDay(3, 3), tuesday);
+      expect(firstRunBack(at, tuesday).date).toBe(tuesday);
+      expect(isLongScheduledRun(firstRunBack(at, tuesday))).toBe(false);
+      expect(
+        at.state.runDays!.filter(isLongScheduledRun).map((run) => run.date)
+      ).toEqual([seasonDay(5, 2)]);
+    }
+  );
+
+  it.each(
+    RUNNERS.flatMap((runner) =>
+      LAYING.map((laying) => ({ ...runner, ...laying }))
+    )
+  )("$who, the days changed by $what", ({ runner, lay }) => {
+    // The new days put the long run on the Monday gone, or on today.
+    const tuesday = seasonDay(5, 1);
+    const at = backOn(runner(3), "TuThSa", seasonDay(3, 3), tuesday);
+    for (const days of ["MoTuWe", "MoTuFr", "TuWeTh"]) {
+      const laid = lay(at, days, tuesday);
+      expect(firstRunBack(laid, tuesday).date, days).toBe(tuesday);
+      expect(isLongScheduledRun(firstRunBack(laid, tuesday)), days).toBe(false);
+      expect(laid.state.runDays!.filter(isLongScheduledRun), days).toHaveLength(
+        1
+      );
+    }
+    // With today the one day left, the week goes without it.
+    const thursday = seasonDay(5, 3);
+    const late = backOn(runner(3), "TuThSa", seasonDay(3, 5), thursday);
+    expect(late.state.runDays!.filter(isLongScheduledRun)).toHaveLength(1);
+    expect(toDo(lay(late, "MoTuTh", thursday), thursday).slice(-1)).toEqual([
+      expect.stringMatching(/^Th easy_/),
+    ]);
+  });
+
+  it("the Run plan page shows the week the save plans", () => {
+    const thursday = seasonDay(5, 3);
+    const at = backOn(halfRunner(12, 3), "TuThSa", seasonDay(3, 5), thursday);
+    const saved = saveTo(at, thursday, { days: "MoTuTh" });
+    const shown = getRaceGoalPlannerState({
+      distance: at.profile.raceGoal!.distance,
+      targetDate: at.profile.raceGoal!.targetDate,
+      currentDate: thursday,
+      liftDays: 0,
+      weeklyRunDays: 3,
+      weekSchedule: running("MoTuTh"),
+      existingState: at.state,
+      recentRuns: runsRead(at),
+      recentLayoff: layoffFromRuns(runsRead(at), thursday),
+      runningBaseline: at.profile.runningBaseline,
+    });
+    expect(shown.firstWeekMinutes).toBe(
+      saved.state.runDays!.reduce(
+        (sum, run) => sum + templateOf(run.templateId).estimatedDuration,
+        0
+      )
+    );
+  });
+});
+
+describe("a pause, or Rebuild my plan, after the running days changed", () => {
+  const WED = seasonDay(6, 2);
+  const THU = seasonDay(6, 3);
+  const reading = (at: SeasonAt, today: string) => ({
+    today,
+    recentLayoff: layoffFromRuns(runsRead(at), today),
+    recentRuns: runsRead(at),
+  });
+  const RUNNERS = [
+    { who: "a marathon plan", runner: marathonRunner(16, 3) },
+    { who: "a plan with no race date", runner: noDateRunner("keep_fit", 3) },
+  ];
+  /** Monday's long run and Wednesday's easy one done, then the days changed
+   *  to Tuesday, Thursday and Sunday. */
+  const changed = (runner: ReturnRunner) => {
+    const at = save(followedTo(runner, "MoWeFr", WED), WED);
+    expect(isLongScheduledRun(runOn(at, seasonDay(6)))).toBe(true);
+    return layoutTo(at, "TuThSu", WED);
+  };
+  const longRuns = (at: SeasonAt) =>
+    at.state.runDays!.filter(isLongScheduledRun).map((run) => run.date);
+
+  it.each(RUNNERS)(
+    "$who: better again, the week asks for no second long run",
+    ({ runner }) => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${WED}T20:00`) });
+      try {
+        const at = changed(runner);
+        for (const kind of ["cold", "sore", "ill"] as const) {
+          vi.setSystemTime(new Date(`${WED}T20:00`));
+          const paused = pausedPlan(
+            at.state,
+            at.profile,
+            kind,
+            reading(at, WED)
+          )!;
+          vi.setSystemTime(new Date(`${THU}T08:00`));
+          const better = betterPlan(paused, at.profile, reading(at, THU))!;
+          expect(longRuns({ ...at, state: better }), kind).toEqual([
+            seasonDay(6),
+          ]);
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
+
+  it.each(RUNNERS)(
+    "$who: rebuilt, the week is as it was, and Rebuild has nothing to change",
+    ({ runner }) => {
+      const at = changed(runner);
+      const rebuilt = rebuildOn(at, WED);
+      expect(longRuns(rebuilt)).toEqual([seasonDay(6)]);
+      expect(rebuilt.state.runDays).toEqual(at.state.runDays);
+      expect(
+        rebuildChangesWeek({
+          ...reading(at, WED),
+          profile: at.profile,
+          programState: at.state,
+        })
+      ).toBe(false);
+    }
+  );
+});
 
 describe("a new plan does not ask again for a session done this week", () => {
   it.each([
@@ -732,6 +982,77 @@ describe("a week laid again, whoever and whenever", () => {
           expect(
             !!race && raceWeekNeedsBuilding(laid.state, laid.profile, today)
           ).toBe(false);
+        }
+      )
+    );
+  }, 60_000);
+
+  it("keeps a long run still to do while a clear day of the new ones is left, and asks for no more runs than there are days", () => {
+    assertProperty(
+      fc.property(
+        fc.integer({ min: 0, max: WHO.length - 1 }),
+        fc.constantFrom(...SETS),
+        fc.uniqueArray(fc.constantFrom(...DAYS), {
+          minLength: 3,
+          maxLength: 3,
+        }),
+        fc.integer({ min: 2, max: 9 }),
+        fc.integer({ min: 0, max: 6 }),
+        fc.boolean(),
+        fc.constantFrom(...LAYING),
+        (who, from, to, inWeek, dayOfWeek, ranToday, { lay }) => {
+          const today = seasonDay(inWeek, dayOfWeek);
+          const race = WHO[who].answers.raceTargetDate;
+          fc.pre(!race || today < race);
+          const opened = morning(who, from, today);
+          const at = ranToday ? save(opened, today) : opened;
+          const ids = doneRunIds(
+            at.state.runDays!,
+            runsRead(at),
+            at.state.manualCompletions,
+            today
+          );
+          const isDone = (run: ScheduledRunDay) => ids.has(run.id!);
+          const was = at.state.runDays!.filter(
+            (run) => !isScheduledRaceRunDay(run)
+          );
+          const now = lay(at, to.join(""), today).state.runDays!;
+          fc.pre(now[0]?.weekKey === mondayOf(today));
+          const open = now.filter(
+            (run) =>
+              run.date! >= today && !isDone(run) && !isScheduledRaceRunDay(run)
+          );
+          // Sunday's long run done on Monday was last week's.
+          const has = was.filter((run) => isDone(run) && !run.carried);
+          if (open.length > 0)
+            expect(has.length + open.length).toBeLessThanOrEqual(to.length);
+
+          const longToDo = was.some(
+            (run) =>
+              isLongScheduledRun(run) && !isDone(run) && run.date! >= today
+          );
+          if (!longToDo || has.some(isLongScheduledRun)) return;
+          const hardDone = was.filter(
+            (run) => isDone(run) && (isLongScheduledRun(run) || isFaster(run))
+          );
+          const clear = to
+            .map((name) =>
+              addDays(mondayOf(today), (DAYS.indexOf(name) + 6) % 7)
+            )
+            .filter(
+              (day) =>
+                day >= today &&
+                !was.some((run) => isDone(run) && run.date === day) &&
+                !hardDone.some(
+                  (run) =>
+                    run.date! >= addDays(day, -1) &&
+                    run.date! <= addDays(day, 1)
+                ) &&
+                // Two easy days before a race.
+                (!race || day < addDays(race, -2))
+            );
+          if (clear.length > 0)
+            expect(open.filter(isLongScheduledRun)).toHaveLength(1);
         }
       )
     );

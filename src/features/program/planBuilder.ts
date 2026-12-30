@@ -1694,7 +1694,8 @@ function recoveryAgain(
       race: behind.race,
     }),
     input.currentDate,
-    weekStart
+    weekStart,
+    { weekSchedule }
   );
   return {
     runDays,
@@ -1941,7 +1942,11 @@ function buildRunPlan(
         }),
       { currentDate: input.currentDate, weekStart },
       input.currentDate,
-      keptInFirstWeek(input.existingState, continued, input.recentRuns)
+      keptInFirstWeek(input.existingState, continued, input.recentRuns, {
+        weekSchedule,
+        raceDate: raceGoal.targetDate,
+        comingBack,
+      })
     );
     const totalWeeks = continuedBlockWeeks(racePlan.totalWeeks, continued);
     const startedOn = racePlanStartedOn(continued, input.currentDate);
@@ -2144,8 +2149,8 @@ export function validatePlanOutput(output: PlanBuilderOutput): void {
  * The runs marked done by hand that a save keeps (M27): every plan's, not
  * only a race plan's. A run day the save keeps has the same id (a race
  * plan's and one with no race date through `preserveEditedRunDays`, which
- * holds a marked day on its date; a starter's days before today through
- * `rebuiltWeekFromToday`), so its mark follows it. A mark whose run day the
+ * holds a marked day on its date; a starter's days before today and its runs
+ * already done through `rebuiltWeekFromToday`), so its mark follows it. A mark whose run day the
  * plan had and the save took out goes with it (P19, `manualCompletions` on
  * `ProgramState`). One for a day the plan no longer held, an earlier
  * week's, is kept as the rollover keeps it: the emails after a break read

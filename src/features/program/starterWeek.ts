@@ -3,7 +3,11 @@ import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type { RunPlan, ScheduledRunDay } from "./programTypes";
 import { rebuiltWeekFromToday, type DoneRuns } from "./racePlanContinuation";
 import { scheduleStarterWeek } from "./runScheduler";
-import { clampStarterStage, weekKeyAfter } from "./starterPlan";
+import {
+  clampStarterStage,
+  starterRunSlots,
+  weekKeyAfter,
+} from "./starterPlan";
 
 /** What a starter plan carries besides its stage (E2). */
 export type StarterCarry = Pick<RunPlan, "repeatWeek" | "leftOff">;
@@ -53,7 +57,14 @@ export function starterWeekFrom(input: {
       stage: input.stage,
     }),
     input.today,
-    weekKey
+    weekKey,
+    // The days its stage runs on, which can be fewer than the layout's.
+    {
+      weekSchedule: starterRunSlots(input.weekSchedule).map((day) => ({
+        day,
+        type: "run",
+      })),
+    }
   );
   if (runDays.length > 0)
     return {

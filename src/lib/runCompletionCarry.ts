@@ -72,7 +72,7 @@ export interface CompletionCarryResult {
  *   about.
  */
 export function carryCompletionsAcrossRegen(
-  oldRunDays: ScheduledRunDay[],
+  oldRunDays: readonly ScheduledRunDay[],
   newRunDays: ScheduledRunDay[],
   oldMap: Record<string, ManualCompletion> | undefined
 ): CompletionCarryResult {

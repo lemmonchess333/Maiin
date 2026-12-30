@@ -556,7 +556,11 @@ function racePlanOf(input: RaceGoalPlannerInput) {
     (from) => generateFrom(from, input.runningBaseline),
     { currentDate, weekStart: localWeekKey(now) },
     currentDate,
-    keptInFirstWeek(input.existingState, continued, input.recentRuns)
+    keptInFirstWeek(input.existingState, continued, input.recentRuns, {
+      weekSchedule,
+      raceDate: input.targetDate,
+      comingBack: coming.comingBack,
+    })
   );
   return {
     continued,

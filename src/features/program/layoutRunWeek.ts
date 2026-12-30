@@ -229,7 +229,12 @@ function laidRunWeek(input: LayoutRunWeekInput): {
       { ...base, recentRuns: input.recentRuns },
       runDays,
       today,
-      weekStart
+      weekStart,
+      {
+        weekSchedule,
+        raceDate: runPlan.raceGoal?.targetDate,
+        comingBack: runPlan.comingBack,
+      }
     );
   // A layout with none of its run days left this week, in a plan with none
   // gone, starts on next week's runs, as its save does (`raceWeekFromToday`):

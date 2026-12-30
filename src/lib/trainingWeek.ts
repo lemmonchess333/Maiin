@@ -397,23 +397,44 @@ export function trainingWeek({
  * An account begun mid-week is asked for its lift days left, and Home still
  * offers it a first workout on a rest day: that one and the lifts laid on
  * the days left were three sessions over a count of two, "Lifts 3 of 2" by
- * Friday. In that week the total is at least the plan's lifts its days
- * hold, done or still to do. The league keeps `trainingWeek`'s own total,
- * so a workout on a rest day never asks anyone for more.
+ * Friday. In that week a plan's lift done over the lift days left is one
+ * more in the total, up to the plan's own. It stands from then on: read
+ * from the lifts done and still to come, it went down a day after a missed
+ * one, and "2 of 2" said the week was finished. The league keeps
+ * `trainingWeek`'s own total, so a workout on a rest day never asks anyone
+ * for more.
  */
 export function liftsBesideDays(
   lifts: WeekCount,
   {
     weekKey,
     startKey,
-    planLiftsOnDays,
-  }: { weekKey: string; startKey: string | null; planLiftsOnDays: number }
+    inPlan,
+    days,
+  }: {
+    weekKey: string;
+    startKey: string | null;
+    /** The plan's lifts for the week, less the ones a race rests. */
+    inPlan: number;
+    /** The plan's lifts on each of the week's days: done, and every one. */
+    days: readonly { liftDay: boolean; done: number; laid: number }[];
+  }
 ): WeekCount {
   const beganMidWeek =
     startKey !== null && startKey > weekKey && startKey <= weekDays(weekKey)[6];
-  return beganMidWeek && lifts.planned !== null
-    ? { ...lifts, planned: Math.max(lifts.planned, planLiftsOnDays) }
-    : lifts;
+  if (!beganMidWeek || lifts.planned === null) return lifts;
+  const sum = (of: (day: (typeof days)[number]) => number) =>
+    days.reduce((total, day) => total + of(day), 0);
+  const over = sum((day) => Math.max(0, day.done - (day.liftDay ? 1 : 0)));
+  return {
+    ...lifts,
+    planned: Math.max(
+      lifts.planned,
+      Math.min(inPlan, lifts.planned + over),
+      // One under way on a rest day is on its day already.
+      sum((day) => day.laid)
+    ),
+  };
 }
 
 /**

@@ -498,8 +498,10 @@ const CLEAR_OF_FIRST_RUN_DAYS = 2;
  *  easy too. Only a race early in its week has the week before it reach that
  *  day. A Tropos heuristic. */
 const CLEAR_OF_RACE_DAYS = 2;
-const clearOfRace = (day: string | undefined, raceDate: string | undefined) =>
-  !day || !raceDate || dayAfter(day, CLEAR_OF_RACE_DAYS) <= raceDate;
+export const clearOfRace = (
+  day: string | undefined,
+  raceDate: string | undefined
+) => !day || !raceDate || dayAfter(day, CLEAR_OF_RACE_DAYS) <= raceDate;
 
 /** The back-to-back weekend as an easy day before its long run. */
 const withoutWeekend = (week: readonly ScheduledRunDay[]) =>
@@ -668,6 +670,29 @@ const ranLongOn = (runs: readonly DatedRun[], day: string) =>
       (run.templateId ? templateOf(run.templateId)?.type : run.activityType) ===
         "long"
   );
+
+/**
+ * The first day the long run may be on for someone coming back: after
+ * `firstRun`, the day of their first run back where the week holds it, and
+ * clear of a low start. "" where it may be on any.
+ */
+export function longRunFrom(
+  comingBack: ComingBack,
+  runs: readonly DatedRun[],
+  firstRun: string | undefined
+): string {
+  const { back, lastRun, daysOff, pausedFrom, startsLow } = comingBack;
+  // Someone who ran last week's long run and missed the runs since keeps
+  // this week's on its day: a week apart is how far apart they always are.
+  // Not after something hurt or an illness: the first run is an easy one.
+  const keepsLongRun =
+    !pausedFrom && daysOff < SHORT_BREAK_DAYS && ranLongOn(runs, lastRun);
+  if (ranLongOn(runs, back) || keepsLongRun) return "";
+  return [
+    firstRun ? dayAfter(firstRun, 1) : "",
+    startsLow ? dayAfter(back, CLEAR_OF_LOW_START_DAYS) : "",
+  ].sort()[1];
+}
 
 /* ─── The week ──────────────────────────────────────────────────── */
 
@@ -1009,18 +1034,8 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
     weekKey: string,
     firstRun: string | undefined
   ) => {
-    const from = [
-      firstRun ? dayAfter(firstRun, 1) : "",
-      longFrom ?? "",
-    ].sort()[1];
-    // Someone who ran last week's long run and missed the runs since keeps
-    // this week's on its day: a week apart is how far apart they always are.
-    // Not after something hurt or an illness: the first run is an easy one.
-    const keepsLongRun =
-      !comingBack.pausedFrom &&
-      daysOff < SHORT_BREAK_DAYS &&
-      ranLongOn(runs, lastRun);
-    return from <= weekKey || ranLongOn(runs, back) || keepsLongRun
+    const from = longRunFrom(comingBack, runs, firstRun);
+    return from <= weekKey
       ? rows
       : longRunNotFirst(rows, firstRun ?? back, from);
   };

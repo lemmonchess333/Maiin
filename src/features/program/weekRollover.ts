@@ -81,6 +81,7 @@ import { peakPlannedLongRunKm } from "./raceLongRunCheck";
 import {
   racePlanStartedOn,
   raceWeekFromToday,
+  type KeptWeek,
   type RaceWeekStart,
 } from "./racePlanContinuation";
 import { clampPlanWeek, weekendHoldsBackToBacks } from "./runPlanTiming";
@@ -284,10 +285,7 @@ export function regenerateRacePlan({
    *  and manualCompletions are re-keyed onto the same-date new days. Omitted
    *  on fresh-creation sites (load with no prior runDays) where there is
    *  nothing to carry. */
-  prior?: {
-    runDays: ScheduledRunDay[];
-    manualCompletions?: Record<string, ManualCompletion>;
-  };
+  prior?: Omit<KeptWeek, "days">;
   /** Run19: the first day the week may plan a run, today for a week built
    *  partway through (the load-time rebuild of a stale race week, "Re-plan
    *  from today", a plan made on this device). Runs generated before it are
@@ -361,7 +359,10 @@ export function regenerateRacePlan({
       generate,
       { currentDate, weekStart },
       plannedFrom,
-      prior
+      prior && {
+        ...prior,
+        days: { weekSchedule, raceDate: raceGoal.targetDate, comingBack },
+      }
     ));
     // The days kept keep their ids, so their completions stay keyed to them.
     if (prior) carriedManualCompletions = prior.manualCompletions ?? {};
@@ -1302,6 +1303,7 @@ function plannedFromToday(
   const prior = {
     runDays: state.runDays ?? [],
     manualCompletions: state.manualCompletions,
+    recentRuns,
   };
   if (profile.runMode === "race_prep" && profile.raceGoal) {
     const { runDays, runPlan, manualCompletions } = regenerateRacePlan({

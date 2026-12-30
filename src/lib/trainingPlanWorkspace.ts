@@ -140,7 +140,7 @@ function leadExerciseOf(
  * began holds no plan. A lift slot done on another day is settled, not
  * undone, and no date is given a lift it did not hold. Nor is a day the
  * week lays none on: a four-day lifter's race week listed three lifts the
- * app rests before the race, then called them "Skipped". A run done on
+ * app rests round the race, then called them "Skipped". A run done on
  * another day than planned shows once, on its planned date, saying when it
  * was done. */
 export function buildTrainingPlanWorkspace({
@@ -247,10 +247,18 @@ export function buildTrainingPlanWorkspace({
     const restsForRace =
       laidDay?.restsForRace === true &&
       !(isPast && day.lift.status === "completed");
+    // Race week's skips are the app's own, the days after the race's too.
+    const restsInRaceWeek =
+      programState?.raceWeek === "race" &&
+      layout.raceRest.length > 0 &&
+      day.lift.status === "skipped" &&
+      !named;
     // From today on, a lift day the week lays nothing on has none to do:
     // its lift was done or laid earlier.
     const liftGone =
-      restsForRace || (!isPast && !named && !settled && planLifts.length > 0);
+      restsForRace ||
+      restsInRaceWeek ||
+      (!isPast && !named && !settled && planLifts.length > 0);
     if (plannedLift && savedLifts.length === 0 && !liftGone) {
       // A lift left undone is not lost: it is still the next lift up.
       const notDone = isPast && !settled;

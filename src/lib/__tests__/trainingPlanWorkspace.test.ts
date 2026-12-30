@@ -314,6 +314,84 @@ describe("training plan workspace", () => {
         ).toEqual([["Upper A, Completed · 42 min"], [], [], [], [], [], []]);
     });
 
+    /** Three lift days, the last after the race. */
+    const raceOn = (
+      raceDate: string,
+      types: Record<number, "lift" | "run">
+    ) => ({
+      profile: profile({
+        weekSchedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+          day,
+          type: types[day] ?? "rest",
+        })),
+      }),
+      programState: programme({
+        raceWeek: "race",
+        liftWeekKey: "2026-10-26",
+        workouts: [
+          { ...lift("Full Body A", true), completedWorkoutId: "w1" },
+          { ...lift("Full Body B"), skipped: true },
+          { ...lift("Full Body C"), skipped: true },
+        ],
+        runPlan: {
+          mode: "race_prep",
+          raceGoal: { distance: "10k", targetDate: raceDate },
+        } as ProgramState["runPlan"],
+        runDays: [
+          runDay({
+            id: "race",
+            date: raceDate,
+            dayIndex: new Date(`${raceDate}T12:00:00`).getDay(),
+            type: "race",
+            templateId: "10k_race",
+          }),
+        ],
+      }),
+      workouts: [workout("w1", "2026-10-26", "Full Body A")],
+    });
+    const DATES = [26, 27, 28, 29, 30, 31].map((d) => `2026-10-${d}`);
+
+    it("rests a lift day after the race on every day it is read, a Saturday race", () => {
+      const input = raceOn("2026-10-31", { 1: "lift", 3: "lift", 0: "lift" });
+      for (const todayKey of [...DATES, "2026-11-01"]) {
+        const result = build({ todayKey, ...input });
+        // Read on the Sunday itself, it said "Lift day, Skipped".
+        expect(lifts(result)[6]).toEqual([]);
+        expect(result.days[6]).toMatchObject({
+          isEmpty: true,
+          restsForRace: false,
+        });
+        expect(result.days[2].restsForRace).toBe(true);
+      }
+    });
+
+    it("rests the lift days after a Wednesday race, behind today and on it", () => {
+      const input = raceOn("2026-10-28", { 1: "lift", 4: "lift", 6: "lift" });
+      for (const todayKey of [...DATES, "2026-11-01"]) {
+        const result = build({ todayKey, ...input });
+        expect([lifts(result)[3], lifts(result)[5]]).toEqual([[], []]);
+        expect(result.days.map((day) => day.restsForRace)).not.toContain(true);
+      }
+    });
+
+    it("still gives the lift not done to a lift day after the race", () => {
+      const input = raceOn("2026-10-31", { 1: "lift", 3: "lift", 0: "lift" });
+      const [first, ...rest] = input.programState.workouts;
+      const result = build({
+        ...input,
+        todayKey: "2026-11-01",
+        programState: {
+          ...input.programState,
+          workouts: [
+            { ...first, completed: false, completedWorkoutId: undefined },
+            ...rest,
+          ],
+        },
+        workouts: [],
+      });
+      expect(lifts(result)[6]).toEqual(["Full Body A, Planned"]);
+    });
+
     it("says of today's lift what it is, not what the slot it stands on was", () => {
       // Monday passed with no lift, so the one lift of the week is today's,
       // on the day whose own lift the app rests.
@@ -762,6 +840,40 @@ describe("training plan workspace", () => {
       workouts: [workout("a", "2026-10-27", "Upper A")],
     });
     expect(weekCountLabel("Lifts", result.summary.lifts)).toBe("Lifts 1 of 3");
+  });
+
+  it("keeps a joining week's total through a missed lift, to Sunday", () => {
+    const input = {
+      profile: profile({
+        createdAt: Timestamp.fromDate(new Date(2026, 9, 27)),
+        weekSchedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+          day,
+          type: [1, 3, 5].includes(day) ? "lift" : "rest",
+        })),
+      }),
+      workouts: [workout("a", "2026-10-27", "Upper A")],
+      programState: programme({
+        liftWeekKey: "2026-10-26",
+        runDays: [],
+        workouts: [
+          { ...lift("Upper A"), completed: true, completedWorkoutId: "a" },
+          lift("Lower A"),
+          lift("Upper B"),
+        ],
+      }),
+    };
+    const read = [
+      "2026-10-27",
+      "2026-10-28",
+      "2026-10-29",
+      "2026-10-30",
+      "2026-10-31",
+      "2026-11-01",
+    ].map((todayKey) =>
+      weekCountLabel("Lifts", build({ ...input, todayKey }).summary.lifts)
+    );
+    // From Thursday, Wednesday's lift missed, it read "Lifts 1 of 2".
+    expect(read).toEqual(Array(6).fill("Lifts 1 of 3"));
   });
 
   it("uses the local Monday window across month boundaries and doesn't borrow old runs", () => {

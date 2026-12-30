@@ -359,7 +359,7 @@ export function regenerateRollingPlan(input: {
   recentRunsAsOf?: string;
   /** Required, as on `regenerateRacePlan`: the programme as it stands. */
   record: PlannedRunsRecord | null;
-  prior?: KeptWeek;
+  prior?: Omit<KeptWeek, "days">;
   plannedFrom?: string;
   /** Eng1 call 14: the plan's run-walk ladder as it stands
    *  (`RunPlan.runWalk`), moved on here by the weeks done; absent on a plan
@@ -435,7 +435,10 @@ export function regenerateRollingPlan(input: {
       generate,
       { currentDate: input.currentDate, weekStart: input.weekStart },
       input.plannedFrom,
-      input.prior
+      input.prior && {
+        ...input.prior,
+        days: { weekSchedule: input.weekSchedule, comingBack },
+      }
     ));
     // The days kept keep their ids, so their completions stay keyed to them.
     if (input.prior)

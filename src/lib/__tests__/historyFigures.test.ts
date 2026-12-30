@@ -13,6 +13,7 @@ import { addLocalDays, localDateString, parseLocalDate } from "../dateHelpers";
 import type { Workout, WorkoutExercise } from "../savedWorkouts";
 import { formatDayMonth } from "@/utils/formatters";
 import { MUSCLE_GROUPS } from "../reviewWeek";
+import { liftsMoved } from "../progressStory";
 import { runPlacings } from "../runPlacings";
 
 /**
@@ -285,6 +286,26 @@ describe("liftingPageFigures", () => {
     expect(page.muscles.length + page.musclesNoTarget.length).toBe(
       MUSCLE_GROUPS
     );
+  });
+
+  it("counts the lifts up over four weeks, whatever range is chosen", () => {
+    // Progress has no range to choose, and its count is this one.
+    const workouts = [
+      workout(80, [bench(100)]),
+      workout(45, [bench(100)]),
+      workout(40, [bench(100)]),
+      workout(12, [bench(105)]),
+      workout(5, [bench(105)]),
+    ];
+    for (const days of [7, 30, 90]) {
+      const { moved } = liftingPageFigures(
+        workouts,
+        historyRange(days, { now: NOW }),
+        { bins: [] }
+      );
+      expect(moved).toEqual(liftsMoved(workouts, key(0)));
+      expect(moved.changes).toMatchObject([{ direction: "up" }]);
+    }
   });
 
   it("settles over the person's first full week, and only theirs", () => {
