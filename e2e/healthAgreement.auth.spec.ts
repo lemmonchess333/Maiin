@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
 import { openSetup } from "./helpers/auth";
 import { emulatorActive } from "./helpers/emulator";
 import { HEALTH_CONSENT_COPY } from "../src/lib/healthConsent";
@@ -21,6 +21,23 @@ const PHONES = [
   { width: 393, height: 852, top: 59, bottom: 34, withdraws: true },
   { width: 402, height: 874, top: 62, bottom: 34, withdraws: true },
 ];
+
+/**
+ * An iPhone never fits letters to its pixels. The browser Playwright downloads
+ * does, which made the same words 3% wider on CI than on a phone and cost the
+ * agreement a line it does not take there.
+ */
+const test = base.extend<object, object>({
+  launchOptions: [
+    async ({ launchOptions }, use) => {
+      await use({
+        ...launchOptions,
+        args: [...(launchOptions.args ?? []), "--font-render-hinting=none"],
+      });
+    },
+    { scope: "worker" },
+  ],
+});
 
 test.describe("setup's health agreement", () => {
   test.skip(!emulatorActive, "Requires the local Auth/Firestore emulators");
