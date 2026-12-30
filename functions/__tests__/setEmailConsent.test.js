@@ -77,6 +77,17 @@ describe("setEmailConsent", () => {
     expect(stored.displayName).toBe("Sam");
   });
 
+  it("takes the switch of the person who is signed in, and no one else's", async () => {
+    const yes = { weeklyReview: true, wording: 1 };
+    await expect(
+      setEmailConsent.run({ ...yes, expectedUid: "someone-else" }, actor)
+    ).rejects.toMatchObject({ code: "cancelled" });
+    expect(db.data.get(path).emailConsent).toBeUndefined();
+
+    await setEmailConsent.run({ ...yes, expectedUid: UID }, actor);
+    expect(db.data.get(path).emailConsent.weeklyReview.on).toBe(true);
+  });
+
   it("records a no from Settings and keeps the yes it withdraws", async () => {
     db.data.set(path, {
       uid: UID,

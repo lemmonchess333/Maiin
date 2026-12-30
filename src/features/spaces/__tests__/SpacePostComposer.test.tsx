@@ -35,12 +35,19 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("firebase/firestore");
-vi.mock("@/lib/firebase", () => ({ db: {} }));
+/** Whose account is signed in when a call is made. */
+const auth = vi.hoisted(() => ({ currentUser: { uid: "viewer" } }));
+vi.mock("@/lib/firebase", () => ({ db: {}, auth }));
 const server = vi.hoisted(() => ({ publish: vi.fn() }));
 vi.mock("firebase/functions", () => ({
   getFunctions: () => ({}),
-  httpsCallable: (_functions: unknown, name: string) => (data: unknown) =>
-    server.publish(name, data),
+  /* Every call names the account it is for; the rest is the post. */
+  httpsCallable:
+    (_functions: unknown, name: string) =>
+    ({ expectedUid, ...data }: Record<string, unknown>) => {
+      expect(expectedUid).toBe("viewer");
+      return server.publish(name, data);
+    },
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 const restriction = vi.hoisted(() => ({ isRestricted: false, loading: false }));
@@ -117,6 +124,7 @@ const WORKOUT = {
 function renderComposer(props: {
   sessions: RecentSession[];
   attachLatest?: boolean;
+  onPosted?: () => void;
 }) {
   return render(
     <SpacePostComposer
@@ -145,6 +153,7 @@ const sent = () =>
 beforeEach(() => {
   resetFirestore();
   h.profile = { displayName: "Sam", uid: "viewer" };
+  auth.currentUser = { uid: "viewer" };
   vi.mocked(toast.error).mockClear();
   vi.mocked(toast.success).mockClear();
   server.publish.mockReset().mockImplementation(async (name, data) => {
@@ -347,6 +356,37 @@ describe("SpacePostComposer — a post that does not go up", () => {
     expect(ids[0]).toBeTruthy();
     expect(ids[1]).toBe(ids[0]);
     expect(ids[2]).not.toBe(ids[0]);
+  });
+
+  it("tries a run cut by a privacy zone as the same post, however the cut falls", async () => {
+    // Fifty points north, one every 220 m or so, and a zone in the middle.
+    const routePreview = Array.from({ length: 50 }, (_, i) => ({
+      lat: 51.5 + i * 0.002,
+      lon: -0.12,
+    }));
+    const routed = {
+      kind: "run",
+      run: { ...(RUN as { run: object }).run, routePreview },
+    } as RecentSession;
+    seedFirestore({
+      "users/viewer/privacyZones/work": {
+        name: "Work",
+        ...routePreview[25],
+        radiusMeters: 300,
+      },
+    });
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    refuse("unavailable");
+    renderComposer({ sessions: [routed], attachLatest: true });
+    type("Hello");
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    random.mockReturnValue(0.99);
+    post();
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [first, second] = sent();
+    expect(second.activity).not.toEqual(first.activity);
+    expect(second.postId).toBe(first.postId);
   });
 
   it("sends nothing offline, and keeps the words", async () => {
@@ -614,6 +654,34 @@ describe("SpacePostComposer — a photo the screening refuses (Ship1)", () => {
       expect(toast.error).toHaveBeenCalledWith(PHOTO_REFUSED_MESSAGE)
     );
     expect(sent()).toEqual([]);
+    vi.unstubAllGlobals();
+  });
+
+  it("posts nothing, and says nothing, if someone else signs in while the photo goes up", async () => {
+    photo.upload.mockImplementationOnce(async () => {
+      auth.currentUser = { uid: "next-person" };
+      return "https://example.com/space-photos/viewer/1.jpg";
+    });
+    const onPosted = vi.fn();
+    vi.stubGlobal("URL", { ...URL, createObjectURL: () => "blob:photo" });
+    renderComposer({ sessions: [], onPosted });
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: {
+        files: [new File(["jpeg"], "gym.jpg", { type: "image/jpeg" })],
+      },
+    });
+    type("Leg day.");
+    post();
+    await waitFor(() => expect(photo.upload).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Post to space" })
+      ).toBeEnabled()
+    );
+    expect(sent()).toEqual([]);
+    expect(onPosted).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });

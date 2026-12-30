@@ -14,6 +14,7 @@
  * than leave someone waiting for a Monday email that will not come.
  */
 import { useRef, useState } from "react";
+import { AccountChangedError } from "@/lib/accountCall";
 import { useAuth } from "@/lib/auth";
 import { Toggle } from "@/components/ui/Toggle";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
@@ -71,6 +72,7 @@ export default function EmailUpdatesGroup({
       : stored;
 
   async function flip(kind: EmailKind) {
+    if (!profile) return;
     const on = !current[kind];
     const mine = ++latest.current;
     setShown({ values: { ...current, [kind]: on }, base: stored });
@@ -80,7 +82,9 @@ export default function EmailUpdatesGroup({
       value: `${kind}:${on ? "on" : "off"}`,
     });
     try {
-      const saved = await setEmailConsent({ [kind]: on });
+      const saved = await setEmailConsent(profile.uid, {
+        [kind]: on,
+      });
       if (latest.current !== mine) return;
       // The server's answer is what is stored: shown until the profile
       // has been read again with it (the effect above).
@@ -96,6 +100,7 @@ export default function EmailUpdatesGroup({
           ),
       }).catch((err) => logger.warn("EmailUpdatesGroup: refresh failed", err));
     } catch (err) {
+      if (err instanceof AccountChangedError) return;
       logger.warn("EmailUpdatesGroup: change failed", err);
       if (latest.current !== mine) return;
       setShown(null);

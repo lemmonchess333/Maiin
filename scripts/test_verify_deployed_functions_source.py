@@ -286,6 +286,17 @@ class ChallengeSourceTargetsTest(unittest.TestCase):
                 self.assertTrue(artifacts.issubset(targets[name]))
                 self.assertEqual(len(targets[name]), len(set(targets[name])))
 
+    def test_everything_that_shows_a_route_reads_back_the_rules_that_cut_it(self):
+        targets = verifier.source_targets()
+        for name in ("onActivityCreated", "hourlyHeldPostSweep", "publishSpacePostCallable",
+                     "uploadPhoto", "onRunUpdated", "onPrivacyZoneWritten", "onRouteEndsHidden"):
+            with self.subTest(function=name):
+                self.assertIn("lib/sharedRoute.js", targets[name])
+                self.assertEqual(len(targets[name]), len(set(targets[name])))
+        for name in ("onPrivacyZoneWritten", "onRouteEndsHidden"):
+            self.assertIn("lib/sharedRoutePosts.js", targets[name])
+            self.assertIn(name, verifier.RETRY_REQUIRED)
+
     def test_post_deletion_reads_back_its_route_map_and_photo_cleanup(self):
         paths = verifier.source_targets()["onActivityDeleted"]
         self.assertTrue({"index.js", "package-lock.json", "lib/socialFanout.js",

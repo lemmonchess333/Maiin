@@ -11,7 +11,10 @@ vi.mock("@/lib/firebaseFunctions", () => ({
   getFirebaseFunctions: () => ({}),
 }));
 vi.mock("firebase/firestore");
-vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  auth: { currentUser: { uid: "u" } },
+}));
 
 import {
   addLocalDays,

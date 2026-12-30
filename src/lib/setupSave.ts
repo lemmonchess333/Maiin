@@ -19,6 +19,7 @@
  * answers are dropped and Home says so in one line.
  */
 import { readString, remove, writeJson } from "@/lib/localStore";
+import { forgetTriedInvite } from "@/lib/pendingInvite";
 import { forgetSignedOutDraft } from "@/lib/signedOutDraft";
 
 const SETUP_SAVE_KEY = "tropos.setupSave";
@@ -40,7 +41,8 @@ export interface SetupSave {
 export const SAVE_PLAN_COPY = {
   title: "Save your plan",
   lead: "Create an account to keep your plan on any phone.",
-  signInLead: "Sign in to your account. If you already have a plan, we’ll keep it.",
+  signInLead:
+    "Sign in to your account. If you already have a plan, we’ll keep it.",
   haveAccount: "Already have an account?",
   signIn: "Sign in",
   newAccount: "New to Tropos?",
@@ -127,10 +129,12 @@ export function accountAppeared(): void {
   if (!readSetupSave()) forgetSignedOutDraft();
 }
 
-/** The phone was signed out: nothing signed out waits for the next person. */
+/** The phone was signed out: nothing signed out waits for the next person,
+ *  nor an invite code this account tried and could not use yet. */
 export function signedOut(): void {
   remove(SETUP_SAVE_KEY);
   forgetSignedOutDraft();
+  forgetTriedInvite();
 }
 
 /** How long the agreement given signed out is held: two days from I agree,

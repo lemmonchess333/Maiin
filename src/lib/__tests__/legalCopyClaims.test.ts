@@ -500,7 +500,7 @@ describe("Apple Health permissions and storage match the policy", () => {
     );
     const writes = [
       ...HEALTH_RUN_MEMORY.matchAll(
-        /setDocGuarded\(\s*settingsRef\(uid\),\s*\{\s*(\w+)/g
+        /(?:setDocGuarded|batch\.set)\(\s*settingsRef\(uid\),\s*\{\s*(\w+)/g
       ),
     ].map((m) => m[1]);
     expect(writes.sort()).toEqual([

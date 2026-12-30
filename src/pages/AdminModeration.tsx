@@ -36,7 +36,9 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useUid } from "@/lib/auth";
 import { isAdminUid } from "@/lib/adminAuth";
+import { activityMediaRef } from "@/lib/activityMedia";
 import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
+import { useActivityMedia } from "@/hooks/useActivityMedia";
 import { httpsCallable } from "firebase/functions";
 import { toast } from "@/lib/toast";
 import type { ReportCategory, ReportTargetType } from "@/lib/socialApi";
@@ -45,7 +47,14 @@ import { formatDayMonthYear } from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import SectionHeading from "@/components/ui/SectionHeading";
-import { Loader2, ShieldAlert, EyeOff, Check, UserX } from "lucide-react";
+import {
+  Loader2,
+  ShieldAlert,
+  EyeOff,
+  Check,
+  ImageOff,
+  UserX,
+} from "lucide-react";
 
 interface ReportTarget {
   authorId?: string;
@@ -67,7 +76,7 @@ interface ReportTarget {
   /** A reported segment's name, and its id for the link to its page. */
   name?: string | null;
   segmentId?: string;
-  /** A reported post's photos (Soc15 call 2): the download URLs of its own
+  /** A reported post's photos (Soc15 call 2): the addresses of its own
    *  uploads only, resolved by the server (functions/lib/postPhotos.js, and
    *  for a Space post functions/lib/spacePostPhoto.js). */
   photos?: string[];
@@ -178,6 +187,54 @@ function targetPhotos(report: Report): string[] {
         typeof url === "string" && url.startsWith("https://")
     )
     .slice(0, 4);
+}
+
+/** One of them, opening whole in a new tab. A session post's photo is read
+ *  through the report (`readReportedActivityMedia`); a Space post's is a
+ *  link that shows itself. */
+function ReportedPhoto({
+  url,
+  reportId,
+  alt,
+}: {
+  url: string;
+  reportId: string;
+  alt: string;
+}) {
+  const checked = activityMediaRef(url) !== null;
+  const { ref, onError, failed, ...read } = useActivityMedia(
+    checked ? url : null,
+    reportId
+  );
+  const src = checked ? read.src : url;
+  return (
+    <span
+      ref={ref}
+      role={src ? undefined : "img"}
+      aria-label={src ? undefined : alt}
+      className="grid aspect-square place-items-center overflow-hidden rounded-lg bg-muted"
+    >
+      {src ? (
+        <a href={src} target="_blank" rel="noreferrer" className="size-full">
+          <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            decoding="async"
+            onError={onError}
+            className="size-full object-cover"
+          />
+        </a>
+      ) : (
+        failed && (
+          <ImageOff
+            aria-hidden="true"
+            className="size-5 text-muted-foreground"
+          />
+        )
+      )}
+    </span>
+  );
 }
 
 function targetPreview(report: Report): ReactNode {
@@ -440,20 +497,11 @@ export default function AdminModeration() {
                     >
                       {targetPhotos(report).map((url, i, all) => (
                         <li key={url}>
-                          <a
-                            href={url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="block aspect-square overflow-hidden rounded-lg bg-muted"
-                          >
-                            <img
-                              src={url}
-                              alt={`Reported post, ${i + 1} of ${all.length}`}
-                              loading="lazy"
-                              decoding="async"
-                              className="size-full object-cover"
-                            />
-                          </a>
+                          <ReportedPhoto
+                            url={url}
+                            reportId={report.reportId}
+                            alt={`Reported post, ${i + 1} of ${all.length}`}
+                          />
                         </li>
                       ))}
                     </ul>

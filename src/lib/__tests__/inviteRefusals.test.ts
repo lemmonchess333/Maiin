@@ -7,10 +7,13 @@
  * the server, `code-not-found`, so there is no sentence that could tell
  * them apart.
  */
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { createRequire } from "node:module";
 
-vi.mock("@/lib/firebase", () => ({ functions: {} }));
+const auth = vi.hoisted(() => ({
+  currentUser: { uid: "sam" } as { uid: string } | null,
+}));
+vi.mock("@/lib/firebase", () => ({ functions: {}, auth }));
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: toasts }));
 const callable = vi.hoisted(() => ({ run: vi.fn() }));
@@ -29,6 +32,7 @@ import {
 } from "@/lib/invites";
 import { RESTRICTED_TOAST } from "@/lib/accountRestriction";
 import { readPendingInvite, savePendingInvite } from "@/lib/pendingInvite";
+import { signedOut } from "@/lib/setupSave";
 
 const require = createRequire(import.meta.url);
 const { INVITE_REFUSALS } = require("../../../functions/lib/inviteCodes.js");
@@ -38,6 +42,12 @@ const refusal = (reason: string, code = "functions/failed-precondition") => ({
   code,
   message: reason,
   details: { reason },
+});
+
+// A code one test leaves waiting is not there for the next.
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe("invite refusals in words", () => {
@@ -126,7 +136,7 @@ describe("redeemInviteAfterSetup", () => {
             ? refusal("code-not-found")
             : new TypeError("offline")
         );
-      await redeemInviteAfterSetup("A2B3C4D5");
+      await redeemInviteAfterSetup("A2B3C4D5", "sam");
       expect(readPendingInvite()).toBe(
         outcome === "offline" ? "A2B3C4D5" : null
       );
@@ -137,8 +147,11 @@ describe("redeemInviteAfterSetup", () => {
     callable.run.mockResolvedValueOnce({
       data: { inviterName: "Maya Patel", alreadyJoined: false },
     });
-    await redeemInviteAfterSetup("K7P49M2H");
-    expect(callable.run).toHaveBeenLastCalledWith({ code: "K7P49M2H" });
+    await redeemInviteAfterSetup("K7P49M2H", "sam");
+    expect(callable.run).toHaveBeenLastCalledWith({
+      code: "K7P49M2H",
+      expectedUid: "sam",
+    });
     expect(toasts.success).toHaveBeenLastCalledWith(
       "You and Maya Patel now follow each other"
     );
@@ -147,16 +160,61 @@ describe("redeemInviteAfterSetup", () => {
 
   it("keeps a code it could not send, for People to offer", async () => {
     callable.run.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    await redeemInviteAfterSetup("A2B3C4D5");
+    await redeemInviteAfterSetup("A2B3C4D5", "sam");
     expect(readPendingInvite()).toBe("A2B3C4D5");
     expect(toasts.error).toHaveBeenLastCalledWith(INVITE_FAILED_FALLBACK);
 
     callable.run.mockRejectedValueOnce(refusal("code-not-found"));
-    await redeemInviteAfterSetup("A2B3C4D5");
+    await redeemInviteAfterSetup("A2B3C4D5", "sam");
     expect(readPendingInvite()).toBeNull();
     expect(toasts.error).toHaveBeenLastCalledWith(
       `${INVITE_REFUSAL_WORDS["code-not-found"]} ${ENTER_CODE_LATER}`
     );
+  });
+});
+
+describe("an account change while a code is used", () => {
+  afterEach(() => {
+    auth.currentUser = { uid: "sam" };
+  });
+
+  it("sends nothing once someone else is signed in", async () => {
+    auth.currentUser = { uid: "alex" };
+    const before = callable.run.mock.calls.length;
+    await redeemInviteAfterSetup("A2B3C4D5", "sam");
+    expect(callable.run.mock.calls.length).toBe(before);
+    expect(readPendingInvite()).toBeNull();
+  });
+
+  it.each(["used", "refused", "offline"])(
+    "says and keeps nothing for the next person when it was %s",
+    async (outcome) => {
+      toasts.success.mockClear();
+      toasts.error.mockClear();
+      callable.run.mockImplementationOnce(async () => {
+        auth.currentUser = { uid: "alex" };
+        if (outcome === "used") return { data: { inviterName: "Lee" } };
+        throw outcome === "refused"
+          ? refusal("code-not-found")
+          : new TypeError("offline");
+      });
+      await redeemInviteAfterSetup("A2B3C4D5", "sam");
+      expect(readPendingInvite()).toBeNull();
+      expect(toasts.success).not.toHaveBeenCalled();
+      expect(toasts.error).not.toHaveBeenCalled();
+    }
+  );
+
+  it("an account's unused code goes when it signs out; a link's waits", async () => {
+    callable.run.mockRejectedValueOnce(new TypeError("offline"));
+    await redeemInviteAfterSetup("A2B3C4D5", "sam");
+    expect(readPendingInvite()).toBe("A2B3C4D5");
+    signedOut();
+    expect(readPendingInvite()).toBeNull();
+
+    savePendingInvite("K7P49M2H");
+    signedOut();
+    expect(readPendingInvite()).toBe("K7P49M2H");
   });
 });
 
@@ -173,7 +231,7 @@ describe("a newer link while setup redemption is pending", () => {
         })
       );
       savePendingInvite("K7P49M2H");
-      const pending = redeemInviteAfterSetup("K7P49M2H");
+      const pending = redeemInviteAfterSetup("K7P49M2H", "sam");
       savePendingInvite("A2B3C4D5");
       if (outcome === "success") resolve({ data: { inviterName: "Maya" } });
       else

@@ -497,6 +497,23 @@ const EXPECTED = {
     maxInstances: 100,
     secrets: [],
   },
+  // The same photos, checked before they are kept (lib/photoUpload.js), and
+  // a post's handed only to someone who may see it (lib/activityMedia.js).
+  uploadPhoto: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  readActivityMedia: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  readReportedActivityMedia: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
   screenUploadedPhoto: {
     kind: "event",
     maxInstances: 50,
@@ -535,6 +552,15 @@ const EXPECTED = {
     maxInstances: 50,
     secrets: [],
     eventType: "providers/cloud.firestore/eventTypes/document.write",
+    resource: "projects/{project}/databases/(default)/documents/users/{uid}",
+  },
+  // Route start and finish hidden again: off what is already shared.
+  onRouteEndsHidden: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    timeoutSeconds: 300,
+    eventType: "providers/cloud.firestore/eventTypes/document.update",
     resource: "projects/{project}/databases/(default)/documents/users/{uid}",
   },
   onPublicProfileWritten: {

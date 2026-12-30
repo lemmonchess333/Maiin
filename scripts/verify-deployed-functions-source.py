@@ -31,7 +31,7 @@ RETRY_REQUIRED = frozenset({
     "onChallengeParticipantWritten", "onRaceGoalWritten",
     "onFollowerEdgeWritten", "onFollowingEdgeWritten",
     "onNotificationItemWritten",
-    "onPrivacyZoneWritten",
+    "onPrivacyZoneWritten", "onRouteEndsHidden",
     "onLiftPostWritten",
 })
 PUSH_RUNTIME_LIMITS = {
@@ -94,7 +94,10 @@ def source_targets():
     report_paths = ["index.js", "lib/reportTargets.js", "lib/postPhotos.js", "lib/routeMapFiles.js"]
     # A feed post held until the word filter has read it.
     held_post_paths = ["lib/heldPosts.js", "lib/activityModeration.js", "profanityFilter.js",
-                       "lib/hateTerms.js", "lib/deletionTransactionGuard.js"]
+                       "lib/hateTerms.js", "lib/deletionTransactionGuard.js",
+                       "lib/sharedRoute.js", "lib/routeMapFiles.js"]
+    # Every route a person shared, cut again when they tighten their privacy.
+    shared_route_paths = ["lib/sharedRoutePosts.js", "lib/sharedRoute.js", "lib/routeMapFiles.js"]
     invite_paths = ["index.js", "package-lock.json", "lib/inviteCodes.js",
                     "lib/deletionTransactionGuard.js", "lib/accountDeletionStatus.js",
                     "lib/restriction.js", "lib/accountDeletionLocks.js"]
@@ -121,16 +124,18 @@ def source_targets():
                     "lib/weekTally.js", "lib/deletionTransactionGuard.js",
                     "lib/accountDeletionStatus.js", "lib/restriction.js",
                     "lib/accountDeletionLocks.js"]
+    # A request made for one account and sent once another is signed in.
+    account_check = ["lib/expectedAccount.js"]
     return {
         "deleteMyAccount": deletion_paths,
         "resumeAccountDeletions": deletion_paths,
         # Priv1 call 1: setup is refused without the health-details agreement.
         "completeOnboarding": ["index.js", "lib/accountDeletionLocks.js",
                                "lib/emailConsent.js", "lib/healthConsent.js",
-                               "lib/setupAnalyticsChoice.js", "lib/programStateSanitizer.js"],
+                               "lib/setupAnalyticsChoice.js", "lib/programStateSanitizer.js"] + account_check,
         "sendVerificationEmailCallable": ["index.js", "email/accountEmails.js"],
         # App1 Q55: the email switches, and the consent record they write.
-        "setEmailConsent": ["index.js", "email/emailConsent.js", "lib/emailConsent.js"],
+        "setEmailConsent": ["index.js", "email/emailConsent.js", "lib/emailConsent.js"] + account_check,
         # The emails a person chose and the link that stops them (App1 Q55).
         "hourlyEmailSweep": ["index.js", "updateEmails.js", "lib/emailConsent.js",
                              "lib/weeklyReviewEmail.js", "lib/winBackEmail.js",
@@ -151,11 +156,12 @@ def source_targets():
         "publishSpacePostCallable": ["index.js", "package-lock.json", "lib/spacePostPublish.js",
                                      "profanityFilter.js", "lib/hateTerms.js", "lib/publicPhotoUrl.js",
                                      "lib/spacePostPhoto.js", "lib/restriction.js",
-                                     "lib/deletionTransactionGuard.js"],
+                                     "lib/sharedRoute.js",
+                                     "lib/deletionTransactionGuard.js"] + account_check,
         "editSpacePostCallable": ["index.js", "package-lock.json", "lib/spacePostEdit.js",
                                   "lib/spacePostPublish.js", "lib/spacePostModeration.js",
                                   "profanityFilter.js", "lib/hateTerms.js", "lib/restriction.js",
-                                  "lib/deletionTransactionGuard.js"],
+                                  "lib/deletionTransactionGuard.js"] + account_check,
         "onUserNameWritten": ["index.js", "package-lock.json", "lib/publicName.js",
                               "lib/objectionableText.js", "profanityFilter.js", "lib/hateTerms.js",
                               "lib/deletionTransactionGuard.js", "lib/triggerRetry.js"],
@@ -198,7 +204,8 @@ def source_targets():
                                   "lib/accountDeletionStatus.js", "lib/jobRuns.js"],
         # Soc15 invites: the one writer of follows both ways from a code, and
         # of the codes themselves, with the checks it holds them to.
-        "redeemInvite": invite_paths + ["lib/socialFanout.js", "lib/notificationPreferences.js"],
+        "redeemInvite": invite_paths + account_check
+                        + ["lib/socialFanout.js", "lib/notificationPreferences.js"],
         "getInviteCode": invite_paths,
         # Soc17: a shared card's page and the share sheet's callable that keeps
         # its copy, with what a copy may hold, the code joining from it uses,
@@ -223,6 +230,19 @@ def source_targets():
         # Ship1: the photos other people see, screened for nudity.
         "screenPhoto": ["index.js", "lib/photoScreen.js"],
         "screenUploadedPhoto": ["index.js", "lib/photoScreen.js"],
+        # A photo checked before it is kept, and a post's photos and maps handed
+        # only to someone who may see the post.
+        "uploadPhoto": ["index.js", "lib/photoUpload.js", "lib/photoScreen.js",
+                        "lib/activityMedia.js", "lib/routeMapFiles.js", "lib/sharedRoute.js",
+                        "lib/deletionTransactionGuard.js", "lib/accountDeletionStatus.js",
+                        "lib/restriction.js", "rateLimiter.js"] + account_check,
+        "readActivityMedia": ["index.js", "lib/activityMedia.js", "lib/routeMapFiles.js",
+                              "lib/deletionTransactionGuard.js",
+                              "lib/accountDeletionStatus.js", "rateLimiter.js"],
+        "readReportedActivityMedia": ["index.js", "lib/activityMedia.js", "lib/routeMapFiles.js",
+                                      "lib/deletionTransactionGuard.js",
+                                      "lib/accountDeletionStatus.js", "adminAuth.js",
+                                      "rateLimiter.js"],
         # S4e: a restriction refuses props and comments; the moderation page lifts one.
         "toggleKudosCallable": ["index.js", "lib/restriction.js", "lib/socialCounters.js",
                                 "lib/engagementRejection.js", "lib/documentId.js"],
@@ -236,13 +256,15 @@ def source_targets():
         "createSegment": segment_paths,
         "deleteSegment": segment_paths,
         "getSegmentBoard": segment_paths + ["lib/identityResync.js", "lib/publicPhotoUrl.js"],
-        "onPrivacyZoneWritten": segment_paths + ["lib/triggerRetry.js", "lib/runCorrections.js",
-                                                 "lib/routeMapFiles.js"],
+        "onPrivacyZoneWritten": segment_paths + ["lib/triggerRetry.js"] + shared_route_paths,
+        "onRouteEndsHidden": ["index.js", "package-lock.json", "lib/triggerRetry.js",
+                              "lib/accountDeletionLocks.js"] + shared_route_paths,
         # Run30 call 3: reading a lift's board, and the post trigger that
         # recomputes the entries of the workouts linked to a post.
         "getLiftBoard": lift_board_paths + ["lib/identityResync.js", "lib/publicPhotoUrl.js"],
         "onLiftPostWritten": lift_board_paths + ["lib/triggerRetry.js"],
-        "configurePlan": training_paths + ["lib/programStateSanitizer.js", "lib/healthConsent.js"],
+        "configurePlan": training_paths + account_check
+                         + ["lib/programStateSanitizer.js", "lib/healthConsent.js"],
         "applyProgramCommand": training_paths + ["lib/programStateSanitizer.js", "lib/programCommandTransaction.js"],
         "onWorkoutCreated": training_paths + challenge_paths[2:] + league_lib + pulse_lib
                             + lift_board_lib + badge_paths[2:],
@@ -263,7 +285,8 @@ def source_targets():
                                           "lib/deletionTransactionGuard.js",
                                           "lib/accountDeletionStatus.js", "lib/triggerRetry.js",
                                           "lib/accountDeletionLocks.js"],
-        "onRunUpdated": challenge_paths + league_lib + ["lib/runCorrections.js", "lib/routeMapFiles.js"],
+        "onRunUpdated": challenge_paths + league_lib + ["lib/runCorrections.js", "lib/sharedRoute.js",
+                                                         "lib/routeMapFiles.js"],
         # The reversal is what a delete runs, and it fails the event when it
         # does not land so the retry can apply it.
         "onWorkoutDeleted": challenge_paths + ["lib/activityReversal.js", "lib/fastestEffortRebuild.js",

@@ -16,6 +16,10 @@ import {
 const path = "activities/p1";
 vi.mock("@/lib/firebase", () => ({ db: {} }));
 vi.mock("firebase/firestore");
+vi.mock("@/lib/auth", () => ({ useUid: () => "viewer" }));
+vi.mock("@/lib/activityMedia", async (original) =>
+  (await import("@/test/activityMedia")).answeredMedia(await original())
+);
 vi.mock("@/components/ui/BottomSheet", () => ({
   BottomSheet: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
@@ -72,7 +76,7 @@ describe("saved post access", () => {
     expect(screen.getByRole("link")).toHaveAttribute("href", "/activity/p1");
     expect(view.container.querySelector("img")).toHaveAttribute(
       "src",
-      photo.url
+      "blob:Photo00001"
     );
     seedFirestore({ [path]: { ...post, photos: [] } });
     await flushSnapshots();
