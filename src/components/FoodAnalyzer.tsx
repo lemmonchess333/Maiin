@@ -440,9 +440,16 @@ export default function FoodAnalyzer({
     null
   );
 
-  // Auto-open camera with 150ms delay to avoid jarring
+  // Auto-open camera with 150ms delay to avoid jarring. Once: leaving Food
+  // for another page and coming back runs every effect again (Layout's
+  // <Activity>), and a scanner that had been closed opened by itself.
+  const openedItself = useRef(false);
   useEffect(() => {
-    const timer = setTimeout(() => setCameraOpen(true), 150);
+    if (openedItself.current) return;
+    const timer = setTimeout(() => {
+      openedItself.current = true;
+      setCameraOpen(true);
+    }, 150);
     return () => clearTimeout(timer);
   }, []);
 
