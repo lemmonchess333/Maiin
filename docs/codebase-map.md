@@ -131,7 +131,8 @@ its test: add the row with the route, and remove it with the page.
 | `settings/SettingsHiddenPosts.tsx`     | `/settings/hidden-posts`           | Hidden posts — the posts hidden from your feed, each with Unhide (App1 Q38)                 |
 | `settings/SettingsCoachVoice.tsx`      | `/settings/coach-voice`            | Who the coach is, and whether they speak on runs and in workouts                            |
 | `settings/SettingsUnitsAppearance.tsx` | `/settings/units-appearance`       | Units and theme                                                                             |
-| `settings/SettingsSupportLegal.tsx`    | `/settings/support-legal`          | Support, legal links, and for an admin the moderation queue                                 |
+| `settings/SettingsSupportLegal.tsx`    | `/settings/support-legal`          | Support, legal links, app version, and for an admin the moderation queue                    |
+| `settings/SettingsCredits.tsx`         | `/settings/credits`                | Credits: maps, elevation, food, weather, and the open-source licences the build writes      |
 | `AdminModeration.tsx`                  | `/admin/moderation`                | Admin report queue, off Support & legal — client gate `VITE_ADMIN_UIDS`, callables re-check |
 | `Diagnostics.tsx`                      | `/diagnostics`                     | Operator diagnostics (push, SW update, App Check state) — hidden, unlinked                  |
 | `dev/*.tsx`                            | `/dev/*`                           | Developer labs (brand bake-off, form-motion lab) — not product surfaces                     |

@@ -165,7 +165,7 @@ core flow, an App Review rejection, or wrong data.
 ## 4. App Store Connect, before submitting
 
 27. **App Review notes:** the moderation paragraph should match
-    `docs/app-store/listing.md` line 284 ("…restricting the account so it can't
+    `docs/app-store/submission-pack.md` ("…restricting the account so it can't
     post, comment or follow anyone").
 28. **App Privacy:** enter each data type from
     `ios/App/App/PrivacyInfo.xcprivacy` as linked to the user and not used for

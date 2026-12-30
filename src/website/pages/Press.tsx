@@ -13,12 +13,14 @@ import foodDay from "@/website/screens/food-day.webp";
 import homeToday from "@/website/screens/home-today.webp";
 import liftDay from "@/website/screens/lift-day.webp";
 import trainRun from "@/website/screens/train-run.webp";
+import { DOWNLOAD_LINE } from "@/website/downloadLines";
 import { sitePage } from "@/website/sitePages";
+import { BEFORE_RELEASE } from "@/website/switches";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 
 /** The paragraph to quote, short and long, in the App Store listing's
- *  words (docs/app-store/listing.md). */
+ *  words (docs/app-store/submission-pack.md). */
 const SHORT =
   "Tropos is an iPhone app that plans lifting, running and food together. It builds a weekly plan of lift sessions and runs around the days you can train, and works out a daily calorie target from your numbers.";
 const LONG = [
@@ -31,9 +33,12 @@ const FACTS: readonly [string, string][] = [
   ["What it is", "A lifting, running and food planner"],
   ["Platform", "iPhone, iOS 15.4 or later"],
   ["Category", "Health & Fitness"],
+  ...(BEFORE_RELEASE
+    ? [["Released", "Not on the App Store yet"] as [string, string]]
+    : []),
   [
     "Price",
-    `Free to download. Tropos Pro is ${getInlinePriceSummary(PRO_PLANS)} in the UK, with a ${TRIAL_DAYS}-day free trial for new subscribers. There are no adverts on any plan.`,
+    `${DOWNLOAD_LINE} Tropos Pro is ${getInlinePriceSummary(PRO_PLANS)} in the UK, with a ${TRIAL_DAYS}-day free trial for new subscribers. There are no adverts on any plan.`,
   ],
   ["Website", "troposfit.com"],
   ["Press contact", "support@troposfit.com, with “Press” in the subject"],

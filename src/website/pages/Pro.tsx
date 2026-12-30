@@ -12,6 +12,7 @@ import AppStoreBadge from "@/website/AppStoreBadge";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import { normalisePath, sitePage } from "@/website/sitePages";
+import { BEFORE_RELEASE } from "@/website/switches";
 import { useLandingContext } from "@/website/useLandingContext";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
@@ -36,7 +37,9 @@ const QUESTIONS = [
   },
   {
     q: "Can I buy Pro on this website?",
-    a: "Not yet. Pro is sold in the Tropos app, through the App Store.",
+    a: BEFORE_RELEASE
+      ? "Not yet. Pro will be sold in the Tropos app, through the App Store."
+      : "Not yet. Pro is sold in the Tropos app, through the App Store.",
   },
 ] as const;
 
@@ -89,8 +92,9 @@ export default function Pro() {
               {getBilledPriceLine(YEARLY, true)}
             </p>
             <p className="mt-1 text-base text-muted-foreground">
-              Or {MONTHLY.price} {MONTHLY.periodPhrase}. The App Store shows the
-              price in your own currency.
+              Or {MONTHLY.price} {MONTHLY.periodPhrase}. The App Store{" "}
+              {BEFORE_RELEASE ? "will show" : "shows"} the price in your own
+              currency.
             </p>
             <p className="mt-3 text-sm text-muted-foreground">
               {`The ${TRIAL_DAYS}-day free trial is for new subscribers. ${getRenewalTerms("ios")}`}
@@ -136,7 +140,7 @@ export default function Pro() {
 
       <GetTheApp
         title="Try Pro in the app"
-        line={`Download Tropos, set up your plan, and start the ${TRIAL_DAYS}-day free trial in the app when you want it.`}
+        line={`Set up your plan in the app, and start the ${TRIAL_DAYS}-day free trial when you want it.`}
       />
     </SiteLayout>
   );
