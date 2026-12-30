@@ -1,3 +1,4 @@
+import { useIsPresent } from "framer-motion";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import { haptic } from "@/lib/haptic";
@@ -101,10 +102,13 @@ export function ConfirmDialogActions({
   cancelRef?: Ref<HTMLButtonElement>;
   underFinger?: boolean;
 }) {
+  // The dialog stays mounted as it leaves. A cancelled question must
+  // stop accepting taps, and reopening it needs a fresh double-tap guard.
+  const present = useIsPresent();
   const shownAt = useRef(0);
   useEffect(() => {
-    shownAt.current = performance.now();
-  }, []);
+    if (present) shownAt.current = performance.now();
+  }, [present]);
   /* The two share a row while each label fits on one line, and stack
      full width when they do not, as an iOS alert does. A flex item's
      floor is its longest word, so "Review completed work" broke over
@@ -136,7 +140,7 @@ export function ConfirmDialogActions({
         onClick={() => {
           if (
             underFinger &&
-            performance.now() - shownAt.current < DOUBLE_TAP_MS
+            (!present || performance.now() - shownAt.current < DOUBLE_TAP_MS)
           )
             return;
           haptic(destructive ? "medium" : "light");
