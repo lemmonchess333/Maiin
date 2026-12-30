@@ -144,7 +144,9 @@ describe("completeCircuit (Circ1 (11))", () => {
       authorId: "lifter",
       authorName: "Sam Lee",
       type: "workout",
-      visibility: "followers",
+      // Private until the server has read it (functions/lib/heldPosts.js).
+      visibility: "private",
+      requestedVisibility: "followers",
       workoutName: "20-minute circuit",
       exerciseCount: 5,
       duration: 1180,

@@ -155,9 +155,12 @@ describe("native Apple sign-in", () => {
       displayName: "Sam Jones",
     });
     expect(readDoc("users/apple-uid")?.displayName).toBe("Sam Jones");
-    expect(readDoc("users/apple-uid/public/profile")?.displayName).toBe(
-      "Sam Jones"
-    );
+    // Nobody else sees the name until the server has read it
+    // (onUserNameWritten publishes it from the document above).
+    expect(readDoc("users/apple-uid/public/profile")).toMatchObject({
+      uid: "apple-uid",
+      displayName: null,
+    });
   });
 
   it("leaves the account as it is when Apple shares no name", async () => {

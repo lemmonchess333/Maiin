@@ -1,3 +1,4 @@
+import { liftCover, runCover, type ReviewCover } from "@/lib/reviewCovers";
 import { JUDGEMENT_MUSCLE_LABEL } from "@/features/program/volumeModel";
 import {
   addLocalDays,
@@ -9,18 +10,16 @@ import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
 import { runTitle } from "@/lib/runLabels";
 import type { SavedRun } from "@/lib/savedRuns";
 import type { PrintSession } from "@/lib/shareCard/weekPrint";
-import type { Workout } from "@/lib/savedWorkouts";
+import { workoutTonnageKg, type Workout } from "@/lib/savedWorkouts";
 import type { SessionMuscleRow } from "@/lib/sessionMuscleMap";
 import type { RunTemplate } from "@/lib/workoutTemplates";
 import { workoutTitle } from "@/lib/workoutLabels";
 import { countedSessions } from "@/lib/trainingWeek";
 
 /** One session of the reviewed week, as its tile shows it. */
-export interface ReviewSession {
-  key: string;
-  sport: "lift" | "run";
-  /** "yyyy-MM-dd". */
-  day: string;
+export interface ReviewSession extends ReviewCover {
+  /** Kilograms for lifts or metres for runs, as they are stored. */
+  total: number;
   title: string;
   /** Its lead lift's drawing or the runner's; null when it has neither. */
   art: string | null;
@@ -47,18 +46,16 @@ export function reviewSessions(
       }))
     );
     return {
-      key: `lift:${workout.id}`,
-      sport: "lift",
-      day: workout.date,
+      ...liftCover(workout),
+      total: workoutTonnageKg(workout),
       title: workoutTitle(workout),
       art: lead && formArtCutoutUrl(lead.cutout),
       to: `/workout/${workout.id}`,
     };
   });
   const ran = counted.runs.map((run): ReviewSession => ({
-    key: `run:${run.id}`,
-    sport: "run",
-    day: run.day,
+    ...runCover(run),
+    total: run.distance,
     title: runTitle(run),
     art: runPoseUrl(runPoseFor(run.activityType as RunTemplate["type"])),
     to: `/run/${run.id}`,
