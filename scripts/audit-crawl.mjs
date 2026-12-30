@@ -249,6 +249,7 @@ const routes = [
   ["settings_shoes", "/settings/shoes", false],
   ["settings_notifications", "/settings/notifications", false],
   ["settings_support_legal", "/settings/support-legal", false],
+  ["settings_credits", "/settings/credits", false],
   ["settings_account", "/settings/account", false],
   ["settings_recently_deleted", "/settings/recently-deleted-meals", false],
   ["upgrade", "/upgrade", false],

@@ -31,7 +31,13 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { SitePage } from "../../src/website/sitePages";
-import { fillNotFound, fillPage, robotsTxt, sitemapXml } from "./pageHtml";
+import {
+  beforeReleaseTemplate,
+  fillNotFound,
+  fillPage,
+  robotsTxt,
+  sitemapXml,
+} from "./pageHtml";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const dist = join(root, "dist");
@@ -62,6 +68,7 @@ const server = (await import(
   SITE_PAGES: readonly SitePage[];
   NOT_FOUND_TITLE: string;
   canonicalUrl: (page: SitePage) => string;
+  BEFORE_RELEASE: boolean;
 };
 
 /** A page drawn whole: one headline, and no part React left for the
@@ -72,11 +79,15 @@ function assertDrawn(path: string, body: string): void {
   }
 }
 
-const template = readFileSync(join(dist, "index.html"), "utf8");
+const { BEFORE_RELEASE: beforeRelease } = server;
+const built = readFileSync(join(dist, "index.html"), "utf8");
+const template = beforeRelease ? beforeReleaseTemplate(built) : built;
 for (const page of server.SITE_PAGES) {
   const body = await server.renderPage(page.path);
   assertDrawn(page.path, body);
-  const html = fillPage(template, page, body, server.canonicalUrl(page));
+  const html = fillPage(template, page, body, server.canonicalUrl(page), {
+    beforeRelease,
+  });
   const file =
     page.path === "/"
       ? join(dist, "index.html")

@@ -36,16 +36,15 @@
          service workers' importScripts of firebasejs from www.gstatic.com
          answer to the worker's own policy, not this page's.
 
-         connect-src carries https://raw.githubusercontent.com because
-         src/lib/exerciseDemo.ts fetches the free-exercise-db catalogue
-         and its images from that host for the exercise guide.
-
          https://tiles.openfreemap.org is the basemap (src/lib/basemap.ts):
          MapLibre fetches the style, its TileJSON, the tiles, glyphs and
          sprites from that one origin (connect-src), and img-src covers
          the sprite and raster images. A map style is JSON, not CSS, so
          style-src needs nothing for it. basemap.test.ts holds this list
          to the origin the maps use.
+
+         https://s3.amazonaws.com holds the elevation tiles of the 3D
+         flyover (applyFlyoverTerrain, the same file).
 
          There is no weather host: the phone asks the getCurrentWeather
          callable (*.cloudfunctions.net), which asks MET Norway.
@@ -101,7 +100,6 @@
         https://search.openfoodfacts.org
         https://tiles.openfreemap.org
         https://s3.amazonaws.com
-        https://raw.githubusercontent.com
         https://www.google-analytics.com
         https://*.google-analytics.com
         https://*.analytics.google.com

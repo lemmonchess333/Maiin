@@ -29,7 +29,7 @@ const PROMISES = [
 
 /**
  * troposfit.com/about: what Tropos is for, how it treats people and who
- * runs it (the operator the Terms name, section 12).
+ * runs it (the operator the Terms name, section 14).
  */
 export default function About() {
   usePageHead(sitePageHead(sitePage("about")));

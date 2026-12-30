@@ -3,6 +3,7 @@ import { Copy, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { formatInviteCode } from "@/lib/inviteCode";
 import { lookupInviterName } from "@/website/inviterName";
+import { BEFORE_RELEASE } from "@/website/switches";
 
 /**
  * A friend's invite on the website (Soc15): who sent it, once the server
@@ -69,7 +70,9 @@ export default function WebsiteInvite({ code }: { code: string }) {
       </div>
       <div className="mt-3 space-y-2">
         <p className="text-sm text-foreground">
-          Installing Tropos on your iPhone? Copy this code first.
+          {BEFORE_RELEASE
+            ? "Tropos isn’t on the App Store yet. Copy this code and keep it for when it is."
+            : "Installing Tropos on your iPhone? Copy this code first."}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-mono tabular-nums font-semibold select-all">

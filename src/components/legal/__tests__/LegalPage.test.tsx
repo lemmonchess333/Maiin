@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import LegalPage from "../LegalPage";
 
 const show = (contents: boolean) =>
@@ -17,7 +17,44 @@ const show = (contents: boolean) =>
     </MemoryRouter>
   );
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe("LegalPage", () => {
+  it("opens at its top from another page's link, and leaves Back alone", () => {
+    const scrolled = vi.fn();
+    vi.stubGlobal("scrollTo", scrolled);
+    render(
+      <MemoryRouter initialEntries={["/terms"]}>
+        <Routes>
+          <Route
+            path="/terms"
+            element={
+              <LegalPage title="Terms" note="Last updated: today">
+                <Link to="/support">Support page</Link>
+              </LegalPage>
+            }
+          />
+          <Route
+            path="/support"
+            element={
+              <LegalPage title="Support" note="We read every email">
+                <p>Report something</p>
+              </LegalPage>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+    // The first page of a visit: the browser restores where it was.
+    expect(scrolled).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("link", { name: "Support page" }));
+    expect(screen.getByRole("heading", { name: "Support" })).toBeVisible();
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("heading", { name: "Terms" })).toBeVisible();
+    expect(scrolled).toHaveBeenCalledOnce();
+  });
+
   it("lists the page's own headings and takes the reader to one", () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
