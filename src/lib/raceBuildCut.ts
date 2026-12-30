@@ -31,7 +31,11 @@ import { POST_RACE_EXCLUDE_DAYS } from "./taperNutrition";
 import { targetLeavesLittle, trainingLeavesLittle } from "./foodAfterTraining";
 import { restingBurn } from "./tdee";
 import { bodyOf, type PlannedTraining } from "./trainingActivityLevel";
-import { bodyWeightRateUnit, kgToLb, type BodyWeightUnit } from "./weightUnits";
+import {
+  bodyWeightRateUnit,
+  weeklyPaceText,
+  type BodyWeightUnit,
+} from "./weightUnits";
 import { estimateRunBurn } from "./workoutBurn";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import type { PlanPhase } from "@/features/program/planShapeLayout";
@@ -215,11 +219,9 @@ export function resumeCutOffer(
   return null;
 }
 
-/** "0.25 kg", "0.55 lb": a week's loss in the reader's unit. */
+/** "0.25 kg", "0.5 lb": a pace to lose at, as setup and Settings offer it. */
 export function lossPerWeek(rateKg: number, unit: BodyWeightUnit): string {
-  return bodyWeightRateUnit(unit) === "lb"
-    ? `${kgToLb(rateKg).toFixed(2)} lb`
-    : `${rateKg} kg`;
+  return weeklyPaceText(rateKg, bodyWeightRateUnit(unit));
 }
 
 /** The card's words. */

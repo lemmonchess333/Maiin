@@ -8,18 +8,20 @@ import {
   ROLLING_GOAL_NAMES,
   type RollingGoal,
 } from "@/features/program/rollingPlan";
+import type { DistanceUnit } from "@/lib/distanceUnits";
 import {
   ROLLING_GOAL_PHOTO_FOCUS,
   ROLLING_GOAL_PHOTOS,
 } from "@/lib/planPhotos";
 
 const choicesFor = (
-  runningBaseline: RunningBaseline | null
+  runningBaseline: RunningBaseline | null,
+  unit: DistanceUnit
 ): PhotoChoice<RollingGoal>[] =>
   ROLLING_GOALS.map((goal) => ({
     value: goal,
     label: ROLLING_GOAL_NAMES[goal],
-    fact: rollingPlanLine(goal, runningBaseline),
+    fact: rollingPlanLine(goal, runningBaseline, unit),
     photo: ROLLING_GOAL_PHOTOS[goal],
     focus: ROLLING_GOAL_PHOTO_FOCUS[goal],
   }));
@@ -34,19 +36,21 @@ const choicesFor = (
 export default function RollingGoalPicker({
   value,
   runningBaseline,
+  unit,
   onChange,
 }: {
   value: RollingGoal;
   /** The running the plan would start from: Keep fit says what it does
    *  without any (`rollingPlanLine`). */
   runningBaseline: RunningBaseline | null;
+  unit: DistanceUnit;
   onChange: (goal: RollingGoal) => void;
 }) {
   return (
     <PhotoChoiceCards<RollingGoal>
       ariaLabel="Plan goal"
       selectionRole="button"
-      options={choicesFor(runningBaseline)}
+      options={choicesFor(runningBaseline, unit)}
       value={value}
       onChange={onChange}
     />

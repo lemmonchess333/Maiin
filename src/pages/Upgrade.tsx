@@ -246,7 +246,8 @@ export default function Upgrade() {
     selectedPlan
   );
 
-  const { loading, error, notice, startCheckout } = useProCheckout();
+  const { loading, error, notice, startCheckout, sayNotRestored } =
+    useProCheckout();
 
   const platform: "web" | "ios" = isNativeIOS() ? "ios" : "web";
 
@@ -263,8 +264,8 @@ export default function Upgrade() {
       const result = await restorePurchases(user?.uid);
       if (result.success) {
         toast.success("Purchases restored");
-      } else if (result.error) {
-        toast.error(result.error);
+      } else {
+        sayNotRestored(result);
       }
     } catch {
       toast.error("Couldn’t restore purchases. Try again.");
@@ -431,8 +432,19 @@ export default function Upgrade() {
   const examples = useProExamples(canBuy);
   const perMonth = selected ? perMonthLabel(selected) : null;
 
+  const noticeBox = notice ? (
+    <p
+      role="status"
+      className="text-xs text-foreground bg-muted rounded-lg px-3 py-2"
+    >
+      {notice}
+    </p>
+  ) : null;
+
   const footer = (
     <div className="space-y-1">
+      {/* What Restore came to, on the page with no buy button to say it by. */}
+      {shownBeat === "offer" && noticeBox}
       {platform === "ios" && onSale ? (
         <p className="text-micro text-muted-foreground text-center">
           Already purchased?{" "}
@@ -797,14 +809,7 @@ export default function Upgrade() {
               {error}
             </p>
           ) : null}
-          {notice ? (
-            <p
-              role="status"
-              className="text-xs text-foreground bg-muted rounded-lg px-3 py-2"
-            >
-              {notice}
-            </p>
-          ) : null}
+          {noticeBox}
 
           {/* Sub1a trial transparency — what actually happens, before the ask. */}
           {withTrial ? <TrialTimeline plan={selected} /> : null}

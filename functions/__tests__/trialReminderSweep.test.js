@@ -12,7 +12,7 @@
  *   - A deleting account gets nothing, and RevenueCat is not called for it.
  *   - No address reaches the logs.
  */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -22,7 +22,8 @@ process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || "tropos-unit-test";
 
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
 const tr = require("../lib/trialReminder");
-const { _internals } = require("../trialReminders");
+const { trialReminderSweep, _internals } = require("../trialReminders");
+const admin = require("../lib/adminSdk");
 const {
   runHour,
   runSweep,
@@ -272,6 +273,23 @@ describe("renewals RevenueCat could not tell us about", () => {
       ...record,
     },
   });
+  /** RevenueCat's own record of a subscription that ends then. */
+  const subscriber = (endsAt) => ({
+    request_date_ms: RUN,
+    subscriber: {
+      entitlements: {
+        pro: { expires_date: endsAt, product_identifier: MONTHLY },
+      },
+      subscriptions: {
+        [MONTHLY]: {
+          expires_date: endsAt,
+          store: "app_store",
+          period_type: "normal",
+        },
+      },
+      non_subscriptions: {},
+    },
+  });
   /** The real sync, with RevenueCat answering this end date. */
   const syncedTo = (endsAt) => async (uid) => {
     refreshed.push(uid);
@@ -282,22 +300,7 @@ describe("renewals RevenueCat could not tell us about", () => {
       logger: { log() {}, warn() {}, error() {} },
       fetchImpl: async () => ({
         ok: true,
-        json: async () => ({
-          request_date_ms: RUN,
-          subscriber: {
-            entitlements: {
-              pro: { expires_date: endsAt, product_identifier: MONTHLY },
-            },
-            subscriptions: {
-              [MONTHLY]: {
-                expires_date: endsAt,
-                store: "app_store",
-                period_type: "normal",
-              },
-            },
-            non_subscriptions: {},
-          },
-        }),
+        json: async () => subscriber(endsAt),
       }),
     });
   };
@@ -397,5 +400,58 @@ describe("renewals RevenueCat could not tell us about", () => {
     };
     await at(RUN, { refresh, clock: () => now, timeLimitMs: 5_000 });
     expect(refreshed).toEqual(["alice"]);
+  });
+
+  /* Everything above calls the sweep's parts. This is the job as the
+     schedule runs it, on the real clock, database, key and fetch it takes. */
+  describe("the scheduled job", () => {
+    const key = process.env.REVENUECAT_REST_KEY;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      db = memoryFirestore({ "users/alice": subscriberOf() });
+      const real = admin.firestore;
+      Object.defineProperty(admin, "firestore", {
+        value: Object.assign(() => db, real),
+        configurable: true,
+      });
+      process.env.REVENUECAT_REST_KEY = "unit-test";
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      delete admin.firestore;
+      if (key === undefined) delete process.env.REVENUECAT_REST_KEY;
+      else process.env.REVENUECAT_REST_KEY = key;
+    });
+
+    it("reads the renewals RevenueCat never told it of, once a day", async () => {
+      const fetch = vi.fn(async () => ({
+        ok: true,
+        json: async () => subscriber(RENEWED),
+      }));
+      vi.stubGlobal("fetch", fetch);
+
+      vi.setSystemTime(RUN - HOUR);
+      await trialReminderSweep.run({}, {});
+      expect(db.data.get("jobRuns/trialReminderSweep")).toMatchObject({
+        lastOutcome: "ok",
+        lastSummary: {},
+      });
+      expect(fetch).not.toHaveBeenCalled();
+
+      vi.setSystemTime(RUN);
+      await trialReminderSweep.run({}, {});
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(String(fetch.mock.calls[0][0])).toContain("alice");
+      expect(db.data.get("users/alice")).toMatchObject({
+        subscriptionTier: "pro",
+        subscriptionExpiresAt: RENEWED,
+      });
+      expect(db.data.get("jobRuns/trialReminderSweep")).toMatchObject({
+        lastOutcome: "ok",
+        lastSummary: { renewalsRead: 1, renewalsFailed: 0 },
+      });
+    });
   });
 });

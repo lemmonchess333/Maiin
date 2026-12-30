@@ -219,6 +219,7 @@ describe("rcPurchase", () => {
       const restored = await rcRestore(UID);
       expect(restored.success).toBe(false);
       expect(restored.error).toMatch(/belongs to another Tropos account/);
+      expect(restored.otherAccount).toBe(true);
       expect(restored.error).not.toMatch(/couldn’t|fail|try again/i);
     }
   );

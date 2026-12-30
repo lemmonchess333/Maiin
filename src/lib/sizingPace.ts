@@ -87,6 +87,12 @@ export function longestRunKmText(
   return km ? String(Math.round(distanceIn(km * 1000, unit) * 10) / 10) : "";
 }
 
+/** The two boxes the longest run is typed into, side by side in setup and in
+ *  Run plan. In words: "min" beside "mi" was one letter apart. */
+export const LONGEST_RUN_MINUTES_LABEL = "Longest run, minutes";
+export const longestRunDistanceLabel = (unit: DistanceUnit) =>
+  `Longest run, ${unit === "mi" ? "miles" : "km"}`;
+
 /** Setup's and the run plan editor's lines under the longest run's distance. */
 export const LONGEST_RUN_KM_HELP =
   "Add the distance and your first long run won’t go past it.";

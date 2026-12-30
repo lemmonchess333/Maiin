@@ -226,6 +226,8 @@ export interface RcRestoreOutcome {
   isProActive: boolean;
   /** A sentence for the person. */
   error?: string;
+  /** RevenueCat keeps this Apple Account's Pro with another Tropos account. */
+  otherAccount?: boolean;
   /** The SDK's own text, for logs and telemetry. Never shown. */
   detail?: string;
 }
@@ -412,12 +414,14 @@ export async function rcRestore(appUserID?: string): Promise<RcRestoreOutcome> {
         };
   } catch (err) {
     logger.error("[RevenueCat] restore failed", err);
+    const otherAccount = isOtherAccounts(err);
     return {
       success: false,
       isProActive: false,
-      error: isOtherAccounts(err)
+      error: otherAccount
         ? PENDING_MESSAGE["other-account"]
         : "Couldn’t restore your purchases.",
+      ...(otherAccount && { otherAccount }),
       detail: err instanceof Error ? err.message : String(err),
     };
   }

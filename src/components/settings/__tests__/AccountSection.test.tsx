@@ -47,7 +47,7 @@ vi.mock("@/lib/export", () => ({
   exportRunsCSV: vi.fn(),
   exportMealsCSV: vi.fn(),
   exportBodyweightCSV: vi.fn(),
-  exportAllDataJSON: vi.fn(),
+  exportBackupJson: vi.fn(),
   csvFile: vi.fn(),
   jsonFile: vi.fn(),
 }));
@@ -309,6 +309,22 @@ describe("AccountSection — P0b Apple subscription warning", () => {
     expect(
       screen.queryByText(/Cancel your App Store subscription first/i)
     ).not.toBeInTheDocument();
+  });
+
+  it("names the export that keeps their history, and what it does not hold, before anything goes", () => {
+    useAuthMock.mockReturnValue({
+      user: makeUser(),
+      profile: {},
+      loading: false,
+    });
+    renderSection();
+    fireEvent.click(screen.getByText(/Sign out or delete/i));
+    fireEvent.click(screen.getByRole("button", { name: /^Delete account$/i }));
+    const dialog = screen.getByRole("alertdialog", { name: "Delete account" });
+    expect(dialog).toHaveTextContent(
+      "To keep your history, export a Tropos backup first. It doesn’t hold your photos, goals, plan or posts, so save any progress photos you want to your phone."
+    );
+    expect(dialog).not.toHaveTextContent(/anything you want/);
   });
 
   it("progresses to the DELETE-typing confirmation when the user taps 'Delete anyway'", async () => {

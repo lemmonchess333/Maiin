@@ -92,8 +92,14 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
     setSyncedInitialPlan(initialPlan);
     if (initialPlan) setSelectedPlan(initialPlan);
   }
-  const { loading, error, notice, startCheckout, requiresSignIn } =
-    useProCheckout();
+  const {
+    loading,
+    error,
+    notice,
+    startCheckout,
+    sayNotRestored,
+    requiresSignIn,
+  } = useProCheckout();
   const { user, profile } = useAuth();
   const { isPro } = useSubscription();
   const wasProRef = useRef(isPro);
@@ -209,8 +215,8 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
     if (result.success) {
       toast.success("Purchases restored");
       onClose();
-    } else if (result.error) {
-      toast.error(result.error);
+    } else {
+      sayNotRestored(result);
     }
   };
 

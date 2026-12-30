@@ -1735,6 +1735,7 @@ export default function RunPlanSettings({
               <RollingGoalPicker
                 value={rollingGoal}
                 runningBaseline={draftBaseline}
+                unit={unit}
                 onChange={(next) => {
                   haptic();
                   setRollingGoal(next);

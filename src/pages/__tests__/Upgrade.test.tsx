@@ -58,6 +58,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const purchaseMock = vi.fn();
 const manageSubscriptionMock = vi.fn();
+const restoreMock = vi.fn();
 const isNativeIOSMock = vi.fn();
 const canSellMock = vi.fn();
 
@@ -65,7 +66,7 @@ const syncAfterWebPurchaseMock = vi.fn(async () => {});
 vi.mock("@/lib/purchaseProvider", () => ({
   syncAfterWebPurchase: () => syncAfterWebPurchaseMock(),
   purchase: (...args: unknown[]) => purchaseMock(...args),
-  restorePurchases: vi.fn(),
+  restorePurchases: (...args: unknown[]) => restoreMock(...args),
   manageSubscription: (...args: unknown[]) => manageSubscriptionMock(...args),
   isNativeIOS: () => isNativeIOSMock(),
   canSellInThisBuild: () => canSellMock(),
@@ -147,6 +148,8 @@ import {
 import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
 import { group } from "@/test/localeGrouping";
 import { PRO_PLANS, localizePlans, type ProPlan } from "@/lib/proPlans";
+import { toast } from "sonner";
+import { PENDING_MESSAGE } from "@/lib/checkoutFlow";
 
 function renderPage(entry = "/upgrade", state?: Record<string, unknown>) {
   return render(
@@ -775,6 +778,45 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     renderPage();
     expect(screen.getByText(/Already purchased/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
+  });
+
+  /* The sentence names an address to write to, and a toast went before it
+     could be copied. */
+  it.each(["the offer", "the plans"])(
+    "keeps where Pro is on the page when Restore finds it on another account: %s",
+    async (page) => {
+      isNativeIOSMock.mockReturnValue(true);
+      restoreMock.mockResolvedValueOnce({
+        success: false,
+        error: PENDING_MESSAGE["other-account"],
+        otherAccount: true,
+      });
+      renderPage();
+      if (page === "the plans")
+        fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+      expect(
+        await screen.findByText(PENDING_MESSAGE["other-account"])
+      ).toHaveAttribute("role", "status");
+      expect(toast.error).not.toHaveBeenCalled();
+    }
+  );
+
+  it("says any other Restore that turned nothing on as a toast", async () => {
+    isNativeIOSMock.mockReturnValue(true);
+    restoreMock.mockResolvedValueOnce({
+      success: false,
+      error: "No prior purchases found.",
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "No prior purchases found.",
+        expect.anything()
+      )
+    );
+    expect(screen.queryByText("No prior purchases found.")).toBeNull();
   });
 
   /* An iPhone build without the store (one made without RevenueCat's

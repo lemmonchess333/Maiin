@@ -376,7 +376,7 @@ describe("RunPlanSettings", () => {
     first.unmount();
     renderPage(profile);
     expect(screen.getByLabelText("Minutes a week")).toHaveValue(90);
-    fireEvent.change(screen.getByLabelText("Longest run, min"), {
+    fireEvent.change(screen.getByLabelText("Longest run, minutes"), {
       target: { value: "30" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Save .*plan/ }));
@@ -453,7 +453,7 @@ describe("RunPlanSettings", () => {
       renderPage({ ...baseProfile, uid: "unrecorded-owner" } as UserProfile);
       await raceDay();
       expect(screen.getByLabelText("Minutes a week")).toHaveValue(null);
-      expect(screen.getByLabelText("Longest run, min")).toHaveValue(null);
+      expect(screen.getByLabelText("Longest run, minutes")).toHaveValue(null);
       // A new runner starts from setup's "New to running", not from here.
       expect(
         screen.queryByRole("button", { name: /^I['’]m new to running$/ })
@@ -461,7 +461,7 @@ describe("RunPlanSettings", () => {
       fireEvent.change(screen.getByLabelText("Minutes a week"), {
         target: { value: "60" },
       });
-      fireEvent.change(screen.getByLabelText("Longest run, min"), {
+      fireEvent.change(screen.getByLabelText("Longest run, minutes"), {
         target: { value: "30" },
       });
       fireEvent.click(screen.getByRole("button", { name: /Save .*plan/ }));
@@ -613,7 +613,7 @@ describe("RunPlanSettings", () => {
         target: { value: "150" },
       });
       expect(screen.getByLabelText("Minutes a week")).toHaveValue(150);
-      expect(screen.getByLabelText("Longest run, min")).toHaveValue(72);
+      expect(screen.getByLabelText("Longest run, minutes")).toHaveValue(72);
       expect(screen.queryByText(/Starts from your last block/)).toBeNull();
     });
   });
@@ -716,6 +716,34 @@ describe("RunPlanSettings", () => {
      "Long-run volume") and a 12px caption ("Distance"), and two of them
      sat in cards of their own while the rest sat bare. Every group now
      opens with the compact SectionHeading and none is boxed. */
+  it("gives every distance to choose from in miles to someone who reads them", () => {
+    renderPage({ ...baseProfile, preferredDistanceUnit: "mi" });
+    pickRacePrep();
+    const roads = screen.getByRole("radiogroup", { name: "Race distance" });
+    expect(roads).toHaveTextContent("3.1 mi · 8+ weeks");
+    expect(roads).toHaveTextContent("26.2 mi · ");
+    expect(roads).not.toHaveTextContent(/\bkm\b/);
+    fireEvent.click(
+      within(
+        screen.getByRole("radiogroup", { name: "Ultra distance" })
+      ).getByRole("radio", { name: "50K" })
+    );
+    expect(
+      screen.getByText("31.1 mi · 16+ weeks. No 100-mile plan yet.")
+    ).toBeInTheDocument();
+  });
+
+  it("says how far each ongoing plan's long run goes in the reader's miles", () => {
+    renderPage({ ...baseProfile, preferredDistanceUnit: "mi" });
+    fireEvent.click(screen.getByRole("radio", { name: "Ongoing plan" }));
+    expect(
+      screen.getByRole("button", { name: /Build to 5K/ })
+    ).toHaveTextContent("Up to a long run of 5.0 mi, with");
+    expect(
+      screen.getByRole("button", { name: /Build to 10K/ })
+    ).toHaveTextContent("Up to a long run of 7.5 mi, with");
+  });
+
   /* Run26 (2): an ultra or a trail race runs by effort, so it asks for no
      goal time and saves none; trail is the race's climb, saved in whole
      metres with the goal. */

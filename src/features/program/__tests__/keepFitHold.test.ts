@@ -38,7 +38,9 @@ import {
   keepFitFromHeld,
   keepFitHeldMinutes,
   keepFitTopMinutes,
+  rollingPlanLine,
 } from "../keepFitHold";
+import { ROLLING_GOALS } from "../rollingPlan";
 import type { DatedRun } from "../layoffDetection";
 import type { ProgramState } from "../programTypes";
 import type { RunningBaseline } from "../runningBaseline";
@@ -76,6 +78,22 @@ const held = (
     today: TODAY,
     ...more,
   });
+
+describe("a goal's line", () => {
+  it("gives its long run in the reader's unit, the figure held to it", () => {
+    const line = (...of: Parameters<typeof rollingPlanLine>) =>
+      rollingPlanLine(...of).replaceAll("\u00a0", "~");
+    expect(line("build_5k", null, "km")).toContain("a long run of 8~km,");
+    expect(line("build_5k", null, "mi")).toContain("a long run of 5.0~mi,");
+    expect(line("build_10k", null, "km")).toContain("a long run of 12~km,");
+    expect(line("build_10k", null, "mi")).toContain("a long run of 7.5~mi,");
+    expect(line("keep_fit", null, "km")).toContain("a long run of 10~km,");
+    expect(line("keep_fit", null, "mi")).toContain("a long run of 6.2~mi,");
+    for (const goal of ROLLING_GOALS)
+      for (const baseline of [null, start])
+        expect(line(goal, baseline, "mi")).not.toMatch(/\bkm\b/);
+  });
+});
 
 describe("the top of Keep fit", () => {
   it("is a fifth over a regular runner's start, and nobody else's", () => {

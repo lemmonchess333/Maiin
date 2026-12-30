@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   notice: null as string | null,
   startCheckout: vi.fn(),
   restore: vi.fn(),
+  sayNotRestored: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -53,6 +54,7 @@ vi.mock("@/hooks/useProCheckout", () => ({
     error: null,
     notice: h.notice,
     startCheckout: h.startCheckout,
+    sayNotRestored: h.sayNotRestored,
     requiresSignIn: false,
   }),
 }));
@@ -545,6 +547,16 @@ describe("the trial offer at the end of setup", () => {
         "Couldn’t restore purchases. Try again."
       )
     );
+    expect(screen.getByRole("button", { name: "Restore" })).toBeEnabled();
+  });
+
+  it("stays when Restore turns nothing on, and hands why to the checkout", async () => {
+    phone();
+    const result = { success: false, error: "x", otherAccount: true };
+    h.restore.mockResolvedValue(result);
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() => expect(h.sayNotRestored).toHaveBeenCalledWith(result));
     expect(screen.getByRole("button", { name: "Restore" })).toBeEnabled();
   });
 });

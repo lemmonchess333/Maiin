@@ -47,6 +47,7 @@ import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { ProgramReadiness } from "@/features/program/useProgram";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
+import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { resolveLiftUnit } from "@/lib/liftLoad";
 import type { UserProfile } from "@/lib/auth";
 import { toast } from "@/lib/toast";
@@ -272,6 +273,7 @@ export default function AddLiftingFlow({
               schedule={plan.weekSchedule}
               workouts={plan.programState.workouts}
               runDays={plan.programState.runDays}
+              unit={resolveDistanceUnit(profile.preferredDistanceUnit)}
               draft
             />
           )}

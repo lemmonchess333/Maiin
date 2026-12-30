@@ -689,14 +689,15 @@ describe("NutritionSection — target drift notice", () => {
     renderDrift({});
     const notice = screen.getByText(/Your body has changed since this target/);
     expect(notice.textContent).toContain("\u22120.33 kg/wk"); // what it now is
-    expect(notice.textContent).toContain("\u22120.50 kg/wk"); // what was picked
+    // What was picked, as the pace picker on this screen says it.
+    expect(notice.textContent).toContain("not the 0.5 kg a week you picked");
   });
 
   it("uses pounds for both drift paces and the recalculation action", () => {
     renderDrift({ preferredWeightUnit: "lbs" });
     const notice = screen.getByText(/Your body has changed since this target/);
     expect(notice.textContent).toContain("\u22120.73 lb/wk");
-    expect(notice.textContent).toContain("\u22121.10 lb/wk");
+    expect(notice.textContent).toContain("not the 1 lb a week you picked");
     expect(
       screen.getByRole("button", { name: "Recalculate for 172.0 lb" })
     ).toBeInTheDocument();

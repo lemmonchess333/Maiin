@@ -15,7 +15,7 @@ import {
 import { MemoryRouter } from "react-router-dom";
 import AddLiftingFlow from "../AddLiftingFlow";
 import { buildPlan } from "@/features/program/planBuilder";
-import { localDateString } from "@/lib/dateHelpers";
+import { addLocalDays, localDateString } from "@/lib/dateHelpers";
 import type { UserProfile } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { ProgramReadiness } from "@/features/program/useProgram";
@@ -39,7 +39,10 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 /** A runner on the starter goal, as setup leaves one: no lift days. */
-function runner(): { profile: UserProfile; programState: ProgramState } {
+function runner(more: Partial<Parameters<typeof buildPlan>[0]> = {}): {
+  profile: UserProfile;
+  programState: ProgramState;
+} {
   const plan = buildPlan({
     primaryGoal: "running",
     nutritionPhase: "recomp",
@@ -52,6 +55,7 @@ function runner(): { profile: UserProfile; programState: ProgramState } {
     injuries: [],
     currentDate: localDateString(new Date()),
     preserveHistory: false,
+    ...more,
   });
   return {
     profile: {
@@ -117,6 +121,44 @@ type Payload = {
 beforeEach(() => configureSpy.mockClear());
 
 describe("AddLiftingFlow", () => {
+  it("draws the week's long run in the reader's miles", () => {
+    const { profile, programState } = runner({
+      runMode: "race_prep",
+      raceGoal: {
+        distance: "marathon",
+        targetDate: localDateString(addLocalDays(new Date(), 200)),
+      },
+      runningBaseline: {
+        version: 1,
+        experience: "regular",
+        weeklyMinutes: 200,
+        longestRunMinutes: 90,
+        longestRunKm: 15,
+        confirmedAt: localDateString(new Date()),
+        source: "self_reported",
+      },
+    });
+    render(
+      <MemoryRouter>
+        <AddLiftingFlow
+          profile={{ ...profile, preferredDistanceUnit: "mi" }}
+          programState={programState}
+          readiness="ready"
+          recentRuns={null}
+          lastSets={null}
+          historyPending={false}
+          refreshProfile={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "2" }));
+    // The plan's Sunday run is its long one.
+    const sunday = button(/^Sun: .*run/);
+    if (sunday.getAttribute("aria-pressed") !== "true") fireEvent.click(sunday);
+    expect(document.body).toHaveTextContent(/RunLong \d+(\.\d)? mi/);
+    expect(document.body).not.toHaveTextContent(/Long \d+K/);
+  });
+
   it("asks setup's three questions in order, and adds lifting around the runs", async () => {
     const { profile, refreshProfile } = setup();
     expect(

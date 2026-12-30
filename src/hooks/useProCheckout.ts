@@ -27,7 +27,11 @@ import { useState, useCallback, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { toast } from "@/lib/toast";
 import { useAuth } from "@/lib/auth";
-import { purchase, type CheckoutEntryPoint } from "@/lib/purchaseProvider";
+import {
+  purchase,
+  type CheckoutEntryPoint,
+  type PurchaseResult,
+} from "@/lib/purchaseProvider";
 import { isNativeIOS } from "@/lib/purchaseProvider";
 import {
   SIGN_IN_MESSAGE,
@@ -91,6 +95,10 @@ export interface UseProCheckoutResult {
     plan: PlanId,
     options?: StartCheckoutOptions
   ) => Promise<PurchaseOutcome | null>;
+  /** Says why Restore turned nothing on. Whose Pro it is stays on the page
+   *  as `notice`, where a purchase says it: it names an address to write to,
+   *  and a toast goes before that can be copied. The rest is a toast. */
+  sayNotRestored: (result: PurchaseResult) => void;
   /** True when the auth context has no user — callers can flip the
    *  CTA label to "Sign in to start Pro" rather than rendering a
    *  disabled button with no explanation. */
@@ -215,9 +223,18 @@ export function useProCheckout(): UseProCheckoutResult {
     [user, location.pathname, send]
   );
 
+  const sayNotRestored = useCallback(
+    (result: PurchaseResult) => {
+      if (result.otherAccount) send({ type: "heldElsewhere" });
+      else if (result.error) toast.error(result.error);
+    },
+    [send]
+  );
+
   return {
     ...checkoutView(state),
     startCheckout,
+    sayNotRestored,
     requiresSignIn: !user,
   };
 }

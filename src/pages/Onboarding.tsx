@@ -161,7 +161,7 @@ import {
 } from "@/lib/liftRules";
 import { lighterWeeksScheduled } from "@/features/program/weekPrescription";
 import RevealLifting from "@/components/onboarding/RevealLifting";
-import { finishTimeLabel } from "@/lib/runLabels";
+import { finishTimeLabel, runTemplateName } from "@/lib/runLabels";
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import { Check, ChevronRight, UserRound, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -196,14 +196,12 @@ import { isRoadDistance } from "@/features/program/runPlanTiming";
 import UltraDistanceChoice from "@/components/program/UltraDistanceChoice";
 import RaceClimbField from "@/components/program/RaceClimbField";
 import { climbFieldText, parseClimbField } from "@/lib/raceClimb";
-import {
-  deviceDistanceUnit,
-  distanceUnitLabel,
-  type DistanceUnit,
-} from "@/lib/distanceUnits";
+import { deviceDistanceUnit, type DistanceUnit } from "@/lib/distanceUnits";
 import {
   LONGEST_RUN_KM_HELP,
   LONGEST_RUN_KM_OFF,
+  LONGEST_RUN_MINUTES_LABEL,
+  longestRunDistanceLabel,
   longestRunKmFromText,
   longestRunKmText,
   longRunPaceSPerKm,
@@ -1328,12 +1326,8 @@ export default function Onboarding() {
      saves with. One object per plan, since the season's weeks are kept
      against it (`usePlanShape`). */
   const revealProfile = useMemo(
-    () =>
-      ({
-        ...plan.profileUpdates,
-        preferredDistanceUnit: distanceUnit,
-      }) as unknown as UserProfile,
-    [plan, distanceUnit]
+    () => plan.profileUpdates as unknown as UserProfile,
+    [plan]
   );
   const limitationChanges = useMemo(
     () => injuryChanges(plan.programState.workouts, injuries),
@@ -1378,6 +1372,7 @@ export default function Onboarding() {
         runTimeLimits: profile?.runTimeLimits,
         easyPaceSPerKm,
         injuries,
+        distanceUnit,
       }),
     [
       raceDistance,
@@ -1392,6 +1387,7 @@ export default function Onboarding() {
       profile?.runTimeLimits,
       easyPaceSPerKm,
       injuries,
+      distanceUnit,
     ]
   );
   /** The plan with no race date being saved, if any (Run24 (3)). */
@@ -2186,14 +2182,14 @@ export default function Onboarding() {
               },
               {
                 key: "longestRunMinutes",
-                label: "Longest run, min",
+                label: LONGEST_RUN_MINUTES_LABEL,
                 placeholder: "30",
                 value: runningLongestMinutes,
                 set: setRunningLongestMinutes,
               },
               {
                 key: "longestRunKm",
-                label: `Longest run, ${distanceUnitLabel(distanceUnit)}`,
+                label: longestRunDistanceLabel(distanceUnit),
                 placeholder: "Optional",
                 value: runningLongestDistance,
                 set: setRunningLongestDistance,
@@ -2479,6 +2475,7 @@ export default function Onboarding() {
           freeRunning={freeRunning}
           easyPaceSPerKm={longRunPace}
           intervalPaceSPerKm={intervalPaceSPerKm}
+          unit={distanceUnit}
         />
       )}
     </>
@@ -2620,8 +2617,10 @@ export default function Onboarding() {
           // buttons left four lines of the agreement, so there (in em, which
           // follows the text) the page scrolls as one, as the trial offer's
           // does.
+          // Closer set than the other steps, so that how to withdraw and
+          // the policy are on the screen as it opens.
           agreementAsked &&
-            "@max-[14em]:flex-none @max-[14em]:overflow-visible @max-[14em]:pb-6"
+            "pt-3 space-y-3 @max-[14em]:flex-none @max-[14em]:overflow-visible @max-[14em]:pb-6"
         )}
       >
         {revealCover && <div aria-hidden="true" className="reveal-clock" />}
@@ -2656,7 +2655,14 @@ export default function Onboarding() {
               </>
             )}
             <div
-              className={revealCover ? "space-y-1.5" : "setup-prompt space-y-3"}
+              className={
+                revealCover
+                  ? "space-y-1.5"
+                  : cn(
+                      "setup-prompt",
+                      agreementAsked ? "space-y-2" : "space-y-3"
+                    )
+              }
             >
               <h1
                 ref={headingRef}
@@ -2706,7 +2712,8 @@ export default function Onboarding() {
                     "text-base",
                     revealCover
                       ? "font-medium text-stage-foreground/85"
-                      : "text-muted-foreground"
+                      : "text-muted-foreground",
+                    agreementAsked && "leading-snug text-wrap"
                   )}
                 >
                   {declinedHere
@@ -2832,6 +2839,7 @@ export default function Onboarding() {
                 freeRunning={freeRunning}
                 easyPaceSPerKm={longRunPace}
                 intervalPaceSPerKm={intervalPaceSPerKm}
+                unit={distanceUnit}
               />
               <LiftWeekQuestion
                 labelled
@@ -2998,6 +3006,7 @@ export default function Onboarding() {
                   <RollingGoalPicker
                     value={rollingGoal}
                     runningBaseline={planRunningBaseline ?? null}
+                    unit={distanceUnit}
                     onChange={setRollingGoal}
                   />
                   <div className="space-y-2">
@@ -3035,6 +3044,7 @@ export default function Onboarding() {
                   />
                   <UltraDistanceChoice
                     distance={raceDistance}
+                    unit={distanceUnit}
                     onChange={(next) => {
                       setRaceDistance(next);
                       forgetPickedRace();
@@ -3203,6 +3213,7 @@ export default function Onboarding() {
                   freeRunning={freeRunning}
                   easyPaceSPerKm={longRunPace}
                   intervalPaceSPerKm={intervalPaceSPerKm}
+                  unit={distanceUnit}
                 />
               </details>
             </div>
@@ -3229,10 +3240,17 @@ export default function Onboarding() {
                 />
               )
             ) : (
-              <div className="space-y-4">
-                <p className="text-base">{HEALTH_CONSENT_COPY.use}</p>
-                <p className="text-base">{HEALTH_CONSENT_COPY.withdraw}</p>
-                <HealthConsentPolicyLink />
+              <div className="space-y-3">
+                {/* The policy ends this paragraph, not the page: there it was
+                    under I agree on most phones. */}
+                <p className="text-base leading-snug text-wrap">
+                  {HEALTH_CONSENT_COPY.use} <HealthConsentPolicyLink inText />
+                </p>
+                <p className="text-base leading-snug text-wrap">
+                  {/* The way there is one name: it never starts a line
+                      with ›. */}
+                  {HEALTH_CONSENT_COPY.withdraw.replace(" ›", "\u00a0›")}
+                </p>
               </div>
             ))}
           {step === 4 && (
@@ -3511,6 +3529,7 @@ export default function Onboarding() {
                 freeRunning={freeRunning}
                 easyPaceSPerKm={longRunPace}
                 intervalPaceSPerKm={intervalPaceSPerKm}
+                unit={distanceUnit}
               />
               {runningFirst
                 ? !firstRunOnOpenDay && (
@@ -3526,12 +3545,13 @@ export default function Onboarding() {
                             : "Your running setup"}
                       </SectionLabel>
                       <h2 className="text-xl font-bold">
-                        {firstRunTemplate?.name ??
-                          (effectiveRunMode === "race_prep"
+                        {firstRunTemplate
+                          ? runTemplateName(firstRunTemplate.name, distanceUnit)
+                          : effectiveRunMode === "race_prep"
                             ? `${racePreview.distanceLabel} plan`
                             : savedRollingGoal
                               ? ROLLING_GOAL_NAMES[savedRollingGoal]
-                              : "Just log runs")}
+                              : "Just log runs"}
                       </h2>
                       <p className="text-sm text-muted-foreground">
                         <InlineNumerals>
@@ -3749,7 +3769,7 @@ export default function Onboarding() {
                     return (
                       <p className="text-xs text-muted-foreground">
                         {activityConfirmed
-                          ? "Choose what lifting should help with to continue."
+                          ? "Choose your lifting goal to continue."
                           : "Choose how you train to continue."}
                       </p>
                     );
@@ -3788,7 +3808,7 @@ export default function Onboarding() {
                        sentence was too long to follow. */
                     let next: string | null = null;
                     if (asksRace && raceEntry === undefined)
-                      next = "Choose race or on your own to continue.";
+                      next = "Say if it’s a race or on your own to continue.";
                     else if (asksRace && racePreview.status === "invalid")
                       next = "Choose a future race date to continue.";
                     else if (runningLongestKmOff)

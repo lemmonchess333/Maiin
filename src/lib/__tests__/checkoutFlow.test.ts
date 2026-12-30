@@ -35,6 +35,7 @@ const STATES: Record<string, CheckoutState> = {
 const EVENTS: Record<string, CheckoutEvent> = {
   start: { type: "start", plan: "monthly", signedIn: true },
   startSignedOut: { type: "start", plan: "monthly", signedIn: false },
+  heldElsewhere: { type: "heldElsewhere" },
   ...Object.fromEntries(
     Object.entries(OUTCOMES).map(([name, outcome]) => [
       `settled:${name}`,
@@ -47,6 +48,7 @@ const EVENTS: Record<string, CheckoutEvent> = {
 const NOT_BUYING: Record<string, CheckoutState | "same"> = {
   start: { kind: "buying", plan: "monthly" },
   startSignedOut: { kind: "signInNeeded" },
+  heldElsewhere: { kind: "waiting", pending: "other-account" },
   "settled:bought": "same",
   "settled:redirected": "same",
   "settled:cancelled": "same",
@@ -64,6 +66,7 @@ const TABLE: Record<string, Record<string, CheckoutState | "same">> = {
   buying: {
     start: "same",
     startSignedOut: "same",
+    heldElsewhere: "same",
     "settled:bought": { kind: "idle" },
     "settled:redirected": { kind: "idle" },
     "settled:cancelled": { kind: "idle" },

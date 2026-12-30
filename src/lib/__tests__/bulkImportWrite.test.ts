@@ -19,6 +19,7 @@ import {
   seedFirestore,
 } from "@/test/firestoreHarness";
 import {
+  BULK_IMPORT_BATCH_CHARS,
   BULK_IMPORT_BATCH_SIZE,
   commitBulkImportWrites,
   type BulkImportEntry,
@@ -103,6 +104,25 @@ describe("commitBulkImportWrites", () => {
     expect(queueMocks.queueDurableWritesBatch).toHaveBeenCalledWith(
       "u-1",
       entries.slice(BULK_IMPORT_BATCH_SIZE)
+    );
+  });
+
+  it("closes a batch before it is more than a commit can carry", async () => {
+    const entries = makeEntries(7).map((entry) => ({
+      ...entry,
+      data: { ...entry.data, trace: "x".repeat(BULK_IMPORT_BATCH_CHARS / 2.5) },
+    }));
+    await commitBulkImportWrites("u-1", entries);
+    expect(batchLog().map((batch) => batch.length)).toEqual([2, 2, 2, 1]);
+  });
+
+  it("says what to do when the connection goes and the phone has no room for the rest", async () => {
+    failNextFirestore("commit", { code: "unavailable" });
+    queueMocks.queueDurableWritesBatch.mockImplementationOnce(() => {
+      throw new Error("Free device storage");
+    });
+    await expect(commitBulkImportWrites("u-1", makeEntries(3))).rejects.toThrow(
+      "Couldn’t finish. Check your connection and choose the file again. Nothing will be added twice."
     );
   });
 

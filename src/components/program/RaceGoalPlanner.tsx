@@ -25,7 +25,11 @@ import {
   isTrainableRaceEvent,
   type SpaceDef,
 } from "@/features/spaces/spaceDefs";
-import type { RaceDistance, RaceGoalPlannerState } from "@/lib/raceGoalPlanner";
+import {
+  raceLength,
+  type RaceDistance,
+  type RaceGoalPlannerState,
+} from "@/lib/raceGoalPlanner";
 import {
   goalDayName,
   RACE_GOAL_ENTRY_OPTIONS,
@@ -48,19 +52,20 @@ import type { DistanceUnit } from "@/lib/distanceUnits";
    with its length and the weeks a full build takes (`getRaceMinWeeks`). The
    ultras are a row of their own below (Run26 (2)): no photograph of one is
    licensed yet. */
-const DISTANCE_OPTIONS: PhotoChoice<RoadRaceDistance>[] = (
-  [
-    ["5k", "5K", "5 km"],
-    ["10k", "10K", "10 km"],
-    ["half", "Half", "21.1 km"],
-    ["marathon", "Marathon", "42.2 km"],
-  ] as const
-).map(([value, label, km]) => ({
-  value,
-  label,
-  fact: `${km} · ${getRaceMinWeeks(value)}+ weeks`,
-  photo: PLAN_DISTANCE_PHOTOS[value],
-}));
+const distanceOptions = (unit: DistanceUnit): PhotoChoice<RoadRaceDistance>[] =>
+  (
+    [
+      ["5k", "5K"],
+      ["10k", "10K"],
+      ["half", "Half"],
+      ["marathon", "Marathon"],
+    ] as const
+  ).map(([value, label]) => ({
+    value,
+    label,
+    fact: `${raceLength(value, unit)} · ${getRaceMinWeeks(value)}+ weeks`,
+    photo: PLAN_DISTANCE_PHOTOS[value],
+  }));
 
 interface RaceGoalPlannerProps {
   distance: RaceDistance;
@@ -87,7 +92,8 @@ interface RaceGoalPlannerProps {
   /** Run26 (2): the race's total climb, as typed. */
   climbText: string;
   onClimbTextChange: (next: string) => void;
-  /** The reader's unit: the climb is typed in metres or feet. */
+  /** The reader's unit: a race's length is given in it, and the climb typed
+   *  in metres or feet. */
   unit: DistanceUnit;
   /** A line under Distance when the distance chosen took the race off the
    *  plan (`droppedRaceNotice`); null for none. */
@@ -158,12 +164,13 @@ export default function RaceGoalPlanner({
         <SectionHeading size="compact">Distance</SectionHeading>
         <PhotoChoiceCards<RoadRaceDistance>
           ariaLabel="Race distance"
-          options={DISTANCE_OPTIONS}
+          options={distanceOptions(unit)}
           value={isRoadDistance(distance) ? distance : null}
           onChange={onDistanceChange}
         />
         <UltraDistanceChoice
           distance={distance}
+          unit={unit}
           onChange={onDistanceChange}
           labelClassName="text-sm text-muted-foreground"
         />

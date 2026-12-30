@@ -917,44 +917,51 @@ describe("inspect the generated week", () => {
    minutes only at the runner's own confirmed pace. The first-run line said
    "80 min" for a 15 km long run, the template's 5:20 /km. */
 describe("the first planned run's dose", () => {
-  it("states a long run's distance, not someone else's minutes", () => {
-    saveOnboardingDraft("setup-test", {
-      ...draft,
-      primaryGoal: "running",
-      trainingActivity: "running",
-    });
-    const build = planning.buildOnboardingPlan;
-    const builder = vi
-      .spyOn(planning, "buildOnboardingPlan")
-      .mockImplementation((...args) => {
-        const plan = build(...args);
-        const today = localDateString();
-        return {
-          ...plan,
-          programState: {
-            ...plan.programState,
-            runDays: [
-              {
-                id: "runday_first",
-                dayIndex: parseLocalDate(today).getDay(),
-                date: today,
-                weekKey: localWeekKey(parseLocalDate(today)),
-                templateId: "long_15k",
-                type: "long",
-                completed: false,
-                status: "planned",
-              },
-            ],
-          },
-        };
+  it.each([
+    ["en-GB", "Long 15K", /15 km · /],
+    ["en-US", "Long 9.3 mi", /9\.3 mi · /],
+  ])(
+    "states a long run's distance, not someone else's minutes (%s)",
+    (language, name, distance) => {
+      setDeviceLanguage(language);
+      saveOnboardingDraft("setup-test", {
+        ...draft,
+        primaryGoal: "running",
+        trainingActivity: "running",
       });
-    open();
-    const preview = screen.getByRole("region", { name: "First run preview" });
-    expect(preview).toHaveTextContent("Long 15K");
-    expect(preview).toHaveTextContent(/15 km · /);
-    expect(preview).not.toHaveTextContent(/\d+ min/);
-    builder.mockRestore();
-  });
+      const build = planning.buildOnboardingPlan;
+      const builder = vi
+        .spyOn(planning, "buildOnboardingPlan")
+        .mockImplementation((...args) => {
+          const plan = build(...args);
+          const today = localDateString();
+          return {
+            ...plan,
+            programState: {
+              ...plan.programState,
+              runDays: [
+                {
+                  id: "runday_first",
+                  dayIndex: parseLocalDate(today).getDay(),
+                  date: today,
+                  weekKey: localWeekKey(parseLocalDate(today)),
+                  templateId: "long_15k",
+                  type: "long",
+                  completed: false,
+                  status: "planned",
+                },
+              ],
+            },
+          };
+        });
+      open();
+      const preview = screen.getByRole("region", { name: "First run preview" });
+      expect(preview).toHaveTextContent(name);
+      expect(preview).toHaveTextContent(distance);
+      expect(preview).not.toHaveTextContent(/\d+ min/);
+      builder.mockRestore();
+    }
+  );
 });
 
 /* Everything the profile learns about a person has to come FROM them.
@@ -1093,7 +1100,7 @@ describe("kilometres or miles", () => {
     open();
     expect(unit("mi")).toBeChecked();
     toRace();
-    expect(screen.getByLabelText("Longest run, mi")).toBeInTheDocument();
+    expect(screen.getByLabelText("Longest run, miles")).toBeInTheDocument();
   });
 
   it("reads what was already typed as the same distance in the other unit", () => {
@@ -1103,7 +1110,7 @@ describe("kilometres or miles", () => {
     fireEvent.change(screen.getByLabelText("Minutes a week"), {
       target: { value: "200" },
     });
-    fireEvent.change(screen.getByLabelText("Longest run, min"), {
+    fireEvent.change(screen.getByLabelText("Longest run, minutes"), {
       target: { value: "90" },
     });
     fireEvent.change(screen.getByLabelText("Longest run, km"), {
@@ -1115,9 +1122,143 @@ describe("kilometres or miles", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(unit("mi"));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByLabelText("Longest run, mi")).toHaveValue("10");
+    expect(screen.getByLabelText("Longest run, miles")).toHaveValue("10");
     expect(screen.getByLabelText("Total climb (optional)")).toHaveValue("984");
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
+  /** A kilometre in what a person reads: "15 km", "5:20 /km", "Long 15K".
+   *  Not the unit's own choice, nor a race's name ("50K"). */
+  const KILOMETRES = /[\d/] ?km|kilomet|Long \d+K/;
+  const page = () => (document.body.textContent ?? "").replace(/\s+/g, " ");
+
+  it("keeps to miles while a US phone picks its running", () => {
+    setDeviceLanguage("en-US");
+    toRunning();
+    fireEvent.click(screen.getByRole("radio", { name: "Ongoing plan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    // What each goal's weeks reach, on its card.
+    expect(page()).toContain("Easy weeks up to a long run of 6.2 mi, with");
+    expect(page()).toContain("Up to a long run of 5.0 mi, with");
+    expect(page()).toContain("Up to a long run of 7.5 mi, with");
+    // The draft week, its long run named and measured the same way.
+    fireEvent.click(screen.getByRole("button", { name: /^Build to 10K/ }));
+    fireEvent.change(screen.getByLabelText("Longest run, miles"), {
+      target: { value: "6.5" },
+    });
+    const drafted: string[] = [];
+    for (const day of screen.getAllByRole("button", { name: /^\w{3}: run$/ })) {
+      if (day.getAttribute("aria-pressed") !== "true") fireEvent.click(day);
+      drafted.push(page());
+    }
+    expect(drafted.join(" ")).toMatch(/Long \d+\.\d mi/);
+    for (const week of drafted) expect(week).not.toMatch(KILOMETRES);
+  });
+
+  it.each([
+    ["Race distance", "Full", /long run gets to (about )?\d+(\.\d)? mi/],
+    ["Ultra distance", "50K", /31\.1 mi · /],
+  ])(
+    "previews a race plan in miles, near or far: %s, %s",
+    (group, distance, miles) => {
+      setDeviceLanguage("en-US");
+      toRunning();
+      toRace();
+      fireEvent.click(screen.getByRole("radio", { name: "On my own" }));
+      for (const [label, value] of [
+        ["Minutes a week", "200"],
+        ["Longest run, minutes", "90"],
+        ["Longest run, miles", "9"],
+      ] as const)
+        fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      fireEvent.click(
+        within(screen.getByRole("radiogroup", { name: group })).getByRole(
+          "radio",
+          { name: distance }
+        )
+      );
+      const said = [30, 100, 300].map((days) => {
+        fireEvent.change(screen.getByLabelText(SETUP.raceDate), {
+          target: { value: localDateString(addLocalDays(new Date(), days)) },
+        });
+        return page();
+      });
+      for (const text of said) expect(text).not.toMatch(KILOMETRES);
+      expect(said.join(" ")).toMatch(miles);
+      // An ultra asks its climb, in feet.
+      if (group === "Ultra distance")
+        expect(
+          screen.getByLabelText("Total climb (optional)").parentElement
+        ).toHaveTextContent(/^ft$/);
+    }
+  );
+
+  it.each([
+    [
+      "a race plan",
+      { runMode: "race_prep", raceTargetDate: RACE_DATE, raceEntry: "race" },
+    ],
+    ["an ongoing plan", { runMode: "freeform", rollingGoal: "build_10k" }],
+  ] as const)(
+    "draws the week in miles on every step that shows it: %s",
+    (_, plan) => {
+      setDeviceLanguage("en-US");
+      // The lifting days, the kit and the review.
+      for (const step of [1, 2, 7]) {
+        localStorage.clear();
+        saveOnboardingDraft("setup-test", {
+          ...draft,
+          ...plan,
+          step,
+          activityConfirmed: true,
+          trainingActivity: "both",
+          raceDistance: "marathon",
+          runningWeekMinutes: "200",
+          runningLongestMinutes: "90",
+          runningLongestDistance: "9",
+        });
+        open();
+        // The plan's Sunday run is its long one.
+        const sunday = screen.getByRole("button", {
+          name: /^Sun: .*run/,
+          hidden: true,
+        });
+        if (sunday.getAttribute("aria-pressed") !== "true")
+          fireEvent.click(sunday);
+        expect(page()).toMatch(/Sun · RunLong \d+(\.\d)? mi/);
+        expect(page()).not.toMatch(KILOMETRES);
+        cleanup();
+      }
+    }
+  );
+
+  it("reveals a race plan in miles: its season, its week and its target", async () => {
+    setDeviceLanguage("en-US");
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      primaryGoal: "running",
+      trainingActivity: "running",
+      activityConfirmed: true,
+      runMode: "race_prep",
+      raceDistance: "marathon",
+      raceTargetDate: RACE_DATE,
+      raceEntry: "race",
+      runningWeekMinutes: "200",
+      runningLongestMinutes: "90",
+      runningLongestDistance: "9",
+    });
+    open();
+    // The season is worked out after the first paint.
+    const weeks = await screen.findByRole("slider", {
+      name: "Weeks of your plan",
+    });
+    await waitFor(() => expect(page()).toMatch(/Long run \d+(\.\d)? mi/));
+    const count = Number(weeks.getAttribute("aria-valuemax"));
+    for (let i = 0; i < count; i++) {
+      expect(page()).not.toMatch(KILOMETRES);
+      fireEvent.keyDown(weeks, { key: "ArrowRight" });
+    }
+    expect(page()).toMatch(/Set for 3 runs a week, about \d+ mi\b/);
   });
 });
 
@@ -1133,7 +1274,7 @@ describe("what a held step is waiting for", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Run + strength" }));
     expect(
-      foot().getByText("Choose what lifting should help with to continue.")
+      foot().getByText("Choose your lifting goal to continue.")
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
     expect(foot().queryByText(/to continue\.$/)).toBeNull();
@@ -1148,13 +1289,13 @@ describe("what a held step is waiting for", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     const line = () => foot().getByText(/to continue\.$/).textContent;
-    expect(line()).toBe("Choose race or on your own to continue.");
+    expect(line()).toBe("Say if it’s a race or on your own to continue.");
     fireEvent.click(screen.getByRole("radio", { name: "On my own" }));
     expect(line()).toBe("Add your minutes a week and longest run to continue.");
     fireEvent.change(screen.getByLabelText("Minutes a week"), {
       target: { value: "200" },
     });
-    fireEvent.change(screen.getByLabelText("Longest run, min"), {
+    fireEvent.change(screen.getByLabelText("Longest run, minutes"), {
       target: { value: "60" },
     });
     expect(foot().queryByText(/to continue\.$/)).toBeNull();
@@ -1205,7 +1346,7 @@ describe("a race with or without its date", () => {
     fireEvent.change(screen.getByLabelText("Minutes a week"), {
       target: { value: "90" },
     });
-    fireEvent.change(screen.getByLabelText("Longest run, min"), {
+    fireEvent.change(screen.getByLabelText("Longest run, minutes"), {
       target: { value: "30" },
     });
     expect(
@@ -1236,7 +1377,7 @@ describe("a race with or without its date", () => {
     fireEvent.change(screen.getByLabelText("Minutes a week"), {
       target: { value: "60" },
     });
-    fireEvent.change(screen.getByLabelText("Longest run, min"), {
+    fireEvent.change(screen.getByLabelText("Longest run, minutes"), {
       target: { value: "90" },
     });
     // The longest run is part of the week.
@@ -1244,7 +1385,7 @@ describe("a race with or without its date", () => {
     expect(
       screen.getByText(/The longest run is part of the week/)
     ).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Longest run, min"), {
+    fireEvent.change(screen.getByLabelText("Longest run, minutes"), {
       target: { value: "30" },
     });
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
@@ -1262,7 +1403,7 @@ describe("a race with or without its date", () => {
     fireEvent.change(screen.getByLabelText("Minutes a week"), {
       target: { value: "200" },
     });
-    fireEvent.change(screen.getByLabelText("Longest run, min"), {
+    fireEvent.change(screen.getByLabelText("Longest run, minutes"), {
       target: { value: "90" },
     });
     const next = () => screen.getByRole("button", { name: "Continue" });
@@ -3306,10 +3447,13 @@ describe("the agreement to store health details", () => {
     expect(
       screen.queryByRole("heading", { name: "Anything to work around?" })
     ).not.toBeInTheDocument();
-    // The policy can be read before agreeing, from the step itself.
-    expect(
-      screen.getByRole("link", { name: HEALTH_CONSENT_COPY.policy })
-    ).toHaveAttribute("href", "/privacy");
+    // The policy can be read before agreeing, from the step itself: at the
+    // end of a sentence, where a phone still has room for it.
+    const policy = screen.getByRole("link", {
+      name: HEALTH_CONSENT_COPY.policy,
+    });
+    expect(policy).toHaveAttribute("href", "/privacy");
+    expect(screen.getByText(HEALTH_CONSENT_COPY.use)).toContainElement(policy);
     fireEvent.click(screen.getByRole("button", { name: SETUP.agreeHealth }));
     expect(
       screen.getByRole("heading", { name: "Anything to work around?" })

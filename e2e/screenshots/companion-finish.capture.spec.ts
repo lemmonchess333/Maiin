@@ -129,7 +129,7 @@ for (const budget of [null, 30] as const) {
         await expect(minutes).toBeVisible({ timeout: 1_000 });
       }).toPass({ timeout: 30_000 });
       await minutes.fill("90");
-      await page.getByLabel("Longest run, min", { exact: true }).fill("30");
+      await page.getByLabel("Longest run, minutes", { exact: true }).fill("30");
       const baseline = page.getByRole("region", {
         name: "Running starting point",
       });

@@ -667,8 +667,9 @@ function AccountSectionContent({
                 This permanently deletes your account, workouts, meals, runs,
                 photos, and public social content. Limited billing and safety
                 records are retained for their stated periods in our privacy
-                policy. This cannot be undone. Export anything you want to keep
-                first.
+                policy. This cannot be undone. To keep your history, export a
+                Tropos backup first. It doesn’t hold your photos, goals, plan or
+                posts, so save any progress photos you want to your phone.
               </p>
               {busy && (
                 <p role="status" className="text-sm text-muted-foreground">

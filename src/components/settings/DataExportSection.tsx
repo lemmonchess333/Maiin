@@ -20,13 +20,25 @@ interface DataExportSectionProps {
   emailsLive?: boolean;
 }
 
-const EXPORTS = [
+const EXPORTS: readonly {
+  label: string;
+  key: "workouts" | "runs" | "meals" | "bodyweight" | "backup";
+  name: string;
+  description?: string;
+}[] = [
   { label: "Export workouts", key: "workouts", name: "Workouts" },
   { label: "Export runs", key: "runs", name: "Runs" },
   { label: "Export meals", key: "meals", name: "Meals" },
   { label: "Export bodyweight", key: "bodyweight", name: "Bodyweight" },
-  { label: "Export all data", key: "all", name: "All data" },
-] as const;
+  {
+    label: "Export a Tropos backup",
+    key: "backup",
+    name: "Backup",
+    // What `BACKUP_KINDS` holds, and what a person could take it to hold.
+    description:
+      "One file with your workouts, runs, food, weight, water, routines, routes, shoes and weekly check-ins. Photos, goals, your plan and your posts aren’t in it",
+  },
+];
 
 /**
  * Hand an export to the person and say how it went. On the iPhone that is
@@ -67,11 +79,12 @@ export default function DataExportSection({
 
   return (
     <SettingsGroup title="Export">
-      {EXPORTS.map(({ label, key, name }) => (
+      {EXPORTS.map(({ label, key, name, description }) => (
         <SettingsRow
           key={key}
           icon={Download}
           label={label}
+          description={description}
           value={exporting === key ? "Exporting…" : undefined}
           chevron={false}
           disabled={exporting !== null}
@@ -80,13 +93,10 @@ export default function DataExportSection({
             setExporting(key);
             try {
               const exp = await import("@/lib/export");
-              if (key === "all") {
-                const json = await exp.exportAllDataJSON(user.uid);
+              if (key === "backup") {
+                const json = await exp.exportBackupJson(user.uid);
                 await deliver(
-                  exp.jsonFile(
-                    json,
-                    `tropos-all-data-${localDateString()}.json`
-                  ),
+                  exp.jsonFile(json, `tropos-backup-${localDateString()}.json`),
                   name
                 );
               } else {
@@ -104,7 +114,12 @@ export default function DataExportSection({
                 );
               }
             } catch (err) {
-              toast.error("Couldn’t export your data. Try again.");
+              // A backup is read from the server, so it is never half of one.
+              toast.error(
+                key === "backup"
+                  ? "Couldn’t export your backup. Check your connection and try again."
+                  : "Couldn’t export your data. Try again."
+              );
               logger.error(err);
             }
             setExporting(null);

@@ -62,7 +62,10 @@ export type CheckoutEvent =
   /** Start Pro was tapped. */
   | { type: "start"; plan: PlanId; signedIn: boolean }
   /** The purchase came back. */
-  | { type: "settled"; outcome: PurchaseOutcome };
+  | { type: "settled"; outcome: PurchaseOutcome }
+  /** Restore was told this Apple Account's Pro is another Tropos account's,
+   *  as a purchase can be: the same sentence, in the same place. */
+  | { type: "heldElsewhere" };
 
 export const SIGN_IN_MESSAGE = "Sign in to start Pro.";
 
@@ -94,6 +97,10 @@ export function checkoutTransition(
       ? { kind: "buying", plan: event.plan }
       : { kind: "signInNeeded" };
   }
+  if (event.type === "heldElsewhere")
+    return state.kind === "buying"
+      ? state
+      : { kind: "waiting", pending: "other-account" };
   if (state.kind !== "buying") return state;
   const { outcome } = event;
   switch (outcome.kind) {

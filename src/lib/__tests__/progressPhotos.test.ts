@@ -309,16 +309,33 @@ describe("uploadProgressPhoto", () => {
     vi.stubGlobal("crypto", webcrypto);
     vi.stubGlobal("Blob", NodeBlob);
     vi.stubGlobal(
-      "createImageBitmap",
-      vi.fn(async () => ({ width: 16, height: 16 }))
+      "Image",
+      class {
+        onload: (() => void) | null = null;
+        naturalWidth = 3024;
+        naturalHeight = 4032;
+        set src(_url: string) {
+          queueMicrotask(() => this.onload?.());
+        }
+      }
     );
+    URL.createObjectURL = vi.fn(() => "blob:picked");
+    URL.revokeObjectURL = vi.fn();
+    const drawImage = vi.fn();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-      drawImage: vi.fn(),
+      drawImage,
     } as never);
+    /* As WKWebView: a type it cannot write comes back as a PNG, and a
+       photo's PNG is several megabytes. */
     vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
-      (callback) =>
-        callback(new Blob(["compressed image"], { type: "image/webp" }))
+      (callback, type) =>
+        callback(
+          type === "image/jpeg"
+            ? new Blob(["a small jpeg"], { type })
+            : new Blob(["a png, ".repeat(1000)], { type: "image/png" })
+        )
     );
+    return { drawImage };
   }
   const file = () => new File(["source"], "p.jpg", { type: "image/jpeg" });
 
@@ -334,6 +351,20 @@ describe("uploadProgressPhoto", () => {
       pose: "side",
       visibility: "private",
       encryptionVersion: 2,
+    });
+  });
+
+  it("uploads a JPEG no longer than 1920 px, which every phone can write", async () => {
+    const { drawImage } = prepareImage();
+    const { image } = await uploadProgressPhoto("u1", file(), {
+      date: "2026-06-20",
+      pose: "front",
+    });
+    expect(image.type).toBe("image/jpeg");
+    expect(await image.text()).toBe("a small jpeg");
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1440, 1920);
+    expect(vi.mocked(uploadBytesResumable).mock.lastCall?.[2]).toEqual({
+      contentType: "image/jpeg",
     });
   });
 

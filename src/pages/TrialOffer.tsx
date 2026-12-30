@@ -105,7 +105,8 @@ export default function TrialOffer() {
     storeTrialEligibility,
     selectedPlan
   );
-  const { loading, error, notice, startCheckout } = useProCheckout();
+  const { loading, error, notice, startCheckout, sayNotRestored } =
+    useProCheckout();
   const short = useMediaQuery(SHORT_SCREEN);
   /* The plan just built, as Home will draw its week (`TrialPlanCard`). */
   const { read: weekRead, today } = useFirstWeek();
@@ -188,8 +189,8 @@ export default function TrialOffer() {
       if (result.success) {
         toast.success("Purchases restored");
         goHome();
-      } else if (result.error) {
-        toast.error(result.error);
+      } else {
+        sayNotRestored(result);
       }
     } catch {
       toast.error("Couldn’t restore purchases. Try again.");

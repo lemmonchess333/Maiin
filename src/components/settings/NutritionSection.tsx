@@ -297,8 +297,8 @@ export default function NutritionSection({
         logged,
       })
     : null;
-  /* Under 0.005 the pace prints as 0.00: "the 0.00 kg/wk you picked" is
-     nobody's choice of words for holding a weight. */
+  /* "The 0 kg a week you picked" is nobody's choice of words for holding a
+     weight. */
   const holdsWeight = (kgPerWeek: number) => Math.abs(kgPerWeek) < 0.005;
   const paceLabel = (kgPerWeek: number) =>
     `${formatSigned(rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek, 2)} ${rateUnit}/wk`;
@@ -708,7 +708,11 @@ export default function NutritionSection({
                       "steady weight"
                     ) : (
                       <span className="whitespace-nowrap font-mono tabular-nums">
-                        {paceLabel(drift.intendedRateKgPerWeek)}
+                        {weeklyPaceText(
+                          Math.abs(drift.intendedRateKgPerWeek),
+                          rateUnit
+                        )}{" "}
+                        a week
                       </span>
                     )}{" "}
                     you picked.

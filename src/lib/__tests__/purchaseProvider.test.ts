@@ -261,6 +261,21 @@ describe("on an iPad in the iOS app", () => {
     expect(rcRestore).toHaveBeenCalledWith("uid-1");
   });
 
+  it("Restore passes on that Pro is on another Tropos account", async () => {
+    rcRestore.mockResolvedValue({
+      success: false,
+      isProActive: false,
+      error: "Elsewhere.",
+      otherAccount: true,
+    });
+
+    expect(await restorePurchases("uid-1")).toMatchObject({
+      success: false,
+      error: "Elsewhere.",
+      otherAccount: true,
+    });
+  });
+
   it("Manage subscription opens Apple's subscriptions page", async () => {
     const result = await manageSubscription("uid-1");
 

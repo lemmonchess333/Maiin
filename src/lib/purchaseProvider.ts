@@ -33,6 +33,8 @@ export interface PurchaseResult {
   success: boolean;
   /** A sentence for the person: callers show it as it is. */
   error?: string;
+  /** A restore's: this Apple Account's Pro is another Tropos account's. */
+  otherAccount?: boolean;
   /** The underlying error's own text (an SDK's, a fetch's), for logs and
    *  telemetry. Never shown. */
   detail?: string;
@@ -408,6 +410,7 @@ export async function restorePurchases(
     return {
       success: false,
       error: outcome.error ?? "Couldn’t restore your purchases.",
+      ...(outcome.otherAccount && { otherAccount: true }),
       detail: outcome.detail,
     };
   }
