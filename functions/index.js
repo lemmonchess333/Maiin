@@ -9754,15 +9754,14 @@ exports.toggleKudosCallable = functions
     // R1A-Deletion: callable-actor lock. A user mid-deletion cannot
     // mutate kudos on other users' activities on the way out — the
     // counter+sub-doc write would leak past the cascade.
-    await accountDeletionLocks.assertCallableActorNotDeleting(
-      admin.firestore(),
-      context.auth.uid
-    );
-    // Read before the toggle; the toggle refuses only an add with it.
-    const refuseAdd = await restriction.isRestricted(
-      admin.firestore(),
-      context.auth.uid
-    );
+    // The toggle refuses only an add with `refuseAdd`.
+    const [, refuseAdd] = await Promise.all([
+      accountDeletionLocks.assertCallableActorNotDeleting(
+        admin.firestore(),
+        context.auth.uid
+      ),
+      restriction.isRestricted(admin.firestore(), context.auth.uid),
+    ]);
     const limited = await isRateLimited(
       context.auth.uid,
       "toggleKudos",
@@ -9775,44 +9774,23 @@ exports.toggleKudosCallable = functions
         "Too many props at once. Slow down."
       );
     }
-    /* Blocking is enforced HERE, before any write. It used to be client-side
-       suppression only: the callable wrote the counter, the sub-doc and the
-       notification, and the recipient's app then hid the feed row while the
-       tray row and the push had already landed. A notification is exactly the
-       part a suppression-on-read model cannot take back. See lib/blockGuard. */
-    const activitySnap = await admin
-      .firestore()
-      .collection("activities")
-      .doc(activityId)
-      .get();
-    if (
-      activitySnap.exists &&
-      (await blockGuard.isBlockedBetween(
-        admin.firestore(),
-        activitySnap.data().authorId,
-        context.auth.uid
-      ))
-    ) {
-      // Answered exactly as a private or missing activity is below: a
-      // different sentence would tell the person blocked that the activity
-      // exists and that its author blocked them (lib/blockGuard says why
-      // that must not be said).
-      throw new functions.https.HttpsError(
-        "permission-denied",
-        "This activity is unavailable."
-      );
-    }
-
     try {
-      const result = await socialCounters.toggleKudos({
-        firestore: admin.firestore(),
-        uid: context.auth.uid,
-        activityId,
-        increment: admin.firestore.FieldValue.increment,
-        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
-        refuseAdd,
-        giveOnly: data.giveOnly === true,
-      });
+      /* A block, either way, is refused inside the toggle, before any write
+         and in the same transaction (lib/activityAccess.js), and answered as
+         a private or missing activity is: a different sentence would tell
+         the person blocked that the activity exists and who blocked them. */
+      const [result, fromName] = await Promise.all([
+        socialCounters.toggleKudos({
+          firestore: admin.firestore(),
+          uid: context.auth.uid,
+          activityId,
+          increment: admin.firestore.FieldValue.increment,
+          serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+          refuseAdd,
+          giveOnly: data.giveOnly === true,
+        }),
+        socialFanout.senderDisplayName(admin.firestore(), context.auth.uid),
+      ]);
       // 2026-05-26 audit PR 3 (finding #6) — kudos notification is
       // now written server-side, atomically with the kudos doc.
       // Pre-PR-3 the client wrote `/notifications/...` directly
@@ -9827,10 +9805,6 @@ exports.toggleKudosCallable = functions
           // re-read (which would also re-expose a now-private activity).
           const activityAuthorId = result && result.activityAuthorId;
           if (activityAuthorId && activityAuthorId !== context.auth.uid) {
-            const fromName = await socialFanout.senderDisplayName(
-              admin.firestore(),
-              context.auth.uid
-            );
             await socialFanout.createNotification({
               firestore: admin.firestore(),
               fromUid: context.auth.uid,
@@ -9910,14 +9884,13 @@ exports.toggleSpacePostLikeCallable = functions
         "spaceId and postId required."
       );
     }
-    await accountDeletionLocks.assertCallableActorNotDeleting(
-      admin.firestore(),
-      context.auth.uid
-    );
-    const refuseAdd = await restriction.isRestricted(
-      admin.firestore(),
-      context.auth.uid
-    );
+    const [, refuseAdd] = await Promise.all([
+      accountDeletionLocks.assertCallableActorNotDeleting(
+        admin.firestore(),
+        context.auth.uid
+      ),
+      restriction.isRestricted(admin.firestore(), context.auth.uid),
+    ]);
     const limited = await isRateLimited(
       context.auth.uid,
       "toggleSpacePostLike",
@@ -9931,15 +9904,18 @@ exports.toggleSpacePostLikeCallable = functions
       );
     }
     try {
-      const result = await spacePostEngagement.toggleSpacePostLike({
-        firestore: admin.firestore(),
-        uid: context.auth.uid,
-        spaceId,
-        postId,
-        increment: admin.firestore.FieldValue.increment,
-        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
-        refuseAdd,
-      });
+      const [result, fromName] = await Promise.all([
+        spacePostEngagement.toggleSpacePostLike({
+          firestore: admin.firestore(),
+          uid: context.auth.uid,
+          spaceId,
+          postId,
+          increment: admin.firestore.FieldValue.increment,
+          serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+          refuseAdd,
+        }),
+        socialFanout.senderDisplayName(admin.firestore(), context.auth.uid),
+      ]);
       // SOC-P2g — notify on the ADD edge only, never self, never the
       // retired coach author (not a notifiable user). One id per liker and
       // post, kept once written (keepExisting), so a like taken back and
@@ -9952,10 +9928,6 @@ exports.toggleSpacePostLikeCallable = functions
             postAuthorId !== context.auth.uid &&
             postAuthorId !== spacePostEngagement.COACH_AUTHOR_ID
           ) {
-            const fromName = await socialFanout.senderDisplayName(
-              admin.firestore(),
-              context.auth.uid
-            );
             await socialFanout.createNotification({
               firestore: admin.firestore(),
               fromUid: context.auth.uid,
@@ -10170,15 +10142,17 @@ exports.addSpacePostCommentCallable = functions
     // The word filter, before any read or write: this callable is the only
     // writer of space comments, so nothing gets past it to clean up later.
     assertCommentTextAllowed({ text, authorName });
-    await accountDeletionLocks.assertCallableActorNotDeleting(
-      admin.firestore(),
-      context.auth.uid
-    );
-    await restriction.assertNotRestricted(
-      admin.firestore(),
-      context.auth.uid,
-      functions
-    );
+    // The name on the comment and in the notification is the commenter's
+    // public profile name; the request's authorName is never written.
+    const [, restricted, fromName] = await Promise.all([
+      accountDeletionLocks.assertCallableActorNotDeleting(
+        admin.firestore(),
+        context.auth.uid
+      ),
+      restriction.isRestricted(admin.firestore(), context.auth.uid),
+      socialFanout.senderDisplayName(admin.firestore(), context.auth.uid),
+    ]);
+    if (restricted) throw restriction.restrictedError(functions);
     const limited = await isRateLimited(
       context.auth.uid,
       "addSpacePostComment",
@@ -10191,12 +10165,6 @@ exports.addSpacePostCommentCallable = functions
         "Too many comments. Slow down."
       );
     }
-    // The name on the comment and in the notification is the commenter's
-    // public profile name; the request's authorName is never written.
-    const fromName = await socialFanout.senderDisplayName(
-      admin.firestore(),
-      context.auth.uid
-    );
     try {
       const result = await spacePostEngagement.addSpacePostComment({
         firestore: admin.firestore(),
@@ -10338,15 +10306,17 @@ exports.addCommentCallable = functions
     assertCommentTextAllowed({ text, authorName });
     // R1A-Deletion: callable-actor lock — deleting users cannot
     // post new comments mid-cascade.
-    await accountDeletionLocks.assertCallableActorNotDeleting(
-      admin.firestore(),
-      context.auth.uid
-    );
-    await restriction.assertNotRestricted(
-      admin.firestore(),
-      context.auth.uid,
-      functions
-    );
+    // The name on the comment and in the notification is the commenter's
+    // public profile name; the request's authorName is never written.
+    const [, restricted, fromName] = await Promise.all([
+      accountDeletionLocks.assertCallableActorNotDeleting(
+        admin.firestore(),
+        context.auth.uid
+      ),
+      restriction.isRestricted(admin.firestore(), context.auth.uid),
+      socialFanout.senderDisplayName(admin.firestore(), context.auth.uid),
+    ]);
+    if (restricted) throw restriction.restrictedError(functions);
     const limited = await isRateLimited(
       context.auth.uid,
       "addComment",
@@ -10359,36 +10329,9 @@ exports.addCommentCallable = functions
         "Too many comments. Slow down."
       );
     }
-    // Same block enforcement as kudos — a comment is at least as intrusive.
-    const commentActivitySnap = await admin
-      .firestore()
-      .collection("activities")
-      .doc(activityId)
-      .get();
-    if (
-      commentActivitySnap.exists &&
-      (await blockGuard.isBlockedBetween(
-        admin.firestore(),
-        commentActivitySnap.data().authorId,
-        context.auth.uid
-      ))
-    ) {
-      // Answered exactly as an activity the person cannot see is below, so
-      // the refusal does not confirm the activity or the block (blockGuard).
-      throw commentRejection(null, {
-        functions,
-        isAccessError: true,
-        accessMessage: "This activity is unavailable.",
-      });
-    }
-
-    // The name on the comment and in the notification is the commenter's
-    // public profile name; the request's authorName is never written.
-    const fromName = await socialFanout.senderDisplayName(
-      admin.firestore(),
-      context.auth.uid
-    );
     try {
+      // A block, either way, is refused inside, before any write, and
+      // answered as an activity the person cannot see is (activityAccess).
       const result = await socialCounters.addComment({
         clientId: data.clientId,
         parentCommentId: data.parentCommentId,

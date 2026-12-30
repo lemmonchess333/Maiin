@@ -14,7 +14,8 @@ const { assertTransactionAccountsLive } = require("./deletionTransactionGuard");
  *
  * The parent MUST be read inside the caller's transaction: a pre-transaction
  * read opens a follow/unfollow race between the visibility check and the
- * mutation.
+ * mutation. What follows from it (both accounts, both blocks, the follow)
+ * is asked for at once: a trip to the database is about a tenth of a second.
  */
 
 function notAccessible() {
@@ -43,34 +44,31 @@ async function assertCanInteractWithActivity({
   if (!activitySnap.exists) throw notAccessible();
 
   const activity = activitySnap.data() || {};
-  await assertTransactionAccountsLive({ firestore, tx, uids: [uid, activity.authorId] });
-  if (
-    !allowBlockedRemoval &&
-    await isBlockedBetweenInTransaction(tx, firestore, activity.authorId, uid)
-  ) {
-    throw notAccessible();
-  }
-  if (activity.authorId === uid || activity.visibility === "public") {
-    return activity;
-  }
+  const { authorId, visibility } = activity;
+  const open = authorId === uid || visibility === "public";
+  const byFollowing =
+    !open &&
+    visibility === "followers" &&
+    typeof authorId === "string" &&
+    authorId.length > 0;
 
-  if (
-    activity.visibility !== "followers" ||
-    typeof activity.authorId !== "string" ||
-    activity.authorId.length === 0
-  ) {
-    throw notAccessible();
-  }
-
-  const followerRef = firestore
-    .collection("followers")
-    .doc(activity.authorId)
-    .collection("users")
-    .doc(uid);
-
-  const followerSnap = await tx.get(followerRef);
-  if (!followerSnap.exists) throw notAccessible();
-
+  const [, blocked, follower] = await Promise.all([
+    assertTransactionAccountsLive({ firestore, tx, uids: [uid, authorId] }),
+    allowBlockedRemoval
+      ? false
+      : isBlockedBetweenInTransaction(tx, firestore, authorId, uid),
+    byFollowing
+      ? tx.get(
+          firestore
+            .collection("followers")
+            .doc(authorId)
+            .collection("users")
+            .doc(uid)
+        )
+      : null,
+  ]);
+  if (blocked) throw notAccessible();
+  if (!open && !(follower && follower.exists)) throw notAccessible();
   return activity;
 }
 

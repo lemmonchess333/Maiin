@@ -521,11 +521,14 @@ async function createNotification({
      interaction the caller was performing — the like still counted — and
      raising here would turn a moderation rule into an error path every caller
      would have to handle. */
-  if (await blockGuard.isBlockedBetween(firestore, toUid, fromUid)) {
-    return { skipped: true, blocked: true };
-  }
+  const known = !!data && VALID_NOTIFICATION_TYPES.includes(data.type);
+  const [blocked, wanted] = await Promise.all([
+    blockGuard.isBlockedBetween(firestore, toUid, fromUid),
+    known && recipientWants(firestore, toUid, data.type),
+  ]);
+  if (blocked) return { skipped: true, blocked: true };
 
-  if (!data || !VALID_NOTIFICATION_TYPES.includes(data.type)) {
+  if (!known) {
     throw new Error(
       `createNotification: type must be one of ${VALID_NOTIFICATION_TYPES.join(", ")}`
     );
@@ -535,9 +538,7 @@ async function createNotification({
      the tray shows what is stored, and Settings says an "off" kind is not
      sent. Like the block check, a silent skip: the like or the comment
      still happened. */
-  if (!(await recipientWants(firestore, toUid, data.type))) {
-    return { skipped: true, muted: true };
-  }
+  if (!wanted) return { skipped: true, muted: true };
 
   const items = firestore
     .collection("notifications")
@@ -575,18 +576,13 @@ async function createNotification({
   };
 
   return firestore.runTransaction(async (tx) => {
-    if (
-      !(await transactionAccountsLive({
-        firestore,
-        tx,
-        uids: [fromUid, toUid],
-      }))
-    )
-      return { skipped: true, deleting: true };
-    if (readsPrevious) {
-      const told = alreadyTold(await tx.get(itemRef), once);
-      if (told) return { notificationId: itemRef.id, skipped: true, ...told };
-    }
+    const [live, previous] = await Promise.all([
+      transactionAccountsLive({ firestore, tx, uids: [fromUid, toUid] }),
+      readsPrevious ? tx.get(itemRef) : null,
+    ]);
+    if (!live) return { skipped: true, deleting: true };
+    const told = previous && alreadyTold(previous, once);
+    if (told) return { notificationId: itemRef.id, skipped: true, ...told };
     tx.set(itemRef, notif);
     return { notificationId: itemRef.id };
   });
