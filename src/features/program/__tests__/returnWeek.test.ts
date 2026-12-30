@@ -20,6 +20,7 @@ import {
   noDateRunner,
   openOn,
   plannedFrom,
+  raceIn,
   rebuildOn,
   seasonDay,
   seasonMornings,
@@ -307,6 +308,54 @@ describe("back near the race (A1)", () => {
     expect(ran.runs.length).toBeGreaterThan(longer.runs.length);
     expect(openOn(ran, sunday).state).toBe(ran.state);
   });
+});
+
+/* A race on a Monday has the week before it end the day before the race. The
+   hard session a return moves later landed there: a sharpener of fast 400s on
+   the Sunday, for someone back on the Thursday. */
+describe("back in the week before a Monday race", () => {
+  const WEEKS = 10;
+  const RACE = seasonDay(WEEKS + 1);
+  const isHard = (id: string) => ["tempo", "intervals"].includes(typeOf(id));
+  const runners = (["5k", "10k", "half"] as const).flatMap((distance) =>
+    [3, 4].map((runs) => ({ distance, runs }))
+  );
+  it.each(runners)(
+    "$distance on $runs runs and 2 lifts: no faster session on the day before",
+    ({ distance, runs }) => {
+      const mornings = seasonMornings(
+        {
+          ...halfRunner(),
+          answers: {
+            ...raceIn(WEEKS, distance, runs),
+            raceTargetDate: RACE,
+            primaryGoal: "general",
+            trainingActivity: "both",
+            daysPerWeek: 2,
+          },
+        },
+        WEEKS
+      );
+      let sessions = 0;
+      for (let from = 0; from < 10; from++)
+        for (let days = 6; days <= 11; days++) {
+          const lastRun = seasonDay(8, 3 + from);
+          const back = addDays(lastRun, days);
+          if (mondayOf(back) !== seasonDay(WEEKS)) continue;
+          const week = comeBack(mornings, lastRun, days).at.state.runDays!;
+          for (const { date, userOverride, templateId } of week) {
+            if (!isHard(userOverride ?? templateId)) continue;
+            sessions++;
+            expect(date! < addDays(RACE, -1), `${lastRun}, ${days} days`).toBe(
+              true
+            );
+          }
+        }
+      // Some of these weeks do keep their session, on a day clear of it.
+      expect(sessions).toBeGreaterThan(0);
+    },
+    60_000
+  );
 });
 
 describe("the first weeks back after missed runs (A2)", () => {

@@ -1,7 +1,8 @@
 /**
  * onSpacePostWritten hands every write's before and after to the photo
  * cleanup, after moderation, and fails the event when the cleanup fails so
- * it is retried. The cleanup's own rules are in spacePostPhoto.test.js.
+ * it is retried. The cleanup's own rules are in spacePostPhoto.test.js, and
+ * a post that is only hidden is in moderationHold.test.js.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
@@ -10,6 +11,7 @@ const require = createRequire(import.meta.url);
 process.env.GCLOUD_PROJECT ||= "tropos-unit-test";
 
 const spacePostModeration = require("../lib/spacePostModeration");
+const moderationHold = require("../lib/moderationHold");
 const spacePostPhoto = require("../lib/spacePostPhoto");
 const { onSpacePostWritten } = require("../index");
 
@@ -37,6 +39,8 @@ beforeEach(() => {
   ).mockImplementation(async () => {
     order.push("moderation");
   });
+  // Deleted for good, not hidden.
+  vi.spyOn(moderationHold, "settleSpacePost").mockResolvedValue(false);
   vi.spyOn(spacePostPhoto, "deleteOrphanedPhoto").mockImplementation(
     async () => {
       order.push("photo");

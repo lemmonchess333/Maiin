@@ -67,7 +67,7 @@ vi.mock("firebase/functions", () => ({
 vi.mock("@/lib/firebase", () => ({
   functions: {},
   db: {},
-  auth: {},
+  auth: { currentUser: { uid: "u-1" } },
   storage: {},
 }));
 vi.mock("@/lib/toast", () => ({
@@ -197,6 +197,33 @@ beforeEach(() => {
   cleanup();
   configureSpy.mockClear();
   vi.mocked(buildPlan).mockClear();
+});
+
+describe("ProgrammeSettings — the week's layout", () => {
+  const row = () => screen.getByRole("button", { name: /^Weekly layout/ });
+  const DAY = "2026-10-05";
+
+  it.each([
+    [4, 3, "4 lifts · 3 runs"],
+    [5, 3, "5 lifts · 3 runs · 1 double day"],
+    [2, 1, "2 lifts · 1 run · 4 rest days"],
+    [6, 0, "6 lifts · 1 rest day"],
+  ])(
+    "counts %i lift days and %i run days as Train does",
+    (lifts, runs, line) => {
+      setup({
+        weeklyWorkoutsTarget: lifts,
+        ...(runs > 0
+          ? {
+              runMode: "race_prep",
+              weeklyRunDaysTarget: runs,
+              raceGoal: { distance: "10k", targetDate: DAY },
+            }
+          : {}),
+      } as Partial<UserProfile>);
+      expect(row()).toHaveTextContent(new RegExp(`^Weekly layout${line}$`));
+    }
+  );
 });
 
 describe("ProgrammeSettings — the lifting editor (Section-Split)", () => {

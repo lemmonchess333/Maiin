@@ -11,10 +11,13 @@ import type { ReactNode } from "react";
 import { AuthUidContext } from "@/lib/auth";
 import StarterDoneCard from "../StarterDoneCard";
 import { STARTER } from "@/test/journeyScreens";
-import {
-  ROLLING_GOAL_LINES,
-  ROLLING_GOAL_NAMES,
-} from "@/features/program/rollingPlan";
+import { ROLLING_GOAL_NAMES } from "@/features/program/rollingPlan";
+import { DistanceUnitContext } from "@/hooks/useDistanceUnit";
+
+const BUILD_TO_5K =
+  "Up to a long run of 8\u00a0km, with light sessions and a short tempo.";
+const KEEP_FIT =
+  "Starts from the running you do now, with one faster run a week.";
 
 function withUid(uid: string) {
   return function Wrapper({ children }: { children: ReactNode }) {
@@ -45,8 +48,8 @@ describe("StarterDoneCard", () => {
         .getAllByRole("button")
         .map((row) => row.textContent)
     ).toEqual([
-      `${STARTER.buildTo5k}${ROLLING_GOAL_LINES.build_5k}`,
-      `${STARTER.keepFit}${ROLLING_GOAL_LINES.keep_fit}`,
+      `${STARTER.buildTo5k}${BUILD_TO_5K}`,
+      `${STARTER.keepFit}${KEEP_FIT}`,
       `${STARTER.offer}At a race or on your own, on a date you pick.`,
     ]);
     // The plans are called what setup and Run plan call them.
@@ -62,14 +65,28 @@ describe("StarterDoneCard", () => {
       wrapper: withUid("u1"),
     });
     const row = screen.getByRole("button", { name: STARTER.buildTo5k });
-    expect(row).toHaveAccessibleDescription(ROLLING_GOAL_LINES.build_5k);
+    expect(row).toHaveAccessibleDescription(BUILD_TO_5K);
     expect(
       screen.getByRole("button", { name: STARTER.keepFit })
-    ).toHaveAccessibleDescription(ROLLING_GOAL_LINES.keep_fit);
+    ).toHaveAccessibleDescription(KEEP_FIT);
     expect(
       screen.getByRole("button", { name: STARTER.offer })
     ).toHaveAccessibleDescription(
       "At a race or on your own, on a date you pick."
+    );
+  });
+
+  it("gives a plan's long run in miles to someone who reads them", () => {
+    render(
+      <DistanceUnitContext.Provider value="mi">
+        <StarterDoneCard startedOn="2026-09-07" navigate={vi.fn()} />
+      </DistanceUnitContext.Provider>,
+      { wrapper: withUid("u1") }
+    );
+    expect(
+      screen.getByRole("button", { name: STARTER.buildTo5k })
+    ).toHaveAccessibleDescription(
+      BUILD_TO_5K.replace("8\u00a0km", "5.0\u00a0mi")
     );
   });
 

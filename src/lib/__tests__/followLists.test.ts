@@ -18,7 +18,11 @@ vi.mock("firebase/functions", () => ({
 }));
 
 import { Timestamp } from "firebase/firestore";
-import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
+import {
+  resetFirestore,
+  seedFirestore,
+  setSnapshotMetadata,
+} from "@/test/firestoreHarness";
 import { getFollowListPage, removeFollower } from "@/lib/followLists";
 
 const at = (minutes: number) =>
@@ -61,6 +65,26 @@ describe("getFollowListPage", () => {
     const second = await getFollowListPage("me", "followers", first.next, 2);
     expect(second.people.map((p) => p.uid)).toEqual(["ann"]);
     expect(second.next).toBeNull();
+  });
+
+  it("does not take the phone's own answer for the end of the list", async () => {
+    setSnapshotMetadata("followers/me/users", { fromCache: true });
+    const held = await getFollowListPage("me", "followers");
+    expect(held.people).toHaveLength(3);
+    expect(held.next).not.toBeNull();
+    await expect(
+      getFollowListPage("me", "followers", held.next)
+    ).rejects.toThrow("no connection");
+    // The first page too: an empty answer is not "No followers yet".
+    setSnapshotMetadata("following/you/users", { fromCache: true });
+    await expect(getFollowListPage("you", "following")).rejects.toThrow(
+      "no connection"
+    );
+    // The server's empty answer is.
+    expect(await getFollowListPage("nobody", "following")).toEqual({
+      people: [],
+      next: null,
+    });
   });
 });
 

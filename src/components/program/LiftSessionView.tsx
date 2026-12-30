@@ -1,3 +1,4 @@
+import { AccountChangedError } from "@/lib/accountCall";
 import { cn } from "@/lib/utils";
 import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { DURATION_FAST, DURATION_INSTANT, EASE_OUT } from "@/lib/motion";
@@ -68,7 +69,10 @@ import { muscleGroupsOf } from "@/lib/todaySession";
 import { resolveLiftUnit } from "@/lib/liftLoad";
 import { loadContextFrom } from "@/features/program/startingLoads";
 import SkipConfirmSheet from "@/components/program/SkipConfirmSheet";
-import { estimateSessionMinutes } from "@/features/program/expressSession";
+import {
+  estimateSessionMinutes,
+  sessionLengthChoices,
+} from "@/features/program/expressSession";
 import type {
   ProgramExercise,
   ProgramState,
@@ -547,6 +551,10 @@ export default function LiftSessionView({
     selectedWorkout && usualBudget !== null
       ? buildTimeBudgetSession(selectedWorkout, usualBudget, restContext)
       : null;
+  // Whether "Short on time?" has a shorter version of the day to offer.
+  const hasShorter =
+    !!selectedWorkout &&
+    sessionLengthChoices(selectedWorkout, restContext, usualPlan).length > 1;
   // One estimate, the chooser sheet's: a second copy of a shared rule is
   // the drift this repo keeps paying for.
   const estimatedMinutes =
@@ -602,6 +610,7 @@ export default function LiftSessionView({
       }
       toast.success(`Lift days rebuilt for ${String(length)} min`);
     } catch (err) {
+      if (err instanceof AccountChangedError) return;
       logger.error("[Program] rebuild for length failed:", err);
       const { planSaveRejection } =
         await import("@/features/program/liftPlanRebuild");
@@ -1413,7 +1422,9 @@ export default function LiftSessionView({
                   Short on time?
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  Run a 30 or 45 min version, or go easier today
+                  {hasShorter
+                    ? "Do a shorter version, or go easier today"
+                    : "Go easier today"}
                 </span>
               </span>
             </Button>

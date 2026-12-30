@@ -1,7 +1,8 @@
 import {
-  ROLLING_GOAL_LINES,
   ROLLING_GOAL_NAMES,
+  rollingGoalLine,
 } from "@/features/program/rollingPlan";
+import type { DistanceUnit } from "@/lib/distanceUnits";
 import { formatClock } from "@/utils/formatters";
 
 /**
@@ -13,22 +14,22 @@ import { formatClock } from "@/utils/formatters";
  */
 export const NEXT_GOALS: ReadonlyArray<{
   name: string;
-  line: string;
+  line: (unit: DistanceUnit) => string;
   path: string;
 }> = [
   {
     name: ROLLING_GOAL_NAMES.build_5k,
-    line: ROLLING_GOAL_LINES.build_5k,
+    line: (unit) => rollingGoalLine("build_5k", unit),
     path: "/settings/run-plan?goal=build_5k",
   },
   {
     name: ROLLING_GOAL_NAMES.keep_fit,
-    line: ROLLING_GOAL_LINES.keep_fit,
+    line: (unit) => rollingGoalLine("keep_fit", unit),
     path: "/settings/run-plan?goal=keep_fit",
   },
   {
     name: "Train for a 5K",
-    line: "At a race or on your own, on a date you pick.",
+    line: () => "At a race or on your own, on a date you pick.",
     path: "/settings/run-plan?goal=5k",
   },
 ];

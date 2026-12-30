@@ -32,6 +32,7 @@ import {
   LIFT_KIT_QUESTION,
   LIFT_LIMITS_QUESTION,
 } from "@/lib/liftingQuestions";
+import { AccountChangedError } from "@/lib/accountCall";
 import { sportChange, type LiftingAnswers } from "@/lib/sportChange";
 import { buildPlan } from "@/features/program/planBuilder";
 import {
@@ -47,6 +48,7 @@ import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { ProgramReadiness } from "@/features/program/useProgram";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
+import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { resolveLiftUnit } from "@/lib/liftLoad";
 import type { UserProfile } from "@/lib/auth";
 import { toast } from "@/lib/toast";
@@ -224,6 +226,7 @@ export default function AddLiftingFlow({
       }
       toast.success("Lifting added");
     } catch (err) {
+      if (err instanceof AccountChangedError) return;
       logger.error("[AddLiftingFlow] save failed:", err);
       const rejection = planSaveRejection(
         err,
@@ -272,6 +275,7 @@ export default function AddLiftingFlow({
               schedule={plan.weekSchedule}
               workouts={plan.programState.workouts}
               runDays={plan.programState.runDays}
+              unit={resolveDistanceUnit(profile.preferredDistanceUnit)}
               draft
             />
           )}

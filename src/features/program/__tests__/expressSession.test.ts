@@ -15,7 +15,7 @@ import {
   buildExpressSession,
   draftScopeForVariant,
   estimateSessionMinutes,
-  expressChoices,
+  sessionLengthChoices,
   summarizeTrim,
   ACCESSORY_MIN_SETS,
   COMPOUND_MIN_SETS,
@@ -272,33 +272,32 @@ describe("buildExpressSession — trimming policy", () => {
   });
 });
 
-describe("expressChoices — only offer budgets whose trim changes something", () => {
-  it("short day offers full only — chooser is skipped", () => {
+describe("sessionLengthChoices — only offer a length whose trim changes something", () => {
+  const offered = (d: WorkoutDay) =>
+    sessionLengthChoices(d, {}, null).map((plan) => plan.variant);
+
+  it("short day offers full only", () => {
     const d = day([ex("Bench Press", 4, false), ex("Row", 4, false)]); // 8 sets
-    expect(expressChoices(d)).toEqual(["full"]);
+    expect(offered(d)).toEqual(["full"]);
   });
 
   it("never offers a variant whose trim is empty", () => {
     // THE SCREENSHOT ROW (operator, 2026-08-05). This 17-set day reads
-    // ~56 min on the rest-aware wall clock, so the old estimate-based
-    // gate offered express45 — but 17 sets is UNDER the 45 budget's
-    // 18-set allowance, so its trim was empty and the sheet rendered
-    // "45 min · no changes needed": an option that admits it does
-    // nothing. The gate must ask the builder, not the clock.
-    const d = typicalPushDay(); // 17 sets
-    const offered = expressChoices(d);
-    expect(offered).toEqual(["full", "express30"]);
-    for (const v of offered) {
-      if (v === "full") continue;
-      const { trim } = buildExpressSession(d, v);
+    // ~61 min on the rest-aware wall clock, so an estimate-based gate
+    // offered express45 — but 17 sets is UNDER the 45 budget's 18-set
+    // allowance, so its trim was empty and the sheet rendered
+    // "45 min · no changes needed": an option that admits it does nothing.
+    const plans = sessionLengthChoices(typicalPushDay(), {}, null);
+    expect(plans.map((plan) => plan.variant)).toEqual(["full", "express30"]);
+    for (const { variant, trim } of plans.slice(1)) {
       expect(
         trim.droppedExercises.length + trim.reducedSets.length,
-        `${v} offered with an empty trim`
+        `${variant} offered with an empty trim`
       ).toBeGreaterThan(0);
     }
   });
 
-  it("a day over BOTH set budgets offers both, each with a real trim", () => {
+  it("a day over BOTH set budgets offers both, each a different session", () => {
     const d = day([
       ex("Squat", 5, false),
       ex("RDL", 5, false),
@@ -306,15 +305,18 @@ describe("expressChoices — only offer budgets whose trim changes something", (
       ex("Leg Curl", 4, true),
       ex("Calf Raise", 4, true),
     ]); // 22 sets — over 18 (45-budget) and over 12 (30-budget)
-    expect(expressChoices(d)).toEqual(["full", "express45", "express30"]);
-    const t45 = buildExpressSession(d, "express45").trim;
-    const t30 = buildExpressSession(d, "express30").trim;
+    const plans = sessionLengthChoices(d, {}, null);
+    expect(plans.map((plan) => plan.variant)).toEqual([
+      "full",
+      "express45",
+      "express30",
+    ]);
+    const [, { trim: t45 }, { trim: t30 }] = plans;
     expect(
       t45.droppedExercises.length + t45.reducedSets.length
     ).toBeGreaterThan(0);
-    // …and the two offers are genuinely DIFFERENT sessions — identical
-    // trims collapse to the tighter budget, so the same cut is never
-    // dressed up as two choices.
+    // Identical trims collapse, so the same cut is never dressed up as two
+    // choices.
     expect(JSON.stringify(t45)).not.toBe(JSON.stringify(t30));
   });
 });

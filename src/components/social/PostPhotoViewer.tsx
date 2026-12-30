@@ -32,10 +32,12 @@ import {
   m,
   useMotionValue,
   useTransform,
+  type MotionStyle,
   type MotionValue,
 } from "framer-motion";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff, X } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
+import { useActivityMedia } from "@/hooks/useActivityMedia";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
@@ -96,6 +98,44 @@ function midpoint(a: Point, b: Point): Point {
 function settle(value: MotionValue<number>, to: number, reduced: boolean) {
   if (reduced) value.set(to);
   else animate(value, to, SPRING);
+}
+
+/** One photo of the strip. Its tile on the post holds the same image, so it
+ *  is there as the viewer opens; one that cannot be shown says so. */
+function Slide({
+  photo,
+  alt,
+  style,
+}: {
+  photo: PostPhoto;
+  alt: string;
+  style?: MotionStyle;
+}) {
+  const { ref, src, failed, onError } = useActivityMedia(photo.url);
+  if (!src)
+    return (
+      <span ref={ref} role="img" aria-label={alt}>
+        {failed && (
+          <ImageOff
+            aria-hidden="true"
+            className="size-8 text-stage-foreground"
+          />
+        )}
+      </span>
+    );
+  return (
+    <m.img
+      src={src}
+      alt={alt}
+      width={photo.w}
+      height={photo.h}
+      decoding="async"
+      draggable={false}
+      onError={onError}
+      style={style}
+      className="max-h-full max-w-full object-contain"
+    />
+  );
 }
 
 export default function PostPhotoViewer({
@@ -507,17 +547,12 @@ export default function PostPhotoViewer({
                       }
                 }
               >
-                <m.img
-                  src={shown.url}
+                <Slide
+                  photo={shown}
                   alt={postPhotoAlt(i, count, authorName, kind)}
-                  width={shown.w}
-                  height={shown.h}
-                  decoding="async"
-                  draggable={false}
                   style={
                     open ? { x: zoomX, y: zoomY, scale: zoomScale } : undefined
                   }
-                  className="max-h-full max-w-full object-contain"
                 />
               </div>
             );

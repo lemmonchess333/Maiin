@@ -28,6 +28,7 @@ export const FUNCTION_SETTINGS = [
   // Moderation (docs/launch/owner-steps-2026-10-14.md, Part 1).
   "ADMIN_UIDS",
   "MODERATION_ALERT_EMAIL",
+  "MODERATION_PAGE_URL",
   // Account and alert email.
   "RESEND_FROM",
   "PUBLIC_APP_BASE_URL",

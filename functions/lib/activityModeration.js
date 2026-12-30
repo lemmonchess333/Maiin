@@ -100,6 +100,20 @@ function objectionableActivityField(data) {
   return null;
 }
 
+/** The words the filter refused in `field`, for the moderator who decides
+ *  whether it was right. */
+function refusedTexts(data, field) {
+  const lists = {
+    exercises: exerciseTexts(data.exercises),
+    muscleGroups: muscleTexts(data.muscleGroups),
+    moments: momentTexts(data.moments),
+  };
+  const texts = Object.hasOwn(lists, field) ? lists[field] : [data[field]];
+  return texts.filter(
+    (text) => typeof text === "string" && profanityFilter.containsProfanity(text)
+  );
+}
+
 /**
  * Why a new post is held from everyone but its author: "size" for one past
  * ACTIVITY_MAX_BYTES, else the field the word filter refuses, else null.
@@ -115,4 +129,5 @@ module.exports = {
   OVERSIZED,
   flaggedActivityField,
   objectionableActivityField,
+  refusedTexts,
 };

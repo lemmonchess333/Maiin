@@ -7,8 +7,7 @@
  * readings of the same setup.
  */
 
-import { httpsCallable } from "firebase/functions";
-import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
+import { callForAccount } from "@/lib/accountCall";
 import {
   describeRejection,
   isRateLimitedRejection,
@@ -34,7 +33,8 @@ export {
 /**
  * Saves a built plan through the `configurePlan` callable, against the
  * programme and profile it was built on, so a change made elsewhere in
- * between is refused rather than overwritten.
+ * between is refused rather than overwritten. Rejects with
+ * `AccountChangedError` when `profile`'s account is no longer signed in.
  */
 export async function configureLiftPlan(
   plan: ReturnType<typeof buildPlan>,
@@ -47,8 +47,7 @@ export async function configureLiftPlan(
   if (plan.profileUpdates.raceGoal && profile.raceGoal) {
     plan.profileUpdates.raceGoal = profile.raceGoal;
   }
-  const configurePlan = httpsCallable(getFirebaseFunctions(), "configurePlan");
-  await configurePlan({
+  await callForAccount(profile.uid, "configurePlan", {
     baseProgramState: programState ?? null,
     ...(programState?.runPlan?.pause && { supportsTrainingPause: true }),
     baseProfile: Object.fromEntries(

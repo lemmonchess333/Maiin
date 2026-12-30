@@ -312,15 +312,17 @@ function SpaceSearchRow({ def }: { def: SpaceDef }) {
   const event = def.kind === "race" ? def.event : undefined;
   const past = event ? event.dateKey < localDateString() : false;
   return (
+    /* The picture and the margins in px, so larger text does not take the
+       room the name needs. */
     <Link
       to={`/space/${def.id}`}
       className={cn(
-        "flex items-center gap-3 min-h-14 rounded-xl bg-card surface-flat p-3",
+        "flex items-center gap-[12px] min-h-14 rounded-xl bg-card surface-flat p-[12px]",
         PRESS_CARD
       )}
     >
       <span
-        className="relative size-11 shrink-0 overflow-hidden rounded-lg"
+        className="relative size-[44px] shrink-0 overflow-hidden rounded-lg"
         style={photo ? undefined : { background: accent(0.15) }}
         aria-hidden
       >
@@ -396,14 +398,24 @@ function SpaceSearchField({
 
 export default function SpacesDirectory({
   searchOnly = false,
-}: { searchOnly?: boolean } = {}) {
+  query: heldQuery,
+  onQueryChange,
+}: {
+  searchOnly?: boolean;
+  /** What is typed, when the page holds it: Social's search keeps it while
+   *  People is showing, which takes this off the page. */
+  query?: string;
+  onQueryChange?: (query: string) => void;
+} = {}) {
   const [filters, setFilters] = useState(UK_RACE_FILTERS);
   const { entries, upcomingRaces } = useSpacesDirectory(
     true,
     filters,
     searchOnly ? { skipCounts: true } : undefined
   );
-  const [query, setQuery] = useState("");
+  const [ownQuery, setOwnQuery] = useState("");
+  const query = heldQuery ?? ownQuery;
+  const setQuery = onQueryChange ?? setOwnQuery;
   /* Every Space a search can find: every interest Space and every race,
      whatever the chips say, in the directory's own order. */
   const searchable = useMemo(
@@ -418,7 +430,8 @@ export default function SpacesDirectory({
   const races = entries.filter((e) => e.def.kind === "race");
   const showRaces = upcomingRaces.length > 0;
   if (entries.length === 0 && !showRaces) return null;
-  const searching = searchOnly && searchKey(query).length >= SPACE_SEARCH_MIN_LENGTH;
+  const searching =
+    searchOnly && searchKey(query).length >= SPACE_SEARCH_MIN_LENGTH;
   const results = searching ? searchSpaces(searchable, query) : [];
 
   return (
@@ -456,7 +469,9 @@ export default function SpacesDirectory({
         )
       ) : null}
       {searchOnly && !searching && (
-        <p className="text-sm text-muted-foreground">Search by Space, race name or city.</p>
+        <p className="text-sm text-muted-foreground">
+          Search by Space, race name or city.
+        </p>
       )}
       {!searchOnly && showRaces && (
         <section className="space-y-2" aria-label="Races & events">

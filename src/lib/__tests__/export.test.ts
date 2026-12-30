@@ -9,7 +9,6 @@ import {
   exportRunsCSV,
   exportMealsCSV,
   exportBodyweightCSV,
-  exportAllDataJSON,
   csvFile,
   jsonFile,
 } from "../export";
@@ -371,164 +370,11 @@ describe("csvFile", () => {
   });
 });
 
-describe("exportAllDataJSON & jsonFile", () => {
-  it("combines workouts (with RPE), valid runs, active meals, and bodyweight into schemaVersion 1 JSON", async () => {
-    seedIn(WORKOUTS, [
-      {
-        date: "2026-10-04",
-        exercises: [
-          {
-            exerciseName: "Bench Press",
-            sets: [{ weightKg: 80, reps: 8, type: "working", rpe: 8 }],
-          },
-        ],
-      },
-    ]);
-    seedIn(RUNS, [
-      {
-        date: "2026-10-04",
-        completedAt: { toDate: () => new Date("2026-10-04T08:00:00Z") },
-        distance: 5000,
-        duration: 1500,
-        avgPace: 300,
-        elevationGain: 45,
-        activityType: "easy",
-      },
-      {
-        date: "2026-10-03",
-        completedAt: { toDate: () => new Date("2026-10-03T08:00:00Z") },
-        distance: 100,
-        duration: 20,
-        avgPace: 200,
-        activityType: "freerun",
-        isInvalid: true,
-        savedAnyway: false,
-      },
-    ]);
-    seedIn(MEALS, [
-      {
-        date: "2026-10-04",
-        createdAt: 2,
-        foodName: "Oats",
-        totalCalories: 420,
-        totalProtein: 18,
-        totalCarbs: 62,
-        totalFat: 10,
-      },
-      {
-        date: "2026-10-04",
-        createdAt: 1,
-        foodName: "Deleted",
-        totalCalories: 900,
-        deletedAt: "2026-10-04T10:00:00.000Z",
-      },
-    ]);
-    seedIn(BODYWEIGHT, [{ date: "2026-10-04", weight: 78.4 }]);
-
-    const raw = await exportAllDataJSON(UID);
-    const parsed = JSON.parse(raw);
-
-    expect(parsed.schemaVersion).toBe(1);
-    expect(typeof parsed.exportedAt).toBe("string");
-    expect(parsed.workouts).toEqual([
-      {
-        date: "2026-10-04",
-        exercises: [
-          {
-            name: "Bench Press",
-            sets: [{ set: 1, weightKg: 80, reps: 8, type: "working", rpe: 8 }],
-          },
-        ],
-      },
-    ]);
-    expect(parsed.runs).toHaveLength(1);
-    expect(parsed.runs[0]).toMatchObject({
-      date: "2026-10-04",
-      distanceKm: 5,
-      durationSec: 1500,
-      avgPaceSecPerKm: 300,
-      elevationGainM: 45,
-      activityType: "easy",
-    });
-    expect(parsed.meals).toEqual([
-      {
-        date: "2026-10-04",
-        name: "Oats",
-        calories: 420,
-        proteinG: 18,
-        carbsG: 62,
-        fatG: 10,
-      },
-    ]);
-    expect(parsed.bodyweight).toEqual([{ date: "2026-10-04", weightKg: 78.4 }]);
-  });
-
-  it("keeps a circuit whole and a hold's unit, so a restore saves them as they were", async () => {
-    const { circuitWorkoutFields } = await import("@/lib/circuitCompletion");
-    const { builtInCircuit } =
-      await import("@/features/circuit/builtInCircuits");
-    const { workoutCircuit } = await import("@/features/circuit/savedCircuit");
-    const { parseFullBackupJson } = await import("@/lib/jsonArchiveImport");
-    const saved = circuitWorkoutFields({
-      uid: UID,
-      completionId: "c1",
-      startedAt: new Date(2026, 8, 7, 7).getTime(),
-      circuit: builtInCircuit({ kit: "minimal", minutes: 10 }),
-      outcome: {
-        intervalsDone: 10,
-        roundsDone: 2,
-        workSecondsDone: 400,
-        activeSeconds: 580,
-        finished: true,
-        effort: "hard",
-      },
-      bodyweightKg: 70,
-    });
-    seedIn(WORKOUTS, [
-      saved,
-      {
-        date: "2026-09-08",
-        exercises: [
-          {
-            exerciseName: "Plank",
-            repUnit: "seconds",
-            sets: [{ weightKg: 0, reps: 45, type: "working" }],
-          },
-        ],
-      },
-    ]);
-
-    const raw = await exportAllDataJSON(UID);
-    expect(JSON.parse(raw).workouts).toContainEqual({
-      date: "2026-09-07",
-      exercises: [],
-      circuit: workoutCircuit(saved),
-    });
-    const restored = parseFullBackupJson(raw, { weightKg: 70 }).workouts;
-
-    expect(restored).toHaveLength(2);
-    const circuit = restored.find((w) => w.date === "2026-09-07")!.data;
-    expect(circuit).toMatchObject({
-      format: "circuit",
-      exercises: [],
-      totalVolume: 0,
-      source: "free",
-      totalCalories: saved.totalCalories,
-      durationMinutes: saved.durationMinutes,
-    });
-    expect(workoutCircuit(circuit)).toEqual(workoutCircuit(saved));
-    const hold = restored.find((w) => w.date === "2026-09-08")!.data as {
-      exercises: { repUnit?: string }[];
-      totalVolume: number;
-    };
-    expect(hold.exercises[0].repUnit).toBe("seconds");
-    expect(hold.totalVolume).toBe(0);
-  });
-
-  it("wraps JSON archive with application/json mime type", async () => {
-    const file = jsonFile('{"schemaVersion":1}', "tropos-all-data.json");
-    expect(file.name).toBe("tropos-all-data.json");
+describe("jsonFile", () => {
+  it("makes the backup a JSON file under its name", async () => {
+    const file = jsonFile('{"schemaVersion":2}', "tropos-backup.json");
+    expect(file.name).toBe("tropos-backup.json");
     expect(file.type).toBe("application/json");
-    expect(await file.text()).toBe('{"schemaVersion":1}');
+    expect(await file.text()).toBe('{"schemaVersion":2}');
   });
 });

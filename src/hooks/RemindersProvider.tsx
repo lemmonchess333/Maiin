@@ -6,6 +6,7 @@ import { useReminderProgramme } from "@/hooks/useReminderProgramme";
 import { useStreakReminderInternal } from "@/hooks/useStreakReminder";
 import { useTrialReminderInternal } from "@/hooks/useTrialReminder";
 import { useTrialPriceReport } from "@/hooks/useTrialPriceReport";
+import { useRenewalCheck } from "@/hooks/useRenewalCheck";
 import { useReviewReminderInternal } from "@/hooks/useReviewReminder";
 
 /**
@@ -72,6 +73,8 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   useTrialReminderInternal();
   // The trial reminder email's price, when the purchase's own sync missed it.
   useTrialPriceReport();
+  // A renewal the server never heard of, which reads as Free until asked.
+  useRenewalCheck();
   const value = useMemo(
     () => ({ meal, workout, streak, review }),
     [meal, workout, streak, review]

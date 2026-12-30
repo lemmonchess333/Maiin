@@ -106,6 +106,8 @@ export default function HealthRunsRow({ runner }: { runner: boolean }) {
     }
     setSheet(null);
     if (!yes) toast(COPY.declined);
+    // All of them were added or taken off on another phone meanwhile.
+    else if (count === 0) toast(COPY.onNoneYet);
     else toast.success(sample ? COPY.sampleAdded : addedToast(count));
   };
 

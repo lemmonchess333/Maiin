@@ -47,7 +47,7 @@ export interface ActivityComment {
 
 /**
  * One post's comments: reading them a page at a time, adding one, deleting
- * your own, reacting, and the comment being acted on (CommentPanels). The
+ * one, reacting, and the comment being acted on (CommentPanels). The
  * feed's sheet (CommentSheet) and the post's own page (ActivityPost) both
  * run on it, through the same callables, so the two never disagree about
  * what a comment may say or who may see it.

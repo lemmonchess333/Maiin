@@ -39,6 +39,8 @@ const accountDeletionLocks = lazyMod("./lib/accountDeletionLocks");
 const healthWorkoutLedger = lazyMod("./lib/healthWorkoutLedger");
 const weeklyRecap = lazyMod("./lib/weeklyRecap");
 const reminderChoices = lazyMod("./lib/reminderChoices");
+const reminderReach = lazyMod("./lib/reminderReach");
+const boundedReads = lazyMod("./lib/boundedReads");
 const activationBilling = lazyMod("./lib/activationBilling");
 const emailConsent = lazyMod("./lib/emailConsent");
 const { activationSport } = require("./lib/firstWeekActivation");
@@ -51,8 +53,11 @@ const runRename = lazyMod("./lib/runRename");
 const runCorrections = lazyMod("./lib/runCorrections");
 const followRemoval = lazyMod("./lib/followRemoval");
 const followBackfill = lazyMod("./lib/followBackfill");
+const unfollowedPosts = lazyMod("./lib/unfollowedPosts");
 const discoveryHidden = lazyMod("./lib/discoveryHidden");
+const sharedPosts = lazyMod("./lib/sharedPosts");
 const heldPosts = lazyMod("./lib/heldPosts");
+const sharedRoutePosts = lazyMod("./lib/sharedRoutePosts");
 const publicName = lazyMod("./lib/publicName");
 const spacePostPublish = lazyMod("./lib/spacePostPublish");
 const spacePostEdit = lazyMod("./lib/spacePostEdit");
@@ -104,6 +109,9 @@ const socialCounters = lazyMod("./lib/socialCounters");
 const commentReactions = lazyMod("./lib/commentReactions");
 const reportTargets = lazyMod("./lib/reportTargets");
 const photoScreen = lazyMod("./lib/photoScreen");
+const { requestForAccount } = require("./lib/expectedAccount");
+const photoUpload = lazyMod("./lib/photoUpload");
+const activityMedia = lazyMod("./lib/activityMedia");
 const socialFanout = lazyMod("./lib/socialFanout");
 // Push (FCM) — epic #961. Pure decision helpers; the cron below is the I/O shell.
 const {
@@ -235,6 +243,9 @@ const spacePostModeration = lazyMod("./lib/spacePostModeration");
 const activityModeration = lazyMod("./lib/activityModeration");
 // The email that tells the owner a report has come in (createReport).
 const reportAlert = lazyMod("./lib/reportAlert");
+const reportedCopy = lazyMod("./lib/reportedCopy");
+const moderationHold = lazyMod("./lib/moderationHold");
+const profileRemoval = lazyMod("./lib/profileRemoval");
 const reportFiling = lazyMod("./lib/reportFiling");
 // Retried triggers: the window an event is retried in, and the side
 // effects run as steps that throw together (the session and social
@@ -369,6 +380,10 @@ const BILLING_PREVIOUS_HMAC_SECRET = defineSecret(
 // from overlapping the next tick. Re-tune (or shard the sweep) if 540s is ever
 // approached at higher scale.
 const SCHEDULED_CAP = { maxInstances: 1, timeoutSeconds: 540 };
+/** The sweeps that read people's workouts or meals, a few documents at a
+ *  time (lib/boundedReads.js). A person may save one large enough that the
+ *  256 MB default is too small. */
+const SESSION_SWEEP_CAP = { ...SCHEDULED_CAP, memory: "1GB" };
 
 // 2026-05-26 audit PR 4 (finding #10) — Vertex AI response redactor.
 // Logs structural metadata only; never the actual user-facing text /
@@ -619,13 +634,14 @@ const _pruneOldTimestamps = helpers.pruneOldTimestamps;
  * @returns {Promise<boolean>} true if rate limited (should block)
  */
 /** Delegates to rateLimiter.isRateLimited — see rateLimiter.js for docs. */
-async function isRateLimited(uid, action, maxCalls, windowMs) {
+async function isRateLimited(uid, action, maxCalls, windowMs, options) {
   return rateLimiter.isRateLimited(
     admin.firestore(),
     uid,
     action,
     maxCalls,
-    windowMs
+    windowMs,
+    options
   );
 }
 
@@ -799,6 +815,9 @@ exports.completeOnboarding = functions
       throw new functions.https.HttpsError("unauthenticated", "Auth required.");
     }
     const uid = context.auth.uid;
+    // Setup's answers and agreements are one person's: a request sent after
+    // someone else signed in on the phone names the first, and is refused.
+    data = requestForAccount(data, uid, functions.https.HttpsError);
     // R1A-Deletion: callable-actor lock — deleting accounts cannot
     // (re-)onboard. The user doc would otherwise be recreated mid-cascade.
     await accountDeletionLocks.assertCallableActorNotDeleting(
@@ -1232,6 +1251,9 @@ exports.configurePlan = functions
       throw new functions.https.HttpsError("unauthenticated", "Auth required.");
     }
     const uid = context.auth.uid;
+    // A plan is built for one account, sometimes while its last sets are
+    // still being read: never saved to another that signed in meanwhile.
+    data = requestForAccount(data, uid, functions.https.HttpsError);
 
     // R1A-Deletion: callable-actor lock. A completed deletion can leave an
     // already-issued ID token valid for up to ~1h, and the Admin batch
@@ -2999,7 +3021,9 @@ exports.computePerformanceWeek = functions
 //
 //   1. Query `users` filtered by `lastActiveAt >= cutoff` (fail
 //      loud — never fall back to a full scan, runaway-cost risk),
-//      most recently active first, a page at a time.
+//      most recently active first, a page at a time. The hourly
+//      reminders are the exception: they page through every account by id,
+//      because food alone stamps no `lastActiveAt`.
 //   2. Chunk each page into batches of 10 and run each batch
 //      with `Promise.all` for bounded concurrency, stopping before
 //      the time limit.
@@ -3056,6 +3080,9 @@ const SWEEP_TIME_LIMIT_MS = 480_000;
  * that reaches its time limit stops starting new users and says so in its
  * run record; newest first, the people it leaves out are the ones who have
  * been away longest, not the ones it matters most for.
+ *
+ * With no `cutoffDays` it is every account, in id order: for a job that also
+ * owes something to people who train nothing (`lib/reminderReach.js`).
  */
 async function sweepActiveUsers({
   name,
@@ -3064,14 +3091,17 @@ async function sweepActiveUsers({
   timeLimitMs = SWEEP_TIME_LIMIT_MS,
 }) {
   const started = Date.now();
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - cutoffDays);
-  const cutoffTs = admin.firestore.Timestamp.fromDate(cutoff);
-  const query = db
-    .collection("users")
-    .where("lastActiveAt", ">=", cutoffTs)
-    .orderBy("lastActiveAt", "desc")
-    .limit(SWEEP_PAGE_SIZE);
+  let people = db.collection("users");
+  if (cutoffDays === undefined) {
+    people = people.orderBy(admin.firestore.FieldPath.documentId());
+  } else {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - cutoffDays);
+    people = people
+      .where("lastActiveAt", ">=", admin.firestore.Timestamp.fromDate(cutoff))
+      .orderBy("lastActiveAt", "desc");
+  }
+  const query = people.limit(SWEEP_PAGE_SIZE);
 
   let users = 0;
   let failed = 0;
@@ -3084,7 +3114,7 @@ async function sweepActiveUsers({
     } catch (err) {
       // A run that could not find its users failed, and is recorded so;
       // returning here once made it a success that did nothing.
-      console.error(`${name}: lastActiveAt query failed:`, err.message);
+      console.error(`${name}: users query failed:`, err.message);
       throw err;
     }
     for (let i = 0; i < page.docs.length; i += SWEEP_CONCURRENCY) {
@@ -3125,7 +3155,7 @@ exports._sweepActiveUsers = sweepActiveUsers;
 // ── 2) Scheduled: weekly rollup (Sundays 23:15 UTC) ──
 
 exports.weeklyPerformanceRollup = functions
-  .runWith(SCHEDULED_CAP)
+  .runWith(SESSION_SWEEP_CAP)
   .pubsub.schedule("15 23 * * 0")
   .timeZone("Etc/UTC")
   .onRun(() =>
@@ -3190,7 +3220,7 @@ exports.discoveryHiddenSweep = functions
   );
 
 exports.dailyPerformanceRefresh = functions
-  .runWith(SCHEDULED_CAP)
+  .runWith(SESSION_SWEEP_CAP)
   .pubsub.schedule("10 2 * * *")
   .timeZone("Etc/UTC")
   .onRun(() =>
@@ -3678,41 +3708,11 @@ async function maybeSendStreakNudge(uid, now, profile, sharedPushConsent) {
   const windowKey =
     localDateKeyInTz(new Date(windowMs), timezone) || "0000-00-00";
   const windowTs = admin.firestore.Timestamp.fromMillis(windowMs);
-  const [workoutsSnap, runsSnap, mealsSnap] = await Promise.all([
-    db.collection(`users/${uid}/workouts`).where("date", ">=", windowKey).get(),
-    db
-      .collection(`users/${uid}/runs`)
-      .where("completedAt", ">=", windowTs)
-      .get(),
-    db.collection(`users/${uid}/meals`).where("date", ">=", windowKey).get(),
-  ]);
   const activeDateKeys = activeDateKeysFromLogs(
-    {
-      workouts: workoutsSnap.docs.map((d) => ({ date: d.data().date })),
-      // Eligibility fields ride along so activeDates can apply the same
-      // isVolumeEligibleRun gate the client applies at its snapshot
-      // boundary — a junk run must not read as an active day.
-      runs: runsSnap.docs.map((d) => {
-        const data = d.data();
-        const c = data.completedAt;
-        return {
-          // Lift3: the run's day is the day it started.
-          date: data.date,
-          completedAtMs: c && c.toMillis ? c.toMillis() : NaN,
-          isInvalid: data.isInvalid,
-          savedAnyway: data.savedAnyway,
-          distance: data.distance,
-          duration: data.duration,
-        };
-      }),
-      meals: mealsSnap.docs.map((d) => ({
-        date: d.data().date,
-        items: d.data().items,
-        // Soft-deleted meals ride along so activeDates can skip them, as
-        // the client does at its snapshot boundary.
-        deletedAt: d.data().deletedAt,
-      })),
-    },
+    await boundedReads.readLogsSince(db.doc(`users/${uid}`), {
+      from: windowKey,
+      fromTimestamp: windowTs,
+    }),
     timezone
   );
 
@@ -3941,12 +3941,11 @@ async function maybeSendWeeklyRecap(uid, now, profile, sharedPushConsent) {
   let priorWeekRuns = [];
   if (ctx) {
     try {
-      const runsSnap = await ctx.userRef
-        .collection("runs")
-        .where("date", ">=", range.weekStart)
-        .where("date", "<=", range.weekEnd)
-        .get();
-      priorWeekRuns = runsSnap.docs.map((d) => d.data() || {});
+      priorWeekRuns = await boundedReads.readRunsDated(
+        ctx.userRef,
+        range.weekStart,
+        range.weekEnd
+      );
     } catch (e) {
       console.warn(
         `maybeSendWeeklyRecap: runs query failed for ${uid}: ${e.message}`
@@ -4038,7 +4037,7 @@ async function maybeSendWeeklyRecap(uid, now, profile, sharedPushConsent) {
 }
 
 exports.hourlyStreakNudge = functions
-  .runWith(SCHEDULED_CAP)
+  .runWith(SESSION_SWEEP_CAP)
   .pubsub.schedule("0 * * * *")
   .timeZone("Etc/UTC")
   .onRun(() =>
@@ -4052,7 +4051,6 @@ exports.hourlyStreakNudge = functions
         let recapSent = 0;
         summary = await sweepActiveUsers({
           name: "hourlyStreakNudge",
-          cutoffDays: 14,
           perUser: async (uid, profile) => {
             // Each nudge goes out at a local hour, never in quiet hours
             // and never without a timezone. The sweep's page holds the
@@ -4071,6 +4069,9 @@ exports.hourlyStreakNudge = functions
             if (!pushConsent || !pushConsent.enabled) {
               return;
             }
+            if (!(await reminderReach.loggedLately(db, uid, profile, now))) {
+              return;
+            }
             if (
               !(await accountDeletionLocks.shouldSystemWriteProceed(
                 db,
@@ -4081,7 +4082,7 @@ exports.hourlyStreakNudge = functions
               return;
             }
             // Three independent send-decisions per user in one sweep (avoids a
-            // second full active-user pass — cost). A throw in one must not
+            // second pass over the same accounts — cost). A throw in one must not
             // skip the others. All three share the day's one push (App1 Q60,
             // lib/pushBudget.js), whose order decides between them.
             try {
@@ -4693,11 +4694,12 @@ async function _runDailyRaceReconciliationForUser(uid) {
   if (_needsRaceNoShowEvaluation(profile, programState, nowMs)) {
     const raceDate = programState.runPlan.raceGoal.targetDate;
     try {
-      const runsSnap = await userRef
-        .collection("runs")
-        .where("date", "==", raceDate)
-        .get();
-      savedRunsForRaceDate = runsSnap.docs.map((d) => d.data() || {});
+      savedRunsForRaceDate = await boundedReads.readDated(userRef, "runs", {
+        from: raceDate,
+        to: raceDate,
+        fields: raceDayCompletion.RACE_RUN_FIELDS,
+        take: raceDayCompletion.takeRaceRun,
+      });
     } catch (err) {
       console.warn(
         `dailyRaceReconciliationSweep: runs query failed for ${uid}: ${err.message}`
@@ -4936,6 +4938,10 @@ exports.dailyRaceCohortRecount = functions
  * rows in the Spaces match what is true of it now. Every other write (a
  * prop, a comment count, a map image) returns before reading anything.
  *
+ * A post its author gives an audience after it was made is one more shared
+ * post, so it is checked as a new one is (onActivityCreated checks those)
+ * before its rows are worked out.
+ *
  * Not held back for an account being deleted: it reads the deletion freeze
  * in its transaction and then only removes rows.
  */
@@ -4944,13 +4950,19 @@ exports.onActivitySpaceRows = functions
   .firestore.document("activities/{activityId}")
   .onWrite(async (change, context) => {
     if (pastRetryWindow(context)) return null;
-    if (
-      !spaceFeed.activityWriteMayMoveRows(
-        change.before.exists ? change.before.data() : null,
-        change.after.exists ? change.after.data() : null
-      )
-    )
-      return null;
+    const before = change.before.exists ? change.before.data() : null;
+    const after = change.after.exists ? change.after.data() : null;
+    if (!spaceFeed.activityWriteMayMoveRows(before, after)) return null;
+    if (before && !sharedPosts.isShared(before) && sharedPosts.isShared(after))
+      await postMayBeShared(change.after.ref, after, {
+        asked: true,
+        // By when it was widened: a retry of this write leaves a notice its
+        // author has read as it is, and widening it again brings it back.
+        sourceEvent: socialFanout.notificationSourceEvent(
+          { createTime: change.after.updateTime },
+          context
+        ),
+      });
     await spaceFeed.syncActivityRows(db, context.params.activityId);
     return null;
   });
@@ -5371,14 +5383,13 @@ async function syncChallengeProgress(
  * boring and obvious for the four metrics that use it. */
 async function syncFastestEffortProgress(
   uid,
-  runDistanceMeters,
-  runDurationSeconds,
+  run,
   sourceId,
   activityDateKey,
   sourceRef = null
 ) {
   // A failure is the caller's to retry, as in syncChallengeProgress.
-  if (!(runDistanceMeters > 0) || !(runDurationSeconds > 0)) return;
+  if (!(run.meters > 0) || !(run.seconds > 0)) return;
 
   // Fail closed on a missing source day — same rationale as the SUM path.
   if (!activityDateKey) {
@@ -5408,8 +5419,7 @@ async function syncFastestEffortProgress(
       doc.id,
       doc.data(),
       uid,
-      runDistanceMeters,
-      runDurationSeconds,
+      run,
       sourceId,
       activityDateKey,
       sourceRef
@@ -5423,13 +5433,15 @@ async function syncFastestEffortProgress(
  * extraction: the join-time backfill replays historical runs against the
  * joined challenge through the identical target-distance gate, MIN
  * transaction and idempotency marker.
+ *
+ * `run` is the run's fastest_effort entry (challengeBackfill), which says
+ * how long it took over this challenge's distance.
  */
 async function applyFastestEffortToChallenge(
   challengeDocId,
   challenge,
   uid,
-  runDistanceMeters,
-  runDurationSeconds,
+  run,
   sourceId,
   activityDateKey,
   sourceRef = null
@@ -5437,9 +5449,11 @@ async function applyFastestEffortToChallenge(
   // Same [start, end) window predicate as the SUM path.
   if (!challengeContainsActivityDate(challenge, activityDateKey)) return;
 
-  const target = challenge.targetDistance || 0;
-  if (target <= 0) return;
-  if (runDistanceMeters < target) return; // run didn't reach target
+  const runSeconds = challengeBackfill.fastestEffortSeconds(
+    run,
+    challenge.targetDistance || 0
+  );
+  if (runSeconds === null) return; // run didn't reach target
 
   const participantRef = db
     .collection("challenges")
@@ -5452,7 +5466,6 @@ async function applyFastestEffortToChallenge(
   if (!participantSnap.exists) return;
 
   const tiers = challenge.tiers || {};
-  const runSeconds = Math.round(runDurationSeconds);
 
   // Read-modify-write inside a transaction, mirroring the SUM path: (a) two
   // concurrent qualifying runs (e.g. a batch device import) otherwise read
@@ -5619,8 +5632,7 @@ async function backfillChallengeProgressForParticipant(
               challengeId,
               challenge,
               uid,
-              inc.meters,
-              inc.seconds,
+              inc,
               d.id,
               dayKey,
               d.ref
@@ -6186,8 +6198,7 @@ exports.onRunCreated = functions
           inc.metric === "fastest_effort"
             ? syncFastestEffortProgress(
                 uid,
-                inc.meters,
-                inc.seconds,
+                inc,
                 runId,
                 activityDateKey,
                 snap.ref
@@ -7016,14 +7027,52 @@ exports.onPrivacyZoneWritten = functions
         nowMs: eventTimeMs(context),
       })
     );
-    await steps.run("post routes", () =>
-      runCorrections.refreshSharedRunRoutesForPrivacy(db, uid, {
-        fieldValue: admin.firestore.FieldValue,
-        getBucket: () => admin.storage().bucket(),
-        logger: functions.logger,
-      })
-    );
+    // A zone removed puts nothing back on a post that went out without it.
+    if (change.after.exists)
+      await steps.run("shared routes", () => recutSharedRoutesOf(uid));
     steps.settle();
+    return null;
+  });
+
+/** Every route `uid` has shared, held to their privacy settings as they are
+ *  now (lib/sharedRoutePosts.js). */
+async function recutSharedRoutesOf(uid) {
+  const changed = await sharedRoutePosts.recutSharedRoutes({
+    firestore: admin.firestore(),
+    uid,
+    getBucket: () => admin.storage().bucket(),
+    deleteField: admin.firestore.FieldValue.delete,
+    logger: functions.logger,
+  });
+  functions.logger.info("sharedRoutes.recut", { uid, ...changed });
+}
+
+/**
+ * "Hide route start & end" turned back on takes the start and finish off
+ * the runs already shared, as a zone added takes its place off them. Turned
+ * off, it changes only what is shared next.
+ */
+exports.onRouteEndsHidden = functions
+  .runWith({ ...TRIGGER_CAP, failurePolicy: true, timeoutSeconds: 300 })
+  .firestore.document("users/{uid}")
+  .onUpdate(async (change, context) => {
+    // Read first: this runs on every write to a profile.
+    if (
+      (change.before.data() || {}).hideSharedRouteEnds !== false ||
+      (change.after.data() || {}).hideSharedRouteEnds === false
+    )
+      return null;
+    const { uid } = context.params;
+    if (pastRetryWindow(context)) return null;
+    if (
+      !(await accountDeletionLocks.shouldSystemWriteProceed(
+        db,
+        uid,
+        "onRouteEndsHidden"
+      ))
+    )
+      return null;
+    await recutSharedRoutesOf(uid);
     return null;
   });
 
@@ -7499,9 +7548,66 @@ exports.recreditMyLiftVolume = functions
 //      resolved + optionally hides the reported content (any of
 //      reportTargets.HIDEABLE_TARGET_TYPES) in one atomic write.
 //
+//   7. listHiddenContent, decideHiddenContent — admin-only callables.
+//      What the filter holds and what a moderator hid lately, and
+//      putting it back (lib/moderationHold.js).
+//
 // The admin gate is env-var driven via adminAuth.isAdminUid — a
 // proper custom-claims rollout is a separate piece of work, this
 // gets us a working queue without sinking that sprint first.
+
+/** No file is kept of a map image that was taken off its post
+ *  (lib/sharedRoute.js). */
+function emptyMapFolder(activityId, data) {
+  if (!data || data.routeMapOff !== true) return null;
+  return routeMapFiles.deleteRouteMapFiles({
+    data,
+    activityId,
+    getBucket: () => admin.storage().bucket(),
+    logger: functions.logger,
+  });
+}
+
+/**
+ * Tells the author of `data` that this post stayed private: it is past what
+ * one account shares in a day (lib/sharedPosts.js). A failure is thrown, so
+ * the caller's trigger is retried. `asked`: they gave it its audience by
+ * hand just now, so the notice comes back unread, for this post.
+ */
+async function tellKeptPrivate(
+  postRef,
+  data,
+  { asked = false, sourceEvent } = {}
+) {
+  functions.logger.info("sharedPosts.over_daily_limit", {
+    activityId: postRef.id,
+    authorId: data.authorId,
+  });
+  await sharedPosts.tellAuthor({
+    firestore: admin.firestore(),
+    uid: data.authorId,
+    activityId: postRef.id,
+    serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+    asked,
+    sourceEvent,
+  });
+}
+
+/**
+ * A post that already has an audience, checked before it goes any further:
+ * its author's own name and photo, and room in their day. Resolves to false
+ * when it is one too many; it is then private, and its author has been told.
+ */
+async function postMayBeShared(postRef, data, options) {
+  const outcome = await sharedPosts.checkSharedPost({
+    firestore: admin.firestore(),
+    ref: postRef,
+    deleteField: admin.firestore.FieldValue.delete,
+  });
+  if (outcome !== "over") return true;
+  await tellKeptPrivate(postRef, data, options);
+  return false;
+}
 
 /**
  * Copies a published post to its author's followers' feeds (server-side
@@ -7554,8 +7660,10 @@ async function deliverPostToFeeds(postRef, data) {
 
 /**
  * Posts still waiting to be read (lib/heldPosts.js): the ones
- * onActivityCreated did not reach within its day of retries. At ten past,
- * clear of the jobs on the hour and at half past.
+ * onActivityCreated did not reach within its day of retries. And the copies
+ * kept with moderation decisions, once those can no longer be put back
+ * (lib/moderationHold.js). At ten past, clear of the jobs on the hour and
+ * at half past.
  */
 exports.hourlyHeldPostSweep = functions
   .runWith(SCHEDULED_CAP)
@@ -7566,10 +7674,21 @@ exports.hourlyHeldPostSweep = functions
       const summary = await heldPosts.sweepHeldPosts({
         firestore: db,
         now: Date.now(),
-        deliver: deliverPostToFeeds,
+        deliver: async (ref, data) => {
+          await deliverPostToFeeds(ref, data);
+          await emptyMapFolder(ref.id, data);
+        },
+        tellAuthor: async (ref, data) => {
+          await tellKeptPrivate(ref, data);
+          await emptyMapFolder(ref.id, data);
+        },
         deleteField: admin.firestore.FieldValue.delete,
         serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
         logger: functions.logger,
+      });
+      summary.copiesEnded = await moderationHold.sweepExpired({
+        firestore: db,
+        now: Date.now(),
       });
       functions.logger.info("hourlyHeldPostSweep.done", summary);
       return summary;
@@ -7648,8 +7767,11 @@ exports.onActivityCreated = functions
         outcome: settled.outcome,
         field: settled.field || null,
       });
-      if (heldPosts.isShown(settled.data))
+      if (settled.outcome === "over")
+        await tellKeptPrivate(snap.ref, settled.data);
+      else if (heldPosts.isShown(settled.data))
         await deliverPostToFeeds(snap.ref, settled.data);
+      await emptyMapFolder(activityId, settled.data);
       return;
     }
 
@@ -7666,12 +7788,28 @@ exports.onActivityCreated = functions
           authorId,
           flaggedField,
         });
-        await snap.ref.update({
-          flagged: true,
-          autoFlagged: true,
-          flaggedField,
-          flaggedAt: admin.firestore.FieldValue.serverTimestamp(),
-          visibility: "private",
+        const firestore = admin.firestore();
+        await firestore.runTransaction(async (tx) => {
+          const current = await tx.get(snap.ref);
+          // Told of the same post twice, it is flagged once.
+          if (!current.exists || current.data().flagged === true) return;
+          if (flaggedField !== activityModeration.OVERSIZED)
+            moderationHold.recordFilterHold({
+              firestore,
+              tx,
+              targetType: "activity",
+              targetId: activityId,
+              targetUid: authorId,
+              field: flaggedField,
+            });
+          tx.update(snap.ref, {
+            flagged: true,
+            autoFlagged: true,
+            flaggedField,
+            flaggedAt: admin.firestore.FieldValue.serverTimestamp(),
+            hiddenFrom: data.visibility || "private",
+            visibility: "private",
+          });
         });
         // Flagged → don't fan out. Author retains read access via
         // owner rules; followers never see it.
@@ -7705,6 +7843,7 @@ exports.onActivityCreated = functions
     }
 
     if (!authorId) return;
+    if (!(await postMayBeShared(snap.ref, data))) return;
     await deliverPostToFeeds(snap.ref, data);
   });
 
@@ -7817,6 +7956,14 @@ exports.onCommentCreated = functions
       const handled = await db.runTransaction(async (tx) => {
         const commentSnap = await tx.get(snap.ref);
         if (!commentSnap.exists) return false; // an earlier delivery handled it
+        // A moderator read this one and put it back.
+        const { putBack } = await moderationHold.holdOn({
+          firestore: db,
+          tx,
+          targetType: "comment",
+          targetId: `${activityId}:${commentId}`,
+        });
+        if (putBack) return false;
         const activityRef = db.doc(`activities/${activityId}`);
         const activitySnap = await tx.get(activityRef);
 
@@ -7884,6 +8031,17 @@ exports.onSpacePostWritten = functions
         after,
         logger: functions.logger,
       });
+      // A post a moderator or the filter hid can be put back for a while:
+      // its photo is closed, and its likes and comments wait
+      // (lib/moderationHold.js).
+      const stays = await moderationHold.settleSpacePost({
+        firestore: admin.firestore(),
+        ref: change.after.ref,
+        before,
+        after,
+        getBucket: () => admin.storage().bucket(),
+      });
+      if (!after && stays) return null;
       // A deleted post's photo goes with it (lib/spacePostPhoto.js). Only
       // a file under the author's own prefix in this bucket is deleted.
       await spacePostPhoto.deleteOrphanedPhoto({
@@ -7917,9 +8075,8 @@ exports.onSpacePostWritten = functions
  * doesn't have to chase doc references. Returns a sanitised
  * subset of the target (no full HTML / nothing executable).
  *
- * Page size is fixed at 50 — the queue should be small in v1, and
- * a runaway list of pending reports means we need to add
- * pagination + filtering, not return 10k docs to the client.
+ * Page size is fixed at 50, the most urgent and then the longest waiting,
+ * with `waiting` the number of them all.
  */
 // Packet 14 — report creation is callable-only + target resolution is
 // server-side. A report is EVIDENCE, never authority: hide/restrict actions
@@ -7950,6 +8107,35 @@ function queueReason(value) {
  *  the queue names it as the alert email does. */
 function queueCategory(value) {
   return reportTargets.REPORT_CATEGORIES.includes(value) ? value : null;
+}
+
+const dayOfPhotoChecksSpent = () =>
+  new functions.https.HttpsError(
+    "resource-exhausted",
+    "That's as many photos as can be checked in a day. Try again later."
+  );
+
+/** Every check is a paid Cloud Vision request, and the same photo can be
+ *  sent again and again, so `screenPhoto` and `uploadPhoto` spend one
+ *  allowance: thirty in ten minutes, far past any real upload pace, and a
+ *  day's worth (photoScreen.js says why the number). */
+async function assertPhotoChecksLeft(uid) {
+  if (await isRateLimited(uid, "screenPhoto", 30, 600_000)) {
+    throw new functions.https.HttpsError(
+      "resource-exhausted",
+      "Too many photos checked at once. Wait a few minutes and try again."
+    );
+  }
+  if (
+    await isRateLimited(
+      uid,
+      "screenPhotoDay",
+      photoScreen.CALLABLE_SCREENS_PER_DAY,
+      photoScreen.SCREEN_BUDGET_WINDOW_MS
+    )
+  ) {
+    throw dayOfPhotoChecksSpent();
+  }
 }
 
 /**
@@ -7983,31 +8169,7 @@ exports.screenPhoto = functions
         "Which photo? Send the path of one you uploaded."
       );
     }
-    // Every call is a paid Cloud Vision request, and the same photo can be
-    // sent again and again. Thirty in ten minutes is far past any real
-    // upload pace; the upload trigger screens every file either way.
-    if (await isRateLimited(context.auth.uid, "screenPhoto", 30, 600_000)) {
-      throw new functions.https.HttpsError(
-        "resource-exhausted",
-        "Too many photos checked at once. Wait a few minutes and try again."
-      );
-    }
-    const dayOfChecksSpent = () =>
-      new functions.https.HttpsError(
-        "resource-exhausted",
-        "That's as many photos as can be checked in a day. Try again later."
-      );
-    // And a day's worth (photoScreen.js says why the number).
-    if (
-      await isRateLimited(
-        context.auth.uid,
-        "screenPhotoDay",
-        photoScreen.CALLABLE_SCREENS_PER_DAY,
-        photoScreen.SCREEN_BUDGET_WINDOW_MS
-      )
-    ) {
-      throw dayOfChecksSpent();
-    }
+    await assertPhotoChecksLeft(context.auth.uid);
     let screened;
     try {
       const accessToken = await admin.credential
@@ -8047,8 +8209,154 @@ exports.screenPhoto = functions
     }
     // The upload trigger got there first and dropped this file on the
     // owner's day of upload screens: it is gone, so the app must not post it.
-    if (!screened.recorded) throw dayOfChecksSpent();
+    if (!screened.recorded) throw dayOfPhotoChecksSpent();
     return { ok: true };
+  });
+
+/** A photo refusal (lib/activityMedia.js MediaError) as the client hears it;
+ *  anything else is logged and answered "unavailable". */
+function photoCallError(err, name, uid) {
+  if (err instanceof activityMedia.MediaError) {
+    if (err.reason === "email-unverified")
+      return new functions.https.HttpsError(
+        "failed-precondition",
+        "Verify your email to add a photo."
+      );
+    if (err.reason === "restricted")
+      return restriction.restrictedError(functions);
+    if (err.code === "resource-exhausted") return dayOfPhotoChecksSpent();
+    return new functions.https.HttpsError(err.code, err.message);
+  }
+  if (err instanceof functions.https.HttpsError) return err;
+  functions.logger.error(`${name}.failed`, {
+    uid,
+    message: String(err && err.message),
+  });
+  return new functions.https.HttpsError(
+    "unavailable",
+    "Couldn't do that with this photo. Try again."
+  );
+}
+
+/**
+ * A photo other people will see, checked before it is kept anywhere
+ * (lib/photoUpload.js). Answers { ok: false } for one refused as nudity and
+ * { ok: true, url, path } for one the app may use.
+ */
+exports.uploadPhoto = functions
+  .runWith(DEFAULT_HTTP_CAP)
+  .https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Sign-in required."
+      );
+    }
+    const uid = context.auth.uid;
+    // A photo is read and shrunk on the phone before it is sent: never
+    // another account's that signed in meanwhile.
+    data = requestForAccount(data, uid, functions.https.HttpsError);
+    const firestore = admin.firestore();
+    await accountDeletionLocks.assertCallableActorNotDeleting(firestore, uid);
+    try {
+      const upload = photoUpload.normaliseUpload(data, uid);
+      await assertPhotoChecksLeft(uid);
+      const answer = await photoUpload.uploadPhoto({
+        firestore,
+        bucket: admin.storage().bucket(),
+        uid,
+        emailVerified: context.auth.token?.email_verified === true,
+        upload,
+        screen: async (bytes) => {
+          const { access_token: accessToken } = await admin.credential
+            .applicationDefault()
+            .getAccessToken();
+          return photoScreen.safeSearch(bytes, accessToken);
+        },
+        recordPass: ({ path, generation }) =>
+          photoScreen.recordCallablePass(firestore, {
+            owner: uid,
+            path,
+            generation,
+          }),
+      });
+      if (!answer.ok)
+        functions.logger.warn("uploadPhoto.refused", {
+          uid,
+          kind: upload.kind,
+        });
+      return answer;
+    } catch (err) {
+      throw photoCallError(err, "uploadPhoto", uid);
+    }
+  });
+
+/** How many of a post's photos and maps one account may be sent a minute.
+ *  A Tropos heuristic: a page of the feed is a dozen, and a fast scroll
+ *  through four pages of posts full of photos is under this. */
+const MEDIA_READS_PER_MINUTE = 240;
+
+async function mediaReadCall(name, context, readMedia) {
+  if (!context.auth) {
+    throw new functions.https.HttpsError(
+      "unauthenticated",
+      "Sign-in required."
+    );
+  }
+  const uid = context.auth.uid;
+  await accountDeletionLocks.assertCallableActorNotDeleting(
+    admin.firestore(),
+    uid
+  );
+  // A page's photos ask together, so the count never makes one wait for
+  // another (rateLimiter.js).
+  if (
+    await rateLimiter.isOverCount(
+      admin.firestore(),
+      uid,
+      name,
+      MEDIA_READS_PER_MINUTE,
+      60_000
+    )
+  ) {
+    throw new functions.https.HttpsError(
+      "resource-exhausted",
+      "Too many photos at once. Wait a minute and try again."
+    );
+  }
+  try {
+    return await readMedia({
+      firestore: admin.firestore(),
+      bucket: admin.storage().bucket(),
+      uid,
+    });
+  } catch (err) {
+    throw photoCallError(err, name, uid);
+  }
+}
+
+/** One photo or map of a post, for someone who may see the post now
+ *  (lib/activityMedia.js). */
+exports.readActivityMedia = functions
+  .runWith(DEFAULT_HTTP_CAP)
+  .https.onCall((data, context) =>
+    mediaReadCall("readActivityMedia", context, (deps) =>
+      activityMedia.readActivityMedia({ ...deps, data })
+    )
+  );
+
+/** One photo of the post a pending report is about, for a moderator. */
+exports.readReportedActivityMedia = functions
+  .runWith(ADMIN_HTTP_CAP)
+  .https.onCall(async (data, context) => {
+    if (context.auth) adminAuth.assertAdminCallable(context.auth.uid);
+    return mediaReadCall("readReportedActivityMedia", context, (deps) =>
+      activityMedia.readReportedMedia({
+        ...deps,
+        data,
+        assertAdmin: adminAuth.assertAdminCallable,
+      })
+    );
   });
 
 /**
@@ -8210,20 +8518,20 @@ exports.createReport = functions
     // never announces a report that failed to store. sendReportAlert never
     // throws and gives up on a slow provider: a reporter told their report
     // failed would file it again. At most a few a day from one reporter and
-    // fifty from everyone (reportAlert.alertAllowance); past that the
-    // report waits in the queue without an email.
+    // fifty from everyone, urgent reports counted apart
+    // (reportAlert.alertAllowance); past that the report waits in the queue
+    // without an email.
     const allowance = await reportAlert.alertAllowance({
       firestore,
       reporterUid: context.auth.uid,
       isLimited: isRateLimited,
+      urgent: reportTargets.isUrgentReport(input),
     });
     if (allowance.send) {
       await reportAlert.sendReportAlert({
         sendEmail: sendViaResend,
         to: reportAlert.alertRecipient(),
-        queueUrl: reportAlert.moderationQueueUrl(
-          helpers.getStripeReturnBaseUrl()
-        ),
+        queueUrl: reportAlert.moderationQueueUrl(),
         report: {
           reportId: filed.reportId,
           targetType: filed.target.targetType,
@@ -8244,6 +8552,12 @@ exports.createReport = functions
     return answer;
   });
 
+/** How many reports the queue shows at once, and how many urgent ones it
+ *  reads besides. */
+const QUEUE_PAGE = 50;
+/** How many waiting reports it chooses those from. */
+const QUEUE_READ = 500;
+
 exports.listPendingReports = functions
   .runWith(ADMIN_HTTP_CAP)
   .https.onCall(async (_data, context) => {
@@ -8256,15 +8570,40 @@ exports.listPendingReports = functions
     adminAuth.assertAdminCallable(context.auth.uid);
 
     const firestore = admin.firestore();
-    const reportsSnap = await firestore
+    const pending = firestore
       .collection("reports")
-      .where("status", "==", "pending")
-      .orderBy("createdAt", "desc")
-      .limit(50)
-      .get();
+      .where("status", "==", "pending");
+    const [waiting, urgent, total] = await Promise.all([
+      // No order asked for: that would take an index of its own, and the
+      // queue's order is not one Firestore has.
+      pending.limit(QUEUE_READ).get(),
+      // Read on their own, so ordinary reports cannot push one off the end.
+      // Refused, it leaves the page as it was, not without a queue.
+      pending
+        .where("subReason", "in", [...reportTargets.URGENT_SUB_REASONS])
+        .limit(QUEUE_PAGE)
+        .get()
+        .catch((err) => {
+          functions.logger.error("listPendingReports.urgent_read_failed", {
+            message: err && err.message,
+          });
+          return { docs: [] };
+        }),
+      pending.count().get(),
+    ]);
+    const listed = new Map(
+      [...urgent.docs, ...waiting.docs].map((doc) => [doc.id, doc])
+    );
+    const shown = [...listed.values()]
+      .map((doc) => {
+        const { subReason, createdAt } = doc.data() || {};
+        return { doc, subReason, createdAt: socialPush.millisOf(createdAt) };
+      })
+      .sort(reportTargets.queueOrder)
+      .slice(0, QUEUE_PAGE);
 
     const reports = await Promise.all(
-      reportsSnap.docs.map(async (reportDoc) => {
+      shown.map(async ({ doc: reportDoc, createdAt }) => {
         const report = reportDoc.data() || {};
         const authoritySnap = await firestore
           .collection("reportAuthority")
@@ -8292,6 +8631,9 @@ exports.listPendingReports = functions
                   message: error && error.message,
                 }
               );
+            } else {
+              // Gone since: the words it was reported for.
+              target = reportedCopy.removedTarget(authority);
             }
           }
         }
@@ -8309,14 +8651,27 @@ exports.listPendingReports = functions
           // of its own.
           targetHideable:
             target !== null &&
+            !target.removed &&
             reportTargets.HIDEABLE_TARGET_TYPES.includes(target.targetType),
+          // Gone since it was reported: `target` holds the words kept.
+          targetRemoved: !!(target && target.removed),
+          // A removal of this profile's photo and name that stopped part
+          // way: the profile is empty, and what they wrote is not done.
+          identityUnfinished:
+            target !== null &&
+            target.targetType === "user" &&
+            (await profileRemoval.removalUnfinished({
+              firestore,
+              uid: target.targetUid,
+            })),
           target: target ? target.preview : null,
-          // A Space post reworded since it was reported: the words the
-          // report was made about (lib/spacePostEdit.js).
-          reportedBody:
-            target && target.targetType === "space_post"
-              ? nullableString(authority.reportedBody)
+          // What it said when it was reported, when it says something else
+          // now, and how many photos it had (lib/reportedCopy.js).
+          reportedWords:
+            target && !target.removed
+              ? reportedCopy.changedSince(authority, target)
               : null,
+          reportedPhotos: reportedCopy.photosThen(authority),
           // Display-only diagnostics — they never select a target.
           reportedTargetType: nullableString(report.targetType),
           reportedTargetId: nullableString(report.targetId),
@@ -8329,15 +8684,12 @@ exports.listPendingReports = functions
           details:
             nullableString(report.freeformNote) ||
             nullableString(report.details),
-          createdAt:
-            report.createdAt && typeof report.createdAt.toMillis === "function"
-              ? report.createdAt.toMillis()
-              : null,
+          createdAt,
         };
       })
     );
 
-    return { reports };
+    return { reports, waiting: total.data().count };
   });
 
 /**
@@ -8345,8 +8697,9 @@ exports.listPendingReports = functions
  * flag takes the reported content out of the app in the same call so
  * a moderator can dismiss + hide in one click: an activity becomes
  * `flagged: true, visibility: 'private'`; a comment (activity or space
- * post), a space post or a segment is deleted. See
- * reportTargets.queueContentHide.
+ * post), a space post or a segment is deleted, and kept for 30 days for
+ * decideHiddenContent to put back. See reportTargets.queueContentHide and
+ * lib/moderationHold.js.
  */
 // S4e (PR #722): resolveReport gains an optional `restrictUser` field
 // that atomically writes to globalRestrictedUids/{targetUid} alongside
@@ -8387,14 +8740,7 @@ exports.resolveReport = functions
     const firestore = admin.firestore();
     const reportRef = firestore.collection("reports").doc(reportId);
     const authorityRef = firestore.collection("reportAuthority").doc(reportId);
-    // A hidden space post's likes and comments, swept after the commit.
-    let removedSpacePostRef = null;
-    // A removed segment's efforts, board and owner record, swept after it.
-    let removedSegmentId = null;
-
     await firestore.runTransaction(async (transaction) => {
-      removedSpacePostRef = null; // a retried attempt starts clean
-      removedSegmentId = null;
       const reportSnap = await transaction.get(reportRef);
       if (!reportSnap.exists) {
         throw new functions.https.HttpsError("not-found", "Report not found.");
@@ -8411,12 +8757,13 @@ exports.resolveReport = functions
       const authority = authoritySnap.exists
         ? authoritySnap.data() || {}
         : null;
-      // The words a reworded Space post was reported for are kept only
-      // while the report waits.
-      const forgetReportedBody = () => {
-        if (authority && "reportedBody" in authority)
+      // The words a dismissed report was made about go with it. Something
+      // done about it keeps them while that can be put back
+      // (lib/moderationHold.js).
+      const forgetWords = () => {
+        if (authority && "reported" in authority)
           transaction.update(authorityRef, {
-            reportedBody: admin.firestore.FieldValue.delete(),
+            reported: admin.firestore.FieldValue.delete(),
           });
       };
       // Legacy / direct-write reports have no server-issued authority. They may
@@ -8445,19 +8792,26 @@ exports.resolveReport = functions
         });
       } catch (error) {
         if (!reportTargets.isReportTargetError(error)) throw error;
+        // Gone since, and the report kept its words: there is nothing left
+        // to hide, and the person who wrote it can still be restricted for
+        // it.
+        target = reportedCopy.removedTarget(authority);
         // A server-issued target later deleted/malformed can be dismissed, but
         // no content action may be taken from it.
-        if (hideActivity || restrictUser) throw unavailableReportTarget();
-        transaction.update(reportRef, {
-          status: "resolved",
-          resolvedBy: context.auth.uid,
-          resolvedAt: admin.firestore.FieldValue.serverTimestamp(),
-          hideAppliedByAdmin: false,
-          restrictAppliedByAdmin: false,
-          targetResolution: "unavailable",
-        });
-        forgetReportedBody();
-        return;
+        if (hideActivity || (restrictUser && !target))
+          throw unavailableReportTarget();
+        if (!target) {
+          transaction.update(reportRef, {
+            status: "resolved",
+            resolvedBy: context.auth.uid,
+            resolvedAt: admin.firestore.FieldValue.serverTimestamp(),
+            hideAppliedByAdmin: false,
+            restrictAppliedByAdmin: false,
+            targetResolution: "unavailable",
+          });
+          forgetWords();
+          return;
+        }
       }
 
       // `hideActivity` is the wire name from when only activities could be
@@ -8481,14 +8835,9 @@ exports.resolveReport = functions
             adminUid: context.auth.uid,
             serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
             increment: admin.firestore.FieldValue.increment,
+            deleteField: admin.firestore.FieldValue.delete,
           })
         : null;
-      if (hideActivity && target.targetType === "space_post") {
-        removedSpacePostRef = target.targetRef;
-      }
-      if (hideActivity && target.targetType === "segment") {
-        removedSegmentId = target.targetId;
-      }
 
       transaction.update(reportRef, {
         status: "resolved",
@@ -8497,9 +8846,24 @@ exports.resolveReport = functions
         hideAppliedByAdmin: hideActivity,
         ...(hideOutcome ? { hideOutcome } : {}),
         restrictAppliedByAdmin: restrictUser,
-        targetResolution: "revalidated",
+        targetResolution: target.removed ? "removed" : "revalidated",
       });
-      forgetReportedBody();
+      const now = Date.now();
+      if (hideActivity)
+        transaction.update(
+          authorityRef,
+          moderationHold.hiddenByModerator({
+            target,
+            report,
+            adminUid: context.auth.uid,
+            now,
+          })
+        );
+      else if (restrictUser)
+        transaction.update(authorityRef, {
+          expiresAt: moderationHold.endsAt(now),
+        });
+      else forgetWords();
 
       if (restrictUser) {
         const restrictionRef = firestore
@@ -8519,40 +8883,143 @@ exports.resolveReport = functions
       }
     });
 
-    if (removedSpacePostRef) {
-      // The post is gone; its likes and comments subcollections are not
-      // (a document delete leaves them, and recursiveDelete cannot run in a
-      // transaction). Best effort: the report is already resolved, and
-      // nothing reads a subcollection whose post no longer exists.
-      try {
-        await firestore.recursiveDelete(removedSpacePostRef);
-      } catch (err) {
-        functions.logger.warn("resolveReport.space_post_cleanup_failed", {
-          reportId,
-          error: err && err.message,
-        });
-      }
-    }
-
-    if (removedSegmentId) {
-      // The segment is gone, so no page opens it, no run is timed on it
-      // and no board is read. The rest of its maker's Delete follows:
-      // everyone's efforts on it, its board and its owner record
-      // (lib/segments.js removeSegment, whose queries cannot run in a
-      // transaction). Best effort, as for a space post: the app leaves out
-      // an effort whose segment is gone, and the maker's account deletion
-      // sweeps an owner record left behind.
-      try {
-        await segments.removeSegment(firestore, removedSegmentId);
-      } catch (err) {
-        functions.logger.warn("resolveReport.segment_cleanup_failed", {
-          reportId,
-          error: err && err.message,
-        });
-      }
-    }
-
     return { ok: true };
+  });
+
+/** What the moderation page says when something cannot be put back
+ *  (moderationHold.HoldError's reasons). */
+const HOLD_REFUSALS = Object.freeze({
+  gone: "This isn’t here any more. The person who wrote it may have deleted it.",
+  "account-gone": "The account that wrote this has been deleted.",
+  "parent-gone": "The post this comment was on isn’t up, so it can’t go back.",
+  "too-late": "This was hidden more than 30 days ago, so it can’t be put back.",
+  restricted:
+    "This account is restricted, so nothing new of theirs goes up. Lift the restriction first.",
+  "put-back": "This has already been put back.",
+});
+
+/**
+ * Admin-only: the posts the word filter is holding, and what a moderator
+ * hid in the last 30 days (lib/moderationHold.js).
+ */
+exports.listHiddenContent = functions
+  .runWith(ADMIN_HTTP_CAP)
+  .https.onCall(async (_data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Sign-in required."
+      );
+    }
+    adminAuth.assertAdminCallable(context.auth.uid);
+    return {
+      hidden: await moderationHold.listHeld({
+        firestore: admin.firestore(),
+        now: Date.now(),
+        logger: functions.logger,
+      }),
+    };
+  });
+
+/**
+ * Admin-only: decide about something out of sight. `decision` is "put-back",
+ * which restores it as it stood, or "keep-hidden", which agrees with the
+ * filter. Asked twice, each answers the same.
+ */
+exports.decideHiddenContent = functions
+  .runWith(ADMIN_HTTP_CAP)
+  .https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Sign-in required."
+      );
+    }
+    adminAuth.assertAdminCallable(context.auth.uid);
+
+    const { id, decision } = data && typeof data === "object" ? data : {};
+    if (
+      !isDocumentId(id) ||
+      (decision !== "put-back" && decision !== "keep-hidden")
+    )
+      throw invalidReportInput();
+
+    const firestore = admin.firestore();
+    const args = {
+      firestore,
+      id,
+      adminUid: context.auth.uid,
+      serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+    };
+    try {
+      if (decision === "keep-hidden") {
+        await moderationHold.keepHidden(args);
+      } else {
+        const done = await moderationHold.putBack({
+          ...args,
+          deleteField: admin.firestore.FieldValue.delete,
+          increment: admin.firestore.FieldValue.increment,
+        });
+        // A post the filter held never reached a feed. One that was up is in
+        // its followers' feeds already.
+        if (done.targetType === "activity" && done.neverShown)
+          await deliverHeldPost(firestore, done.ref);
+      }
+    } catch (error) {
+      if (error instanceof moderationHold.HoldError)
+        throw new functions.https.HttpsError(
+          "failed-precondition",
+          HOLD_REFUSALS[error.reason]
+        );
+      throw error;
+    }
+    functions.logger.info("decideHiddenContent", {
+      adminUid: context.auth.uid,
+      id,
+      decision,
+    });
+    return { ok: true };
+  });
+
+/** Fans a post out for the first time. The author's own copy is the first
+ *  one written, so a call made again does not send it round twice. */
+async function deliverHeldPost(firestore, ref) {
+  const snap = await ref.get();
+  const post = snap.exists ? snap.data() || {} : null;
+  if (!heldPosts.isShown(post)) return;
+  const own = await firestore
+    .doc(`feeds/${post.authorId}/items/${ref.id}`)
+    .get();
+  if (!own.exists) await deliverPostToFeeds(ref, post);
+}
+
+/**
+ * A moderation record has gone: at its end, or with the account of the
+ * person who wrote what it was about. What a put back would have needed goes
+ * too: a hidden Space post's likes, comments and photo, everyone's times on
+ * a hidden segment (lib/moderationHold.js).
+ */
+exports.onReportAuthorityDeleted = functions
+  .runWith({ ...TRIGGER_CAP, failurePolicy: true })
+  .firestore.document("reportAuthority/{reportId}")
+  .onDelete(async (snap, context) => {
+    // Retried: removing what is already gone removes nothing.
+    if (pastRetryWindow(context)) return null;
+    try {
+      await moderationHold.finishRemoval({
+        firestore: admin.firestore(),
+        record: snap.data(),
+        getBucket: () => admin.storage().bucket(),
+        removeSegment: segments.removeSegment,
+      });
+    } catch (err) {
+      functions.logger.error("onReportAuthorityDeleted.error", {
+        reportId: context.params.reportId,
+        message: err && err.message,
+      });
+      throw err;
+    }
+    return null;
   });
 
 /* The restricted accounts and the undo (S4e, STATUS 2026-10-06). Once a
@@ -8582,17 +9049,26 @@ exports.listRestrictedUsers = functions
     const restricted = await Promise.all(
       snap.docs.map(async (restrictionDoc) => {
         const row = restrictionDoc.data() || {};
-        const profileSnap = await firestore
-          .collection("users")
-          .doc(restrictionDoc.id)
-          .collection("public")
-          .doc("profile")
-          .get();
+        const [profileSnap, identityUnfinished] = await Promise.all([
+          firestore
+            .collection("users")
+            .doc(restrictionDoc.id)
+            .collection("public")
+            .doc("profile")
+            .get(),
+          profileRemoval.removalUnfinished({
+            firestore,
+            uid: restrictionDoc.id,
+          }),
+        ]);
+        const profile = (profileSnap.exists && profileSnap.data()) || {};
         return {
           uid: restrictionDoc.id,
-          displayName: profileSnap.exists
-            ? nullableString((profileSnap.data() || {}).displayName)
-            : null,
+          displayName: nullableString(profile.displayName),
+          // Restricting leaves the photo and name up, so the page offers to
+          // take them down from here too (removeProfileIdentity).
+          hasPhoto: !!profile.photoURL,
+          identityUnfinished,
           restrictedAt:
             row.restrictedAt && typeof row.restrictedAt.toMillis === "function"
               ? row.restrictedAt.toMillis()
@@ -8673,6 +9149,73 @@ exports.liftRestriction = functions
       lifted,
     });
     return { ok: true, lifted };
+  });
+
+/**
+ * Admin-only: take a person's photo and name down (lib/profileRemoval.js),
+ * from both documents that hold them, their files and the copies beside
+ * what they wrote. `reportId`, when the moderator came from a report about
+ * them, records who did it and when on that report once all of it is done;
+ * the report stays open until it is resolved: they may go on to restrict the
+ * account. `finished: false` means some of what they wrote is still to do,
+ * and calling again goes on with it.
+ */
+exports.removeProfileIdentity = functions
+  .runWith({ ...ADMIN_HTTP_CAP, timeoutSeconds: 120 })
+  .https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Sign-in required."
+      );
+    }
+    adminAuth.assertAdminCallable(context.auth.uid);
+
+    const { uid, reportId } = data && typeof data === "object" ? data : {};
+    if (
+      !isDocumentId(uid) ||
+      (reportId !== undefined && !isDocumentId(reportId))
+    ) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Which account? Send its uid."
+      );
+    }
+
+    const firestore = admin.firestore();
+    const { removed, finished, copies } =
+      await profileRemoval.removeProfileIdentity({
+        firestore,
+        uid,
+        getBucket: () => admin.storage().bucket(),
+        deleteField: admin.firestore.FieldValue.delete,
+      });
+    if (removed && finished && reportId) {
+      const reportRef = firestore.collection("reports").doc(reportId);
+      const authorityRef = firestore
+        .collection("reportAuthority")
+        .doc(reportId);
+      await firestore.runTransaction(async (transaction) => {
+        const [report, authority] = await Promise.all([
+          transaction.get(reportRef),
+          transaction.get(authorityRef),
+        ]);
+        if (!report.exists || !authority.exists) return;
+        if ((authority.data() || {}).targetUid !== uid) return;
+        transaction.update(reportRef, {
+          identityRemovedBy: context.auth.uid,
+          identityRemovedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      });
+    }
+    functions.logger.info("removeProfileIdentity", {
+      adminUid: context.auth.uid,
+      uid,
+      removed,
+      finished,
+      copies,
+    });
+    return { ok: true, removed, finished };
   });
 
 /**
@@ -9179,6 +9722,8 @@ exports.publishSpacePostCallable = functions
     assertCallerEmailVerified(context, "Verify your email to post.");
     const { uid } = context.auth;
     try {
+      // The words and photo of whoever tapped Post, sent after an upload.
+      data = requestForAccount(data, uid, HttpsError);
       const request = spacePostPublish.normaliseSpacePost(data, {
         uid,
         spaceIds: KNOWN_SPACE_IDS,
@@ -9227,6 +9772,7 @@ exports.editSpacePostCallable = functions
     assertCallerEmailVerified(context, "Verify your email to edit a post.");
     const { uid } = context.auth;
     try {
+      data = requestForAccount(data, uid, HttpsError);
       const edit = spacePostEdit.normaliseSpacePostEdit(data, {
         spaceIds: KNOWN_SPACE_IDS,
       });
@@ -9324,11 +9870,14 @@ exports.addSpacePostCommentCallable = functions
         postId,
         text,
         authorName: fromName,
+        clientId: data.clientId,
         increment: admin.firestore.FieldValue.increment,
         serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
       });
       try {
-        const postAuthorId = result && result.postAuthorId;
+        // A comment sent again was announced the first time.
+        const postAuthorId =
+          result && !result.alreadyPosted && result.postAuthorId;
         if (
           postAuthorId &&
           postAuthorId !== context.auth.uid &&
@@ -9966,12 +10515,11 @@ async function _runWeeklyFellBehindCheckForUser(uid, range) {
   // Bounded query — only the prior week, never the full subscription.
   let priorWeekRuns = [];
   try {
-    const runsSnap = await userRef
-      .collection("runs")
-      .where("date", ">=", range.weekStart)
-      .where("date", "<=", range.weekEnd)
-      .get();
-    priorWeekRuns = runsSnap.docs.map((d) => d.data() || {});
+    priorWeekRuns = await boundedReads.readRunsDated(
+      userRef,
+      range.weekStart,
+      range.weekEnd
+    );
   } catch (err) {
     console.warn(
       `weeklyFellBehindCheck: runs query failed for ${uid}: ${err.message}`
@@ -10719,6 +11267,14 @@ exports.onGoalSpaceEventCreated = functions
  *  the same window as the props bundle's once a day. */
 const FOLLOW_NOTICE_QUIET_MS = 24 * 60 * 60 * 1000;
 
+/** How many people one account can tell in a day that it followed them or
+ *  asked to. Past this the follow or the request still stands, and a
+ *  request still waits in the other person's list; only the notice and its
+ *  push are not sent. A yes to a request and a join from an invite are
+ *  each an answer to that person, so neither is counted. Tropos heuristic:
+ *  someone new following everyone they know in one evening stays under it. */
+const FOLLOW_NOTICES_PER_DAY = 30;
+
 async function sendFollowNotice({
   toUid,
   fromUid,
@@ -10731,8 +11287,12 @@ async function sendFollowNotice({
   try {
     const profileSnap = await db.doc(`users/${fromUid}/public/profile`).get();
     const fromName =
-      (profileSnap.exists && profileSnap.data().displayName) || "Someone";
-    await socialFanout.createNotification({
+      identityResync.carriedName(
+        profileSnap.exists ? profileSnap.data().displayName : null
+      ) || "Someone";
+    const unasked =
+      (type === "follow_request" || type === "follow") && !fromInvite;
+    const { limited } = await socialFanout.createNotification({
       firestore: admin.firestore(),
       fromUid,
       toUid,
@@ -10749,10 +11309,27 @@ async function sendFollowNotice({
       // before it: it is the one notice of the join, and its words differ.
       // A direct follow too: unfollowing and following again made the
       // row unread each time (it is not pushed, and is off by default).
-      ...((type === "follow_request" || type === "follow") && !fromInvite
-        ? { quietForMs: FOLLOW_NOTICE_QUIET_MS }
+      ...(unasked
+        ? {
+            quietForMs: FOLLOW_NOTICE_QUIET_MS,
+            isOverAllowance: () =>
+              isRateLimited(
+                fromUid,
+                "followNotice",
+                FOLLOW_NOTICES_PER_DAY,
+                FOLLOW_NOTICE_QUIET_MS,
+                // A notice past the allowance is never sent again, so only a
+                // real count drops one: a failed read retries the trigger.
+                { throwOnError: true }
+              ),
+          }
         : {}),
     });
+    if (limited) {
+      functions.logger.info(`${logKey}.notification_over_allowance`, {
+        fromUid,
+      });
+    }
   } catch (err) {
     functions.logger.warn(`${logKey}.notification_failed`, {
       uid: toUid,
@@ -10930,7 +11507,15 @@ exports.onFollowingEdgeWritten = functions
     if (pastRetryWindow(context)) return null;
     if (!followCounts.edgeMovesCount(change.before.exists, change.after.exists))
       return null;
-    await followCounts.recountFollowSide(db, context.params.uid, "following");
+    const { uid, targetUid } = context.params;
+    await followCounts.recountFollowSide(db, uid, "following");
+    // No longer following them: their sessions leave the feed too.
+    if (!change.after.exists)
+      await unfollowedPosts.removeUnfollowedPosts({
+        firestore: db,
+        followerUid: uid,
+        authorUid: targetUid,
+      });
     return null;
   });
 
@@ -11214,6 +11799,9 @@ exports.redeemInvite = functions
       throw new functions.https.HttpsError("unauthenticated", "Sign in first.");
     }
     const uid = context.auth.uid;
+    // Setup uses a code after its other saves: for the account it set up
+    // alone, since using one makes two people follow each other.
+    data = requestForAccount(data, uid, functions.https.HttpsError);
     await accountDeletionLocks.assertCallableActorNotDeleting(
       admin.firestore(),
       uid

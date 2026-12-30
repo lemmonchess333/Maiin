@@ -36,6 +36,7 @@
  */
 import { OptionMark } from "@/components/ui/OptionMark";
 import { optionTile } from "@/components/ui/buttonClasses";
+import { AccountChangedError } from "@/lib/accountCall";
 import { appErrorMessage } from "@/lib/callableErrors";
 import {
   rollingGoalOf,
@@ -587,6 +588,16 @@ export default function ProgrammeSettings({
   const weekRunDays = effectiveRunDays;
   const weekDoubleDays = Math.max(0, weekLiftDays + weekRunDays - 7);
   const weekRestDays = Math.max(0, 7 - weekLiftDays - weekRunDays);
+  const weekLayoutLine = [
+    `${weekLiftDays} ${weekLiftDays === 1 ? "lift" : "lifts"}`,
+    weekRunDays > 0 && `${weekRunDays} ${weekRunDays === 1 ? "run" : "runs"}`,
+    weekDoubleDays > 0 &&
+      `${weekDoubleDays} double ${weekDoubleDays === 1 ? "day" : "days"}`,
+    weekRestDays > 0 &&
+      `${weekRestDays} rest ${weekRestDays === 1 ? "day" : "days"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   function toggleInjury(id: string) {
     if (id === "none") {
@@ -681,6 +692,7 @@ export default function ProgrammeSettings({
       toast.success("Plan updated");
       onSaved?.();
     } catch (err) {
+      if (err instanceof AccountChangedError) return;
       logger.error("[ProgrammeSettings] save failed:", err);
       const rejection = planSaveRejection(
         err,
@@ -737,6 +749,7 @@ export default function ProgrammeSettings({
       toast.success("Lifting stopped");
       onSaved?.();
     } catch (err) {
+      if (err instanceof AccountChangedError) return;
       logger.error("[ProgrammeSettings] stop lifting failed:", err);
       const rejection = planSaveRejection(
         err,
@@ -1126,29 +1139,7 @@ export default function ProgrammeSettings({
         <SettingsRow
           icon={CalendarDays}
           label="Weekly layout"
-          description={
-            <>
-              {weekLiftDays} lift
-              {weekRunDays > 0 && (
-                <>
-                  {" · "}
-                  {weekRunDays} run
-                </>
-              )}
-              {weekDoubleDays > 0 && (
-                <>
-                  {" · "}
-                  {weekDoubleDays} double
-                </>
-              )}
-              {weekRestDays > 0 && (
-                <>
-                  {" · "}
-                  {weekRestDays} rest
-                </>
-              )}
-            </>
-          }
+          description={weekLayoutLine}
           onClick={onOpenWeeklyLayout}
         />
       </SettingsGroup>

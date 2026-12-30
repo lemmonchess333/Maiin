@@ -28,7 +28,7 @@
 const { instantToDateKey } = require("./challengeActivityWindow");
 const { workoutVolumeKg } = require("./workoutVolume");
 const { runMetersFor } = require("./lifetimeAccrual");
-const { creditableVolumeKg } = require("./sharedCreditBounds");
+const { MAX_RUN_SPEED_MPS, creditableVolumeKg } = require("./sharedCreditBounds");
 
 /** Metrics fed by workout docs / run docs. hybrid_score draws from both. */
 const WORKOUT_METRICS = ["workout_count", "total_volume", "hybrid_score"];
@@ -103,8 +103,9 @@ function workoutChallengeIncrements(data) {
  * isInvalid / savedAnyway / sub-threshold runs, and a run added from Apple
  * Health that no device recorded (Run31), never credit, live or
  * backfilled). SUM entries carry {metric, value}; the fastest_effort
- * entry carries {metric, meters, seconds} because its apply path is
- * MIN-based with a target-distance gate, not a sum.
+ * entry carries {metric, meters, seconds} and the run's saved best efforts
+ * where it has them, because its apply path is MIN-based with a
+ * target-distance gate, not a sum: `fastestEffortSeconds` reads it.
  */
 function runChallengeIncrements(data) {
   const out = [];
@@ -121,9 +122,44 @@ function runChallengeIncrements(data) {
   }
   const seconds = (data && data.duration) || 0;
   if (meters > 0 && seconds > 0) {
-    out.push({ metric: "fastest_effort", meters, seconds });
+    const efforts = Array.isArray(data.bestEfforts) ? data.bestEfforts : [];
+    out.push({
+      metric: "fastest_effort",
+      meters,
+      seconds,
+      ...(efforts.length > 0 ? { efforts } : {}),
+    });
   }
   return out;
+}
+
+/**
+ * The run's time over `target` metres, in whole seconds, or null when it
+ * did not reach them: its saved best effort at that distance, which is the
+ * figure the finish screen and Bests show for the same run, else the whole
+ * run's time, since a treadmill or typed-in run keeps no efforts.
+ *
+ * Runs are client-written, so an effort is believed only when it is no
+ * longer than the run it is part of and no faster than any run on foot
+ * (sharedCreditBounds). The one place this is worked out: a run as it is
+ * saved, a join part way through and a crop or a delete all ask here.
+ *
+ * @param {{ meters: number, seconds: number, efforts?: unknown[] }} run a
+ *   fastest_effort entry of `runChallengeIncrements`
+ */
+function fastestEffortSeconds(run, target) {
+  if (!run || !(target > 0) || !(run.meters >= target)) return null;
+  const whole = Math.round(run.seconds);
+  if (!(whole > 0)) return null;
+  const saved = (run.efforts || []).find(
+    (effort) => effort && effort.distance === target
+  );
+  const seconds = saved ? Math.round(Number(saved.time)) : 0;
+  return seconds > 0 &&
+    seconds <= whole &&
+    target / seconds <= MAX_RUN_SPEED_MPS
+    ? seconds
+    : whole;
 }
 
 module.exports = {
@@ -134,4 +170,5 @@ module.exports = {
   challengeJoinClosed,
   workoutChallengeIncrements,
   runChallengeIncrements,
+  fastestEffortSeconds,
 };

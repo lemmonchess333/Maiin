@@ -90,6 +90,8 @@ vi.mock("@/hooks/useProExamples", async () => {
 
 import ProModal from "../ProModal";
 import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
+import { toast } from "sonner";
+import { PENDING_MESSAGE } from "@/lib/checkoutFlow";
 
 function renderModal(props: Parameters<typeof ProModal>[0]) {
   return render(
@@ -390,6 +392,23 @@ describe("ProModal — checkout", () => {
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("keeps on the sheet where Pro is, when Restore finds it on another account", async () => {
+    isNativeIOSMock.mockReturnValue(true);
+    restoreMock.mockResolvedValueOnce({
+      success: false,
+      error: PENDING_MESSAGE["other-account"],
+      otherAccount: true,
+    });
+    const onClose = vi.fn();
+    renderModal({ onClose });
+    fireEvent.click(screen.getByRole("button", { name: "Restore purchases" }));
+    expect(
+      await screen.findByText(PENDING_MESSAGE["other-account"])
+    ).toHaveAttribute("role", "status");
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("closes the modal if subscription turns Pro while it is open", async () => {

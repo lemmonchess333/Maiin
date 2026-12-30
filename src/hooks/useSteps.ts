@@ -86,6 +86,17 @@ export function useSteps(enabled = true): UseStepsResult {
   const [steps, setSteps] = useState<number | null>(null);
   /** Whose first load has finished ("" when signed out). */
   const [settledFor, setSettledFor] = useState<string | null>(null);
+  /** Whose hook this is now. Apple's sheet and a read of Health both wait,
+   *  and an answer that comes back after a sign-out or a switch is not the
+   *  next account's: it would connect Health for someone who never did. */
+  const holderRef = useRef<string | null>(null);
+  useEffect(() => {
+    holderRef.current = uid;
+    return () => {
+      holderRef.current = null;
+    };
+  }, [uid]);
+  const stillMine = useCallback(() => holderRef.current === uid, [uid]);
   // Latest flags for the visibilitychange handler (registered once) without
   // re-subscribing on every flag change.
   const flagsRef = useRef(flags);
@@ -122,16 +133,17 @@ export function useSteps(enabled = true): UseStepsResult {
         });
       } catch (err) {
         logger.error("[steps] settings save failed", err);
+        if (!stillMine()) return;
         toast.error("Couldn’t save your Apple Health setting. Try again.");
       }
     },
-    [settingsRef]
+    [settingsRef, stillMine]
   );
 
   const fetchSteps = useCallback(async () => {
     const total = await getTodayStepTotal();
-    if (total !== null) setSteps(total);
-  }, []);
+    if (total !== null && stillMine()) setSteps(total);
+  }, [stillMine]);
 
   // Load: availability + persisted flags, then today's steps if connected.
   useEffect(() => {
@@ -211,6 +223,7 @@ export function useSteps(enabled = true): UseStepsResult {
     // iOS never reports a denied READ scope, so this resolves "granted" on a
     // completed request; the connected-but-zero case becomes `ambiguous`.
     const result = await requestStepsReadPermission();
+    if (!stillMine()) return;
     if (result !== "granted") {
       // The request itself failed (no Health permission in the build, or
       // not the phone), so nothing is connected. Saving connected here
@@ -222,7 +235,7 @@ export function useSteps(enabled = true): UseStepsResult {
     }
     await persist({ connected: true, primingShown: true });
     await fetchSteps();
-  }, [persist, fetchSteps]);
+  }, [persist, fetchSteps, stillMine]);
 
   const dismissPriming = useCallback(async () => {
     await persist({ primingShown: true });

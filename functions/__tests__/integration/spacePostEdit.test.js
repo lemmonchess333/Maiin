@@ -17,17 +17,22 @@ const suite = process.env.FIRESTORE_EMULATOR_HOST ? describe : describe.skip;
 
 const AUTHOR = "spaceedit-sam";
 const POST = "spaces/runners/posts/spaceedit-p1";
-const REPORT = "spaceedit-r1";
+const REPORTER = "spaceedit-reader";
 const FIRST = "20 km, easy.";
 
 let db;
 let admin;
+let createReport;
 let editSpacePostCallable;
 let onSpacePostWritten;
 
 beforeAll(() => {
   if (!process.env.FIRESTORE_EMULATOR_HOST) return;
-  ({ editSpacePostCallable, onSpacePostWritten } = require("../../index"));
+  ({
+    createReport,
+    editSpacePostCallable,
+    onSpacePostWritten,
+  } = require("../../index"));
   admin = require("../../lib/adminSdk");
   db = admin.firestore();
 });
@@ -47,12 +52,18 @@ const stored = async () => (await db.doc(POST).get()).data();
 suite("editing a Space post", () => {
   beforeEach(async () => {
     const limits = await db.collection("rateLimits").listDocuments();
+    const reports = await db
+      .collection("reports")
+      .where("reporterId", "==", REPORTER)
+      .get();
     await Promise.all([
       db.recursiveDelete(db.doc(POST)),
-      db.doc(`reports/${REPORT}`).delete(),
-      db.doc(`reportAuthority/${REPORT}`).delete(),
+      ...reports.docs.flatMap(({ id, ref }) => [
+        ref.delete(),
+        db.doc(`reportAuthority/${id}`).delete(),
+      ]),
       ...limits
-        .filter((ref) => ref.id.includes(AUTHOR))
+        .filter((ref) => /spaceedit-/.test(ref.id))
         .map((ref) => ref.delete()),
     ]);
     await db.doc(`spaces/runners/members/${AUTHOR}`).set({ uid: AUTHOR });
@@ -118,18 +129,24 @@ suite("editing a Space post", () => {
     }
   });
 
-  it("keeps the reported words, whichever of the report and the edit is first", async () => {
-    await db.doc(`reports/${REPORT}`).set({
-      targetType: "space_post",
-      targetId: "runners:spaceedit-p1",
-      targetUid: AUTHOR,
-      status: "pending",
-    });
-    await db.doc(`reportAuthority/${REPORT}`).set({ version: 1 });
-    await edit("Second.");
+  it("keeps words the post really said, reported while it is edited", async () => {
+    const [{ reportId }] = await Promise.all([
+      createReport.run(
+        {
+          targetType: "space_post",
+          targetId: "runners:spaceedit-p1",
+          category: "harassment",
+        },
+        { auth: { uid: REPORTER, token: { email_verified: true } } }
+      ),
+      edit("Second."),
+    ]);
+    const reported = async () =>
+      (await db.doc(`reportAuthority/${reportId}`).get()).data().reported;
+    const then = await reported();
+    expect([FIRST, "Second."]).toContain(then.body);
     await edit("Third.", "Second.");
-    const authority = await db.doc(`reportAuthority/${REPORT}`).get();
-    expect(authority.data()).toEqual({ version: 1, reportedBody: FIRST });
+    expect(await reported()).toEqual(then);
   });
 
   it("is left up by the clean-up that runs after every write", async () => {

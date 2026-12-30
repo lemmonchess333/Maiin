@@ -335,12 +335,78 @@ describe("WeeklyReview — the recap as cards", () => {
     ]);
     // Heard as it reads, so a voice command can name it.
     expect(tiles[0]).toHaveTextContent("Mon Push");
-    expect(tiles[0]).toHaveTextContent(/1[,\u00a0\u202f]?440 kg/);
+    expect(tiles[0]).toHaveTextContent(`${groupText(1440)} kg`);
     expect(tiles[1]).toHaveTextContent("Tue Easy run");
     expect(tiles[1]).toHaveTextContent("4.8 km");
     expect(tiles[2]).toHaveTextContent("Thu Pull");
     expect(tiles[3]).toHaveTextContent("6.2 km");
-    expect(tiles.every((tile) => tile.querySelector("img") === null)).toBe(true);
+    expect(tiles.every((tile) => tile.querySelector("img") === null)).toBe(
+      true
+    );
+  });
+
+  it("gives a session with no weight to add up no figure, never 0 kg", () => {
+    const pushUps = savedWorkout("w1", "2026-06-29", "Push");
+    const circuit = savedWorkout("w2", "2026-07-02", "Pull");
+    mockReview = normal();
+    mockWeek = {
+      ...WEEK_HELD,
+      workouts: [
+        {
+          ...pushUps,
+          exercises: pushUps.exercises.map((e) => ({
+            ...e,
+            sets: e.sets.map((set) => ({ ...set, weightKg: 0 })),
+          })),
+        },
+        { ...circuit, exercises: [] },
+      ],
+    };
+    renderRecap();
+    const list = screen.getByRole("list", { name: "Your sessions" });
+    expect(within(list).getAllByRole("link")).toHaveLength(4);
+    expect(list).toHaveTextContent("Mon Push");
+    expect(list).not.toHaveTextContent(/kg/);
+    expect(list).toHaveTextContent("4.8 km");
+  });
+
+  it("leaves the weight out of a week whose lifts moved none", () => {
+    mockReview = normal();
+    const { unmount } = renderRecap();
+    expect(screen.getByText("kg lifted")).toBeInTheDocument();
+    unmount();
+
+    const base = normal();
+    mockReview = {
+      ...base,
+      training: {
+        ...base.training,
+        lifts: { done: 2, planned: 3, tonnageKg: 0 },
+      },
+    };
+    renderRecap();
+    expect(screen.queryByText("kg lifted")).not.toBeInTheDocument();
+    expect(screen.getByText("km run")).toBeInTheDocument();
+  });
+
+  /* The header lies on a photograph with a dark shade under it. With
+     sessions the page has their photo cards and no photograph, so the shade
+     lay on the bare page and the cards scrolled through the header. */
+  it("keeps the photograph's header for a week with no sessions to show", () => {
+    mockReview = normal();
+    mockWeek = WEEK_HELD;
+    const first = () => screen.getByRole("group", { name: /^Your week, 1 / });
+    const { unmount } = renderRecap();
+    expect(first().querySelector(".photo-hero")).toBeNull();
+    expect(first().querySelector("[data-on-photo]")).toBeNull();
+    expect(document.documentElement.dataset.cover).toBeUndefined();
+    unmount();
+
+    mockWeek = { ...WEEK_HELD, workouts: [], runs: [] };
+    renderRecap();
+    expect(first().querySelector(".photo-hero")).not.toBeNull();
+    expect(first().querySelector("[data-on-photo]")).not.toBeNull();
+    expect(document.documentElement.dataset.cover).toBe("top");
   });
 
   it("shows a week with food in it and no training on its plain page", () => {

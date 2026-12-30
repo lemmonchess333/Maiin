@@ -24,9 +24,9 @@ describe("AnalyticsNotice", () => {
       name: USAGE_ANALYTICS_TURN_OFF,
     });
     expect(line).toContainElement(button);
-    // 20 px of line plus 12 px above and below, taken back by the margin.
-    expect(button.className).toMatch(/\bpy-3\b/);
-    expect(button.className).toMatch(/-my-3\b/);
+    // 21 px of line, 16 px above it and 8 px below, taken back by the
+    // margin. No more than 8 below: setup's I agree is that far under it.
+    expect(button).toHaveClass("pt-4", "-mt-4", "pb-2", "-mb-2");
     expect(button.className).toMatch(/\bmin-w-11\b/);
     expect(button.className).toMatch(/\blink-inline\b/);
     fireEvent.click(button);

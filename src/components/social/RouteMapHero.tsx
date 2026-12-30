@@ -10,43 +10,48 @@
  *
  * The drawn route (RouteScene) holds the box until the image has loaded,
  * and the image fades in over it. The image already carries the line, so
- * the drawing is never shown on top of it. An image that fails to load
- * leaves the drawing where it is.
+ * the drawing is never shown on top of it. An image that may not be seen
+ * or fails to load (`useActivityMedia`) leaves the drawing where it is.
  */
 import { useState } from "react";
 import RouteScene from "./RouteScene";
 import { routeMapSrc } from "./routeMapSrc";
+import { useActivityMedia } from "@/hooks/useActivityMedia";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 import type { RouteCoordinate } from "@/lib/routeSegments";
 import { cn } from "@/lib/utils";
 
 function MapImage({
   preview,
-  src,
+  url,
 }: {
   preview: RouteCoordinate[];
-  src: string;
+  url: string;
 }) {
-  const [state, setState] = useState<"loading" | "shown" | "failed">("loading");
-  const shown = state === "shown";
+  const { ref, src, onError } = useActivityMedia(url);
+  const [drawn, setDrawn] = useState<string | null>(null);
+  const shown = src !== undefined && drawn === src;
   return (
     <>
       {/* The drawing until the map is in; under it, out of the
           accessibility tree, once it is. */}
-      <div className="absolute inset-0" aria-hidden={shown || undefined}>
+      <div
+        ref={ref}
+        className="absolute inset-0"
+        aria-hidden={shown || undefined}
+      >
         <RouteScene preview={preview} />
       </div>
-      {state !== "failed" && (
+      {src && (
         <img
           src={src}
           alt="Run route map"
           aria-hidden={!shown || undefined}
-          loading="lazy"
           decoding="async"
           draggable={false}
           data-route-map=""
-          onLoad={() => setState("shown")}
-          onError={() => setState("failed")}
+          onLoad={() => setDrawn(src)}
+          onError={onError}
           className={cn(
             "absolute inset-0 size-full object-cover transition-opacity duration-300 ease-out motion-reduce:transition-none",
             shown ? "opacity-100" : "opacity-0"
@@ -62,16 +67,16 @@ export default function RouteMapHero({
   routeMap,
 }: {
   preview: RouteCoordinate[];
-  /** The post's `routeMap`: a download URL per theme. */
+  /** The post's `routeMap`: an address per theme. */
   routeMap: unknown;
 }) {
   const dark = useIsDarkTheme();
-  const src = routeMapSrc(routeMap, dark);
+  const url = routeMapSrc(routeMap, dark);
   return (
     <div className="relative aspect-[5/2] w-full overflow-hidden">
-      {src ? (
+      {url ? (
         // A new image (the theme flipped) starts from the drawing again.
-        <MapImage key={src} preview={preview} src={src} />
+        <MapImage key={url} preview={preview} url={url} />
       ) : (
         <div className="absolute inset-0">
           <RouteScene preview={preview} />

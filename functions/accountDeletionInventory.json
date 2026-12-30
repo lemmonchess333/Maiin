@@ -714,7 +714,7 @@
       "domain": "F_usage",
       "type": "rangeQueryByDocIdPrefix",
       "path": "rateLimits",
-      "docIdPattern": "${uid}_${action} \u2014 verified in functions/index.js:129. All rateLimits docs follow this exact pattern; range query `documentId >= '${uid}_' AND documentId < '${uid}_\\uf8ff'` is safe and matches only this user's rate-limit docs.",
+      "docIdPattern": "${uid}_${action} \u2014 verified in functions/index.js:129. All rateLimits docs follow this exact pattern, or it with `_${window}` after (isOverCount, functions/rateLimiter.js); range query `documentId >= '${uid}_' AND documentId < '${uid}_\\uf8ff'` is safe and matches only this user's rate-limit docs.",
       "aliases": [],
       "containsPersonalData": true,
       "piiCategory": "uid",
@@ -1592,7 +1592,7 @@
       },
       "retentionWindow": "365 days post-deletion (then full removal)",
       "reviewedBy": "R1A-Deletion-Chunk1.1",
-      "reason": "Minimises reports about the deleted account, clears reportAuthority, and sets a Date expiry 365 days after deletion. Uses the approved no-HMAC fallback: no target UID/hash is retained."
+      "reason": "Minimises reports about the deleted account, deletes their reportAuthority records (with the words and photo paths each was made about, and anything a moderator or the word filter hid and kept to put back), and sets a Date expiry 365 days after deletion. Uses the approved no-HMAC fallback: no target UID/hash is retained."
     },
     {
       "key": "reportsByMe",

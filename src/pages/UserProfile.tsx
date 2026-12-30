@@ -234,6 +234,7 @@ function ProfileContent({
     weeksFailed,
     retry,
     adjustFollowers,
+    recountFollowers,
     adjustFollowing,
   } = useUserProfileData(uid, viewerUid);
   const sportIdentity = useMemo(() => profileSportIdentity(posts), [posts]);
@@ -476,8 +477,11 @@ function ProfileContent({
                   targetUid={uid}
                   className="w-auto min-w-24 rounded-full px-3 text-sm font-semibold dark:data-engaged:text-foreground"
                   onFollowChange={(now, before) => {
-                    // A request is not a follower yet.
-                    if (now === "following") adjustFollowers(1);
+                    // A request is not a follower yet, and one they had
+                    // accepted already may be in the count.
+                    if (now === "following" && before === "requested")
+                      recountFollowers();
+                    else if (now === "following") adjustFollowers(1);
                     else if (before === "following") adjustFollowers(-1);
                   }}
                 />

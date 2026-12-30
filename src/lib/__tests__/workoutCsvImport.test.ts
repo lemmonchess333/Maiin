@@ -1,14 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  commitBulkImportWrites: vi.fn().mockResolvedValue(0),
-}));
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 
-vi.mock("@/lib/bulkImportWrite", () => ({
-  commitBulkImportWrites: (...args: unknown[]) =>
-    mocks.commitBulkImportWrites(...args),
-}));
-
+import {
+  readDoc,
+  resetFirestore,
+  seedFirestore,
+  writeLog,
+} from "@/test/firestoreHarness";
+import { savedWorkoutDoc } from "@/test/sessionFixtures";
+import { localDateString } from "@/lib/dateHelpers";
+import { exportWorkoutsCSV } from "@/lib/export";
 import {
   WorkoutCsvImportError,
   importWorkoutsCsv,
@@ -17,7 +20,7 @@ import {
 } from "@/lib/workoutCsvImport";
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  resetFirestore();
 });
 
 describe("matchCatalogExercise", () => {
@@ -183,34 +186,268 @@ describe("parseWorkoutsCsv", () => {
 });
 
 describe("importWorkoutsCsv", () => {
-  it("queues durable Firestore writes for each workout and flushes when online", async () => {
-    const csv = [
-      "Date,Exercise,Set,Weight (kg),Reps,Type,RPE",
-      '2026-10-10,"Bench Press",1,80,8,working,8',
-      '2026-10-12,"Barbell Squat",1,100,5,working,8.5',
+  const WORKOUTS = "users/user-1/workouts";
+  const run = (csv: string) => importWorkoutsCsv("user-1", csv);
+  const tropos = (...rows: string[]) =>
+    ["Date,Exercise,Set,Weight (kg),Reps,Type,RPE", ...rows].join("\n");
+  const hevy = (...rows: string[]) =>
+    [
+      "title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe",
+      ...rows,
     ].join("\n");
+  /** One set of one exercise, as a Hevy file writes it. */
+  const hevySet = (
+    start: string,
+    exercise: string,
+    kg: number,
+    reps: number,
+    title = "Push"
+  ) =>
+    `"${title}","2026-10-10 ${start}:00","2026-10-10 ${start}:30",,"${exercise}",,,0,normal,${kg},${reps},,,`;
+  const lift = (
+    exerciseId: string,
+    exerciseName: string,
+    ...reps: number[]
+  ) => ({
+    exerciseId,
+    exerciseName,
+    category: "Chest",
+    caloriesBurned: 0,
+    sets: reps.map((n, i) => ({ setNumber: i + 1, weightKg: 80, reps: n })),
+  });
+  const saved = () =>
+    writeLog()
+      .filter((write) => write.path.startsWith(WORKOUTS))
+      .map((write) => readDoc(write.path)!);
 
-    const summary = await importWorkoutsCsv("user-1", csv, { weightKg: 78 });
+  it("saves each workout under an id made of what it holds", async () => {
+    const summary = await importWorkoutsCsv(
+      "user-1",
+      tropos(
+        '2026-10-10,"Bench Press",1,80,8,working,8',
+        '2026-10-12,"Barbell Squat",1,100,5,working,8.5'
+      ),
+      { weightKg: 78 }
+    );
     expect(summary).toEqual({
       source: "tropos",
       importedCount: 2,
+      newCount: 2,
+      alreadyHere: 0,
+      different: 0,
+      futureRows: 0,
+      unreadRows: 0,
       totalSets: 2,
       earliestDate: "2026-10-10",
       latestDate: "2026-10-12",
     });
-    expect(mocks.commitBulkImportWrites).toHaveBeenCalledOnce();
-    const [uid, writes] = mocks.commitBulkImportWrites.mock.calls[0];
-    expect(uid).toBe("user-1");
-    expect(writes).toHaveLength(2);
-    expect(writes[0]).toEqual(
-      expect.objectContaining({
-        collectionPath: "users/user-1/workouts",
-        docId: expect.stringMatching(/^csv-[0-9a-f]{8}$/),
-        data: expect.objectContaining({
-          date: "2026-10-10",
-          totalVolume: 640,
-        }),
-      })
+    const [first] = writeLog();
+    expect(first.path).toMatch(/^users\/user-1\/workouts\/csv-[0-9a-f]{8}$/);
+    expect(readDoc(first.path)).toMatchObject({
+      date: "2026-10-10",
+      totalVolume: 640,
+    });
+  });
+
+  it("adds nothing with the file Tropos exported", async () => {
+    // Two sessions in a day, a lift of the person's own and a renamed one:
+    // the file has a row a set, and nothing between the two sessions.
+    seedFirestore({
+      [`${WORKOUTS}/morning`]: savedWorkoutDoc("2026-10-10", {
+        exercises: [lift("bench-press", "Bench Press", 8, 8)],
+      }),
+      [`${WORKOUTS}/evening`]: savedWorkoutDoc("2026-10-10", {
+        exercises: [
+          lift("my-lift", "=Sled, heavy", 12),
+          lift("bench-press", "Bench Press", 5),
+        ],
+      }),
+    });
+    const file = await exportWorkoutsCSV("user-1");
+    expect(await run(file)).toMatchObject({ importedCount: 0, alreadyHere: 1 });
+    expect(saved()).toEqual([]);
+  });
+
+  it("brings back only what a day of a Tropos file is missing", async () => {
+    seedFirestore({
+      [`${WORKOUTS}/kept`]: savedWorkoutDoc("2026-10-10", {
+        exercises: [lift("bench-press", "Bench Press", 8)],
+      }),
+    });
+    const file = tropos(
+      '2026-10-10,"Bench Press",1,80,8,working,',
+      '2026-10-10,"Deadlift",1,140,5,working,'
+    );
+    expect(await run(file)).toMatchObject({
+      importedCount: 1,
+      alreadyHere: 0,
+      totalSets: 1,
+    });
+    expect(
+      saved().map((workout) =>
+        (workout.exercises as { exerciseId: string }[]).map(
+          (ex) => ex.exerciseId
+        )
+      )
+    ).toEqual([["deadlift"]]);
+    expect(await run(file)).toMatchObject({ importedCount: 0, alreadyHere: 1 });
+  });
+
+  /* The file numbers each session's sets from 1, so a lift done twice in a
+     day is told from one session of it. */
+  it("brings back one of a day’s two sessions of a lift", async () => {
+    const morning = lift("bench-press", "Bench Press", 8, 8, 8);
+    const evening = lift("bench-press", "Bench Press", 12, 12);
+    seedFirestore({
+      [`${WORKOUTS}/morning`]: savedWorkoutDoc("2026-10-01", {
+        exercises: [morning, lift("deadlift", "Deadlift", 5)],
+      }),
+      [`${WORKOUTS}/evening`]: savedWorkoutDoc("2026-10-01", {
+        exercises: [evening],
+      }),
+    });
+    const file = await exportWorkoutsCSV("user-1");
+    resetFirestore();
+    seedFirestore({
+      [`${WORKOUTS}/evening`]: savedWorkoutDoc("2026-10-01", {
+        exercises: [evening],
+      }),
+    });
+    expect(await run(file)).toMatchObject({
+      importedCount: 1,
+      different: 0,
+      totalSets: 4,
+    });
+    const [back] = saved() as unknown as {
+      exercises: { exerciseId: string; sets: object[] }[];
+    }[];
+    expect(back.exercises).toMatchObject([
+      {
+        exerciseId: "bench-press",
+        sets: [
+          { setNumber: 1, reps: 8 },
+          { setNumber: 2, reps: 8 },
+          { setNumber: 3, reps: 8 },
+        ],
+      },
+      { exerciseId: "deadlift", sets: [{ setNumber: 1, reps: 5 }] },
+    ]);
+    // And once only.
+    expect(await run(file)).toMatchObject({ importedCount: 0, alreadyHere: 1 });
+  });
+
+  it("leaves a lift that has other sets that day, and says it did", async () => {
+    seedFirestore({
+      [`${WORKOUTS}/here`]: savedWorkoutDoc("2026-10-10", {
+        // A set taken out and one put right since the file was made.
+        exercises: [lift("bench-press", "Bench Press", 8, 9)],
+      }),
+    });
+    const bench = [1, 2, 3].map(
+      (n) => `2026-10-10,"Bench Press",${n},80,8,working,`
+    );
+    expect(await run(tropos(...bench))).toMatchObject({
+      importedCount: 0,
+      alreadyHere: 0,
+      different: 1,
+    });
+    expect(saved()).toEqual([]);
+    // What else the day holds still comes in, without it.
+    expect(
+      await run(tropos(...bench, '2026-10-10,"Deadlift",1,140,5,working,'))
+    ).toMatchObject({ importedCount: 1, different: 1, totalSets: 1 });
+  });
+
+  it("knows a session logged in Tropos in another app’s file, whatever its weights round to", async () => {
+    seedFirestore({
+      [`${WORKOUTS}/here`]: savedWorkoutDoc("2026-10-10", {
+        exercises: [
+          lift("bench-press", "Bench Press", 8),
+          lift("deadlift", "Deadlift", 5),
+        ],
+      }),
+    });
+    expect(
+      await run(
+        hevy(
+          hevySet("09:00", "Bench Press (Barbell)", 79.38, 8),
+          hevySet("09:00", "Deadlift (Barbell)", 80, 5),
+          // The same lifts and one rep more is another session.
+          hevySet("18:00", "Bench Press (Barbell)", 80, 9),
+          hevySet("18:00", "Deadlift (Barbell)", 80, 5)
+        )
+      )
+    ).toMatchObject({ importedCount: 1, alreadyHere: 1 });
+  });
+
+  it("keeps the same session done twice in a day as two", async () => {
+    const twice = hevy(
+      hevySet("09:00", "Push Up", 0, 20),
+      hevySet("18:00", "Push Up", 0, 20)
+    );
+    expect(await run(twice)).toMatchObject({ importedCount: 2 });
+    expect(await run(twice)).toMatchObject({
+      importedCount: 0,
+      alreadyHere: 2,
+    });
+  });
+
+  it("keeps the newest of more workouts than it takes, whichever way the file runs", async () => {
+    const day = new Date(2023, 0, 1);
+    const rows = Array.from({ length: 1240 }, () => {
+      const row = `${localDateString(day)},"Bench Press",1,80,8,working,`;
+      day.setDate(day.getDate() + 1);
+      return row;
+    });
+    const newest = {
+      from: rows[740].slice(0, 10),
+      to: rows[1239].slice(0, 10),
+    };
+    for (const order of [rows, [...rows].reverse()]) {
+      resetFirestore();
+      expect(await run(tropos(...order))).toMatchObject({
+        importedCount: 500,
+        newCount: 1240,
+        earliestDate: newest.from,
+        latestDate: newest.to,
+      });
+    }
+    // The same file once more brings the ones before them.
+    expect(await run(tropos(...rows))).toMatchObject({
+      importedCount: 500,
+      newCount: 740,
+      alreadyHere: 500,
+      latestDate: rows[739].slice(0, 10),
+    });
+  });
+
+  it("says how many sets had a date it could not read", async () => {
+    expect(
+      await run(
+        tropos(
+          '2026-10-10,"Bench Press",1,80,8,working,',
+          'last week,"Bench Press",1,80,8,working,'
+        )
+      )
+    ).toMatchObject({ importedCount: 1, unreadRows: 1 });
+  });
+
+  it("leaves out a workout dated after today, and counts its sets", async () => {
+    const ahead = '2031-06-01,"Bench Press",1,480,1,working,';
+    expect(
+      await importWorkoutsCsv(
+        "user-1",
+        tropos('2026-10-10,"Bench Press",1,80,8,working,', ahead),
+        { todayKey: "2026-10-10" }
+      )
+    ).toMatchObject({
+      importedCount: 1,
+      futureRows: 1,
+      totalSets: 1,
+      latestDate: "2026-10-10",
+    });
+    await expect(run(tropos(ahead))).rejects.toThrow(
+      "No completed lifting sets were found in this CSV file. 1 row had a date in the future, so it was left out."
     );
   });
 });

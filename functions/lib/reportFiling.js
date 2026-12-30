@@ -21,6 +21,7 @@
  */
 
 const { resolveReportTarget } = require("./reportTargets");
+const { reportedCopy } = require("./reportedCopy");
 const { transactionAccountsLive } = require("./deletionTransactionGuard");
 
 /** What makes two reports the same one. */
@@ -132,6 +133,8 @@ async function fileReport({ firestore, uid, input, serverTimestamp }) {
         targetId: target.targetId,
         targetUid: target.targetUid,
         issuedAt: serverTimestamp(),
+        // What it said when it was reported, whatever becomes of it.
+        reported: reportedCopy(target),
       });
     }
     if (hide && !hide.exists)

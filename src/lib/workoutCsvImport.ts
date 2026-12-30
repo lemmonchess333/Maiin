@@ -6,19 +6,32 @@
  * exports) without external dependencies, matches exercise names to Tropos's
  * catalogue with a safe custom fallback, converts lb → kg when needed, derives
  * tonnage and calorie burn via the canonical formulas, and queues idempotent
- * durable writes into `users/{uid}/workouts/csv-<hash>`.
+ * durable writes into `users/{uid}/workouts/csv-<hash>`, leaving out the
+ * workouts that are in the account already.
  */
-import { Timestamp } from "firebase/firestore";
+import { Timestamp, type DocumentData } from "firebase/firestore";
 import {
   commitBulkImportWrites,
   type BulkImportEntry,
   type BulkImportProgress,
 } from "@/lib/bulkImportWrite";
 import { localDateString } from "@/lib/dateHelpers";
+import {
+  importDateReader,
+  type DateOrderSource,
+  type ImportDateOptions,
+} from "@/lib/importDates";
+import { accountDocs, heldOnce } from "@/lib/importExisting";
+import {
+  ImportError,
+  nothingFound,
+  type ImportCounts,
+} from "@/lib/importResult";
 import { EXERCISES, type Exercise } from "@/lib/exercises";
 import { lbToKg } from "@/lib/weightUnits";
 import { estimateLiftBurn } from "@/lib/workoutBurn";
 import {
+  parseSavedWorkout,
   workoutTonnageKg,
   type WorkoutExercise,
   type WorkoutSet,
@@ -32,7 +45,7 @@ export type WorkoutCsvSource = "hevy" | "strong" | "tropos";
 export type WorkoutCsvImportErrorCode =
   "CSV_TOO_LARGE" | "CSV_EMPTY" | "CSV_UNRECOGNIZED_FORMAT" | "CSV_NO_WORKOUTS";
 
-export class WorkoutCsvImportError extends Error {
+export class WorkoutCsvImportError extends ImportError {
   readonly code: WorkoutCsvImportErrorCode;
   constructor(code: WorkoutCsvImportErrorCode, message: string) {
     super(message);
@@ -41,7 +54,7 @@ export class WorkoutCsvImportError extends Error {
   }
 }
 
-export interface ParseWorkoutCsvOptions {
+export interface ParseWorkoutCsvOptions extends ImportDateOptions {
   /** Body weight in kg for calorie burn estimation; defaults to 75 kg. */
   weightKg?: number;
   /** Default unit when a CSV header omits kg/lbs (e.g. Strong bare `Weight`). */
@@ -59,6 +72,10 @@ export interface ParsedCsvWorkout {
   notes: string;
   durationMinutes: number;
   exercises: WorkoutExercise[];
+  /** Where each session of an exercise starts among its sets, by exercise
+   *  id. More than one only in a Tropos file, whose days hold every session
+   *  of the day. */
+  sessionStarts?: Readonly<Record<string, readonly number[]>>;
   totalVolume: number;
   totalCalories: number;
   setCount: number;
@@ -66,44 +83,22 @@ export interface ParsedCsvWorkout {
 
 export interface ParsedWorkoutCsvResult {
   source: WorkoutCsvSource;
+  /** In the file's order. */
   workouts: ParsedCsvWorkout[];
   totalSets: number;
+  /** Sets left out because they are dated after today. */
+  futureRows: number;
+  /** Sets left out because their date could not be read. */
+  unreadRows: number;
+  dateOrderFrom: DateOrderSource;
 }
 
-export interface ImportedWorkoutsSummary {
+export interface ImportedWorkoutsSummary extends ImportCounts {
   source: WorkoutCsvSource;
-  importedCount: number;
   totalSets: number;
   earliestDate: string;
   latestDate: string;
 }
-
-const MONTH_INDEX: Record<string, number> = {
-  jan: 0,
-  january: 0,
-  feb: 1,
-  february: 1,
-  mar: 2,
-  march: 2,
-  apr: 3,
-  april: 3,
-  may: 4,
-  jun: 5,
-  june: 5,
-  jul: 6,
-  july: 6,
-  aug: 7,
-  august: 7,
-  sep: 8,
-  sept: 8,
-  september: 8,
-  oct: 9,
-  october: 9,
-  nov: 10,
-  november: 10,
-  dec: 11,
-  december: 11,
-};
 
 function stripFormulaPrefix(value: string): string {
   const trimmed = value.trim();
@@ -193,100 +188,6 @@ function parseFiniteNumber(raw: string | undefined): number | null {
   if (!cleaned) return null;
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;
-}
-
-/**
- * Parses workout timestamps across Hevy ("25 Oct 2026, 09:15"), Strong
- * ("2026-10-25 09:15:00"), and Tropos ("2026-10-25") using local calendar
- * components so day keys never drift across timezones.
- */
-function parseWorkoutTimestamp(
-  raw: string
-): { date: string; ms: number } | null {
-  const s = raw.trim();
-  if (!s) return null;
-
-  // YYYY-MM-DD (optional HH:mm[:ss])
-  const isoLocal =
-    /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(
-      s
-    );
-  if (isoLocal) {
-    const y = Number(isoLocal[1]);
-    const mo = Number(isoLocal[2]);
-    const d = Number(isoLocal[3]);
-    const hh = isoLocal[4] !== undefined ? Number(isoLocal[4]) : 12;
-    const mm = isoLocal[5] !== undefined ? Number(isoLocal[5]) : 0;
-    const ss = isoLocal[6] !== undefined ? Number(isoLocal[6]) : 0;
-    const dt = new Date(y, mo - 1, d, hh, mm, ss);
-    if (
-      dt.getFullYear() === y &&
-      dt.getMonth() === mo - 1 &&
-      dt.getDate() === d
-    ) {
-      return { date: localDateString(dt), ms: dt.getTime() };
-    }
-    return null;
-  }
-
-  // Hevy "25 Oct 2026, 09:15" or "25 Oct 2026 09:15"
-  const dayFirst =
-    /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(
-      s
-    );
-  if (dayFirst) {
-    const d = Number(dayFirst[1]);
-    const mo = MONTH_INDEX[dayFirst[2].toLowerCase()];
-    const y = Number(dayFirst[3]);
-    if (mo !== undefined) {
-      const hh = dayFirst[4] !== undefined ? Number(dayFirst[4]) : 12;
-      const mm = dayFirst[5] !== undefined ? Number(dayFirst[5]) : 0;
-      const ss = dayFirst[6] !== undefined ? Number(dayFirst[6]) : 0;
-      const dt = new Date(y, mo, d, hh, mm, ss);
-      if (
-        dt.getFullYear() === y &&
-        dt.getMonth() === mo &&
-        dt.getDate() === d
-      ) {
-        return { date: localDateString(dt), ms: dt.getTime() };
-      }
-    }
-    return null;
-  }
-
-  // Month-first "Oct 25, 2026, 09:15"
-  const monthFirst =
-    /^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(
-      s
-    );
-  if (monthFirst) {
-    const mo = MONTH_INDEX[monthFirst[1].toLowerCase()];
-    const d = Number(monthFirst[2]);
-    const y = Number(monthFirst[3]);
-    if (mo !== undefined) {
-      const hh = monthFirst[4] !== undefined ? Number(monthFirst[4]) : 12;
-      const mm = monthFirst[5] !== undefined ? Number(monthFirst[5]) : 0;
-      const ss = monthFirst[6] !== undefined ? Number(monthFirst[6]) : 0;
-      const dt = new Date(y, mo, d, hh, mm, ss);
-      if (
-        dt.getFullYear() === y &&
-        dt.getMonth() === mo &&
-        dt.getDate() === d
-      ) {
-        return { date: localDateString(dt), ms: dt.getTime() };
-      }
-    }
-    return null;
-  }
-
-  // Fallback for full ISO with explicit timezone offset / Z
-  if (/[Zz]|[+-]\d{2}:?\d{2}$/.test(s)) {
-    const ms = Date.parse(s);
-    if (Number.isFinite(ms)) {
-      return { date: localDateString(new Date(ms)), ms };
-    }
-  }
-  return null;
 }
 
 function parseDurationMinutes(raw: string | undefined): number | null {
@@ -519,6 +420,8 @@ interface RawSetRow {
   durationMinutes: number | null;
   exerciseName: string;
   exerciseNotes: string;
+  /** The set's number in its session, which a Tropos file gives. */
+  setNumber: number | null;
   weightKg: number;
   reps: number;
   durationSeconds: number;
@@ -621,6 +524,7 @@ function detectColumns(
       idx: {
         start: troposDate,
         exercise: troposExercise,
+        setNumber: indexOf("set"),
         weight: weightKgIdx !== -1 ? weightKgIdx : weightLbsIdx,
         reps: troposReps,
         setType: indexOf("type"),
@@ -635,6 +539,59 @@ function detectColumns(
 function cell(row: string[], index: number | undefined): string {
   if (index === undefined || index < 0 || index >= row.length) return "";
   return row[index] ?? "";
+}
+
+/** A workout with what its exercises and sets add up to, and an id made of
+ *  them, so the same workout always lands on the same document. */
+function csvWorkout(
+  source: WorkoutCsvSource,
+  bodyweightKg: number,
+  parts: Pick<ParsedCsvWorkout, "date" | "startedAtMs" | "title" | "notes"> & {
+    /** The minutes the file gives, else they are worked out from the sets. */
+    minutes: number | null;
+    exercises: readonly WorkoutExercise[];
+  }
+): ParsedCsvWorkout {
+  const setCount = parts.exercises.reduce((n, ex) => n + ex.sets.length, 0);
+  const durationMinutes =
+    parts.minutes !== null && parts.minutes > 0
+      ? parts.minutes
+      : Math.max(10, Math.round(setCount * 2.5));
+  const totalVolume = workoutTonnageKg({ exercises: [...parts.exercises] });
+  const totalCalories = estimateLiftBurn({
+    durationMinutes,
+    tonnageKg: totalVolume,
+    bodyweightKg,
+    completedSetCount: setCount,
+  });
+  const fingerprint = [
+    source,
+    parts.date,
+    parts.title,
+    parts.exercises
+      .map(
+        (e) =>
+          `${e.exerciseId}:${e.sets.map((s) => `${s.weightKg}x${s.reps}`).join(",")}`
+      )
+      .join(";"),
+  ].join("|");
+  return {
+    importId: `csv-${fnv1a32(fingerprint)}`,
+    date: parts.date,
+    startedAtMs: parts.startedAtMs,
+    title: parts.title,
+    notes: parts.notes,
+    durationMinutes,
+    exercises: parts.exercises.map((ex) => ({
+      ...ex,
+      caloriesBurned: Math.round(
+        (totalCalories * ex.sets.length) / Math.max(1, setCount)
+      ),
+    })),
+    totalVolume,
+    totalCalories,
+    setCount,
+  };
 }
 
 /**
@@ -669,13 +626,19 @@ export function parseWorkoutsCsv(
     );
   }
 
+  const today = options.todayKey ?? localDateString();
   const rawSets: RawSetRow[] = [];
+  let futureRows = 0;
+  let unreadRows = 0;
+  const dates = importDateReader(
+    rows.slice(1).map((row) => cell(row, cols.idx.start)),
+    options
+  );
 
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
     const startRaw = cell(row, cols.idx.start);
-    const parsedTime = parseWorkoutTimestamp(startRaw);
-    if (!parsedTime) continue;
+    if (!startRaw.trim()) continue;
 
     const rawExercise = stripFormulaPrefix(cell(row, cols.idx.exercise));
     if (!rawExercise) continue;
@@ -706,13 +669,23 @@ export function parseWorkoutsCsv(
     );
     if (reps <= 0 && durationSeconds <= 0) continue;
 
+    const parsedTime = dates.read(startRaw);
+    if (!parsedTime) {
+      unreadRows += 1;
+      continue;
+    }
+    if (parsedTime.date > today) {
+      futureRows += 1;
+      continue;
+    }
+
     const rawRpe = parseFiniteNumber(cell(row, cols.idx.rpe));
     const rpe =
       rawRpe !== null && rawRpe >= 1 && rawRpe <= 10
         ? Math.round(rawRpe * 2) / 2
         : undefined;
 
-    const endParsed = parseWorkoutTimestamp(cell(row, cols.idx.end));
+    const endParsed = dates.read(cell(row, cols.idx.end));
     const title = stripFormulaPrefix(cell(row, cols.idx.title));
     const workoutKey =
       cols.source === "tropos"
@@ -729,6 +702,7 @@ export function parseWorkoutsCsv(
       durationMinutes: parseDurationMinutes(cell(row, cols.idx.duration)),
       exerciseName: rawExercise,
       exerciseNotes: stripFormulaPrefix(cell(row, cols.idx.exerciseNotes)),
+      setNumber: parseFiniteNumber(cell(row, cols.idx.setNumber)),
       weightKg,
       reps,
       durationSeconds,
@@ -740,7 +714,10 @@ export function parseWorkoutsCsv(
   if (rawSets.length === 0) {
     throw new WorkoutCsvImportError(
       "CSV_NO_WORKOUTS",
-      "No completed lifting sets were found in this CSV file."
+      nothingFound("No completed lifting sets were found in this CSV file.", {
+        futureRows,
+        unreadRows,
+      })
     );
   }
 
@@ -756,10 +733,9 @@ export function parseWorkoutsCsv(
     options.weightKg && options.weightKg > 0 ? options.weightKg : 75;
 
   const workouts: ParsedCsvWorkout[] = [];
-  let totalSets = 0;
+  const idsSeen = new Map<string, number>();
 
   for (const rowsInWorkout of grouped.values()) {
-    if (workouts.length >= MAX_IMPORTED_WORKOUTS) break;
     const first = rowsInWorkout[0];
 
     // Group exercises sequentially within the workout so repeated exercise names
@@ -769,6 +745,8 @@ export function parseWorkoutsCsv(
       {
         matched: ReturnType<typeof matchCatalogExercise>;
         sets: WorkoutSet[];
+        starts: number[];
+        lastNumber: number | null;
         timedCount: number;
         notes: string;
       }
@@ -781,6 +759,8 @@ export function parseWorkoutsCsv(
         entry = {
           matched,
           sets: [],
+          starts: [0],
+          lastNumber: null,
           timedCount: 0,
           notes: r.exerciseNotes,
         };
@@ -788,6 +768,14 @@ export function parseWorkoutsCsv(
       } else if (!entry.notes && r.exerciseNotes) {
         entry.notes = r.exerciseNotes;
       }
+      // Counted from 1 again: the lift was done once more that day.
+      if (
+        r.setNumber !== null &&
+        entry.lastNumber !== null &&
+        r.setNumber <= entry.lastNumber
+      )
+        entry.starts.push(entry.sets.length);
+      entry.lastNumber = r.setNumber;
 
       const isTimed = r.reps === 0 && r.durationSeconds > 0;
       if (isTimed) entry.timedCount++;
@@ -802,28 +790,19 @@ export function parseWorkoutsCsv(
       entry.sets.push(setObj);
     }
 
-    const workoutSetCount = rowsInWorkout.length;
-    totalSets += workoutSetCount;
+    const minutes =
+      first.durationMinutes ??
+      (first.endedAtMs !== null && first.endedAtMs > first.startedAtMs
+        ? Math.max(
+            1,
+            Math.round((first.endedAtMs - first.startedAtMs) / 60_000)
+          )
+        : null);
 
-    let durationMinutes = first.durationMinutes;
-    if (
-      durationMinutes === null &&
-      first.endedAtMs !== null &&
-      first.endedAtMs > first.startedAtMs
-    ) {
-      durationMinutes = Math.max(
-        1,
-        Math.round((first.endedAtMs - first.startedAtMs) / 60_000)
-      );
-    }
-    if (durationMinutes === null || durationMinutes <= 0) {
-      durationMinutes = Math.max(10, Math.round(workoutSetCount * 2.5));
-    }
-
-    const preliminaryExercises: WorkoutExercise[] = [];
+    const exercises: WorkoutExercise[] = [];
     for (const entry of exerciseMap.values()) {
       const allTimed = entry.timedCount === entry.sets.length;
-      preliminaryExercises.push({
+      exercises.push({
         exerciseId: entry.matched.exerciseId,
         exerciseName: entry.matched.exerciseName,
         category: entry.matched.category,
@@ -833,21 +812,6 @@ export function parseWorkoutsCsv(
         caloriesBurned: 0,
       });
     }
-
-    const totalVolume = workoutTonnageKg({ exercises: preliminaryExercises });
-    const totalCalories = estimateLiftBurn({
-      durationMinutes,
-      tonnageKg: totalVolume,
-      bodyweightKg,
-      completedSetCount: workoutSetCount,
-    });
-
-    const exercises: WorkoutExercise[] = preliminaryExercises.map((ex) => ({
-      ...ex,
-      caloriesBurned: Math.round(
-        (totalCalories * ex.sets.length) / Math.max(1, workoutSetCount)
-      ),
-    }));
 
     const sourceLabel =
       cols.source === "hevy"
@@ -861,42 +825,178 @@ export function parseWorkoutsCsv(
         ? noteParts.join(" · ")
         : `Imported from ${sourceLabel}`;
 
-    const fingerprint = [
-      cols.source,
-      first.date,
-      first.title,
-      exercises
-        .map(
-          (e) =>
-            `${e.exerciseId}:${e.sets.map((s) => `${s.weightKg}x${s.reps}`).join(",")}`
-        )
-        .join(";"),
-    ].join("|");
-
-    workouts.push({
-      importId: `csv-${fnv1a32(fingerprint)}`,
+    const workout = csvWorkout(cols.source, bodyweightKg, {
       date: first.date,
       startedAtMs: first.startedAtMs,
       title: first.title,
       notes,
-      durationMinutes,
+      minutes,
       exercises,
-      totalVolume,
-      totalCalories,
-      setCount: workoutSetCount,
     });
+    workout.sessionStarts = Object.fromEntries(
+      [...exerciseMap].map(([id, { starts }]) => [id, starts])
+    );
+    // The same session twice in a day is two workouts, not one saved twice.
+    const seen = idsSeen.get(workout.importId) ?? 0;
+    idsSeen.set(workout.importId, seen + 1);
+    if (seen > 0)
+      workout.importId = `csv-${fnv1a32(`${workout.importId}|${seen}`)}`;
+    workouts.push(workout);
   }
 
   return {
     source: cols.source,
     workouts,
-    totalSets,
+    totalSets: rawSets.length,
+    futureRows,
+    unreadRows,
+    dateOrderFrom: dates.orderFrom,
+  };
+}
+
+/** One key for an exercise, however it was named when it was saved. */
+const exerciseKey = (exercise: { exerciseName?: string }) =>
+  matchCatalogExercise(exercise.exerciseName ?? "").exerciseId;
+
+type Session = Pick<ParsedCsvWorkout, "date" | "exercises">;
+
+/** The day, the exercises and the reps of every set. Not the weights, which
+ *  round differently from a file in pounds and one in kilograms. */
+function sessionKey({ date, exercises }: Session): string {
+  const parts = exercises.map(
+    (ex) =>
+      `${exerciseKey(ex)}:${(ex.sets ?? []).map((set) => set.reps).join(",")}`
+  );
+  return `${date}|${parts.sort().join(";")}`;
+}
+
+/** A set as the file writes it, which is how a saved one is told from it. */
+const setKey = (set: { weightKg?: number; reps?: number }) =>
+  `${roundWeightKg(Number(set.weightKg) || 0)}x${Math.round(Number(set.reps) || 0)}`;
+
+/**
+ * The sessions of a lift in a day of a Tropos file that the account does not
+ * hold, `held` being every set of it saved that day (`setKey`). One whose
+ * sets are all there is here. Where some of `held` is left over, the lift
+ * was changed since or is another one, and adding the file's beside it would
+ * count it twice: none comes in, and `different` says so.
+ */
+function sessionsNotIn(
+  sets: readonly WorkoutSet[],
+  starts: readonly number[],
+  held: readonly string[]
+): { left: WorkoutSet[]; different: boolean } {
+  const sessions = starts.map((start, i) => sets.slice(start, starts[i + 1]));
+  const missing = new Set(sessions);
+  let unclaimed = [...held];
+  // The longest first, so a short session never takes a longer one's sets.
+  for (const session of [...sessions].sort((a, b) => b.length - a.length)) {
+    const rest = [...unclaimed];
+    const here = session.every((set) => {
+      const at = rest.indexOf(setKey(set));
+      if (at !== -1) rest.splice(at, 1);
+      return at !== -1;
+    });
+    if (!here) continue;
+    unclaimed = rest;
+    missing.delete(session);
+  }
+  if (missing.size > 0 && unclaimed.length > 0)
+    return { left: [], different: true };
+  return { left: [...missing].flat(), different: false };
+}
+
+/**
+ * The workouts of the file the account does not hold yet.
+ *
+ * Tropos's own export writes a row a set under its day, with nothing to say
+ * where one workout ends and the next begins, so a day is compared exercise
+ * by exercise (`sessionsNotIn`), and what is left of the day comes in as a
+ * workout of its own. Any other app's file has whole sessions, and one is
+ * here when a saved workout has the same exercises and reps that day, each
+ * saved one standing for one in the file.
+ */
+function workoutsNotIn(
+  source: WorkoutCsvSource,
+  workouts: readonly ParsedCsvWorkout[],
+  saved: ReadonlyMap<string, DocumentData>,
+  bodyweightKg: number
+): { fresh: ParsedCsvWorkout[]; alreadyHere: number; different: number } {
+  const here: Session[] = [...saved].flatMap(
+    ([id, data]) => parseSavedWorkout(id, data) ?? []
+  );
+  const others = workouts.filter((workout) => !saved.has(workout.importId));
+
+  if (source === "tropos") {
+    const done = new Map<string, string[]>();
+    for (const { date, exercises } of here)
+      for (const ex of exercises) {
+        const key = `${date}|${exerciseKey(ex)}`;
+        const sets = done.get(key) ?? [];
+        for (const set of ex.sets ?? [])
+          // One with no reps is not read from a file either.
+          if (Math.round(Number(set.reps) || 0) > 0) sets.push(setKey(set));
+        done.set(key, sets);
+      }
+    const fresh: ParsedCsvWorkout[] = [];
+    let alreadyHere = workouts.length - others.length;
+    let different = 0;
+    for (const workout of others) {
+      let changed = 0;
+      let whole = true;
+      const exercises = workout.exercises.flatMap((ex) => {
+        const answer = sessionsNotIn(
+          ex.sets,
+          workout.sessionStarts?.[ex.exerciseId] ?? [0],
+          done.get(`${workout.date}|${exerciseKey(ex)}`) ?? []
+        );
+        if (answer.different) changed += 1;
+        if (answer.left.length < ex.sets.length) whole = false;
+        return answer.left.length === 0
+          ? []
+          : [
+              {
+                ...ex,
+                sets: answer.left.map((set, i) => ({
+                  ...set,
+                  setNumber: i + 1,
+                })),
+              },
+            ];
+      });
+      different += changed;
+      if (exercises.length > 0)
+        fresh.push(
+          whole
+            ? workout
+            : csvWorkout(source, bodyweightKg, {
+                ...workout,
+                minutes: null,
+                exercises,
+              })
+        );
+      else if (changed === 0) alreadyHere += 1;
+    }
+    return { fresh, alreadyHere, different };
+  }
+
+  const held = heldOnce(here.map(sessionKey));
+  // First the ones an earlier import of this file saved, each under its own
+  // id, so what `held` has left stands for the others.
+  for (const workout of workouts)
+    if (saved.has(workout.importId)) held(sessionKey(workout));
+  const fresh = others.filter((workout) => !held(sessionKey(workout)));
+  return {
+    fresh,
+    alreadyHere: workouts.length - fresh.length,
+    different: 0,
   };
 }
 
 /**
- * Parses a Hevy, Strong, or Tropos workout CSV and queues each workout
- * durably into `users/{uid}/workouts/{importId}` (idempotent on re-import).
+ * Parses a Hevy, Strong, or Tropos workout CSV and queues its workouts
+ * durably into `users/{uid}/workouts/{importId}`: the newest
+ * `MAX_IMPORTED_WORKOUTS` of the ones the account does not hold yet.
  */
 export async function importWorkoutsCsv(
   uid: string,
@@ -907,14 +1007,21 @@ export async function importWorkoutsCsv(
   const explicitWeight = !!(options.weightKg && options.weightKg > 0);
   const bodyweightKg = explicitWeight ? options.weightKg! : 75;
 
-  let earliestDate = parsed.workouts[0].date;
-  let latestDate = parsed.workouts[0].date;
+  const all = [...parsed.workouts].sort(
+    (a, b) => a.startedAtMs - b.startedAtMs
+  );
+  const from = all[0].date;
+  const to = all[all.length - 1].date;
+  const { fresh, alreadyHere, different } = workoutsNotIn(
+    parsed.source,
+    all,
+    await accountDocs(uid, "workouts", { from, to }),
+    bodyweightKg
+  );
+  const workouts = fresh.slice(-MAX_IMPORTED_WORKOUTS);
   const writes: BulkImportEntry[] = [];
 
-  for (const w of parsed.workouts) {
-    if (w.date < earliestDate) earliestDate = w.date;
-    if (w.date > latestDate) latestDate = w.date;
-
+  for (const w of workouts) {
     const docData: Record<string, unknown> = {
       date: w.date,
       exercises: w.exercises,
@@ -935,10 +1042,20 @@ export async function importWorkoutsCsv(
 
   await commitBulkImportWrites(uid, writes, options.onProgress);
 
+  const earliestDate = workouts[0]?.date ?? from;
+  const latestDate = workouts.at(-1)?.date ?? to;
   return {
     source: parsed.source,
-    importedCount: parsed.workouts.length,
-    totalSets: parsed.totalSets,
+    importedCount: workouts.length,
+    newCount: fresh.length,
+    alreadyHere,
+    different,
+    futureRows: parsed.futureRows,
+    unreadRows: parsed.unreadRows,
+    ...(parsed.dateOrderFrom === "region"
+      ? { readAs: { from: earliestDate, to: latestDate } }
+      : {}),
+    totalSets: workouts.reduce((n, workout) => n + workout.setCount, 0),
     earliestDate,
     latestDate,
   };

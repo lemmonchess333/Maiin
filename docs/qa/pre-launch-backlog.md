@@ -2296,6 +2296,17 @@ only a phone shows the OS doing its part.
       string).
 - [ ] **Signing out stops the account's reminders.** Passing: with meal
       reminders on, sign out; no reminder arrives at the next set time.
+- [ ] **Signing out clears the lock screen.** Get a push that names someone
+      (a comment or a follow) and leave it in Notification Centre with the
+      phone locked, then sign out. Passing: it is gone from Notification
+      Centre, and signing in as someone else on the phone does not bring it
+      back. Unit-tested against a mocked plugin
+      (`notificationOwnership.test.ts`); only a phone shows iOS removing it.
+- [ ] **Off offline is off.** In airplane mode turn Streak and Weekly
+      review off in Settings → Notifications with push not set up, then
+      close and open the app still offline. Passing: both switches stay
+      off, Settings shows no next reminder for them, and none arrives; back
+      online they are off on a second phone too.
 - [ ] **Closing the Google or Apple sheet says nothing.** Passing: tap
       Continue with Google, close the sheet: no red line on Login; the same
       for Continue with Apple. A sign-in that fails for a reason (airplane
@@ -5634,6 +5645,20 @@ console are left.
       from the door, and the line has a gap at the zone rather than a
       line across it. A run saved while the privacy settings would not
       load posts with no route and gets no map.
+- [ ] **A zone added on another phone reaches a run waiting to post.**
+      With one account on two phones: on the first, finish a run in
+      Airplane mode and share it to followers. On the second, add a
+      privacy zone over part of its route. Then turn the first phone's
+      signal on. Passing: followers see the post with a gap at the zone
+      and no map image, and the run's own page on both phones still shows
+      the whole route.
+- [ ] **A zone added now reaches what is already shared.** Share one run
+      to the feed and one to a Space, then add a zone over part of each.
+      Passing: within a minute both posts have the gap and the feed post's
+      map image is gone, and `sharedRoutes.recut` in the logs counts one of
+      each. Remove the zone: neither post changes. Turn "Hide route start
+      & end" off, share a run, turn it back on: that post loses its start
+      and finish.
 - [ ] **Storage refuses another person's path (after the Storage
       deploy).** Signed in as A in a browser console, upload a JPEG to
       `route-maps/{B's uid}/{B's post id}/light.jpg`, and to A's own uid
@@ -5673,7 +5698,7 @@ account deletes its code. Unit, rules and emulator tests cover each part;
 these need a phone, the deployed rules or the console.
 
 - [ ] **Sharing from the iPhone app.** On a TestFlight build, Social →
-      Find people → Bring a friend shows "Your code" with an eight-character
+      Search → Bring a friend shows "Your code" with an eight-character
       code within a second or two of opening, and Share invite link opens
       the share sheet with "...my invite code K7P4-9M2H..." and
       `https://troposfit.com/?invite=K7P49M2H` (your code). Copy code puts
@@ -8194,6 +8219,16 @@ drawn on the web with the sample; no phone has read a real workout.
 - [ ] **A second phone.** Sign in to the same account on another iPhone.
       Passing: Home offers it there, and iOS asks there before anything is
       read.
+- [ ] **One workout, one run, on two phones.** With both iPhones on the same
+      iCloud Health and the switch on in both, record one watch run and open
+      Tropos on both. Passing: one run in history, under one id
+      (`runs/health-…`). The id is the workout's HealthKit id, which this
+      relies on being the same on both phones; if two runs appear, it is not.
+      Then remove it on one, and open the other. Passing: it does not come
+      back.
+- [ ] **Off is off.** Turn the switch off as Home opens with a new watch run
+      in Health, and again in airplane mode. Passing: the run is not added
+      either time, and the switch is still off after a relaunch.
 
 ## The weekly review ends on the week ahead (App1 Q36, 2026-11-13)
 

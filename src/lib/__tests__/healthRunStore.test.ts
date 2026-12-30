@@ -39,7 +39,6 @@ import {
   foundHealthRunsHere,
   readRunImportPrefs,
   rememberFoundHealthRuns,
-  rememberRemovedHealthRun,
   runImportChoiceHere,
   runImportPrefsOf,
   saveRunImportChoice,
@@ -517,11 +516,12 @@ describe("removing one", () => {
   });
 
   it("a second removal keeps the first", async () => {
+    const runId = healthRunId(id(2));
     seedFirestore({
       [SETTINGS]: { runImport: "on", runImportRemoved: { [id(1)]: 5 } },
+      [`${RUNS}/${runId}`]: phoneRun(2),
     });
-    rememberRemovedHealthRun(UID, healthRunId(id(2)));
-    await settle();
+    await deleteLoggedSession({ uid: UID, kind: "run", id: runId });
     const stored = readDoc(SETTINGS) as {
       runImport: string;
       runImportRemoved: Record<string, number>;
@@ -531,11 +531,11 @@ describe("removing one", () => {
   });
 
   it("a run that was not added from Health leaves nothing behind", async () => {
-    seedFirestore({ [`${RUNS}/phone-1`]: phoneRun(2) });
-    rememberRemovedHealthRun(UID, "phone-1");
-    rememberRemovedHealthRun(UID, "gpx-1a2b3c4d");
-    await deleteLoggedSession({ uid: UID, kind: "run", id: "phone-1" });
-    await settle();
+    for (const runId of ["phone-1", "gpx-1a2b3c4d"]) {
+      seedFirestore({ [`${RUNS}/${runId}`]: phoneRun(2) });
+      await deleteLoggedSession({ uid: UID, kind: "run", id: runId });
+      expect(readDoc(`${RUNS}/${runId}`)).toBeUndefined();
+    }
     expect(readDoc(SETTINGS)).toBeUndefined();
   });
 });

@@ -59,6 +59,7 @@ import {
   keepExistingPlan,
 } from "@/lib/setupSave";
 import { toast } from "@/lib/toast";
+import { useReportReceipt } from "@/lib/reportReceipt";
 
 /* Two root-mounted components that render null until something happens.
    A static import is unconditional, so theirs were the entire reason a
@@ -137,6 +138,9 @@ const DailyLogsProvider = lazyRetry(loadDailyLogs);
 // Lazy-loaded pages & layout for code splitting
 const ShareComposerSheet = lazyRetry(
   () => import("@/components/social/ShareComposerSheet")
+);
+const ReportReceivedDialog = lazyRetry(
+  () => import("@/components/social/ReportReceivedDialog")
 );
 const DailyNutritionSnapshot = lazyRetry(() =>
   import("@/hooks/useDailyNutritionSnapshot").then((m) => ({
@@ -596,7 +600,20 @@ function AppRoutes() {
           onSignOut={signOut}
           deletion={deletion}
         />
+        <ReportConfirmation uid={user.uid} />
       </MotionRoot>
+    </Suspense>
+  );
+}
+
+/** Says a report arrived, over whichever page it was sent from: the post it
+ *  was about may have gone from there (lib/reportReceipt). */
+export function ReportConfirmation({ uid }: { uid: string }) {
+  const receipt = useReportReceipt(uid);
+  if (!receipt) return null;
+  return (
+    <Suspense fallback={null}>
+      <ReportReceivedDialog receipt={receipt} />
     </Suspense>
   );
 }

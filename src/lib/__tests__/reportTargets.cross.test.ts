@@ -153,8 +153,8 @@ describe("report reasons — the form, the server and the alert email agree", ()
 
   it("the server records every sub-reason the form offers, as written", () => {
     // The server keeps the reporter's words rather than a list of its own,
-    // so a new sub-reason (Child safety, Copyright) is client-only, and
-    // this is what holds it to the server's limit.
+    // so a new sub-reason (Copyright) is client-only, and this is what
+    // holds it to the server's limit.
     for (const option of REPORT_CATEGORY_OPTIONS) {
       for (const subReason of option.subReasons) {
         expect(
@@ -167,6 +167,21 @@ describe("report reasons — the form, the server and the alert email agree", ()
         ).toMatchObject({ category: option.value, subReason });
       }
     }
+  });
+
+  it("the form offers each reason the server treats as urgent, in its words", () => {
+    // Matched word for word: reworded in one place, the report would come in
+    // as an ordinary one.
+    const offered = REPORT_CATEGORY_OPTIONS.flatMap((c) => c.subReasons);
+    expect(server.URGENT_SUB_REASONS).toEqual([
+      "Child safety",
+      "Someone in danger",
+      "Suicide or self-harm",
+      "Encouraging self-harm",
+      "Intimate image shared without consent",
+    ]);
+    for (const subReason of server.URGENT_SUB_REASONS)
+      expect(offered).toContain(subReason);
   });
 
   it("the alert email has a name for every kind of target", () => {

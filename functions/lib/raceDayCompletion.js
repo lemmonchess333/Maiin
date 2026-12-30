@@ -167,6 +167,28 @@ function isStrictRaceRun(savedRun, plannedDistanceMeters) {
   return savedRun.distance / plannedDistanceMeters >= RACE_STRICT_DISTANCE_RATIO;
 }
 
+/** What the rule reads of a saved run, with the day it is looked up by, and
+ *  what the nightly sweep keeps of each (lib/boundedReads.js). */
+const RACE_RUN_FIELDS = Object.freeze([
+  "date",
+  "distance",
+  "isInvalid",
+  "savedAnyway",
+  "place",
+  "activityType",
+  "actualTemplateId",
+]);
+function takeRaceRun(data) {
+  if (data.isInvalid === true || data.savedAnyway === true) return null;
+  return {
+    distance: typeof data.distance === "number" ? data.distance : undefined,
+    place: isTreadmillRun(data) ? "treadmill" : undefined,
+    actualTemplateId: isRaceTemplateId(data.actualTemplateId)
+      ? data.actualTemplateId
+      : undefined,
+  };
+}
+
 /**
  * Did ANY run in a date-scoped, bounded list count as running this race?
  * `savedRunsForDate` is filtered to the race date by the caller.
@@ -189,5 +211,7 @@ module.exports = {
   recoveryWeeksFor,
   isTreadmillRun,
   isStrictRaceRun,
+  RACE_RUN_FIELDS,
+  takeRaceRun,
   hasStrictRaceMatch,
 };

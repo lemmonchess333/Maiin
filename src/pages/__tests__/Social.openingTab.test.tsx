@@ -6,7 +6,13 @@
  * writes them; the two tab views only say whether they are showing.
  */
 import { vi, describe, expect, it, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
+import {
+  render,
+  screen,
+  cleanup,
+  act,
+  fireEvent,
+} from "@testing-library/react";
 import {
   MemoryRouter,
   useLocation,
@@ -62,7 +68,22 @@ vi.mock("@/components/social/views/FeedView", () => ({
   },
 }));
 vi.mock("@/features/spaces/SpacesDirectory", () => ({
-  default: ({ searchOnly }: { searchOnly?: boolean }) => searchOnly ? <input aria-label="Search spaces" /> : null,
+  default: ({
+    searchOnly,
+    query,
+    onQueryChange,
+  }: {
+    searchOnly?: boolean;
+    query?: string;
+    onQueryChange?: (query: string) => void;
+  }) =>
+    searchOnly ? (
+      <input
+        aria-label="Search spaces"
+        value={query}
+        onChange={(e) => onQueryChange?.(e.target.value)}
+      />
+    ) : null,
 }));
 vi.mock("@/components/social/views/PeopleView", () => ({
   default: () => null,
@@ -250,7 +271,7 @@ function OpenInvite() {
   );
 }
 
-it("reopens Find people for a second invite after dismissing the first", async () => {
+it("reopens Search for a second invite after dismissing the first", async () => {
   render(
     <MemoryRouter initialEntries={["/social?tab=find"]}>
       <Social />
@@ -347,13 +368,30 @@ describe("the Feed's source", () => {
   });
 });
 
-
 it("offers Spaces and races through the existing header search", async () => {
   open();
-  fireEvent.click(screen.getByRole("button", { name: "Find people" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
   fireEvent.click(screen.getByRole("radio", { name: "Spaces & races" }));
   expect(screen.getByLabelText("Search spaces")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Close search" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Close search" })
+  ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("radio", { name: "People" }));
   expect(screen.queryByLabelText("Search spaces")).toBeNull();
+});
+
+it("keeps what was typed for Spaces and races while People is showing", () => {
+  open();
+  const spaces = () => screen.getByLabelText("Search spaces");
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Spaces & races" }));
+  fireEvent.change(spaces(), { target: { value: "marathon" } });
+  fireEvent.click(screen.getByRole("radio", { name: "People" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Spaces & races" }));
+  expect(spaces()).toHaveValue("marathon");
+  // A search opened again starts empty.
+  fireEvent.click(screen.getByRole("button", { name: "Close search" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Spaces & races" }));
+  expect(spaces()).toHaveValue("");
 });

@@ -488,6 +488,23 @@ const EXPECTED = {
     maxInstances: 100,
     secrets: [],
   },
+  // The same photos, checked before they are kept (lib/photoUpload.js), and
+  // a post's handed only to someone who may see it (lib/activityMedia.js).
+  uploadPhoto: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  readActivityMedia: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  readReportedActivityMedia: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
   screenUploadedPhoto: {
     kind: "event",
     maxInstances: 50,
@@ -511,6 +528,25 @@ const EXPECTED = {
     maxInstances: 10,
     secrets: [],
   },
+  // The moderation page's hidden posts and comments, and its Put back.
+  listHiddenContent: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
+  decideHiddenContent: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
+  onReportAuthorityDeleted: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    eventType: "providers/cloud.firestore/eventTypes/document.delete",
+    resource:
+      "projects/{project}/databases/(default)/documents/reportAuthority/{reportId}",
+  },
   liftRestriction: {
     kind: "callable",
     maxInstances: 10,
@@ -519,6 +555,13 @@ const EXPECTED = {
     // rotation (2026-10-25: it read the active key only).
     secrets: ["BILLING_HMAC_SECRET", "BILLING_PREVIOUS_HMAC_SECRET"],
   },
+  // The moderation page's Remove photo and name.
+  removeProfileIdentity: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+    timeoutSeconds: 120,
+  },
   // Survey item 18: the public name held to the word filter on the server.
   // A name, published once the word filter has read it.
   onUserNameWritten: {
@@ -526,6 +569,15 @@ const EXPECTED = {
     maxInstances: 50,
     secrets: [],
     eventType: "providers/cloud.firestore/eventTypes/document.write",
+    resource: "projects/{project}/databases/(default)/documents/users/{uid}",
+  },
+  // Route start and finish hidden again: off what is already shared.
+  onRouteEndsHidden: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    timeoutSeconds: 300,
+    eventType: "providers/cloud.firestore/eventTypes/document.update",
     resource: "projects/{project}/databases/(default)/documents/users/{uid}",
   },
   onPublicProfileWritten: {
@@ -1063,5 +1115,13 @@ describe("functions trigger metadata snapshot", () => {
 
   it("analyzeFood allocates 512MB for base64 image handling", () => {
     expect(fns.analyzeFood.__endpoint.availableMemoryMb).toBe(512);
+  });
+
+  it.each([
+    "weeklyPerformanceRollup",
+    "dailyPerformanceRefresh",
+    "hourlyStreakNudge",
+  ])("%s has 1 GB, for ten people's sessions at once", (name) => {
+    expect(fns[name].__endpoint.availableMemoryMb).toBe(1024);
   });
 });

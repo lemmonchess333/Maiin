@@ -47,6 +47,7 @@ const { categoryFor, wantsNotification } = require("./notificationPreferences");
 
 const blockGuard = require("./blockGuard");
 const { millisOf } = require("./socialPush");
+const { carriedName } = require("./identityResync");
 const { MAX_DISPLAY_NAME_LENGTH } = require("../profileSanitizer");
 const {
   FEED_COPY_RETENTION_DAYS,
@@ -293,6 +294,9 @@ const VALID_NOTIFICATION_TYPES = [
   // Soc15 call 3: how the recipient's league week went (weeklyLeagueTurn).
   // From the league, not a person: anonymous, and opens the league.
   "league_result",
+  // The recipient shared their day's posts and this one stayed private to
+  // them (sharedPosts.js). From Tropos: it names nobody, and opens the post.
+  "post_kept_private",
 ];
 
 function sanitiseNotificationData(data) {
@@ -405,6 +409,33 @@ function laterThan(a, b) {
 }
 
 /**
+ * Why a notice at a fixed id is not written again, or null when it is:
+ * there already (`keepExisting`), written less than `quietForMs` ago, or
+ * the same or an older source event (`receipt`).
+ */
+function alreadyTold(previous, { keepExisting, quietForMs, receipt }) {
+  if (!previous.exists) return null;
+  if (keepExisting) return { duplicate: true };
+  const row = previous.data() || {};
+  if (quietForMs > 0) {
+    const writtenAt = millisOf(row.createdAt);
+    if (writtenAt !== null && Date.now() - writtenAt < quietForMs) {
+      return { duplicate: true, quiet: true };
+    }
+  }
+  if (receipt) {
+    const prior = validSourceEvent(row._sourceEvent);
+    // A legacy row's createdAt is delivery time, not source time. It
+    // cannot identify a duplicate or order a delayed new source, so its
+    // first receipted event follows the existing refresh behavior.
+    if (prior && (prior.id === receipt.id || !laterThan(receipt, prior))) {
+      return { duplicate: true };
+    }
+  }
+  return null;
+}
+
+/**
  * Write a notification doc into the recipient's
  * `notifications/{toUid}/items/` collection. Server-controlled:
  *   - `fromUserId` is forced to `fromUid` (the authed caller), not
@@ -430,9 +461,13 @@ function laterThan(a, b) {
  *     pushes it, so without this a follow request cancelled and made
  *     again pushed the person asked every time, as often as a client
  *     could write.
+ *   - `isOverAllowance`, when given, is asked last, only for a notice that
+ *     would otherwise be written: it resolves to true when the sender has
+ *     sent as many of this kind as a day allows, and the notice is then not
+ *     written (`limited`). A blocked, muted or repeated one is never counted.
  *
- * Caller is responsible for rate limiting (kudos/comment CFs already
- * apply per-uid limits via `isRateLimited`).
+ * Other callers rate limit before they get here (the kudos and comment
+ * callables apply per-uid limits via `isRateLimited`).
  */
 async function createNotification({
   firestore,
@@ -445,6 +480,7 @@ async function createNotification({
   sourceEvent,
   keepExisting = false,
   quietForMs = 0,
+  isOverAllowance,
 }) {
   if (!firestore || !fromUid || !toUid) {
     throw new Error("createNotification: firestore, fromUid, toUid required");
@@ -493,14 +529,20 @@ async function createNotification({
   // A callable whose notice can come again (props, a like: on, off, on)
   // passes one too, with keepExisting. Auto-id stays for callables where
   // every call is a distinct notice (a comment).
-  const itemRef =
-    typeof notificationId === "string" && notificationId
-      ? items.doc(notificationId)
-      : items.doc();
-  const receipt =
-    typeof notificationId === "string" && notificationId
-      ? validSourceEvent(sourceEvent)
-      : null;
+  const hasFixedId = typeof notificationId === "string" && notificationId !== "";
+  const itemRef = hasFixedId ? items.doc(notificationId) : items.doc();
+  const receipt = hasFixedId ? validSourceEvent(sourceEvent) : null;
+  const once = { keepExisting, quietForMs, receipt };
+  const readsPrevious =
+    hasFixedId && (keepExisting || quietForMs > 0 || receipt !== null);
+
+  if (isOverAllowance) {
+    // Read once before counting, so a notice that would not be written
+    // spends none of the sender's day. The transaction reads it again.
+    const told = readsPrevious ? alreadyTold(await itemRef.get(), once) : null;
+    if (told) return { notificationId: itemRef.id, skipped: true, ...told };
+    if (await isOverAllowance()) return { skipped: true, limited: true };
+  }
 
   const notif = {
     ...sanitiseNotificationData(data),
@@ -520,38 +562,9 @@ async function createNotification({
       }))
     )
       return { skipped: true, deleting: true };
-    if (keepExisting && typeof notificationId === "string" && notificationId) {
-      const previous = await tx.get(itemRef);
-      if (previous.exists) {
-        return { notificationId: itemRef.id, skipped: true, duplicate: true };
-      }
-    }
-    if (quietForMs > 0 && typeof notificationId === "string" && notificationId) {
-      const previous = await tx.get(itemRef);
-      const writtenAt = previous.exists
-        ? millisOf((previous.data() || {}).createdAt)
-        : null;
-      if (writtenAt !== null && Date.now() - writtenAt < quietForMs) {
-        return {
-          notificationId: itemRef.id,
-          skipped: true,
-          duplicate: true,
-          quiet: true,
-        };
-      }
-    }
-    if (receipt) {
-      const previous = await tx.get(itemRef);
-      if (previous.exists) {
-        const data = previous.data() || {};
-        const prior = validSourceEvent(data._sourceEvent);
-        // A legacy row's createdAt is delivery time, not source time. It
-        // cannot identify a duplicate or order a delayed new source, so its
-        // first receipted event follows the existing refresh behavior.
-        if (prior && (prior.id === receipt.id || !laterThan(receipt, prior))) {
-          return { notificationId: itemRef.id, skipped: true, duplicate: true };
-        }
-      }
+    if (readsPrevious) {
+      const told = alreadyTold(await tx.get(itemRef), once);
+      if (told) return { notificationId: itemRef.id, skipped: true, ...told };
     }
     tx.set(itemRef, notif);
     return { notificationId: itemRef.id };
@@ -564,16 +577,18 @@ async function createNotification({
  * and space-post-like callables took `data.fromName` from the client and
  * put it in the recipient's tray as written ("{name} gave you props"),
  * unfiltered and uncut in the message, so any text could appear there in
- * the app's own words. The follow notification reads the same document.
- * Falls back to "Someone", as those callers did, when there is no name or
- * the read fails: a notification is never worth failing the props for.
+ * the app's own words. A name the word filter refuses is never copied out:
+ * the profile's own check (onPublicProfileWritten) takes such a name back a
+ * moment later, and a notice already written would have kept it.
+ * Falls back to "Someone" when there is no name to show or the read fails: a
+ * notification is never worth failing the props for.
  */
 async function senderDisplayName(firestore, uid) {
   try {
     const snap = await firestore.doc(`users/${uid}/public/profile`).get();
-    const name = snap.exists ? snap.data().displayName : null;
-    if (typeof name !== "string" || !name.trim()) return "Someone";
-    return name.trim().slice(0, MAX_DISPLAY_NAME_LENGTH);
+    return (
+      carriedName(snap.exists ? snap.data().displayName : null) || "Someone"
+    );
   } catch {
     return "Someone";
   }

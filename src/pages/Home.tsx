@@ -667,6 +667,7 @@ export default function Home() {
         claimMap,
         workouts,
         week,
+        runs: savedRuns,
         validWorkoutCount: workouts.filter(isFirstWeekWorkoutEligible).length,
         createdAtMs: activationStartMs,
         nowMs,
@@ -686,6 +687,7 @@ export default function Home() {
       claimMap,
       workouts,
       week,
+      savedRuns,
       activationStartMs,
       nowMs,
       runStatsLoading,
@@ -818,6 +820,7 @@ export default function Home() {
     [freeRunHero, todayKey]
   );
   const freeRunRead = useSavedRuns(freeRunWindow);
+  const freeRunDone = session.rest?.kind === "free-run" && !!session.rest.done;
   const freeRunLine = useMemo(
     () =>
       freeRunHero
@@ -835,10 +838,12 @@ export default function Home() {
               (inActivationWindow &&
                 !runStatsLoading &&
                 lifetimeRunCount === 0),
+            doneToday: freeRunDone,
           })
         : null,
     [
       freeRunHero,
+      freeRunDone,
       freeRunRead.loading,
       freeRunRead.failed,
       freeRunRead.runs,

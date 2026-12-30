@@ -39,6 +39,7 @@ import {
 } from "@/features/program/rollingPlan";
 import type { PullUps } from "@/features/program/programLabels";
 import { MAX_RACE_CLIMB_M } from "@/features/program/runPlanTiming";
+import type { DistanceUnit } from "@/lib/distanceUnits";
 import { logger } from "@/lib/logger";
 import { RACE_AGES, type RaceAge } from "@/lib/raceAge";
 import { readString, remove, writeJson } from "@/lib/localStore";
@@ -157,6 +158,7 @@ export const DRAFT_RECENT_RACE_DISTANCES = [
 ] as const;
 export const DRAFT_UNITS_HEIGHT = ["cm", "ft"] as const;
 export const DRAFT_UNITS_WEIGHT = ["kg", "lbs"] as const;
+const DRAFT_UNITS_DISTANCE = ["km", "mi"] as const;
 
 export interface OnboardingDraft {
   step: number;
@@ -251,6 +253,9 @@ export interface OnboardingDraft {
   runningWeekMinutes?: string;
   runningLongestMinutes?: string;
   runningLongestDistance?: string;
+  /** The unit distances and paces are read in, chosen on the running step
+   *  or started from the phone's region. Additive: older drafts have none. */
+  distanceUnit?: DistanceUnit;
   /** Raw optional goal input, including a partial answer that needs correction. */
   goalWeightText?: string;
   /** Unsigned weekly pace; the target weight supplies its direction. */
@@ -383,6 +388,8 @@ export function isValidDraft(
       typeof d.runningLongestMinutes === "string") &&
     (d.runningLongestDistance === undefined ||
       typeof d.runningLongestDistance === "string") &&
+    (d.distanceUnit === undefined ||
+      oneOf(DRAFT_UNITS_DISTANCE, d.distanceUnit)) &&
     (d.goalWeightText === undefined || typeof d.goalWeightText === "string") &&
     (d.paceKgPerWeek === undefined ||
       oneOf([0.25, 0.5, 0.75], d.paceKgPerWeek)) &&

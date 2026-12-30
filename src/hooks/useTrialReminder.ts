@@ -85,7 +85,8 @@ export function trialReminderFireAt(input: {
 
 /** Runs once at the authenticated root (RemindersProvider). Returns nothing. */
 export function useTrialReminderInternal(): void {
-  const { profile, loading } = useAuth();
+  const { user, profile, loading } = useAuth();
+  const uid = user?.uid;
   const { isInTrial } = useSubscription();
   const trialExpiresAt = profile?.trialExpiresAt ?? null;
   const adapted = targetHasAdapted(profile?.adaptiveCapState);
@@ -110,6 +111,7 @@ export function useTrialReminderInternal(): void {
       if (billed) {
         await scheduleNotification({
           id: TRIAL_NOTIFICATION_ID,
+          uid,
           title: billed.title,
           body: billed.body,
           scheduleAt: billed.fireAt,
@@ -120,6 +122,7 @@ export function useTrialReminderInternal(): void {
       if (!fireAt) return;
       await scheduleNotification({
         id: TRIAL_NOTIFICATION_ID,
+        uid,
         title: TRIAL_REMINDER_TITLE,
         body: adapted ? TRIAL_REMINDER_BODY : TRIAL_REMINDER_BODY_SCANS_ONLY,
         scheduleAt: fireAt,
@@ -129,5 +132,5 @@ export function useTrialReminderInternal(): void {
     return () => {
       cancelled = true;
     };
-  }, [loading, isInTrial, trialExpiresAt, storeTrial, adapted]);
+  }, [uid, loading, isInTrial, trialExpiresAt, storeTrial, adapted]);
 }

@@ -134,7 +134,7 @@ export default function SettingsAccount({
               <SettingsRow
                 icon={ArrowDownUp}
                 label="Import & export data"
-                description="CSV, GPX, TCX & full JSON backup"
+                description="CSV, GPX, TCX and a Tropos backup"
                 expanded={dataToolsOpen}
                 onClick={() => setDataToolsOpen((v) => !v)}
               />

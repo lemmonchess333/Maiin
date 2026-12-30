@@ -28,6 +28,7 @@ import {
 } from "./liftProgress";
 import {
   performedSetsByMuscle,
+  musclesWithNoTarget,
   performedWeeklyVolume,
   volumeWeekKeys,
   type MuscleWeekVolume,
@@ -40,6 +41,7 @@ import {
   type SummaryBin,
   type SummaryGranularity,
 } from "./periodSummary";
+import { liftsMoved, type LiftsMoved } from "./progressStory";
 import { runEvidenceDate } from "./runExecutionEvidence";
 import { type EffortRun, type FastestEffort } from "./runEfforts";
 import { rankedEfforts, topEfforts } from "./runPlacings";
@@ -225,12 +227,17 @@ export function weeklySetCounts(
 export interface LiftingPageFigures {
   /** Each main lift's progress over the range. */
   progress: LiftProgressRow[];
+  /** How the lifts moved in the last four weeks, whatever the range: the
+   *  story's own count (`liftsMoved`). */
+  moved: LiftsMoved;
   /** Working sets in the range. */
   sets: number;
   /** The whole weeks the sets per muscle are averaged over. */
   muscleWeeks: number;
   /** Sets a week per muscle against the bands for the person's focus. */
   muscles: MuscleWeekVolume[];
+  /** The muscles those weeks judge nothing of (`musclesWithNoTarget`). */
+  musclesNoTarget: JudgementMuscle[];
   /** The weeks judged hold only the person's first full week: the ranges
    *  are settling, and nothing is called below (Hist7 call 3). Read from
    *  every session, not the range's, so a short range is not a first
@@ -279,15 +286,18 @@ export function liftingPageFigures(
         firstSessionKey,
       }).length
     : 0;
+  const muscles = performedWeeklyVolume(completedWorkouts, {
+    weekKeys,
+    primaryGoal,
+    targets,
+  });
   return {
     progress: liftProgress(completedWorkouts, { sinceKey, today }),
+    moved: liftsMoved(completedWorkouts, todayKey),
     sets,
     muscleWeeks: weekKeys.length,
-    muscles: performedWeeklyVolume(completedWorkouts, {
-      weekKeys,
-      primaryGoal,
-      targets,
-    }),
+    muscles,
+    musclesNoTarget: musclesWithNoTarget(muscles),
     muscleFirstWeek: weekKeys.length > 0 && fullWeeksEver < 2,
     musclesSoFar:
       weekKeys.length === 0 ? performedSetsByMuscle(completedWorkouts) : [],

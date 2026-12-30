@@ -192,6 +192,19 @@ export function clipRouteEnds<T extends Pick<GPSPoint, "lat" | "lon">>(
   return points.slice(startIdx, endIdx + 1);
 }
 
+/**
+ * What a post may show of a route whose start and finish are hidden:
+ * `clipRouteEnds`, and nothing of one too short to take them from, which
+ * that hands back whole. A picture with no place on it can keep its shape;
+ * a post holds the coordinates.
+ */
+export function hideRouteEnds<T extends Pick<GPSPoint, "lat" | "lon">>(
+  points: T[]
+): T[] {
+  const clipped = clipRouteEnds(points, DEFAULT_CLIP_METERS);
+  return clipped.length < points.length ? clipped : [];
+}
+
 export interface RoutePathOptions {
   /** Target box width in px (SVG user units). */
   width?: number;
