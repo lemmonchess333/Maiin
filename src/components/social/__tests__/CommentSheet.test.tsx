@@ -311,6 +311,12 @@ describe("someone else's comment — Report and Block user", () => {
     );
     // The author's uid is the server's to resolve, never the client's.
     expect(H.reportContent.mock.calls[0][0]).not.toHaveProperty("targetUid");
+    // Says it arrived where the form was, and Done brings the list back.
+    expect(
+      screen.getByRole("heading", { name: "Thanks. We got your report." })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Strong finish")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.getByText("Strong finish")).toBeInTheDocument();
   });
 

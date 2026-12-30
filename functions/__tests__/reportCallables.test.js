@@ -11,7 +11,8 @@
  *   - listPendingReports says which reports Hide content can act on.
  *   - resolveReport's Hide content removes each kind of content: an activity
  *     made private, a comment or Space comment deleted with its parent's
- *     count, a space post deleted with its likes and comments.
+ *     count, a space post deleted. What a hide keeps, and putting it back,
+ *     are in moderationHold.test.js.
  *   - resolveReport's Restrict user writes the restriction, and the
  *     moderation page's Lift takes it off again (S4e).
  *
@@ -31,7 +32,10 @@ process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || "demo-tropos";
 const admin = require("../lib/adminSdk");
 const rateLimiter = require("../rateLimiter");
 const accountDeletionLocks = require("../lib/accountDeletionLocks");
-const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
+const {
+  memoryFirestore,
+  fieldDelete,
+} = require("./helpers/memoryFirestore.cjs");
 const {
   createReport,
   listPendingReports,
@@ -51,6 +55,7 @@ function useMemoryFirestore(seed) {
     FieldValue: {
       serverTimestamp: () => "SERVER_TS",
       increment: (n) => ({ increment: n }),
+      delete: fieldDelete,
     },
   });
   Object.defineProperty(admin, "firestore", {
@@ -590,7 +595,7 @@ describe("listPendingReports — what Hide content can act on", () => {
 });
 
 describe("listPendingReports — the order", () => {
-  it("puts urgent reports above the rest, each part as it was read", async () => {
+  it("puts urgent reports above the rest, and in each part the longest waiting first", async () => {
     vi.stubEnv("ADMIN_UIDS", "admin-1");
     const profile = (uid) => ({
       targetType: "user",
@@ -603,18 +608,23 @@ describe("listPendingReports — the order", () => {
       ...pendingReport("r3", profile("u3")),
       ...pendingReport("r4", profile("u4")),
     });
-    for (const [id, subReason] of [
-      ["r2", "Intimate image shared without consent"],
-      ["r3", "Sexual or explicit"],
-      ["r4", "Child safety"],
-    ])
+    for (const [id, minutes, subReason] of [
+      ["r1", 30, "Spam"],
+      ["r2", 40, "Intimate image shared without consent"],
+      ["r3", 10, "Sexual or explicit"],
+      ["r4", 20, "Suicide or self-harm"],
+    ]) {
       db.data.set(`reports/${id}`, {
         ...db.data.get(`reports/${id}`),
         subReason,
+        createdAt: new Date(minutes * 60_000),
       });
+    }
 
-    const { reports } = await listPendingReports.run({}, ADMIN);
-    expect(reports.map((r) => r.reportId)).toEqual(["r2", "r4", "r1", "r3"]);
+    const { reports, waiting } = await listPendingReports.run({}, ADMIN);
+    expect(reports.map((r) => r.reportId)).toEqual(["r4", "r2", "r3", "r1"]);
+    expect(reports[0].createdAt).toBe(20 * 60_000);
+    expect(waiting).toBe(4);
   });
 
   it("lists an urgent report however many ordinary ones are ahead of it", async () => {
@@ -640,13 +650,15 @@ describe("listPendingReports — the order", () => {
     // One on both reads is listed once.
     set("a10", { subReason: "Child safety" });
 
-    const { reports } = await listPendingReports.run({}, ADMIN);
+    const { reports, waiting } = await listPendingReports.run({}, ADMIN);
     expect(reports.map((r) => r.reportId)).toEqual([
       "a10",
       "z1",
       "z3",
-      ...ids.slice(1, 50),
+      ...ids.slice(1, 48),
     ]);
+    // Fifty shown, and how many there are.
+    expect(waiting).toBe(62);
   });
 
   it("still shows the queue when the urgent ones can't be read on their own", async () => {
@@ -728,7 +740,7 @@ describe("resolveReport — Hide content", () => {
     expect(db.data.get("reports/r1").hideOutcome).toBe("deleted");
   });
 
-  it("deletes a reported space post with its likes and comments", async () => {
+  it("deletes a reported space post, and no other", async () => {
     const db = useMemoryFirestore({
       ...spaceCommentSeed(),
       [`${SPACE}/likes/u2`]: { createdAt: 1 },
@@ -742,8 +754,8 @@ describe("resolveReport — Hide content", () => {
 
     await resolveReport.run({ reportId: "r1", hideActivity: true }, ADMIN);
 
-    const left = [...db.data.keys()].filter((k) => k.startsWith("spaces/"));
-    expect(left).toEqual(["spaces/runners/posts/p2"]);
+    expect(db.data.has(SPACE)).toBe(false);
+    expect(db.data.has("spaces/runners/posts/p2")).toBe(true);
     expect(db.data.get("reports/r1").hideOutcome).toBe("deleted");
   });
 
@@ -764,6 +776,7 @@ describe("resolveReport — Hide content", () => {
       flagged: true,
       flaggedBy: "admin",
       flaggedByAdminUid: "admin-1",
+      hiddenFrom: "public",
     });
     expect(db.data.get("reports/r1").hideOutcome).toBe("flagged-private");
   });
@@ -1104,7 +1117,7 @@ describe("a reported segment", () => {
     });
   });
 
-  it("is removed as its maker's Delete removes it: everyone's times, its board, its owner", async () => {
+  it("is taken down on its own: no page opens it, and nobody's times go yet", async () => {
     const db = useMemoryFirestore({
       ...segmentSeed(),
       ...pendingReport("r1", {
@@ -1118,11 +1131,11 @@ describe("a reported segment", () => {
       resolveReport.run({ reportId: "r1", hideActivity: true }, ADMIN)
     ).resolves.toEqual({ ok: true });
 
-    const keys = [...db.data.keys()];
-    expect(keys.filter((k) => k.includes("hill"))).toEqual([]);
-    // The other segment, and the runner's time on it, stay.
+    expect(db.data.has("segments/hill")).toBe(false);
+    // Kept while it can be put back (moderationHold.test.js).
+    expect(db.data.has("users/runner/segmentEfforts/r9_hill_1")).toBe(true);
+    expect(db.data.has("segmentOwners/hill")).toBe(true);
     expect(db.data.has("segments/lane")).toBe(true);
-    expect(db.data.has("users/runner/segmentEfforts/r9_lane_1")).toBe(true);
     expect(db.data.get("reports/r1")).toMatchObject({
       status: "resolved",
       hideAppliedByAdmin: true,
@@ -1131,27 +1144,6 @@ describe("a reported segment", () => {
     });
     // Removing the segment is not restricting its maker.
     expect(db.data.has("globalRestrictedUids/maker")).toBe(false);
-  });
-
-  it("still resolves when the sweep after the commit fails", async () => {
-    const db = useMemoryFirestore({
-      ...segmentSeed(),
-      ...pendingReport("r1", {
-        targetType: "segment",
-        targetId: "hill",
-        targetUid: "maker",
-      }),
-    });
-    db.failures.set(
-      "delete:segmentOwners/hill",
-      new Error("cleanup unavailable")
-    );
-
-    await expect(
-      resolveReport.run({ reportId: "r1", hideActivity: true }, ADMIN)
-    ).resolves.toEqual({ ok: true });
-    expect(db.data.has("segments/hill")).toBe(false);
-    expect(db.data.get("reports/r1").status).toBe("resolved");
   });
 
   it("restricts its maker, and leaves the segment until it is removed", async () => {

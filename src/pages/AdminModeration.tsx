@@ -8,7 +8,8 @@
  * non-admin can't bypass.
  *
  * v1 surface:
- *   - List of pending reports, newest first, capped at 50
+ *   - List of pending reports, the urgent ones first and then the oldest,
+ *     each with how long it has waited, capped at 50
  *   - Per-report card showing reason, reporter, target preview
  *     (joined server-side so the page doesn't need read access
  *     to /reports/ or to other users' activities), with a reported
@@ -20,9 +21,13 @@
  *     of the app: an activity is flagged and made private; a comment
  *     (activity or Space post) or a Space post is deleted. The server
  *     says which reports it can act on (`targetHideable`). On a segment
- *     it reads "Remove segment": the segment goes as its maker's Delete
- *     takes it, with every time anyone has on it. A segment's card names
- *     its maker and links to its page.
+ *     it reads "Remove segment": the segment goes with every time anyone
+ *     has on it. A segment's card names its maker and links to its page.
+ *     Each can be put back for 30 days.
+ *   - The words and the number of photos a thing had when it was reported,
+ *     when it says something else now or is gone
+ *   - What the word filter holds and what a moderator hid lately, each with
+ *     Put back (HiddenContent)
  *   - "Remove photo and name", on a profile — both go from the profile and
  *     from what the person wrote (`removeProfileIdentity`). The report stays
  *     open after it: the person may still be restricted for it. On someone
@@ -45,53 +50,28 @@ import { Link, useNavigate } from "react-router-dom";
 import { useUid } from "@/lib/auth";
 import { goBackOr } from "@/lib/backNavigation";
 import { isAdminUid } from "@/lib/adminAuth";
-import { activityMediaRef } from "@/lib/activityMedia";
 import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
-import { useActivityMedia } from "@/hooks/useActivityMedia";
 import { httpsCallable } from "firebase/functions";
 import { toast } from "@/lib/toast";
 import type { ReportCategory, ReportTargetType } from "@/lib/socialApi";
 import { REPORT_CATEGORY_OPTIONS } from "@/lib/reportCategories";
-import { formatDayMonthYear } from "@/utils/formatters";
+import {
+  moderationError,
+  photoCount,
+  TARGET_LABEL,
+  targetPhotos,
+  type ReportTarget,
+} from "@/lib/moderation";
+import { getTimeAgo } from "@/lib/timeAgo";
+import { formatDayMonthYear, formatTimeOfDay } from "@/utils/formatters";
+import HiddenContent from "@/components/moderation/HiddenContent";
+import TargetPhotos from "@/components/moderation/TargetPhotos";
+import TargetWords from "@/components/moderation/TargetWords";
 import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import SectionHeading from "@/components/ui/SectionHeading";
-import {
-  Loader2,
-  ShieldAlert,
-  EyeOff,
-  Check,
-  ImageOff,
-  UserX,
-} from "lucide-react";
-
-interface ReportTarget {
-  authorId?: string;
-  authorName?: string | null;
-  type?: string;
-  caption?: string | null;
-  workoutName?: string | null;
-  runName?: string | null;
-  text?: string | null;
-  uid?: string;
-  displayName?: string | null;
-  activityId?: string;
-  visibility?: string | null;
-  flagged?: boolean;
-  title?: string | null;
-  body?: string | null;
-  spaceId?: string;
-  postId?: string;
-  /** A reported segment's name, and its id for the link to its page. */
-  name?: string | null;
-  segmentId?: string;
-  /** A reported post's photos (Soc15 call 2): the addresses of its own
-   *  uploads only, resolved by the server (functions/lib/postPhotos.js, and
-   *  for a Space post functions/lib/spacePostPhoto.js). A reported
-   *  profile's photo, when it has one. */
-  photos?: string[];
-}
+import { Loader2, ShieldAlert, EyeOff, Check, UserX } from "lucide-react";
 
 interface Report {
   reportId: string;
@@ -108,7 +88,7 @@ interface Report {
    *  post or Space comment (reportTargets.HIDEABLE_TARGET_TYPES). Absent
    *  from a server older than the field. */
   targetHideable?: boolean;
-  /** A comment deleted since it was reported: `target` holds its words. */
+  /** Gone since it was reported: `target` holds the words kept. */
   targetRemoved?: boolean;
   /** Display-only diagnostics from the stored (untrusted) report doc. They
    *  never select a target for an action. */
@@ -124,8 +104,10 @@ interface Report {
   target: ReportTarget | null;
   /** On a profile: a removal of its photo and name stopped part way. */
   identityUnfinished?: boolean;
-  /** A Space post reworded since it was reported: what it said then. */
-  reportedBody?: string | null;
+  /** What it said when it was reported, when it says something else now. */
+  reportedWords?: ReportTarget | null;
+  /** How many photos it had then. */
+  reportedPhotos?: number;
 }
 
 const REASON_LABEL: Record<Report["reason"], string> = {
@@ -133,17 +115,6 @@ const REASON_LABEL: Record<Report["reason"], string> = {
   harassment: "Harassment",
   inappropriate: "Inappropriate",
   other: "Other",
-};
-
-/** What was reported, for the card header. The target type is a storage
- *  key, not a label. */
-const TARGET_LABEL: Record<ReportTargetType, string> = {
-  activity: "Activity",
-  comment: "Comment",
-  user: "Profile",
-  space_post: "Space post",
-  space_post_comment: "Space comment",
-  segment: "Segment",
 };
 
 /** The reason as the reporter picked it, as the alert email words it
@@ -175,7 +146,7 @@ function hasIdentity(report: Report): boolean {
     report.targetActionable &&
     !!report.targetUid &&
     (!!report.target?.displayName ||
-      targetPhotos(report).length > 0 ||
+      targetPhotos(report.target).length > 0 ||
       report.identityUnfinished === true)
   );
 }
@@ -207,104 +178,42 @@ async function readRestrictedAccounts(): Promise<RestrictedAccount[]> {
   return result.data.restricted;
 }
 
-/** One read of the pending queue through the admin-gated callable. */
-async function readPendingReports(): Promise<Report[]> {
-  const callable = httpsCallable<unknown, { reports: Report[] }>(
-    getFirebaseFunctions(),
-    "listPendingReports"
-  );
-  const result = await callable({});
-  return result.data.reports;
+/** One read of the pending queue through the admin-gated callable: the
+ *  reports it shows, and how many are waiting in all. */
+async function readPendingReports() {
+  const callable = httpsCallable<
+    unknown,
+    { reports: Report[]; waiting?: number }
+  >(getFirebaseFunctions(), "listPendingReports");
+  const { reports, waiting = reports.length } = (await callable({})).data;
+  return { reports, waiting };
 }
 
-/** The reported post's photos the page shows: strings from the server's
- *  own list, which takes only the post's own uploads, at most four. */
-function targetPhotos(report: Report): string[] {
-  const photos = report.target?.photos;
-  if (!Array.isArray(photos)) return [];
-  return photos
-    .filter(
-      (url): url is string =>
-        typeof url === "string" && url.startsWith("https://")
-    )
-    .slice(0, 4);
-}
+/** The Terms say a report is looked at within a day. */
+const LATE_MS = 24 * 60 * 60 * 1000;
 
-/** One of them, opening whole in a new tab. A session post's photo is read
- *  through the report (`readReportedActivityMedia`); a Space post's is a
- *  link that shows itself. */
-function ReportedPhoto({
-  url,
-  reportId,
-  alt,
-}: {
-  url: string;
-  reportId: string;
-  alt: string;
-}) {
-  const checked = activityMediaRef(url) !== null;
-  const { ref, onError, failed, ...read } = useActivityMedia(
-    checked ? url : null,
-    reportId
-  );
-  const src = checked ? read.src : url;
+/** How long a report has waited, and when it was made. */
+function ReportAge({ createdAt }: { createdAt: number | null }) {
+  const [now] = useState(Date.now);
+  if (!createdAt) return "(unknown date)";
+  const at = new Date(createdAt);
   return (
-    <span
-      ref={ref}
-      role={src ? undefined : "img"}
-      aria-label={src ? undefined : alt}
-      className="grid aspect-square place-items-center overflow-hidden rounded-lg bg-muted"
-    >
-      {src ? (
-        <a href={src} target="_blank" rel="noreferrer" className="size-full">
-          <img
-            src={src}
-            alt={alt}
-            loading="lazy"
-            decoding="async"
-            onError={onError}
-            className="size-full object-cover"
-          />
-        </a>
-      ) : (
-        failed && (
-          <ImageOff
-            aria-hidden="true"
-            className="size-5 text-muted-foreground"
-          />
-        )
+    <>
+      {now - createdAt > LATE_MS && (
+        <span className="font-semibold text-warning-strong">
+          Over 24 hours ·{" "}
+        </span>
       )}
-    </span>
+      {getTimeAgo(at)} · {formatDayMonthYear(at)}, {formatTimeOfDay(at)}
+    </>
   );
 }
 
-function targetPreview(report: Report): ReactNode {
-  const t = report.target;
-  if (!t) return "(target unavailable)";
-  if (
-    report.targetType === "comment" ||
-    report.targetType === "space_post_comment"
-  )
-    return t.text || "(empty comment)";
-  if (report.targetType === "user") return t.displayName || "(user)";
-  // A Space post can have both, and the body is what was written: the
-  // moderator reads the post as its readers did.
-  if (report.targetType === "space_post") {
-    if (!t.title || !t.body) return t.title || t.body || "(empty post)";
-    return (
-      <>
-        <span className="block font-medium">{t.title}</span>
-        <span className="block">{t.body}</span>
-      </>
-    );
-  }
-  if (report.targetType === "segment") return t.name || "(segment)";
-  return (
-    t.caption ||
-    t.workoutName ||
-    t.runName ||
-    `(${t.type || "activity"} with no caption)`
-  );
+/** What is no longer up, in a sentence: "This Space post isn’t up…". */
+function goneLine(report: Report): string {
+  const label = report.targetType ? TARGET_LABEL[report.targetType] : "post";
+  const noun = label.startsWith("Space") ? label : label.toLowerCase();
+  return `This ${noun} isn’t up any more. This is what it was reported for.`;
 }
 
 /** The page's frame, with the way back to Support & legal, which links here.
@@ -344,7 +253,12 @@ function RemovalUnfinished() {
 export default function AdminModeration() {
   const uid = useUid();
   const [reports, setReports] = useState<Report[] | null>(null);
+  /** Every report waiting, the ones past the first 50 included. */
+  const [waiting, setWaiting] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  /** Moves on to have the hidden posts read again: what is there, and
+   *  whether its writer is restricted. */
+  const [hiddenVersion, setHiddenVersion] = useState(0);
   const [busyReportId, setBusyReportId] = useState<string | null>(null);
   const [restricted, setRestricted] = useState<RestrictedAccount[] | null>(
     null
@@ -365,19 +279,16 @@ export default function AdminModeration() {
   // state. Refresh clears them itself before calling this.
   const loadReports = useCallback(
     () =>
-      readPendingReports().then(setReports, (err: unknown) => {
-        const message =
-          err instanceof Error ? err.message : "Failed to load reports.";
-        setError(message);
-      }),
+      readPendingReports().then(
+        (answer) => {
+          setReports(answer.reports);
+          setWaiting(answer.waiting);
+        },
+        (err: unknown) =>
+          setError(moderationError(err, "Failed to load reports."))
+      ),
     []
   );
-
-  const refreshReports = () => {
-    setError(null);
-    setReports(null);
-    void loadReports();
-  };
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -394,9 +305,7 @@ export default function AdminModeration() {
         },
         (err: unknown) => {
           setRestrictedError(
-            err instanceof Error
-              ? err.message
-              : "Failed to load restricted accounts."
+            moderationError(err, "Failed to load restricted accounts.")
           );
         }
       ),
@@ -407,6 +316,14 @@ export default function AdminModeration() {
     if (!isAdmin) return;
     void loadRestricted();
   }, [isAdmin, loadRestricted]);
+
+  const refresh = () => {
+    setError(null);
+    setReports(null);
+    void loadReports();
+    void loadRestricted();
+    setHiddenVersion((v) => v + 1);
+  };
 
   const lift = async (account: RestrictedAccount) => {
     setLiftTarget(null);
@@ -421,8 +338,9 @@ export default function AdminModeration() {
       setRestricted((prev) =>
         prev ? prev.filter((r) => r.uid !== account.uid) : prev
       );
+      setHiddenVersion((v) => v + 1);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Lift failed.");
+      toast.error(moderationError(err, "Lift failed."));
     } finally {
       setLiftingUid(null);
     }
@@ -475,7 +393,7 @@ export default function AdminModeration() {
           ) ?? prev
       );
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Removal failed.");
+      toast.error(moderationError(err, "Removal failed."));
     } finally {
       setRemovingUid(null);
     }
@@ -505,7 +423,7 @@ export default function AdminModeration() {
           ? `${hidden}, user restricted, and resolved.`
           : "User restricted and resolved."
         : hideActivity
-          ? `${hidden} and resolved.`
+          ? `${hidden} and resolved. You can put it back for 30 days.`
           : "Resolved.";
       toast.success(msg);
       // Optimistic: drop the report from the visible list rather
@@ -514,10 +432,11 @@ export default function AdminModeration() {
       setReports((prev) =>
         prev ? prev.filter((r) => r.reportId !== reportId) : prev
       );
+      setWaiting((n) => n - 1);
+      if (hideActivity || restrictUser) setHiddenVersion((v) => v + 1);
       if (restrictUser) void loadRestricted();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Action failed.";
-      toast.error(message);
+      toast.error(moderationError(err, "Action failed."));
     } finally {
       setBusyReportId(null);
     }
@@ -549,7 +468,7 @@ export default function AdminModeration() {
     <Frame className="pb-6 max-w-2xl space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-h1 font-extrabold">Moderation queue</h1>
-        <Button variant="secondary" onClick={refreshReports}>
+        <Button variant="secondary" onClick={refresh}>
           Refresh
         </Button>
       </header>
@@ -573,7 +492,7 @@ export default function AdminModeration() {
         </div>
       )}
 
-      {reports && reports.length === 0 && (
+      {reports && reports.length === 0 && waiting <= 0 && (
         <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <Check className="size-8 text-muted-foreground mx-auto mb-3" />
           <p className="text-sm font-semibold">All clear.</p>
@@ -581,6 +500,15 @@ export default function AdminModeration() {
             No pending reports.
           </p>
         </div>
+      )}
+
+      {reports && waiting > reports.length && (
+        <p className="text-sm text-muted-foreground">
+          Showing{" "}
+          <span className="font-mono tabular-nums">{reports.length}</span> of{" "}
+          <span className="font-mono tabular-nums">{waiting}</span> reports, the
+          most urgent and the oldest first. Refresh for more.
+        </p>
       )}
 
       {reports && reports.length > 0 && (
@@ -603,9 +531,7 @@ export default function AdminModeration() {
                       · {reasonText(report)}
                     </p>
                     <p className="text-caption font-mono tabular-nums text-muted-foreground mt-0.5">
-                      {report.createdAt
-                        ? new Date(report.createdAt).toISOString()
-                        : "(unknown date)"}
+                      <ReportAge createdAt={report.createdAt} />
                     </p>
                   </div>
                 </header>
@@ -613,51 +539,49 @@ export default function AdminModeration() {
                 <div className="rounded-lg bg-muted/40 px-3 py-2.5">
                   <p className="text-xs text-muted-foreground mb-1">Target</p>
                   <p className="text-sm text-foreground break-words">
-                    {targetPreview(report)}
+                    <TargetWords
+                      type={report.targetType}
+                      target={report.target}
+                    />
                   </p>
-                  {report.reportedBody && (
+                  {report.reportedWords && (
                     <>
                       <p className="text-xs text-muted-foreground mt-2 mb-1">
                         When it was reported
                       </p>
                       <p className="text-sm text-foreground break-words">
-                        {report.reportedBody}
+                        <TargetWords
+                          type={report.targetType}
+                          target={report.reportedWords}
+                        />
                       </p>
                     </>
                   )}
-                  {targetPhotos(report).length > 0 && (
-                    <ul
-                      aria-label={
-                        report.targetType === "user"
-                          ? "The reported profile’s photo"
-                          : "Photos on the reported post"
-                      }
-                      className="mt-2 grid grid-cols-4 gap-2"
-                    >
-                      {targetPhotos(report).map((url, i, all) => (
-                        <li key={url}>
-                          <ReportedPhoto
-                            url={url}
-                            reportId={report.reportId}
-                            alt={
-                              report.targetType === "user"
-                                ? "Reported profile photo"
-                                : `Reported post, ${i + 1} of ${all.length}`
-                            }
-                          />
-                        </li>
-                      ))}
-                    </ul>
+                  <TargetPhotos
+                    target={report.target}
+                    reportId={report.reportId}
+                    profile={report.targetType === "user"}
+                    label={
+                      report.targetType === "user"
+                        ? "The reported profile’s photo"
+                        : "Photos on the reported post"
+                    }
+                  />
+                  {(report.reportedPhotos ?? 0) >
+                    targetPhotos(report.target).length && (
+                    <p className="text-xs text-muted-foreground mt-1.5">
+                      It had {photoCount(report.reportedPhotos!)} when it was
+                      reported.
+                    </p>
                   )}
                   {report.target?.flagged === true && (
                     <p className="text-micro text-warning-strong mt-1.5 font-medium">
-                      Already flagged by auto-filter
+                      Already hidden from everyone but its author
                     </p>
                   )}
                   {report.targetRemoved && (
                     <p className="text-xs text-muted-foreground mt-1.5">
-                      This comment has been deleted. These are the words it was
-                      reported for.
+                      {goneLine(report)}
                     </p>
                   )}
                   {report.targetType === "user" && report.targetUid && (
@@ -769,8 +693,8 @@ export default function AdminModeration() {
                   {report.identityUnfinished && <RemovalUnfinished />}
                   {canHide(report) && report.targetType === "segment" && (
                     <p className="text-micro text-muted-foreground basis-full">
-                      Remove segment deletes it for everyone, with every time
-                      anyone has on it, as its maker’s Delete does.
+                      Remove segment takes it away for everyone, with every time
+                      anyone has on it. It can be put back for 30 days.
                     </p>
                   )}
                 </div>
@@ -779,6 +703,8 @@ export default function AdminModeration() {
           })}
         </ul>
       )}
+
+      <HiddenContent version={hiddenVersion} />
 
       <section aria-labelledby="restricted-heading" className="space-y-3 pt-4">
         <SectionHeading id="restricted-heading">

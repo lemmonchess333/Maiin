@@ -319,6 +319,28 @@ describe("a moderator's read", () => {
     }
   });
 
+  it("stays open on a post hidden lately, until that can't be put back", async () => {
+    const hidden = (ends) =>
+      queue({
+        docs: {
+          "reports/r1": { status: "resolved" },
+          "reportAuthority/r1": {
+            ...REPORTED["reportAuthority/r1"],
+            targetUid: "author",
+            takenDown: { by: "admin" },
+            expiresAt: new Date(Date.now() + ends),
+          },
+        },
+      });
+    expect(await hidden(60_000).read()).toEqual(SHOWN);
+    const over = hidden(-1);
+    await refused(over.read(), over);
+    // Settled without hiding it: nothing is held, and nothing is shown.
+    const dismissed = hidden(60_000);
+    delete dismissed.db.data.get("reportAuthority/r1").takenDown;
+    await refused(dismissed.read(), dismissed);
+  });
+
   it("is not reached by a report id sent to the ordinary read", async () => {
     const w = queue();
     await refused(

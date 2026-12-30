@@ -18,7 +18,8 @@
  * The decision is made in one transaction against the post as it is now:
  *   - a post taken back meanwhile is left alone;
  *   - one the filter refuses, or one past the size limit, is flagged as a
- *     direct post is, and loses its request;
+ *     direct post is, and loses its request. The filter's go on the
+ *     moderation page (lib/moderationHold.js), since it can be wrong;
  *   - an account restricted or being deleted since publishes nothing;
  *   - one past its author's posts for the day stays private, and any other
  *     goes out under its author's own name and photo (sharedPosts.js);
@@ -34,9 +35,10 @@
  * so a post waits out an outage rather than staying private for good.
  */
 
-const { flaggedActivityField } = require("./activityModeration");
+const { OVERSIZED, flaggedActivityField } = require("./activityModeration");
 const { transactionAccountsLive } = require("./deletionTransactionGuard");
 const discoveryHidden = require("./discoveryHidden");
+const { recordFilterHold } = require("./moderationHold");
 const { readShare } = require("./sharedPosts");
 const {
   activityRouteChanges,
@@ -124,7 +126,17 @@ async function settleHeldPost({
     };
 
     const field = flaggedActivityField(data);
-    if (field)
+    if (field) {
+      if (field !== OVERSIZED)
+        recordFilterHold({
+          firestore,
+          tx,
+          targetType: "activity",
+          targetId: ref.id,
+          targetUid: authorId,
+          field,
+          now,
+        });
       return settle(
         "flagged",
         {
@@ -132,9 +144,11 @@ async function settleHeldPost({
           autoFlagged: true,
           flaggedField: field,
           flaggedAt: serverTimestamp(),
+          hiddenFrom: audience,
         },
         { field }
       );
+    }
 
     if (!authored) return settle("withheld", {});
     const restricted = await tx.get(

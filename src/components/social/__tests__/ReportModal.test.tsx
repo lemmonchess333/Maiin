@@ -13,6 +13,8 @@
  *   - Block checkbox only renders when targetAuthorUid is supplied
  *     and isn't the current user
  *   - Freeform note enforces the 500-char cap
+ *   - A report that went through hands its receipt on, for App to show
+ *     (what it says is ReportReceived.test.tsx)
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
@@ -65,12 +67,27 @@ vi.mock("@/hooks/useBlockedUsers", () => ({
 }));
 
 import ReportModal from "../ReportModal";
+import { closeReportReceipt, useReportReceipt } from "@/lib/reportReceipt";
+
+/** What App would be drawing, for the account in the test. */
+function Receipt() {
+  const receipt = useReportReceipt("u-self");
+  return <output data-testid="receipt">{JSON.stringify(receipt)}</output>;
+}
+const receipt = () =>
+  JSON.parse(screen.getByTestId("receipt").textContent ?? "null");
 
 function renderWith(node: React.ReactElement) {
-  return render(<MemoryRouter>{node}</MemoryRouter>);
+  return render(
+    <MemoryRouter>
+      {node}
+      <Receipt />
+    </MemoryRouter>
+  );
 }
 
 beforeEach(() => {
+  closeReportReceipt();
   reportContentMock.mockClear();
   blockUserMock.mockClear();
   hideMock.mockClear();
@@ -319,6 +336,14 @@ describe("ReportModal — submit orchestration", () => {
     expect(blockUserMock).not.toHaveBeenCalled();
     expect(hideMock).toHaveBeenCalledWith("act-1", "u-other");
     expect(onClose).toHaveBeenCalled();
+    expect(receipt()).toEqual({
+      targetType: "activity",
+      category: "other",
+      subReason: null,
+      alsoDone: "Hidden from your feed.",
+    });
+    // One answer, not a toast as well.
+    expect(toastMock.success).not.toHaveBeenCalled();
   });
 
   it("fires blockUser when Block-author is toggled on", async () => {
@@ -388,9 +413,7 @@ describe("ReportModal — submit orchestration", () => {
       expect(blockUserMock).not.toHaveBeenCalled();
       expect(hideMock).not.toHaveBeenCalled();
       expect(addBlockedMock).toHaveBeenCalledWith("u-other");
-      expect(toastMock.success).toHaveBeenCalledWith(
-        "Report submitted · user blocked · hidden from your feed."
-      );
+      expect(receipt().alsoDone).toBe("User blocked · hidden from your feed.");
       expect(onClose).toHaveBeenCalled();
     });
 
@@ -406,6 +429,7 @@ describe("ReportModal — submit orchestration", () => {
         "Couldn’t complete that. Try again."
       );
       expect(onClose).not.toHaveBeenCalled();
+      expect(receipt()).toBeNull();
 
       // The same again, word for word, so the server can tell.
       reportContentMock.mockResolvedValueOnce({ hidden: true, blocked: true });
@@ -426,6 +450,7 @@ describe("ReportModal — submit orchestration", () => {
         "User blocked · hidden from your feed. Too many reports. Try again later."
       );
       expect(toastMock.success).not.toHaveBeenCalled();
+      expect(receipt()).toBeNull();
       expect(onClose).toHaveBeenCalled();
     });
   });
@@ -448,6 +473,9 @@ describe("ReportModal — submit orchestration", () => {
     });
     expect(reportContentMock).not.toHaveBeenCalled();
     expect(hideMock).toHaveBeenCalledWith("act-1", "u-other");
+    // No report went, so none is said to have arrived.
+    expect(receipt()).toBeNull();
+    expect(toastMock.success).toHaveBeenCalledWith("Hidden from your feed.");
   });
 
   it("includes the chosen category + sub-reason in the report payload", async () => {
@@ -492,7 +520,7 @@ describe("ReportModal — the reasons the legal audit asked for", () => {
       .filter((r) => r.closest('[aria-label="Sub-reason"]'))
       .map((r) => r.textContent);
 
-  it("offers an intimate image, child safety, eating disorders and illegal content under Inappropriate content", () => {
+  it("offers the harms the server and the help lines go by under Inappropriate content", () => {
     renderWith(
       <ReportModal
         targetType="activity"
@@ -508,6 +536,8 @@ describe("ReportModal — the reasons the legal audit asked for", () => {
       "Sexual or explicit",
       "Intimate image shared without consent",
       "Child safety",
+      "Someone in danger",
+      "Suicide or self-harm",
       "Hateful symbols or slurs",
       "Violent or graphic",
       "Promotes eating disorders",

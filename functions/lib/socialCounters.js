@@ -29,7 +29,6 @@ const { isBlockedBetweenInTransaction } = require("./blockGuard");
 const {
   assertCanInteractWithActivity, notAccessible,
 } = require("./activityAccess");
-const { pendingReportsOf } = require("./reportedWords");
 const { refusedAddError } = require("./restriction");
 const { publicPhotoUrl, profilePhotoUrl } = require("./publicPhotoUrl");
 const { carriedName } = require("./identityResync");
@@ -280,8 +279,8 @@ async function addComment({
 /**
  * Delete a comment: its own author may, and so may the author of the post it
  * is on, who has to be able to take a comment off their own post. Atomically
- * removes the doc and decrements commentCount. A comment waiting on a report
- * leaves its words with the report (reportedWords.js).
+ * removes the doc and decrements commentCount. A report of it has its
+ * words already (reportedCopy.js).
  */
 async function deleteComment({
   firestore,
@@ -324,13 +323,6 @@ async function deleteComment({
     if (!data || (data.authorId !== uid && activity.authorId !== uid)) {
       throw new Error("deleteComment: not authorized");
     }
-    const reports = await pendingReportsOf({
-      firestore,
-      tx: txn,
-      targetType: "comment",
-      targetId: `${activityId}:${commentId}`,
-    });
-    reports.keep(data.text);
     txn.delete(commentRef);
     txn.update(activityRef, { commentCount: increment(-1) });
   });
