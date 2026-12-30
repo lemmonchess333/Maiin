@@ -13,10 +13,11 @@
  * "Out of the space" means deleted, where an activity is made private.
  * Activities have a visibility the rules enforce; space posts do not — any
  * signed-in user may read any post, and rules cannot filter a list query —
- * so a flag on the post would hide nothing. Nothing is kept: the composer
- * refuses the same text before it is sent, so only a write that went
- * around the app lands here, and the log line records which post, whose,
- * and which field.
+ * so a flag on the post would hide nothing. The composer refuses the same
+ * text before it is sent, so what lands here is a write that did not go
+ * through it, the Tropos Team's own from the console among them. The filter
+ * can be wrong, so the post is held for a moderator to put back
+ * (lib/moderationHold.js), and one they put back is not taken again.
  *
  * The trigger fires on every write, not only creates: an edit is as public
  * as the original. Writes that leave the text alone (the server-owned like and
@@ -26,7 +27,7 @@
  * bound the post's own fields but not the points inside its attached
  * route, so a post near Firestore's 1 MiB limit can still be written, and
  * everyone who opens the Space downloads it. The largest post the composer
- * writes is a few kilobytes.
+ * writes is a few kilobytes. That one is not held.
  *
  * At-least-once safe: the decision is re-made inside a transaction against
  * the post as it is NOW, so a retried event, or an author who already
@@ -36,6 +37,7 @@
  */
 
 const profanityFilter = require("../profanityFilter");
+const { recordFilterHold, spacePostState } = require("./moderationHold");
 const { storedSize } = require("./storedSize");
 
 /** The public text on a space post, in the order a reviewer reads it. */
@@ -66,7 +68,7 @@ function textChanged(before, after) {
  * `after` are the event's document data (null when the document did not
  * exist on that side of the write).
  *
- * @returns {Promise<{removed: boolean, field?: string}>}
+ * @returns {Promise<{removed: boolean, held?: boolean, field?: string}>}
  */
 async function removeObjectionableSpacePost({
   firestore,
@@ -79,12 +81,25 @@ async function removeObjectionableSpacePost({
   if (!textChanged(before, after)) return { removed: false };
   if (!removalField(after)) return { removed: false };
 
-  const field = await firestore.runTransaction(async (tx) => {
-    const current = await tx.get(ref);
-    if (!current.exists) return null;
-    const found = removalField(current.data() || {});
-    if (found) tx.delete(ref);
-    return found;
+  const { field, held } = await firestore.runTransaction(async (tx) => {
+    const { post, putBack } = await spacePostState({ firestore, tx, ref });
+    const data = post.exists ? post.data() || {} : null;
+    const found = data && !putBack ? removalField(data) : null;
+    if (!found) return { field: null, held: false };
+    const [, spaceId, , postId] = ref.path.split("/");
+    const recorded =
+      found !== OVERSIZED &&
+      recordFilterHold({
+        firestore,
+        tx,
+        targetType: "space_post",
+        targetId: `${spaceId}:${postId}`,
+        targetUid: data.authorId,
+        field: found,
+        doc: data,
+      });
+    tx.delete(ref);
+    return { field: found, held: recorded };
   });
   if (!field) return { removed: false };
 
@@ -92,7 +107,10 @@ async function removeObjectionableSpacePost({
     path: ref.path,
     authorId: after.authorId || null,
     field,
+    held,
   });
+  // Its likes and comments wait with it.
+  if (held) return { removed: true, held, field };
   try {
     // Likes and comments live in subcollections a document delete leaves
     // behind.
@@ -103,7 +121,7 @@ async function removeObjectionableSpacePost({
       error: err && err.message,
     });
   }
-  return { removed: true, field };
+  return { removed: true, held, field };
 }
 
 module.exports = {

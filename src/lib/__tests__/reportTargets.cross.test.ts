@@ -175,6 +175,9 @@ describe("report reasons — the form, the server and the alert email agree", ()
     const offered = REPORT_CATEGORY_OPTIONS.flatMap((c) => c.subReasons);
     expect(server.URGENT_SUB_REASONS).toEqual([
       "Child safety",
+      "Someone in danger",
+      "Suicide or self-harm",
+      "Encouraging self-harm",
       "Intimate image shared without consent",
     ]);
     for (const subReason of server.URGENT_SUB_REASONS)

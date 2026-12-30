@@ -32,7 +32,6 @@ const POST_NOT_ACCESSIBLE = "space-post-not-accessible";
 const COACH_AUTHOR_ID = "tropos-coach";
 const { profilePhotoUrl } = require("./publicPhotoUrl");
 const { MAX_DISPLAY_NAME_LENGTH } = require("../profileSanitizer");
-const { pendingReportsOf } = require("./reportedWords");
 const { refusedAddError } = require("./restriction");
 const { MAX_COMMENT_LENGTH } = require("./commentLimit");
 
@@ -191,8 +190,7 @@ async function addSpacePostComment({
  * Delete a Space-post comment: its own author, or the author of the post it
  * is on, as on an activity (moderation takedowns go through the report
  * path). Doc delete + commentCount decrement in one transaction; all reads
- * before writes. A comment waiting on a report leaves its words with the
- * report (reportedWords.js).
+ * before writes. A report of it has its words already (reportedCopy.js).
  */
 async function deleteSpacePostComment({
   firestore,
@@ -235,13 +233,6 @@ async function deleteSpacePostComment({
       tx: txn,
       uids: [uid, postAuthorId],
     });
-    const reports = await pendingReportsOf({
-      firestore,
-      tx: txn,
-      targetType: "space_post_comment",
-      targetId: `${spaceId}:${postId}:${commentId}`,
-    });
-    reports.keep(data.text);
     txn.delete(commentRef);
     txn.update(postRef, { commentCount: increment(-1) });
   });

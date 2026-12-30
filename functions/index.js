@@ -243,7 +243,8 @@ const spacePostModeration = lazyMod("./lib/spacePostModeration");
 const activityModeration = lazyMod("./lib/activityModeration");
 // The email that tells the owner a report has come in (createReport).
 const reportAlert = lazyMod("./lib/reportAlert");
-const reportedWords = lazyMod("./lib/reportedWords");
+const reportedCopy = lazyMod("./lib/reportedCopy");
+const moderationHold = lazyMod("./lib/moderationHold");
 const profileRemoval = lazyMod("./lib/profileRemoval");
 const reportFiling = lazyMod("./lib/reportFiling");
 // Retried triggers: the window an event is retried in, and the side
@@ -7547,6 +7548,10 @@ exports.recreditMyLiftVolume = functions
 //      resolved + optionally hides the reported content (any of
 //      reportTargets.HIDEABLE_TARGET_TYPES) in one atomic write.
 //
+//   7. listHiddenContent, decideHiddenContent — admin-only callables.
+//      What the filter holds and what a moderator hid lately, and
+//      putting it back (lib/moderationHold.js).
+//
 // The admin gate is env-var driven via adminAuth.isAdminUid — a
 // proper custom-claims rollout is a separate piece of work, this
 // gets us a working queue without sinking that sprint first.
@@ -7655,8 +7660,10 @@ async function deliverPostToFeeds(postRef, data) {
 
 /**
  * Posts still waiting to be read (lib/heldPosts.js): the ones
- * onActivityCreated did not reach within its day of retries. At ten past,
- * clear of the jobs on the hour and at half past.
+ * onActivityCreated did not reach within its day of retries. And the copies
+ * kept with moderation decisions, once those can no longer be put back
+ * (lib/moderationHold.js). At ten past, clear of the jobs on the hour and
+ * at half past.
  */
 exports.hourlyHeldPostSweep = functions
   .runWith(SCHEDULED_CAP)
@@ -7678,6 +7685,10 @@ exports.hourlyHeldPostSweep = functions
         deleteField: admin.firestore.FieldValue.delete,
         serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
         logger: functions.logger,
+      });
+      summary.copiesEnded = await moderationHold.sweepExpired({
+        firestore: db,
+        now: Date.now(),
       });
       functions.logger.info("hourlyHeldPostSweep.done", summary);
       return summary;
@@ -7777,12 +7788,28 @@ exports.onActivityCreated = functions
           authorId,
           flaggedField,
         });
-        await snap.ref.update({
-          flagged: true,
-          autoFlagged: true,
-          flaggedField,
-          flaggedAt: admin.firestore.FieldValue.serverTimestamp(),
-          visibility: "private",
+        const firestore = admin.firestore();
+        await firestore.runTransaction(async (tx) => {
+          const current = await tx.get(snap.ref);
+          // Told of the same post twice, it is flagged once.
+          if (!current.exists || current.data().flagged === true) return;
+          if (flaggedField !== activityModeration.OVERSIZED)
+            moderationHold.recordFilterHold({
+              firestore,
+              tx,
+              targetType: "activity",
+              targetId: activityId,
+              targetUid: authorId,
+              field: flaggedField,
+            });
+          tx.update(snap.ref, {
+            flagged: true,
+            autoFlagged: true,
+            flaggedField,
+            flaggedAt: admin.firestore.FieldValue.serverTimestamp(),
+            hiddenFrom: data.visibility || "private",
+            visibility: "private",
+          });
         });
         // Flagged → don't fan out. Author retains read access via
         // owner rules; followers never see it.
@@ -7929,6 +7956,14 @@ exports.onCommentCreated = functions
       const handled = await db.runTransaction(async (tx) => {
         const commentSnap = await tx.get(snap.ref);
         if (!commentSnap.exists) return false; // an earlier delivery handled it
+        // A moderator read this one and put it back.
+        const { putBack } = await moderationHold.holdOn({
+          firestore: db,
+          tx,
+          targetType: "comment",
+          targetId: `${activityId}:${commentId}`,
+        });
+        if (putBack) return false;
         const activityRef = db.doc(`activities/${activityId}`);
         const activitySnap = await tx.get(activityRef);
 
@@ -7996,6 +8031,17 @@ exports.onSpacePostWritten = functions
         after,
         logger: functions.logger,
       });
+      // A post a moderator or the filter hid can be put back for a while:
+      // its photo is closed, and its likes and comments wait
+      // (lib/moderationHold.js).
+      const stays = await moderationHold.settleSpacePost({
+        firestore: admin.firestore(),
+        ref: change.after.ref,
+        before,
+        after,
+        getBucket: () => admin.storage().bucket(),
+      });
+      if (!after && stays) return null;
       // A deleted post's photo goes with it (lib/spacePostPhoto.js). Only
       // a file under the author's own prefix in this bucket is deleted.
       await spacePostPhoto.deleteOrphanedPhoto({
@@ -8029,9 +8075,8 @@ exports.onSpacePostWritten = functions
  * doesn't have to chase doc references. Returns a sanitised
  * subset of the target (no full HTML / nothing executable).
  *
- * Page size is fixed at 50 — the queue should be small in v1, and
- * a runaway list of pending reports means we need to add
- * pagination + filtering, not return 10k docs to the client.
+ * Page size is fixed at 50, the most urgent and then the longest waiting,
+ * with `waiting` the number of them all.
  */
 // Packet 14 — report creation is callable-only + target resolution is
 // server-side. A report is EVIDENCE, never authority: hide/restrict actions
@@ -8507,9 +8552,11 @@ exports.createReport = functions
     return answer;
   });
 
-/** How many pending reports the queue reads at once, and how many urgent
- *  ones besides. */
+/** How many reports the queue shows at once, and how many urgent ones it
+ *  reads besides. */
 const QUEUE_PAGE = 50;
+/** How many waiting reports it chooses those from. */
+const QUEUE_READ = 500;
 
 exports.listPendingReports = functions
   .runWith(ADMIN_HTTP_CAP)
@@ -8526,10 +8573,11 @@ exports.listPendingReports = functions
     const pending = firestore
       .collection("reports")
       .where("status", "==", "pending");
-    const [newest, urgent] = await Promise.all([
-      pending.orderBy("createdAt", "desc").limit(QUEUE_PAGE).get(),
-      // Read on their own, so a day of ordinary reports cannot push one off
-      // the end. No order asked for: that would take an index of its own.
+    const [waiting, urgent, total] = await Promise.all([
+      // No order asked for: that would take an index of its own, and the
+      // queue's order is not one Firestore has.
+      pending.limit(QUEUE_READ).get(),
+      // Read on their own, so ordinary reports cannot push one off the end.
       // Refused, it leaves the page as it was, not without a queue.
       pending
         .where("subReason", "in", [...reportTargets.URGENT_SUB_REASONS])
@@ -8541,13 +8589,21 @@ exports.listPendingReports = functions
           });
           return { docs: [] };
         }),
+      pending.count().get(),
     ]);
     const listed = new Map(
-      [...urgent.docs, ...newest.docs].map((doc) => [doc.id, doc])
+      [...urgent.docs, ...waiting.docs].map((doc) => [doc.id, doc])
     );
+    const shown = [...listed.values()]
+      .map((doc) => {
+        const { subReason, createdAt } = doc.data() || {};
+        return { doc, subReason, createdAt: socialPush.millisOf(createdAt) };
+      })
+      .sort(reportTargets.queueOrder)
+      .slice(0, QUEUE_PAGE);
 
     const reports = await Promise.all(
-      [...listed.values()].map(async (reportDoc) => {
+      shown.map(async ({ doc: reportDoc, createdAt }) => {
         const report = reportDoc.data() || {};
         const authoritySnap = await firestore
           .collection("reportAuthority")
@@ -8576,8 +8632,8 @@ exports.listPendingReports = functions
                 }
               );
             } else {
-              // A comment deleted since: the words it was reported for.
-              target = reportedWords.removedTarget(authority);
+              // Gone since: the words it was reported for.
+              target = reportedCopy.removedTarget(authority);
             }
           }
         }
@@ -8609,12 +8665,13 @@ exports.listPendingReports = functions
               uid: target.targetUid,
             })),
           target: target ? target.preview : null,
-          // A Space post reworded since it was reported: the words the
-          // report was made about (lib/spacePostEdit.js).
-          reportedBody:
-            target && target.targetType === "space_post"
-              ? nullableString(authority.reportedBody)
+          // What it said when it was reported, when it says something else
+          // now, and how many photos it had (lib/reportedCopy.js).
+          reportedWords:
+            target && !target.removed
+              ? reportedCopy.changedSince(authority, target)
               : null,
+          reportedPhotos: reportedCopy.photosThen(authority),
           // Display-only diagnostics — they never select a target.
           reportedTargetType: nullableString(report.targetType),
           reportedTargetId: nullableString(report.targetId),
@@ -8627,16 +8684,12 @@ exports.listPendingReports = functions
           details:
             nullableString(report.freeformNote) ||
             nullableString(report.details),
-          createdAt:
-            report.createdAt && typeof report.createdAt.toMillis === "function"
-              ? report.createdAt.toMillis()
-              : null,
+          createdAt,
         };
       })
     );
 
-    reports.sort(reportTargets.queueOrder);
-    return { reports };
+    return { reports, waiting: total.data().count };
   });
 
 /**
@@ -8644,8 +8697,9 @@ exports.listPendingReports = functions
  * flag takes the reported content out of the app in the same call so
  * a moderator can dismiss + hide in one click: an activity becomes
  * `flagged: true, visibility: 'private'`; a comment (activity or space
- * post), a space post or a segment is deleted. See
- * reportTargets.queueContentHide.
+ * post), a space post or a segment is deleted, and kept for 30 days for
+ * decideHiddenContent to put back. See reportTargets.queueContentHide and
+ * lib/moderationHold.js.
  */
 // S4e (PR #722): resolveReport gains an optional `restrictUser` field
 // that atomically writes to globalRestrictedUids/{targetUid} alongside
@@ -8686,14 +8740,7 @@ exports.resolveReport = functions
     const firestore = admin.firestore();
     const reportRef = firestore.collection("reports").doc(reportId);
     const authorityRef = firestore.collection("reportAuthority").doc(reportId);
-    // A hidden space post's likes and comments, swept after the commit.
-    let removedSpacePostRef = null;
-    // A removed segment's efforts, board and owner record, swept after it.
-    let removedSegmentId = null;
-
     await firestore.runTransaction(async (transaction) => {
-      removedSpacePostRef = null; // a retried attempt starts clean
-      removedSegmentId = null;
       const reportSnap = await transaction.get(reportRef);
       if (!reportSnap.exists) {
         throw new functions.https.HttpsError("not-found", "Report not found.");
@@ -8710,12 +8757,13 @@ exports.resolveReport = functions
       const authority = authoritySnap.exists
         ? authoritySnap.data() || {}
         : null;
-      // The words a report was made about (a removed comment, a reworded
-      // Space post) are kept only while it waits.
-      const forgetReportedBody = () => {
-        if (authority && "reportedBody" in authority)
+      // The words a dismissed report was made about go with it. Something
+      // done about it keeps them while that can be put back
+      // (lib/moderationHold.js).
+      const forgetWords = () => {
+        if (authority && "reported" in authority)
           transaction.update(authorityRef, {
-            reportedBody: admin.firestore.FieldValue.delete(),
+            reported: admin.firestore.FieldValue.delete(),
           });
       };
       // Legacy / direct-write reports have no server-issued authority. They may
@@ -8744,10 +8792,10 @@ exports.resolveReport = functions
         });
       } catch (error) {
         if (!reportTargets.isReportTargetError(error)) throw error;
-        // A comment deleted since, whose words the report kept: there is
-        // nothing left to hide, and the person who wrote it can still be
-        // restricted for it.
-        target = reportedWords.removedTarget(authority);
+        // Gone since, and the report kept its words: there is nothing left
+        // to hide, and the person who wrote it can still be restricted for
+        // it.
+        target = reportedCopy.removedTarget(authority);
         // A server-issued target later deleted/malformed can be dismissed, but
         // no content action may be taken from it.
         if (hideActivity || (restrictUser && !target))
@@ -8761,7 +8809,7 @@ exports.resolveReport = functions
             restrictAppliedByAdmin: false,
             targetResolution: "unavailable",
           });
-          forgetReportedBody();
+          forgetWords();
           return;
         }
       }
@@ -8787,14 +8835,9 @@ exports.resolveReport = functions
             adminUid: context.auth.uid,
             serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
             increment: admin.firestore.FieldValue.increment,
+            deleteField: admin.firestore.FieldValue.delete,
           })
         : null;
-      if (hideActivity && target.targetType === "space_post") {
-        removedSpacePostRef = target.targetRef;
-      }
-      if (hideActivity && target.targetType === "segment") {
-        removedSegmentId = target.targetId;
-      }
 
       transaction.update(reportRef, {
         status: "resolved",
@@ -8805,7 +8848,22 @@ exports.resolveReport = functions
         restrictAppliedByAdmin: restrictUser,
         targetResolution: target.removed ? "removed" : "revalidated",
       });
-      forgetReportedBody();
+      const now = Date.now();
+      if (hideActivity)
+        transaction.update(
+          authorityRef,
+          moderationHold.hiddenByModerator({
+            target,
+            report,
+            adminUid: context.auth.uid,
+            now,
+          })
+        );
+      else if (restrictUser)
+        transaction.update(authorityRef, {
+          expiresAt: moderationHold.endsAt(now),
+        });
+      else forgetWords();
 
       if (restrictUser) {
         const restrictionRef = firestore
@@ -8825,40 +8883,143 @@ exports.resolveReport = functions
       }
     });
 
-    if (removedSpacePostRef) {
-      // The post is gone; its likes and comments subcollections are not
-      // (a document delete leaves them, and recursiveDelete cannot run in a
-      // transaction). Best effort: the report is already resolved, and
-      // nothing reads a subcollection whose post no longer exists.
-      try {
-        await firestore.recursiveDelete(removedSpacePostRef);
-      } catch (err) {
-        functions.logger.warn("resolveReport.space_post_cleanup_failed", {
-          reportId,
-          error: err && err.message,
-        });
-      }
-    }
-
-    if (removedSegmentId) {
-      // The segment is gone, so no page opens it, no run is timed on it
-      // and no board is read. The rest of its maker's Delete follows:
-      // everyone's efforts on it, its board and its owner record
-      // (lib/segments.js removeSegment, whose queries cannot run in a
-      // transaction). Best effort, as for a space post: the app leaves out
-      // an effort whose segment is gone, and the maker's account deletion
-      // sweeps an owner record left behind.
-      try {
-        await segments.removeSegment(firestore, removedSegmentId);
-      } catch (err) {
-        functions.logger.warn("resolveReport.segment_cleanup_failed", {
-          reportId,
-          error: err && err.message,
-        });
-      }
-    }
-
     return { ok: true };
+  });
+
+/** What the moderation page says when something cannot be put back
+ *  (moderationHold.HoldError's reasons). */
+const HOLD_REFUSALS = Object.freeze({
+  gone: "This isn’t here any more. The person who wrote it may have deleted it.",
+  "account-gone": "The account that wrote this has been deleted.",
+  "parent-gone": "The post this comment was on isn’t up, so it can’t go back.",
+  "too-late": "This was hidden more than 30 days ago, so it can’t be put back.",
+  restricted:
+    "This account is restricted, so nothing new of theirs goes up. Lift the restriction first.",
+  "put-back": "This has already been put back.",
+});
+
+/**
+ * Admin-only: the posts the word filter is holding, and what a moderator
+ * hid in the last 30 days (lib/moderationHold.js).
+ */
+exports.listHiddenContent = functions
+  .runWith(ADMIN_HTTP_CAP)
+  .https.onCall(async (_data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Sign-in required."
+      );
+    }
+    adminAuth.assertAdminCallable(context.auth.uid);
+    return {
+      hidden: await moderationHold.listHeld({
+        firestore: admin.firestore(),
+        now: Date.now(),
+        logger: functions.logger,
+      }),
+    };
+  });
+
+/**
+ * Admin-only: decide about something out of sight. `decision` is "put-back",
+ * which restores it as it stood, or "keep-hidden", which agrees with the
+ * filter. Asked twice, each answers the same.
+ */
+exports.decideHiddenContent = functions
+  .runWith(ADMIN_HTTP_CAP)
+  .https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Sign-in required."
+      );
+    }
+    adminAuth.assertAdminCallable(context.auth.uid);
+
+    const { id, decision } = data && typeof data === "object" ? data : {};
+    if (
+      !isDocumentId(id) ||
+      (decision !== "put-back" && decision !== "keep-hidden")
+    )
+      throw invalidReportInput();
+
+    const firestore = admin.firestore();
+    const args = {
+      firestore,
+      id,
+      adminUid: context.auth.uid,
+      serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+    };
+    try {
+      if (decision === "keep-hidden") {
+        await moderationHold.keepHidden(args);
+      } else {
+        const done = await moderationHold.putBack({
+          ...args,
+          deleteField: admin.firestore.FieldValue.delete,
+          increment: admin.firestore.FieldValue.increment,
+        });
+        // A post the filter held never reached a feed. One that was up is in
+        // its followers' feeds already.
+        if (done.targetType === "activity" && done.neverShown)
+          await deliverHeldPost(firestore, done.ref);
+      }
+    } catch (error) {
+      if (error instanceof moderationHold.HoldError)
+        throw new functions.https.HttpsError(
+          "failed-precondition",
+          HOLD_REFUSALS[error.reason]
+        );
+      throw error;
+    }
+    functions.logger.info("decideHiddenContent", {
+      adminUid: context.auth.uid,
+      id,
+      decision,
+    });
+    return { ok: true };
+  });
+
+/** Fans a post out for the first time. The author's own copy is the first
+ *  one written, so a call made again does not send it round twice. */
+async function deliverHeldPost(firestore, ref) {
+  const snap = await ref.get();
+  const post = snap.exists ? snap.data() || {} : null;
+  if (!heldPosts.isShown(post)) return;
+  const own = await firestore
+    .doc(`feeds/${post.authorId}/items/${ref.id}`)
+    .get();
+  if (!own.exists) await deliverPostToFeeds(ref, post);
+}
+
+/**
+ * A moderation record has gone: at its end, or with the account of the
+ * person who wrote what it was about. What a put back would have needed goes
+ * too: a hidden Space post's likes, comments and photo, everyone's times on
+ * a hidden segment (lib/moderationHold.js).
+ */
+exports.onReportAuthorityDeleted = functions
+  .runWith({ ...TRIGGER_CAP, failurePolicy: true })
+  .firestore.document("reportAuthority/{reportId}")
+  .onDelete(async (snap, context) => {
+    // Retried: removing what is already gone removes nothing.
+    if (pastRetryWindow(context)) return null;
+    try {
+      await moderationHold.finishRemoval({
+        firestore: admin.firestore(),
+        record: snap.data(),
+        getBucket: () => admin.storage().bucket(),
+        removeSegment: segments.removeSegment,
+      });
+    } catch (err) {
+      functions.logger.error("onReportAuthorityDeleted.error", {
+        reportId: context.params.reportId,
+        message: err && err.message,
+      });
+      throw err;
+    }
+    return null;
   });
 
 /* The restricted accounts and the undo (S4e, STATUS 2026-10-06). Once a
