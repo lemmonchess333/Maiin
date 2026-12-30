@@ -28,6 +28,14 @@ export function goalDayName(goal: GoalLike | undefined): string {
   return `Your ${distanceInSentence(goal.distance)}`;
 }
 
+/** What its Start is called: "Start race", or for a goal run alone
+ *  "Start your 10K". */
+export function goalDayStart(goal: GoalLike | undefined): string {
+  return !goal || raceGoalEntry(goal) === "race"
+    ? "Start race"
+    : `Start your ${distanceInSentence(goal.distance)}`;
+}
+
 /** The question asked in the days after it: "Did you race?", or "Ran your
  *  10K?". */
 export function goalDayQuestion(goal: GoalLike | undefined): string {

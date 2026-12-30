@@ -595,12 +595,9 @@ describe("the lifts after a race wait for the runs that say it was run", () => {
     }
   );
 
-  it.each([
-    { saved: false, week: undefined },
-    { saved: true, week: "after" },
-  ])(
-    "on Start next week too, the race's run saved: $saved",
-    async ({ saved, week }) => {
+  it.each([{ saved: false }, { saved: true }])(
+    "and only the Monday ends race week: Start next week is refused in it, the race's run saved: $saved",
+    async ({ saved }) => {
       await inRaceWeek(TODAY);
       seedFirestore({
         [path]: {
@@ -619,13 +616,14 @@ describe("the lifts after a race wait for the runs that say it was run", () => {
       const { result } = renderHook(() => useProgram());
       await waitFor(() => expect(result.current.programState).toBeTruthy());
       vi.mocked(toast.info).mockClear();
+      vi.mocked(toast.success).mockClear();
+      const raceWeek = stored();
       await act(async () => {
         await result.current.advanceToNextWeek();
       });
-      // Said as it starts, not put right after: a lighter week, or not.
-      expect(vi.mocked(toast.info).mock.calls.length).toBe(saved ? 1 : 0);
-      expect(stored().liftWeekKey).toBe(shift(TODAY, 7));
-      expect(stored().raceWeek).toBe(week);
+      expect(toast.info).not.toHaveBeenCalled();
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(stored()).toEqual(raceWeek);
     }
   );
 });

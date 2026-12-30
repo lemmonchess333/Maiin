@@ -33,9 +33,12 @@ import {
   runTypeTitle,
   runTitle,
   noSplitsReason,
+  finishedRunName,
+  raceLengthLabel,
   runTemplateName,
 } from "../runLabels";
 import { RUN_TEMPLATES } from "../workoutTemplates";
+import { VALID_RACE_DISTANCE } from "@/features/program/programTypes";
 
 describe("paceLabel", () => {
   it("formats sub-minute pace as M:SS /km", () => {
@@ -431,6 +434,44 @@ describe("noSplitsReason", () => {
 
   it("says a run with no route has none to cut", () => {
     expect(noSplitsReason(false, 5000, "km")).toBe("No GPS route");
+  });
+});
+
+describe("finishedRunName", () => {
+  it("names a run by its distance, in the reader's unit", () => {
+    expect(finishedRunName(7900, "km")).toBe("7.9 km run");
+    expect(finishedRunName(10_020, "km")).toBe("10 km run");
+    expect(finishedRunName(7900, "mi")).toBe("4.9 mi run");
+  });
+
+  it("is a run alone when it was saved with no distance", () => {
+    expect(finishedRunName(0, "km")).toBe("Run");
+    expect(finishedRunName(20, "mi")).toBe("Run");
+  });
+});
+
+describe("raceLengthLabel", () => {
+  it("gives every race's length in the reader's unit, with no needless decimal", () => {
+    const lengths = (unit: "km" | "mi") =>
+      VALID_RACE_DISTANCE.map((distance) => raceLengthLabel(distance, unit));
+    expect(lengths("km")).toEqual([
+      "5 km",
+      "10 km",
+      "21.1 km",
+      "42.2 km",
+      "50 km",
+      "80.5 km",
+      "100 km",
+    ]);
+    expect(lengths("mi")).toEqual([
+      "3.1 mi",
+      "6.2 mi",
+      "13.1 mi",
+      "26.2 mi",
+      "31.1 mi",
+      "50 mi",
+      "62.1 mi",
+    ]);
   });
 });
 

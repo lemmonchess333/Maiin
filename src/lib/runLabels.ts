@@ -12,6 +12,8 @@ import {
 } from "./distanceUnits";
 import { isTreadmillRun, type RunSource } from "./runGuards";
 import type { RacePaceWork } from "./racePace";
+import { RACE_KM_BY_DISTANCE } from "@/features/program/runPlanTiming";
+import type { RaceDistance } from "@/features/program/programTypes";
 import type { RunTemplate } from "./workoutTemplates";
 
 /**
@@ -331,6 +333,25 @@ export function noSplitsReason(
   const lapM = lapUnit === "mi" ? METRES_PER_MILE : 1000;
   if (distanceM < lapM) return lapUnit === "mi" ? "Under a mile" : "Under 1 km";
   return "No splits for this run";
+}
+
+/** A finished run as the day's card names it: "7.9 km run", or "Run" for a
+ *  treadmill run saved with no distance. */
+export function finishedRunName(distanceM: number, unit: DistanceUnit): string {
+  const distance = distanceValue(distanceM, unit).replace(/\.0$/, "");
+  return distance === "0"
+    ? "Run"
+    : `${distance} ${distanceUnitLabel(unit)} run`;
+}
+
+/** A race's length in the reader's unit, as its distance choice gives it:
+ *  "10 km", "42.2 km", or "26.2 mi". */
+export function raceLengthLabel(
+  distance: RaceDistance,
+  unit: DistanceUnit
+): string {
+  const length = distanceIn(RACE_KM_BY_DISTANCE[distance] * 1000, unit);
+  return `${Number(length.toFixed(1))} ${distanceUnitLabel(unit)}`;
 }
 
 /**

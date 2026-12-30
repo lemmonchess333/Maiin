@@ -37,6 +37,7 @@ function renderCard(props: Partial<MuscleWeekCardProps> = {}) {
   return render(
     <MuscleWeekCard
       rows={[]}
+      noTarget={[]}
       weeks={3}
       firstWeek={false}
       soFar={[]}
@@ -105,6 +106,17 @@ describe("MuscleWeekCard — whole weeks judged", () => {
     expect(screen.getAllByText(/^Side delts:/)).toHaveLength(1);
   });
 
+  it("names a muscle with no sets and no target, so all fourteen are there", () => {
+    renderCard({ rows, noTarget: ["Abs"] });
+    // Not one of the ones judged, and not called below.
+    expect(line()).toHaveTextContent("1 of 3 muscles on target.");
+    fireEvent.click(screen.getByRole("button", { name: "Show all 4 muscles" }));
+    const list = screen.getByRole("heading", { name: "No weekly target" })
+      .nextElementSibling as HTMLElement;
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(list).toHaveTextContent("Abs0 sets");
+  });
+
   it("names the ones above when none is below", () => {
     renderCard({ rows: [row("Chest", 14), row("Quads", 40)] });
     expect(line()).toHaveTextContent(
@@ -162,6 +174,22 @@ describe("MuscleWeekCard — whole weeks judged", () => {
 });
 
 describe("MuscleWeekCard — before the weeks are judged", () => {
+  it("names a muscle with no target in the first full week too", () => {
+    renderCard({
+      rows: [row("Chest", 4), row("SideDelts", 2)],
+      noTarget: ["Abs"],
+      weeks: 1,
+      firstWeek: true,
+    });
+    expect(
+      screen.getByRole("heading", { name: "All 3 muscles" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "No weekly target" })
+        .nextElementSibling
+    ).toHaveTextContent("Abs0 sets");
+  });
+
   it("holds off on Below in the first full week", () => {
     renderCard({
       rows: [row("Chest", 4), row("SideDelts", 2), row("Calves", 0)],

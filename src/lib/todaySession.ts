@@ -24,10 +24,17 @@ import {
 import type { RestContext } from "@/features/program/restTime";
 import { getActivationFraming } from "@/lib/activationFraming";
 import { trainingKind } from "@/lib/trainingKind";
-import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { isScheduledRaceRunDay, RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { goalDayStart } from "@/lib/raceGoalEntry";
+import { resolveRunPlan } from "@/lib/runPlanResolver";
 import { lockedPlanRunStarts } from "@/lib/racePlanAccess";
 import { START_ON_ARRIVAL_PARAM } from "@/features/run/startOnArrival";
 import { runDoseLine } from "@/lib/runDose";
+import {
+  MIN_RUN_DURATION_SECONDS,
+  requiresManualDistance,
+  type RunSource,
+} from "@/lib/runGuards";
 import {
   ADJUST_WEEK_PATH,
   liftsWait,
@@ -107,6 +114,9 @@ import type { StoredRunSummary } from "@/lib/runResumeStorage";
  *  - on a rest day, what the card offers instead: a new lifter's first
  *    workout, a run for someone who runs freely, a new person's first meal,
  *    or tomorrow's session;
+ *  - the run already run today, where the card would start a free one
+ *    (`DoneRun`): it is the day's session, done, and another is offered
+ *    beside it;
  *  - a session under way on this phone (`sessionsInFlight.ts`): on its own
  *    card, in Start's place, when the card is that session, and otherwise
  *    on a strip of its own above the cards;
@@ -149,6 +159,9 @@ export interface TodaySessionInput {
    *  and sessions: which lift each day holds. Home's strip and day card
    *  read the same one. */
   week: WeekLayout;
+  /** The saved runs the week was laid out from: a free run done today is
+   *  named by its own distance and time. Absent reads as none. */
+  runs?: readonly SavedRunToday[];
   /** A half, marathon or ultra plan past its free first week
    *  (`useRacePlanLocked`): its planned sessions do not start, the race
    *  itself does. Absent reads as not locked. */
@@ -227,13 +240,33 @@ export interface TodayLift {
   inProgress?: SessionInProgress | null;
 }
 
+/** What a card reads of a run saved today. */
+type SavedRunToday = RunSource & {
+  id: string;
+  distance?: number;
+  duration?: number;
+};
+
+/** A free run done today: what the card says of it, and where it opens. */
+export interface DoneRun {
+  target: string;
+  distanceM: number;
+  /** Seconds. */
+  duration: number;
+}
+
 export interface TodayRun {
   /** The planned run, or null on a run day with nothing written yet. */
   runDay: ScheduledRunDay | null;
   /** Where its Start goes (`runStartTarget`). Every Start for it reads
    *  this. A locked run's is a free run's. */
   startTarget: string;
+  /** What Start is called on race day (`goalDayStart`). Absent reads as
+   *  "Start run". */
+  startLabel?: string;
   completed: boolean;
+  /** With nothing written, the run done today. Absent reads as none. */
+  done?: DoneRun;
   /** The planned run waits on Pro: it is named, with Pro and a free run
    *  offered beside it. Absent reads as not. */
   locked?: boolean;
@@ -313,8 +346,10 @@ export type RestDayOffer =
   /** Free running plans no days, so a free runner's rest day offers a run. */
   | {
       kind: "free-run";
-      /** A free run's Start (`runStartTarget`). */
+      /** A free run's Start (`runStartTarget`), or another's after one. */
       startTarget: string;
+      /** Today's run, once one is done. Absent reads as none. */
+      done?: DoneRun;
       inProgress?: SessionInProgress | null;
     }
   /** A new person with no meal logged yet. */
@@ -468,6 +503,9 @@ export function todaySession(input: TodaySessionInput): TodaySession {
     mealCount: input.lifetimeMeals,
   };
   const framing = getActivationFraming(framingInput);
+  // A run day with nothing written holds a free run, done once one is saved.
+  const freeRunDone =
+    running && plannedRun === null ? doneRunToday(input) : null;
 
   return placeInProgress(input, {
     type,
@@ -489,9 +527,16 @@ export function todaySession(input: TodaySessionInput): TodaySession {
       ? {
           runDay: resolved.run.runDay,
           startTarget: runStartTarget(lockedRun ? null : resolved.run.runDay),
-          completed: resolved.run.isCompleted,
+          ...(plannedRun &&
+            isScheduledRaceRunDay(plannedRun) && {
+              startLabel: goalDayStart(
+                resolveRunPlan(profile, programState, today).raceGoal
+              ),
+            }),
+          completed: resolved.run.isCompleted || freeRunDone !== null,
+          ...(freeRunDone && { done: freeRunDone }),
           ...(lockedRun && { locked: true }),
-          isFirst: framing.firstRun && !lockedRun,
+          isFirst: framing.firstRun && !lockedRun && !freeRunDone,
           dose: runDose(resolved.run.runDay, profile, programState),
           easyPaceSPerKm:
             easyRunAdvice(
@@ -524,6 +569,39 @@ export function todaySession(input: TodaySessionInput): TodaySession {
     next: nextSessionAhead(input, NEXT_SESSION_DAYS),
     pause: todayPause(profile, programState, today),
   });
+}
+
+/**
+ * The run done today outside the plan, or null: the one the week lays on
+ * today as done, which its strip fills and Train's day card opens. The
+ * newest of several, as Train's card leads with. A run that counts in no
+ * total, saved over a warning or a few seconds long, leaves the card's
+ * Start in place.
+ */
+function doneRunToday(input: TodaySessionInput): DoneRun | null {
+  const day = input.week.days.find((d) => d.date === input.today);
+  for (const session of day?.sessions ?? []) {
+    if (session.sport !== "run" || session.plan || session.state !== "done")
+      continue;
+    const run = input.runs?.find((r) => r.id === session.savedRunId);
+    if (run && (session.counts || isUntypedDistance(run)))
+      return {
+        target: `/run/${run.id}`,
+        distanceM: run.distance ?? 0,
+        duration: run.duration ?? 0,
+      };
+  }
+  return null;
+}
+
+/** A run on a treadmill, or tracked without GPS, whose distance was never
+ *  typed in. It adds no kilometres, and it was run all the same. */
+function isUntypedDistance(run: SavedRunToday): boolean {
+  return (
+    requiresManualDistance(run) &&
+    !run.distance &&
+    (run.duration ?? 0) >= MIN_RUN_DURATION_SECONDS
+  );
 }
 
 /** Today's card for the lift the week lays on today. */
@@ -577,9 +655,9 @@ function nextSessionAhead(
  * its own. A workout belongs to today's lift card, or a new lifter's first
  * workout, when the card is that programme day; a saved routine's has no
  * card, so it always has a strip. A run belongs to today's run card while
- * that card could still start one, or to a free runner's run card; a run
- * can be under way only one at a time, so the one in flight is the one
- * Start would have begun.
+ * that card could still start one, or to a free runner's run card while it
+ * has no run done to show; a run can be under way only one at a time, so
+ * the one in flight is the one Start would have begun.
  */
 function placeInProgress(
   input: TodaySessionInput,
@@ -632,7 +710,8 @@ function placeInProgress(
       (run.runDay === null ||
         isScheduledRunStartable(getScheduledRunStatus(run.runDay)));
     if (runCardStarts && run) run = { ...run, inProgress: strip };
-    else if (rest?.kind === "free-run") rest = { ...rest, inProgress: strip };
+    else if (rest?.kind === "free-run" && !rest.done)
+      rest = { ...rest, inProgress: strip };
     else elsewhere.push(strip);
   }
 
@@ -676,7 +755,12 @@ function restDayOffer(
     runMode === "freeform" &&
     trainingKind(profile, programState).runs
   ) {
-    return { kind: "free-run", startTarget: runStartTarget(null) };
+    const done = doneRunToday(input);
+    return {
+      kind: "free-run",
+      startTarget: runStartTarget(null),
+      ...(done && { done }),
+    };
   }
   // A race plan's rest day must stay rest, and so must the starter goal's
   // (Run9) and a plan with no race date's. It cannot lead with a food

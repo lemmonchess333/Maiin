@@ -46,7 +46,7 @@ export default function PlanShapeChart({
   /** The reader's distance unit, for the long run. */
   unit: DistanceUnit;
   /** The plan's rule for its lighter weeks, from the rules sheet
-   *  (`liftRules`), under the chart; null where the plan has no lifting. */
+   *  (`liftRules`), under the chart; null where the plan schedules none. */
   rule: string | null;
 }) {
   const count = outline.slots.length;

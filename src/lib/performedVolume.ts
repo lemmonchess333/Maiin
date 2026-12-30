@@ -168,8 +168,21 @@ export function performedWeeklyVolume(
   }).filter(
     // A group with no floor and no sets says nothing (front delts are
     // covered by pressing); one with a floor and no sets is the finding.
+    // The card still names it (`musclesWithNoTarget`).
     (row) => row.setsPerWeek > 0 || row.landmark.low > 0
   );
+}
+
+/** The muscles the weeks judge nothing of: no sets, and no floor to reach
+ *  because the plan's days have no room for them (`volumeTargetsFor`). They
+ *  are named under the ones judged, so a muscle the weekly review counts as
+ *  not worked is on Progress to be found. */
+export function musclesWithNoTarget(
+  judged: readonly MuscleWeekVolume[]
+): JudgementMuscle[] {
+  if (judged.length === 0) return [];
+  const has = new Set(judged.map((row) => row.muscle));
+  return JUDGEMENT_MUSCLE_ORDER.filter((muscle) => !has.has(muscle));
 }
 
 /**

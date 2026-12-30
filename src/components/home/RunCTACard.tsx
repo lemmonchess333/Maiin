@@ -24,6 +24,9 @@ import {
 } from "@/lib/homeHero";
 import type { HeroEasyPace } from "@/lib/runPaces";
 import type { DistanceUnit } from "@/lib/distanceUnits";
+import { finishedRunName } from "@/lib/runLabels";
+import type { DoneRun } from "@/lib/todaySession";
+import { formatDuration } from "@/utils/formatters";
 import type { ScheduledRunDay } from "@/features/program/runScheduler";
 import {
   getScheduledRunStatus,
@@ -89,16 +92,19 @@ function ProButton({
  * this run matters lives in Train's day details ("Why this run"). Its
  * photograph is the run's kind (`runPhoto`). A free run has
  * no plan to put in numbers, so its line is the week's distance, which
- * Home reads and words (`freeRunHeroLine`). A planned session that waits on
- * Pro (`locked`, Q85) keeps its name and dose, says why it does not start,
- * and offers a free run and Pro: the free run is the filled button, since
- * Home leads with something the person can do today.
+ * Home reads and words (`freeRunHeroLine`); once one is done the hero is
+ * that run (`doneRun`), and another starts from a smaller button. A planned
+ * session that waits on Pro (`locked`, Q85) keeps its name and dose, says
+ * why it does not start, and offers a free run and Pro: the free run is the
+ * filled button, since Home leads with something the person can do today.
  */
 export default function RunCTACard({
   todayRun,
   racePace = null,
   navigate,
   completed,
+  doneRun = null,
+  startLabel,
   locked = false,
   dose,
   unit,
@@ -119,6 +125,10 @@ export default function RunCTACard({
   racePace?: RacePaceWork | null;
   navigate: (p: string) => void;
   completed?: boolean;
+  /** The free run done today (`todaySession`): the card is that run. */
+  doneRun?: DoneRun | null;
+  /** What Start is called on race day (`goalDayStart`). */
+  startLabel?: string;
   /** The planned run waits on Pro (`todaySession`); Start is a free run's. */
   locked?: boolean;
   /** F3: the first hard session back, run by feel. */
@@ -166,12 +176,17 @@ export default function RunCTACard({
      is a free run, the name Train's Run tab gives the same choice. */
   const planned = runSessionName(tmpl, racePace, unit, "Free run");
   // The trial an easy run offers is a choice until it is being run.
-  const runLabel = inProgress ? planned : nameWithOffer(planned, todayRun);
+  const runLabel = doneRun
+    ? finishedRunName(doneRun.distanceM, unit)
+    : inProgress
+      ? planned
+      : nameWithOffer(planned, todayRun);
 
   // HOME-ACTION-01: a terminal/reconciliation run must not relaunch the run
   // flow, so it gets no Start. No todayRun (cold-start) is startable.
   const status = todayRun ? getScheduledRunStatus(todayRun) : "planned";
-  const isCompleted = completed ?? isScheduledRunCompleted(status);
+  const isCompleted =
+    !!doneRun || (completed ?? isScheduledRunCompleted(status));
   const startable = !isCompleted && isScheduledRunStartable(status);
   const statusLabel = isCompleted
     ? "Completed"
@@ -180,9 +195,10 @@ export default function RunCTACard({
       : "Needs review";
 
   // The hero opens today's run in Train's Run tab to look it over; Start
-  // begins the run. A finished or skipped run has no Start.
+  // begins the run. A finished or skipped run has no Start. A free run done
+  // is not the plan's, so it opens the run itself.
   const day = todayKey ?? localDateString(new Date());
-  const dayTarget = "/program?tab=run&rday=" + day;
+  const dayTarget = doneRun?.target ?? "/program?tab=run&rday=" + day;
   /* No rationale and no plan week on the hero: the plan's position is the
      kicker's beside the date, and the reasons are Train's ("Why this
      run"). */
@@ -193,7 +209,13 @@ export default function RunCTACard({
     tmpl && startable && inProgress && inProgress.name !== runLabel
       ? inProgress.name
       : null;
-  const meta = tmpl && dose && !other ? dose.split(" · ") : [];
+  const meta = doneRun
+    ? doneRun.duration >= 60
+      ? [formatDuration(doneRun.duration)]
+      : []
+    : tmpl && dose && !other
+      ? dose.split(" · ")
+      : [];
   const line: HeroLine | null = other
     ? null
     : locked
@@ -223,7 +245,11 @@ export default function RunCTACard({
   /* The hero's line states an interval run's repeats, so its name does not;
      a locked run's line says why it does not start instead. */
   const saysRepeats = variant === "hero" && !locked && !other;
-  const openLabel = tmpl ? `Open ${runLabel} in Train` : "Open today in Train";
+  const openLabel = doneRun
+    ? `View your ${runLabel === "Run" ? "run" : runLabel}`
+    : tmpl
+      ? `Open ${runLabel} in Train`
+      : "Open today in Train";
   const openDay = function () {
     haptic();
     trackHomeEvent("home_card_tapped", {
@@ -271,6 +297,27 @@ export default function RunCTACard({
     navigate(inProgress.resumeTarget);
   };
   const underWay = startable && variant === "hero" ? inProgress : null;
+
+  // Padding in px: at the largest text the word needs the room on a small
+  // phone, and the chip ran to the screen's edge.
+  const state = (
+    <p
+      className={
+        isCompleted
+          ? "pointer-events-none inline-flex min-h-11 items-center gap-[6px] rounded-full bg-muted px-[16px] text-sm font-semibold text-foreground chip-edge dark:border-transparent"
+          : "pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground"
+      }
+    >
+      {isCompleted && <Check className="size-4 shrink-0" aria-hidden="true" />}
+      <span>{statusLabel}</span>
+      {isCompleted && (
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+      )}
+    </p>
+  );
 
   const action = underWay ? (
     <HeroInProgress session={underWay} onResume={resume} />
@@ -325,11 +372,19 @@ export default function RunCTACard({
         <HeroActions openLabel={openLabel} onOpen={openDay}>
           <Button
             variant="neutral"
-            className="pointer-events-auto w-full min-w-0 text-base"
+            /* The right side grows with the text: "Start your half marathon"
+               takes three lines on a small phone at the largest, and the
+               first and last ran up to the pill's round end. */
+            className="pointer-events-auto w-full min-w-0 gap-[8px] pr-4 text-base"
             onClick={start}
           >
-            <Play className="size-4 fill-current" aria-hidden="true" />
-            Start run
+            {/* px, as the disc's own icon is: at the largest text the race
+                day's label needs the room. */}
+            <Play
+              className="size-[16px] shrink-0 fill-current"
+              aria-hidden="true"
+            />
+            {startLabel ?? "Start run"}
           </Button>
         </HeroActions>
       </div>
@@ -338,7 +393,7 @@ export default function RunCTACard({
            button (DESIGN_GUIDE §14m rule 21): coral, but tinted. */
       <Button
         variant="sport-tinted"
-        aria-label="Start run"
+        aria-label={startLabel ?? "Start run"}
         className="pointer-events-auto shrink-0"
         onClick={start}
       >
@@ -346,23 +401,19 @@ export default function RunCTACard({
         Start
       </Button>
     )
+  ) : doneRun && variant === "hero" ? (
+    <div className="flex flex-wrap items-center gap-2">
+      {state}
+      <Button
+        variant="secondary"
+        className="pointer-events-auto"
+        onClick={start}
+      >
+        Start another run
+      </Button>
+    </div>
   ) : (
-    <p
-      className={
-        isCompleted
-          ? "pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent"
-          : "pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground"
-      }
-    >
-      {isCompleted && <Check className="size-4 shrink-0" aria-hidden="true" />}
-      <span>{statusLabel}</span>
-      {isCompleted && (
-        <ChevronRight
-          className="size-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-      )}
-    </p>
+    state
   );
 
   return (

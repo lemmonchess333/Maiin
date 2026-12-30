@@ -55,9 +55,10 @@
  *   - (9) A session outside the plan (an empty workout, a routine, a free
  *     run) sits on its day, takes no lift day and comes after the plan's.
  *   - Race week (Q22): the lifts the app rests read "Rest before your
- *     race", in their own group, and a lift day left empty that week reads
- *     the same. The plan keeps no record of who skipped a lift, so every
- *     skip in race week, or on one of the race's rest days, reads so.
+ *     race", in their own group, and a lift day left empty that week, up to
+ *     the race, reads the same. The plan keeps no record of who skipped a
+ *     lift, so every skip in race week, or on one of the race's rest days,
+ *     reads so.
  *   - "Start next week" is offered once every lift of the week is done,
  *     never in race week (`liftsDone`).
  *   - The day's clash note (Q19): a hard run that is not a race and is not
@@ -99,10 +100,11 @@
  *
  * The counts are `trainingWeek`'s (`count`), not this module's: every
  * weekly count comes from one module (App1 Q14), and the grill keeps them
- * as they are (Q43), with the owner's change for race week. The prototype
- * counted the same way. The sessions drawn agree with the counts except
- * where the plan knows more than the saved list, each pinned in
- * `layOutWeek.test.ts`:
+ * as they are (Q43), with the owner's change for race week, and in the
+ * week an account began a first workout on a rest day in the total
+ * (`liftsBesideDays`). The prototype counted the same way. The sessions
+ * drawn agree with the counts except where the plan knows more than the
+ * saved list, each pinned in `layOutWeek.test.ts`:
  *
  *   - a lift in `doneOffWeek` is drawn done and counted in the week its
  *     session was saved in, not this one;
@@ -152,6 +154,7 @@ import {
 } from "./trainingResolver";
 import { trainingKind, type TrainingKind } from "./trainingKind";
 import {
+  liftsBesideDays,
   trainingWeek,
   weekDays,
   type TrainingWeek,
@@ -291,6 +294,10 @@ export interface LayoutDay {
    *  skip, so this is where a skip just made was made, and Restore is
    *  offered there (`manageLiftOn`). */
   skippedHere: LayoutLift[];
+  /** The app rests the lift the usual layout has on it, before a race: race
+   *  week up to the race, but for the lift it keeps, and the race's rest
+   *  days. A run may still be on it. */
+  restsForRace: boolean;
   /** What a day with nothing on it says, from the account's start:
    *  "race" (rest before the race), "moved" (its lift went elsewhere) or
    *  "rest". Null for a day with a session, or before the start. */
@@ -337,8 +344,9 @@ export interface WeekLayout {
   freeRunning: boolean;
   /** What the plan trains (`trainingKind`). */
   kind: TrainingKind;
-  /** The week's counts, `trainingWeek`'s: race week's planned lifts leave
-   *  out the lifts the app rests before a race. */
+  /** The week's counts, `trainingWeek`'s, with the week the account began
+   *  as `liftsBesideDays` totals it: race week's planned lifts leave out the
+   *  lifts the app rests before a race. */
   count: TrainingWeek;
 }
 
@@ -483,6 +491,7 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
   const startKey = startDayKey(profile?.createdAt);
   const runPlan = programState?.runPlan;
   const raceWeek = thisWeek && programState?.raceWeek === "race";
+  const raceDay = runPlan?.raceGoal?.targetDate;
   const isLiftDay = liftDayTest(profile);
   const inWeek = (date: string) => date >= dates[0] && date <= dates[6];
   const underWay = thisWeek ? (input.inProgress ?? []) : [];
@@ -745,6 +754,12 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
     const priorToAccount = beforeStart(date, startKey);
     const liftDay = isLiftDay(date);
     const raceRestDay = isRaceRestDay(runPlan, date);
+    const restsForRace =
+      liftDay &&
+      !priorToAccount &&
+      slidOut.length === 0 &&
+      ((raceWeek && !(raceDay && date > raceDay)) || raceRestDay) &&
+      !lifts.some((l) => l.plan);
     return {
       date,
       isToday: date === today,
@@ -752,6 +767,7 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
       beforeStart: priorToAccount,
       liftDay,
       raceRest: raceRestDay,
+      restsForRace,
       sessions,
       slidOut,
       skippedHere: skipped.filter(
@@ -760,7 +776,7 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
       rest:
         sessions.length > 0 || priorToAccount
           ? null
-          : liftDay && slidOut.length === 0 && (raceWeek || raceRestDay)
+          : restsForRace
             ? "race"
             : slidOut.length > 0
               ? "moved"
@@ -811,6 +827,14 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
           .find((s) => s.state === "planned") ?? null);
 
   const kind = trainingKind(profile, programState);
+  const count = trainingWeek({
+    weekKey,
+    profile,
+    programState,
+    workouts,
+    runs,
+    now: parseLocalDate(today),
+  });
   return {
     weekKey,
     days,
@@ -830,14 +854,22 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
       runModeWithPlan(profile, programState) === "freeform" &&
       kind.runs,
     kind,
-    count: trainingWeek({
-      weekKey,
-      profile,
-      programState,
-      workouts,
-      runs,
-      now: parseLocalDate(today),
-    }),
+    count: {
+      ...count,
+      lifts: liftsBesideDays(count.lifts, {
+        weekKey,
+        startKey,
+        inPlan: plan.length - raceRest.length,
+        days: days.map(({ liftDay, sessions }) => {
+          const laid = sessions.filter(isPlanLift);
+          return {
+            liftDay,
+            laid: laid.length,
+            done: laid.filter((lift) => lift.state === "done").length,
+          };
+        }),
+      }),
+    },
   };
 }
 

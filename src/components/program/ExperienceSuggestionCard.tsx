@@ -40,9 +40,9 @@ export default function ExperienceSuggestionCard({
   /** programState.weekNumber + goal — the promotion gates' inputs. */
   context?: ExperienceDetectionContext;
   /** True while a week-level notice (the recovery reduction or a deload
-   *  recommendation) is on the page: advice waits its turn, one at a time
-   *  (`programNotices`). The suggestion comes back once that notice has
-   *  gone; nothing is dismissed. */
+   *  recommendation) is on the page, or a race is near
+   *  (`levelSuggestionWaits`): advice waits its turn, one at a time. The
+   *  suggestion comes back once that has gone; nothing is dismissed. */
   suppressed?: boolean;
 }) {
   const { profile, updateProfile } = useAuth();
