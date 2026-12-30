@@ -32,9 +32,12 @@ const ROOT = resolve(import.meta.dirname, "..", "..");
 const { values } = parseArgs({ options: { review: { type: "string" } } });
 
 /** Beats read by eye, where laying the drawing over the frames cannot find
- *  them: the skipping rope is a line too thin to weigh against the body, and
- *  the swimmer's arms pass the steps' places on a path of their own. */
+ *  them: the skipping rope is a line too thin to weigh against the body, the
+ *  swimmer's arms pass the steps' places on a path of their own, and the
+ *  drawings of the two machines with moving handles keep the pedals still. */
 const BEATS_BY_EYE: Readonly<Record<string, readonly number[]>> = {
+  "assault-bike": [0, 11, 27, 30, 42, 60],
+  elliptical: [78, 84, 105, 0, 16, 23],
   "jump-rope": [0, 22, 35, 41, 53, 64],
   swimming: [31, 46, 0, 10, 17, 22],
 };

@@ -180,12 +180,12 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
   "bicycle-crunch": {
     src: "form-art/bicycle-crunch.webp",
     width: 480,
-    height: 205,
+    height: 210,
     keyed: true,
     source: "form-frames/bicycle-crunch/2.webp",
     sourceSha256:
-      "3b553bb2e6aeeaaa6cf5696f2ac9c944bc7bcc8453dba6210355b11f676b5377",
-    sha256: "b9bd8bf6cee6159d5f68ae5aa7a438588fbba7b968200612de194617e5c91a73",
+      "5dd99e904ca47877cda553d938d514276099ef9ff6f1537056d6d3bcf54e24c0",
+    sha256: "ab553a61eaeaf49ea217f53a7bc75516b45f827830fa8629567c399eb997f175",
     floorX: 0.49,
     floorW: 0.95,
   },
@@ -1324,8 +1324,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     keyed: true,
     source: "form-frames/reverse-grip-cable-pushdown/3.webp",
     sourceSha256:
-      "9c6a9e57b4b665193d775e899832d06940c0cc4c418af23a2c0422db95b01f6e",
-    sha256: "0485101310fc17fae07b88f66c3c99c828ce7626fa2287ca0b34c46751de5b9a",
+      "d7541f0c96836e527021679dcbc1db54070477a5fb88ce84fe5cbccaf40a3244",
+    sha256: "dfa4d05386bc08e1b6facc5fdcc21fbddfc27e795d9dc655d475b146d40d2087",
     floorX: 0.52,
     floorW: 0.91,
   },
