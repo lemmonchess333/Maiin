@@ -9,7 +9,6 @@ on:
 permissions:
   contents: read
   actions: read
-  issues: write
   pages: write
   id-token: write
 
@@ -85,4 +84,58 @@ jobs:
     secrets: inherit
     with:
       skip_tests: true
-    
+
+  # A failed release must be loud: pull requests stay green (a release runs
+  # only after the merge), so without this nobody hears of one (issue #1636:
+  # production functions stood still from 3 to 16 July). It is a job of its
+  # own, last and always, because a step inside one part never runs when an
+  # earlier part, or the website after it, is the one that failed. One
+  # rolling issue: opened or commented on by a failure, closed by the next
+  # release that finishes.
+  alert:
+    needs: [changes, firestore, storage, functions, hosting, pages]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Say which part of the release failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULTS: |
+            Working out what changed=${{ needs.changes.result }}
+            Database rules and indexes=${{ needs.firestore.result }}
+            Storage rules=${{ needs.storage.result }}
+            Cloud Functions=${{ needs.functions.result }}
+            Website (troposfit.com)=${{ needs.hosting.result }}
+            Preview (GitHub Pages)=${{ needs.pages.result }}
+        run: |
+          set -euo pipefail
+          # `cancelled` as well as `failure`: a job that reaches its
+          # timeout-minutes is cancelled, and a release cut off midway
+          # strands production just as a failed one does. `skipped` is not a
+          # failure: a website-only release skips the server parts, and a
+          # part after a failed one never starts.
+          failed=$(sed -nE 's/^(.+)=(failure|cancelled)$/- \1 (\2)/p' <<< "$RESULTS")
+          run="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --search "Production release failing on main in:title" \
+            --json number --jq '.[0].number // empty')
+          if [ -z "$failed" ]; then
+            if [ -n "$existing" ]; then
+              gh issue close "$existing" --repo "$GITHUB_REPOSITORY" \
+                --comment "The release of \`${GITHUB_SHA}\` finished: ${run}"
+            fi
+            exit 0
+          fi
+          printf -v BODY '%s\n\n%s\n\n%s' \
+            "The release of \`${GITHUB_SHA}\` did not finish: ${run}" \
+            "$failed" \
+            "The part named may be half changed, and the parts that wait for it did not start. Open the run and read the first \`Error:\` line of the part named (for Cloud Functions, a secret that is not set up is the usual cause: \`cd functions && npm run secrets:check\`). Fix it, then run Deploy production again. To put the last version back instead: \`docs/ops/undo-a-release.md\`."
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" \
+              --title "🚨 Production release failing on main" --body "$BODY"
+          fi

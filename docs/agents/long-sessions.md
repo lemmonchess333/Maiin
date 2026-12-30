@@ -48,9 +48,10 @@ to hand over a big task.
 Settings a session cannot or should not change:
 
 - **GitHub, Settings → Rules → main:** require a pull request before
-  merging, and "Do not allow bypassing" for admins. Today a merge needs
-  green checks, but not a pull request, and an admin can pass
-  `emulator-tests` by.
+  merging (no approvals needed), add `emulator-tests` beside `unit`, and "Do
+  not allow bypassing" for admins. Today a merge needs green checks, but not
+  a pull request, and an admin can pass `emulator-tests` by. It is console
+  check 17 on the [launch list](../qa/launch-list.md).
 - **GitHub, Settings → Environments → production:** deployment branches
   limited to `main`. Adding yourself as a required reviewer would also hold
   every release for a tap, on top of the merge.

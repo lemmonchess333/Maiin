@@ -24,7 +24,7 @@
    ───────────────────────────────────────────── */
 
 const {
-  APP_STORE_ID,
+  appBanner,
   PUBLIC_ORIGIN,
   SECURITY_HEADERS,
   NO_INDEX,
@@ -110,7 +110,7 @@ function renderShell(shell, token, view) {
   if (!token || view === undefined) return `${head}${robots}${shell.slice(at)}`;
   if (view) head = head.replace(PREVIEW_META, "");
   const tags = view ? `${previewTags(token, view)}\n    ` : "";
-  const banner = `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${cardUrl(token)}" />\n    `;
+  const banner = appBanner(shell, cardUrl(token));
   const data = `<script type="application/json" id="${CARD_DATA_ELEMENT_ID}">${jsonForScript(
     answerFor(token, view)
   )}</script>`;

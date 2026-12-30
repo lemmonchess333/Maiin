@@ -65,6 +65,7 @@ const signedIn = [
   "settings/coach-voice",
   "settings/units-appearance",
   "settings/support-legal",
+  "settings/credits",
 ].map(at);
 
 module.exports = {

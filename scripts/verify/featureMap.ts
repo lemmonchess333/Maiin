@@ -237,6 +237,7 @@ export const FEATURES: Feature[] = [
       "src/pages/PrivacyPolicy.tsx",
       "src/pages/TermsOfService.tsx",
       "src/pages/Support.tsx",
+      "src/lib/reportMail.ts",
     ],
     route: "/privacy",
     steps: [
@@ -246,11 +247,14 @@ export const FEATURES: Feature[] = [
       { see: { role: "heading", name: "Terms of Service", level: 1 } },
       { goto: "support" },
       { see: { role: "heading", name: "Support", level: 1, exact: true } },
+      { see: { role: "link", name: "Report by email" } },
+      { see: { role: "link", name: "Report an intimate image" } },
     ],
     expected:
       "Each page readable without signing in: the policy and the terms " +
       "with their “Last updated” lines, and the support page (the App " +
-      "Store's Support URL) with a way to get in touch.",
+      "Store's Support URL) with a way to get in touch and to report " +
+      "something without an account.",
   },
 
   /* ── Home ───────────────────────────────────────────────────── */
@@ -1053,6 +1057,8 @@ export const FEATURES: Feature[] = [
       "src/pages/settings/SettingsRecentlyDeleted.tsx",
       "src/pages/settings/SettingsShoes.tsx",
       "src/pages/settings/SettingsSupportLegal.tsx",
+      "src/pages/settings/SettingsCredits.tsx",
+      "src/lib/credits.ts",
       "src/pages/settings/SettingsCoachVoice.tsx",
       "src/pages/settings/SettingsUnitsAppearance.tsx",
       "src/lib/zonePreview.ts",
@@ -1074,6 +1080,7 @@ export const FEATURES: Feature[] = [
           ["pantry", "My foods and recipes"],
           ["recently-deleted-meals", "Recently deleted meals"],
           ["support-legal", "Support & legal"],
+          ["credits", "Credits and licences"],
         ] as const
       ).flatMap(([path, title]): Step[] => [
         { goto: `settings/${path}` },
@@ -1089,7 +1096,7 @@ export const FEATURES: Feature[] = [
       "Each section opens on its own heading, with no error card: Profile, " +
       "Account, Notifications, Coach voice, Units & appearance, " +
       "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, My foods and recipes, Recently deleted " +
-      "meals, Support & legal. Then adding a privacy zone: a map with the " +
+      "meals, Support & legal, Credits and licences. Then adding a privacy zone: a map with the " +
       "zone still in the middle, its name, four sizes and Save, or that " +
       "the phone could not be placed.",
   },

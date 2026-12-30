@@ -6,7 +6,7 @@ export default function SettingsSupportLegal() {
   return (
     <SettingsSection
       title="Support & legal"
-      subtitle="Help, privacy policy, terms"
+      subtitle="Help, privacy policy, terms, credits"
     >
       <SupportLegalSection inline />
     </SettingsSection>

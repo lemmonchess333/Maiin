@@ -21,7 +21,7 @@ advisor, not set by a lock, a rule or the owner.
    "Get the app" button and a QR code at each page's foot, and "Get the app"
    in the header.
 4. **Claim only what is on main.** Every claim is one the App Store listing
-   makes (`docs/app-store/listing.md`, checked against the code) or one the
+   makes (`docs/app-store/submission-pack.md`, checked against the code) or one the
    code on main does, read from where the app itself says it (the Pro list,
    the prices); the table under "Words" names each source.
 
@@ -112,8 +112,8 @@ drawings), alternating sides on a wide screen. The headlines:
   finished lift with its new best).
 - **Running:** "From your first 5K to a marathon"; "Your next run, already
   planned" (Train's next run and the race plan, with the four race chips and
-  "5K and 10K plans are free. Plans for a half marathon or longer are part of
-  Pro after their first week."); "Every run, measured" (a saved run on its
+  "5K and 10K plans are free. The first week of your first longer plan is
+  free too, and the rest is part of Pro."); "Every run, measured" (a saved run on its
   map coloured by pace, with segments timed against the people you follow); "Share the run, keep
   your front door private".
 - **Food:** "Eat for the plan you're on"; "Log it the way you'd say it" (the
@@ -231,6 +231,23 @@ has, because a laptop is where the site is often read and the app is
 iPhone-only. It opens the same listing (`src/website/art/app-store-qr.svg`,
 made once and checked by decoding).
 
+### Before the App Store release
+
+The App Store address does not open until the app is released, so the
+workflow that publishes the site builds it with `VITE_BEFORE_RELEASE=on`
+until the repository variable `APP_RELEASED` is `on`
+(`src/website/switches.ts`). Before release the badge gives way to "Not on
+the App Store yet", the "Get the app" buttons and the QR code are gone, the
+notes for an invite and a Space's link say to wait, and "Join Tropos" on a
+shared post opens the website. The HTML itself follows: the line for a
+browser without scripts and Safari's app banner name no listing
+(`scripts/website/beforeRelease.test.ts`). The banner that `publicPostPage`
+and `sharedCardPage` add is not switched: Safari draws none for an app it
+cannot find. A build made anywhere else is the site as it stands after
+release.
+
+On release day: set `APP_RELEASED` to `on`, then run Deploy production.
+
 ### App screens
 
 Captures of the app as it runs from the capture rig, on the repo's seeded
@@ -266,7 +283,7 @@ Where each claim comes from:
 | 2 to 6 sessions, the three splits, starting weights from bodyweight, kg or lb, progression, warm-ups, rest timer, plate calculator, 45/30 min, the five limitations, over 150 drawn exercises, deloads, bests | App Store listing, Lifting                                               |
 | A lift you miss waits for your next lift day                                                                                                                                                                  | ADR-0002, `layOutWeek.ts`                                                |
 | Race plans 5K to marathon from race day, base, build, taper; run types; spoken splits and pace alerts; adjust a week; routes; paces; predictions; shoes; hiding the ends                                      | App Store listing, Running                                               |
-| Half marathon and longer are Pro after the first week; 5K and 10K free                                                                                                                                        | `FREE_KEEPS`, `PRO_INCLUDES`                                             |
+| Half marathon and longer are Pro, less the first week of an account’s first one; 5K and 10K free                                                                                                              | `racePlanAccess.ts`, `FREE_KEEPS`, `PRO_INCLUDES`                        |
 | Privacy zones; segments against the people you follow                                                                                                                                                         | `privacyZones.ts`; Run26 call 3                                          |
 | The calorie target's inputs; typing, search, barcode; usual breakfast in one tap; water and weight trend                                                                                                      | App Store listing, Food                                                  |
 | Photo, label and typed-meal reading, 15 a day; asked before sending; read by Google's Gemini; photos kept on the phone                                                                                        | `PRO_INCLUDES`, `DAILY_AI_LIMITS`, Food9, `aiConsent.ts`, Privacy Policy |
@@ -279,7 +296,7 @@ Where each claim comes from:
 | No adverts, data not sold                                                                                                                                                                                     | Privacy Policy                                                           |
 | A planned rest day keeps the streak                                                                                                                                                                           | App1 Q32, `restDays.ts`                                                  |
 | iOS 15.4 or later                                                                                                                                                                                             | `IPHONEOS_DEPLOYMENT_TARGET`                                             |
-| Operated by Myles Kennedy                                                                                                                                                                                     | Terms of Service, section 12                                             |
+| Operated by Myles Kennedy                                                                                                                                                                                     | Terms of Service, section 14                                             |
 
 Left out on purpose, though on main: Live Activities and widgets (built, but
 not yet seen on a phone; the backlog's device rows hold them). Not claimed
@@ -365,5 +382,5 @@ website is a possible follow-up.
 None to deploy it beyond the usual release. Because firebase.json changes,
 that release also runs the backend chain (Firestore, Storage, Functions)
 before Hosting, as any firebase.json change does. After it, the App Store
-listing's **Marketing URL** can be `https://troposfit.com` (listing.md leaves
-it empty "until troposfit.com has a home page of its own").
+listing's **Marketing URL** can be `https://troposfit.com` (it was
+left empty until troposfit.com had a home page of its own).

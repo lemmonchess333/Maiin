@@ -322,6 +322,9 @@ def source_targets():
         "trialReminderSweep": ["index.js", "trialReminders.js", "lib/trialReminder.js",
                                "lib/trialReminderEmail.js", "revenueCat.js",
                                "lib/revenueCatEntitlement.js", "email/accountEmails.js"],
+        # The morning email when a scheduled job failed or stopped.
+        "dailyJobWatch": ["index.js", "jobWatch.js", "lib/jobWatch.js", "lib/jobRuns.js",
+                          "lib/reportAlert.js", "email/accountEmails.js"],
         "syncRevenueCatEntitlement": ["index.js", "revenueCat.js", "lib/revenueCatEntitlement.js",
                                       "lib/trialReminder.js"],
         # The daily race sweep: a no-show, the end of recovery, a finished race with no plan.

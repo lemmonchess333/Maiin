@@ -119,6 +119,15 @@ const EXPECTED = {
     schedule: "0 * * * *",
     timeoutSeconds: 540,
   },
+  // The morning email when a scheduled job failed or stopped
+  // (lib/jobWatch.js), clear of the jobs it watches.
+  dailyJobWatch: {
+    kind: "schedule",
+    maxInstances: 1,
+    secrets: ["RESEND_API_KEY"],
+    schedule: "20 6 * * *",
+    timeoutSeconds: 540,
+  },
   deleteMyAccount: {
     kind: "callable",
     maxInstances: 100,

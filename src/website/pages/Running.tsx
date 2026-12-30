@@ -62,8 +62,8 @@ export default function Running() {
           ))}
         </ul>
         <p className="text-base">
-          5K and 10K plans are free. Plans for a half marathon or longer are
-          part of Pro after their first week.
+          5K and 10K plans are free. The first week of your first longer plan is
+          free too, and the rest is part of Pro.
         </p>
       </Feature>
 
