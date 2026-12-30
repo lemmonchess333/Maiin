@@ -334,8 +334,16 @@ export async function postActivity(activity: ActivityPost) {
   // Trade-off: fan-out is now async — a few seconds of latency
   // before the activity appears on followers' feeds. Acceptable
   // for the security + rate-limit win.
+  //
+  // A post for other people is written private with the audience it asks
+  // for, and the same trigger gives it that audience once the word filter
+  // has read it (App Review 1.2, functions/lib/heldPosts.js). Written
+  // public, it could be read before anything had read it.
+  const { visibility, ...post } = activity;
   const activityRef = await addDocGuarded(collection(db, "activities"), {
-    ...activity,
+    ...post,
+    visibility: "private",
+    ...(visibility === "private" ? {} : { requestedVisibility: visibility }),
     kudosCount: 0,
     commentCount: 0,
     createdAt: serverTimestamp(),
@@ -704,8 +712,9 @@ export async function searchUsers(queryStr: string, limitCount = 10) {
   // readable. Search the `users/{uid}/public/profile` projection via a
   // collection group query — every profile doc lives at the same leaf
   // collection name (`public`), so collectionGroup('public') spans them all.
-  /* Primary: displayNameLower \u2014 a normalised lowercase mirror written
-     by auth.tsx + the OneTimeMaintenance backfill. Firestore range
+  /* Primary: displayNameLower \u2014 a normalised lowercase mirror the
+     server writes with the name (functions/lib/publicName.js), and the
+     OneTimeMaintenance backfill fills in. Firestore range
      queries are case-sensitive, so without this field a search for
      "myl" missed "Myles" / "MYLES" entirely. Wrapped in catch in
      case the user's profile docs predate the migration and the
@@ -1096,9 +1105,16 @@ export interface ReportContentInput {
   subReason?: string;
   /** 500-char freeform note. */
   freeformNote?: string;
-  /** Informational only — recorded on the report doc; no server action. */
+  /** Done with the report, in the same commit (functions/lib/reportFiling.js),
+   *  and recorded on it. The answer says which were. */
   hideFromFeed?: boolean;
   blockAuthor?: boolean;
+}
+
+/** What the server did beside filing the report. */
+export interface ReportOutcome {
+  hidden: boolean;
+  blocked: boolean;
 }
 
 /**
@@ -1108,13 +1124,35 @@ export interface ReportContentInput {
  * re-resolves the target from that marker — a report is evidence, not
  * authority.
  */
-export async function reportContent(data: ReportContentInput): Promise<void> {
+export async function reportContent(
+  data: ReportContentInput
+): Promise<ReportOutcome> {
   getAuthUid();
-  const createReport = httpsCallable<ReportContentInput, { reportId: string }>(
-    getFirebaseFunctions(),
-    "createReport"
+  const createReport = httpsCallable<
+    ReportContentInput,
+    { reportId: string } & Partial<ReportOutcome>
+  >(getFirebaseFunctions(), "createReport");
+  const answer = (await createReport(data)).data;
+  return {
+    hidden: answer?.hidden === true,
+    blocked: answer?.blocked === true,
+  };
+}
+
+/**
+ * The server's own reason a report cannot be filed (too many this hour, or
+ * the thing has gone), or null when it may not have been asked at all. Only
+ * the second is worth sending again as it is.
+ */
+export function reportRefusal(err: unknown): string | null {
+  const code = String((err as { code?: unknown } | null)?.code ?? "").replace(
+    /^functions\//,
+    ""
   );
-  await createReport(data);
+  if (code === "resource-exhausted")
+    return "Too many reports. Try again later.";
+  if (code === "failed-precondition") return "This can’t be reported any more.";
+  return null;
 }
 
 // ============================================

@@ -52,7 +52,8 @@ describe("reviewSessions", () => {
     expect(sessions.map((s) => s.key)).toEqual(["lift:a", "lift:b", "run:r"]);
     expect(sessions[0]).toMatchObject({ title: "Push", to: "/workout/a" });
     expect(sessions[2]).toMatchObject({ sport: "run", to: "/run/r" });
-    for (const { art } of sessions) expect(art).toBeTruthy();
+    for (const { photo } of sessions) expect(photo).toBeTruthy();
+    expect(sessions[2].total).toBe(5000);
   });
 
   it("leaves out a run the week's count does not count", () => {

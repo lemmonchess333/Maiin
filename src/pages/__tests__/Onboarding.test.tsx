@@ -303,13 +303,12 @@ describe("onboarding chapters and commit", () => {
     resolve({ data: { success: true } });
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     // The public profile seed leaves the photo alone: sign-up wrote the
-    // Google or Apple photo there, and a null erased it.
+    // Google or Apple photo there, and a null erased it. It leaves the name
+    // to the server too, which has read it.
     await waitFor(() => expect(setDocGuarded).toHaveBeenCalledTimes(1));
     const [, seed, options] = vi.mocked(setDocGuarded).mock.calls[0];
-    expect(seed).toMatchObject({
-      uid: "setup-test",
-      displayName: "Test athlete",
-    });
+    expect(seed).toMatchObject({ uid: "setup-test" });
+    expect(seed).not.toHaveProperty("displayName");
     expect(seed).not.toHaveProperty("photoURL");
     expect(options).toEqual({ merge: true });
     expect(loadOnboardingDraft("setup-test", 7)).toBeNull();

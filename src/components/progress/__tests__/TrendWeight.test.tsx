@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { localDateString } from "@/lib/dateHelpers";
 
 // Recharts' ResponsiveContainer renders nothing at 0x0 in jsdom, and the
@@ -17,10 +17,11 @@ vi.mock("recharts", function () {
   return {
     ResponsiveContainer: Pass,
     ComposedChart: Pass,
-    Line: Noop,
+    Area: Noop,
     Scatter: Noop,
     XAxis: Noop,
     YAxis: Noop,
+    ReferenceDot: Noop,
     ReferenceLine: Noop,
     Tooltip: Noop,
   };
@@ -185,5 +186,53 @@ describe("TrendWeight — the goal is the user's own", function () {
     expect(screen.queryByText(/to go\b/)).toBeNull();
     expect(screen.queryByText(/Goal:/)).toBeNull();
     expect(screen.queryByText(/at this rate/i)).toBeNull();
+  });
+});
+
+describe("Choosing a weight by date", () => {
+  const history = () =>
+    descendingSeries().map(({ date, weight }) => ({
+      date,
+      actual: weight,
+      trend: weight,
+    }));
+  it("pins the nearest real reading when a finger lifts inside a gap", () => {
+    profileRef.current = { preferredWeightUnit: "kg", hideWeightNumber: false };
+    const points = history().filter((_, i) => [0, 1, 2, 11].includes(i));
+    render(<TrendWeight points={points} />);
+    const slider = screen.getByRole("slider");
+    const graph = slider.parentElement!;
+    graph.getBoundingClientRect = () => ({ left: 0, width: 484 }) as DOMRect;
+    // 44 calendar days at 10 px/day between 36 px and 8 px gutters.
+    const pointer = { pointerId: 1, isPrimary: true, clientX: 466 };
+    fireEvent.pointerDown(graph, pointer);
+    fireEvent.pointerMove(graph, { ...pointer, clientX: 186 });
+    fireEvent.pointerUp(graph, { ...pointer, clientX: 186 });
+    expect(slider).toHaveValue("2");
+    expect(screen.getByText(/4 weigh-ins over 45 days/)).toBeInTheDocument();
+  });
+  it("keeps the reading while the window grows and Latest restores the end", () => {
+    profileRef.current = { preferredWeightUnit: "kg", hideWeightNumber: false };
+    const points = history();
+    const view = render(<TrendWeight points={points} timeRange="1M" />);
+    const slider = screen.getByRole("slider", {
+      name: "Weight reading by date",
+    });
+    fireEvent.change(slider, { target: { value: "2" } });
+    const chosen = slider.getAttribute("aria-valuetext");
+    view.rerender(<TrendWeight points={points} timeRange="3M" />);
+    expect(slider).toHaveAttribute("aria-valuetext", chosen);
+    expect(slider).toHaveValue("6");
+    fireEvent.click(screen.getByRole("button", { name: "Latest" }));
+    expect(slider).toHaveValue("11");
+  });
+  it("hides both measurements on a pinned reading", () => {
+    profileRef.current = { preferredWeightUnit: "kg", hideWeightNumber: true };
+    const view = render(<TrendWeight points={history()} />);
+    const slider = screen.getByRole("slider");
+    fireEvent.change(slider, { target: { value: "4" } });
+    expect(slider.getAttribute("aria-valuetext")).not.toMatch(/kg/);
+    expect(view.container.textContent).not.toMatch(/kg/);
+    expect(screen.getByRole("button", { name: "Latest" })).toBeInTheDocument();
   });
 });

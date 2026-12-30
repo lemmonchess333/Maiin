@@ -89,4 +89,7 @@ export interface SpacePostDoc {
   likeCount: number;
   commentCount: number;
   createdAt: Timestamp;
+  /** When the author last changed the words. Written by
+   *  editSpacePostCallable alone; the card says "Edited". */
+  editedAt?: Timestamp;
 }

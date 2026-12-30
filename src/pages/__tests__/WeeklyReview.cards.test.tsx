@@ -319,7 +319,7 @@ describe("WeeklyReview — the recap as cards", () => {
     );
   });
 
-  it("opens each session of the week from its tile, Monday first", () => {
+  it("opens each session from its row with actual metrics, Monday first", () => {
     mockReview = normal();
     mockWeek = WEEK_HELD;
     renderRecap();
@@ -334,12 +334,13 @@ describe("WeeklyReview — the recap as cards", () => {
       "/run/r2",
     ]);
     // Heard as it reads, so a voice command can name it.
-    expect(tiles.map((tile) => tile.textContent)).toEqual([
-      "Mon Push",
-      "Tue Easy run",
-      "Thu Pull",
-      "Thu Easy run",
-    ]);
+    expect(tiles[0]).toHaveTextContent("Mon Push");
+    expect(tiles[0]).toHaveTextContent(/1[,\u00a0\u202f]?440 kg/);
+    expect(tiles[1]).toHaveTextContent("Tue Easy run");
+    expect(tiles[1]).toHaveTextContent("4.8 km");
+    expect(tiles[2]).toHaveTextContent("Thu Pull");
+    expect(tiles[3]).toHaveTextContent("6.2 km");
+    expect(tiles.every((tile) => tile.querySelector("img") === null)).toBe(true);
   });
 
   it("shows a week with food in it and no training on its plain page", () => {

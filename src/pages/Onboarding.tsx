@@ -1947,8 +1947,8 @@ export default function Onboarding() {
             doc(db, "users", user.uid, "public", "profile"),
             {
               uid: user.uid,
-              displayName:
-                (profileData.displayName as string | undefined) || null,
+              // No displayName: completeOnboarding has read the name and
+              // written it here, and nothing else may.
               // No photoURL: sign-up already wrote the Google or Apple photo
               // here (writeNewProfileDocs), and onboarding has none of its
               // own. Writing null erased it from everyone else's view.
