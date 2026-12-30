@@ -82,40 +82,62 @@ function Figure({
   );
 }
 
-/** A saved session is one readable row, with its actual training result. */
+/** A saved session is one readable row, with its actual training result: the
+ *  weight a lift moved or how far a run went. A bodyweight or timed session
+ *  and a circuit have no weight to add up, so they show none, never "0 kg". */
 function SessionRow({ session }: { session: ReviewSession }) {
   const lift = session.sport === "lift";
   const day = parseLocalDate(session.day);
   const unit = useDistanceUnit();
   const liftUnit = useLiftUnit();
-  const metric = lift
-    ? `${Math.round(liftVolumeIn(session.total, liftUnit)).toLocaleString()} ${liftUnitLabel(liftUnit)}`
-    : storedKmLabel(session.total / 1000, unit, true, 1);
+  const volume = Math.round(liftVolumeIn(session.total, liftUnit));
+  const metric =
+    session.total <= 0 || (lift && volume === 0)
+      ? null
+      : lift
+        ? `${volume.toLocaleString()} ${liftUnitLabel(liftUnit)}`
+        : storedKmLabel(session.total / 1000, unit, true, 1);
   return (
-    <li>
+    <li className="@container">
       <Link
         to={session.to}
         onClick={() => haptic("light")}
         className={cn(
-          "flex min-h-[44px] items-center gap-2 px-3 py-2",
+          "flex min-h-[44px] items-center gap-[8px] px-[12px] py-2",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
           PRESS_CARD
         )}
       >
         <span
           aria-hidden="true"
-          className={cn("size-2 shrink-0", lift ? "rotate-45 bg-lifting-strong" : "rounded-full bg-running-strong")}
+          className={cn(
+            "size-[8px] shrink-0",
+            lift
+              ? "rotate-45 bg-lifting-strong"
+              : "rounded-full bg-running-strong"
+          )}
         />
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {formatShortWeekday(day)}
-        </span>{" "}
-        <span className="min-w-0 flex-1 text-sm font-semibold leading-tight text-foreground [overflow-wrap:anywhere]">
-          <InlineNumerals>{session.title}</InlineNumerals>
-        </span>{" "}
-        <span className="min-w-0 max-w-[40%] text-right text-xs font-semibold text-foreground [overflow-wrap:anywhere]">
-          <InlineNumerals>{metric}</InlineNumerals>
+        {/* On a phone's width at large text (the rem grows with it) the name
+            takes a line of its own, and the px margins leave it the room, so
+            "Conditioning" is not broken inside the word. */}
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[8px]">
+          <span className="text-xs text-muted-foreground">
+            {formatShortWeekday(day)}
+          </span>{" "}
+          <span className="min-w-0 flex-[1_1_4.5em] break-words @max-[15rem]:basis-full text-sm font-semibold leading-tight text-foreground">
+            <InlineNumerals>{session.title}</InlineNumerals>
+          </span>{" "}
+          {metric && (
+            <span className="whitespace-nowrap text-xs font-semibold text-foreground">
+              <InlineNumerals>{metric}</InlineNumerals>
+            </span>
+          )}
         </span>
-        <ChevronRight size={14} className="shrink-0 text-muted-foreground" aria-hidden />
+        <ChevronRight
+          size={14}
+          className="shrink-0 text-muted-foreground"
+          aria-hidden
+        />
       </Link>
     </li>
   );
@@ -144,6 +166,8 @@ export default function ReviewOpening({
   const liftUnit = useLiftUnit();
   const { lifts, runs, ofPlanned } = training;
   const total = (lifts?.done ?? 0) + (runs?.count ?? 0);
+  /** Null in a week whose lifts moved no weight, which is not "0 kg". */
+  const lifted = lifts && Math.round(liftVolumeIn(lifts.tonnageKg, liftUnit));
   const before = beforeLine(training.moreThanWeekBefore);
   const summary = (
     <>
@@ -184,15 +208,10 @@ export default function ReviewOpening({
                 : "sessions"
           }
         />
-        {lifts && (
+        {!!lifted && (
           <Figure
             job="lifting"
-            value={
-              <AnimatedNumber
-                value={liftVolumeIn(lifts.tonnageKg, liftUnit)}
-                duration={COUNT_SECONDS}
-              />
-            }
+            value={<AnimatedNumber value={lifted} duration={COUNT_SECONDS} />}
             label={`${liftUnitLabel(liftUnit)} lifted`}
           />
         )}

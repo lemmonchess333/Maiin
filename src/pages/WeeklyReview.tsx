@@ -567,7 +567,10 @@ export default function WeeklyReview() {
         {
           key: "week",
           label: "Your week",
-          photo: !!training,
+          /* With sessions the page opens on their photo cards, on its own
+             ground, so only a week without any has a photograph for the
+             header to lie on. */
+          photo: !!training && sessions.length === 0,
           /* The week as a share card. It was the "Build recap" card at the
              top of the Social feed, which pushed every post down; the recap
              is where a finished week is looked at. */
