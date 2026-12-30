@@ -52,6 +52,10 @@ const DERIVED = [
   "stats",
 ];
 
+/** The server's own notes on moderating an account, which nobody reads
+ *  from a phone (functions/lib/profileRemoval.js). */
+const SERVER_ONLY = ["_engine"];
+
 describe("what a backup holds of an account", () => {
   it("is every collection of it, or one left out on purpose", () => {
     expect(
@@ -60,6 +64,7 @@ describe("what a backup holds of an account", () => {
         ...SAID_TO_BE_LEFT_OUT,
         ...SETTINGS,
         ...DERIVED,
+        ...SERVER_ONLY,
       ].sort()
     ).toEqual([...USER_SUBCOLLECTIONS].sort());
   });
