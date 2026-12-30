@@ -4,7 +4,8 @@
  * The motion root, three providers, the layout and Home are lazy and
  * nested, and React starts a lazy component's import only when it renders,
  * so a cold start would wait on six round trips in series before Home
- * painted. App.tsx starts all six once the session is known.
+ * painted. App.tsx starts all six once the session is known, and the
+ * account's lists with them, which hold the first screen as they do.
  *
  * Pinned at the source: App.tsx mounts every provider and route, and
  * nothing renders it whole in jsdom. What is pinned is what keeps the
@@ -48,6 +49,11 @@ const LAYERS = [
     loader: "loadDailyLogs",
     module: "@/hooks/DailyLogsProvider",
     lazy: "DailyLogsProvider",
+  },
+  {
+    loader: "loadAccountLists",
+    module: "@/components/AccountListsRoot",
+    lazy: "AccountListsRoot",
   },
   { loader: "loadLayout", module: "@/components/Layout", lazy: "Layout" },
   { loader: "pageCode.Home", module: "@/pages/Home", lazy: "Home" },

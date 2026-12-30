@@ -9724,9 +9724,21 @@ After the release:
       old posts and comments say "Athlete" with no photo, and the report has
       gone from the queue.
 - [ ] **Put back.** From a second account, report a comment, Hide content, then
-      Put back. Passing: the comment is back with its reactions, the count is
-      right and nobody got a notice. Then hide a Space post with a photo:
+      Put back. Passing: the comment is back with its
+      reactions, the count is right, and its writer has one row in Notifications,
+      which said it was taken down and now says it is back. Then hide a Space post with a photo:
       its old photo link stops opening, and opens again after Put back.
+- [ ] **Child safety is locked, not deleted.** With a second account and any
+      picture of your own, report your own Space post as Child safety and press
+      Hide content. Passing: the photo's old link opens nothing, the file is in
+      `kept-reports/` in Storage and nowhere else, the page lists it as locked
+      with no picture, and the owner can put the words back.
+- [ ] **A hidden feed post's links close.** Hide an older feed post whose photo
+      has a link of its own. Passing: the link opens nothing, and opens again
+      after Put back.
+- [ ] **What was locked goes at its end.** With the `expiresAt` of the test
+      record above set to yesterday, the next run of `hourlyHeldPostSweep`
+      deletes its folder in `kept-reports/`, and then the record.
 - [ ] **What a report kept is cleared.** Thirty days after the first Hide
       content in production, its `reportAuthority` record has gone.
 - [ ] **A heavier sweep.** Functions → `weeklyPerformanceRollup`,
@@ -9743,6 +9755,11 @@ On an iPhone:
 - [ ] **The moderation queue.** Settings → Support & legal → Moderation queue as
       the owner. Passing: the back button sits clear of the notch, and another
       account has no such row.
+- [ ] **What a moderator decided, in Notifications.** Hide a second account's
+      comment that a third reported. Passing: the writer has one row saying what
+      went and why, which opens Support & legal; the person who reported it has
+      one that opens nothing. VoiceOver reads each whole, and both fit at the
+      largest text, as do the lines above the buttons on the moderation page.
 - [ ] **The thank-you after a report.** Report a post with Hide on. Passing:
       "Thanks. We got your report." stays after the post leaves, each help
       link opens in the browser and comes back, and it fits at the largest
@@ -9791,6 +9808,16 @@ On an iPhone:
       Support and in Settings, open Mail with the questions filled in. Settings
       → Terms → "Support page" opens Support at its top, and Back returns to
       section 7.
+- [ ] **Moderators.** After the release the `_engine.role` index says Enabled
+      in the Firebase console. Add a second account by email, then by profile
+      link. Passing: that phone shows Settings → Support & legal → Moderation
+      queue without an update, a report about that account is not in its list,
+      and removing it closes the page while it is open. Restricting a moderator
+      takes them off the list.
+- [ ] **Moderators with VoiceOver, and the keyboard.** Each Remove says whom,
+      the question is read, and focus lands on the Moderators heading after
+      adding and after removing. On a small iPhone the keyboard leaves Find
+      account in view.
 
 Known and left:
 
@@ -9853,3 +9880,64 @@ Known and left:
   weight or end a weight-loss plan.
 - Not checked against the pack: Mars bar, Lucozade Sport, SiS gel, Sainsbury's
   brioche and Tesco pain au chocolat.
+
+## What a person adds is in their account (30 December 2026)
+
+Tested with three browser phones on the emulators
+(`e2e/accountLists.auth.spec.ts`), one of them offline.
+
+- [ ] **Two iPhones, one account.** On the first make an exercise, save an
+      interval workout, log a swim and set a shoe's role. Passing: the second
+      shows all four.
+- [ ] **A delete stays.** Put the first in flight mode, delete the exercise on
+      the second, then turn flight mode off. Passing: it goes from the first
+      and does not come back on either.
+- [ ] **An updated phone.** Open the new build on a phone that had these from
+      before. Passing: nothing has gone, and signing in on another phone shows
+      them.
+- [ ] **After the release**, the deployed `accountDeletion.js` lists
+      `customExercises`, `crossTraining` and `customIntervals`.
+
+Known and left:
+
+- Pinned setup cues, gym profiles, the grocery list, rest time per exercise,
+  saved posts, and race target and pacing are still on the phone alone.
+- `phoneListsCopyUp.ts`, `shoeRolesCopyUp.ts` and `owed` in `accountList.ts` go
+  once every phone from before that day has opened a build with them.
+
+### Runs and lifts (30 December 2026)
+
+- [ ] **A long locked run.** Record one, lock the phone for 10 minutes, force
+      quit and reopen. Passing: the distance matches a watch or a second phone.
+- [ ] **A run cut off.** Force quit during a run and open the app more than 6
+      hours later. Passing: Home says "Ready to review" and the run saves.
+- [ ] **A comma for the decimal.** iPhone in English (UK) with region Germany:
+      type 72,5 in a workout, Correct workout and Profile, and 5,2 on a treadmill
+      run. Passing: each saves as typed.
+- [ ] **Precise Location off** for Tropos. Start an outdoor run and wait 15
+      seconds. Passing: it names the setting, and Open Settings opens it.
+- [ ] **A run over 90 km** saves and opens in History.
+- [ ] **A run with VoiceOver.** Each figure is read with its value. "GPS signal
+      lost" and "GPS signal found" are said once each, and so are "Off route" and
+      "Back on route" on a followed route.
+- [ ] **A workout with VoiceOver.** At the review and again once saved, the
+      heading is read and the page underneath can't be reached.
+- [ ] **Large text on the smallest iPhone.** Lower the run panel. Passing: Pause
+      and the captions are whole. Lap's message sits above the buttons.
+- [ ] **A run in aeroplane mode.** "Map unavailable" has its own line, and the map
+      credit's (i) can still be tapped.
+
+Known and left:
+
+- Signing out from setup, or after declining the health agreement, does not
+  name an unsaved run or workout.
+- With the phone's store full the run saves, but its copy to Apple Health may
+  not be queued.
+- The Watch is not told when a cut-off run is saved from the phone.
+- A stretch a privacy zone hides at the very start or end of a run cannot itself
+  be trimmed, and a split the trim cuts through is dropped.
+- At 200% text on a 320 px wide phone with the panel lowered, the pace bar and
+  "GPS recovering" reach over the map's zoom buttons. Pinch still zooms.
+- After "Edit workout", focus goes to the top of the page.
+- `largeText.capture.spec.ts` fails at 320 px on Social's "Bronze" and on Circle
+  invite codes, and the notifications sheet can fail while its rows load.

@@ -89,8 +89,10 @@ beforeEach(() => {
       },
     };
   };
+  // No feed post here has a picture (hiddenPostLinks.test.js has).
+  const getFiles = async () => [[]];
   Object.defineProperty(admin, "storage", {
-    value: () => ({ bucket: () => ({ name: BUCKET, file }) }),
+    value: () => ({ bucket: () => ({ name: BUCKET, file, getFiles }) }),
     configurable: true,
     writable: true,
   });
@@ -110,6 +112,14 @@ afterEach(() => {
 const get = (path) => db.data.get(path);
 const under = (prefix) =>
   [...db.data.keys()].filter((path) => path.startsWith(prefix)).sort();
+/** The two rows a decision writes, and all that hiding something and putting
+ *  it back sends (lib/decisionNotices.js). */
+const THE_DECISION = ["reader report_outcome", "writer moderation_decision"];
+/** Who has been told anything, and what kind of notice it was. */
+const noticesTo = () =>
+  under("notifications/").map(
+    (path) => `${path.split("/")[1]} ${db.data.get(path).type}`
+  );
 const context = (params) => ({ params, timestamp: new Date().toISOString() });
 
 const PEOPLE = {
@@ -218,12 +228,12 @@ describe("a hidden feed post", () => {
     });
   });
 
-  it("sends nobody anything, and is not moved up a feed it was in", async () => {
+  it("tells its author and whoever reported it, and is not moved up a feed it was in", async () => {
     const fanout = vi.spyOn(socialFanout, "fanoutActivityToFeeds");
     use(seed());
     await hide();
     await putBack();
-    expect(under("notifications/")).toEqual([]);
+    expect(noticesTo()).toEqual(THE_DECISION);
     expect(fanout).not.toHaveBeenCalled();
     expect(get("feeds/writer/items/a1").createdAt).toBe(1);
   });
@@ -337,7 +347,7 @@ describe.each([
     await putBack();
     expect(get(path)).toEqual(doc);
     expect(get(parent).commentCount).toBe(2);
-    expect(under("notifications/")).toEqual([]);
+    expect(noticesTo()).toEqual(THE_DECISION);
   });
 
   it("is listed with its words while it is hidden", async () => {
@@ -449,7 +459,7 @@ describe("a hidden Space post", () => {
       `${SPACE_POST}/likes/poster`,
     ]);
     expect(files.get(FILE)).toBe("t0ken");
-    expect(under("notifications/")).toEqual([]);
+    expect(noticesTo()).toEqual(THE_DECISION);
   });
 
   it("keeps its photo open when it is put back before the trigger is told", async () => {
@@ -507,18 +517,20 @@ describe("a hidden Space post", () => {
     expect(kept).not.toContainEqual(routePreview[0]);
   });
 
-  it.each(["Child safety", "Intimate image shared without consent"])(
-    "reported for %s, loses its photo at once and for good",
-    async (subReason) => {
-      await hidden(report("r1", "space_post", "runners:p1", { subReason }));
-      expect(files.has(FILE)).toBe(false);
-      expect((await listed())[0].photo).toBe("deleted");
-      await putBack();
-      await spaceTrigger(null, get(SPACE_POST));
-      expect(get(SPACE_POST)).not.toHaveProperty("photoUrl");
-      expect(get(SPACE_POST).body).toBe("the words");
-    }
-  );
+  // One reported for child safety is kept instead: keptReports.test.js.
+  it("reported as an intimate image, loses its photo at once and for good", async () => {
+    await hidden(
+      report("r1", "space_post", "runners:p1", {
+        subReason: "Intimate image shared without consent",
+      })
+    );
+    expect(files.has(FILE)).toBe(false);
+    expect((await listed())[0].photo).toBe("deleted");
+    await putBack();
+    await spaceTrigger(null, get(SPACE_POST));
+    expect(get(SPACE_POST)).not.toHaveProperty("photoUrl");
+    expect(get(SPACE_POST).body).toBe("the words");
+  });
 
   it("leaves nothing once it can no longer be put back", async () => {
     await hidden();

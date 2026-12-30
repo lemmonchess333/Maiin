@@ -1,15 +1,20 @@
 /**
- * User-created custom exercises — uid-scoped device registry wired into
- * `getExerciseById` so custom lifts automatically inherit Tropos's plate
- * calculator, equipment load steps, bodyweight rules, muscle heat map,
- * Muscle Replay, and PR tracking with zero extra Firestore reads.
+ * The exercises a person makes themselves, kept in their account
+ * (`users/{uid}/customExercises/{id}`, `accountList.ts`) and known to
+ * `getExerciseById`, so one takes the plate calculator, the load steps of
+ * its kit, the bodyweight rules, the muscle map and bests as a built-in lift
+ * does. A workout names one by its id, so the id never changes.
  */
-import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { readString, writeString } from "@/lib/localStore";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
-  registerCustomExerciseLookup,
-  type Exercise,
-} from "@/lib/exercises";
+  collection,
+  orderBy,
+  query,
+  type DocumentData,
+} from "firebase/firestore";
+import { accountList, useAccountList } from "@/lib/accountList";
+import { registerCustomExerciseLookup, type Exercise } from "@/lib/exercises";
+import { db } from "@/lib/firebase";
 
 export const CUSTOM_EXERCISE_CATEGORIES = [
   "Chest",
@@ -62,16 +67,11 @@ export interface CustomExercise extends Exercise {
   createdAtMs: number;
 }
 
-const STORAGE_KEY_BASE = "tropos.lifting.customExercises";
-const MAX_CUSTOM_EXERCISES = 80;
+/** One more is refused. Two phones that each kept their own list can come to
+ *  more between them, and every one of those is kept. */
+export const CUSTOM_EXERCISES_MAX = 80;
 export const CUSTOM_EXERCISE_NAME_MAX = 60;
 export const CUSTOM_EXERCISE_TIP_MAX = 160;
-
-export function customExercisesStorageKey(
-  uid: string | null | undefined
-): string {
-  return `${uid || "anon"}:${STORAGE_KEY_BASE}`;
-}
 
 export function isCustomExerciseId(id: string | undefined): boolean {
   return Boolean(id && id.startsWith("custom-"));
@@ -101,114 +101,88 @@ function isValidEquipment(v: unknown): v is CustomExerciseEquipment {
   );
 }
 
-export function readCustomExercises(
-  uid: string | null | undefined
-): CustomExercise[] {
-  const raw = readString(customExercisesStorageKey(uid));
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (entry): entry is CustomExercise =>
-          Boolean(entry) &&
-          typeof entry === "object" &&
-          typeof (entry as CustomExercise).id === "string" &&
-          isCustomExerciseId((entry as CustomExercise).id) &&
-          typeof (entry as CustomExercise).name === "string" &&
-          (entry as CustomExercise).name.trim().length > 0 &&
-          isValidCategory((entry as CustomExercise).category) &&
-          isValidEquipment((entry as CustomExercise).equipment)
-      )
-      .slice(0, MAX_CUSTOM_EXERCISES)
-      .map((entry) => ({
-        id: entry.id,
-        name: entry.name.trim().slice(0, CUSTOM_EXERCISE_NAME_MAX),
-        category: entry.category,
-        muscleGroup:
-          typeof entry.muscleGroup === "string" && entry.muscleGroup.trim()
-            ? entry.muscleGroup.trim()
-            : CATEGORY_DEFAULT_MUSCLE[entry.category as CustomExerciseCategory],
-        equipment: entry.equipment,
-        caloriesPerMinute:
-          typeof entry.caloriesPerMinute === "number" &&
-          Number.isFinite(entry.caloriesPerMinute) &&
-          entry.caloriesPerMinute > 0
-            ? entry.caloriesPerMinute
-            : entry.mechanic === "isolation"
-              ? 4.5
-              : 6.5,
-        ...(entry.mechanic === "isolation"
-          ? { mechanic: "isolation" as const }
-          : {}),
-        ...(typeof entry.tip === "string" && entry.tip.trim()
-          ? { tip: entry.tip.trim().slice(0, CUSTOM_EXERCISE_TIP_MAX) }
-          : {}),
-        custom: true as const,
-        createdAtMs:
-          typeof entry.createdAtMs === "number" &&
-          Number.isFinite(entry.createdAtMs)
-            ? entry.createdAtMs
-            : 0,
-      }));
-  } catch {
-    return [];
+const isNumber = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v);
+
+/** An exercise from its document, or null when it cannot be used. */
+export function parseCustomExercise(
+  id: string,
+  data: DocumentData
+): CustomExercise | null {
+  const { name, category, equipment, muscleGroup, tip } = data;
+  if (!isCustomExerciseId(id)) return null;
+  if (typeof name !== "string" || !name.trim()) return null;
+  if (!isValidCategory(category) || !isValidEquipment(equipment)) return null;
+  const isolation = data.mechanic === "isolation";
+  return {
+    id,
+    name: name.trim().slice(0, CUSTOM_EXERCISE_NAME_MAX),
+    category,
+    muscleGroup:
+      typeof muscleGroup === "string" && muscleGroup.trim()
+        ? muscleGroup.trim().slice(0, CUSTOM_EXERCISE_NAME_MAX)
+        : CATEGORY_DEFAULT_MUSCLE[category],
+    equipment,
+    caloriesPerMinute:
+      isNumber(data.caloriesPerMinute) &&
+      data.caloriesPerMinute > 0 &&
+      data.caloriesPerMinute <= 50
+        ? data.caloriesPerMinute
+        : isolation
+          ? 4.5
+          : 6.5,
+    ...(isolation ? { mechanic: "isolation" as const } : {}),
+    ...(typeof tip === "string" && tip.trim()
+      ? { tip: tip.trim().slice(0, CUSTOM_EXERCISE_TIP_MAX) }
+      : {}),
+    custom: true,
+    createdAtMs: isNumber(data.createdAtMs) ? Math.max(0, data.createdAtMs) : 0,
+  };
+}
+
+export const customExerciseList = accountList<CustomExercise>({
+  name: "customExercises",
+  folder: (uid) => collection(db, "users", uid, "customExercises"),
+  newest: (folder) => query(folder, orderBy("createdAtMs", "desc")),
+  parse: parseCustomExercise,
+  // `custom` says which list it came from, not something about the lift.
+  fields: ({ id: _id, custom: _custom, ...fields }) => fields,
+  newestFirst: (a, b) =>
+    b.createdAtMs - a.createdAtMs || a.id.localeCompare(b.id),
+  phoneKey: "tropos.lifting.customExercises",
+});
+
+/** The list `getExerciseById` is answering from. */
+let known: CustomExercise[] | null = null;
+
+/** The person's exercises, with `getExerciseById` told of them first: a
+ *  screen that reads the list can name what is in it in the same frame. */
+export function readCustomExercises(uid: string): CustomExercise[] {
+  const exercises = customExerciseList.read(uid);
+  if (exercises !== known) {
+    known = exercises;
+    const byId = new Map<string, Exercise>(exercises.map((ex) => [ex.id, ex]));
+    registerCustomExerciseLookup((id) => byId.get(id));
   }
+  return exercises;
 }
 
-// Per-uid in-memory cache + listeners so any mounted component reacts
-// immediately when a custom exercise is created, edited, or deleted.
-const cacheByUid = new Map<string, CustomExercise[]>();
-const listeners = new Set<() => void>();
-let activeLookupUid: string | null = null;
-
-function notifyAll(): void {
-  listeners.forEach((fn) => fn());
+/** Saved, and known to `getExerciseById` before the tap that made it ends. */
+function keep(uid: string, exercise: CustomExercise): CustomExercise | null {
+  const saved = customExerciseList.put(uid, exercise);
+  readCustomExercises(uid);
+  return saved ? exercise : null;
 }
 
-function syncLookupFor(uidKey: string, list: CustomExercise[]): void {
-  cacheByUid.set(uidKey, list);
-  activeLookupUid = uidKey;
-  if (list.length === 0) {
-    registerCustomExerciseLookup(null);
-    return;
-  }
-  const byId = new Map<string, Exercise>(list.map((ex) => [ex.id, ex]));
-  registerCustomExerciseLookup((id) => byId.get(id));
-}
-
-function loadList(uid: string | null | undefined): CustomExercise[] {
-  const key = uid || "anon";
-  const cached = cacheByUid.get(key);
-  if (cached) {
-    if (activeLookupUid !== key) syncLookupFor(key, cached);
-    return cached;
-  }
-  const list = readCustomExercises(key);
-  syncLookupFor(key, list);
-  return list;
-}
-
-function saveList(
-  uid: string | null | undefined,
-  next: CustomExercise[]
-): CustomExercise[] {
-  const uidKey = uid || "anon";
-  const bounded = next.slice(0, MAX_CUSTOM_EXERCISES);
-  writeString(customExercisesStorageKey(uidKey), JSON.stringify(bounded));
-  syncLookupFor(uidKey, bounded);
-  notifyAll();
-  return bounded;
-}
-
+/** Null when it has no name, a name already taken, or no room. */
 export function createCustomExercise(
-  uid: string | null | undefined,
+  uid: string,
   input: CustomExerciseInput
 ): CustomExercise | null {
   const cleanName = input.name.trim().slice(0, CUSTOM_EXERCISE_NAME_MAX);
   if (!cleanName) return null;
-  const current = loadList(uid);
+  const current = readCustomExercises(uid);
+  if (current.length >= CUSTOM_EXERCISES_MAX) return null;
   const dup = current.find(
     (ex) => ex.name.toLowerCase() === cleanName.toLowerCase()
   );
@@ -230,18 +204,17 @@ export function createCustomExercise(
     createdAtMs: Date.now(),
   };
 
-  saveList(uid, [created, ...current]);
-  return created;
+  return keep(uid, created);
 }
 
 export function updateCustomExercise(
-  uid: string | null | undefined,
+  uid: string,
   id: string,
   input: CustomExerciseInput
 ): CustomExercise | null {
   const cleanName = input.name.trim().slice(0, CUSTOM_EXERCISE_NAME_MAX);
   if (!cleanName) return null;
-  const current = loadList(uid);
+  const current = readCustomExercises(uid);
   const target = current.find((ex) => ex.id === id);
   if (!target) return null;
   const dup = current.find(
@@ -265,61 +238,67 @@ export function updateCustomExercise(
     createdAtMs: target.createdAtMs,
   };
 
-  saveList(
-    uid,
-    current.map((ex) => (ex.id === id ? updated : ex))
-  );
-  return updated;
+  return keep(uid, updated);
 }
 
-export function deleteCustomExercise(
-  uid: string | null | undefined,
-  id: string
-): void {
-  const current = loadList(uid);
-  if (!current.some((ex) => ex.id === id)) return;
-  saveList(
-    uid,
-    current.filter((ex) => ex.id !== id)
-  );
+/** Taken off the list. Workouts done with it keep its name. */
+export function deleteCustomExercise(uid: string, id: string): void {
+  customExerciseList.remove(uid, id);
+  readCustomExercises(uid);
 }
 
-/** Clear in-memory cache (used by tests between runs). */
-export function resetCustomExercisesCache(): void {
-  cacheByUid.clear();
-  activeLookupUid = null;
-  registerCustomExerciseLookup(null);
-}
-
+/** The person's exercises, kept live, and known to `getExerciseById` from
+ *  the first frame. */
 export function useCustomExercises(uid: string | null | undefined) {
-  const uidKey = uid || "anon";
-  const subscribe = useCallback((listener: () => void) => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, []);
-  const getSnapshot = useCallback(() => loadList(uidKey), [uidKey]);
-
-  const exercises = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-
-  useEffect(() => {
-    syncLookupFor(uidKey, exercises);
-  }, [uidKey, exercises]);
+  const exercises = useAccountList(
+    customExerciseList,
+    uid,
+    readCustomExercises
+  );
 
   const create = useCallback(
-    (input: CustomExerciseInput) => createCustomExercise(uidKey, input),
-    [uidKey]
+    (input: CustomExerciseInput) =>
+      uid ? createCustomExercise(uid, input) : null,
+    [uid]
   );
   const update = useCallback(
     (id: string, input: CustomExerciseInput) =>
-      updateCustomExercise(uidKey, id, input),
-    [uidKey]
+      uid ? updateCustomExercise(uid, id, input) : null,
+    [uid]
   );
   const remove = useCallback(
-    (id: string) => deleteCustomExercise(uidKey, id),
-    [uidKey]
+    (id: string) => {
+      if (uid) deleteCustomExercise(uid, id);
+    },
+    [uid]
   );
 
   return { exercises, create, update, remove };
+}
+
+/**
+ * `rows`, handed out anew when the person's own exercises change.
+ *
+ * Screens work out muscles, kit and bests from the exercises their workouts
+ * name, and remember the answer by the workouts. On a new phone the workouts
+ * can land first, and the answer that knew nothing of a lift would stand.
+ */
+export function useRowsNamingExercises<T>(
+  uid: string | null | undefined,
+  rows: T[]
+): T[] {
+  const watch = useCallback(
+    (reader: () => void) =>
+      uid ? customExerciseList.watch(uid, reader) : () => undefined,
+    [uid]
+  );
+  const read = useCallback(
+    () => (uid ? readCustomExercises(uid) : null),
+    [uid]
+  );
+  const exercises = useSyncExternalStore(watch, read, read);
+  return useMemo(
+    () => (exercises && exercises.length > 0 ? [...rows] : rows),
+    [rows, exercises]
+  );
 }

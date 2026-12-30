@@ -996,9 +996,15 @@ describe("what the fact-check of #3408 found left out, as the code keeps it", ()
     );
   });
 
-  it("names saved routes and shoes, kept to the account and deleted with it", () => {
+  it("names what a person adds for themselves, kept to the account and deleted with it", () => {
     const DELETION = read("../../../functions/accountDeletion.js");
-    for (const sub of ["savedRoutes", "shoes"]) {
+    for (const sub of [
+      "savedRoutes",
+      "shoes",
+      "customExercises",
+      "customIntervals",
+      "crossTraining",
+    ]) {
       expect(DELETION).toContain(`"${sub}",`);
       expect(FIRESTORE_RULES).toContain(`match /users/{uid}/${sub}/{`);
     }
@@ -1006,12 +1012,14 @@ describe("what the fact-check of #3408 found left out, as the code keeps it", ()
       /export type SavedRouteSource = "gpx" \| "run" \| "planned";/
     );
     expect(read("../../hooks/useShoes.ts")).toMatch(/totalKm: number;/);
+    expect(read("../../hooks/useShoes.ts")).toMatch(/role: ShoeRole \| null;/);
+    expect(read("../crossTraining.ts")).toMatch(/avgHr\?: number;/);
     const sectionOne = policySection(
       "1. Information We Collect",
       "2. How We Use Your Data"
     );
     expect(sectionOne).toMatch(
-      /the routes you save to follow again \(a route you import, plan or keep from a run\), and the running shoes you add with the distance run in each/
+      /the routes you save to follow again \(a route you import, plan or keep from a run\), the running shoes you add with the distance run in each and what each pair is for, the exercises and interval workouts you make, and the rides, swims and other cardio you log, with the average heart rate and note if you add them/
     );
   });
 });

@@ -22,6 +22,8 @@ const FROM_NOBODY: ReadonlySet<NotificationType> = new Set([
   "circle_handed_on",
   "league_result",
   "post_kept_private",
+  "moderation_decision",
+  "report_outcome",
 ]);
 
 export function isFromPerson(n: NotificationItem): boolean {
@@ -74,6 +76,10 @@ function fallbackMessage(n: NotificationItem): string {
       return "Your league week is over";
     case "post_kept_private":
       return "One of your sessions stayed private to you";
+    case "moderation_decision":
+      return "Something changed about what you posted";
+    case "report_outcome":
+      return "Thanks for your report. We looked at it.";
     default:
       return who;
   }

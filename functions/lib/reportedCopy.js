@@ -150,6 +150,7 @@ function canBePutBack(record, now) {
 module.exports = {
   canBePutBack,
   changedSince,
+  photoPath,
   photosThen,
   removedTarget,
   reportedCopy,

@@ -13,6 +13,7 @@ import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { Button } from "@/components/ui/Button";
 import type { GPSSignalQuality } from "@/hooks/useGPS";
 import { gpsSignalBars } from "@/lib/gpsSignal";
+import { isRoughLocation } from "@/lib/gpsStart";
 import { DURATION_FAST, EASE_OUT } from "@/lib/motion";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -46,7 +47,7 @@ function Signal({
       </span>
       {accuracy !== null && (
         <span className="font-mono text-base font-semibold leading-none tabular-nums text-muted-foreground">
-          {`±${Math.round(accuracy)} m`}
+          {`±${Math.round(accuracy).toLocaleString()} m`}
         </span>
       )}
     </span>
@@ -91,6 +92,10 @@ function Middle({ off, cover }: { off: boolean; cover: number }) {
  * under On a treadmill, into room kept for it from the start: nothing on
  * the sheet moves under a finger.
  *
+ * A location still rough by then is a phone setting and not the sky, which
+ * no standing in the open helps: the words say which, and Settings opens
+ * above Start now, where nothing under a finger moves for it.
+ *
  * Dark in both themes, as the countdown before it and the run after it are.
  */
 export default function FindingGps({
@@ -128,6 +133,7 @@ export default function FindingGps({
 }) {
   const leaving = !useIsPresent();
   const late = seconds >= 15 || failed;
+  const rough = late && isRoughLocation(accuracy);
   /* Which of the two the timer has been round for. */
   const now = late ? "late" : "early";
   const [settled, setSettled] = useState<typeof now | null>(null);
@@ -171,6 +177,18 @@ export default function FindingGps({
     />
   );
 
+  const openSettings = (
+    <Button
+      variant="neutral"
+      size="lg"
+      fullWidth
+      className="mt-5"
+      onClick={onOpenSettings}
+    >
+      Open Settings
+    </Button>
+  );
+
   let words: ReactNode;
   if (denied) {
     words = (
@@ -183,17 +201,7 @@ export default function FindingGps({
             ? "Turn it on in Settings and this run records your route, distance and pace."
             : "Allow location for this site in your browser’s settings and this run records your route, distance and pace."}
         </p>
-        {native && (
-          <Button
-            variant="neutral"
-            size="lg"
-            fullWidth
-            className="mt-5"
-            onClick={onOpenSettings}
-          >
-            Open Settings
-          </Button>
-        )}
+        {native && openSettings}
         <SettingsGroup className="mt-4">
           {noGps}
           {treadmill}
@@ -205,23 +213,42 @@ export default function FindingGps({
       <>
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
           <h2 className="text-h2 font-extrabold">
-            <span role="status">{late ? "Still looking" : "Finding GPS"}</span>
+            <span role="status">
+              {rough
+                ? native
+                  ? "Precise Location looks off"
+                  : "Only a rough location"
+                : late
+                  ? "Still looking"
+                  : "Finding GPS"}
+            </span>
           </h2>
           <Signal accuracy={accuracy} quality={quality} />
         </div>
-        <p className="mt-2 text-base font-medium leading-snug">
-          Your run starts by itself when GPS finds you.
-        </p>
-        <p className="text-base leading-snug text-muted-foreground">
-          {failed
-            ? "Can’t get a GPS signal right now. Move outside, or track without GPS below."
-            : "Stand in the open, away from buildings."}
-        </p>
+        {rough ? (
+          <p className="mt-2 text-base leading-snug text-muted-foreground">
+            {native
+              ? "Turn it on for Tropos in Settings to record your route and distance."
+              : "Allow a precise location for this site in your browser’s settings to record your route and distance."}
+          </p>
+        ) : (
+          <>
+            <p className="mt-2 text-base font-medium leading-snug">
+              Your run starts by itself when GPS finds you.
+            </p>
+            <p className="text-base leading-snug text-muted-foreground">
+              {failed
+                ? "Can’t get a GPS signal right now. Move outside, or track without GPS below."
+                : "Stand in the open, away from buildings."}
+            </p>
+          </>
+        )}
+        {rough && native && openSettings}
         <Button
-          variant={late ? "sport" : "secondary"}
+          variant={late && !(rough && native) ? "sport" : "secondary"}
           size="lg"
           fullWidth
-          className="mt-5"
+          className={rough && native ? "mt-3" : "mt-5"}
           leftIcon={<Play className="size-[17px] fill-current" aria-hidden />}
           onClick={onStartNow}
         >

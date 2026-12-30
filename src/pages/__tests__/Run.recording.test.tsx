@@ -208,6 +208,7 @@ vi.mock("@/components/run/RunBottomSheet", () => ({
     onStop,
     onLap,
     onDiscard,
+    onLoweredChange,
     intervalDisplay,
     isPaused,
   }: {
@@ -217,6 +218,7 @@ vi.mock("@/components/run/RunBottomSheet", () => ({
     onStop: () => void;
     onLap?: () => void;
     onDiscard: () => void;
+    onLoweredChange?: (lowered: boolean) => void;
     intervalDisplay?: import("react").ReactNode;
     isPaused: boolean;
   }) => (
@@ -231,6 +233,8 @@ vi.mock("@/components/run/RunBottomSheet", () => ({
       {onLap && <button onClick={onLap}>Lap</button>}
       <button onClick={onStop}>Finish</button>
       <button onClick={onDiscard}>Discard</button>
+      <button onClick={() => onLoweredChange?.(true)}>Lower</button>
+      <button onClick={() => onLoweredChange?.(false)}>Raise</button>
     </>
   ),
 }));
@@ -314,10 +318,10 @@ function Summary() {
     points: GPSPoint[];
     workPortion: { seconds: number; meters: number } | null;
     runConfig: { activityType: string; segments?: unknown[] };
-  };
+  } | null;
   return (
     <>
-      <p>{`gaps ${state.routeQuality?.gapCount} · ${state.routeQuality?.confidence}`}</p>
+      <p>{`gaps ${state?.routeQuality?.gapCount} · ${state?.routeQuality?.confidence}`}</p>
       <output data-testid="finish-payload">{JSON.stringify(state)}</output>
     </>
   );
@@ -1002,6 +1006,30 @@ describe("a run-walk's announcements", () => {
   });
 });
 
+describe("the pace gauge while the panel is lowered", () => {
+  it("is in the stack with the run's messages, so it covers none of them", async () => {
+    const { view } = await resumeFromSnapshot("active", {
+      activityType: "tempo",
+      target: { type: "pace", value: 300 },
+    });
+    h.gps.points = Array.from({ length: 41 }, (_, i) =>
+      point(i * 4, Date.now() - (40 - i) * 1000)
+    );
+    view.rerender(tree());
+    const gauge = () =>
+      document.querySelector<HTMLElement>("[data-on-pace]")?.parentElement;
+    // The panel has it while it is up.
+    expect(gauge()).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "Lower" }));
+    const stack = gauge()!.parentElement!;
+    expect(stack).toHaveClass("flex-col");
+    expect([...stack.children].indexOf(gauge()!)).toBe(1);
+    expect(gauge()!.className).not.toMatch(/fixed|absolute/);
+    fireEvent.click(screen.getByRole("button", { name: "Raise" }));
+    expect(gauge()).toBeUndefined();
+  });
+});
+
 /* Run24 (12) with live heart rate: an easy run is held to the top of easy
    running when there is a reading and a measured max to read it against
    (F1), and to pace otherwise. */
@@ -1466,8 +1494,15 @@ describe("a run with auto-pause off keeps its moving time (Run28 call 1)", () =>
     expect(firstAfter.pausedMs).toBe(35_000);
     // The elapsed time is there to be shown beside it: start to finish.
     expect((finish.finishedAt - finish.recordingStartedAt) / 1000).toBe(160);
-    // A relaunch reopens the review on the same trace.
-    expect(readStoredRun("recording-test")?.points).toEqual(finish.points);
+    // A relaunch reopens the review on the same trace, to the 11 cm the
+    // store keeps.
+    expect(readStoredRun("recording-test")?.points).toEqual(
+      finish.points.map((p) => ({
+        ...p,
+        lat: expect.closeTo(p.lat, 5),
+        rawLat: expect.closeTo(p.rawLat, 5),
+      }))
+    );
   });
 
   it("keeps the timer for a run paused by hand", async () => {
@@ -2064,6 +2099,39 @@ describe("a run picked up from the In progress strip", () => {
     expect(
       screen.getByRole("button", { name: "Resume run" })
     ).toBeInTheDocument();
+  });
+
+  it.each(["/run", "/run?resume=1"])(
+    "sends a run left over six hours to its review from %s, and keeps it",
+    async (url) => {
+      saveInterruptedRun("active");
+      vi.setSystemTime(T0 + 7 * 3_600_000);
+      await act(async () => {
+        openAt(url);
+      });
+      // The page used to open as if nothing had been recorded, the run gone.
+      expect(screen.getByTestId("finish-payload")).toBeInTheDocument();
+      expect(h.gpsCalls).not.toContain("start");
+      expect(readStoredRun("recording-test")?.points).toHaveLength(2);
+    }
+  );
+
+  it("hands the review the run's mile rows, cut from its whole trace", async () => {
+    await resumeFromSnapshot("active");
+    // Four miles at 3 m/s, a fix every ten metres.
+    const trace = Array.from({ length: 645 }, (_, i) =>
+      point(i * 10, T0 + (i * 10_000) / 3)
+    );
+    h.gps.points = trace;
+    h.gps.distance = totalDistance(trace);
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    const finish = JSON.parse(
+      screen.getByTestId("finish-payload").textContent!
+    );
+    expect(finish.mileSplits.map((s: { time: number }) => s.time)).toEqual(
+      Array.from({ length: 4 }, () => expect.closeTo(1609.344 / 3, 0))
+    );
+    expect(readStoredRun("recording-test")?.finish?.mileSplits).toHaveLength(4);
   });
 
   it("keeps a finished run stopped with a recoverable review and run ID", async () => {

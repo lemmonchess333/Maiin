@@ -51,6 +51,7 @@ vi.mock("@/lib/auth", () => ({
   }),
   useUid: () => "u1",
 }));
+vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({
   db: {},
   auth: { currentUser: { uid: "u1" } },

@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth";
 import { isAppleRelayEmail } from "@/lib/appleRelay";
 import { DELETE_ACCOUNT_ANCHOR } from "@/lib/healthConsent";
+import { signOutDescription } from "@/lib/unsavedOnSignOut";
 
 /** Apple manage-subscriptions deep-link. Works on iOS (opens
  *  Settings → Apple ID → Subscriptions) and on web (opens the
@@ -193,6 +194,8 @@ function AccountSectionContent({
     setShowDeleteModal(true);
   };
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  // Read as the question opens: what signing out deletes from this phone.
+  const [signOutNote, setSignOutNote] = useState("");
   const safeSignOut = async () => {
     if (signingOutRef.current) return;
     if (user && activeUser.current?.uid !== user.uid) return;
@@ -445,6 +448,7 @@ function AccountSectionContent({
             disabled={busy}
             onClick={() => {
               haptic("light");
+              setSignOutNote(user ? signOutDescription(user.uid) : "");
               setConfirmingSignOut(true);
             }}
           />
@@ -483,7 +487,7 @@ function AccountSectionContent({
       <ConfirmDialog
         open={confirmingSignOut}
         title="Sign out?"
-        description="Your data stays in your account. Reminders stop on this phone until you sign in again."
+        description={signOutNote}
         confirmLabel="Sign out"
         onConfirm={() => {
           setConfirmingSignOut(false);

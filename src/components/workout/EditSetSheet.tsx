@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { RPE_OPTIONS, rpeReserveWords } from "@/features/program/effortCue";
 import { haptic } from "@/lib/haptic";
+import { decimalPoint } from "@/lib/decimalText";
 import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
 import { Timer } from "lucide-react";
 import { formatClock } from "@/utils/formatters";
@@ -101,7 +102,7 @@ export default function EditSetSheet({
   const [question, setQuestion] = useState<SetQuestion | null>(null);
   const pending = useRef(false);
   const [field, setField] = useState<"weight" | "reps">("weight");
-  const amount = Number((field === "weight" ? weight : reps).replace(",", "."));
+  const amount = Number(decimalPoint(field === "weight" ? weight : reps));
   const valid = Number.isFinite(amount) && amount >= 0 && amount <= 10000;
   const grid = loadGridFor(exerciseId, smallPlates, unit);
   const amountKg =
@@ -162,8 +163,8 @@ export default function EditSetSheet({
           weight:
             weight === shownWeight
               ? set.weight
-              : kitLoadToKg(Number(weight.replace(",", ".")), unit, exerciseId),
-          reps: Number(reps.replace(",", ".")),
+              : kitLoadToKg(Number(decimalPoint(weight)), unit, exerciseId),
+          reps: Number(decimalPoint(reps)),
           ...(rpe === undefined ? {} : { rpe }),
         },
         confirmed

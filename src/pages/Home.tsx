@@ -1689,6 +1689,7 @@ export default function Home() {
                       unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
                       todayKey={todayKey}
                       liftUnit={resolveLiftUnit(profile?.liftingWeightUnit)}
+                      smallPlates={programState?.settings?.smallPlates === true}
                       freeRunLine={freeRunLine}
                       lastSetsOf={lastSetsOf}
                       isPro={isPro}

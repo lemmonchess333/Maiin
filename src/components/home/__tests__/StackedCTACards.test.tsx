@@ -168,6 +168,38 @@ describe("StackedCTACards", function () {
     localStorage.clear();
   });
 
+  it("names the plan's weight as the lifter's own plates make it", function () {
+    const workout = {
+      ...PUSH,
+      exercises: [
+        {
+          name: "Barbell row",
+          exerciseId: "barbell-row",
+          sets: 3,
+          reps: 8,
+          weight: 78,
+        },
+      ],
+    };
+    const card = (smallPlates: boolean) => (
+      <MemoryRouter>
+        <StackedCTACards
+          unit="km"
+          liftUnit="lbs"
+          smallPlates={smallPlates}
+          session={liftDay({ workout })}
+          navigate={vi.fn()}
+          todayKey="2026-09-27"
+          lastSetsOf={() => undefined}
+        />
+      </MemoryRouter>
+    );
+    const { container, rerender } = render(card(false));
+    expect(container).toHaveTextContent("Barbell row 170 lb × 8");
+    rerender(card(true));
+    expect(container).toHaveTextContent("Barbell row 172.5 lb × 8");
+  });
+
   describe("card ordering", function () {
     /* DS4: one hero, the session's name as its heading, and the day's
        second session as a compact card under it ("Also today"). */

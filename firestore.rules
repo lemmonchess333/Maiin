@@ -1134,6 +1134,111 @@ service cloud.firestore {
                 && request.resource.data.authorId.size() <= 128));
       allow delete: if isOwnerAndNotDeleting(uid);
     }
+    /* What a person adds for themselves and finds on every phone they sign
+       in on: exercises they made, rides and swims, interval workouts
+       (src/lib/accountList.ts). Owner-only both ways, and each document is
+       held to the shape the app writes.
+
+       Deleting leaves a mark, `{ deletedAt }` and nothing else, in place of
+       the item. An ordinary write cannot replace a mark, so a phone that was
+       offline, or an old list copied up late, does not bring back what was
+       deleted on another. A restore from a backup can: it says
+       `deletedAt: null`. Nothing removes the document itself but the
+       account's deletion, which the server does. */
+    function isListItemWrite(id, fields) {
+      let next = request.resource.data;
+      return isSafeDocId(id)
+        && next.keys().hasOnly(fields.concat(['createdAtMs', 'deletedAt']))
+        && next.createdAtMs is number
+        && next.createdAtMs >= 0
+        && next.get('deletedAt', null) == null
+        && (resource == null
+            || resource.data.get('deletedAt', null) == null
+            || 'deletedAt' in next);
+    }
+    function isListItemMark(id) {
+      return isSafeDocId(id)
+        && request.resource.data.keys().hasOnly(['deletedAt'])
+        && request.resource.data.deletedAt == request.time;
+    }
+    /* An optional figure or line of text, within its bounds when it is there. */
+    function optionalNumber(data, field, low, high) {
+      return !(field in data)
+        || (data[field] is number && data[field] >= low && data[field] <= high);
+    }
+    function isText(v, max) {
+      return v is string && v.size() > 0 && v.size() <= max;
+    }
+    match /users/{uid}/customExercises/{id} {
+      function isExercise(data) {
+        return isText(data.name, 60)
+          && data.category in ['Chest', 'Back', 'Shoulders', 'Biceps',
+                               'Triceps', 'Legs', 'Core', 'Full Body']
+          && data.equipment in ['Barbell', 'Dumbbells', 'Machine',
+                                'Cable Machine', 'Bodyweight', 'Kettlebell']
+          && isText(data.muscleGroup, 60)
+          && data.caloriesPerMinute is number
+          && data.caloriesPerMinute > 0
+          && data.caloriesPerMinute <= 50
+          && data.get('mechanic', 'isolation') == 'isolation'
+          && (!('tip' in data) || isText(data.tip, 160));
+      }
+      allow read: if isOwner(uid);
+      allow create, update: if isOwnerAndNotDeleting(uid)
+        && (isListItemMark(id)
+            || (isListItemWrite(id, ['name', 'category', 'equipment',
+                                     'muscleGroup', 'caloriesPerMinute',
+                                     'mechanic', 'tip'])
+                && isExercise(request.resource.data)));
+      allow delete: if false;
+    }
+    match /users/{uid}/crossTraining/{id} {
+      function isSession(data) {
+        return isLocalDateKey(data.date)
+          && data.sport in ['bike', 'swim', 'row', 'elliptical', 'skierg', 'walk']
+          && data.effort in ['easy', 'moderate', 'hard']
+          && data.durationMin is number
+          && data.durationMin >= 1
+          && data.durationMin <= 600
+          && optionalNumber(data, 'distanceM', 1, 2000000)
+          && optionalNumber(data, 'avgHr', 40, 230)
+          && (!('note' in data) || isText(data.note, 140));
+      }
+      allow read: if isOwner(uid);
+      allow create, update: if isOwnerAndNotDeleting(uid)
+        && (isListItemMark(id)
+            || (isListItemWrite(id, ['date', 'sport', 'effort', 'durationMin',
+                                     'distanceM', 'avgHr', 'note'])
+                && isSession(request.resource.data)));
+      allow delete: if false;
+    }
+    match /users/{uid}/customIntervals/{id} {
+      /* Each repeat is a distance or a time, one of the two. */
+      function isIntervalSpec(spec) {
+        return spec is map
+          && spec.keys().hasOnly(['reps', 'workDistance', 'workDuration',
+                                  'workPace', 'restDuration',
+                                  'warmupDuration', 'cooldownDuration'])
+          && spec.reps is number && spec.reps >= 1 && spec.reps <= 30
+          && ('workDistance' in spec) != ('workDuration' in spec)
+          && optionalNumber(spec, 'workDistance', 100, 100000)
+          && optionalNumber(spec, 'workDuration', 1, 36000)
+          && optionalNumber(spec, 'workPace', 1, 3600)
+          && spec.restDuration is number
+          && spec.restDuration >= 10
+          && spec.restDuration <= 600
+          && optionalNumber(spec, 'warmupDuration', 1, 36000)
+          && optionalNumber(spec, 'cooldownDuration', 1, 36000);
+      }
+      allow read: if isOwner(uid);
+      allow create, update: if isOwnerAndNotDeleting(uid)
+        && (isListItemMark(id)
+            || (isListItemWrite(id, ['name', 'spec'])
+                && isText(request.resource.data.name, 48)
+                && isIntervalSpec(request.resource.data.spec)));
+      allow delete: if false;
+    }
+
     /* FCM device tokens — SERVER-ONLY since the packets-17+19 migration
        (#1630, Rules lock PR-E; re-cut 2026-08-03 from stale PR #1635).
        The client registers/revokes exclusively through the
@@ -1234,12 +1339,27 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    /* Whether the account is a moderator (functions/lib/moderators.js). The
+       person reads their own, so the moderation page opens the moment the
+       owner adds them; the callables read it again on every call. Written by
+       the server alone, or anyone could make themselves one. Nothing else in
+       `_engine` is any client's to read. */
+    match /users/{uid}/_engine/moderator {
+      allow get: if isOwner(uid);
+      allow list, write: if false;
+    }
+
     // ========================================
     // Latent subcollections — owner-only, write-frozen during deletion
     // ========================================
+    /* `role`: what the pair is for (src/lib/shoeRotation.ts). Null is a role
+       taken off, which another phone's older one does not replace. */
     match /users/{uid}/shoes/{shoeId} {
       allow read: if isOwner(uid);
-      allow write: if isOwnerAndNotDeleting(uid);
+      allow create, update: if isOwnerAndNotDeleting(uid)
+        && request.resource.data.get('role', null)
+           in [null, 'daily', 'tempo', 'race', 'trail', 'recovery'];
+      allow delete: if isOwnerAndNotDeleting(uid);
     }
     match /users/{uid}/logs/{date} {
       allow read: if isOwner(uid);

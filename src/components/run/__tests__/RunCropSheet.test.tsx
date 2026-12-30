@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { GPSPoint } from "@/lib/gps";
+import type { RunToCrop } from "@/lib/runCrop";
 
 const save = vi.hoisted(() =>
   vi.fn(async () => ({ shoeKm: 0, heartRateRemoved: true }))
@@ -49,18 +50,32 @@ const laps = [
   },
 ];
 
-function open(hasHeartRate: boolean) {
+const run: RunToCrop = {
+  points,
+  distance: 2000,
+  duration: 600,
+  elevationGain: 0,
+  calories: 140,
+  splits: [],
+  bestEfforts: [],
+  lapSplits: laps,
+  recordingStartedAtMs: START,
+};
+
+function open(
+  hasHeartRate: boolean,
+  of: RunToCrop = run,
+  unit: "km" | "mi" = "km"
+) {
   render(
     <RunCropSheet
       open
       onOpenChange={() => {}}
       uid="u1"
       runId="r1"
-      points={points}
+      run={of}
       weightKg={70}
-      unit="km"
-      lapSplits={laps}
-      recordingStartedAtMs={START}
+      unit={unit}
       hasHeartRate={hasHeartRate}
       onCropped={() => {}}
     />
@@ -81,6 +96,41 @@ describe("RunCropSheet", () => {
     cleanup();
     open(false);
     expect(screen.queryByText(/heart rate/i)).not.toBeInTheDocument();
+  });
+
+  it("shows the saved distance less the end trimmed, not the route’s own length", () => {
+    // The route kept is a privacy zone short of the run.
+    open(false, {
+      ...run,
+      distance: 5000,
+      duration: 1600,
+      lapSplits: [],
+      points: points.map((p, i) =>
+        i < 30
+          ? p
+          : {
+              ...p,
+              timestamp: p.timestamp + 1_000_000,
+              ...(i === 30 ? { breakBefore: true } : {}),
+            }
+      ),
+    });
+    expect(screen.getByText("5.00 km", { selector: "p" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("End"), { target: { value: "58" } });
+    // Two steps of 33 m and ten seconds each.
+    expect(screen.getByText("4.93 km", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByText("26:20")).toBeInTheDocument();
+    expect(screen.getByText("4.9 km in")).toBeInTheDocument();
+  });
+
+  it("shows the pace in miles that the run’s page shows", () => {
+    // 27:47 over 5 km is 8:56.5 a mile, not the 8:56 a rounded 5:33 /km makes.
+    open(
+      false,
+      { ...run, distance: 5000, duration: 1667, lapSplits: [] },
+      "mi"
+    );
+    expect(screen.getByText("8:57", { exact: false })).toBeInTheDocument();
   });
 
   it("saves the laps the crop leaves with the cropped run", async () => {

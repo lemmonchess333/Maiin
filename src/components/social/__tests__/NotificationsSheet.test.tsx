@@ -248,6 +248,41 @@ describe("NotificationsSheet", () => {
     expect(navigateMock).toHaveBeenCalledWith("/activity/act-31");
   });
 
+  it("what a moderator decided is said in full, names nobody and opens Support & legal", () => {
+    const message =
+      "We took down your comment “the words”. It broke our rules on harassment. Think we got this wrong? Email support@troposfit.com within 30 days and we’ll look again.";
+    const { onOpenChange } = renderSheet([
+      item({
+        id: "moderation-1",
+        type: "moderation_decision",
+        fromUserId: "",
+        fromName: undefined,
+        message,
+      }),
+    ]);
+    fireEvent.click(row(message));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(navigateMock).toHaveBeenCalledWith("/settings/support-legal");
+  });
+
+  it("the answer to a report names nobody and opens nothing", () => {
+    const message =
+      "Thanks for reporting a comment. We looked at it and took it down.";
+    const { onOpenChange } = renderSheet([
+      item({
+        id: "report-1",
+        type: "report_outcome",
+        fromUserId: "",
+        fromName: undefined,
+        message,
+      }),
+    ]);
+    fireEvent.click(row(message));
+    expect(row(message)).toBeDisabled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
   it("an accepted follow request names who said yes and opens their profile", () => {
     renderSheet([
       item({

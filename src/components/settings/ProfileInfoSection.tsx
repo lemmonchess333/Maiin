@@ -27,6 +27,7 @@ import { loadWordFilter } from "@/lib/wordFilter";
 import { useWordFilter } from "@/hooks/useWordFilter";
 import { flushQueuedWeights, queueWeightEntry } from "@/lib/weightQueue";
 import { localDateString } from "@/lib/dateHelpers";
+import { readDecimal } from "@/lib/decimalText";
 import { toast } from "@/lib/toast";
 import { buildKeptGoalPayload } from "@/lib/goalWeightPlan";
 import { getNutritionPhase } from "@/lib/nutritionPhase";
@@ -60,10 +61,7 @@ const NO_ANSWER_GENDER = "unspecified";
 const CM_PER_INCH = 2.54;
 
 /** Accepts a comma decimal as well as a point. */
-function parseNumber(text: string): number {
-  const t = text.trim().replace(",", ".");
-  return /^\d+(?:\.\d+)?$/.test(t) ? Number(t) : NaN;
-}
+const parseNumber = (text: string): number => readDecimal(text) ?? NaN;
 
 /** A stored weight as the field shows it: one decimal at most. */
 function weightText(kg: number, unit: BodyWeightUnit): string {
@@ -468,8 +466,9 @@ export default function ProfileInfoSection({
                   className={SHORT_FIELD}
                 />
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
+                  autoComplete="off"
                   aria-label="Weight, pounds"
                   value={stonePounds}
                   onChange={(e) => setStonePounds(e.target.value)}
@@ -489,8 +488,9 @@ export default function ProfileInfoSection({
             trailing={
               <input
                 id="profile-weight"
-                type="number"
+                type="text"
                 inputMode="decimal"
+                autoComplete="off"
                 value={weight}
                 onChange={(e) => setWeight(e.target.value)}
                 onBlur={() => void commitWeight()}
@@ -536,8 +536,9 @@ export default function ProfileInfoSection({
             trailing={
               <input
                 id="profile-height"
-                type="number"
+                type="text"
                 inputMode="decimal"
+                autoComplete="off"
                 value={heightCmText}
                 onChange={(e) => {
                   heightRevision.current++;

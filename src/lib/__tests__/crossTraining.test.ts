@@ -1,25 +1,28 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetFirestore } from "@/test/firestoreHarness";
+
+const signedIn = vi.hoisted(() => ({
+  currentUser: { uid: "u1" } as { uid: string } | null,
+}));
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: signedIn }));
+
 import {
   addCrossTrainingSession,
   crossTrainingLoadAU,
   deleteCrossTrainingSession,
   estimateCrossTrainingCalories,
   readCrossTrainingSessions,
-  resetCrossTrainingCache,
   summarizeCrossTrainingRange,
 } from "../crossTraining";
 import { computeHybridTrainingLoad } from "../hybridTrainingLoad";
 
 describe("crossTraining", () => {
   beforeEach(() => {
+    resetFirestore();
     window.localStorage.clear();
-    resetCrossTrainingCache();
-  });
-
-  afterEach(() => {
-    window.localStorage.clear();
-    resetCrossTrainingCache();
+    signedIn.currentUser = { uid: "u1" };
   });
 
   it("computes physiology-scaled aerobic AU and MET calories across sports", () => {

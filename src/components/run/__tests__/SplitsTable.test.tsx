@@ -194,8 +194,8 @@ describe("SplitsTable — a miles reader", () => {
   });
 
   it("keeps kilometre rows headed as kilometres when that is all the run has", () => {
-    // No trace to recut (treadmill, manual): splitsForDisplay hands back
-    // the saved kilometre rows with lapUnit "km". The paces still convert.
+    // A run that kept no mile rows: splitsForDisplay hands back the saved
+    // kilometre ones with lapUnit "km". The paces still convert.
     render(<SplitsTable splits={FLAT} lapUnit="km" unit="mi" />);
     expect(screen.getByRole("columnheader", { name: "Km" })).toBeVisible();
     expect(screen.getByText(/^Fastest:/).textContent).toBe(

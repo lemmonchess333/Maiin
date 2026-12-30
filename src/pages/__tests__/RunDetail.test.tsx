@@ -34,6 +34,8 @@ const h = vi.hoisted(() => ({
   route: null as unknown,
   routeCalls: [] as unknown[][],
   flyoverProps: [] as Record<string, unknown>[],
+  shareProps: [] as { data: { splits: unknown[] } }[],
+  unit: "km" as "km" | "mi",
 }));
 
 const MOCK_PROFILE = { displayName: "Runner", darkMode: false };
@@ -54,7 +56,7 @@ vi.mock("@/hooks/useSessionDoc", () => ({
   }),
 }));
 vi.mock("@/hooks/useDistanceUnit", () => ({
-  useDistanceUnit: () => "km" as const,
+  useDistanceUnit: () => h.unit,
 }));
 vi.mock("@/hooks/usePrivacyZones", () => ({
   usePrivacyZones: () => ({ zones: [], loading: false, error: null }),
@@ -87,6 +89,12 @@ vi.mock("@/components/analytics/ElevationProfile", () => ({
 vi.mock("@/components/share/ShareCardSheet", () => ({
   default: () => null,
   ShareCardSheet: () => null,
+}));
+vi.mock("@/components/share/ShareCardSheetLazy", () => ({
+  default: (props: { data: { splits: unknown[] } }) => {
+    h.shareProps.push(props);
+    return null;
+  },
 }));
 vi.mock("@/components/session/DeleteSessionAction", () => ({
   default: () => null,
@@ -203,6 +211,8 @@ beforeEach(() => {
   h.route = null;
   h.routeCalls.length = 0;
   h.flyoverProps.length = 0;
+  h.shareProps.length = 0;
+  h.unit = "km";
 });
 afterEach(() => cleanup());
 
@@ -451,6 +461,53 @@ describe("RunDetail — splits and the route key", () => {
     const table = screen.getByRole("table", { name: "Splits" });
     expect(within(table).getByText("4:30")).toBeVisible();
     expect(screen.getAllByRole("table")).toHaveLength(1);
+  });
+
+  /* A saved route is thinned and cut at the privacy zones. Cut into miles
+     again on this page, an even 8:56 a mile read 17 and 18 minutes. */
+  it("shows a miles reader the mile rows kept at the finish, whatever the route lost", () => {
+    h.unit = "mi";
+    const points = track(31, 30).filter((_, i) => i < 4 || i > 18);
+    points[4] = { ...points[4], breakBefore: true };
+    const mile = {
+      km: 1,
+      time: 435,
+      pace: "4:30",
+      paceSeconds: 270,
+      elevationGain: 0,
+      elevationLoss: 0,
+    };
+    h.run = savedRun({
+      points,
+      distance: 3336,
+      duration: 900,
+      mileSplits: [mile, { ...mile, km: 2 }],
+    });
+    renderDetail();
+    const table = screen.getByRole("table", { name: "Splits" });
+    expect(
+      within(table).getByRole("columnheader", { name: "Mi" })
+    ).toBeVisible();
+    // 270 s/km is 7:15 a mile, twice.
+    expect(within(table).getAllByText("7:15")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "Share" })[0]);
+    expect(h.shareProps.at(-1)?.data.splits).toEqual([
+      { lap: 1, paceSecPerKm: 270 },
+      { lap: 2, paceSecPerKm: 270 },
+    ]);
+  });
+
+  it("heads a run’s kilometre rows as kilometres when it kept no mile ones", () => {
+    h.unit = "mi";
+    h.run = savedRun();
+    renderDetail();
+    const table = screen.getByRole("table", { name: "Splits" });
+    expect(
+      within(table).getByRole("columnheader", { name: "Km" })
+    ).toBeVisible();
+    // The card names its rows in miles, so it is handed none.
+    fireEvent.click(screen.getAllByRole("button", { name: "Share" })[0]);
+    expect(h.shareProps.at(-1)?.data.splits).toEqual([]);
   });
 
   it("keys the pace-coloured route, and draws a plain one with no average", () => {
