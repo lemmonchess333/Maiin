@@ -520,7 +520,7 @@ test.describe("large text", () => {
 
       const plates = page.getByRole("button", { name: "Plate calculator" });
       const day = await openDay(0, plates);
-      const weight = page.getByRole("spinbutton", { name: /weight$/ }).first();
+      const weight = page.getByRole("textbox", { name: /weight$/ }).first();
       await weight.fill("82");
       await weight.blur();
       await plates.first().click();
@@ -559,7 +559,7 @@ test.describe("large text", () => {
       const save = page.getByRole("button", { name: "Save workout" });
       for (let i = 0; i < 60 && !(await save.isVisible()); i++) {
         for (const field of await page
-          .getByRole("spinbutton", { name: /weight$/ })
+          .getByRole("textbox", { name: /weight$/ })
           .all())
           if ((await field.isEnabled()) && !(await field.inputValue()))
             await field.fill("16");
@@ -1446,7 +1446,7 @@ test.describe("large text", () => {
           // The active set row: give an empty loaded set a weight first.
           const weight = page
             .locator('[data-set-active="true"]')
-            .getByRole("spinbutton", { name: /weight$/ });
+            .getByRole("textbox", { name: /weight$/ });
           await weight.waitFor({ timeout: 20_000 });
           if ((await weight.getAttribute("placeholder")) === "–")
             await weight.fill("20");

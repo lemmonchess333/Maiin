@@ -174,10 +174,12 @@ import { elapsedSecondsOf, raceSeconds, runTimeStat } from "@/lib/runElapsed";
 import { useRacePredictionLog } from "@/hooks/useRacePredictionLog";
 import RacePredictionResult from "@/components/run/RacePredictionResult";
 import { clearStoredRun, readStoredRun } from "../lib/runResumeStorage";
+import { finishOfCutOffRun } from "@/lib/cutOffRun";
 import type { RunSessionIdentity } from "@/lib/runSessionIdentity";
 import { useConnectedTrainingPrefs } from "@/hooks/useConnectedTrainingPrefs";
 import {
   clearHeartRateSession,
+  finishMoving,
   getHeartRateSession,
   getRecoveredHeartRateSession,
 } from "@/lib/heartRateSession";
@@ -226,7 +228,7 @@ import {
 } from "../lib/runGuards";
 import { getDistanceComparison } from "@/lib/funComparisons";
 import { elevationLabel, runTemplateName } from "@/lib/runLabels";
-import { formatDayMonthYear } from "@/utils/formatters";
+import { formatDayMonthYear, formatTimeOfDay } from "@/utils/formatters";
 import { gradeAdjustedPace } from "../lib/gradeAdjustedPace";
 
 /** Why a save stopped short when the privacy zones could not be checked
@@ -476,6 +478,8 @@ interface RunData {
   distance: number;
   elapsed: number;
   splits: Split[];
+  /** The same run cut into miles. */
+  mileSplits?: Split[];
   elevationGain: number;
   runConfig?: RunConfig | null;
   intervalData?: RunConfig["intervals"];
@@ -489,6 +493,8 @@ interface RunData {
   workHills?: RunHills | null;
   /** Per-interval or manual lap splits captured during the run. */
   lapSplits?: RunLapSplit[];
+  /** The app closed during the run and nobody carried on with it. */
+  cutOff?: boolean;
 }
 
 export default function RunSummary() {
@@ -504,9 +510,14 @@ export default function RunSummary() {
   const recoveredState = useMemo<RunData | null>(() => {
     if (location.state || !recoveryUid) return null;
     const stored = readStoredRun(recoveryUid);
-    if (stored?.phase !== "finished" || !stored.finish) return null;
+    if (stored?.phase !== "finished") return null;
+    // Cut off, it never had a finish: it takes the one its trail gives.
+    const finish =
+      stored.finish ?? (stored.cutOff ? finishOfCutOffRun(stored) : null);
+    if (!finish) return null;
     return {
-      ...stored.finish,
+      ...finish,
+      ...(stored.cutOff ? { cutOff: true } : {}),
       identity: stored.identity ?? null,
       recordingStartedAt: stored.recordingStartedAt ?? null,
       watchRevision: stored.watchRevision,
@@ -533,6 +544,9 @@ export default function RunSummary() {
     // summary is null and no card shows, as the save below decides.
     if (!user?.uid || !state?.identity || state.identity.uid !== user.uid)
       return;
+    // Nothing closed a cut-off run's last stretch of readings.
+    if (state.cutOff && state.finishedAt !== undefined)
+      finishMoving(user.uid, state.identity.sessionId, state.finishedAt);
     let active = true;
     void getRecoveredHeartRateSession(user.uid, state.identity.sessionId)
       .then(async ({ samples, activeIntervals }) => {
@@ -573,6 +587,8 @@ export default function RunSummary() {
     state?.elapsed,
     state?.points,
     state?.runConfig,
+    state?.cutOff,
+    state?.finishedAt,
     profileMax,
   ]);
   const unit = useDistanceUnit();
@@ -1080,15 +1096,10 @@ export default function RunSummary() {
     isGoalRace && goalRace && raceLog.loaded
       ? goalRaceRecord(raceLog.log, goalRace, startedAt ?? null)
       : null;
-  /* Mile laps are recomputed from the trace rather than converted — a mile
-     split is a different CUT of the run. They and the best efforts read
-     the full trace: privacy zones hide where the run went, not how far
-     or how fast it was, so only the map and the shared route are cut. */
-  const { splits: displaySplits, lapUnit } = splitsForDisplay(
-    unit,
-    state.points,
-    splits
-  );
+  /* The splits and the best efforts read the full trace: privacy zones hide
+     where the run went, not how far or how fast it was, so only the map
+     and the shared route are cut. */
+  const { splits: displaySplits, lapUnit } = splitsForDisplay(unit, state);
   const selectedSplit =
     selectedSplitKm !== null
       ? (displaySplits.find((s) => s.km === selectedSplitKm) ?? null)
@@ -1715,6 +1726,7 @@ export default function RunSummary() {
         calories,
         elevationGain,
         splits,
+        mileSplits: state.mileSplits,
         runConfig,
         intervalData,
         notes,
@@ -2447,6 +2459,18 @@ export default function RunSummary() {
               (same placement as lift's SessionCompleteScreen), instead of
               buried at the bottom below splits, elevation, shoes and notes. */}
           {saved && <SessionBadge className="mx-4 pb-4" />}
+
+          {state.cutOff && !saved && state.finishedAt !== undefined && (
+            <div className="mx-4 mb-4 rounded-xl border border-border bg-muted px-4 py-3">
+              <p className="text-xs font-medium text-foreground">
+                Tropos closed during this run
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                It ends at {formatTimeOfDay(new Date(state.finishedAt))}, the
+                last moment kept on this phone.
+              </p>
+            </div>
+          )}
 
           {/* Offline notice */}
           {!isOnline && !saved && (

@@ -84,6 +84,7 @@ export async function saveCroppedRun(
         duration: cropped.duration,
         avgPace: cropped.avgPace,
         splits: cropped.splits,
+        ...(cropped.mileSplits ? { mileSplits: cropped.mileSplits } : {}),
         elevationGain: cropped.elevationGain,
         calories: cropped.calories,
         bestEfforts: cropped.bestEfforts,

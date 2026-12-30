@@ -52,6 +52,18 @@ function makeSnapshot(overrides: Partial<StoredRun> = {}): StoredRun {
   };
 }
 
+/** `count` fixes a second apart, ending at the snapshot's last write. */
+function trail(count: number): StoredRun["points"] {
+  return Array.from({ length: count }, (_, i) => ({
+    lat: 51.5 + i * 3e-5,
+    lon: -0.12,
+    timestamp: 1_000_000 + i * 1000,
+    altitude: 10,
+    accuracy: 5,
+    speed: 3,
+  })) as StoredRun["points"];
+}
+
 beforeEach(() => {
   localStorage.clear();
 });
@@ -208,6 +220,7 @@ describe("writeStoredRun + readStoredRun — round-trip", () => {
         distance: 4_000,
         elapsed: 1_200,
         splits: [],
+        mileSplits: [],
         elevationGain: 14,
         routeQuality: null,
         workPortion: null,
@@ -301,15 +314,43 @@ describe("readStoredRun — discard conditions", () => {
     expect(readStoredRun(UID, Date.now())).toBeNull();
   });
 
-  it("discards entries older than the 6h cutoff", () => {
-    // lastWriteAt is now-7h; cutoff is 6h → silently dropped AND
-    // cleared (subsequent reads see nothing).
+  it("keeps a run left over six hours as one waiting for review", () => {
+    // The phone died at 50 minutes and was charged overnight. The run used
+    // to be deleted here, without a word.
     const now = 100_000_000;
-    const sevenHoursAgo = now - 7 * 60 * 60 * 1000;
-    writeStoredRun(UID, makeSnapshot({ lastWriteAt: sevenHoursAgo }));
-    expect(readStoredRun(UID, now)).toBeNull();
-    // Defensive: a second read with a younger `now` shouldn't
-    // resurrect the entry — read() should have cleared it.
+    const lastWriteAt = now - 7 * 60 * 60 * 1000;
+    writeStoredRun(UID, makeSnapshot({ lastWriteAt, points: trail(300) }));
+    const kept = readStoredRun(UID, now);
+    expect(kept).toMatchObject({
+      phase: "finished",
+      isRunning: false,
+      cutOff: "moving",
+      accumulatedSeconds: 120,
+      lastWriteAt,
+    });
+    expect(kept?.points).toHaveLength(300);
+    // It never had a finish, and says so.
+    expect(kept?.finish).toBeUndefined();
+    // Read again, it is still there: only Save and Discard take it away.
+    expect(readStoredRun(UID, now)).toEqual(kept);
+  });
+
+  it("says a cut-off run was paused when it was", () => {
+    const now = 100_000_000;
+    const lastWriteAt = now - RUN_RESUME_MAX_AGE_MS - 1;
+    writeStoredRun(
+      UID,
+      makeSnapshot({ lastWriteAt, phase: "paused", isRunning: false })
+    );
+    expect(readStoredRun(UID, now)?.cutOff).toBe("paused");
+  });
+
+  it("discards a cut-off run after the seven days a review is kept", () => {
+    const now = 1_000_000_000_000;
+    const lastWriteAt = now - RUN_FINISHED_MAX_AGE_MS;
+    writeStoredRun(UID, makeSnapshot({ lastWriteAt }));
+    expect(readStoredRun(UID, now)?.phase).toBe("finished");
+    expect(readStoredRun(UID, now + 1)).toBeNull();
     expect(localStorage.getItem(RUN_RESUME_KEY)).toBeNull();
   });
 
@@ -317,17 +358,18 @@ describe("readStoredRun — discard conditions", () => {
     const now = 100_000_000;
     const fiveHoursAgo = now - 5 * 60 * 60 * 1000;
     writeStoredRun(UID, makeSnapshot({ lastWriteAt: fiveHoursAgo }));
-    expect(readStoredRun(UID, now)).not.toBeNull();
+    expect(readStoredRun(UID, now)?.phase).toBe("active");
   });
 
-  it("accepts an entry at exactly the cutoff boundary", () => {
+  it("carries on with an entry at exactly the cutoff boundary", () => {
     // The check is `> MAX_AGE`, strict, so a tick at the boundary
-    // is still accepted. Pin so a refactor doesn't make this
+    // is still under way. Pin so a refactor doesn't make this
     // inclusive-strict drift.
     const now = 100_000_000;
     const exactlyCutoff = now - RUN_RESUME_MAX_AGE_MS;
     writeStoredRun(UID, makeSnapshot({ lastWriteAt: exactlyCutoff }));
-    expect(readStoredRun(UID, now)).not.toBeNull();
+    expect(readStoredRun(UID, now)?.phase).toBe("active");
+    expect(readStoredRun(UID, now)?.cutOff).toBeUndefined();
   });
 
   it("discards entries with a different schema version", () => {
@@ -385,17 +427,19 @@ describe("readStoredRun — discard conditions", () => {
 
 // ─── RUN-06: bounded / incremental chunked persistence ───────────────
 
-/** Build `n` distinct GPS points so chunk boundaries are testable. */
+/** Build `n` distinct GPS points so chunk boundaries are testable, on the
+ *  six decimals the store keeps, so what is read back is what was written. */
 function makePoints(n: number): StoredRun["points"] {
+  const at = (base: number, i: number) => (base * 1e6 + i * 10) / 1e6;
   return Array.from({ length: n }, (_, i) => ({
-    lat: 51.5 + i * 1e-5,
-    lon: -0.12 + i * 1e-5,
+    lat: at(51.5, i),
+    lon: at(-0.12, i),
     timestamp: 1_000_000 + i * 1000,
     altitude: 10,
     accuracy: 5,
     speed: null,
-    rawLat: 51.5 + i * 1e-5,
-    rawLon: -0.12 + i * 1e-5,
+    rawLat: at(51.5, i),
+    rawLon: at(-0.12, i),
   }));
 }
 
@@ -518,6 +562,7 @@ describe("RUN-06 chunked persistence", () => {
             distance: 1_500,
             elapsed: 255,
             splits: [],
+            mileSplits: [],
             elevationGain: 0,
             routeQuality: null,
             workPortion: null,

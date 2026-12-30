@@ -1,7 +1,7 @@
 import { LockOpen } from "lucide-react";
 import { hillsOver } from "@/lib/workHills";
 import { firstHardBack } from "@/features/program/returnWeek";
-import { localDateString } from "@/lib/dateHelpers";
+import { parseLocalDate } from "@/lib/dateHelpers";
 import {
   isRecoveryRunDay,
   runSessionPresentation,
@@ -92,7 +92,7 @@ import {
   identityStartedAt,
   type RunSessionIdentity,
 } from "@/lib/runSessionIdentity";
-import { isStartAccuracy } from "@/lib/gpsStart";
+import { isRoughLocation, isStartAccuracy } from "@/lib/gpsStart";
 import type { ManualDistanceDraft } from "@/lib/manualDistanceDraft";
 import { useAudioCues } from "../hooks/useAudioCues";
 import { useSessionPlayer } from "../hooks/useSessionPlayer";
@@ -291,6 +291,7 @@ import { toast } from "../lib/toast";
 import {
   SPLIT_LAP_IS_METRIC,
   distanceUnitLabel,
+  lapMetresFor,
   paceUnitLabel,
   type DistanceUnit,
 } from "@/lib/distanceUnits";
@@ -332,6 +333,10 @@ interface MovingEvidence {
   recoveries: RecoveryWindow[];
   pausedByHand: boolean;
 }
+
+/** How long since the last backup before a new point writes one itself: two
+ *  of the interval's turns, so it writes only when the interval did not. */
+const SNAPSHOT_OVERDUE_MS = 10_000;
 
 function noMovingEvidence(): MovingEvidence {
   return { fixes: [], recoveries: [], pausedByHand: false };
@@ -432,6 +437,13 @@ export default function Run() {
   const profileRunMode: PlanMode = runModeWithPlan(profile, programState);
   const isFreeformUser = profileRunMode === "freeform";
   const [phase, dispatch] = useReducer(runSessionReducer, initialRunPhase);
+  /* The day this page plans for: today's, turning over with it while the
+     page waits (left open overnight, it offered yesterday's run), and the
+     day a run started once one has. */
+  const today = useLocalDateKey();
+  const [openedOn] = useState(today);
+  const [launchToday, setLaunchToday] = useState(today);
+  if (phase === "waiting" && launchToday !== today) setLaunchToday(today);
   // The guide's first-run hint (FV1). Knowing there are no runs means
   // reading every saved one, so the read happens only while the hint is
   // owed: an account that has met the guide and not seen this hint.
@@ -586,10 +598,10 @@ export default function Run() {
   const todayCatalogueRace = useMemo(() => {
     const goal = profile?.raceGoal;
     if (!goal?.eventSpaceId) return null;
-    const isRaceDay = goal.targetDate === localDateString();
+    const isRaceDay = goal.targetDate === launchToday;
     const isRaceUrl = searchParams.get("type") === "race";
     return isRaceDay || isRaceUrl ? goal : null;
-  }, [profile?.raceGoal, searchParams]);
+  }, [profile?.raceGoal, searchParams, launchToday]);
   const ghostOffer = useLiveGhostOffer({
     uid: runnerUid,
     enabled: phase === "waiting" && launchPlace === "outdoor",
@@ -972,12 +984,23 @@ export default function Run() {
   // post-mount — the URL is read once when Run.tsx mounts, matching
   // pre-B1 behaviour (useSearchParams is stable across renders for
   // the lifetime of the route).
-  const urlTemplateId = searchParams.get("template");
+  /* A card pins the run it starts. One that was the day's own when the page
+     opened goes with that day, or with its week, and the page reads today's
+     plan as the card does by then; a run pinned from another day (a missed
+     one) stays. */
+  const pinnedId = searchParams.get("scheduledRunId");
+  const pinnedDayOver =
+    launchToday !== openedOn &&
+    pinnedId !== null &&
+    !!programState?.runDays &&
+    !programState.runDays.some((d) => d.id === pinnedId && d.date !== openedOn);
+  const urlTemplateId = pinnedDayOver ? null : searchParams.get("template");
   const urlType = searchParams.get("type");
   // P0-6: explicit scheduled-run pin from RunCTACard / Week tab /
   // missed-day flow. Resolved by computePlanMetadata into the
   // planned context regardless of today's date.
-  const urlScheduledRunId = searchParams.get("scheduledRunId");
+  const urlScheduledRunId = pinnedDayOver ? null : pinnedId;
+  const todayDayIndex = parseLocalDate(launchToday).getDay();
   const runFitness = profile?.runFitness;
   const raceGoal = profile?.raceGoal;
   const planDecision = useMemo(() => {
@@ -994,8 +1017,8 @@ export default function Run() {
     const result = computePlanMetadata({
       displayUnit: unit,
       profileRunMode,
-      todayDayIndex: new Date().getDay(),
-      todayDate: localDateString(),
+      todayDayIndex,
+      todayDate: launchToday,
       runPlan: programState?.runPlan,
       runDays: programState?.runDays,
       urlTemplateId,
@@ -1026,9 +1049,7 @@ export default function Run() {
     // startable. Helper restricts to `planned` only.
     const todayDay = programState?.runDays?.find(
       (d) =>
-        (d.date
-          ? d.date === localDateString()
-          : d.dayIndex === new Date().getDay()) &&
+        (d.date ? d.date === launchToday : d.dayIndex === todayDayIndex) &&
         isScheduledRunStartable(getScheduledRunStatus(d))
     );
     if (
@@ -1082,6 +1103,8 @@ export default function Run() {
     programState?.runPlan,
     programState?.runDays,
     programState?.runWeekHistory,
+    launchToday,
+    todayDayIndex,
     urlTemplateId,
     urlType,
     urlScheduledRunId,
@@ -1213,7 +1236,6 @@ export default function Run() {
   ]);
   // Run24 (3): a plan with no race date's weeks, for the pinned run's
   // reason in the plan's terms.
-  const launchToday = useLocalDateKey();
   const rollingContexts = useRollingSessionContexts({
     profile,
     programState,
@@ -1282,8 +1304,8 @@ export default function Run() {
     const result = computePlanMetadata({
       displayUnit: unit,
       profileRunMode,
-      todayDayIndex: new Date().getDay(),
-      todayDate: localDateString(),
+      todayDayIndex,
+      todayDate: launchToday,
       runPlan: programState?.runPlan,
       runDays: programState?.runDays,
       urlTemplateId,
@@ -1308,6 +1330,8 @@ export default function Run() {
     profileRunMode,
     programState?.runPlan,
     programState?.runDays,
+    launchToday,
+    todayDayIndex,
     urlTemplateId,
     urlType,
     urlScheduledRunId,
@@ -1818,6 +1842,7 @@ export default function Run() {
   // phase is waiting/acquiring/finished). The write itself
   // is best-effort — writeStoredRun returns false on quota / private
   // mode but never throws.
+  const lastSnapshotAtRef = useRef(0);
   const writeSnapshot = useCallback(
     (
       phaseOverride?: "active" | "paused",
@@ -1850,6 +1875,7 @@ export default function Run() {
           : {}),
         ...(manualLapAnchors.length > 0 ? { manualLapAnchors } : {}),
       };
+      lastSnapshotAtRef.current = snapshot.lastWriteAt;
       const saved = writeStoredRun(uid, snapshot);
       // A boolean state bails out on repeated failures/successes. Updating a
       // timestamp here would itself re-render and schedule another write.
@@ -1935,6 +1961,15 @@ export default function Run() {
     latestWriteSnapshot();
     return () => clearInterval(id);
   }, [phase, timer.isRunning, player.checkpoint, runConfig, profile?.uid]);
+
+  // With the phone locked, iOS may hold that interval back while fixes still
+  // arrive, so a new point writes too once a write is overdue. While the
+  // interval keeps time it never is.
+  useEffect(() => {
+    if (phase !== "active" || gps.pointsVersion === 0) return;
+    if (Date.now() - lastSnapshotAtRef.current >= SNAPSHOT_OVERDUE_MS)
+      latestWriteSnapshot();
+  }, [phase, gps.pointsVersion]);
 
   // visibilitychange→hidden: write immediately so a backgrounded tab
   // that the OS may suspend at any moment has the freshest possible
@@ -2766,6 +2801,7 @@ export default function Run() {
       distance: finalDistance,
       elapsed: moving.seconds,
       splits: calculateSplits(points, SPLIT_LAP_IS_METRIC),
+      mileSplits: calculateSplits(points, lapMetresFor("mi")),
       elevationGain: totalElevationGain(points),
       intervalData:
         runConfig?.activityType === "intervals"
@@ -2800,7 +2836,9 @@ export default function Run() {
       points.length < 2
     ) {
       toast(
-        "GPS never locked on. Your time is saved, with no route or distance."
+        isRoughLocation(gps.gpsAccuracy)
+          ? "Your phone gave only a rough location. Your time is saved, with no route or distance."
+          : "GPS never locked on. Your time is saved, with no route or distance."
       );
     }
     if (heartRateEligible && identityRef.current && user?.uid)
@@ -2833,11 +2871,11 @@ export default function Run() {
         points,
         distance: finish.distance,
         elapsed: finish.elapsed,
-        /* The stored record stays metric like every other saved quantity —
-           an imperial reader's mile laps are recomputed from the trace at
-           display (splitsForDisplay), so flipping the preference never
-           rewrites a run. */
+        /* Cut in both units here, from the full trace: the saved route is
+           thinned and its zones are cut out, so it cannot be cut again,
+           and flipping the preference never rewrites a run. */
         splits: finish.splits,
+        mileSplits: finish.mileSplits,
         elevationGain: finish.elevationGain,
         runConfig: runConfig ? configAtFinish(runConfig) : runConfig,
         intervalData: finish.intervalData,

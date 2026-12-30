@@ -40,6 +40,7 @@ import {
   type HeartRateSummary,
 } from "@/lib/hrZones";
 import { computeAerobicDecoupling } from "@/lib/aerobicDecoupling";
+import { lapMetresFor } from "@/lib/distanceUnits";
 import { runDocument, type FinishedRun } from "@/lib/runCompletion";
 
 export const MAX_GPX_FILE_BYTES = 15 * 1024 * 1024;
@@ -93,6 +94,7 @@ export interface ParsedGpxRun {
   elevationGain: number;
   calories: number;
   splits: Split[];
+  mileSplits?: Split[];
   bestEfforts: { distance: number; time: number; label: string }[];
   heartRate: HeartRateSummary | null;
 }
@@ -426,6 +428,7 @@ function buildParsedRunFromTrackPoints(
   const avgPaceSeconds = (duration / distance) * 1000;
   const elevationGain = Math.round(totalElevationGain(points));
   const splits = calculateSplits(points);
+  const mileSplits = calculateSplits(points, lapMetresFor("mi"));
   const bestEfforts = detectBestEfforts(points, distance);
   const calories = estimateRunCalories(
     distance,
@@ -469,6 +472,7 @@ function buildParsedRunFromTrackPoints(
     elevationGain,
     calories,
     splits,
+    mileSplits,
     bestEfforts,
     heartRate,
   };
@@ -956,10 +960,7 @@ async function persistParsedRun(
     );
   const storedPoints =
     parsed.points.length > 0
-      ? applyPrivacyZones(
-          parsed.points,
-          await fetchPrivacyZonesForImport(uid)
-        )
+      ? applyPrivacyZones(parsed.points, await fetchPrivacyZonesForImport(uid))
       : parsed.points;
   const finishedRun: FinishedRun = {
     points: storedPoints,
@@ -973,6 +974,7 @@ async function persistParsedRun(
     calories: parsed.calories,
     elevationGain: parsed.elevationGain,
     splits: parsed.splits,
+    mileSplits: parsed.mileSplits,
     runConfig: null,
     notes: parsed.source === "tcx" ? "Imported from TCX" : "Imported from GPX",
     relativeEffort: null,

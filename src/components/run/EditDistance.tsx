@@ -1,10 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import {
-  distanceIn,
-  distanceToMetres,
-  type DistanceUnit,
-} from "@/lib/distanceUnits";
+import { distanceIn, type DistanceUnit } from "@/lib/distanceUnits";
+import { manualDistanceMetres } from "@/lib/manualDistanceDraft";
 
 /**
  * Correct a manually-entered distance.
@@ -15,8 +12,9 @@ import {
  * correction path — the number is wrong but not wrong ENOUGH to trip a
  * threshold, and the summary otherwise offers nothing but Save.
  *
- * One copy, so the 0.05-100 km bound (the same floor TreadmillMode uses)
- * cannot drift between the two surfaces.
+ * One copy, and one reading of what is typed (`manualDistanceMetres`, as
+ * TreadmillMode's box), so the 0.05-100 km bound and the decimal comma
+ * cannot drift between the surfaces.
  */
 export default function EditDistance({
   distanceKm,
@@ -33,16 +31,10 @@ export default function EditDistance({
   const [editValue, setEditValue] = useState<string>(() =>
     distanceIn(distanceKm * 1000, unit).toFixed(2)
   );
-  const editValueNum = Number(editValue);
-  const editMeters = distanceToMetres(editValueNum, unit);
+  const editMeters = manualDistanceMetres(editValue, unit);
   // Round input bounds inward to the hundredth so every offered value is valid.
   const minimum = Math.ceil(distanceIn(50, unit) * 100) / 100;
   const maximum = Math.floor(distanceIn(100000, unit) * 100) / 100;
-  const editValid =
-    editValue.trim() !== "" &&
-    Number.isFinite(editValueNum) &&
-    editMeters >= 50 &&
-    editMeters <= 100000;
 
   if (!editing) {
     return (
@@ -65,15 +57,14 @@ export default function EditDistance({
       </label>
       <input
         id="edit-distance"
-        type="number"
-        step="0.01"
-        min={minimum}
-        max={maximum}
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
         value={editValue}
         onChange={(e) => setEditValue(e.target.value)}
         className="ds-input text-sm text-center font-mono tabular-nums"
       />
-      {!editValid && editValue !== "" && (
+      {editMeters === null && editValue !== "" && (
         <p className="text-xs text-running-strong" role="alert">
           Distance must be between {minimum} {unit} and {maximum} {unit}.
         </p>
@@ -89,11 +80,11 @@ export default function EditDistance({
         <Button
           variant="sport"
           onClick={() => {
-            if (!editValid) return;
+            if (editMeters === null) return;
             onCommit(editMeters);
             setEditing(false);
           }}
-          disabled={!editValid}
+          disabled={editMeters === null}
           className="flex-1"
         >
           Update

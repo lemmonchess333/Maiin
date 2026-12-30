@@ -236,6 +236,7 @@ import { useWorkoutCoach } from "@/hooks/useWorkoutCoach";
 import { cuedSetAt, liftSampleCue } from "@/features/program/liftCues";
 import { unlockRestAudio } from "@/lib/restAudio";
 import SetCheck from "@/components/workout/SetCheck";
+import SetWeightInput from "@/components/workout/SetWeightInput";
 import { sessionLeadArt } from "@/lib/formArtCutouts";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useScreenOverApp } from "@/hooks/useScreenOverApp";
@@ -271,7 +272,6 @@ import { sessionWork, workFigure } from "@/lib/liftFigures";
 import {
   formatTargetLoad,
   kitLoadIn,
-  kitLoadToKg,
   loadGridFor,
   targetLoadKg,
 } from "@/features/program/loadSteps";
@@ -4169,16 +4169,10 @@ export default function WorkoutSession({
                                       {priorLabel}
                                     </button>
                                   )}
-                                  <input
-                                    type="number"
-                                    inputMode="decimal"
-                                    value={
-                                      kitLoadIn(
-                                        set.weight,
-                                        liftUnit,
-                                        currentExercise.exerciseId
-                                      ) || ""
-                                    }
+                                  <SetWeightInput
+                                    weightKg={set.weight}
+                                    unit={liftUnit}
+                                    exerciseId={currentExercise.exerciseId}
                                     placeholder={
                                       set.weight === 0 ? emptyWeight : ""
                                     }
@@ -4190,7 +4184,7 @@ export default function WorkoutSession({
                                       )
                                         setCurrentSetIndex(setIdx);
                                     }}
-                                    onChange={(e) => {
+                                    onWeight={(kg) => {
                                       if (
                                         !set.completed &&
                                         currentSetIndex !== setIdx
@@ -4200,11 +4194,7 @@ export default function WorkoutSession({
                                         currentExIndex,
                                         setIdx,
                                         "weight",
-                                        kitLoadToKg(
-                                          Number(e.target.value) || 0,
-                                          liftUnit,
-                                          currentExercise.exerciseId
-                                        )
+                                        kg
                                       );
                                     }}
                                     disabled={set.completed}
@@ -4212,7 +4202,7 @@ export default function WorkoutSession({
                                       isActive
                                         ? cn(FIELD_EDGE, "bg-muted")
                                         : "border border-transparent bg-transparent",
-                                      "min-h-[44px] w-full rounded-xl px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                      "min-h-[44px] w-full min-w-0 rounded-xl px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent"
                                     )}
                                   />
                                   <input

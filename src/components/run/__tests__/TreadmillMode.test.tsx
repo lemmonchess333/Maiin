@@ -47,6 +47,7 @@ it("distinguishes elapsed time from a matching session countdown", () => {
 describe("typed run distance", () => {
   it.each([
     ["km", "3.1", 3100, "0.04", "0.05"],
+    ["km", "5,2", 5200, "0,04", "0,05"],
     ["mi", "3.1", 4988.9664, "0.03", "0.04"],
   ] as const)(
     "enters %s and hands the run metres with the same 50m floor",

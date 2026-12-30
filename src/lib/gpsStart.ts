@@ -36,6 +36,21 @@ export const GPS_START_ACCURACY_M = 20;
  */
 export const GPS_START_FIX_MAX_AGE_MS = 10_000;
 
+/**
+ * How rough, in metres, the latest fix may be before the cause is a setting
+ * and not the sky. With iOS's Precise Location off a fix is good to about
+ * 5 km and comes a few times an hour (Apple, WWDC20 "What's new in
+ * location"), so no run ever gets a route or a distance; a poor signal
+ * outdoors is tens of metres. A Tropos heuristic: neither location plugin
+ * says which way the setting is, so it is read from the fixes.
+ */
+export const ROUGH_LOCATION_M = 1000;
+
+/** Whether the phone is giving only a rough location. */
+export function isRoughLocation(accuracy: number | null): boolean {
+  return accuracy !== null && accuracy > ROUGH_LOCATION_M;
+}
+
 /** A fix's reported accuracy and when it was taken, in epoch ms. */
 export interface StartFixCandidate {
   accuracy: number;

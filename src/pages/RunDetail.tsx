@@ -480,13 +480,12 @@ function RunDetailContent() {
   // all (treadmill / "track without GPS" manual runs), a run shorter than
   // one lap (a kilometre, or a mile for a miles reader), or GPS present but
   // no split data recorded.
-  /* Mile laps are a different CUT of the run, recomputed from the trace —
-     see splitsForDisplay for the no-trace fallback. */
-  const { splits: displaySplits, lapUnit } = splitsForDisplay(
-    unit,
-    run.points,
-    run.splits
-  );
+  /* Mile laps are a different CUT of the run, made at its finish from the
+     full trace: see splitsForDisplay for a run that kept none. */
+  const { splits: displaySplits, lapUnit } = splitsForDisplay(unit, {
+    splits: run.splits,
+    mileSplits: run.mileSplits,
+  });
   const splitCount = displaySplits.length;
   const hasGpsTrace = (run.points?.length ?? 0) > 1;
   const uncertainTotal =
@@ -1349,16 +1348,24 @@ function RunDetailContent() {
               onOpenChange={setCropOpen}
               uid={uid}
               runId={runId}
-              points={run.points as GPSPoint[]}
+              run={{
+                points: run.points as GPSPoint[],
+                distance: run.distance,
+                duration: run.duration,
+                elevationGain: run.elevationGain,
+                calories: run.calories,
+                splits: run.splits,
+                mileSplits: run.mileSplits,
+                bestEfforts,
+                lapSplits,
+                recordingStartedAtMs:
+                  (
+                    run.recordingStartedAt as
+                      { toMillis?: () => number } | undefined
+                  )?.toMillis?.() ?? null,
+              }}
               weightKg={profileWeightKg || 70}
               unit={unit}
-              lapSplits={lapSplits}
-              recordingStartedAtMs={
-                (
-                  run.recordingStartedAt as
-                    { toMillis?: () => number } | undefined
-                )?.toMillis?.() ?? null
-              }
               hasHeartRate={run.heartRate != null}
               onCropped={retryRun}
             />
@@ -1386,10 +1393,10 @@ function RunDetailContent() {
             durationSec: run.duration,
             paceSecPerKm: avgPace,
             elevationM: run.elevationGain ?? undefined,
-            /* The card's rows follow the same recut-not-relabel rule as the
-               chart above it — `displaySplits` is already in the sharer's
-               unit, and `paceSeconds` is sec/km either way. */
-            splits: displaySplits.map((s) => ({
+            /* The card names each row's lap in the sharer's unit, so it
+               takes only rows cut in it; `paceSeconds` is sec/km either
+               way. */
+            splits: (lapUnit === unit ? displaySplits : []).map((s) => ({
               lap: s.km,
               paceSecPerKm: s.paceSeconds,
             })),

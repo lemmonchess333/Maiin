@@ -103,6 +103,53 @@ describe("FindingGps", () => {
     ).toBeLessThan(rows.findIndex((t) => t.startsWith("On a treadmill")));
   });
 
+  it("says Precise Location looks off when the fix is still kilometres wide, and opens Settings", () => {
+    const { rerender } = render(
+      <FindingGps {...props({ accuracy: 5000, seconds: 14 })} />
+    );
+    // A first fix is often rough: it is given its time first.
+    expect(screen.getByRole("status")).toHaveTextContent("Finding GPS");
+    expect(screen.queryByRole("button", { name: "Open Settings" })).toBeNull();
+
+    rerender(<FindingGps {...props({ accuracy: 5000, seconds: 15 })} />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Precise Location looks off"
+    );
+    expect(
+      screen.getByText(
+        "Turn it on for Tropos in Settings to record your route and distance."
+      )
+    ).toBeVisible();
+    // Standing in the open does not help this.
+    expect(screen.queryByText(/Stand in the open/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open Settings" }));
+    expect(spies.onOpenSettings).toHaveBeenCalledTimes(1);
+    // Above Start now, so nothing below it moves; and one filled button.
+    const names = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent ?? "");
+    expect(names.indexOf("Open Settings")).toBe(names.indexOf("Start now") - 1);
+    expect(startNow().className).not.toContain("bg-running-fill");
+  });
+
+  it("keeps the usual words for a poor signal", () => {
+    render(<FindingGps {...props({ accuracy: 900, seconds: 30 })} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Still looking");
+    expect(screen.queryByRole("button", { name: "Open Settings" })).toBeNull();
+  });
+
+  it("on the web, says a rough location is the browser’s setting", () => {
+    render(
+      <FindingGps {...props({ accuracy: 5000, seconds: 15, native: false })} />
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Only a rough location"
+    );
+    expect(screen.getByText(/in your browser’s settings/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Open Settings" })).toBeNull();
+    expect(startNow().className).toContain("bg-running-fill");
+  });
+
   it("on the web, says where location is allowed and offers no button it cannot keep", () => {
     render(
       <FindingGps {...props({ denied: true, located: false, native: false })} />

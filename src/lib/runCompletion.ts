@@ -46,6 +46,7 @@ import type { RunConfig } from "@/components/run/RunSetupModal";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { distanceLabel2 } from "@/lib/runLabels";
 import { runNameOf } from "@/lib/runName";
+import { saveWithoutStoredCopy } from "@/lib/runResumeStorage";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { formatClock } from "@/utils/formatters";
 import type { RanAll } from "@/types/run";
@@ -79,6 +80,9 @@ export interface FinishedRun {
   calories: number;
   elevationGain: number;
   splits: Split[];
+  /** The same run cut into miles, from the full trace. Absent for a run
+   *  that never had one. */
+  mileSplits?: Split[];
   runConfig?: RunConfig | null;
   intervalData?: RunConfig["intervals"];
   notes: string;
@@ -182,6 +186,10 @@ export function runDocument(run: FinishedRun, now: Date = new Date()) {
     elevationGain: run.elevationGain,
     points: sampleRoute(run.points, KEPT_ROUTE_POINTS),
     splits: run.splits,
+    // Beside the kilometre rows, for the reader who runs in miles: the kept
+    // route is thinned and cut at the privacy zones, so neither can be made
+    // from it later.
+    ...(run.mileSplits ? { mileSplits: run.mileSplits } : {}),
     // A run saved despite invalid figures has no efforts worth naming, as
     // its finish screen named none.
     bestEfforts: run.isInvalid ? [] : run.bestEfforts,
@@ -435,8 +443,16 @@ export function completeRun({
   )
     throw new Error("Run identity does not match the signed-in account.");
   const id = run.identity?.runId ?? runId ?? allocateRunId(uid);
-  if (!alreadySaved)
-    queueDurableWrite(uid, `users/${uid}/runs`, id, runDocument(run, now));
+  if (!alreadySaved) {
+    const record = runDocument(run, now);
+    const queueRun = () =>
+      queueDurableWrite(uid, `users/${uid}/runs`, id, record);
+    try {
+      queueRun();
+    } catch (err) {
+      if (!saveWithoutStoredCopy(uid, id, queueRun)) throw err;
+    }
+  }
   if (navigator.onLine) void flushQueue(db, uid).catch(() => {});
   return {
     runId: id,

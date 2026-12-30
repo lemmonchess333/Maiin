@@ -120,6 +120,29 @@ describe("saveCroppedRun", () => {
     expect(run?.workPortion).toEqual({ seconds: 900, meters: 3200 });
   });
 
+  it("writes the mile rows the crop left, and none for a run without them", async () => {
+    const rows = [
+      {
+        km: 1,
+        time: 480,
+        pace: "4:58",
+        paceSeconds: 298,
+        elevationGain: 0,
+        elevationLoss: 0,
+      },
+    ];
+    seedFirestore({
+      [RUN]: savedRun({ mileSplits: [...rows, ...rows] }),
+      [SHOE]: { totalKm: 50, maxKm: 600 },
+    });
+    await saveCroppedRun("u1", "r1", cropped({ mileSplits: rows }));
+    expect(readDoc(RUN)?.mileSplits).toEqual(rows);
+
+    seedFirestore({ [RUN]: savedRun(), [SHOE]: { totalKm: 50, maxKm: 600 } });
+    await saveCroppedRun("u1", "r1", cropped());
+    expect(readDoc(RUN)).not.toHaveProperty("mileSplits");
+  });
+
   it("leaves a retired shoe's history alone", async () => {
     seedFirestore({
       [RUN]: savedRun(),

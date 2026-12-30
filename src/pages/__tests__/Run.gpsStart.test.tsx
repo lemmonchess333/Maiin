@@ -56,6 +56,7 @@ const h = vi.hoisted(() => ({
   watches: [] as FakeWatch[],
   permission: "granted" as PermissionState,
   spoken: [] as string[],
+  toasts: [] as string[],
   /** The Watch companion on, and what the phone sends it. */
   watchOn: false,
   published: [] as unknown[],
@@ -94,6 +95,12 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/firebase", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/firebase")>()),
   auth: { currentUser: { uid: "gps-start-test" } },
+}));
+vi.mock("@/lib/toast", () => ({
+  toast: Object.assign((line: string) => h.toasts.push(line), {
+    success: () => {},
+    error: () => {},
+  }),
 }));
 vi.mock("@/lib/connectedTrainingRelease", () => ({
   CONNECTED_TRAINING_RELEASED: true,
@@ -320,6 +327,7 @@ beforeEach(() => {
   h.watches.length = 0;
   h.permission = "granted";
   h.spoken.length = 0;
+  h.toasts.length = 0;
   h.watchOn = false;
   h.published.length = 0;
   h.motion = null;
@@ -445,6 +453,54 @@ describe(
       deliver(fix(2, 18, T0 + 6000));
       expect(clock()).toBe("0:00");
       expect(storedStart()).toBe(T0 + 6000);
+    });
+
+    it("says Precise Location looks off when 15 s bring only a fix kilometres wide, and what the finish lost", async () => {
+      open();
+      await act(async () => {});
+      await tap("Easy run");
+      await tap("Start now");
+      deliver(fix(0, 5000, T0));
+      wait(14_000);
+      expect(screen.getByText("Finding GPS")).toBeInTheDocument();
+      wait(1000);
+      // The browser's words here: the phone's are FindingGps.test.tsx's.
+      expect(screen.getByText("Only a rough location")).toBeInTheDocument();
+      expect(screen.queryByText(/Stand in the open/)).toBeNull();
+      await tap("Start now");
+      wait(60_000);
+      const run = finish();
+      expect(run.points).toEqual([]);
+      expect(run.elapsed).toBe(60);
+      expect(h.toasts).toEqual([
+        "Your phone gave only a rough location. Your time is saved, with no route or distance.",
+      ]);
+    });
+
+    it("writes the backup as a fix arrives when the phone holds the page's timer back", async () => {
+      open();
+      await act(async () => {});
+      deliver(fix(0, 8, T0));
+      await tap("Easy run");
+      await tap("Start now");
+      for (let k = 1; k <= 3; k++) {
+        wait(1000);
+        deliver(fix(4 * k, 5, T0 + 1000 * k, 4));
+      }
+      wait(2000);
+      const before = readStoredRun(UID, Date.now())!;
+      // The phone is locked: the clock moves on and no timer fires, but the
+      // fixes still come.
+      vi.setSystemTime(T0 + 9000);
+      deliver(fix(36, 5, T0 + 9000, 4));
+      expect(readStoredRun(UID, Date.now())!.lastWriteAt).toBe(
+        before.lastWriteAt
+      );
+      vi.setSystemTime(T0 + 20_000);
+      deliver(fix(80, 5, T0 + 20_000, 4));
+      const after = readStoredRun(UID, Date.now())!;
+      expect(after.lastWriteAt).toBe(T0 + 20_000);
+      expect(after.points.at(-1)!.timestamp).toBe(T0 + 20_000);
     });
 
     it("(5) the session's first step, the saved run's start and the first split all start with the clock", async () => {

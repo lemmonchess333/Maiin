@@ -28,6 +28,7 @@ import {
   waitFor,
   within,
   act,
+  renderHook,
 } from "@testing-library/react";
 
 vi.mock("@/lib/accountDeletionClient", () => ({
@@ -69,6 +70,11 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import AccountSection from "../AccountSection";
+import { useWorkoutDraft } from "@/hooks/useWorkoutDraft";
+import {
+  RUN_RESUME_SCHEMA_VERSION,
+  writeStoredRun,
+} from "@/lib/runResumeStorage";
 import {
   reauthWithPassword,
   reauthWithGoogle,
@@ -136,6 +142,83 @@ describe("AccountSection — sign out", () => {
       )
     );
     online.mockRestore();
+  });
+
+  /* Signing out clears the phone's unsaved run and workout, and the
+     question said only that the data stays in the account. */
+  describe("with something unsaved on this phone", () => {
+    const UID = "user-abc";
+    const question = () => {
+      render(<AccountSection inline user={makeUser()} signOut={vi.fn()} />);
+      fireEvent.click(screen.getByText("Sign out"));
+      return screen.getByRole("alertdialog");
+    };
+    const saveRun = (phase: "paused" | "finished") =>
+      writeStoredRun(UID, {
+        v: RUN_RESUME_SCHEMA_VERSION,
+        config: {} as never,
+        startedAt: Date.now() - 600_000,
+        accumulatedSeconds: 540,
+        isRunning: false,
+        points: [],
+        lastWriteAt: Date.now(),
+        phase,
+        ...(phase === "finished"
+          ? {
+              finish: {
+                finishedAt: Date.now(),
+                distance: 1500,
+                elapsed: 540,
+                splits: [],
+                mileSplits: [],
+                elevationGain: 0,
+                routeQuality: null,
+                workPortion: null,
+              },
+            }
+          : {}),
+      });
+    const saveDraft = (dayIndex: number, completed: boolean) => {
+      const { result } = renderHook(() =>
+        useWorkoutDraft(UID, dayIndex, `v1|programme|e1|d${dayIndex}|Push`)
+      );
+      act(() =>
+        result.current.save({
+          dayIndex,
+          dayName: "Push",
+          setLogs: [[{ reps: 5, weight: 60, completed, type: "working" }]],
+          exerciseNotes: {},
+          elapsedSeconds: 300,
+          currentExIndex: 0,
+          completionId: `c${dayIndex}`,
+          completionCommandId: `c${dayIndex}`,
+        })
+      );
+    };
+
+    afterEach(() => localStorage.clear());
+
+    it("says a run waiting to be saved will be deleted", () => {
+      saveRun("finished");
+      expect(question()).toHaveTextContent(
+        "Your unsaved run will be deleted. The rest of your data stays in your account."
+      );
+    });
+
+    it("says a workout with a set done will be deleted, beside the run", () => {
+      saveRun("paused");
+      saveDraft(0, true);
+      expect(question()).toHaveTextContent(
+        "Your unsaved run and workout will be deleted."
+      );
+    });
+
+    it("says nothing of a workout with no set done", () => {
+      saveDraft(0, false);
+      const dialog = question();
+      expect(dialog).toHaveTextContent("Your data stays in your account.");
+      expect(dialog).not.toHaveTextContent("deleted");
+    });
   });
 });
 

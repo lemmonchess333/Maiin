@@ -132,6 +132,12 @@ describe("parseGpxRun", () => {
       2
     );
     expect(parsed.splits.length).toBeGreaterThanOrEqual(2);
+    // Cut in miles too, from the whole file: 1.49 miles.
+    expect(parsed.mileSplits).toHaveLength(1);
+    expect(parsed.mileSplits![0].paceSeconds).toBeCloseTo(
+      parsed.avgPaceSeconds,
+      -1
+    );
     expect(parsed.elevationGain).toBeGreaterThan(0);
     expect(parsed.calories).toBeGreaterThan(100);
     expect(parsed.heartRate).not.toBeNull();
@@ -596,7 +602,9 @@ describe("only runs come in", () => {
     const persisted = writtenDoc.points ?? [];
     expect(persisted.length).toBeLessThan(80);
     expect(
-      persisted.every((p) => !(Math.abs(p.lat - 51.5) < 0.001 && p.lon === -0.12))
+      persisted.every(
+        (p) => !(Math.abs(p.lat - 51.5) < 0.001 && p.lon === -0.12)
+      )
     ).toBe(true);
   });
 

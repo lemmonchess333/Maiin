@@ -1588,8 +1588,8 @@ describe("form controls share the field primitive", () => {
      on without its reason written beside it. */
   const INPUTS_OFF_FIELD: Record<string, { count: number; why: string }> = {
     "src/components/WorkoutSession.tsx": {
-      count: 2,
-      why: "the set row's weight and reps: compact 44px cells on FIELD_EDGE",
+      count: 1,
+      why: "the set row's reps: a compact 44px cell on FIELD_EDGE",
     },
     "src/components/food/BarcodeNumberEntry.tsx": {
       count: 1,
@@ -1610,6 +1610,10 @@ describe("form controls share the field primitive", () => {
     "src/components/run/TreadmillMode.tsx": {
       count: 1,
       why: "the run screen's dark stage, white on translucent white",
+    },
+    "src/components/workout/SetWeightInput.tsx": {
+      count: 1,
+      why: "the set row's weight, the same compact cell as its reps",
     },
   };
   const NOT_TYPED = /\btype="(checkbox|radio|range|hidden|file|color)"/;

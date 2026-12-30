@@ -728,31 +728,31 @@ export function calculateSplits(
   return splits;
 }
 
+/** A run's rows as it keeps them, cut in both units at its finish. */
+export interface KeptSplits {
+  splits?: Split[] | null;
+  mileSplits?: Split[] | null;
+}
+
 /**
  * The splits to SHOW, and which unit their rows are actually in.
  *
- * Two callers need this and must agree, because the interesting case is the
- * fallback rather than the happy path. A metric reader reads the stored
- * kilometre rows. An imperial reader gets mile rows recomputed from the
- * trace — but a run with no trace (treadmill, manual, an old record) has
- * only the stored kilometre rows to offer, and there is no honest way to
- * turn those into miles. So it returns the rows AND their unit, and the
- * chart says "per km" when the two differ instead of relabelling rows it
- * did not recut.
- *
- * Recomputing rather than converting is the whole point: a mile split is a
- * different CUT of the run, not the same number in another unit.
+ * Both cuts are made once, at the finish, from the full trace. A saved run's
+ * own route cannot be cut again: its privacy zones are out of it and it is
+ * thinned to `KEPT_ROUTE_POINTS`, so an even 8:56 a mile came back as 17 and
+ * 18 minutes past a home zone. A run that kept no mile rows shows its
+ * kilometre ones, and there is no honest way to turn those into miles: a
+ * mile split is a different CUT of the run, not the same number in another
+ * unit. So it returns the rows AND their unit, and the chart says "per km"
+ * when the two differ.
  */
 export function splitsForDisplay(
   unit: DistanceUnit,
-  points: GPSPoint[] | null | undefined,
-  storedSplits: Split[] | null | undefined
+  run: KeptSplits
 ): { splits: Split[]; lapUnit: DistanceUnit } {
-  const stored = storedSplits ?? [];
-  if (unit !== "mi") return { splits: stored, lapUnit: "km" };
-  const trace = points ?? [];
-  if (trace.length < 2) return { splits: stored, lapUnit: "km" };
-  return { splits: calculateSplits(trace, METRES_PER_MILE), lapUnit: "mi" };
+  if (unit === "mi" && Array.isArray(run.mileSplits))
+    return { splits: run.mileSplits, lapUnit: "mi" };
+  return { splits: run.splits ?? [], lapUnit: "km" };
 }
 
 /**
