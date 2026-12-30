@@ -18,11 +18,12 @@ import {
 import type { RacedPlan } from "@/features/program/afterRace";
 import type { RunPlan } from "@/features/program/programTypes";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
-import { distanceUnitLabel } from "@/lib/distanceUnits";
 import { longRunDistanceLabel } from "@/lib/runLabels";
 import {
   LONGEST_RUN_KM_HELP,
   LONGEST_RUN_KM_OFF,
+  LONGEST_RUN_MINUTES_LABEL,
+  longestRunDistanceLabel,
   longestRunKmFromText,
   longestRunKmText,
 } from "@/lib/sizingPace";
@@ -168,7 +169,7 @@ export default function RunningBaselineSettings({
             {(
               [
                 ["weeklyMinutes", "Minutes a week", 1200],
-                ["longestRunMinutes", "Longest run, min", 300],
+                ["longestRunMinutes", LONGEST_RUN_MINUTES_LABEL, 300],
               ] as const
             ).map(([key, label, max]) => (
               <label
@@ -200,7 +201,7 @@ export default function RunningBaselineSettings({
               </label>
             ))}
             <label className="block space-y-2 text-xs text-muted-foreground">
-              <span>Longest run, {distanceUnitLabel(unit)}</span>
+              <span>{longestRunDistanceLabel(unit)}</span>
               <input
                 className="ds-input min-h-11 w-full font-mono tabular-nums placeholder:text-muted-foreground"
                 inputMode="decimal"

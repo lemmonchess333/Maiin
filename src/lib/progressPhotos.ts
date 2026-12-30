@@ -40,6 +40,7 @@ import {
 import { addDocGuarded, deleteDocGuarded } from "@/lib/firestoreWrite";
 import { db } from "@/lib/firebase";
 import { getFirebaseStorage } from "@/lib/firebaseStorage";
+import { encodeJpeg } from "@/lib/imageEncode";
 import {
   decryptProgressPhoto,
   encryptProgressPhoto,
@@ -267,7 +268,7 @@ function uploadWithTimeout(
   const task = uploadBytesResumable(fileRef, data, {
     // Storage rules allow image types only; the body is ciphertext and
     // carries no key in Storage metadata.
-    contentType: "image/webp",
+    contentType: "image/jpeg",
   });
   return new Promise<void>((resolve, reject) => {
     let timedOut = false;
@@ -298,27 +299,15 @@ function uploadWithTimeout(
   });
 }
 
+/* A JPEG, as every other photo the app uploads: WKWebView cannot write a
+   WebP and hands back a PNG instead, several megabytes for one photo. */
 async function compress(file: File): Promise<Blob> {
   try {
-    const bitmap = await createImageBitmap(file);
-    const canvas = document.createElement("canvas");
-    const scale = Math.min(
-      LONGEST_EDGE_PX / bitmap.width,
-      LONGEST_EDGE_PX / bitmap.height,
-      1
-    );
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas
-      .getContext("2d")!
-      .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error("Empty image"))),
-        "image/webp",
-        0.8
-      )
-    );
+    const { blob } = await encodeJpeg(file, {
+      maxEdge: LONGEST_EDGE_PX,
+      quality: 0.8,
+    });
+    return blob;
   } catch {
     throw new Error("Couldn’t read that image. Try a different photo.");
   }
@@ -440,5 +429,5 @@ export async function readProgressPhoto(
     uid,
     photo
   );
-  return new Blob([decrypted], { type: "image/webp" });
+  return new Blob([decrypted], { type: "image/jpeg" });
 }

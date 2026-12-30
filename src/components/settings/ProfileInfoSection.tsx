@@ -24,6 +24,7 @@ import {
 import { HEIGHT_CM } from "@/lib/bodyMetrics";
 import { DISPLAY_NAME_MAX, validateDisplayName } from "@/lib/displayName";
 import { loadWordFilter } from "@/lib/wordFilter";
+import { useWordFilter } from "@/hooks/useWordFilter";
 import { flushQueuedWeights, queueWeightEntry } from "@/lib/weightQueue";
 import { localDateString } from "@/lib/dateHelpers";
 import { readDecimal } from "@/lib/decimalText";
@@ -90,6 +91,9 @@ interface ProfileInfoSectionProps {
   inline?: boolean;
 }
 
+const nameNotChanged = (why: string) =>
+  toast.error(`Your name wasn’t changed. ${why}`);
+
 export default function ProfileInfoSection({
   profile,
   name,
@@ -99,8 +103,20 @@ export default function ProfileInfoSection({
   inline = false,
 }: ProfileInfoSectionProps) {
   // A completed blur save belongs to the draft it submitted. Editing again
-  // (or leaving this form) must prevent it from replacing a newer draft.
+  // (or leaving this form) must prevent it from replacing a newer draft. The
+  // name waits for the word filter before its save, so leaving is
+  // `pageOpen` there: it stops the form being written to, never the save.
   const nameRevision = useRef(0);
+  const pageOpen = useRef(true);
+  const [nameError, setNameError] = useState<string | null>(null);
+  /** `nameError` as the page closes: a tap on Back refuses the name and
+   *  leaves at once, so the line under the field is never seen. */
+  const standingNameError = useRef<string | null>(null);
+  const showNameError = (message: string | null) => {
+    if (!pageOpen.current && message) nameNotChanged(message);
+    standingNameError.current = message;
+    setNameError(message);
+  };
   const heightRevision = useRef(0);
   const whyRevision = useRef(0);
   const yearRevision = useRef(0);
@@ -118,13 +134,21 @@ export default function ProfileInfoSection({
   }
   useEffect(
     () => () => {
-      nameRevision.current++;
       heightRevision.current++;
       whyRevision.current++;
       yearRevision.current++;
     },
     []
   );
+  useEffect(() => {
+    pageOpen.current = true;
+    return () => {
+      pageOpen.current = false;
+      if (standingNameError.current) nameNotChanged(standingNameError.current);
+    };
+  }, []);
+  // Loading from the moment the page opens, so a name is checked at once.
+  useWordFilter();
   const weightUnit = resolveBodyWeightUnit(profile.preferredWeightUnit);
   const heightUnit = profile.preferredHeightUnit === "ft" ? "ft" : "cm";
   /* The weight a change here last saved. The weigh-in queue writes the
@@ -369,7 +393,6 @@ export default function ProfileInfoSection({
   // why" everywhere it resurfaces).
   const [why, setWhy] = useState(profile.trainingWhy ?? "");
   // Why the name typed last was not saved, until it is edited again.
-  const [nameError, setNameError] = useState<string | null>(null);
   return (
     <AccordionSection
       inline={inline}
@@ -393,7 +416,7 @@ export default function ProfileInfoSection({
             onChange={(e) => {
               nameRevision.current++;
               setName(e.target.value);
-              setNameError(null);
+              showNameError(null);
             }}
             onBlur={async () => {
               const submitted = ++nameRevision.current;
@@ -408,19 +431,23 @@ export default function ProfileInfoSection({
               // that draft, and this one would overwrite it.
               if (nameRevision.current !== submitted) return;
               if (!wordFilter) {
-                setNameError("Couldn’t check the name. Try again.");
+                showNameError("Couldn’t check the name. Try again.");
                 return;
               }
               const check = validateDisplayName(name, wordFilter);
-              if (!check.valid) {
-                setNameError(check.message);
+              if (check.message !== null) {
+                showNameError(check.message);
                 return;
               }
-              setName(check.trimmed);
+              if (pageOpen.current) setName(check.trimmed);
               const result = await saveField("name", {
                 displayName: check.trimmed,
               });
-              if (!result.ok && nameRevision.current === submitted)
+              if (
+                !result.ok &&
+                pageOpen.current &&
+                nameRevision.current === submitted
+              )
                 setName(prev);
             }}
             placeholder="Your name"

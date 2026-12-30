@@ -47,7 +47,7 @@ export const SETUP = {
   /** The running a race plan starts from (R5), asked of someone who runs
    *  already. */
   weekMinutes: "Minutes a week",
-  longestRun: "Longest run, min",
+  longestRun: "Longest run, minutes",
   /** The running step's closed row: climb, leg sessions, a recent race and
    *  the days. */
   fineTune: "Fine-tune",

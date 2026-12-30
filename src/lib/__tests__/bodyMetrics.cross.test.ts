@@ -14,6 +14,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -96,42 +97,68 @@ describe("onboarding's gender answers are the server's", () => {
 
 /* App1 (grill Q57): setup and Settings hold a year of birth to this year
    less 120 up to this year less 18, on the person's own year
-   (src/lib/age.ts); the sanitizer checks it on the server's, in UTC, and
-   takes one year more at the young end for a person whose own year is
-   already the next one at New Year. So the server keeps every year the app
-   takes there, and keeps more only by that one year. */
+   (src/lib/age.ts). The sanitizer and the rules check it on the server's,
+   in UTC, so on 31 December and 1 January they also take the year a person
+   in another time zone is in; every other day the three agree exactly. */
 describe("a year of birth the app takes is one the server keeps", () => {
-  const years = Array.from({ length: 140 }, (_, i) => 1895 + i);
+  const years = Array.from({ length: 160 }, (_, i) => 1890 + i);
+  const taken = (keeps: (year: number) => boolean) => years.filter(keeps);
+  const app = (today: string) =>
+    taken((year) => birthYearProblem(year, today) === null);
+  const sanitizer = (now: Date) =>
+    taken((year) => cleanBirthYear(year, now) === year);
+
+  /* firestore.rules' birthYearValid(), its own words run as JavaScript. */
+  const rule = readFileSync(resolve(here, "../../../firestore.rules"), "utf8")
+    .match(/function birthYearValid\(\) \{([\s\S]*?)\n {4}\}/)![1]
+    .replace("v is int", "Number.isInteger(v)");
+  const run = new Function("request", rule) as (request: unknown) => boolean;
+  const rules = (now: Date) =>
+    taken((birthYear) =>
+      run({
+        resource: { data: { birthYear } },
+        time: {
+          year: () => now.getUTCFullYear(),
+          month: () => now.getUTCMonth() + 1,
+          day: () => now.getUTCDate(),
+        },
+      })
+    );
 
   it("holds the same ages", () => {
     expect(server.AGE_YEARS).toEqual(AGE_YEARS);
   });
 
-  it.each([
-    // A person already in 2027 while UTC is still in 2026.
-    ["2027-01-01", new Date("2026-12-31T23:30:00Z")],
-    ["2026-12-31", new Date("2026-12-31T23:30:00Z")],
-    ["2026-11-13", new Date("2026-11-13T12:00:00Z")],
-  ] as const)("at the young end, on a person's %s", (today, now) => {
-    for (const year of years.filter((y) => y > 1950)) {
-      if (birthYearProblem(year, today) === null)
-        expect(cleanBirthYear(year, now), `${year}`).toBe(year);
+  it("is the same on every day of the year but two", () => {
+    const day = new Date("2026-01-01T12:00:00Z");
+    const differs: string[] = [];
+    while (day.getUTCFullYear() === 2026) {
+      const today = day.toISOString().slice(0, 10);
+      const held = app(today).join();
+      expect(rules(day).join(), today).toBe(sanitizer(day).join());
+      if (sanitizer(day).join() !== held) differs.push(today);
+      day.setUTCDate(day.getUTCDate() + 1);
     }
+    expect(differs).toEqual(["2026-01-01", "2026-12-31"]);
   });
 
-  it("differs from the app by the one year of young-end slack, and no more", () => {
-    const now = new Date("2026-11-13T12:00:00Z");
-    const serverOnly = years.filter(
-      (year) =>
-        cleanBirthYear(year, now) === year &&
-        birthYearProblem(year, "2026-11-13") !== null
-    );
-    const appOnly = years.filter(
-      (year) =>
-        cleanBirthYear(year, now) === undefined &&
-        birthYearProblem(year, "2026-11-13") === null
-    );
-    expect(serverOnly).toEqual([2009]);
-    expect(appOnly).toEqual([]);
+  it.each([
+    // Auckland is in 2027 while UTC is still in 2026.
+    ["2027-01-01", "2026-12-31T23:30:00Z"],
+    ["2026-12-31", "2026-12-31T23:30:00Z"],
+    // Honolulu is still in 2026 while UTC is in 2027.
+    ["2026-12-31", "2027-01-01T00:30:00Z"],
+    ["2027-01-01", "2027-01-01T00:30:00Z"],
+  ])("takes what the app does on a person's %s at %s", (today, instant) => {
+    const now = new Date(instant);
+    expect(sanitizer(now)).toEqual(expect.arrayContaining(app(today)));
+    expect(rules(now)).toEqual(sanitizer(now));
+  });
+
+  it("is wider by the one year each of those days needs, and no more", () => {
+    const extra = (instant: string, today: string) =>
+      sanitizer(new Date(instant)).filter((year) => !app(today).includes(year));
+    expect(extra("2026-12-31T12:00:00Z", "2026-12-31")).toEqual([2009]);
+    expect(extra("2027-01-01T12:00:00Z", "2027-01-01")).toEqual([1906]);
   });
 });

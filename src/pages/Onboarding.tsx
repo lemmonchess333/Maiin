@@ -165,7 +165,7 @@ import {
 } from "@/lib/liftRules";
 import { lighterWeeksScheduled } from "@/features/program/weekPrescription";
 import RevealLifting from "@/components/onboarding/RevealLifting";
-import { finishTimeLabel } from "@/lib/runLabels";
+import { finishTimeLabel, runTemplateName } from "@/lib/runLabels";
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import { Check, ChevronRight, UserRound, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -183,10 +183,12 @@ import { DISPLAY_NAME_MAX, validateDisplayName } from "@/lib/displayName";
 import { useWordFilter } from "@/hooks/useWordFilter";
 import { describeRejection } from "@/lib/callableErrors";
 import {
+  bodyWeightRateUnit,
   formatWeightInUnit,
   formatStonePounds,
   kgToLb,
   lbToKg,
+  weeklyPaceText,
 } from "@/lib/weightUnits";
 import { newRunnerUntil } from "@/features/program/newRunner";
 import type {
@@ -198,11 +200,14 @@ import { isRoadDistance } from "@/features/program/runPlanTiming";
 import UltraDistanceChoice from "@/components/program/UltraDistanceChoice";
 import RaceClimbField from "@/components/program/RaceClimbField";
 import { climbFieldText, parseClimbField } from "@/lib/raceClimb";
-import { distanceUnitLabel, resolveDistanceUnit } from "@/lib/distanceUnits";
+import { deviceDistanceUnit, type DistanceUnit } from "@/lib/distanceUnits";
 import {
   LONGEST_RUN_KM_HELP,
   LONGEST_RUN_KM_OFF,
+  LONGEST_RUN_MINUTES_LABEL,
+  longestRunDistanceLabel,
   longestRunKmFromText,
+  longestRunKmText,
   longRunPaceSPerKm,
 } from "@/lib/sizingPace";
 import {
@@ -314,7 +319,14 @@ const RUN_DAY_OPTIONS = Array.from(
 );
 /* The steps whose Continue waits for an answer and says which. The line
    keeps its place once the answer lands, so the page above never jumps. */
-const STEPS_WITH_HINT: readonly number[] = [2, 3, 4, 5, RUN_PLAN_STEP];
+const STEPS_WITH_HINT: readonly number[] = [
+  SPORT_STEP,
+  2,
+  3,
+  4,
+  5,
+  RUN_PLAN_STEP,
+];
 /** "weight and height", "name, weight and height". */
 const andList = (words: readonly string[]) =>
   words.length < 2
@@ -708,13 +720,20 @@ export default function Onboarding() {
   const [raceDistance, setRaceDistance] = useState<RaceDistance>(
     draft?.raceDistance ?? "10k"
   );
+  /* The unit distances and paces are read in, asked on the running step.
+     It starts on the phone's own; an account's "km" is the default every
+     account is made with, so only "mi" there is a choice. */
+  const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>(
+    () =>
+      draft?.distanceUnit ??
+      (profile?.preferredDistanceUnit === "mi" ? "mi" : deviceDistanceUnit())
+  );
   /* Run26 (2): the race's total climb, typed in metres (feet for miles),
      which makes a trail plan at any distance. */
-  const climbUnit = resolveDistanceUnit(profile?.preferredDistanceUnit);
   const [raceClimbText, setRaceClimbText] = useState(() =>
-    climbFieldText(draft?.raceClimbM, climbUnit)
+    climbFieldText(draft?.raceClimbM, distanceUnit)
   );
-  const raceClimbM = parseClimbField(raceClimbText, climbUnit);
+  const raceClimbM = parseClimbField(raceClimbText, distanceUnit);
   const [raceTargetDate, setRaceTargetDate] = useState(
     draft?.raceTargetDate ?? ""
   );
@@ -771,6 +790,18 @@ export default function Onboarding() {
   const [runningLongestDistance, setRunningLongestDistance] = useState(
     draft?.runningLongestDistance ?? ""
   );
+  /* What was already typed on the race's screen is the same distance in the
+     other unit; a climb it can't read stays as typed, to be corrected. */
+  const changeDistanceUnit = (next: DistanceUnit) => {
+    if (next === distanceUnit) return;
+    if (raceClimbM !== null) setRaceClimbText(climbFieldText(raceClimbM, next));
+    const longestKm = longestRunKmFromText(
+      runningLongestDistance,
+      distanceUnit
+    );
+    if (longestKm) setRunningLongestDistance(longestRunKmText(longestKm, next));
+    setDistanceUnit(next);
+  };
   const [injuries, setInjuries] = useState<string[]>(draft?.injuries ?? []);
   const [gender, setGender] = useState<OnboardingDraft["gender"]>(
     draft?.gender ?? "unspecified"
@@ -866,6 +897,7 @@ export default function Onboarding() {
       runningWeekMinutes,
       runningLongestMinutes,
       runningLongestDistance,
+      distanceUnit,
       goalWeightText,
       paceKgPerWeek,
       healthConsentVersion,
@@ -923,6 +955,7 @@ export default function Onboarding() {
       runningWeekMinutes,
       runningLongestMinutes,
       runningLongestDistance,
+      distanceUnit,
       goalWeightText,
       paceKgPerWeek,
       healthConsentVersion,
@@ -1079,9 +1112,7 @@ export default function Onboarding() {
     goalPlan.direction !== "lose" &&
     !goalPlan.deficitBlockedByBmi;
   const paceLabel = (kg: number) =>
-    weightUnit === "lbs"
-      ? `${Math.round(kg * 2.20462 * 2) / 2} lb`
-      : `${kg} kg`;
+    weeklyPaceText(kg, bodyWeightRateUnit(weightUnit));
   // Stored only when answered: Prefer not to say stores no sex, and the
   // maths take the midpoint (`src/lib/sex.ts`).
   const sex = sexFromAnswer(gender);
@@ -1131,7 +1162,7 @@ export default function Onboarding() {
     (runFrequency === "occasional" || runFrequency === "regular");
   const runningLongestKm = longestRunKmFromText(
     runningLongestDistance,
-    climbUnit
+    distanceUnit
   );
   const runningStart = useMemo<RunningBaseline | null>(
     () =>
@@ -1275,7 +1306,7 @@ export default function Onboarding() {
     runFrequency,
     runFitness: planRunFitness,
     today: currentDate,
-    unit: resolveDistanceUnit(profile?.preferredDistanceUnit),
+    unit: distanceUnit,
   });
   const { activityLevel } = trained;
   const tdee = useMemo(
@@ -1345,6 +1376,7 @@ export default function Onboarding() {
         runTimeLimits: profile?.runTimeLimits,
         easyPaceSPerKm,
         injuries,
+        distanceUnit,
       }),
     [
       raceDistance,
@@ -1359,6 +1391,7 @@ export default function Onboarding() {
       profile?.runTimeLimits,
       easyPaceSPerKm,
       injuries,
+      distanceUnit,
     ]
   );
   /** The plan with no race date being saved, if any (Run24 (3)). */
@@ -1543,6 +1576,7 @@ export default function Onboarding() {
       ? `step ${chapterStep} of ${chapterSteps.length}`
       : null;
   const declinedHere = step === HEALTH_CONSENT_STEP && consentDeclined;
+  const agreementAsked = step === HEALTH_CONSENT_STEP && !consentDeclined;
   /* A step's heading and questions are new elements on each step (keyed
      below), so a step reached by Continue comes in from the right and one
      reached by Back from the left: CSS @starting-style, the browser
@@ -1713,6 +1747,7 @@ export default function Onboarding() {
         weeklyRateKg: goalPlan.effectiveRateKgPerWeek,
         preferredHeightUnit: heightUnit,
         preferredWeightUnit: weightDisplayUnit,
+        preferredDistanceUnit: distanceUnit,
         liftingWeightUnit: liftUnit,
         primaryGoal,
         experience,
@@ -2161,14 +2196,14 @@ export default function Onboarding() {
               },
               {
                 key: "longestRunMinutes",
-                label: "Longest run, min",
+                label: LONGEST_RUN_MINUTES_LABEL,
                 placeholder: "30",
                 value: runningLongestMinutes,
                 set: setRunningLongestMinutes,
               },
               {
                 key: "longestRunKm",
-                label: `Longest run, ${distanceUnitLabel(climbUnit)}`,
+                label: longestRunDistanceLabel(distanceUnit),
                 placeholder: "Optional",
                 value: runningLongestDistance,
                 set: setRunningLongestDistance,
@@ -2288,7 +2323,7 @@ export default function Onboarding() {
                   distance={raceDistance}
                   text={raceClimbText}
                   onTextChange={setRaceClimbText}
-                  unit={climbUnit}
+                  unit={distanceUnit}
                 />
                 {/* Only where a yes changes something: a plan whose
                           leg lifts have two sets each loses none, and a
@@ -2454,6 +2489,7 @@ export default function Onboarding() {
           freeRunning={freeRunning}
           easyPaceSPerKm={longRunPace}
           intervalPaceSPerKm={intervalPaceSPerKm}
+          unit={distanceUnit}
         />
       )}
     </>
@@ -2558,7 +2594,10 @@ export default function Onboarding() {
   );
   return (
     <div
-      className="setup-page h-dvh flex flex-col overflow-y-auto bg-background text-foreground px-[16px] max-w-lg mx-auto"
+      className={cn(
+        "setup-page h-dvh flex flex-col overflow-y-auto bg-background text-foreground px-[16px] max-w-lg mx-auto",
+        agreementAsked && "@container"
+      )}
       data-typing={keyboard > 0 || undefined}
       style={{
         // The reveal's photograph runs up behind the status bar, and holds
@@ -2581,10 +2620,21 @@ export default function Onboarding() {
         ref={scrollRef}
         /* As wide as the screen, with the gutter inside it: a scroller cuts
            at its edge, and one as wide as its cards shaved the side of a
-           card's shadow, a picked card's outline and a focus ring. */
+           card's shadow, a picked card's outline and a focus ring.
+           `relative`, so the labels only a screen reader hears scroll with
+           it: placed against the page, they made the page taller than the
+           screen, and a swipe past the end scrolled setup away. */
         className={cn(
-          "setup-scroll -mx-[16px] flex-1 overflow-y-auto scroll-py-[12px] px-[16px] pb-12 space-y-6",
-          !revealCover && "pt-5"
+          "setup-scroll relative -mx-[16px] flex-1 overflow-y-auto scroll-py-[12px] px-[16px] pb-12 space-y-6",
+          !revealCover && "pt-5",
+          // On a small phone with large text the analytics line and the two
+          // buttons left four lines of the agreement, so there (in em, which
+          // follows the text) the page scrolls as one, as the trial offer's
+          // does.
+          // Closer set than the other steps, so that how to withdraw and
+          // the policy are on the screen as it opens.
+          agreementAsked &&
+            "pt-3 space-y-3 @max-[14em]:flex-none @max-[14em]:overflow-visible @max-[14em]:pb-6"
         )}
       >
         {revealCover && <div aria-hidden="true" className="reveal-clock" />}
@@ -2619,7 +2669,14 @@ export default function Onboarding() {
               </>
             )}
             <div
-              className={revealCover ? "space-y-1.5" : "setup-prompt space-y-3"}
+              className={
+                revealCover
+                  ? "space-y-1.5"
+                  : cn(
+                      "setup-prompt",
+                      agreementAsked ? "space-y-2" : "space-y-3"
+                    )
+              }
             >
               <h1
                 ref={headingRef}
@@ -2669,7 +2726,8 @@ export default function Onboarding() {
                     "text-base",
                     revealCover
                       ? "font-medium text-stage-foreground/85"
-                      : "text-muted-foreground"
+                      : "text-muted-foreground",
+                    agreementAsked && "leading-snug text-wrap"
                   )}
                 >
                   {declinedHere
@@ -2795,6 +2853,7 @@ export default function Onboarding() {
                 freeRunning={freeRunning}
                 easyPaceSPerKm={longRunPace}
                 intervalPaceSPerKm={intervalPaceSPerKm}
+                unit={distanceUnit}
               />
               <LiftWeekQuestion
                 labelled
@@ -2903,6 +2962,11 @@ export default function Onboarding() {
                       { value: "rolling", label: "Ongoing plan" },
                       { value: "race_prep", label: "Race plan" },
                     ]}
+                    // Four choices stand two and two: a phone's width held
+                    // three and left the race on a row of its own.
+                    className={
+                      starterOffered ? "[&>button]:basis-[40%]" : undefined
+                    }
                   />
                   {runMode === "starter" && (
                     <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
@@ -2925,6 +2989,21 @@ export default function Onboarding() {
                       </div>
                     </div>
                   )}
+                  {/* As the weight's unit is asked, and before the first
+                      distance is typed or read. */}
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <p className="text-sm">Distance & pace</p>
+                    <SegmentedControl<DistanceUnit>
+                      ariaLabel="Distance unit"
+                      className="w-32 max-w-full shrink-0"
+                      value={distanceUnit}
+                      onChange={changeDistanceUnit}
+                      options={[
+                        { value: "km", label: "km" },
+                        { value: "mi", label: "mi" },
+                      ]}
+                    />
+                  </div>
                 </div>
               )}
               {!runPlanAhead && runPlanFoot}
@@ -2941,6 +3020,7 @@ export default function Onboarding() {
                   <RollingGoalPicker
                     value={rollingGoal}
                     runningBaseline={planRunningBaseline ?? null}
+                    unit={distanceUnit}
                     onChange={setRollingGoal}
                   />
                   <div className="space-y-2">
@@ -2978,7 +3058,7 @@ export default function Onboarding() {
                   />
                   <UltraDistanceChoice
                     distance={raceDistance}
-                    unit={climbUnit}
+                    unit={distanceUnit}
                     onChange={(next) => {
                       setRaceDistance(next);
                       forgetPickedRace();
@@ -3147,6 +3227,7 @@ export default function Onboarding() {
                   freeRunning={freeRunning}
                   easyPaceSPerKm={longRunPace}
                   intervalPaceSPerKm={intervalPaceSPerKm}
+                  unit={distanceUnit}
                 />
               </details>
             </div>
@@ -3173,14 +3254,17 @@ export default function Onboarding() {
                 />
               )
             ) : (
-              <div className="space-y-4">
-                <p className="text-base">{HEALTH_CONSENT_COPY.use}</p>
-                <p className="text-base">{HEALTH_CONSENT_COPY.withdraw}</p>
-                <HealthConsentPolicyLink />
-                <AnalyticsNotice
-                  off={analyticsOff}
-                  onTurnOff={turnOffAnalytics}
-                />
+              <div className="space-y-3">
+                {/* The policy ends this paragraph, not the page: there it was
+                    under I agree on most phones. */}
+                <p className="text-base leading-snug text-wrap">
+                  {HEALTH_CONSENT_COPY.use} <HealthConsentPolicyLink inText />
+                </p>
+                <p className="text-base leading-snug text-wrap">
+                  {/* The way there is one name: it never starts a line
+                      with ›. */}
+                  {HEALTH_CONSENT_COPY.withdraw.replace(" ›", "\u00a0›")}
+                </p>
               </div>
             ))}
           {step === 4 && (
@@ -3446,7 +3530,7 @@ export default function Onboarding() {
                     profile={revealProfile}
                     programState={plan.programState}
                     today={currentDate}
-                    unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
+                    unit={distanceUnit}
                     prediction={revealPrediction}
                   />
                 </Suspense>
@@ -3459,6 +3543,7 @@ export default function Onboarding() {
                 freeRunning={freeRunning}
                 easyPaceSPerKm={longRunPace}
                 intervalPaceSPerKm={intervalPaceSPerKm}
+                unit={distanceUnit}
               />
               {runningFirst
                 ? !firstRunOnOpenDay && (
@@ -3474,17 +3559,18 @@ export default function Onboarding() {
                             : "Your running setup"}
                       </SectionLabel>
                       <h2 className="text-xl font-bold">
-                        {firstRunTemplate?.name ??
-                          (effectiveRunMode === "race_prep"
+                        {firstRunTemplate
+                          ? runTemplateName(firstRunTemplate.name, distanceUnit)
+                          : effectiveRunMode === "race_prep"
                             ? `${racePreview.distanceLabel} plan`
                             : savedRollingGoal
                               ? ROLLING_GOAL_NAMES[savedRollingGoal]
-                              : "Just log runs")}
+                              : "Just log runs"}
                       </h2>
                       <p className="text-sm text-muted-foreground">
                         <InlineNumerals>
                           {firstRunTemplate
-                            ? `${runDoseLine(firstRunTemplate, longRunPace, intervalPaceSPerKm, climbUnit)} · ${firstRun?.date ? formatDayMonth(parseLocalDate(firstRun.date)) : ""}`
+                            ? `${runDoseLine(firstRunTemplate, longRunPace, intervalPaceSPerKm, distanceUnit)} · ${firstRun?.date ? formatDayMonth(parseLocalDate(firstRun.date)) : ""}`
                             : effectiveRunMode === "race_prep" ||
                                 savedRollingGoal
                               ? `${runsAWeek} · see your upcoming week in Train.`
@@ -3691,6 +3777,17 @@ export default function Onboarding() {
             <div className={keyboard ? "sr-only" : "min-h-[1.125rem]"}>
               {buttonDisabled &&
                 (() => {
+                  if (step === SPORT_STEP) {
+                    // The second question can start below a small phone's
+                    // screen, so the line under it says there is one.
+                    return (
+                      <p className="text-xs text-muted-foreground">
+                        {activityConfirmed
+                          ? "Choose your lifting goal to continue."
+                          : "Choose how you train to continue."}
+                      </p>
+                    );
+                  }
                   if (step === 1 && !usualDaysOnRunStep && !usualDaysHold) {
                     return (
                       <p className="text-xs text-muted-foreground">
@@ -3720,59 +3817,30 @@ export default function Onboarding() {
                     }
                     // The race and the goal are asked on their own screen.
                     if (step === 3 && runPlanAhead) return null;
-                    const missing: string[] = [];
-                    if (
-                      runFrequency !== "none" &&
-                      runMode === "race_prep" &&
-                      raceEntry === undefined
-                    ) {
-                      missing.push("whether this is a race or on your own");
-                    }
-                    if (
-                      runFrequency !== "none" &&
-                      runMode === "race_prep" &&
-                      racePreview.status === "invalid"
-                    ) {
-                      missing.push("a future race date");
-                    }
-                    if (
-                      runFrequency !== "none" &&
-                      runMode === "race_prep" &&
-                      raceClimbM === null
-                    ) {
-                      missing.push("race elevation");
-                    }
-                    if (!runningStartValid && !runningLongestKmOff) {
-                      missing.push(
-                        "your current weekly and longest run minutes"
-                      );
-                    }
-                    if (recentRace && "error" in recentRace) {
-                      missing.push("a valid recent race time");
-                    }
-                    if (recentRaceBenchmark && recentRaceAge === null) {
-                      missing.push("when your race was");
-                    }
-                    if (usualDaysOnRunStep && !usualDaysHold) {
-                      missing.push(
-                        `at least ${fewestDays} training ${fewestDays === 1 ? "day" : "days"}`
-                      );
-                    }
-                    if (missing.length === 0) {
-                      // Both boxes are filled and do not agree: nothing is
-                      // missing, so the foot asks what the field asks.
-                      return runningLongestKmOff ? (
-                        <p className="text-xs text-muted-foreground">
-                          Check your longest run’s time and distance to
-                          continue.
-                        </p>
-                      ) : null;
-                    }
-                    return (
-                      <p className="text-xs text-muted-foreground">
-                        Complete {andList(missing)} to continue.
-                      </p>
-                    );
+                    /* The first thing still missing, in the order the
+                       screen asks, one at a time: all of them in one
+                       sentence was too long to follow. */
+                    let next: string | null = null;
+                    if (asksRace && raceEntry === undefined)
+                      next = "Say if it’s a race or on your own to continue.";
+                    else if (asksRace && racePreview.status === "invalid")
+                      next = "Choose a future race date to continue.";
+                    else if (runningLongestKmOff)
+                      next =
+                        "Check your longest run’s time and distance to continue.";
+                    else if (!runningStartValid)
+                      next = `${runningWeekMinutes !== "" && runningLongestMinutes !== "" ? "Check" : "Add"} your minutes a week and longest run to continue.`;
+                    else if (asksRace && raceClimbM === null)
+                      next = "Check the race’s climb to continue.";
+                    else if (recentRace && "error" in recentRace)
+                      next = "Check your recent race time to continue.";
+                    else if (recentRaceBenchmark && recentRaceAge === null)
+                      next = "Say when your recent race was to continue.";
+                    else if (usualDaysOnRunStep && !usualDaysHold)
+                      next = `Pick at least ${fewestDays} training ${fewestDays === 1 ? "day" : "days"} to continue.`;
+                    return next ? (
+                      <p className="text-xs text-muted-foreground">{next}</p>
+                    ) : null;
                   }
                   if (step === 4 && injuries.length === 0) {
                     return (
@@ -3806,6 +3874,13 @@ export default function Onboarding() {
                   return null;
                 })()}
             </div>
+          )}
+          {/* Google Analytics may run from this step on, so its line and
+              Turn off stand where they are read before I agree, whatever
+              the phone's size: last among the words above, they were under
+              the button until someone scrolled. */}
+          {step === HEALTH_CONSENT_STEP && (
+            <AnalyticsNotice off={analyticsOff} onTurnOff={turnOffAnalytics} />
           )}
           {step === 7 && !user && (
             <p className="text-sm text-muted-foreground">

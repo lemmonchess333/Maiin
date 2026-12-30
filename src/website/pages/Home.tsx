@@ -10,7 +10,9 @@ import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import homeToday from "@/website/screens/home-today.webp";
 import challengeBoard from "@/website/screens/challenge-board.webp";
+import { DOWNLOAD_LINE } from "@/website/downloadLines";
 import { sitePage } from "@/website/sitePages";
+import { BEFORE_RELEASE } from "@/website/switches";
 import { usePageHead } from "@/website/usePageHead";
 import { landingHead } from "@/website/websiteHead";
 import { useLandingContext } from "@/website/useLandingContext";
@@ -68,7 +70,9 @@ export default function Home() {
           <div className="max-w-[36rem] space-y-3">
             {note === "space" && (
               <p className="p-3 rounded-xl bg-stage-raised text-sm font-semibold">
-                Get Tropos on your iPhone to open this Space.
+                {BEFORE_RELEASE
+                  ? "This Space opens in the Tropos app, which isn’t on the App Store yet."
+                  : "Get Tropos on your iPhone to open this Space."}
               </p>
             )}
             {note === "fromEmail" && (
@@ -90,7 +94,7 @@ export default function Home() {
             <div className="flex flex-wrap items-center gap-x-5">
               <AppStoreBadge />
               <p className="text-sm text-stage-muted">
-                Free to download. Pro is optional.
+                {DOWNLOAD_LINE} Pro is optional.
               </p>
             </div>
           </div>

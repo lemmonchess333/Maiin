@@ -1592,7 +1592,7 @@
       },
       "retentionWindow": "365 days post-deletion (then full removal)",
       "reviewedBy": "R1A-Deletion-Chunk1.1",
-      "reason": "Minimises reports about the deleted account, clears reportAuthority, and sets a Date expiry 365 days after deletion. Uses the approved no-HMAC fallback: no target UID/hash is retained."
+      "reason": "Minimises reports about the deleted account, deletes their reportAuthority records (with the words and photo paths each was made about, and anything a moderator or the word filter hid and kept to put back), and sets a Date expiry 365 days after deletion. Uses the approved no-HMAC fallback: no target UID/hash is retained."
     },
     {
       "key": "reportsByMe",

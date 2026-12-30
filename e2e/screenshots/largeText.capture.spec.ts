@@ -138,6 +138,7 @@ const SETTINGS_PAGES = [
   "coach-voice",
   "units-appearance",
   "support-legal",
+  "credits",
 ] as const;
 
 const START = { latitude: 51.5074, longitude: -0.1657 };
@@ -786,6 +787,20 @@ test.describe("large text", () => {
       await page.waitForTimeout(500);
       await measure(page, "trial-offer", width, found);
 
+      expect(found).toEqual([]);
+    });
+
+    test(`the help and legal pages, signed out, at ${width}px`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await sizeTo(page, { width, height, touch });
+      const found: string[] = [];
+      for (const route of ["support", "terms", "privacy"]) {
+        await page.goto(route);
+        await ready(page, page.getByRole("heading", { level: 1 }).first());
+        await measure(page, route, width, found);
+      }
       expect(found).toEqual([]);
     });
 

@@ -10,6 +10,7 @@ import {
   ROLLING_GOAL_NAMES,
   type RollingGoal,
 } from "@/features/program/rollingPlan";
+import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { resolveRunCoverPhoto } from "@/lib/planPhotos";
 import PlanCardRow from "./PlanCardRow";
 import { planRunDaysLine } from "@/lib/planRunDaysLine";
@@ -71,6 +72,7 @@ export default function RollingPlanCard({
       }),
     [goal, profile, programState, monthRuns, recentLayoff, today]
   );
+  const unit = resolveDistanceUnit(profile.preferredDistanceUnit);
   const cover = resolveRunCoverPhoto({ rollingGoal: goal });
   return (
     <Card
@@ -102,7 +104,7 @@ export default function RollingPlanCard({
         </h3>
       </div>
       <p className="text-sm text-muted-foreground">
-        {rollingPlanLine(goal, profile.runningBaseline)}
+        {rollingPlanLine(goal, profile.runningBaseline, unit)}
       </p>
       {runDaysLine && (
         <p className="text-sm text-muted-foreground">{runDaysLine}</p>

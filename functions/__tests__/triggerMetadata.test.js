@@ -119,6 +119,15 @@ const EXPECTED = {
     schedule: "0 * * * *",
     timeoutSeconds: 540,
   },
+  // The morning email when a scheduled job failed or stopped
+  // (lib/jobWatch.js), clear of the jobs it watches.
+  dailyJobWatch: {
+    kind: "schedule",
+    maxInstances: 1,
+    secrets: ["RESEND_API_KEY"],
+    schedule: "20 6 * * *",
+    timeoutSeconds: 540,
+  },
   deleteMyAccount: {
     kind: "callable",
     maxInstances: 100,
@@ -527,6 +536,25 @@ const EXPECTED = {
     kind: "callable",
     maxInstances: 10,
     secrets: [],
+  },
+  // The moderation page's hidden posts and comments, and its Put back.
+  listHiddenContent: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
+  decideHiddenContent: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
+  onReportAuthorityDeleted: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    eventType: "providers/cloud.firestore/eventTypes/document.delete",
+    resource:
+      "projects/{project}/databases/(default)/documents/reportAuthority/{reportId}",
   },
   liftRestriction: {
     kind: "callable",

@@ -22,8 +22,9 @@
  *     credit, or delete one, could move the total everyone reads.
  *   - hiddenPosts (App1 Q38): the owner reads, hides and unhides; the
  *     record is an id and a time; nobody else reads or writes it.
- *   - spaces/{id}/posts/{id}/likes and comments: any signed-in user reads;
- *     no client writes — not the liker, not the post's author.
+ *   - spaces/{id}/posts/{id}/likes and comments: any signed-in user reads,
+ *     a comment only while its post is up; no client writes — not the
+ *     liker, not the post's author.
  *
  * Same emulator-gated harness as the sibling specs, with its own projectId
  * so a parallel worker's clearFirestore() cannot wipe these seeds.
@@ -37,8 +38,10 @@ import {
 } from "@firebase/rules-unit-testing";
 import { readFileSync } from "node:fs";
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -91,6 +94,11 @@ suite(
     const seed = (path: string, data: Record<string, unknown>) =>
       env.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(doc(ctx.firestore(), path), data);
+      });
+
+    const unseed = (path: string) =>
+      env.withSecurityRulesDisabled(async (ctx) => {
+        await deleteDoc(doc(ctx.firestore(), path));
       });
 
     describe("settings/emailState — server writes only (App1 Q55)", () => {
@@ -479,6 +487,17 @@ suite(
         }
         await assertFails(getDoc(doc(asAnon(), like)));
         await assertFails(getDoc(doc(asAnon(), comment)));
+      });
+
+      it("nobody reads a comment while its post is down", async () => {
+        const db = asOther();
+        const comments = `${post}/comments`;
+        await assertSucceeds(getDocs(collection(db, comments)));
+        await unseed(post);
+        for (const reader of [asOwner(), db]) {
+          await assertFails(getDoc(doc(reader, comment)));
+          await assertFails(getDocs(collection(reader, comments)));
+        }
       });
 
       it("no client writes a like — not the liker, not the post's author", async () => {

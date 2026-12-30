@@ -61,19 +61,24 @@ nobody creates public spaces.
 
 Operator runbook:
 
-- **Before the first Tropos Team post:** set
-  `system/config.officialUids = ["<your-uid>"]` in the Firebase
-  Console (array of strings). Without it, `official`/`pinned` writes
-  are rules-denied for everyone — fails closed by design.
-- **Seed each space** with 2–3 pinned Team posts (intro prompt,
-  starter question, tips) and post weekly per room until organic
-  density arrives — the Spc1c cold-start commitment. Member counts
+- **A Tropos Team post is made in two steps:** write it in the app like
+  any post, then in the Firebase console open `spaces/{id}/posts`, the
+  post, and add the booleans `official` and `pinned`, both `true`. The app
+  has no button for either, and the callable that publishes a post takes
+  neither.
+- **Seed each topic Space** with 2–3 Team posts (intro prompt, starter
+  question, tips), the first of them pinned, and post weekly per room until
+  organic density arrives — the Spc1c cold-start commitment. Launch list,
+  console check 19, has the steps. Member counts
   stay hidden below `SPACE_MEMBER_COUNT_MIN_VISIBLE` ("New space").
 - **Space photos:** drop `space-<id>.webp` files into
   `src/assets/editorial/` (see its README) — cards/headers switch
   from tinted bands to photography on the next build.
-- **Moderation levers:** officials can pin and delete any post
-  (rules-backed); reports arrive with `targetType: "space_post"`;
+- **Moderation levers:** a post is taken down from its report on the
+  moderation page. `system/config.officialUids` (an array of uids) lets the
+  rules accept a pin or a delete of any post from those accounts, but no
+  screen does either, so it is not needed today. Reports arrive with
+  `targetType: "space_post"`;
   the S4e restricted-uid rail applies to space writes.
 - **Adding/merging spaces:** edit `spaceDefs.ts` + the
   `isKnownSpaceId` rules allowlist + `functions/lib/spaceIds.js` —

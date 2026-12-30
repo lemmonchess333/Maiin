@@ -2,6 +2,7 @@ import { useId } from "react";
 import { ChevronRight } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { fiveKLine, NEXT_GOALS } from "@/features/program/starterNextGoals";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { cn } from "@/lib/utils";
 import { PRESS_CARD } from "@/components/ui/buttonClasses";
 
@@ -64,6 +65,7 @@ export default function StarterNextGoals({
   /** The visible heading that names the group, where there is one. */
   labelledBy?: string;
 }) {
+  const unit = useDistanceUnit();
   return (
     <div
       role="group"
@@ -78,8 +80,8 @@ export default function StarterNextGoals({
           name={goal.name}
           line={
             goal.path.endsWith("goal=5k")
-              ? fiveKLine(goal.line, fiveKSeconds)
-              : goal.line
+              ? fiveKLine(goal.line(unit), fiveKSeconds)
+              : goal.line(unit)
           }
           onSelect={() => {
             haptic();

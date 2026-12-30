@@ -14,7 +14,8 @@
 /** troposfit.com: the website, and the address every shared link names. */
 export const PUBLIC_APP_ORIGIN = "https://troposfit.com";
 
-/** Tropos on the App Store (Apple ID 6762416918, docs/app-store/listing.md).
+/** Tropos on the App Store (Apple ID 6762416918,
+ *  docs/app-store/submission-pack.md).
  *  The address takes each visitor to their own country's store. It opens
  *  the listing once the app is released; until then Apple says the app is
  *  not available. */

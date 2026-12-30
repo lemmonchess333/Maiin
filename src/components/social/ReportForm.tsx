@@ -16,6 +16,9 @@
  * Report — the reporter has to explicitly opt in to severing the
  * relationship.
  *
+ * Once the report is in, ReportReceived says so: here, in place of the
+ * form, or wherever `onReceived` takes it.
+ *
  * The form is the whole of the report UI, without a frame: ReportModal
  * puts it in a centred dialog, and the comment sheets put it in place of
  * their list (a dialog cannot be layered over a sheet: the sheet takes the
@@ -37,10 +40,12 @@ import { useHiddenActivities } from "@/hooks/useHiddenActivities";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import { toast } from "@/lib/toast";
 import { REPORT_CATEGORY_OPTIONS as CATEGORIES } from "@/lib/reportCategories";
+import type { ReportReceipt } from "@/lib/reportReceipt";
 import { Flag } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
+import ReportReceived from "./ReportReceived";
 
 const FREEFORM_MAX = 500;
 
@@ -69,8 +74,11 @@ export interface ReportFormProps {
    *  the profile IS the user. ActivityCard / comment surfaces pass
    *  the content author's uid. */
   targetAuthorUid?: string;
-  /** Called on Cancel, and after a submit that went through. */
+  /** Called on Cancel, on Done, and after a submit with no report in it. */
   onClose: () => void;
+  /** Shows the confirmation somewhere that outlives this form. Without it
+   *  the confirmation takes the form's place. */
+  onReceived?: (uid: string, receipt: ReportReceipt) => void;
   /** Id for the heading, so a frame can name itself by it. */
   headingId?: string;
 }
@@ -80,6 +88,7 @@ export default function ReportForm({
   targetId,
   targetAuthorUid,
   onClose,
+  onReceived,
   headingId,
 }: ReportFormProps) {
   const uid = useUid();
@@ -94,6 +103,7 @@ export default function ReportForm({
   const [doHide, setDoHide] = useState(true);
   const [doBlock, setDoBlock] = useState(false);
   const [sending, setSending] = useState(false);
+  const [received, setReceived] = useState<ReportReceipt | null>(null);
 
   const activeCategory = CATEGORIES.find((c) => c.value === category) ?? null;
   // Submit disabled if no category picked OR nothing checked OR
@@ -116,6 +126,7 @@ export default function ReportForm({
     const done: string[] = [];
     // Why the report was not filed, when sending it again would not help.
     let refused: string | null = null;
+    let filed = false;
     let blocked = false;
     let hidden = false;
     setSending(true);
@@ -136,7 +147,7 @@ export default function ReportForm({
             hideFromFeed: effectiveHide,
             blockAuthor: wantsBlock,
           }));
-          done.push("Report submitted");
+          filed = true;
         } catch (e) {
           refused = reportRefusal(e);
           if (!refused) throw e;
@@ -162,7 +173,19 @@ export default function ReportForm({
         toast.error(done.length > 0 ? `${sentence(done)} ${refused}` : refused);
       } else {
         haptic("success");
-        toast.success(sentence(done));
+        if (filed) {
+          const receipt = {
+            targetType,
+            category,
+            subReason,
+            alsoDone: done.length > 0 ? sentence(done) : null,
+          };
+          if (!onReceived) {
+            setReceived(receipt);
+            return;
+          }
+          onReceived(uid, receipt);
+        } else toast.success(sentence(done));
       }
       onClose();
     } catch {
@@ -172,6 +195,15 @@ export default function ReportForm({
       setSending(false);
     }
   }
+
+  if (received)
+    return (
+      <ReportReceived
+        receipt={received}
+        onClose={onClose}
+        headingId={headingId}
+      />
+    );
 
   return (
     <div>
@@ -186,8 +218,9 @@ export default function ReportForm({
         </h3>
       </div>
 
-      {/* Category picker (top-level) */}
-      <fieldset className="mt-4 space-y-2">
+      {/* Category picker (top-level). A fieldset is as wide as its longest
+          word unless told otherwise, and large text cut it off. */}
+      <fieldset className="mt-4 min-w-0 space-y-2">
         <legend className="text-sm text-muted-foreground">
           Why are you reporting this {noun}?
         </legend>
@@ -211,11 +244,13 @@ export default function ReportForm({
                 }}
                 className={cn(
                   optionTile(isSelected, "card"),
-                  "flex w-full min-h-[48px] items-center justify-between gap-3 text-left px-3.5 py-2.5 rounded-xl text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  "flex w-full min-h-[48px] items-center justify-between gap-[12px] text-left px-[14px] py-2.5 rounded-xl text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   "motion-safe:transition-colors"
                 )}
               >
-                {c.label}
+                <span className="min-w-0 hyphens-auto break-words">
+                  {c.label}
+                </span>
                 <OptionMark picked={isSelected} />
               </button>
             );
@@ -227,7 +262,7 @@ export default function ReportForm({
           that have sub-reasons. "Other" deliberately has none — the
           freeform note covers the unstructured case. */}
       {activeCategory && activeCategory.subReasons.length > 0 ? (
-        <fieldset className="mt-3 space-y-2">
+        <fieldset className="mt-3 min-w-0 space-y-2">
           <SectionLabel as="legend">More specifically</SectionLabel>
           <div
             role="radiogroup"
@@ -314,7 +349,7 @@ export default function ReportForm({
         </div>
       ) : null}
 
-      <div className="flex gap-2 mt-4">
+      <div className="flex flex-wrap gap-2 mt-4">
         <Button onClick={onClose} variant="secondary" className="flex-1">
           Cancel
         </Button>

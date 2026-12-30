@@ -12,13 +12,15 @@ no SPA, no external requests) so those URLs resolve:
 | ------- | --------------------------- | --------------------------------------------- |
 | Terms   | `public/legal/terms.html`   | generated from `src/pages/TermsOfService.tsx` |
 | Privacy | `public/legal/privacy.html` | generated from `src/pages/PrivacyPolicy.tsx`  |
-| Support | `public/legal/support.html` | new — contact + FAQ, `support@troposfit.com`  |
+| Support | `public/legal/support.html` | contact, reports and FAQ, by hand             |
 
 They live under `public/legal/` (not `public/`) so they never collide
 with the SPA's own client-side `/terms` and `/privacy` routes. Vite
 copies `public/**` verbatim into the build, so no `vite.config.ts` /
 deploy change was needed. They cross-link each other with **relative**
 filenames, so they work wherever the three files are hosted together.
+Each names its page on troposfit.com as the canonical one, so a search
+shows that and not the preview's copy.
 
 ## Where they resolve now (verify immediately)
 
@@ -62,5 +64,6 @@ written by hand: run `npm run legal:sync` after changing
 `scripts/legal-pages.test.ts` fails while either copy says something its
 page doesn't. They used to be transcribed by hand, and by October 2026
 the privacy copy was five months behind, still promising deletion
-"within 30 days". The support page is written by hand; it has no in-app
-counterpart.
+"within 30 days". The support page is written by hand. The in-app
+page is `src/pages/Support.tsx`; what both say about reporting something and
+about confirming your age is held word for word by the same test.

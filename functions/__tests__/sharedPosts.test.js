@@ -424,6 +424,7 @@ describe("a held post past its author's day", () => {
       withheld: 0,
       over: 2,
       failed: 0,
+      copiesEnded: 0,
     });
   });
 });

@@ -74,17 +74,17 @@ describe("removeObjectionableSpacePost", () => {
     ["body", { body: "this route sucks" }],
     ["title", { title: "shit weather" }],
     ["authorName", { authorName: "shit head" }],
-  ])("removes a new post whose %s trips the filter", async (field, change) => {
+  ])("holds a new post whose %s trips the filter", async (field, change) => {
     const bad = post(change);
     const db = memoryFirestore({ [POST]: bad });
     const { result, logger } = await run(db, { before: null, after: bad });
-    expect(result).toEqual({ removed: true, field });
+    expect(result).toEqual({ removed: true, held: true, field });
     expect(db.data.has(POST)).toBe(false);
     // The log line says which post and field, and carries no text.
     expect(logger.lines).toEqual([
       [
         "onSpacePostWritten.auto_remove",
-        { path: POST, authorId: "author-1", field },
+        { path: POST, authorId: "author-1", field, held: true },
       ],
     ]);
   });
@@ -129,13 +129,14 @@ describe("removeObjectionableSpacePost", () => {
     });
     const db = memoryFirestore({ [POST]: heavy });
     const { result, logger } = await run(db, { before: null, after: heavy });
-    expect(result).toEqual({ removed: true, field: "size" });
-    expect(db.data.has(POST)).toBe(false);
+    expect(result).toEqual({ removed: true, held: false, field: "size" });
+    // Nothing of it is kept.
+    expect([...db.data.keys()]).toEqual([]);
     expect(logger.lines[0][1]).toMatchObject({ path: POST, field: "size" });
   });
 
-  it("removes the likes and comments under a removed post", async () => {
-    const bad = post({ body: "sucks" });
+  it("removes the likes and comments under a post past the limit", async () => {
+    const bad = post({ activity: { type: "run", note: "y".repeat(70_000) } });
     const db = memoryFirestore({
       [POST]: bad,
       [`${POST}/likes/u2`]: { createdAt: 1 },

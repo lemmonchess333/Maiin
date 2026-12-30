@@ -10,6 +10,7 @@ import {
   kgToLb,
   lbToKg,
   resolveBodyWeightUnit,
+  weeklyPaceText,
 } from "@/lib/weightUnits";
 import { AGE_YEARS, parseAgeYears } from "@/lib/bodyMetrics";
 import { profileAge } from "@/lib/age";
@@ -296,10 +297,8 @@ export default function NutritionSection({
         logged,
       })
     : null;
-  const displayRate = (kgPerWeek: number) =>
-    (rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek).toFixed(2);
-  /* Under 0.005 the pace prints as 0.00: "the 0.00 kg/wk you picked" is
-     nobody's choice of words for holding a weight. */
+  /* "The 0 kg a week you picked" is nobody's choice of words for holding a
+     weight. */
   const holdsWeight = (kgPerWeek: number) => Math.abs(kgPerWeek) < 0.005;
   const paceLabel = (kgPerWeek: number) =>
     `${formatSigned(rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek, 2)} ${rateUnit}/wk`;
@@ -555,8 +554,7 @@ export default function NutritionSection({
                         white on the selected fill; its size and weight
                         make it the second line. */}
                       <span className="text-caption font-normal font-mono tabular-nums mt-0.5">
-                        {rateUnit === "lb" ? displayRate(r.value) : r.value}{" "}
-                        {rateUnit}/wk
+                        {weeklyPaceText(r.value, rateUnit)}
                       </span>
                     </span>
                   ),
@@ -571,18 +569,10 @@ export default function NutritionSection({
           <div className="rounded-xl bg-muted/12 dark:bg-muted/30 p-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <span className="text-xs text-muted-foreground">
               {goalPlan.direction === "lose"
-                ? "Losing"
+                ? "To lose weight"
                 : goalPlan.direction === "gain"
-                  ? "Gaining"
-                  : "Maintaining"}
-              {" → "}
-              <span className="text-foreground font-medium">
-                {goalPlan.fitnessGoal === "lean bulk"
-                  ? "Lean bulk"
-                  : goalPlan.fitnessGoal === "cut"
-                    ? "Cut"
-                    : "Recomp"}
-              </span>
+                  ? "To gain weight"
+                  : "To hold your weight"}
             </span>
             {profile.customCalorieTarget ? (
               <span className="ml-auto text-xs text-muted-foreground">
@@ -718,7 +708,11 @@ export default function NutritionSection({
                       "steady weight"
                     ) : (
                       <span className="whitespace-nowrap font-mono tabular-nums">
-                        {paceLabel(drift.intendedRateKgPerWeek)}
+                        {weeklyPaceText(
+                          Math.abs(drift.intendedRateKgPerWeek),
+                          rateUnit
+                        )}{" "}
+                        a week
                       </span>
                     )}{" "}
                     you picked.

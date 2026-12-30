@@ -135,7 +135,9 @@ test.describe("lose fat with a goal weight", () => {
           .getByRole("radiogroup", { name: "Weekly pace" })
           .getByRole("radio", { checked: true })
       ).toContainText("Relaxed");
-      await expect(page.getByText(/^Losing → Cut$/)).toBeVisible();
+      await expect(
+        page.getByText("To lose weight", { exact: true })
+      ).toBeVisible();
 
       // The target, under maintenance, and the same one the review showed.
       const maintenance = await chainValue(page, "Base daily burn");

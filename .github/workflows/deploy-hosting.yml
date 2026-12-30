@@ -95,6 +95,11 @@ jobs:
           # price and no buy button (canSellInThisBuild). Hosting only: the
           # GitHub Pages preview does not sell.
           VITE_REVENUECAT_WEB_PURCHASE_TOKEN: ${{ vars.REVENUECAT_WEB_PURCHASE_TOKEN }}
+          # Until the app is on the App Store its listing does not open, so
+          # the site says it is not out yet and links to nothing
+          # (src/website/switches.ts). On release day the owner sets the
+          # repository variable APP_RELEASED to on and runs Deploy production.
+          VITE_BEFORE_RELEASE: ${{ vars.APP_RELEASED != 'on' && 'on' || '' }}
           # The signed iPhone app's application-identifier prefix, so
           # troposfit.com's invite, post and Space links open the app
           # (docs/ios-invite-links.md). It is the Team ID: the signing log of

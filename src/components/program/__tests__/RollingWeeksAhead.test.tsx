@@ -255,11 +255,15 @@ describe("RollingPlanCard", () => {
      run now is theirs to skip. */
   it("says Keep fit starts from the running they do only where they gave it", () => {
     const { profile, programState } = rollingPlan("keep_fit");
-    const card = (weeklyMinutes: number | null) => (
+    const card = (
+      weeklyMinutes: number | null,
+      preferredDistanceUnit: "km" | "mi" = "km"
+    ) => (
       <RollingPlanCard
         goal="keep_fit"
         profile={{
           ...profile,
+          preferredDistanceUnit,
           runningBaseline: weeklyMinutes
             ? {
                 version: 1,
@@ -284,6 +288,8 @@ describe("RollingPlanCard", () => {
     rerender(card(null));
     expect(screen.queryByText(/the running you do now/)).toBeNull();
     expect(screen.getByText(/long run of 10 km/)).toBeInTheDocument();
+    rerender(card(null, "mi"));
+    expect(screen.getByText(/long run of 6\.2 mi/)).toBeInTheDocument();
   });
 
   it("names the goal and what its weeks hold, with the weeks ahead under them", () => {
