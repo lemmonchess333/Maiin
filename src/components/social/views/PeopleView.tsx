@@ -324,7 +324,7 @@ export default function PeopleView({
                   No matches for &ldquo;{searchQuery.trim()}&rdquo;
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Try a full name.
+                  Search starts from the first name. Try their full name.
                 </p>
               </div>
             )}

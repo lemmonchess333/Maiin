@@ -22,7 +22,7 @@ const {
 } = require("../lib/reportAlert");
 const { sendViaResend } = require("../email/accountEmails");
 
-const QUEUE = "https://troposfit.com/admin/moderation";
+const QUEUE = "https://lemmonchess333.github.io/Maiin/admin/moderation";
 const REPORT = {
   reportId: "rep-1",
   targetType: "space_post_comment",
@@ -54,11 +54,23 @@ describe("where the alert goes", () => {
     ).toBe("mod@troposfit.com");
   });
 
-  it("links to the queue on the app's origin, with or without a slash", () => {
-    expect(moderationQueueUrl("https://troposfit.com/")).toBe(QUEUE);
-    expect(moderationQueueUrl("https://lemmonchess333.github.io/Maiin")).toBe(
-      "https://lemmonchess333.github.io/Maiin/admin/moderation"
-    );
+  it("links to the moderation page where one opens: the preview site", () => {
+    // The marketing site has no moderation page, whatever the app's public
+    // address is set to.
+    expect(
+      moderationQueueUrl({ PUBLIC_APP_BASE_URL: "https://troposfit.com/" })
+    ).toBe(QUEUE);
+    expect(moderationQueueUrl({ MODERATION_PAGE_URL: "" })).toBe(QUEUE);
+  });
+
+  it("follows MODERATION_PAGE_URL when it is a web address", () => {
+    expect(
+      moderationQueueUrl({
+        MODERATION_PAGE_URL: " https://app.example.com/admin/moderation ",
+      })
+    ).toBe("https://app.example.com/admin/moderation");
+    for (const wrong of ["app.example.com", "javascript:alert(1)", "https://"])
+      expect(moderationQueueUrl({ MODERATION_PAGE_URL: wrong })).toBe(QUEUE);
   });
 });
 
@@ -83,6 +95,35 @@ describe("what the alert says", () => {
     expect(html).toContain(`href="${QUEUE}"`);
     expect(html).toContain("rep-1");
     expect(html).toContain("reviewed within 24 hours");
+  });
+
+  it.each(["Child safety", "Intimate image shared without consent"])(
+    "says in the subject that a report is urgent: %s",
+    (subReason) => {
+      const { subject: s, html: urgent } = buildReportAlertEmail({
+        ...REPORT,
+        category: "inappropriate",
+        subReason,
+        targetType: "activity",
+        queueUrl: QUEUE,
+      });
+      expect(s).toBe(`Urgent report: ${subReason} (an activity in the feed)`);
+      expect(urgent).toContain("An urgent report is waiting for review");
+      expect(urgent).toContain(`Inappropriate content: ${subReason}`);
+      expect(html).not.toContain("urgent");
+    }
+  );
+
+  it("says how long there is to take an intimate image down", () => {
+    const said = (subReason) =>
+      buildReportAlertEmail({
+        ...REPORT,
+        category: "inappropriate",
+        subReason,
+        queueUrl: QUEUE,
+      }).html.includes("48 hours");
+    expect(said("Intimate image shared without consent")).toBe(true);
+    expect(said("Child safety")).toBe(false);
   });
 
   it("escapes the note: it is user input in an HTML email", () => {

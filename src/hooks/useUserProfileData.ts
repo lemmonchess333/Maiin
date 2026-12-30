@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   collection,
   doc,
@@ -234,8 +234,11 @@ export function useUserProfileData(uid: string, viewerUid: string | null) {
      read yet would be drawn as a week with nothing shared. */
   const [weeks, setWeeks] = useState<PostsState>(POSTS_LOADING);
   const [attempt, setAttempt] = useState(0);
+  /** Whose page is open, for a read asked for outside the effect. */
+  const openUid = useRef(uid);
 
   useEffect(() => {
+    openUid.current = uid;
     let cancelled = false;
     const live = () => !cancelled;
 
@@ -418,6 +421,17 @@ export function useUserProfileData(uid: string, viewerUid: string | null) {
     setFollowers((n) => (n === null ? n : Math.max(0, n + delta)));
   }, []);
 
+  /** Read again, for a follow the count may hold already: they accepted a
+   *  request while the page still said it was waiting. */
+  const recountFollowers = useCallback(() => {
+    if (!uid) return;
+    getFollowCounts(uid, isOwn)
+      .then((counts) => {
+        if (openUid.current === uid) setFollowers(counts.followers);
+      })
+      .catch(() => {});
+  }, [uid, isOwn]);
+
   /** Accepting their request from the page: they follow one more. */
   const adjustFollowing = useCallback((delta: number) => {
     setFollowingCount((n) => (n === null ? n : Math.max(0, n + delta)));
@@ -443,6 +457,7 @@ export function useUserProfileData(uid: string, viewerUid: string | null) {
     weeksFailed: weeks.failed,
     retry,
     adjustFollowers,
+    recountFollowers,
     adjustFollowing,
   };
 }

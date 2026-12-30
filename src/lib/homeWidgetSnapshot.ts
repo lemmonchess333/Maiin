@@ -14,7 +14,12 @@
  * so the widget turns over at midnight with the app asleep. The widget
  * dims either once the snapshot is a day old (W8d).
  */
-import type { TodayRun, TodaySession, NextSession } from "@/lib/todaySession";
+import type {
+  DoneRun,
+  TodayRun,
+  TodaySession,
+  NextSession,
+} from "@/lib/todaySession";
 import type { WorkoutDay } from "@/features/program/programTypes";
 import type { RestContext } from "@/features/program/restTime";
 import type { HeroLine } from "@/lib/homeHero";
@@ -29,6 +34,7 @@ import {
 import { cardSessionMinutes } from "@/features/program/expressSession";
 import { liftCardTitle } from "@/lib/liftDayLabel";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { finishedRunName } from "@/lib/runLabels";
 import { getScheduledRunStatus, isNotThisWeek } from "@/lib/scheduledRunStatus";
 import { raceDistanceInSentence } from "@/lib/runProgrammeViewModel";
 import {
@@ -162,6 +168,8 @@ function liftPiece(
 
 function runPiece(
   run: TodayRun | null,
+  /** A free run done today, which the piece is then named by. */
+  doneRun: DoneRun | null | undefined,
   freeRunLine: HeroLine | null,
   unit: DistanceUnit,
   todayKey: string
@@ -185,10 +193,17 @@ function runPiece(
   const status = runDay ? getScheduledRunStatus(runDay) : "planned";
   return {
     sport: "run",
-    title: (template && run?.name) || "Free run",
+    title: doneRun
+      ? finishedRunName(doneRun.distanceM, unit)
+      : (template && run?.name) || "Free run",
     focus,
     minutes,
-    status: run?.completed ? "done" : status === "skipped" ? "skipped" : "open",
+    status:
+      run?.completed || doneRun
+        ? "done"
+        : status === "skipped"
+          ? "skipped"
+          : "open",
     notThisWeek: !!runDay && isNotThisWeek(runDay),
     link: RUN_DAY_LINK(todayKey),
     art: "run-easy",
@@ -214,7 +229,7 @@ function todayPieces(input: HomeWidgetInput): Piece[] {
   // cannot start, and "1 of 2 done" would count it against the person.
   const ran =
     run && !(run.locked && lifted)
-      ? runPiece(run, freeRunLine, distanceUnit, todayKey)
+      ? runPiece(run, run.done, freeRunLine, distanceUnit, todayKey)
       : null;
   // StackedCTACards: the run leads when running is the aim, and when the
   // lift has no workout to draw.
@@ -234,7 +249,7 @@ function todayPieces(input: HomeWidgetInput): Piece[] {
       )
     );
   if (rest?.kind === "free-run")
-    pieces.push(runPiece(null, freeRunLine, distanceUnit, todayKey));
+    pieces.push(runPiece(null, rest.done, freeRunLine, distanceUnit, todayKey));
   return pieces;
 }
 

@@ -153,8 +153,7 @@ export function useLiftSession({
   const sessionOpen = sessionDayIndex !== null;
   useEffect(() => (sessionOpen ? openLiftSession() : undefined), [sessionOpen]);
   // PROGRAM-FLEX-01: Express Session chooser target + chosen variant.
-  // The chooser only opens when a budget would actually change the day
-  // (expressChoices > 1); otherwise Start workout stays one tap.
+  // The chooser opens only when asked for; Start workout stays one tap.
   const [expressChooserDay, setExpressChooserDay] = useState<number | null>(
     null
   );

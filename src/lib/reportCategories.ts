@@ -5,7 +5,10 @@
  * Child safety, Promotes eating disorders and Illegal content sit under
  * Inappropriate content, and Copyright under Impersonation beside Brand or
  * organisation: the kinds of harm the Online Safety Act names, which the
- * legal audit found the list lacked.
+ * legal audit found the list lacked. Child safety and an intimate image
+ * shared without consent are the two the server treats as urgent
+ * (URGENT_SUB_REASONS in functions/lib/reportTargets.js), so their words
+ * change there and here together.
  *
  * The values are the server's REPORT_CATEGORIES
  * (functions/lib/reportTargets.js), and the report alert email names them
@@ -19,7 +22,7 @@ export interface ReportCategoryOption {
   label: string;
   /** Concrete sub-reasons. Closed set per category — keeps the picker
    *  consistent. The server records any one as it is written (160
-   *  characters at most), so adding one is client-only;
+   *  characters at most), so adding an ordinary one is client-only;
    *  reportTargets.cross.test.ts holds every one to that. */
   subReasons: string[];
 }
@@ -49,6 +52,7 @@ export const REPORT_CATEGORY_OPTIONS: ReportCategoryOption[] = [
     label: "Inappropriate content",
     subReasons: [
       "Sexual or explicit",
+      "Intimate image shared without consent",
       "Child safety",
       "Hateful symbols or slurs",
       "Violent or graphic",

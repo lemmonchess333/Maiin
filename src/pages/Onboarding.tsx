@@ -1992,7 +1992,7 @@ export default function Onboarding() {
         // A link opened while the plan was saving was not the code on
         // the Finish button's form. Keep it for explicit confirmation.
         toast.success(
-          "Your latest invite is saved. Open Social, then Find people to use it."
+          "Your latest invite is saved. Open Social, then Search, to use it."
         );
       } else if (invite) {
         void redeemInviteAfterSetup(invite, user.uid, pendingInviteAtFinish);
@@ -2978,6 +2978,7 @@ export default function Onboarding() {
                   />
                   <UltraDistanceChoice
                     distance={raceDistance}
+                    unit={climbUnit}
                     onChange={(next) => {
                       setRaceDistance(next);
                       forgetPickedRace();

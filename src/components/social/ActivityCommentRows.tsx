@@ -204,7 +204,8 @@ export default function ActivityCommentRows({
                 </button>
               ) : c.authorId ? (
                 // Someone else's comment: Report and Block user (App
-                // Review 1.2), one tap away like the feed card's menu.
+                // Review 1.2), and Delete on your own post, one tap away
+                // like the feed card's menu.
                 <IconButton
                   aria-label={
                     c.authorName

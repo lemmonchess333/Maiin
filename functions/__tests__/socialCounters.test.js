@@ -42,8 +42,17 @@ function makeFirestoreStub({ initial = {}, missingActivity = false } = {}) {
   }
   function makeCollection(path) {
     let autoCounter = 0;
+    // No test here seeds a report, so the read of a comment's pending ones
+    // finds none (commentRemoval.test.js has those).
+    const noDocs = {
+      where: () => noDocs,
+      limit: () => noDocs,
+      _path: path,
+      _empty: true,
+    };
     return {
       _path: path,
+      where: () => noDocs,
       doc(id) {
         if (id === undefined) {
           autoCounter += 1;
@@ -62,6 +71,7 @@ function makeFirestoreStub({ initial = {}, missingActivity = false } = {}) {
       const txn = {
         get: vi.fn(async (ref) => {
           reads.push(ref._path);
+          if (ref._empty) return { docs: [] };
           // Activity-missing shortcut for the "activity not found" tests.
           if (missingActivity && ref._path.startsWith("activities/")) {
             return { exists: false, data: () => null };

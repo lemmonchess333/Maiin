@@ -63,6 +63,7 @@ function makeDay(date: string, overrides: Partial<LayoutDay> = {}): LayoutDay {
     beforeStart: false,
     liftDay: false,
     raceRest: false,
+    restsForRace: false,
     sessions: [],
     slidOut: [],
     skippedHere: [],

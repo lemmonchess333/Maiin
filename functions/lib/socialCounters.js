@@ -29,8 +29,10 @@ const { isBlockedBetweenInTransaction } = require("./blockGuard");
 const {
   assertCanInteractWithActivity, notAccessible,
 } = require("./activityAccess");
+const { pendingReportsOf } = require("./reportedWords");
 const { refusedAddError } = require("./restriction");
 const { publicPhotoUrl, profilePhotoUrl } = require("./publicPhotoUrl");
+const { carriedName } = require("./identityResync");
 const { MAX_DISPLAY_NAME_LENGTH } = require("../profileSanitizer");
 const { MAX_COMMENT_LENGTH } = require("./commentLimit");
 
@@ -42,18 +44,15 @@ const RECENT_PROPS_MAX = 3;
 /**
  * One giver as a post names them: their public name and photo, copied as
  * every social write copies its author's (identityResync carries a new
- * one to these, as it does to comments). Read inside the toggle's
- * transaction.
+ * one to these, as it does to comments), and never a name the word filter
+ * refuses. Read inside the toggle's transaction.
  */
 async function propsGiver(txn, firestore, uid) {
   const profile = await txn.get(
     firestore.collection("users").doc(uid).collection("public").doc("profile")
   );
   const data = (profile.exists && profile.data()) || {};
-  const name =
-    typeof data.displayName === "string" && data.displayName.trim()
-      ? data.displayName.trim().slice(0, MAX_DISPLAY_NAME_LENGTH)
-      : "Athlete";
+  const name = carriedName(data.displayName) || "Athlete";
   const photo = publicPhotoUrl(data.photoURL);
   return { uid, name, ...(photo ? { photoURL: photo } : {}) };
 }
@@ -279,8 +278,10 @@ async function addComment({
 }
 
 /**
- * Delete a comment. Caller must be the comment author. Atomically
- * removes the doc and decrements commentCount.
+ * Delete a comment: its own author may, and so may the author of the post it
+ * is on, who has to be able to take a comment off their own post. Atomically
+ * removes the doc and decrements commentCount. A comment waiting on a report
+ * leaves its words with the report (reportedWords.js).
  */
 async function deleteComment({
   firestore,
@@ -306,7 +307,7 @@ async function deleteComment({
     // otherwise keeps a callable path to delete their old comment (and
     // decrement the counter) on an activity they can no longer see. Gate on
     // parent access FIRST — all reads before any write.
-    await assertCanInteractWithActivity({
+    const activity = await assertCanInteractWithActivity({
       tx: txn,
       firestore,
       activityRef,
@@ -320,9 +321,16 @@ async function deleteComment({
       throw new Error(`deleteComment: comment ${commentId} not found`);
     }
     const data = commentSnap.data();
-    if (!data || data.authorId !== uid) {
+    if (!data || (data.authorId !== uid && activity.authorId !== uid)) {
       throw new Error("deleteComment: not authorized");
     }
+    const reports = await pendingReportsOf({
+      firestore,
+      tx: txn,
+      targetType: "comment",
+      targetId: `${activityId}:${commentId}`,
+    });
+    reports.keep(data.text);
     txn.delete(commentRef);
     txn.update(activityRef, { commentCount: increment(-1) });
   });

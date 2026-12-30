@@ -5,7 +5,13 @@
  * holds (`useProgramEngine`), mocked here.
  */
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import type { ComponentProps } from "react";
 import type WorkoutSessionType from "@/components/WorkoutSession";
@@ -162,6 +168,23 @@ describe("a lift's own page", () => {
     expect(
       screen.getByRole("button", { name: /Skip session/i })
     ).toBeInTheDocument();
+  });
+
+  it("promises a shorter version only on a day that has one", () => {
+    const line = () =>
+      screen.getByRole("button", { name: /Short on time\?/i }).textContent;
+    open("/program/lift/0");
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
+    expect(line()).toBe(
+      "Short on time?Do a shorter version, or go easier today"
+    );
+    cleanup();
+
+    // Two lifts have nothing worth cutting.
+    state.workouts[0].exercises = state.workouts[0].exercises.slice(0, 2);
+    open("/program/lift/0");
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
+    expect(line()).toBe("Short on time?Go easier today");
   });
 
   /* Lift4 (2), (3) and owner call (4): the plan never suggests a swap, and

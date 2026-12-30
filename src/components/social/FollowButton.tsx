@@ -46,15 +46,15 @@ export default function FollowButton({
 }: FollowButtonProps) {
   const uid = useUid();
   /* Shared with every other control that shows this person (a post's
-     Follow link, the People to follow row): one read a session, and a
-     follow from any of them shows here at once. */
+     Follow link, the People to follow row): a follow from any of them
+     shows here at once. Read again each time a profile or list opens. */
   const {
     following: known,
     requested,
     settled,
     busy,
     toggle,
-  } = useFollowState(targetUid);
+  } = useFollowState(targetUid, { readAgain: true });
   // A failed check reads as not following, as it always has here.
   const following = known ?? false;
   /* Following, or asked to (Polish2: an account approves each follower

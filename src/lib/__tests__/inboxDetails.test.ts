@@ -88,6 +88,17 @@ describe("inboxDetail", () => {
     ).toMatchObject({ sport: "lift", title: "Push day" });
   });
 
+  it("names the reader's own session that stayed private to them", async () => {
+    seedFirestore(RUN);
+    const kept = item({ type: "post_kept_private", fromUserId: "" });
+    expect(hasInboxDetail(kept)).toBe(true);
+    expect(await inboxDetail("me", kept)).toEqual({
+      sport: "run",
+      title: "Evening run",
+      comment: undefined,
+    });
+  });
+
   it("gives the comment the notice was sent for, and no other", async () => {
     seedFirestore({
       ...RUN,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   goalDayName,
   goalDayQuestion,
+  goalDayStart,
   raceGoalEntry,
   RACE_GOAL_ENTRY_OPTIONS,
 } from "../raceGoalEntry";
@@ -32,6 +33,14 @@ describe("a race entered, or on your own", () => {
     expect(goalDayQuestion({ distance: "10k" })).toBe("Did you race?");
     expect(goalDayQuestion({ distance: "10k", entry: "own" })).toBe(
       "Ran your 10K?"
+    );
+  });
+
+  it("starts it by the same name", () => {
+    expect(goalDayStart({ distance: "10k" })).toBe("Start race");
+    expect(goalDayStart(null)).toBe("Start race");
+    expect(goalDayStart({ distance: "half", entry: "own" })).toBe(
+      "Start your half marathon"
     );
   });
 

@@ -122,6 +122,13 @@ export default function Social() {
   );
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [searchKind, setSearchKind] = useState<"people" | "spaces">("people");
+  const [spaceQuery, setSpaceQuery] = useState("");
+  /** The search as it always opens: on People, with nothing typed. */
+  const openSearch = useCallback(() => {
+    setSearchKind("people");
+    setSpaceQuery("");
+    setPeopleOpen(true);
+  }, []);
   const findHandledRef = useRef(false);
   useEffect(() => {
     if (tabFromUrl !== "find") {
@@ -130,16 +137,14 @@ export default function Social() {
     }
     if (findHandledRef.current) return;
     findHandledRef.current = true;
-    setSearchKind("people");
-    setPeopleOpen(true);
+    openSearch();
     setParam("tab", "together");
-  }, [tabFromUrl, setParam]);
+  }, [tabFromUrl, setParam, openSearch]);
   const openPeople = useCallback(() => {
     haptic("light");
-    setSearchKind("people");
-    setPeopleOpen(true);
+    openSearch();
     trackSocialEvent("social_tab_selected", { tab: "find" });
-  }, []);
+  }, [openSearch]);
   const closePeople = useCallback(() => setPeopleOpen(false), []);
   useBackDismiss(peopleOpen, closePeople);
 
@@ -301,8 +306,10 @@ export default function Social() {
       }
       actions={
         <>
+          {/* It finds people, Spaces and races, so it is not "Find people":
+              VoiceOver and Voice Control have only this name to go by. */}
           <IconButton
-            aria-label="Find people"
+            aria-label="Search"
             icon={<Search className="size-5" />}
             variant="ghost"
             onClick={openPeople}
@@ -406,7 +413,11 @@ export default function Social() {
           <div className="max-w-lg mx-auto px-4 pt-3 pb-[calc(2rem+var(--safe-bottom))] space-y-4">
             <div className="flex items-center gap-2">
               <IconButton
-                aria-label={searchKind === "people" ? "Close people search" : "Close search"}
+                aria-label={
+                  searchKind === "people"
+                    ? "Close people search"
+                    : "Close search"
+                }
                 icon={<X className="size-5" />}
                 variant="ghost"
                 onClick={() => {
@@ -418,6 +429,7 @@ export default function Social() {
             </div>
             <SegmentedControl
               ariaLabel="Search category"
+              layout="fill-wrap"
               value={searchKind}
               onChange={setSearchKind}
               options={[
@@ -425,7 +437,13 @@ export default function Social() {
                 { value: "spaces", label: "Spaces & races" },
               ]}
             />
-            {searchKind === "spaces" ? <SpacesDirectory searchOnly /> : null}
+            {searchKind === "spaces" ? (
+              <SpacesDirectory
+                searchOnly
+                query={spaceQuery}
+                onQueryChange={setSpaceQuery}
+              />
+            ) : null}
             <PeopleView
               active={peopleOpen && searchKind === "people"}
               blockedUsers={blockedUsers}

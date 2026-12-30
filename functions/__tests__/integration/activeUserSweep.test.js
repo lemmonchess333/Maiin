@@ -68,6 +68,24 @@ suite("the active-user sweep", () => {
     expect(summary.stoppedAtTimeLimit).toBe(false);
   });
 
+  it("reaches every account when it is given no cutoff, trained or not", async () => {
+    await db.doc(`users/${PREFIX}eats`).set({ timezone: "UTC" });
+    const seen = [];
+    await sweep({
+      name: "test",
+      perUser: async (uid) => {
+        seen.push({ uid });
+      },
+    });
+    expect(ours(seen).map((s) => s.uid.slice(PREFIX.length))).toEqual([
+      "eats",
+      "gone",
+      "mid",
+      "new",
+      "old",
+    ]);
+  });
+
   it("stops starting new users at its time limit, and says so", async () => {
     const seen = [];
     const summary = await sweep({

@@ -111,10 +111,17 @@ async function readComment(
     : text;
 }
 
+/** The rows about one session in the feed: each names it. */
+function isAboutPost(n: NotificationItem): boolean {
+  return (
+    n.type === "kudos" || n.type === "comment" || n.type === "post_kept_private"
+  );
+}
+
 /** Whether there is anything to read about `n` past what it says. */
 export function hasInboxDetail(n: NotificationItem): boolean {
   return (
-    ((n.type === "kudos" || n.type === "comment") && Boolean(n.activityId)) ||
+    (isAboutPost(n) && Boolean(n.activityId)) ||
     (n.type === "space_post_comment" && Boolean(n.spaceId && n.postId)) ||
     (n.type === "space_post_like" && Boolean(n.spaceId))
   );
@@ -133,7 +140,7 @@ export async function inboxDetail(
         setTimeout(() => done(undefined), SLOW_MS)
       ),
     ]);
-  if ((n.type === "kudos" || n.type === "comment") && n.activityId) {
+  if (isAboutPost(n) && n.activityId) {
     const { activityId } = n;
     const [post, comment] = await Promise.all([
       quiet(once(`${reader}/post/${activityId}`, () => readPost(activityId))),
