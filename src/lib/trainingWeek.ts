@@ -8,7 +8,8 @@
  *
  *   - Home's "This week" (`weekSummary.ts`), both finish screens' "Your
  *     week so far" and the run finish screen's plan row (`useWeekPulse`),
- *     and the weekly review (`useWeeklyReview`): `trainingWeek`;
+ *     and the weekly review (`useWeeklyReview`): `trainingWeek`, through
+ *     the week's layout wherever its days are drawn too (`liftsBesideDays`);
  *   - a free run's hero line ("12.4 km this week", `homeHero.ts`), the
  *     Following feed's week card (`personalTrajectory.ts`), the weekly
  *     challenge's own lifts (`myWeekLifts.ts`) and Train's free-running
@@ -389,6 +390,30 @@ export function trainingWeek({
       km: Math.round(done.metres / 100) / 10,
     },
   };
+}
+
+/**
+ * The week's lifts as a screen gives them beside its days (`layOutWeek`).
+ * An account begun mid-week is asked for its lift days left, and Home still
+ * offers it a first workout on a rest day: that one and the lifts laid on
+ * the days left were three sessions over a count of two, "Lifts 3 of 2" by
+ * Friday. In that week the total is at least the plan's lifts its days
+ * hold, done or still to do. The league keeps `trainingWeek`'s own total,
+ * so a workout on a rest day never asks anyone for more.
+ */
+export function liftsBesideDays(
+  lifts: WeekCount,
+  {
+    weekKey,
+    startKey,
+    planLiftsOnDays,
+  }: { weekKey: string; startKey: string | null; planLiftsOnDays: number }
+): WeekCount {
+  const beganMidWeek =
+    startKey !== null && startKey > weekKey && startKey <= weekDays(weekKey)[6];
+  return beganMidWeek && lifts.planned !== null
+    ? { ...lifts, planned: Math.max(lifts.planned, planLiftsOnDays) }
+    : lifts;
 }
 
 /**

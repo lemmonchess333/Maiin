@@ -12,6 +12,7 @@ import {
 import { addLocalDays, localDateString, parseLocalDate } from "../dateHelpers";
 import type { Workout, WorkoutExercise } from "../savedWorkouts";
 import { formatDayMonth } from "@/utils/formatters";
+import { MUSCLE_GROUPS } from "../reviewWeek";
 import { runPlacings } from "../runPlacings";
 
 /**
@@ -270,6 +271,20 @@ describe("liftingPageFigures", () => {
       muscle: "Chest",
       sets: 2,
     });
+  });
+
+  it("names the muscle no target was judged of, as the review counts it", () => {
+    // A week with no room for abs has no floor for them, and none were done.
+    const none = { mv: 0, low: 0, high: 20 };
+    const page = liftingPageFigures([workout(9, [bench(100)])], range30(), {
+      bins: [],
+      targets: new Map([["Abs", none]]),
+    });
+    expect(page.muscles.map((m) => m.muscle)).not.toContain("Abs");
+    expect(page.musclesNoTarget).toEqual(["Abs"]);
+    expect(page.muscles.length + page.musclesNoTarget.length).toBe(
+      MUSCLE_GROUPS
+    );
   });
 
   it("settles over the person's first full week, and only theirs", () => {

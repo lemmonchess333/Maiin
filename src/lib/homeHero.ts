@@ -149,7 +149,9 @@ export function heroKicker(
 ): string | null {
   const lead = heroLead(session);
   if (session.rest?.kind === "first-workout") return "Your first workout";
-  if (session.rest?.kind === "free-run") return "Run when it suits you";
+  // Once today's run is done there is none left to place.
+  if (session.rest?.kind === "free-run" && !session.rest.done)
+    return "Run when it suits you";
   if (lead === "run" && session.run?.isFirst) return "Your first run";
   return position;
 }

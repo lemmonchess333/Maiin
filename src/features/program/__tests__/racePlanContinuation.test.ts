@@ -26,7 +26,7 @@ import { RACE_CONFIGS } from "../runPlanTiming";
 import { plannedMinutes } from "../sessionDose";
 import type { RunningBaseline } from "../runningBaseline";
 import { usualRunning } from "../usualRunning";
-import { layoffFromRuns } from "../layoffDetection";
+import { layoffFromRuns, type DatedRun } from "../layoffDetection";
 import {
   addDays,
   follow,
@@ -438,7 +438,7 @@ describe("a week rebuilt by a change to its layout (Run19)", () => {
     ];
     expect(
       rebuiltWeekFromToday(
-        [done, skipped, missed, sundayBefore],
+        { runDays: [done, skipped, missed, sundayBefore] },
         rebuilt,
         saturday,
         monday
@@ -449,9 +449,9 @@ describe("a week rebuilt by a change to its layout (Run19)", () => {
   it("keeps no day from an earlier week", () => {
     const lastWeek = day("2026-10-01", "last-week", { weekKey: "2026-09-28" });
     const rebuilt = [day("2026-10-11", "sunday-new")];
-    expect(rebuiltWeekFromToday([lastWeek], rebuilt, saturday, monday)).toEqual(
-      rebuilt
-    );
+    expect(
+      rebuiltWeekFromToday({ runDays: [lastWeek] }, rebuilt, saturday, monday)
+    ).toEqual(rebuilt);
   });
 });
 
@@ -708,17 +708,23 @@ describe("keptInFirstWeek", () => {
       { status: "skipped" },
     ] as unknown as ScheduledRunDay[];
     const manualCompletions = {};
+    const recentRuns: DatedRun[] = [];
     const existing = {
       runDays: [planned, out, skipped],
       manualCompletions,
     };
-    expect(keptInFirstWeek(existing, {} as RunPlan)).toEqual(existing);
-    expect(keptInFirstWeek(existing, undefined)).toEqual({
+    expect(keptInFirstWeek(existing, {} as RunPlan, recentRuns)).toEqual({
       ...existing,
+      recentRuns,
+    });
+    expect(keptInFirstWeek(existing, undefined, recentRuns)).toEqual({
+      ...existing,
+      recentRuns,
       isNewPlan: true,
     });
-    expect(keptInFirstWeek(null, undefined)).toEqual({
+    expect(keptInFirstWeek(null, undefined, null)).toEqual({
       runDays: [],
+      recentRuns: null,
       isNewPlan: true,
     });
   });

@@ -3,8 +3,12 @@
  * says it from, in the person's own units.
  */
 import { describe, expect, it } from "vitest";
-import { progressStory, type StoryInput } from "../progressStory";
-import { storyWords, type StoryUnits } from "../progressStoryWords";
+import { liftsMoved, progressStory, type StoryInput } from "../progressStory";
+import {
+  liftsMovedLine,
+  storyWords,
+  type StoryUnits,
+} from "../progressStoryWords";
 import {
   account,
   daysOn,
@@ -345,5 +349,59 @@ describe("the heading over the rows", () => {
     expect(
       tell({ workouts: [lifted(1, [["Bench Press", 60, 8]])] }).rowsTitle
     ).toBe("So far");
+  });
+});
+
+describe("the Lifting page's line", () => {
+  const THREE = [1, 3, 5];
+  const SETS = (bench: number, row: number, squat: number): Sets => [
+    ["Bench Press", bench, 8],
+    ["Barbell Row", row, 8],
+    ["Barbell Squat", squat, 5],
+  ];
+  const twoMonths = (now: Sets) => [
+    ...daysOn(55, 28, THREE).map((n) => lifted(n, SETS(60, 50, 80))),
+    ...daysOn(27, 1, THREE).map((n) => lifted(n, now)),
+  ];
+  const line = (workouts: ReturnType<typeof twoMonths>) =>
+    liftsMovedLine(liftsMoved(workouts, storyDay(0)))?.replace(
+      /\u00A0/g,
+      " "
+    ) ?? null;
+
+  it("is the headline's evidence word for word, an easy day since or not", () => {
+    const up = twoMonths(SETS(65, 55, 80));
+    const easy = [...up, lifted(0, SETS(40, 30, 50))];
+    for (const workouts of [up, easy]) {
+      expect(line(workouts)).toBe("2 of 3 lifts went up in the last 4 weeks.");
+      const story = progressStory(account({ workouts }))!;
+      expect(
+        storyWords(story, {
+          lift: "kg",
+          distance: "km",
+          bodyWeight: "kg",
+          todayKey: storyDay(0),
+        }).evidence.replace(/\u00A0/g, " ")
+      ).toBe(line(workouts));
+    }
+  });
+
+  it("says how many came down when none went up, and when all held", () => {
+    expect(line(twoMonths(SETS(50, 50, 80)))).toBe(
+      "1 of 3 lifts came down in the last 4 weeks."
+    );
+    expect(line(twoMonths(SETS(60, 50, 80)))).toBe(
+      "All 3 lifts held in the last 4 weeks."
+    );
+  });
+
+  it("sets a first month beside its own first sessions, and waits before that", () => {
+    const first = [
+      lifted(20, SETS(60, 50, 80)),
+      lifted(13, SETS(60, 50, 80)),
+      lifted(3, SETS(65, 55, 85)),
+    ];
+    expect(line(first)).toBe("All 3 lifts went up since you first did them.");
+    expect(line(first.slice(0, 2))).toBeNull();
   });
 });

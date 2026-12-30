@@ -1,7 +1,7 @@
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type { RunPlan, ScheduledRunDay } from "./programTypes";
-import { rebuiltWeekFromToday } from "./racePlanContinuation";
+import { rebuiltWeekFromToday, type DoneRuns } from "./racePlanContinuation";
 import { scheduleStarterWeek } from "./runScheduler";
 import { clampStarterStage, weekKeyAfter } from "./starterPlan";
 
@@ -40,12 +40,13 @@ export function starterWeekFrom(input: {
   stage: number;
   stageStartedWeek?: string;
   today: string;
-  prior?: readonly ScheduledRunDay[];
+  /** The week it is laid over, and what says which of its runs are done. */
+  prior?: { runDays?: readonly ScheduledRunDay[] } & DoneRuns;
   carry?: StarterCarry;
 }): { runDays: ScheduledRunDay[]; runPlan: RunPlan } {
   const weekKey = localWeekKey(parseLocalDate(input.today));
   const runDays = rebuiltWeekFromToday(
-    input.prior ?? [],
+    input.prior ?? {},
     scheduleStarterWeek({
       weekSchedule: input.weekSchedule,
       weekStart: weekKey,

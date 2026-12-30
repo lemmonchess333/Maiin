@@ -69,6 +69,7 @@ import PlanShapeChart from "@/components/program/PlanShapeChart";
 import { planShapeCount } from "@/components/program/planShapeView";
 import { usePlanShape } from "@/features/program/usePlanShape";
 import { lighterWeeksLine, liftRulesContext } from "@/lib/liftRules";
+import { lighterWeeksScheduled } from "@/features/program/weekPrescription";
 import { raceDistanceLabel } from "@/lib/runProgrammeViewModel";
 import { cn } from "@/lib/utils";
 import { useMondayLiftLine } from "@/features/program/useMondayLiftLine";
@@ -589,8 +590,14 @@ export default function TrainingPlan() {
                   outline={planShapeView.outline}
                   shape={planShapeView.shape}
                   unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
+                  /* Only a plan that has lighter weeks says them, as in
+                     setup: "schedules none" reads under the rules sheet's
+                     own heading, which this card does not have. */
                   rule={
-                    programState.workouts.length > 0
+                    lighterWeeksScheduled(
+                      profile?.experience,
+                      programState.workouts.length
+                    )
                       ? lighterWeeksLine(
                           liftRulesContext(programState, profile?.experience)
                         )
@@ -1028,7 +1035,11 @@ export default function TrainingPlan() {
                               {evidenceFailed ? (
                                 "Activity unavailable"
                               ) : (
-                                <Held on={evidencePending}>Rest day</Held>
+                                <Held on={evidencePending}>
+                                  {day.restsForRace
+                                    ? "Rest before your race"
+                                    : "Rest day"}
+                                </Held>
                               )}
                             </p>
                             {evidenceFailed && (

@@ -3,15 +3,23 @@ import type {
   RunPlan,
   ScheduledRunDay,
 } from "./programTypes";
-import { getScheduledRunStatus, isNotThisWeek } from "@/lib/scheduledRunStatus";
+import type { DatedRun } from "./layoffDetection";
+import { easyInPlaceOf, plainEasy } from "./returnWeek";
+import { doneRunIds } from "@/lib/runClaims";
+import {
+  getScheduledRunStatus,
+  isNotThisWeek,
+  isScheduledRunCompleted,
+} from "@/lib/scheduledRunStatus";
 import {
   addLocalDays,
+  generateScheduledRunId,
   localDateString,
-  localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import {
   isLongRunTemplate,
+  isRunWalkTemplateId,
   isScheduledRaceRunDay,
   RUN_TEMPLATES,
 } from "@/lib/workoutTemplates";
@@ -74,15 +82,142 @@ export function continuedBlockWeeks(
     : remainingWeeks;
 }
 
+const templateOf = (id: string) => RUN_TEMPLATES.find((t) => t.id === id);
+
 /** What a run is for, as a crowded week ranks them (`crowdedWeek.ts`). */
 function partOf(run: ScheduledRunDay): "long" | "faster" | "easy" {
-  const template = RUN_TEMPLATES.find(
-    (t) => t.id === (run.userOverride || run.templateId)
-  );
+  const template = templateOf(run.userOverride || run.templateId);
   if (template ? isLongRunTemplate(template) : run.type === "long")
     return "long";
   const type = template?.type ?? run.type;
   return type === "tempo" || type === "intervals" ? "faster" : "easy";
+}
+
+/** The days between two runs, none where either has no date. */
+const daysBetween = (a: ScheduledRunDay, b: ScheduledRunDay) =>
+  a.date && b.date
+    ? Math.abs(
+        parseLocalDate(a.date).getTime() - parseLocalDate(b.date).getTime()
+      )
+    : 0;
+
+const inDateOrder = (runs: readonly ScheduledRunDay[]) =>
+  [...runs].sort(
+    (a, b) =>
+      (a.date ?? "").localeCompare(b.date ?? "") || a.dayIndex - b.dayIndex
+  );
+
+/** What says which of the plan's runs are done. */
+export interface DoneRuns {
+  manualCompletions?: Record<string, ManualCompletion>;
+  /** The saved runs, for a change the person makes to the plan. Absent for
+   *  the plan's own rebuild, which lays the week on the days it has. */
+  recentRuns?: readonly DatedRun[] | null;
+}
+
+/** Whether a run is done: marked by hand, or filled by a saved run as the
+ *  week's screens fill it (`doneRunIds`). A saved run leaves its planned run
+ *  "planned", so the row alone does not say. */
+function doneTest(
+  week: readonly ScheduledRunDay[],
+  { manualCompletions, recentRuns }: DoneRuns,
+  today: string
+): (run: ScheduledRunDay) => boolean {
+  const done = doneRunIds(week, recentRuns, manualCompletions, today);
+  return (run) =>
+    isScheduledRunCompleted(getScheduledRunStatus(run)) ||
+    (!!run.id && done.has(run.id));
+}
+
+/** An easy run on the day of a session the week no longer asks for: the
+ *  shortest the plan's week has, and no longer than the session. */
+function easyOnDayOf(
+  run: ScheduledRunDay,
+  week: readonly ScheduledRunDay[]
+): ScheduledRunDay {
+  const minutes = (id: string) => templateOf(id)?.estimatedDuration ?? 0;
+  const [shortest] = week
+    .filter((own) => partOf(own) === "easy" && !isScheduledRaceRunDay(own))
+    .map((own) => plainEasy(own.templateId))
+    .sort((a, b) => minutes(a) - minutes(b));
+  const instead = easyInPlaceOf(run.templateId);
+  const templateId =
+    shortest &&
+    (isRunWalkTemplateId(shortest) || minutes(shortest) <= minutes(instead))
+      ? shortest
+      : instead;
+  return {
+    id: generateScheduledRunId(
+      { dayIndex: run.dayIndex, templateId },
+      run.weekKey ?? ""
+    ),
+    weekKey: run.weekKey,
+    date: run.date,
+    dayIndex: run.dayIndex,
+    templateId,
+    type: templateOf(templateId)?.type ?? "easy",
+    completed: false,
+    status: "planned",
+  };
+}
+
+/**
+ * A week laid again without the long run and the faster sessions already
+ * done in it. The new layout has a run for every run of the plan's week, so
+ * Saturday's 24 km long run, once run, was asked for again on Sunday when
+ * the running days changed. Each one done is one of the new week's: the one
+ * the layout has on a day no longer laid, else a run of its kind, the same
+ * session and the nearest day first, which comes out. Its day is left free,
+ * or takes an easy run where the week would otherwise ask for fewer runs
+ * than the `toDo` it stands in for. An easy run done takes none out, and
+ * nothing takes out a race.
+ */
+function withoutDoneSessions(
+  laid: readonly ScheduledRunDay[],
+  week: {
+    /** The whole week as the plan makes it. */
+    generated: readonly ScheduledRunDay[];
+    done: readonly ScheduledRunDay[];
+    /** How many runs were still to do on the days laid again. */
+    toDo: number;
+  }
+): ScheduledRunDay[] {
+  // Sunday's long run done on Monday (D4) was last week's.
+  const done = week.done.filter((run) => !run.carried);
+  const out: ScheduledRunDay[] = [];
+  for (const part of ["long", "faster"] as const) {
+    const ofPart = (run: ScheduledRunDay) =>
+      partOf(run) === part && !isScheduledRaceRunDay(run);
+    // A run laid on the day of one done is what that day's run fills.
+    const open = laid.filter(
+      (run) => ofPart(run) && !done.some((own) => own.date === run.date)
+    );
+    const again = done.filter(ofPart);
+    const over =
+      again.length - (week.generated.filter(ofPart).length - open.length);
+    for (const run of again.slice(0, Math.max(0, over))) {
+      const isOther = (other: ScheduledRunDay) =>
+        other.templateId === run.templateId ? 0 : 1;
+      const [match] = open
+        .filter((other) => !out.includes(other))
+        .sort(
+          (a, b) =>
+            isOther(a) - isOther(b) || daysBetween(a, run) - daysBetween(b, run)
+        );
+      if (match) out.push(match);
+    }
+  }
+  if (out.length === 0) return [...laid];
+  const short = Math.max(0, week.toDo - (laid.length - out.length));
+  // The latest first, furthest from what was done.
+  const easy = new Set(inDateOrder(out).reverse().slice(0, short));
+  return laid.flatMap((run) =>
+    easy.has(run)
+      ? [easyOnDayOf(run, week.generated)]
+      : out.includes(run)
+        ? []
+        : [run]
+  );
 }
 
 /**
@@ -100,7 +235,7 @@ function withCutRunsOut(
   previous: readonly ScheduledRunDay[],
   laid: readonly ScheduledRunDay[],
   today: string,
-  isDone: (run: ScheduledRunDay) => boolean = () => false
+  isDone: (run: ScheduledRunDay) => boolean
 ): ScheduledRunDay[] {
   const isAhead = (run: ScheduledRunDay) => !!run.date && run.date >= today;
   const cut = previous.filter(isNotThisWeek);
@@ -113,12 +248,6 @@ function withCutRunsOut(
   const canGo = laid.filter(
     (run) => isToDo(run) && !isScheduledRaceRunDay(run)
   );
-  const daysFrom = (a: ScheduledRunDay, b: ScheduledRunDay) =>
-    a.date && b.date
-      ? Math.abs(
-          parseLocalDate(a.date).getTime() - parseLocalDate(b.date).getTime()
-        )
-      : 0;
   const take = (run: ScheduledRunDay, part: ReturnType<typeof partOf>) => {
     if (placed.has(run) || laid.filter(isToDo).length - out.size <= toDo)
       return;
@@ -127,7 +256,8 @@ function withCutRunsOut(
     const [match] = canGo
       .filter((other) => !out.has(other) && partOf(other) === part)
       .sort(
-        (a, b) => isOther(a) - isOther(b) || daysFrom(a, run) - daysFrom(b, run)
+        (a, b) =>
+          isOther(a) - isOther(b) || daysBetween(a, run) - daysBetween(b, run)
       );
     if (!match) return;
     out.add(match);
@@ -152,54 +282,86 @@ function withCutRunsOut(
   );
 }
 
-/** Keep the actual sessions the runner has already resolved or explicitly
- * changed. A moved session reserves its original slot as well as its date,
- * so rebuilding cannot quietly add its old slot back as extra training. */
-export function preserveEditedRunDays(
-  previous: readonly ScheduledRunDay[],
-  generated: readonly ScheduledRunDay[],
-  manualCompletions: Record<string, ManualCompletion> | undefined,
-  today: string,
+/** The week a plan is laid over. */
+export interface KeptWeek extends DoneRuns {
+  runDays: readonly ScheduledRunDay[];
   /** The plan is a new one: of the week before it, only the runs taken out
-   *  of a crowded week count (`keptInFirstWeek`). */
-  isNewPlan = false
+   *  of a crowded week, and the sessions already done, count
+   *  (`keptInFirstWeek`). */
+  isNewPlan?: boolean;
+}
+
+/**
+ * The generated week from today on, with the sessions the runner has already
+ * resolved or changed by hand kept in it. A moved session reserves its
+ * original slot as well as its date, so rebuilding cannot quietly add its old
+ * slot back as extra training. A long run or a faster session already done
+ * this week is not asked for again (`withoutDoneSessions`).
+ *
+ * The race is the plan's own. No kept run takes its day: a race put a day
+ * sooner, onto a run swapped, skipped or moved, left a plan with no race in
+ * it. Nor is one still to do kept for after it, or a race kept on the date it
+ * was moved from: marked as not started and then given a new date, it had
+ * the week read as out of date on every opening until Monday.
+ */
+export function preserveEditedRunDays(
+  { runDays: previous, manualCompletions, recentRuns, isNewPlan }: KeptWeek,
+  /** The whole week as the plan makes it, the days before today included. */
+  generated: readonly ScheduledRunDay[],
+  today: string
 ): ScheduledRunDay[] {
-  const isDone = (run: ScheduledRunDay) =>
-    !!run.id && !!manualCompletions?.[run.id];
+  const isAhead = (run: ScheduledRunDay) => !run.date || run.date >= today;
+  const isDone = doneTest(previous, { manualCompletions, recentRuns }, today);
+  const raceDay = generated.find(isScheduledRaceRunDay)?.date;
+  const givesWay = (run: ScheduledRunDay) =>
+    isScheduledRaceRunDay(run)
+      ? run.date !== raceDay
+      : !!raceDay &&
+        !!run.date &&
+        (run.date === raceDay || (run.date > raceDay && !isDone(run)));
   const retained = previous.filter((run) =>
     isNotThisWeek(run)
-      ? run.date && run.date < today
+      ? !isAhead(run)
       : !isNewPlan &&
-        (getScheduledRunStatus(run) !== "planned" ||
-          run.userOverride ||
-          run.movedFromDate ||
-          isDone(run) ||
-          (run.date && run.date < today))
+        (!isAhead(run) ||
+          (!givesWay(run) &&
+            (getScheduledRunStatus(run) !== "planned" ||
+              !!run.userOverride ||
+              !!run.movedFromDate ||
+              isDone(run))))
   );
-  const reserved = new Set(
-    retained.flatMap((run) => [run.date, run.movedFromDate]).filter(Boolean)
-  );
+  const taken = new Set(retained.map((run) => run.date));
+  const left = new Set(retained.map((run) => run.movedFromDate));
   const kept = new Set(retained);
-  return [
+  const replaced = previous.filter((run) => !kept.has(run));
+  const laid = withoutDoneSessions(
+    generated.filter(
+      (run) =>
+        isAhead(run) &&
+        !(run.date && taken.has(run.date)) &&
+        // A run moved off race day leaves the day to the race.
+        (isScheduledRaceRunDay(run) || !(run.date && left.has(run.date)))
+    ),
+    {
+      generated,
+      done: previous.filter(isDone),
+      toDo: replaced.filter(
+        (run) =>
+          isAhead(run) &&
+          getScheduledRunStatus(run) === "planned" &&
+          !isDone(run)
+      ).length,
+    }
+  );
+  return inDateOrder([
     ...withCutRunsOut(
       previous.filter((run) => !kept.has(run) || isNotThisWeek(run)),
-      generated.filter((run) => !reserved.has(run.date)),
+      laid,
       today,
       isDone
     ),
     ...retained,
-  ].sort(
-    (a, b) =>
-      (a.date ?? "").localeCompare(b.date ?? "") || a.dayIndex - b.dayIndex
-  );
-}
-
-/** The week a plan is laid over. */
-interface KeptWeek {
-  runDays: readonly ScheduledRunDay[];
-  manualCompletions?: Record<string, ManualCompletion>;
-  /** `preserveEditedRunDays`'s. */
-  isNewPlan?: boolean;
+  ]);
 }
 
 /**
@@ -217,28 +379,16 @@ function planWeekFromToday(
   today: string,
   kept?: KeptWeek
 ): ScheduledRunDay[] {
-  const fromToday = generated.filter((run) => !run.date || run.date >= today);
-  // This week's kept days only, as the rollover's own rebuild keeps. A plan
-  // saved before its week rolled kept last week's runs beside this week's,
-  // and the plan's week was then read from the first of them: the count
-  // stayed a week ahead for good, and lifts went into taper or race week
-  // weeks early (engine audit, 30 November 2026, K2).
-  const monday = localWeekKey(parseLocalDate(today));
   return kept
-    ? preserveEditedRunDays(
-        kept.runDays.filter((run) => !run.date || run.date >= monday),
-        fromToday,
-        kept.manualCompletions,
-        today,
-        kept.isNewPlan
-      )
-    : fromToday;
+    ? preserveEditedRunDays(kept, generated, today)
+    : generated.filter((run) => !run.date || run.date >= today);
 }
 
 /** What the first week of a race plan keeps of the plan before it: a
  *  continuing plan's days, and of any other only the runs taken out of a
- *  crowded week (D1). What someone said of this week holds whichever race it
- *  is for: moving it by more than a month put the runs back. */
+ *  crowded week (D1) and what `recentRuns` say is done of it. What someone
+ *  said of this week holds whichever race it is for: moving it by more than
+ *  a month put the runs back. */
 export function keptInFirstWeek(
   existing:
     | {
@@ -247,11 +397,13 @@ export function keptInFirstWeek(
       }
     | null
     | undefined,
-  continued: RunPlan | undefined
+  continued: RunPlan | undefined,
+  recentRuns: readonly DatedRun[] | null | undefined
 ): KeptWeek {
   return {
     runDays: existing?.runDays ?? [],
     manualCompletions: existing?.manualCompletions,
+    recentRuns,
     ...(!continued && { isNewPlan: true }),
   };
 }
@@ -286,43 +438,79 @@ export function raceWeekFromToday<
 ): { plan: P; runDays: ScheduledRunDay[]; weekStart: string } {
   const plan = generate(week);
   const generated = plan.weeks[0] ?? [];
-  const runDays = planWeekFromToday(generated, today, kept);
+  const nextWeek = localDateString(
+    addLocalDays(parseLocalDate(week.weekStart), 7)
+  );
+  const isOfNextWeek = (run: ScheduledRunDay) =>
+    !!run.date && run.date >= nextWeek && run.weekKey !== week.weekStart;
+  const keptOf = (isInWeek: (run: ScheduledRunDay) => boolean) =>
+    kept && { ...kept, runDays: kept.runDays.filter(isInWeek) };
+  // This week's kept days only, as the rollover's own rebuild keeps. A plan
+  // saved before its week rolled kept last week's runs beside this week's,
+  // and the plan's week was then read from the first of them: the count
+  // stayed a week ahead for good, and lifts went into taper or race week
+  // weeks early (engine audit, 30 November 2026, K2).
+  const runDays = planWeekFromToday(
+    generated,
+    today,
+    keptOf(
+      (run) => (!run.date || run.date >= week.weekStart) && !isOfNextWeek(run)
+    )
+  );
   // A lead-in holds only the days from today, so an empty one is a week
   // with none of its run days left too.
   if (runDays.length > 0 || (generated.length === 0 && !plan.leadInWeek))
     return { plan, runDays, weekStart: week.weekStart };
-  const nextWeek = localDateString(
-    addLocalDays(parseLocalDate(week.weekStart), 7)
-  );
   const next = generate({ currentDate: nextWeek, weekStart: nextWeek });
-  return { plan: next, runDays: next.weeks[0] ?? [], weekStart: nextWeek };
+  // A plan made at the weekend is in next week already. One run of it
+  // changed was all a second save left of its first week.
+  return {
+    plan: next,
+    runDays: planWeekFromToday(
+      next.weeks[0] ?? [],
+      nextWeek,
+      keptOf(isOfNextWeek)
+    ),
+    weekStart: nextWeek,
+  };
 }
 
 /**
  * A week rebuilt by a change to its layout (Run19): the days already gone
  * stay as they were, and the rebuilt week runs from today. Unlike the
- * plan's save (`planWeekFromToday`), nothing from today on is kept: the new
+ * plan's save (`planWeekFromToday`), nothing still to do is kept: the new
  * layout decides those days, and the person's swaps follow them by weekday.
- * What they took out of a crowded week stays out (`withCutRunsOut`).
- * A day from an earlier week isn't this week's.
+ * A run already done stays on its day, and its long run or faster session is
+ * not asked for again (`withoutDoneSessions`). What they took out of a
+ * crowded week stays out (`withCutRunsOut`). A day from another week isn't
+ * this week's.
  */
 export function rebuiltWeekFromToday(
-  previous: readonly ScheduledRunDay[],
+  previous: { runDays?: readonly ScheduledRunDay[] } & DoneRuns,
   rebuilt: readonly ScheduledRunDay[],
   today: string,
   weekStart: string
 ): ScheduledRunDay[] {
-  return [
-    ...previous.filter(
-      (run) => run.date && run.date >= weekStart && run.date < today
-    ),
-    ...withCutRunsOut(
-      previous.filter((run) => run.date && run.date >= weekStart),
-      rebuilt.filter((run) => !run.date || run.date >= today),
-      today
-    ),
-  ].sort(
-    (a, b) =>
-      (a.date ?? "").localeCompare(b.date ?? "") || a.dayIndex - b.dayIndex
+  const weekEnd = localDateString(addLocalDays(parseLocalDate(weekStart), 7));
+  const week = (previous.runDays ?? []).filter(
+    (run) => run.date && run.date >= weekStart && run.date < weekEnd
   );
+  const isAhead = (run: ScheduledRunDay) => !run.date || run.date >= today;
+  const isDone = doneTest(week, previous, today);
+  const kept = week.filter((run) => !isAhead(run) || isDone(run));
+  const keptDays = new Set(kept.map((run) => run.date));
+  const laid = withoutDoneSessions(
+    rebuilt.filter((run) => isAhead(run) && !keptDays.has(run.date)),
+    {
+      generated: rebuilt,
+      done: week.filter(isDone),
+      toDo: week.filter(
+        (run) =>
+          isAhead(run) &&
+          getScheduledRunStatus(run) === "planned" &&
+          !isDone(run)
+      ).length,
+    }
+  );
+  return inDateOrder([...kept, ...withCutRunsOut(week, laid, today, isDone)]);
 }

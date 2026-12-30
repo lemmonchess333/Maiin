@@ -380,7 +380,14 @@ export function summarizeTrim(trim: ExpressTrim): string {
   return parts.length > 0 ? parts.join(" · ") : "no changes needed";
 }
 
-/** Keep a promise about time only when the actual plan can meet it.
+/** The least a shorter choice saves against the one before it: about 10
+ *  minutes, which 8 rounds to. A workout 3 minutes shorter is no help to
+ *  someone short of time, and its card pushed the exercises off a small
+ *  phone's first screen. */
+export const MIN_MINUTES_SAVED = 8;
+
+/** Keep a promise about time only when the actual plan can meet it, and
+ * offer it only when it saves enough to choose (`MIN_MINUTES_SAVED`).
  * A pair is one unit. Never drop just its partner for a shorter option. */
 export function sessionLengthChoices(
   day: WorkoutDay,
@@ -399,7 +406,7 @@ export function sessionLengthChoices(
     if (
       !p.exercises.length ||
       !p.estimatedMinutes ||
-      p.estimatedMinutes >= last.estimatedMinutes ||
+      last.estimatedMinutes - p.estimatedMinutes < MIN_MINUTES_SAVED ||
       count(p) >= count(last)
     )
       continue;

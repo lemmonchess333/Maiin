@@ -7,6 +7,7 @@
  */
 import type {
   LiftChange,
+  LiftsMoved,
   ProgressStory,
   RunChange,
   StoryKind,
@@ -254,18 +255,48 @@ const ofLifts = (n: number, of: number) =>
   keepTogether(`${n} of ${of} ${of === 1 ? "lift" : "lifts"}`);
 
 /** How the lifts moved, none of them left out. */
-function liftsMoved(story: ProgressStory): string {
-  const { liftsUp: up, liftsCompared: all } = story;
-  const over = story.sinceFirst
-    ? "since you first did them"
-    : "in the last 4 weeks";
+function liftsWentUp({
+  liftsUp: up,
+  liftsCompared: all,
+  sinceFirst,
+}: Pick<ProgressStory, "liftsUp" | "liftsCompared" | "sinceFirst">): string {
+  const over = sinceFirst ? "since you first did them" : "in the last 4 weeks";
   if (all === 1)
-    return story.sinceFirst
+    return sinceFirst
       ? "Up since you first did it."
       : "Up in the last 4 weeks.";
   return up === all
-    ? `${all === 2 ? "Both" : `All ${all}`} lifts went up ${over}.`
+    ? `${allLifts(all)} went up ${over}.`
     : `${ofLifts(up, all)} went up ${over}.`;
+}
+
+const allLifts = (n: number) => `${n === 2 ? "Both" : `All ${n}`} lifts`;
+
+/** The Lifting page's line over its lifts: the story's own count in the
+ *  story's own words, so one tap never changes the number. With none up,
+ *  how many came down, or that they held. */
+export function liftsMovedLine({
+  changes,
+  sinceFirst,
+}: LiftsMoved): string | null {
+  const all = changes.length;
+  if (all === 0) return null;
+  const going = (way: LiftChange["direction"]) =>
+    changes.filter((l) => l.direction === way).length;
+  if (going("up") > 0)
+    return liftsWentUp({
+      liftsUp: going("up"),
+      liftsCompared: all,
+      sinceFirst,
+    });
+  const down = going("down");
+  const over = sinceFirst
+    ? `since you first did ${all === 1 ? "it" : "them"}`
+    : "in the last 4 weeks";
+  if (all === 1) return `${down ? "Down" : "Held"} ${over}.`;
+  return down > 0
+    ? `${ofLifts(down, all)} came down ${over}.`
+    : `${allLifts(all)} held ${over}.`;
 }
 
 const HEADLINE: Record<
@@ -376,11 +407,11 @@ function evidenceOf(story: ProgressStory, units: StoryUnits): string {
         : "A month of runs and this page shows what changed.";
     case "both":
       return story.run
-        ? `${liftsMoved(story)} ${alsoRunning(story.run)}`
-        : liftsMoved(story);
+        ? `${liftsWentUp(story)} ${alsoRunning(story.run)}`
+        : liftsWentUp(story);
     case "stronger":
     case "liftUp":
-      return liftsMoved(story);
+      return liftsWentUp(story);
     case "running":
       return story.run ? runEvidence(story.run) : "";
     case "keptOnCut": {

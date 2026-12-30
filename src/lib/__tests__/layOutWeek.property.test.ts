@@ -9,7 +9,7 @@ import {
   type SessionUnderWay,
   type WeekLayout,
 } from "../layOutWeek";
-import { weekDays } from "../trainingWeek";
+import { trainingWeek, weekDays } from "../trainingWeek";
 import {
   addLocalDays,
   localDateString,
@@ -455,6 +455,35 @@ describe("layOutWeek: the plan's lifts", () => {
             expect(own?.date).toBe(l.date);
             expect(inWeek(l.date!)).toBe(true);
           }
+      })
+    );
+  });
+
+  it("counts as trainingWeek does, and never under the plan's lifts a joining week holds", () => {
+    assertProperty(
+      fc.property(drawn, (d) => {
+        const input = build(d);
+        const { count, days } = layOutWeek(input);
+        const counted = trainingWeek({
+          weekKey: input.weekKey,
+          profile: input.profile,
+          programState: input.programState,
+          workouts: input.workouts,
+          runs: input.runs,
+          now: parseLocalDate(input.today),
+        });
+        expect(count.runs).toEqual(counted.runs);
+        expect(count.lifts.done).toBe(counted.lifts.done);
+        const start = shift(DAYS[0], d.startShift);
+        const joining = start > days[0].date && start <= days[6].date;
+        if (!joining || counted.lifts.planned === null) {
+          expect(count.lifts.planned).toBe(counted.lifts.planned);
+          return;
+        }
+        const held = days
+          .flatMap((day) => day.sessions)
+          .filter((s) => s.sport === "lift" && s.plan).length;
+        expect(count.lifts.planned).toBe(Math.max(counted.lifts.planned, held));
       })
     );
   });

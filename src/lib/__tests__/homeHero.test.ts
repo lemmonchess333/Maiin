@@ -245,6 +245,21 @@ describe("the kicker beside the date", () => {
       )
     ).toBe("Run when it suits you");
   });
+
+  it("does not say so once today's run is done", () => {
+    expect(
+      heroKicker(
+        day({
+          rest: {
+            kind: "free-run",
+            startTarget: runStartTarget(null),
+            done: { target: "/run/r1", distanceM: 7900, duration: 2760 },
+          },
+        }),
+        null
+      )
+    ).toBeNull();
+  });
 });
 
 describe("the lift line: today's lead lift against last time", () => {

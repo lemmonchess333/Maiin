@@ -3912,6 +3912,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       )
         .flat()
         .map(({ weekKey, templateId }) => ({ weekKey: weekKey!, templateId })),
+    raceDate: input.raceGoal.targetDate,
   });
   /** B2: the faster runs of someone building a routine, gentle first. */
   const building =

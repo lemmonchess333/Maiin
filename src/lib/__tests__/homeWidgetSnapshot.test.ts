@@ -300,6 +300,28 @@ describe("the Today widget's day", () => {
     });
   });
 
+  it("a free runner's day is the run once one is done, as Home's hero is", () => {
+    expect(
+      widgetToday(
+        input({
+          session: session({
+            rest: {
+              kind: "free-run",
+              startTarget: "/run?startOnArrival=1",
+              done: { target: "/run/r1", distanceM: 7900, duration: 2760 },
+            },
+          }),
+        })
+      )
+    ).toMatchObject({
+      state: "done",
+      sport: "run",
+      kicker: "Done today",
+      title: "7.9 km run",
+      focus: "",
+    });
+  });
+
   it("no plan, and a lifting day with no workout linked, say what to do in the app", () => {
     expect(widgetToday(input({ hasPlan: false }))).toMatchObject({
       state: "no-plan",

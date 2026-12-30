@@ -900,6 +900,39 @@ describe("a race", () => {
     expect(w.liftsDone).toBe(false);
   });
 
+  it("a race on a Wednesday: the lift day after it is not rest before it", () => {
+    const w = week({
+      today: TUE,
+      programState: racePlan(
+        [doneOn(A, MON), { ...B, skipped: true }, { ...C, skipped: true }],
+        {
+          raceWeek: "race",
+          runPlan: {
+            mode: "race_prep",
+            raceGoal: { distance: "10k", targetDate: WED },
+          } as ProgramState["runPlan"],
+        }
+      ),
+      workouts: [saved(MON)],
+    });
+    expect(dayOf(w, MON).restsForRace).toBe(false);
+    expect(dayOf(w, WED).restsForRace).toBe(true);
+    expect(dayOf(w, FRI).restsForRace).toBe(false);
+    expect(dayOf(w, FRI).rest).toBe("rest");
+  });
+
+  it("a run on a lift day the app rests: the lift still rests for the race", () => {
+    const w = week({
+      today: TUE,
+      programState: racePlan(
+        [doneOn(A, MON), { ...B, skipped: true }, { ...C, skipped: true }],
+        { raceWeek: "race", runDays: [runDay(WED)] }
+      ),
+      workouts: [saved(MON)],
+    });
+    expect(dayOf(w, WED)).toMatchObject({ restsForRace: true, rest: null });
+  });
+
   it("race week counts only the lifts it asks for (the owner's call)", () => {
     const input = {
       today: TUE,
@@ -1060,6 +1093,45 @@ describe("the counts are trainingWeek's", () => {
       savedRunId: null,
     });
     expect(w.count.runs.done).toBe(1);
+  });
+});
+
+describe("the week an account began, with a first workout on a rest day", () => {
+  /** Joined on Tuesday, a rest day, and did the first lift that day. */
+  const joined = (today: string, marks: WorkoutDay[], days: string[]) =>
+    week({
+      today,
+      profile: profile({ createdAt: createdOn(TUE) }),
+      programState: plan(marks),
+      workouts: days.map((d) => saved(d)),
+    });
+
+  it("counts the sessions its days show, from the first to the last", () => {
+    const first = joined(TUE, [doneOn(A, TUE), B, C], [TUE]);
+    expect(lifts(first)).toMatchObject({
+      [TUE]: ["A done"],
+      [WED]: ["B planned"],
+      [FRI]: ["C planned"],
+    });
+    expect(first.count.lifts).toEqual({ done: 1, planned: 3 });
+    const last = joined(
+      FRI,
+      [doneOn(A, TUE), doneOn(B, WED), doneOn(C, FRI)],
+      [TUE, WED, FRI]
+    );
+    // It read "Lifts 3 of 2".
+    expect(last.count.lifts).toEqual({ done: 3, planned: 3 });
+  });
+
+  it("asks for the lift days left until then, and for no workout outside the plan", () => {
+    expect(joined(TUE, [A, B, C], []).count.lifts).toEqual({
+      done: 0,
+      planned: 2,
+    });
+    expect(joined(TUE, [A, B, C], [TUE]).count.lifts).toEqual({
+      done: 1,
+      planned: 2,
+    });
   });
 });
 

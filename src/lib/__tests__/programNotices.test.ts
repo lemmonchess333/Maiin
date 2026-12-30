@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { deloadDismissKey, pickLiftAdvice } from "../programNotices";
+import {
+  deloadDismissKey,
+  levelSuggestionWaits,
+  pickLiftAdvice,
+} from "../programNotices";
 
 const none = { deload: false, easier: false };
 
@@ -18,6 +22,31 @@ describe("pickLiftAdvice — one advice notice at a time", () => {
 
   it("offers today's lighter session when nothing week-level applies", () => {
     expect(pickLiftAdvice({ ...none, easier: true })).toBe("easier");
+  });
+});
+
+describe("levelSuggestionWaits — moving up a level can wait", () => {
+  const ordinary = {
+    weekNotice: false,
+    raceWeek: undefined,
+    inRecovery: false,
+  };
+
+  it("gives way to the week's own notice", () => {
+    expect(levelSuggestionWaits(ordinary)).toBe(false);
+    expect(levelSuggestionWaits({ ...ordinary, weekNotice: true })).toBe(true);
+  });
+
+  it("gives way to a race from its taper to the end of its recovery", () => {
+    for (const raceWeek of ["taper", "race", "after"] as const)
+      expect(levelSuggestionWaits({ ...ordinary, raceWeek }), raceWeek).toBe(
+        true
+      );
+    expect(levelSuggestionWaits({ ...ordinary, inRecovery: true })).toBe(true);
+    for (const raceWeek of ["build", "back"] as const)
+      expect(levelSuggestionWaits({ ...ordinary, raceWeek }), raceWeek).toBe(
+        false
+      );
   });
 });
 

@@ -673,6 +673,30 @@ describe("rest day — what else it can offer", function () {
     expect(screen.queryByRole("heading", { name: "Rest day" })).toBeNull();
   });
 
+  it("shows a free runner's run as done once it is, and opens it", function () {
+    const navigate = vi.fn();
+    renderCards(
+      restDay({
+        kind: "free-run",
+        startTarget: runStartTarget(null),
+        done: { target: "/run/r1", distanceM: 7900, duration: 2760 },
+      }),
+      navigate
+    );
+    expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "View your 7.9 km run" })
+    );
+    expect(navigate).toHaveBeenCalledWith("/run/r1");
+  });
+
+  it("starts a race by its name, not as a run", function () {
+    renderCards(runDay({ startLabel: "Start your 10K" }));
+    expect(
+      screen.getByRole("button", { name: "Start your 10K" })
+    ).toBeInTheDocument();
+  });
+
   it("gives a free run the week's distance as its line", function () {
     // DS4's words rules: one number and what it is compared with. A free
     // run has no plan to describe, so Home words the week instead.

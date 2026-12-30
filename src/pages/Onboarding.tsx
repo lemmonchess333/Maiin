@@ -2964,6 +2964,7 @@ export default function Onboarding() {
                   />
                   <UltraDistanceChoice
                     distance={raceDistance}
+                    unit={climbUnit}
                     onChange={(next) => {
                       setRaceDistance(next);
                       forgetPickedRace();

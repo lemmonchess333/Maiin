@@ -118,7 +118,7 @@ import {
   advanceWeek,
   easeBackIn,
   resetToBaseSets,
-  shouldAdvanceWeek,
+  canStartNextWeek,
 } from "./programEngine";
 import { generateWeekPrescription, raceBlockWeek } from "./weekPrescription";
 import { lastRaceWas, legsComingBack } from "./afterRace";
@@ -1883,7 +1883,7 @@ export function useProgram() {
   // Manually advance to next week (called from UI)
   const advanceToNextWeek = useCallback(async () => {
     if (!programState) return;
-    if (!shouldAdvanceWeek(programState.workouts)) return;
+    if (!canStartNextWeek(programState)) return;
 
     // Backlog #8: the deload recipe follows training age (Helms H4).
     // Backlog #9: plus the joint plateau x recovery adjustment rule.
@@ -1925,7 +1925,7 @@ export function useProgram() {
     // advance that overlaps the rollover's own transaction — which has just
     // advanced the week — declines rather than advancing a second time.
     const saved = await saveProgram((base) => {
-      if (!shouldAdvanceWeek(base.workouts)) return null;
+      if (!canStartNextWeek(base)) return null;
       // The run side of the week the lifts move into, read and never
       // written: from the plan as stored, which stays in its own week, so
       // a second tap in the same week reads the same week ahead. Runs

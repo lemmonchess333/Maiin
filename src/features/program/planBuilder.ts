@@ -149,6 +149,7 @@ import { raceBehindPlan, type RaceBehind } from "./recoveryRace";
 import { raceVerdict } from "./raceVerdict";
 import { layBeforeRace, withLegsAsPlanned } from "./beforeRace";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import { isNotThisWeek } from "@/lib/scheduledRunStatus";
 import { represcribeMainLifts, represcribeSwapped } from "./represcribe";
 import { refitSessionsToTime, sessionMinutesFor } from "./sessionFit";
 import {
@@ -1685,7 +1686,7 @@ function recoveryAgain(
   const behind = recoveringFromNow(input);
   if (!behind) return null;
   const runDays = rebuiltWeekFromToday(
-    input.existingState?.runDays ?? [],
+    { ...input.existingState, recentRuns: input.recentRuns },
     scheduleRecoveryWeekV2({
       weekSchedule,
       weekStart,
@@ -1820,15 +1821,20 @@ function buildRunPlan(
       recentLayoff: input.recentLayoff ?? "none",
       recentRuns: input.recentRuns ?? null,
       plannedFrom: input.currentDate,
-      fresh: !continuing,
-      ...(continuing
-        ? {
-            prior: {
-              runDays: input.existingState?.runDays ?? [],
-              manualCompletions: input.existingState?.manualCompletions,
-            },
-          }
-        : {}),
+      // One made at the weekend starts next week, and its count with it.
+      fresh: !continuing || weekKey > weekStart,
+      ...(input.preserveHistory && {
+        prior: {
+          // A new goal keeps none of the week before it, and asks again for
+          // no long run or faster session done in it.
+          runDays: (input.existingState?.runDays ?? []).filter(
+            (run) => continuing || !isNotThisWeek(run)
+          ),
+          manualCompletions: input.existingState?.manualCompletions,
+          recentRuns: input.recentRuns,
+          ...(!continuing && { isNewPlan: true }),
+        },
+      }),
     });
     return { runDays, runPlan };
   }
@@ -1847,7 +1853,9 @@ function buildRunPlan(
           : undefined,
       today: input.currentDate,
       prior:
-        existing?.mode === "starter" ? input.existingState?.runDays : undefined,
+        existing?.mode === "starter"
+          ? { ...input.existingState, recentRuns: input.recentRuns }
+          : undefined,
       carry: existing?.mode === "starter" ? existing : undefined,
     });
   }
@@ -1933,7 +1941,7 @@ function buildRunPlan(
         }),
       { currentDate: input.currentDate, weekStart },
       input.currentDate,
-      keptInFirstWeek(input.existingState, continued)
+      keptInFirstWeek(input.existingState, continued, input.recentRuns)
     );
     const totalWeeks = continuedBlockWeeks(racePlan.totalWeeks, continued);
     const startedOn = racePlanStartedOn(continued, input.currentDate);
