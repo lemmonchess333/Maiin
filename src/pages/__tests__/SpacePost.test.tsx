@@ -38,16 +38,30 @@ vi.mock("@/features/spaces/SpacePostCard", () => ({
     liked,
     onOpenComments,
     onRemoved,
+    onEdited,
+    onStale,
     postId,
   }: {
-    post: { body: string };
+    post: { body: string; editedAt?: unknown };
     liked?: boolean;
     onOpenComments?: () => void;
     onRemoved: (postId: string) => void;
+    onEdited: (postId: string, now: { body: string; edited: boolean }) => void;
+    onStale: () => void;
     postId: string;
   }) => (
     <article data-testid="space-post">
       {post.body} · liked {String(!!liked)}
+      {post.editedAt ? " · Edited" : ""}
+      <button
+        type="button"
+        onClick={() => onEdited(postId, { body: "New words.", edited: true })}
+      >
+        Save an edit
+      </button>
+      <button type="button" onClick={onStale}>
+        Find it changed
+      </button>
       <button type="button" onClick={onOpenComments}>
         Comments
       </button>
@@ -225,6 +239,30 @@ describe("the Space post a notice opens", () => {
     expect(
       readLog().filter((r) => r.path.startsWith("spaces/merged-away"))
     ).toEqual([]);
+  });
+
+  it("shows an edit at once, without reading the post again", async () => {
+    seedFirestore({ [POST_PATH]: POST });
+    renderAt(`/space/${SPACE}/post/p1`);
+    const reads = () => readLog().filter((r) => r.path === POST_PATH).length;
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Save an edit" })
+    );
+    expect(screen.getByTestId("space-post")).toHaveTextContent(
+      /^New words\. · liked false · Edited/
+    );
+    expect(reads()).toBe(1);
+  });
+
+  it("reads a post changed elsewhere again, with the card left standing", async () => {
+    seedFirestore({ [POST_PATH]: POST });
+    renderAt(`/space/${SPACE}/post/p1`);
+    const card = await screen.findByTestId("space-post");
+    seedFirestore({ [POST_PATH]: { ...POST, body: "From the iPad." } });
+    fireEvent.click(screen.getByRole("button", { name: "Find it changed" }));
+    expect(await screen.findByText(/From the iPad\./)).toBeInTheDocument();
+    // The same card, so the sheet it holds keeps the words being typed.
+    expect(screen.getByTestId("space-post")).toBe(card);
   });
 
   it("the author deleting it goes back to the Space it was in", async () => {

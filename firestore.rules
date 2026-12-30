@@ -1540,12 +1540,23 @@ service cloud.firestore {
         && isEmailVerified()
         // A restricted account may keep a private post, not share one.
         && (request.resource.data.visibility == 'private' || !isRestricted())
+        // A post held until the server has read it (App Review 1.2,
+        // functions/lib/heldPosts.js): private, with the audience it asks
+        // for. Only the server gives it that audience. No update below may
+        // touch the field, so an author can neither add it later nor
+        // change it.
+        && (
+          !('requestedVisibility' in request.resource.data.keys())
+          || (request.resource.data.visibility == 'private'
+              && request.resource.data.requestedVisibility in ['public', 'followers']
+              && !isRestricted())
+        )
         && request.resource.data.authorId == request.auth.uid
         // Field allowlist — fail-closed; adding a field to
         // postActivity requires adding it here too.
         && request.resource.data.keys().hasOnly([
           'authorId', 'authorName', 'authorPhotoURL',
-          'type', 'visibility',
+          'type', 'visibility', 'requestedVisibility',
           'createdAt', 'kudosCount', 'commentCount',
           'workoutName', 'runName', 'activityTitle',
           'exerciseCount', 'totalVolume', 'duration',
@@ -2318,36 +2329,18 @@ service cloud.firestore {
             || isOfficialUid()
           );
 
-        // Authors edit their own words (title/body only — counters,
-        // badge, pin, and identity stay immutable to them). Officials
-        // may (un)pin any post — the curation lever. The actor-freeze
-        // sits before both branches: a frozen/tombstoned actor cannot
-        // edit or moderate (an official moderating a frozen author's
-        // post is unaffected — the freeze is on the actor, not author).
+        // Officials may (un)pin any post: the curation lever. No author
+        // updates a post here: that would put words in front of the Space
+        // that nothing had read (App Review 1.2), so an edit goes through
+        // editSpacePostCallable (functions/lib/spacePostEdit.js), which
+        // reads them first and alone sets `editedAt`. The freeze is on the actor, not the author, so
+        // an official can still moderate a frozen author's post.
         allow update: if request.auth != null
           && !isWriteFrozen(request.auth.uid)
-          && (
-            (
-              resource.data.authorId == request.auth.uid
-              && request.resource.data.diff(resource.data).affectedKeys()
-                  .hasOnly(['title', 'body'])
-              && !isRestricted()
-              && request.resource.data.body is string
-              && request.resource.data.body.size() >= 1
-              && request.resource.data.body.size() <= 4000
-              && (
-                !('title' in request.resource.data)
-                || (request.resource.data.title is string
-                    && request.resource.data.title.size() <= 120)
-              )
-            )
-            || (
-              isOfficialUid()
-              && request.resource.data.diff(resource.data).affectedKeys()
-                  .hasOnly(['pinned'])
-              && request.resource.data.pinned is bool
-            )
-          );
+          && isOfficialUid()
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['pinned'])
+          && request.resource.data.pinned is bool;
 
         // Authors delete their own posts; officials moderate-delete
         // anything (the S4 report → takedown path).

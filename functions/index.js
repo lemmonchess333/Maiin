@@ -52,6 +52,10 @@ const runCorrections = lazyMod("./lib/runCorrections");
 const followRemoval = lazyMod("./lib/followRemoval");
 const followBackfill = lazyMod("./lib/followBackfill");
 const discoveryHidden = lazyMod("./lib/discoveryHidden");
+const heldPosts = lazyMod("./lib/heldPosts");
+const publicName = lazyMod("./lib/publicName");
+const spacePostPublish = lazyMod("./lib/spacePostPublish");
+const spacePostEdit = lazyMod("./lib/spacePostEdit");
 const challengeParticipation = lazyMod("./lib/challengeParticipationProgress");
 // Soc15 call 3: weekly leagues, scored against each person's own plan.
 const leagues = lazyMod("./lib/leagues");
@@ -234,6 +238,7 @@ const spacePostModeration = lazyMod("./lib/spacePostModeration");
 const activityModeration = lazyMod("./lib/activityModeration");
 // The email that tells the owner a report has come in (createReport).
 const reportAlert = lazyMod("./lib/reportAlert");
+const reportFiling = lazyMod("./lib/reportFiling");
 // Retried triggers: the window an event is retried in, and the side
 // effects run as steps that throw together (the session and social
 // triggers).
@@ -7502,6 +7507,79 @@ exports.recreditMyLiftVolume = functions
 // gets us a working queue without sinking that sprint first.
 
 /**
+ * Copies a published post to its author's followers' feeds (server-side
+ * fan-out, 2026-05-26 audit PR 3: /feeds writes are server-only, so this is
+ * the only path that fills a follower's feed). `data` is the post as it is
+ * now, not as it was written: its audience decides who gets a copy.
+ */
+async function deliverPostToFeeds(postRef, data) {
+  const activityId = postRef.id;
+  const { authorId } = data;
+  try {
+    const firestore = admin.firestore();
+    const fanoutResult = await socialFanout.fanoutActivityToFeeds({
+      firestore,
+      activityId,
+      authorId,
+      activityData: data,
+      serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+    });
+    functions.logger.info("onActivityCreated.fanout_complete", {
+      activityId,
+      authorId,
+      fanned: fanoutResult.fanned,
+    });
+    // A post taken back while this ran (the finish screen's Undo comes
+    // seconds after the post) can have had its delete trigger look for
+    // copies before these were written. Read after the writes: either
+    // this sees the post gone and removes them, or the delete lands
+    // later and onActivityDeleted finds them.
+    if (fanoutResult.fanned > 0 && !(await postRef.get()).exists) {
+      const { removed } = await socialFanout.removeActivityFromFeeds({
+        firestore,
+        activityId,
+      });
+      functions.logger.info("onActivityCreated.withdrawn_during_fanout", {
+        activityId,
+        removed,
+      });
+    }
+  } catch (err) {
+    functions.logger.error("onActivityCreated.fanout_error", {
+      activityId,
+      authorId,
+      message: err.message,
+    });
+    // Retried: the followers a failed pass missed get the post.
+    throw err;
+  }
+}
+
+/**
+ * Posts still waiting to be read (lib/heldPosts.js): the ones
+ * onActivityCreated did not reach within its day of retries. At ten past,
+ * clear of the jobs on the hour and at half past.
+ */
+exports.hourlyHeldPostSweep = functions
+  .runWith(SCHEDULED_CAP)
+  .pubsub.schedule("10 * * * *")
+  .timeZone("Etc/UTC")
+  .onRun(() =>
+    jobRuns.recordJobRun(db, "hourlyHeldPostSweep", async () => {
+      const summary = await heldPosts.sweepHeldPosts({
+        firestore: db,
+        now: Date.now(),
+        deliver: deliverPostToFeeds,
+        deleteField: admin.firestore.FieldValue.delete,
+        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+        logger: functions.logger,
+      });
+      functions.logger.info("hourlyHeldPostSweep.done", summary);
+      return summary;
+    })
+  );
+
+/**
  * Auto-flag profane activities. Fires on every activity create.
  * Hooks into the existing public-feed visibility model: setting
  * `visibility: 'private'` removes the post from the cross-user
@@ -7557,6 +7635,27 @@ exports.onActivityCreated = functions
       }
     }
 
+    // A post held private until it is read (lib/heldPosts.js) gets its
+    // audience here, or stays private. Settled in a transaction on the post
+    // as it is now, so a retry after it was published finds it shown and
+    // goes on to the feeds.
+    if (heldPosts.heldAudience(data)) {
+      const settled = await heldPosts.settleHeldPost({
+        firestore: admin.firestore(),
+        ref: snap.ref,
+        deleteField: admin.firestore.FieldValue.delete,
+        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+      });
+      functions.logger.info("onActivityCreated.held_post", {
+        activityId,
+        outcome: settled.outcome,
+        field: settled.field || null,
+      });
+      if (heldPosts.isShown(settled.data))
+        await deliverPostToFeeds(snap.ref, settled.data);
+      return;
+    }
+
     // Profanity scan and size check + auto-flag. Runs before fanout so
     // flagged posts get visibility=private and are then skipped by the
     // fanout block below.
@@ -7608,49 +7707,8 @@ exports.onActivityCreated = functions
       });
     }
 
-    // 2026-05-26 audit PR 3 — server-side fan-out. Replaces the
-    // client `postActivity` fan-out loop. /feeds writes are
-    // server-only post-PR-3 so this is the only path that can
-    // populate follower feeds.
     if (!authorId) return;
-    try {
-      const firestore = admin.firestore();
-      const fanoutResult = await socialFanout.fanoutActivityToFeeds({
-        firestore,
-        activityId,
-        authorId,
-        activityData: data,
-        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
-      });
-      functions.logger.info("onActivityCreated.fanout_complete", {
-        activityId,
-        authorId,
-        fanned: fanoutResult.fanned,
-      });
-      // A post taken back while this ran (the finish screen's Undo comes
-      // seconds after the post) can have had its delete trigger look for
-      // copies before these were written. Read after the writes: either
-      // this sees the post gone and removes them, or the delete lands
-      // later and onActivityDeleted finds them.
-      if (fanoutResult.fanned > 0 && !(await snap.ref.get()).exists) {
-        const { removed } = await socialFanout.removeActivityFromFeeds({
-          firestore,
-          activityId,
-        });
-        functions.logger.info("onActivityCreated.withdrawn_during_fanout", {
-          activityId,
-          removed,
-        });
-      }
-    } catch (err) {
-      functions.logger.error("onActivityCreated.fanout_error", {
-        activityId,
-        authorId,
-        message: err.message,
-      });
-      // Retried: the followers a failed pass missed get the post.
-      throw err;
-    }
+    await deliverPostToFeeds(snap.ref, data);
   });
 
 /**
@@ -7806,8 +7864,8 @@ exports.onCommentCreated = functions
  * The word filter over Community Space posts — the activity pattern
  * above, applied to a post's title, body and author name. A post whose
  * text trips it is removed (any signed-in user can read a space post, so
- * there is no visibility to turn off). Fires on edits too: an author may
- * rewrite a post's title and body. The decision lives in
+ * there is no visibility to turn off). Fires on edits too, behind
+ * editSpacePostCallable, which makes the same check first. The decision lives in
  * lib/spacePostModeration.js; deleting only ever shrinks data, so no
  * account-deletion guard is needed (the reasoning onActivityDeleted gives).
  */
@@ -8108,26 +8166,35 @@ exports.createReport = functions
       throw error;
     }
 
-    const limited = await isRateLimited(
-      context.auth.uid,
-      "createReport",
-      10,
-      60 * 60 * 1000
-    );
-    if (limited) {
+    // A report sent again is answered with the first, and spends none of the
+    // ten an hour (lib/reportFiling.js).
+    const repeat = await reportFiling.findPendingReport({
+      firestore,
+      uid: context.auth.uid,
+      input,
+    });
+    if (
+      !repeat &&
+      (await isRateLimited(
+        context.auth.uid,
+        "createReport",
+        10,
+        60 * 60 * 1000
+      ))
+    ) {
       throw new functions.https.HttpsError(
         "resource-exhausted",
         "Too many reports. Try again later."
       );
     }
 
-    let target;
+    let filed;
     try {
-      target = await reportTargets.resolveReportTarget({
+      filed = await reportFiling.fileReport({
         firestore,
-        reporterUid: context.auth.uid,
-        targetType: input.targetType,
-        targetId: input.targetId,
+        uid: context.auth.uid,
+        input,
+        serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
       });
     } catch (error) {
       if (reportTargets.isReportTargetError(error)) {
@@ -8135,38 +8202,12 @@ exports.createReport = functions
       }
       throw error;
     }
-
-    const reportRef = firestore.collection("reports").doc();
-    const authorityRef = firestore
-      .collection("reportAuthority")
-      .doc(reportRef.id);
-
-    // The report is user evidence; the separate, Rules-denied authority record
-    // is the server-issued proof its target was resolved at creation time.
-    // They commit together — an unmarked report is intentionally dismiss-only.
-    await firestore.runTransaction(async (transaction) => {
-      transaction.create(reportRef, {
-        reporterId: context.auth.uid,
-        targetType: target.targetType,
-        targetId: target.targetId,
-        targetUid: target.targetUid,
-        reason: input.reason,
-        category: input.category,
-        ...(input.subReason ? { subReason: input.subReason } : {}),
-        ...(input.freeformNote ? { freeformNote: input.freeformNote } : {}),
-        hideFromFeed: input.hideFromFeed,
-        blockAuthor: input.blockAuthor,
-        status: "pending",
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
-      transaction.create(authorityRef, {
-        version: 1,
-        targetType: target.targetType,
-        targetId: target.targetId,
-        targetUid: target.targetUid,
-        issuedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
-    });
+    const answer = {
+      reportId: filed.reportId,
+      hidden: filed.hidden,
+      blocked: filed.blocked,
+    };
+    if (!filed.created) return answer;
 
     // Tell the owner a report is waiting. After the commit, so an alert
     // never announces a report that failed to store. sendReportAlert never
@@ -8187,8 +8228,8 @@ exports.createReport = functions
           helpers.getStripeReturnBaseUrl()
         ),
         report: {
-          reportId: reportRef.id,
-          targetType: target.targetType,
+          reportId: filed.reportId,
+          targetType: filed.target.targetType,
           category: input.category,
           subReason: input.subReason,
           freeformNote: input.freeformNote,
@@ -8198,12 +8239,12 @@ exports.createReport = functions
       });
     } else {
       functions.logger.warn("createReport.alert_held", {
-        reportId: reportRef.id,
+        reportId: filed.reportId,
         held: allowance.held,
       });
     }
 
-    return { reportId: reportRef.id };
+    return answer;
   });
 
 exports.listPendingReports = functions
@@ -8273,6 +8314,12 @@ exports.listPendingReports = functions
             target !== null &&
             reportTargets.HIDEABLE_TARGET_TYPES.includes(target.targetType),
           target: target ? target.preview : null,
+          // A Space post reworded since it was reported: the words the
+          // report was made about (lib/spacePostEdit.js).
+          reportedBody:
+            target && target.targetType === "space_post"
+              ? nullableString(authority.reportedBody)
+              : null,
           // Display-only diagnostics — they never select a target.
           reportedTargetType: nullableString(report.targetType),
           reportedTargetId: nullableString(report.targetId),
@@ -8367,6 +8414,14 @@ exports.resolveReport = functions
       const authority = authoritySnap.exists
         ? authoritySnap.data() || {}
         : null;
+      // The words a reworded Space post was reported for are kept only
+      // while the report waits.
+      const forgetReportedBody = () => {
+        if (authority && "reportedBody" in authority)
+          transaction.update(authorityRef, {
+            reportedBody: admin.firestore.FieldValue.delete(),
+          });
+      };
       // Legacy / direct-write reports have no server-issued authority. They may
       // be dismissed, but their attacker-controlled fields can never select a
       // target for a moderation action.
@@ -8404,6 +8459,7 @@ exports.resolveReport = functions
           restrictAppliedByAdmin: false,
           targetResolution: "unavailable",
         });
+        forgetReportedBody();
         return;
       }
 
@@ -8446,6 +8502,7 @@ exports.resolveReport = functions
         restrictAppliedByAdmin: restrictUser,
         targetResolution: "revalidated",
       });
+      forgetReportedBody();
 
       if (restrictUser) {
         const restrictionRef = firestore
@@ -8669,6 +8726,28 @@ exports.onPublicProfileWritten = functions
     });
     if (removed)
       functions.logger.info("onPublicProfileWritten.name_removed", { uid });
+    return null;
+  });
+
+/**
+ * The account's name, published once the word filter has read it
+ * (lib/publicName.js). Every write that leaves the name alone returns
+ * before it reads anything.
+ */
+exports.onUserNameWritten = functions
+  .runWith({ ...TRIGGER_CAP, failurePolicy: true })
+  .firestore.document("users/{uid}")
+  .onWrite(async (change, context) => {
+    if (pastRetryWindow(context)) return null;
+    if (!change.after.exists) return null;
+    const before = (change.before.exists && change.before.data()) || {};
+    const after = change.after.data() || {};
+    if ((before.displayName || null) === (after.displayName || null))
+      return null;
+    const { uid } = context.params;
+    const outcome = await publicName.publishName({ firestore: db, uid });
+    if (outcome === "refused")
+      functions.logger.info("onUserNameWritten.name_refused", { uid });
     return null;
   });
 
@@ -9088,6 +9167,104 @@ function assertCommentTextAllowed({ text, authorName }) {
     throw new functions.https.HttpsError("failed-precondition", refusal);
   }
 }
+
+/**
+ * A Space post, read before it is written (lib/spacePostPublish.js). The
+ * same gates as a post made directly: a verified email, an account neither
+ * restricted nor being deleted, and a member of the Space.
+ */
+exports.publishSpacePostCallable = functions
+  .runWith(DEFAULT_HTTP_CAP)
+  .https.onCall(async (data, context) => {
+    const { HttpsError } = functions.https;
+    if (!context.auth)
+      throw new HttpsError("unauthenticated", "Sign-in required.");
+    assertCallerEmailVerified(context, "Verify your email to post.");
+    const { uid } = context.auth;
+    try {
+      const request = spacePostPublish.normaliseSpacePost(data, {
+        uid,
+        spaceIds: KNOWN_SPACE_IDS,
+      });
+      await accountDeletionLocks.assertCallableActorNotDeleting(
+        admin.firestore(),
+        uid
+      );
+      await restriction.assertNotRestricted(admin.firestore(), uid, functions);
+      if (await isRateLimited(uid, "publishSpacePost", 10, 10 * 60_000))
+        throw new HttpsError(
+          "resource-exhausted",
+          "Too many posts. Try again in a few minutes."
+        );
+      return await spacePostPublish.publishSpacePost({
+        firestore: admin.firestore(),
+        uid,
+        ...request,
+        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+      });
+    } catch (err) {
+      if (err instanceof spacePostPublish.SpacePostError)
+        throw err.code === "restricted"
+          ? restriction.restrictedError(functions)
+          : new HttpsError(err.code, err.message);
+      if (err instanceof HttpsError) throw err;
+      functions.logger.error("publishSpacePostCallable.error", {
+        uid,
+        message: err && err.message,
+      });
+      throw new HttpsError("internal", "Couldn’t post. Try again.");
+    }
+  });
+
+/**
+ * An author changes the words of their own Space post
+ * (lib/spacePostEdit.js). No client may update a post, so this is the only
+ * way in, and the words are read before they are written.
+ */
+exports.editSpacePostCallable = functions
+  .runWith(DEFAULT_HTTP_CAP)
+  .https.onCall(async (data, context) => {
+    const { HttpsError } = functions.https;
+    if (!context.auth)
+      throw new HttpsError("unauthenticated", "Sign-in required.");
+    assertCallerEmailVerified(context, "Verify your email to edit a post.");
+    const { uid } = context.auth;
+    try {
+      const edit = spacePostEdit.normaliseSpacePostEdit(data, {
+        spaceIds: KNOWN_SPACE_IDS,
+      });
+      await accountDeletionLocks.assertCallableActorNotDeleting(
+        admin.firestore(),
+        uid
+      );
+      await restriction.assertNotRestricted(admin.firestore(), uid, functions);
+      if (await isRateLimited(uid, "editSpacePost", 20, 10 * 60_000))
+        throw new HttpsError(
+          "resource-exhausted",
+          "Too many edits. Try again in a few minutes."
+        );
+      return await spacePostEdit.editSpacePost({
+        firestore: admin.firestore(),
+        uid,
+        ...edit,
+        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+      });
+    } catch (err) {
+      if (err instanceof spacePostPublish.SpacePostError)
+        throw err.code === "restricted"
+          ? restriction.restrictedError(functions)
+          : new HttpsError(err.code, err.message);
+      if (err instanceof HttpsError) throw err;
+      functions.logger.error("editSpacePostCallable.error", {
+        uid,
+        message: err && err.message,
+      });
+      throw new HttpsError(
+        "internal",
+        "Couldn’t save your changes. Try again."
+      );
+    }
+  });
 
 exports.addSpacePostCommentCallable = functions
   .runWith(DEFAULT_HTTP_CAP)

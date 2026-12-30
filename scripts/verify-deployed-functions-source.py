@@ -25,6 +25,7 @@ RETRY_REQUIRED = frozenset({
     "onStreakWritten", "onProgramStateWritten",
     "onWorkoutUpdated", "onRunUpdated", "onWorkoutDeleted", "onRunDeleted",
     "onActivityCreated", "onGoalSpaceEventCreated", "onPublicProfileWritten",
+    "onUserNameWritten",
     "onFollowerCreated", "onFollowRequestCreated",
     "onBlockWritten", "onPublicProfileIdentityChanged",
     "onChallengeParticipantWritten", "onRaceGoalWritten",
@@ -91,6 +92,9 @@ def source_targets():
     circle_paths = ["index.js", "package-lock.json", "lib/goalSpaceMembership.js",
                     "lib/restriction.js", "lib/accountDeletionLocks.js"]
     report_paths = ["index.js", "lib/reportTargets.js", "lib/postPhotos.js", "lib/routeMapFiles.js"]
+    # A feed post held until the word filter has read it.
+    held_post_paths = ["lib/heldPosts.js", "lib/activityModeration.js", "profanityFilter.js",
+                       "lib/hateTerms.js", "lib/deletionTransactionGuard.js"]
     invite_paths = ["index.js", "package-lock.json", "lib/inviteCodes.js",
                     "lib/deletionTransactionGuard.js", "lib/accountDeletionStatus.js",
                     "lib/restriction.js", "lib/accountDeletionLocks.js"]
@@ -143,6 +147,18 @@ def source_targets():
         "listPendingReports": report_paths,
         "resolveReport": report_paths,
         "onSpacePostWritten": ["index.js", "lib/spacePostModeration.js", "lib/spacePostPhoto.js"],
+        # Text read before anyone else sees it (App Review 1.2).
+        "publishSpacePostCallable": ["index.js", "package-lock.json", "lib/spacePostPublish.js",
+                                     "profanityFilter.js", "lib/hateTerms.js", "lib/publicPhotoUrl.js",
+                                     "lib/spacePostPhoto.js", "lib/restriction.js",
+                                     "lib/deletionTransactionGuard.js"],
+        "editSpacePostCallable": ["index.js", "package-lock.json", "lib/spacePostEdit.js",
+                                  "lib/spacePostPublish.js", "lib/spacePostModeration.js",
+                                  "profanityFilter.js", "lib/hateTerms.js", "lib/restriction.js",
+                                  "lib/deletionTransactionGuard.js"],
+        "onUserNameWritten": ["index.js", "package-lock.json", "lib/publicName.js",
+                              "lib/objectionableText.js", "profanityFilter.js", "lib/hateTerms.js",
+                              "lib/deletionTransactionGuard.js", "lib/triggerRetry.js"],
         "onPublicProfileWritten": ["index.js", "package-lock.json", "lib/objectionableText.js",
                                    "profanityFilter.js", "lib/hateTerms.js", "lib/triggerRetry.js",
                                    "lib/accountDeletionLocks.js"],
@@ -261,7 +277,10 @@ def source_targets():
         # Read back the privacy-safe feed index writer and the Circle
         # admission receipt before a release can report either trigger current.
         "onActivityCreated": ["index.js", "package-lock.json", "lib/socialFanout.js", "lib/feedIndex.js",
-                              "lib/discoveryHidden.js"],
+                              "lib/discoveryHidden.js"] + held_post_paths,
+        # The posts it did not reach, settled each hour.
+        "hourlyHeldPostSweep": ["index.js", "package-lock.json", "lib/socialFanout.js", "lib/feedIndex.js",
+                                "lib/discoveryHidden.js", "lib/jobRuns.js"] + held_post_paths,
         # A deleted post leaves the feeds, and its map files, photos and the
         # pages of the cards shared from it go with it.
         "onActivityDeleted": ["index.js", "package-lock.json", "lib/socialFanout.js",

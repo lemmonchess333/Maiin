@@ -433,6 +433,17 @@ describe("SegmentedControl", () => {
     );
   });
 
+  it("uses the archived press timing only where opted in", () => {
+    render(
+      <SegmentedControl options={DAYS} value={4} onChange={() => {}} ariaLabel="Lift days" refinedPress />
+    );
+    expect(screen.getByRole("radio", { name: "3" })).toHaveClass(
+      "motion-safe:active:scale-[0.985]",
+      "motion-safe:active:duration-[80ms]",
+      "motion-safe:duration-150"
+    );
+  });
+
   it("fills the selected segment with the one neutral selected state (DS10)", () => {
     render(
       <SegmentedControl
