@@ -22,7 +22,10 @@ const h = vi.hoisted(() => ({
   creationTime: "",
   profile: {} as Record<string, unknown>,
 }));
-vi.mock("@/lib/firebase", () => ({ functions: {} }));
+vi.mock("@/lib/firebase", () => ({
+  functions: {},
+  auth: { currentUser: { uid: "sam" } },
+}));
 vi.mock("firebase/functions", () => ({ httpsCallable: () => h.redeem }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
@@ -163,7 +166,10 @@ describe("InviteCodeEntry", () => {
         "Maya Patel follows you now. Your request to follow them is waiting"
       )
     ).toBeInTheDocument();
-    expect(h.redeem).toHaveBeenCalledWith({ code: "K7P49M2H" });
+    expect(h.redeem).toHaveBeenCalledWith({
+      code: "K7P49M2H",
+      expectedUid: "sam",
+    });
     expect(screen.queryByRole("button", { name: "Use code" })).toBeNull();
     expect(h.refresh).toHaveBeenCalledTimes(1);
   });

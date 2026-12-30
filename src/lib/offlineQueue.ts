@@ -11,6 +11,7 @@ import { logger } from "@/lib/logger";
 import { isAvailable, readJson, remove, writeJson } from "@/lib/localStore";
 import { captureError } from "@/lib/errorReporting";
 import { stripUndefined } from "@/lib/firestoreGuards";
+import { healthWorkoutIdOf } from "@/lib/healthRunRecord";
 import {
   commitWorkoutCompletion,
   type ProgrammeCompletionContext,
@@ -664,12 +665,29 @@ async function flushQueueOnce(db: Firestore, uid: string): Promise<number> {
             item.collectionPath === `users/${uid}/workouts`
               ? (await import("./liftRecordsCache")).invalidateLiftRecords
               : null;
+          // A run added from Apple Health (Run31) that the person has
+          // removed since, here or on another phone, stays removed: its id
+          // is the workout's, so the account's note of it names this add.
+          const workoutId =
+            item.collectionPath === `users/${uid}/runs`
+              ? healthWorkoutIdOf(item.docId)
+              : null;
           await runTransaction(db, async (transaction) => {
             const current = await transaction.get(docRef);
+            const health = workoutId
+              ? await transaction.get(
+                  doc(db, "users", uid, "settings", "healthKit")
+                )
+              : null;
             if (auth.currentUser?.uid !== uid)
               throw new Error("Sign in again to sync your changes.");
             // An ambiguous acknowledgement must not overwrite later diary edits.
             if (current.exists()) return;
+            if (
+              workoutId &&
+              Object.hasOwn(health?.data()?.runImportRemoved ?? {}, workoutId)
+            )
+              return;
             transaction.set(docRef, payload);
             invalidateRecords?.(transaction, uid);
           });

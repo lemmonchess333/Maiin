@@ -38,8 +38,9 @@ const RUN = {
   elevationGain: 40,
   routePreview: [
     { lat: 51.5, lon: -0.12 },
-    { lat: 51.6, lon: -0.12, gap: true },
+    { lat: 51.6, lon: -0.12, breakBefore: true },
   ],
+  routeEnds: "hidden",
 };
 
 const normalise = (fields = {}) =>
@@ -109,10 +110,20 @@ describe("normaliseSpacePost", () => {
       { activity: { ...RUN, distance: "5" } },
     ],
     [
-      "words hidden in a route",
-      {
-        activity: { ...RUN, routePreview: [{ lat: 1, lon: 1, n: "hello" }] },
-      },
+      "a route through nowhere",
+      { activity: { ...RUN, routePreview: [{ lat: 91, lon: 1 }] } },
+    ],
+    [
+      "words for a place in a route",
+      { activity: { ...RUN, routePreview: [{ lat: "hello", lon: 1 }] } },
+    ],
+    [
+      "a word for its route's ends that says neither",
+      { activity: { ...RUN, routeEnds: "maybe" } },
+    ],
+    [
+      "route ends without a route",
+      { activity: { type: "run", routeEnds: "hidden" } },
     ],
     ["a run marked as a circuit", { activity: { ...RUN, circuit: true } }],
   ])("refuses %s", (_label, fields) => {
@@ -132,6 +143,22 @@ describe("normaliseSpacePost", () => {
     expect(post).toEqual({ body: "20 km, easy." });
   });
 
+  it("keeps a route's places and nothing else sent with them", () => {
+    const { post } = normalise({
+      activity: {
+        ...RUN,
+        routePreview: [
+          { lat: 1, lon: 2, timestamp: 1_760_000_000_000, accuracy: 4 },
+          { lat: 1.1, lon: 2, breakBefore: true, n: "hello" },
+        ],
+      },
+    });
+    expect(post.activity.routePreview).toEqual([
+      { lat: 1, lon: 2 },
+      { lat: 1.1, lon: 2, breakBefore: true },
+    ]);
+  });
+
   it("takes the session keys and ranges firestore.rules takes", () => {
     const rules = readFileSync(
       fileURLToPath(new URL("../../firestore.rules", import.meta.url)),
@@ -139,9 +166,11 @@ describe("normaliseSpacePost", () => {
     );
     const posts = rules.slice(rules.indexOf("match /posts/{postId}"));
     const [, keys] = posts.match(/activity\.keys\(\)\.hasOnly\(\[([^\]]*)\]\)/);
-    expect([...keys.matchAll(/'([^']+)'/g)].map((m) => m[1])).toEqual([
-      ...SNAPSHOT_KEYS,
-    ]);
+    // Only the call takes `routeEnds`: a build that posts directly has no
+    // such field to send.
+    expect([...keys.matchAll(/'([^']+)'/g)].map((m) => m[1])).toEqual(
+      SNAPSHOT_KEYS.filter((key) => key !== "routeEnds")
+    );
     const ranges = Object.fromEntries(
       [...posts.matchAll(/spaceSnapshotNumber\('(\w+)', (\d+)\)/g)].map((m) => [
         m[1],

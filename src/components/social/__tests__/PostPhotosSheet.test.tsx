@@ -31,6 +31,9 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/firebase", () => ({ db: {}, storage: {}, functions: {} }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
+vi.mock("@/lib/activityMedia", async (original) =>
+  (await import("@/test/activityMedia")).answeredMedia(await original())
+);
 vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -60,7 +63,7 @@ import type { PostPhoto } from "@/lib/postPhotos";
 
 const photo = (n: number): PostPhoto => ({
   id: `Photo0000${n}`,
-  url: `https://firebasestorage.googleapis.com/v0/b/b/o/post-photos%2Fmaya%2Fpost-1%2FPhoto0000${n}.jpg`,
+  url: `https://firebasestorage.googleapis.com/v0/b/adaptive-fitness-af8bb.appspot.com/o/post-photos%2Fmaya%2Fpost-1%2FPhoto0000${n}.jpg`,
   w: 1600,
   h: 1200,
 });

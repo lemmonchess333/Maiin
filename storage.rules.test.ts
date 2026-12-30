@@ -20,22 +20,23 @@
  *                            (Food9: meal photos stay on the device; the
  *                            legacy ones are purged with the Admin SDK)
  *   - space-photos/{uid},
- *     profile-photos/{uid}:  owner-only write/delete, ANY-authenticated get,
- *                            and NOBODY may list a folder
+ *     profile-photos/{uid}:  owner-only write, get and delete, and NOBODY may
+ *                            list a folder
  *   - route-maps/{uid}/{activityId}: a run post's map (Soc15 call 5);
  *                            owner upload of light.jpg / dark.jpg only,
  *                            JPEG under 512 KB, only beside the owner's
- *                            own post; ANY-authenticated get, no list
+ *                            own post; owner-only get, no list
  *   - post-photos/{uid}/{activityId}: a post's photos (Soc15 call 2);
  *                            owner upload of a random-id .jpg only, JPEG
  *                            under 2 MB, only beside the owner's own post;
- *                            ANY-authenticated get, no list
+ *                            owner-only get, no list
+ *   - nobody but the uploader can have Storage make a link to a file
  *   - MIME allowlist is closed-set (jpeg/png/webp) — svg+xml (XSS
  *     carrier) and gif must be rejected
  *   - size caps: 10MB progress, 7MB space (the most Vision can screen),
  *     5MB profile
  */
-import { describe, it, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import {
   initializeTestEnvironment,
   assertFails,
@@ -47,10 +48,23 @@ import {
   ref,
   uploadBytes,
   getBytes,
+  getDownloadURL,
   deleteObject,
   listAll,
 } from "firebase/storage";
 import { doc, setDoc } from "firebase/firestore";
+import { createRequire } from "node:module";
+
+// functions/ has its own firebase-admin: its modules take that one's
+// Firestore and Storage.
+const functionsRequire = createRequire(
+  new URL("./functions/index.js", import.meta.url)
+);
+const { initializeApp, deleteApp } = functionsRequire("firebase-admin/app");
+const { getFirestore } = functionsRequire("firebase-admin/firestore");
+const { getStorage } = functionsRequire("firebase-admin/storage");
+const { readActivityMedia } = functionsRequire("./lib/activityMedia");
+const { normaliseUpload, uploadPhoto } = functionsRequire("./lib/photoUpload");
 
 const EMULATOR_HOST =
   process.env.FIREBASE_STORAGE_EMULATOR_HOST ||
@@ -243,14 +257,15 @@ suite("storage.rules", () => {
     });
   });
 
-  describe("space-photos/{uid} — owner write, authenticated read (Spc1 PR4)", () => {
+  describe("space-photos/{uid} — owner write and read (Spc1 PR4)", () => {
     const path = `space-photos/${OWNER}/1.jpg`;
 
-    it("owner can write; ANY authenticated user can read; anon cannot", async () => {
+    it("owner can write and read; nobody else can, signed in or not", async () => {
       await assertSucceeds(
         uploadBytes(ref(authed(OWNER), path), smallBytes, JPEG)
       );
-      await assertSucceeds(getBytes(ref(authed(OTHER), path)));
+      await assertSucceeds(getBytes(ref(authed(OWNER), path)));
+      await assertFails(getBytes(ref(authed(OTHER), path)));
       await assertFails(getBytes(ref(anon(), path)));
     });
 
@@ -265,8 +280,8 @@ suite("storage.rules", () => {
       await assertFails(listAll(ref(authed(OTHER), folder)));
       await assertFails(listAll(ref(authed(OWNER), folder)));
       await assertFails(listAll(ref(anon(), folder)));
-      // The photo itself is still reached from its post's URL.
-      await assertSucceeds(getBytes(ref(authed(OTHER), path)));
+      // The photo itself still opens for its uploader.
+      await assertSucceeds(getBytes(ref(authed(OWNER), path)));
     });
 
     it("another user cannot write or delete the owner's post photo", async () => {
@@ -357,12 +372,16 @@ suite("storage.rules", () => {
       await env.clearStorage();
     }, 30_000);
 
-    it("enforces parent activity visibility, blocks, and flags on get; nobody can list", async () => {
+    it("only its uploader can fetch it, whoever may see the post; nobody can list", async () => {
+      await seedPost(POST, OWNER, { visibility: "public" });
       await env.withSecurityRulesDisabled(async (ctx) => {
         await uploadBytes(ref(ctx.storage(), light), smallBytes, JPEG);
+        await setDoc(doc(ctx.firestore(), "followers", OWNER, "users", OTHER), {
+          followedAt: new Date(),
+        });
       });
-      // Owner always reads their own map; anon and list are always denied.
       await assertSucceeds(getBytes(ref(authed(OWNER), light)));
+      await assertFails(getBytes(ref(authed(OTHER), light)));
       await assertFails(getBytes(ref(anon(), light)));
       for (const folder of [
         `route-maps/${OWNER}`,
@@ -371,27 +390,6 @@ suite("storage.rules", () => {
         await assertFails(listAll(ref(authed(OTHER), folder)));
         await assertFails(listAll(ref(authed(OWNER), folder)));
       }
-      if (!crossServiceWorks) return;
-
-      // Without an activity doc, OTHER cannot read.
-      await assertFails(getBytes(ref(authed(OTHER), light)));
-      // Public unflagged post allows OTHER.
-      await seedPost(POST, OWNER, { visibility: "public" });
-      await assertSucceeds(getBytes(ref(authed(OTHER), light)));
-      // Private post denies OTHER.
-      await seedPost(POST, OWNER, { visibility: "private" });
-      await assertFails(getBytes(ref(authed(OTHER), light)));
-      // Flagged public post denies OTHER.
-      await seedPost(POST, OWNER, { visibility: "public", flagged: true });
-      await assertFails(getBytes(ref(authed(OTHER), light)));
-      // Blocked viewer cannot read even a public post.
-      await seedPost(POST, OWNER, { visibility: "public", flagged: false });
-      await env.withSecurityRulesDisabled(async (ctx) => {
-        await setDoc(doc(ctx.firestore(), "blocks", OWNER, "users", OTHER), {
-          blockedAt: new Date(),
-        });
-      });
-      await assertFails(getBytes(ref(authed(OTHER), light)));
     });
 
     it("another user cannot write or delete the owner's map, even on their own post id", async () => {
@@ -473,7 +471,7 @@ suite("storage.rules", () => {
       );
       await assertFails(deleteObject(ref(authed(OWNER), light)));
       // Still readable, as every other prefix is under the freeze.
-      await assertSucceeds(getBytes(ref(authed(OTHER), light)));
+      await assertSucceeds(getBytes(ref(authed(OWNER), light)));
     });
   });
 
@@ -537,11 +535,16 @@ suite("storage.rules", () => {
       await env.clearStorage();
     }, 30_000);
 
-    it("enforces parent activity visibility, blocks, and flags on get; nobody can list", async () => {
+    it("only its uploader can fetch it, whoever may see the post; nobody can list", async () => {
+      await seedPost(POST, OWNER, { visibility: "public" });
       await env.withSecurityRulesDisabled(async (ctx) => {
         await uploadBytes(ref(ctx.storage(), photo), smallBytes, JPEG);
+        await setDoc(doc(ctx.firestore(), "followers", OWNER, "users", OTHER), {
+          followedAt: new Date(),
+        });
       });
       await assertSucceeds(getBytes(ref(authed(OWNER), photo)));
+      await assertFails(getBytes(ref(authed(OTHER), photo)));
       await assertFails(getBytes(ref(anon(), photo)));
       for (const folder of [
         `post-photos/${OWNER}`,
@@ -550,36 +553,6 @@ suite("storage.rules", () => {
         await assertFails(listAll(ref(authed(OTHER), folder)));
         await assertFails(listAll(ref(authed(OWNER), folder)));
       }
-      if (!crossServiceWorks) return;
-
-      // Without an activity doc, OTHER cannot read.
-      await assertFails(getBytes(ref(authed(OTHER), photo)));
-      // Public unflagged post allows OTHER.
-      await seedPost(POST, OWNER, { visibility: "public" });
-      await assertSucceeds(getBytes(ref(authed(OTHER), photo)));
-      // Private post denies OTHER.
-      await seedPost(POST, OWNER, { visibility: "private" });
-      await assertFails(getBytes(ref(authed(OTHER), photo)));
-      // Followers-only post denies non-follower, allows active follower.
-      await seedPost(POST, OWNER, { visibility: "followers" });
-      await assertFails(getBytes(ref(authed(OTHER), photo)));
-      await env.withSecurityRulesDisabled(async (ctx) => {
-        await setDoc(doc(ctx.firestore(), "followers", OWNER, "users", OTHER), {
-          followedAt: new Date(),
-        });
-      });
-      await assertSucceeds(getBytes(ref(authed(OTHER), photo)));
-      // Flagged post denies OTHER even if following.
-      await seedPost(POST, OWNER, { visibility: "followers", flagged: true });
-      await assertFails(getBytes(ref(authed(OTHER), photo)));
-      // Blocked viewer cannot read even a public post.
-      await seedPost(POST, OWNER, { visibility: "public", flagged: false });
-      await env.withSecurityRulesDisabled(async (ctx) => {
-        await setDoc(doc(ctx.firestore(), "blocks", OWNER, "users", OTHER), {
-          blockedAt: new Date(),
-        });
-      });
-      await assertFails(getBytes(ref(authed(OTHER), photo)));
     });
 
     it("another user cannot write or delete the owner's photo, even on their own post id", async () => {
@@ -674,18 +647,19 @@ suite("storage.rules", () => {
       );
       await assertFails(deleteObject(ref(authed(OWNER), photo)));
       // Still readable, as every other prefix is under the freeze.
-      await assertSucceeds(getBytes(ref(authed(OTHER), photo)));
+      await assertSucceeds(getBytes(ref(authed(OWNER), photo)));
     });
   });
 
-  describe("profile-photos/{uid} — owner write, authenticated read", () => {
+  describe("profile-photos/{uid} — owner write and read", () => {
     const path = `profile-photos/${OWNER}/avatar.jpg`;
 
-    it("owner can write; ANY authenticated user can read; anon cannot", async () => {
+    it("owner can write and read; nobody else can, signed in or not", async () => {
       await assertSucceeds(
         uploadBytes(ref(authed(OWNER), path), smallBytes, JPEG)
       );
-      await assertSucceeds(getBytes(ref(authed(OTHER), path)));
+      await assertSucceeds(getBytes(ref(authed(OWNER), path)));
+      await assertFails(getBytes(ref(authed(OTHER), path)));
       await assertFails(getBytes(ref(anon(), path)));
     });
 
@@ -696,7 +670,7 @@ suite("storage.rules", () => {
       const folder = `profile-photos/${OWNER}`;
       await assertFails(listAll(ref(authed(OTHER), folder)));
       await assertFails(listAll(ref(authed(OWNER), folder)));
-      await assertSucceeds(getBytes(ref(authed(OTHER), path)));
+      await assertSucceeds(getBytes(ref(authed(OWNER), path)));
     });
 
     it("another user cannot write or delete the owner's avatar", async () => {
@@ -723,6 +697,127 @@ suite("storage.rules", () => {
   // blocks the owner's uploads + deletes, while reads (the existing posture)
   // are untouched. requested/cancelled/completed-without-a-tombstone keep
   // normal write access.
+  /* A link Storage makes opens with no sign-in and goes on opening after
+     the post is made private or the viewer is blocked. Anyone who may
+     `get` a file may have one made, so only its uploader may. */
+  describe("permanent links", () => {
+    for (const path of [
+      `post-photos/${OWNER}/post-1/abcdefghijklmnopqrst.jpg`,
+      `route-maps/${OWNER}/post-1/light.jpg`,
+      `space-photos/${OWNER}/1.jpg`,
+      `profile-photos/${OWNER}/1.jpg`,
+    ])
+      it(`${path.split("/")[0]}: nobody but the uploader can have one made`, async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+          await setDoc(doc(ctx.firestore(), "activities", "post-1"), {
+            authorId: OWNER,
+            visibility: "public",
+          });
+          await uploadBytes(ref(ctx.storage(), path), smallBytes, JPEG);
+        });
+        await assertFails(getDownloadURL(ref(authed(OTHER), path)));
+        await assertFails(getDownloadURL(ref(anon(), path)));
+        await assertSucceeds(getDownloadURL(ref(authed(OWNER), path)));
+      });
+  });
+
+  /* The server's own upload and read (functions/lib/photoUpload.js and
+     activityMedia.js) against a real Storage and Firestore, beside the
+     rules: what they keep, and that nobody can turn it into a link. */
+  describe("a photo the server keeps", () => {
+    const BUCKET = "adaptive-fitness-af8bb.firebasestorage.app";
+    const BASE64 = Buffer.from([255, 216, 255, 224, 1, 2, 255, 217]).toString(
+      "base64"
+    );
+    const PHOTO = { kind: "photo", activityId: "post-1", id: "photo_001" };
+    const app = initializeApp(
+      { projectId: "demo-tropos", storageBucket: BUCKET },
+      "server-photos"
+    );
+    const firestore = getFirestore(app);
+    const bucket = getStorage(app).bucket();
+    const photosOf = (uid: string) =>
+      env.authenticatedContext(uid).storage(`gs://${BUCKET}`);
+
+    afterAll(() => deleteApp(app));
+
+    const upload = (data: Record<string, unknown>) =>
+      uploadPhoto({
+        firestore,
+        bucket,
+        uid: OWNER,
+        emailVerified: true,
+        upload: normaliseUpload({ base64: BASE64, ...data }, OWNER),
+        screen: async () => ({ adult: "VERY_UNLIKELY" }),
+        recordPass: async () => true,
+      });
+    const read = (uid: string) =>
+      readActivityMedia({ firestore, bucket, uid, data: PHOTO });
+    const setPost = (fields: Record<string, unknown>) =>
+      firestore.doc("activities/post-1").set(fields, { merge: true });
+
+    beforeEach(async () => {
+      for (const uid of [OWNER, OTHER])
+        await firestore.doc(`users/${uid}`).set({});
+      await setPost({ authorId: OWNER, visibility: "followers" });
+      await firestore.doc(`followers/${OWNER}/users/${OTHER}`).set({});
+    });
+
+    it("a post's photo opens for a follower through the server, and by no address", async () => {
+      const { url, path } = await upload(PHOTO);
+      await setPost({ photos: [{ id: PHOTO.id, url, w: 4, h: 3 }] });
+
+      expect((await read(OTHER)).base64).toBe(BASE64);
+      const object = `http://${EMULATOR_HOST}/v0/b/${BUCKET}/o/${encodeURIComponent(path)}`;
+      for (const query of ["", "?alt=media", "?alt=media&token=", "?token=x"])
+        expect((await fetch(object + query)).status, query).toBe(403);
+      await assertFails(getBytes(ref(photosOf(OTHER), path)));
+      await assertFails(getDownloadURL(ref(photosOf(OTHER), path)));
+      const [metadata] = await bucket.file(path).getMetadata();
+      expect(metadata.metadata?.firebaseStorageDownloadTokens).toBeUndefined();
+
+      await firestore.doc(`followers/${OWNER}/users/${OTHER}`).delete();
+      await expect(read(OTHER)).rejects.toMatchObject({
+        code: "permission-denied",
+      });
+      await setPost({ visibility: "public" });
+      expect((await read(OTHER)).base64).toBe(BASE64);
+      await setPost({ visibility: "private" });
+      await expect(read(OTHER)).rejects.toMatchObject({
+        code: "permission-denied",
+      });
+      expect((await read(OWNER)).base64).toBe(BASE64);
+    });
+
+    // That a photo is never written over rests on ifGenerationMatch, which
+    // this emulator ignores: photoUpload.test.js holds it, and the release
+    // plan asks it of a real bucket.
+    it("a map is made again under its own name", async () => {
+      const line = [
+        { lat: 1, lon: 1 },
+        { lat: 1, lon: 2 },
+      ];
+      await setPost({ routePreview: line, routeEnds: "hidden" });
+      const map = { kind: "map", activityId: "post-1", id: "light", line };
+      const first = await upload(map);
+      expect(await upload(map)).toEqual(first);
+    });
+
+    it("a Space photo and a profile photo are kept under a link that works", async () => {
+      for (const kind of ["space", "profile"]) {
+        const { url } = await upload({ kind });
+        const local = url.replace(
+          "https://firebasestorage.googleapis.com",
+          `http://${EMULATOR_HOST}`
+        );
+        expect((await fetch(local)).status, kind).toBe(200);
+        expect((await fetch(local.replace(/token=.*/, "token=x"))).status).toBe(
+          403
+        );
+      }
+    });
+  });
+
   describe("account-deletion write freeze", () => {
     // The Storage rules runtime performs a cross-service HTTP read against the
     // Firestore emulator to evaluate the freeze. Some sandboxed environments
@@ -776,13 +871,9 @@ suite("storage.rules", () => {
     ];
     // food-photos is not here: no client reads, writes or deletes there in
     // any state (owner, 2026-11-21), so the freeze has nothing to add.
-    const PREFIXES = [
-      { name: "progress-photos", ownerReadOnly: true },
-      { name: "space-photos", ownerReadOnly: false },
-      { name: "profile-photos", ownerReadOnly: false },
-    ];
+    const PREFIXES = ["progress-photos", "space-photos", "profile-photos"];
 
-    for (const { name, ownerReadOnly } of PREFIXES) {
+    for (const name of PREFIXES) {
       const path = `${name}/${OWNER}/frozen.jpg`;
 
       it(`${name}: an existing object stays readable but the owner cannot re-upload or delete during an active deletion`, async (ctx) => {
@@ -800,11 +891,7 @@ suite("storage.rules", () => {
           await assertFails(deleteObject(ref(authed(OWNER), path)));
           // Read posture is unchanged by the freeze.
           await assertSucceeds(getBytes(ref(authed(OWNER), path)));
-          if (!ownerReadOnly) {
-            await assertSucceeds(getBytes(ref(authed(OTHER), path)));
-          } else {
-            await assertFails(getBytes(ref(authed(OTHER), path)));
-          }
+          await assertFails(getBytes(ref(authed(OTHER), path)));
         }
       }, 30_000);
 

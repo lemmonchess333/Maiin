@@ -28,6 +28,7 @@ const { transactionAccountsLive } = require("./deletionTransactionGuard");
 const { spacePostPhotoUrls } = require("./spacePostPhoto");
 const { SPACE_POST_MAX_BYTES } = require("./spacePostModeration");
 const { storedSize } = require("./storedSize");
+const { readRoutePrivacy, sessionWithRouteCut } = require("./sharedRoute");
 
 const BODY_MAX = 4000;
 const TITLE_MAX = 120;
@@ -52,6 +53,7 @@ const SNAPSHOT_KEYS = Object.freeze([
   "duration",
   "elevationGain",
   "routePreview",
+  "routeEnds",
   "totalVolume",
   "exerciseCount",
   "muscleGroups",
@@ -87,17 +89,20 @@ function text(value, max) {
   return trimmed;
 }
 
-/** One point of a route: a place, and the marks a route's pieces carry. */
+/** One point of a route: a place, and whether a new piece starts there.
+ *  Nothing else a phone sends with it is kept: when it was, how sure the
+ *  phone was of it. */
 function routePoint(point) {
-  if (!isPlainObject(point)) throw invalid();
-  const out = {};
-  for (const [key, value] of Object.entries(point)) {
-    if (value === undefined || value === null) continue;
-    if (!isFiniteNumber(value) && typeof value !== "boolean") throw invalid();
-    out[key] = value;
-  }
-  if (Object.keys(out).length > 8) throw invalid();
-  return out;
+  if (
+    !isPlainObject(point) ||
+    !isFiniteNumber(point.lat) ||
+    !isFiniteNumber(point.lon) ||
+    Math.abs(point.lat) > 90 ||
+    Math.abs(point.lon) > 180
+  )
+    throw invalid();
+  const { lat, lon } = point;
+  return { lat, lon, ...(point.breakBefore === true && { breakBefore: true }) };
 }
 
 /** The attached session, or undefined for a post without one. */
@@ -122,6 +127,11 @@ function snapshot(value) {
       throw invalid();
     out.routePreview = out.routePreview.map(routePoint);
   }
+  if (
+    "routeEnds" in out &&
+    (!["hidden", "shown"].includes(out.routeEnds) || !("routePreview" in out))
+  )
+    throw invalid();
   if ("muscleGroups" in out) {
     const groups = out.muscleGroups;
     if (
@@ -219,11 +229,21 @@ async function publishSpacePost({
         ? shown.displayName
         : "Athlete";
     const photo = publicPhotoUrl(shown.photoURL);
+    // The composer cut the route with the zones it knew when it was opened,
+    // and then waited for the photo.
+    const activity =
+      post.activity && post.activity.routePreview
+        ? sessionWithRouteCut(
+            post.activity,
+            await readRoutePrivacy({ firestore, tx, uid })
+          )
+        : post.activity;
     tx.create(ref, {
       authorId: uid,
       authorName: name,
       ...(photo ? { authorPhotoURL: photo } : {}),
       ...post,
+      ...(activity ? { activity } : {}),
       likeCount: 0,
       commentCount: 0,
       createdAt: serverTimestamp(),

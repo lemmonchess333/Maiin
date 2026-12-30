@@ -28,7 +28,11 @@ vi.mock("@/lib/auth", () => ({
     refreshProfile: h.refresh,
   }),
 }));
-vi.mock("@/lib/firebase", () => ({ db: {}, functions: {} }));
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  functions: {},
+  auth: { currentUser: { uid: "invite-setup" } },
+}));
 vi.mock("firebase/firestore");
 vi.mock("firebase/functions", () => ({
   httpsCallable: (_functions: unknown, name: string) =>
@@ -131,7 +135,10 @@ describe("setup's invite field", () => {
 
     await goToToday();
     await waitFor(() => expect(h.redeem).toHaveBeenCalledTimes(1));
-    expect(h.redeem).toHaveBeenCalledWith({ code: "K7P49M2H" });
+    expect(h.redeem).toHaveBeenCalledWith({
+      code: "K7P49M2H",
+      expectedUid: "invite-setup",
+    });
     expect(h.order).toEqual(["plan", "invite"]);
     await waitFor(() =>
       expect(h.toast.success).toHaveBeenCalledWith(
@@ -158,7 +165,10 @@ describe("setup's invite field", () => {
     fireEvent.change(codeField(), { target: { value: "a2b3 c4d5" } });
     await goToToday();
     await waitFor(() =>
-      expect(h.redeem).toHaveBeenCalledWith({ code: "A2B3C4D5" })
+      expect(h.redeem).toHaveBeenCalledWith({
+        code: "A2B3C4D5",
+        expectedUid: "invite-setup",
+      })
     );
   });
 
@@ -192,7 +202,10 @@ it("opens and updates the invite field when a link arrives during setup", async 
   expect(codeField()).toHaveValue("A2B3-C4D5");
   await goToToday();
   await waitFor(() =>
-    expect(h.redeem).toHaveBeenCalledExactlyOnceWith({ code: "A2B3C4D5" })
+    expect(h.redeem).toHaveBeenCalledExactlyOnceWith({
+      code: "A2B3C4D5",
+      expectedUid: "invite-setup",
+    })
   );
 });
 

@@ -94,7 +94,9 @@ describe("EmailUpdatesGroup", () => {
     fireEvent.click(weekly());
     // On before the server answers.
     expect(isOn(weekly())).toBe(true);
-    expect(setEmailConsent).toHaveBeenCalledWith({ weeklyReview: true });
+    expect(setEmailConsent).toHaveBeenCalledWith("u1", {
+      weeklyReview: true,
+    });
     await act(async () => {
       answer({ weeklyReview: true, winBack: false });
     });
@@ -113,7 +115,7 @@ describe("EmailUpdatesGroup", () => {
     await act(async () => {
       fireEvent.click(breakSwitch());
     });
-    expect(setEmailConsent).toHaveBeenCalledWith({ winBack: false });
+    expect(setEmailConsent).toHaveBeenCalledWith("u1", { winBack: false });
     expect(isOn(breakSwitch())).toBe(true);
     expect(toastError).toHaveBeenCalledWith("Couldn’t save that. Try again.");
   });

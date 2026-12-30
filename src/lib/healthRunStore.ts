@@ -6,11 +6,12 @@
  *
  * A read that fails adds nothing: "could not read" is never "none".
  */
-import { db } from "./firebase";
+import { auth, db } from "./firebase";
 import { logger } from "./logger";
 import { addLocalDays, localDateString } from "./dateHelpers";
 import { flushQueue, queueDurableWritesBatch } from "./offlineQueue";
-import { fetchSavedRuns, withQueuedRuns, type SavedRun } from "./savedRuns";
+import { SAVED_RUNS, type SavedRun } from "./savedRuns";
+import { fetchSavedRead } from "./savedSessions";
 import {
   isHealthAvailable,
   readRunningWorkouts,
@@ -127,7 +128,11 @@ export async function findHealthRuns(
   };
   let saved: SavedRun[];
   try {
-    saved = withQueuedRuns(uid, await fetchSavedRuns(uid, window), window);
+    // Runs this phone has still to send are in it. An answer from this
+    // phone's own copy may lack a run another phone recorded, as offline.
+    const read = await fetchSavedRead(SAVED_RUNS, uid, window);
+    if (read.fromCache) return { state: "unreadable" };
+    saved = read.items;
   } catch (err) {
     logger.warn("[health runs] saved runs not read", err);
     return { state: "unreadable" };
@@ -152,7 +157,8 @@ export async function findHealthRuns(
  * Save the runs. Each is queued on the phone first, so it is the person's
  * run at once and survives a closed app, then sent. `tell` puts them on
  * the list Home says (a run that arrived by itself); a run the person just
- * said yes to needs no telling.
+ * said yes to needs no telling. Nothing is saved for an account that is no
+ * longer the one signed in: Health is the phone's, and the yes was theirs.
  */
 export async function addHealthRuns(
   uid: string,
@@ -163,7 +169,7 @@ export async function addHealthRuns(
     now = Date.now(),
   }: { weightKg: number | null | undefined; tell: boolean; now?: number }
 ): Promise<void> {
-  if (runs.length === 0) return;
+  if (runs.length === 0 || auth.currentUser?.uid !== uid) return;
   queueDurableWritesBatch(
     uid,
     runs.map((run) => ({

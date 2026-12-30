@@ -32,6 +32,7 @@ import {
   LIFT_KIT_QUESTION,
   LIFT_LIMITS_QUESTION,
 } from "@/lib/liftingQuestions";
+import { AccountChangedError } from "@/lib/accountCall";
 import { sportChange, type LiftingAnswers } from "@/lib/sportChange";
 import { buildPlan } from "@/features/program/planBuilder";
 import {
@@ -224,6 +225,7 @@ export default function AddLiftingFlow({
       }
       toast.success("Lifting added");
     } catch (err) {
+      if (err instanceof AccountChangedError) return;
       logger.error("[AddLiftingFlow] save failed:", err);
       const rejection = planSaveRejection(
         err,

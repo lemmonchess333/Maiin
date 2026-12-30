@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AccountChangedError } from "@/lib/accountCall";
 import { Button } from "@/components/ui/Button";
 import type { KeepFitQuestion } from "@/features/program/keepFitQuestion";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
@@ -65,6 +66,7 @@ export default function KeepFitHeld({
       });
       toast.success("Your plan builds from here");
     } catch (error) {
+      if (error instanceof AccountChangedError) return;
       logger.error("[KeepFitHeld] build up failed", error);
       const { planSaveRejection } =
         await import("@/features/program/liftPlanRebuild");
