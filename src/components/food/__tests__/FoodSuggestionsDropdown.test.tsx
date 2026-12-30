@@ -25,9 +25,10 @@ vi.mock("framer-motion", () => {
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 import FoodSuggestionsDropdown, {
+  type OnlineSearch,
   type QuickAddSection,
-  type OFFResult,
 } from "../FoodSuggestionsDropdown";
+import type { OFFResult } from "@/lib/offSearch";
 import type { QuickAddItem } from "@/lib/quickAddOrder";
 
 function makePantry(over: Partial<PantrySuggestion> = {}): PantrySuggestion {
@@ -56,8 +57,6 @@ describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
         suggestions={[]}
         offResults={[]}
         pantryResults={[makePantry({ name: "Greek yoghurt" })]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
@@ -84,8 +83,6 @@ describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
         ]}
         offResults={[]}
         pantryResults={[]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
@@ -105,8 +102,6 @@ describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
         suggestions={[]}
         offResults={[]}
         pantryResults={[oats]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={onSelectPantry}
@@ -133,8 +128,6 @@ describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
         ]}
         offResults={[]}
         pantryResults={[makePantry({ id: "oats", name: "Oats" })]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
@@ -162,8 +155,6 @@ describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
           makePantry({ id: "b", name: "Bread" }),
           makePantry({ id: "c", name: "Cheese" }),
         ]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
@@ -200,8 +191,6 @@ function renderOff(offResults: OFFResult[]) {
       suggestions={[]}
       offResults={offResults}
       pantryResults={[]}
-      offEmpty={false}
-      offSearchQuery="granola"
       onSelectSuggestion={vi.fn()}
       onSelectOff={vi.fn()}
       onSelectPantry={vi.fn()}
@@ -263,8 +252,6 @@ function renderQuickAdd(quickAdd: Partial<QuickAddSection> = {}) {
       offResults={[]}
       pantryResults={[]}
       quickAdd={section}
-      offEmpty={false}
-      offSearchQuery={null}
       onSelectSuggestion={vi.fn()}
       onSelectOff={vi.fn()}
       onSelectPantry={vi.fn()}
@@ -341,8 +328,6 @@ describe("FoodSuggestionsDropdown — empty-focus Log again (wave2 D)", () => {
           onAdd: vi.fn(),
           onEditPortion: vi.fn(),
         }}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
@@ -386,8 +371,6 @@ describe("FoodSuggestionsDropdown — empty-focus Log again (wave2 D)", () => {
         offResults={[]}
         pantryResults={[makePantry({ name: "Greek yoghurt" })]}
         quickAdd={null}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
@@ -553,8 +536,6 @@ describe("FoodSuggestionsDropdown — each row says what tapping it does", () =>
         suggestionsFill={suggestionsFill}
         offResults={[]}
         pantryResults={[]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={onSelectSuggestion}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
@@ -598,8 +579,6 @@ describe("FoodSuggestionsDropdown — each row says what tapping it does", () =>
         suggestions={[]}
         offResults={[]}
         pantryResults={[makePantry()]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={onSelectPantry}
@@ -682,8 +661,6 @@ describe("FoodSuggestionsDropdown — the Open Food Facts credit", () => {
         ]}
         offResults={[]}
         pantryResults={[makePantry({ name: "Greek yoghurt" })]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
@@ -713,8 +690,6 @@ describe("FoodSuggestionsDropdown — recipes and My foods and recipes", () => {
         suggestions={[]}
         offResults={[]}
         pantryResults={[chilli]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
@@ -743,8 +718,6 @@ describe("FoodSuggestionsDropdown — recipes and My foods and recipes", () => {
           onAdd: vi.fn(),
           onEditPortion: vi.fn(),
         }}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
@@ -769,21 +742,89 @@ describe("FoodSuggestionsDropdown — recipes and My foods and recipes", () => {
   });
 });
 
-describe("FoodSuggestionsDropdown — the online search failed", () => {
+describe("FoodSuggestionsDropdown: the online search", () => {
   const show = (
-    offFailure: "failed" | "retrying",
-    pantryResults: PantrySuggestion[],
-    onRetryOff = vi.fn()
+    state: OnlineSearch["state"],
+    over: { offResults?: OFFResult[]; pantryResults?: PantrySuggestion[] } = {}
   ) => {
+    const onSearch = vi.fn();
+    const onLogManually = vi.fn();
     render(
       <FoodSuggestionsDropdown
         suggestions={[]}
         offResults={[]}
-        pantryResults={pantryResults}
-        offFailure={offFailure}
-        onRetryOff={onRetryOff}
-        offEmpty={false}
-        offSearchQuery="oats"
+        pantryResults={[]}
+        online={{ query: "hobnobs", state, onSearch }}
+        onSelectSuggestion={vi.fn()}
+        onSelectOff={vi.fn()}
+        onSelectPantry={vi.fn()}
+        onEditPantryPortion={vi.fn()}
+        onLogManually={onLogManually}
+        {...over}
+      />
+    );
+    return { onSearch, onLogManually };
+  };
+
+  it("is offered under the foods found, and asks only when it is tapped", () => {
+    const { onSearch } = show("ready", { pantryResults: [makePantry()] });
+    expect(screen.getByText("Oats")).toBeInTheDocument();
+    expect(onSearch).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Search online for “hobnobs”" })
+    );
+    expect(onSearch).toHaveBeenCalledOnce();
+  });
+
+  it("says it is searching, and does not ask twice", () => {
+    const { onSearch } = show("searching");
+    const button = screen.getByRole("button", { name: "Searching online…" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    // Disabled for real, it would drop the focus and close the list.
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(onSearch).not.toHaveBeenCalled();
+  });
+
+  it("gives way to what it found", () => {
+    show("found", { offResults: [makeOff({ name: "Hobnobs" })] });
+    expect(screen.getByText("Hobnobs")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /search online/i })).toBeNull();
+  });
+
+  it("says when nothing was found, with the form as the way on", () => {
+    const { onLogManually } = show("none");
+    expect(screen.getByText("No matches online")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Log manually/ }));
+    expect(onLogManually).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["failed", "Couldn’t search online."],
+    ["busy", "Too many searches. Try again in a minute."],
+  ] as const)("%s is said in words, with both ways on", (state, words) => {
+    const { onSearch, onLogManually } = show(state);
+    expect(screen.getByText(words)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onSearch).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Log manually" }));
+    expect(onLogManually).toHaveBeenCalledOnce();
+  });
+});
+
+describe("FoodSuggestionsDropdown: a meal the phone can read", () => {
+  it("is offered to be logged, with its calories", () => {
+    /* The list said "No matches found" over "beans on toast", which Send
+       logged. */
+    const onLogTyped = vi.fn();
+    render(
+      <FoodSuggestionsDropdown
+        suggestions={[]}
+        offResults={[]}
+        pantryResults={[]}
+        typedMeal={{ name: "Beans, Toast", calories: 242 }}
+        onLogTyped={onLogTyped}
+        online={{ query: "beans on toast", state: "ready", onSearch: vi.fn() }}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
@@ -791,27 +832,13 @@ describe("FoodSuggestionsDropdown — the online search failed", () => {
         onLogManually={vi.fn()}
       />
     );
-    return onRetryOff;
-  };
-
-  it("says so under the foods it found, with Retry", () => {
-    const onRetryOff = show("failed", [makePantry()]);
-    expect(screen.getByText("Oats")).toBeInTheDocument();
+    expect(screen.queryByText(/no matches/i)).toBeNull();
     expect(
-      screen.getByText("Couldn’t search online for more.")
+      screen.getByText(new RegExp(`242 ${CALORIE_UNIT}`))
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(onRetryOff).toHaveBeenCalledOnce();
-  });
-
-  it("holds Retry while it is searching again", () => {
-    show("retrying", [makePantry()]);
-    expect(screen.getByText("Searching online…")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Retry" })).toBeDisabled();
-  });
-
-  it("leaves it to the page's toast when no foods were found", () => {
-    show("failed", []);
-    expect(screen.queryByText("Couldn’t search online for more.")).toBeNull();
+    // Words read back, with one thing to do: no button round the words.
+    expect(screen.getByText("Beans, Toast").closest("button")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Log Beans, Toast" }));
+    expect(onLogTyped).toHaveBeenCalledOnce();
   });
 });

@@ -255,6 +255,13 @@ describe("resolveSnapshotCalorieTarget — client and server agree", () => {
     ["formula only", { targetCalories: 2400 }],
     ["engaged adaptive", { targetCalories: 2400, adaptiveCapState: APPLIED }],
     [
+      "one stored under the floor",
+      {
+        targetCalories: 2400,
+        adaptiveCapState: { ...APPLIED, lastApplied: 1000 },
+      },
+    ],
+    [
       "epoch seed (never applied)",
       { targetCalories: 2400, adaptiveCapState: EPOCH_SEED },
     ],
@@ -300,6 +307,17 @@ describe("resolveSnapshotCalorieTarget — client and server agree", () => {
     expect(checked).toBe(PROFILES.length * 2);
   });
 
+  it("neither gives a learned target under 1,200", () => {
+    expect(server.MIN_TARGET_CALORIES).toBe(MIN_TARGET_CALORIES);
+    const profile = {
+      targetCalories: 2400,
+      adaptiveCapState: { ...APPLIED, lastApplied: 1000 },
+    };
+    const floor = { source: "learned", value: MIN_TARGET_CALORIES };
+    expect(resolveSnapshotCalorieTarget(profile, true)).toMatchObject(floor);
+    expect(resolveScoringCalorieTarget(profile, "pro")).toEqual(floor);
+  });
+
   it("the marker checks agree, including on the epoch sentinel", () => {
     for (const cs of [
       null,
@@ -320,7 +338,10 @@ describe("resolveSnapshotCalorieTarget — client and server agree", () => {
 
 /* ── Nutr3: an infeasible target is NO target, on both copies ─────────── */
 import { isBelowEssentialFatCost as clientBelow } from "../adaptiveTarget";
-import { ESSENTIAL_FAT_FLOOR_PER_KG } from "../macroConstants";
+import {
+  ESSENTIAL_FAT_FLOOR_PER_KG,
+  MIN_TARGET_CALORIES,
+} from "../macroConstants";
 
 describe("Nutr3 — a calorie target below the essential-fat floor is no target", () => {
   const { isBelowEssentialFatCost: serverBelow } = server;

@@ -522,6 +522,37 @@ describe("MacroColumn — compact size", () => {
     expect(tile.track).toContain("var(--muted)");
   });
 
+  it("gives the mark's room to the name on a narrow phone, loading or not", () => {
+    const { container } = render(
+      <>
+        <MacroColumn
+          macroKey="protein"
+          consumed={0}
+          target={168}
+          label="Protein"
+          mode="left"
+          size="compact"
+        />
+        <MacroColumnPlaceholder label="Protein" size="compact" />
+        <MacroColumn
+          macroKey="protein"
+          consumed={0}
+          target={168}
+          label="Protein"
+          mode="left"
+        />
+      </>
+    );
+    const [home, food] = container.querySelectorAll("[data-macro]");
+    const mark = (tile: Element) => tile.querySelector("svg")!.parentElement!;
+    expect(mark(home)).toHaveClass("max-[389px]:hidden");
+    expect(mark(food)).not.toHaveClass("max-[389px]:hidden");
+    const held = screen.getByRole("group", { name: "Protein loading" });
+    expect(held.querySelector(".ds-skeleton")).toHaveClass(
+      "max-[389px]:hidden"
+    );
+  });
+
   it("draws Home's line smaller, with the ring's grey track", () => {
     const compact = draw("compact");
     expect(compact.icon).toContain("size-[14px]");

@@ -26,6 +26,7 @@ import {
   writeLog,
 } from "@/test/firestoreHarness";
 import { toast } from "sonner";
+import { groupText } from "@/test/localeGrouping";
 import GoalReachedSheet from "../GoalReachedSheet";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 
@@ -95,6 +96,30 @@ describe("GoalReachedSheet", () => {
     });
   });
 
+  it("asks nobody to keep losing where no lower goal could be set", () => {
+    // 53.6 kg at 170 cm is a BMI of 18.5, so 54 kg is about the lowest goal.
+    resetFirestore();
+    const sheet = (goalWeightKg: number) => (
+      <GoalReachedSheet
+        open={true}
+        offer={{ storedDirection: "lose", goalWeightKg, currentKg: 54.5 }}
+        profile={{ ...cutterProfile(), heightCm: 170 }}
+        uid={UID}
+        updateProfile={vi.fn()}
+        onResolved={vi.fn()}
+      />
+    );
+    const { rerender } = render(sheet(54));
+    expect(screen.queryByText(/Keep pushing/)).toBeNull();
+    expect(
+      screen.getByText(
+        "You set 54 kg and you’re there. Maintenance calories hold you steady."
+      )
+    ).toBeTruthy();
+    rerender(sheet(58));
+    expect(screen.getByText(/Keep pushing down/)).toBeTruthy();
+  });
+
   it("switch-to-maintenance writes the shared recipe and mirrors programState", async () => {
     const { updateProfile, onResolved } = setup("cut");
     fireEvent.click(
@@ -124,6 +149,26 @@ describe("GoalReachedSheet", () => {
       expect(mirror).toBeTruthy();
       expect((mirror!.data as { goal: string }).goal).toBe("recomp");
     });
+  });
+
+  it("says a target they typed stays, which the switch does not touch", async () => {
+    const own = { ...cutterProfile(), customCalorieTarget: 1900 };
+    const { updateProfile, onResolved } = setup("cut", own);
+    vi.mocked(toast.success).mockClear();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Switch to maintenance/i })
+    );
+    await waitFor(() => expect(onResolved).toHaveBeenCalled());
+    expect(updateProfile.mock.calls[0][0]).toMatchObject({
+      targetCalories: 1900,
+      weeklyRateKg: 0,
+    });
+    expect(vi.mocked(toast.success).mock.calls).toEqual([
+      [
+        `Your plan is at maintenance. The ${groupText(1900)} kcal target you set stays until you change it in Settings.`,
+        expect.objectContaining({ duration: 6000 }),
+      ],
+    ]);
   });
 
   it("keep-my-current-plan writes nothing and still resolves the ask", async () => {

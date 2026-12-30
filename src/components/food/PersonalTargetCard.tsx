@@ -6,7 +6,8 @@ import Card from "@/components/ui/Card";
 import IconButton from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
 import { track } from "@/lib/paywallAnalytics";
-import { applyWeeklyCap } from "@/lib/adaptiveTarget";
+import { applyWeeklyCap, capStateToKeep } from "@/lib/adaptiveTarget";
+import { knownRestingBurn } from "@/lib/foodAfterTraining";
 import { personalTargetWords } from "@/lib/personalTargetWords";
 import { useAuth } from "@/lib/auth";
 import { isCheckoutTrialEligible } from "@/lib/subscription";
@@ -119,7 +120,10 @@ export function PersonalTargetOffer({
         applyWeeklyCap({
           rawLearned: personalTarget,
           formulaTarget: currentTarget,
-          prev: profile?.adaptiveCapState ?? null,
+          prev: capStateToKeep(
+            profile?.adaptiveCapState ?? null,
+            profile ? knownRestingBurn(profile) : null
+          ),
           now: new Date(),
         }).applied
       }

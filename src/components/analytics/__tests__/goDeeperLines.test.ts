@@ -203,6 +203,10 @@ describe("bodyLine", () => {
     expect(bodyLine({ kgPerWeek: -0.33, unit: "kg", hideNumber: true })).toBe(
       "Trending down"
     );
+    // 0.4 kg over the four weeks is where a steady weight wanders to.
+    expect(bodyLine({ kgPerWeek: 0.1, unit: "kg", hideNumber: true })).toBe(
+      "Holding steady"
+    );
   });
 
   it("reads a near-flat rate as steady, and no rate as nothing", () => {

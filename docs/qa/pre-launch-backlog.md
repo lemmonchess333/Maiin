@@ -9853,31 +9853,33 @@ Known and left:
   counts a job skipped because another failed as passed, so the joining job
   needs `if: always()` and must fail unless every part passed.
 
-## VoiceOver follows the app (30 December 2026)
+### Food and calories (#3989)
 
-Focus was tested by keyboard in Chromium (`e2e/focusFollows.auth.spec.ts`).
-What VoiceOver says, and whether the keyboard or a ring appears, needs an
-iPhone.
-
-- [ ] **Sheets.** With VoiceOver on, open Water, Quick start and Notifications.
-      Passing: it reads the sheet's name first, and on close is back on the
-      button.
-- [ ] **Pages.** Open Settings, then Units & appearance, then go back. Passing:
-      it reads the page's heading, then lands on the row.
-- [ ] **The tab bar.** Change tabs on the iPhone's own bar. Passing: VoiceOver
-      stays on the bar.
-- [ ] **A workout.** Start one and close it. Passing: it reads the workout's
-      name, then is back on Start.
-- [ ] **The feed.** Set the rotor to Headings. Passing: one swipe moves one
-      post, by its author's name.
-- [ ] **By finger, VoiceOver off.** Close several sheets. Passing: no ring shows
-      on anything and the keyboard stays down.
+- [ ] **Online food search on a phone.** Search for three British brands and tap
+      Search online. Passing: each finds products. The browser tests answer the
+      request themselves, so only this proves the food database still does.
+- [ ] **Food with VoiceOver.** It says how many foods the list holds, "No match in
+      the list" when there are none, and the portion sheet and scan result each
+      have a Close button it can reach.
+- [ ] **A slipped weigh-in.** On a weight-loss plan save 52 for 82, then the right
+      weight the next day. Passing: the old plan comes back by itself.
+- [ ] **The largest text.** Type "3 plantain, a chicken slice and 2 curries".
+      Passing: "Is this right?" opens at its title and its buttons can be reached.
+- [ ] **An iPhone mini or SE.** Home's Food card shows "Protein" whole.
+- [ ] **After the release**, a Pro account whose learned target was under 1,200 is
+      scored against 1,200.
 
 Known and left:
 
-- The live run's screens (countdown, running, paused, locked) have no heading,
-  so focus stays on the page after Start.
-- A dialog still opens on its first control, not on its title.
+- Nothing checks on a schedule that a real online food search still answers.
+- Search does not put products sold in your own country first, and the barcode
+  lookup does not name the app to the food database.
+- In a race taper a target on the 1,200 kcal floor gets about 300 kcal too much,
+  because the server has no maintenance figure to work from.
+- A weigh-in saved offline and sent the next day does not update the profile
+  weight or end a weight-loss plan.
+- Not checked against the pack: Mars bar, Lucozade Sport, SiS gel, Sainsbury's
+  brioche and Tesco pain au chocolat.
 
 ## What a person adds is in their account (30 December 2026)
 
@@ -9939,3 +9941,29 @@ Known and left:
 - After "Edit workout", focus goes to the top of the page.
 - `largeText.capture.spec.ts` fails at 320 px on Social's "Bronze" and on Circle
   invite codes, and the notifications sheet can fail while its rows load.
+
+## VoiceOver follows the app (30 December 2026)
+
+Focus was tested by keyboard in Chromium (`e2e/focusFollows.auth.spec.ts`).
+What VoiceOver says, and whether the keyboard or a ring appears, needs an
+iPhone.
+
+- [ ] **Sheets.** With VoiceOver on, open Water, Quick start and Notifications.
+      Passing: it reads the sheet's name first, and on close is back on the
+      button.
+- [ ] **Pages.** Open Settings, then Units & appearance, then go back. Passing:
+      it reads the page's heading, then lands on the row.
+- [ ] **The tab bar.** Change tabs on the iPhone's own bar. Passing: VoiceOver
+      stays on the bar.
+- [ ] **A workout.** Start one and close it. Passing: it reads the workout's
+      name, then is back on Start.
+- [ ] **The feed.** Set the rotor to Headings. Passing: one swipe moves one
+      post, by its author's name.
+- [ ] **By finger, VoiceOver off.** Close several sheets. Passing: no ring shows
+      on anything and the keyboard stays down.
+
+Known and left:
+
+- The live run's screens (countdown, running, paused, locked) have no heading,
+  so focus stays on the page after Start.
+- A dialog still opens on its first control, not on its title.

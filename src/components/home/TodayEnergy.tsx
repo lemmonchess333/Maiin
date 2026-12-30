@@ -18,6 +18,8 @@ import { cardClasses } from "@/components/ui/cardClasses";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { recoveryFoodPath } from "@/lib/recoveryFood";
 import { handOffRing } from "@/lib/ringHandoff";
+import { COMPACT_WHEEL_WIDTH } from "@/lib/calorieRingFill";
+import { cn } from "@/lib/utils";
 
 /**
  * Home's food card: the Food page's calorie ring and macro tiles, side by
@@ -190,7 +192,12 @@ export default function TodayEnergy({
               aria-label="Today’s calories still loading"
               className="shrink-0"
             >
-              <Skeleton className="size-[112px] rounded-full" />
+              <Skeleton
+                className={cn(
+                  "aspect-square rounded-full",
+                  COMPACT_WHEEL_WIDTH
+                )}
+              />
             </span>
           ) : (
             <CalorieRing

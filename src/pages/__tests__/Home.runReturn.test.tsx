@@ -347,6 +347,11 @@ vi.mock("@/components/home/TrackSectionView", () => ({
 import Home from "../Home";
 import { SurfaceCoordinatorProvider } from "@/components/SurfaceCoordinatorProvider";
 import { RUN_RETURN } from "@/test/journeyScreens";
+import {
+  isDeficitStopUnsaid,
+  markDeficitStopSaid,
+  notePlanMoved,
+} from "@/lib/deficitStopped";
 
 /** A day n days before today, as a key. */
 const daysAgo = (n: number) => localDateString(addLocalDays(new Date(), -n));
@@ -664,6 +669,46 @@ describe("Home — one welcome back at a time", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     await findSheet(RUN_RETURN.sheet);
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+});
+
+describe("Home — a loss ended by a weigh-in", () => {
+  const maintaining = () => ({
+    ...freeRunner(),
+    weightKg: 48,
+    program: { goal: "recomp" },
+  });
+  beforeEach(() => {
+    h.goalOffer = { storedDirection: "lose", goalWeightKg: 48, currentKg: 48 };
+    notePlanMoved("u1", "recomp");
+  });
+  afterEach(() => markDeficitStopSaid("u1"));
+
+  it("says so once, ahead of the goal question", async () => {
+    h.profile = maintaining();
+    const { unmount } = renderHome();
+    await findSheet("Your plan is now at maintenance");
+    expect(screen.queryByRole("dialog", { name: "Goal reached" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(isDeficitStopUnsaid("u1")).toBe(false));
+    unmount();
+
+    renderHome();
+    await findSheet("Goal reached");
+    expect(
+      screen.queryByRole("dialog", { name: "Your plan is now at maintenance" })
+    ).toBeNull();
+  });
+
+  it("waits until the app has read the new plan", async () => {
+    // Said over the old plan it would quote the target it had just ended.
+    h.profile = { ...maintaining(), program: { goal: "cut" } };
+    renderHome();
+    await findSheet("Goal reached");
+    expect(
+      screen.queryByRole("dialog", { name: "Your plan is now at maintenance" })
+    ).toBeNull();
+    expect(isDeficitStopUnsaid("u1")).toBe(true);
   });
 });
 

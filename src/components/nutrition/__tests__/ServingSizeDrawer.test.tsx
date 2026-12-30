@@ -196,6 +196,29 @@ describe("ServingSizeDrawer — the quantity is typeable", () => {
   });
 });
 
+describe("ServingSizeDrawer: the way out", () => {
+  /* Log food was the only button. Leaving took a swipe or a tap on the dim,
+     which VoiceOver and Switch Control do not offer. */
+  it("has a close button beside the food's name, which logs nothing", () => {
+    const onClose = vi.fn();
+    const onConfirm = vi.fn();
+    render(
+      <ServingSizeDrawer
+        food={{ ...baseFood, servingSize: "30g" }}
+        open
+        onClose={onClose}
+        onConfirm={onConfirm}
+      />
+    );
+    // Named once, with what the figures are for under it.
+    expect(screen.getAllByText("Cornflakes")).toHaveLength(1);
+    expect(screen.getByText("Acme · per 30g")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close sheet" }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+});
+
 describe("ServingSizeDrawer — the Open Food Facts credit", () => {
   it("credits Open Food Facts, whose search result it shows", () => {
     // Food opens this sheet only for an Open Food Facts result, and the

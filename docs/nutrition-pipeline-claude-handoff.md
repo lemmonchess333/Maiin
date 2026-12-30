@@ -179,6 +179,23 @@ scratch is wasted effort; changing them is a product call, not a cleanup.
   −0.33 kg/wk, not the −0.50 you picked") with a one-tap recalculation that
   fires the shared persist recipe. Suppressed for manual-override and engaged-
   adaptive users, who already have an answer.
+  STATUS 2026-12-30: one weigh-in does move it. A weigh-in under a BMI of
+  18.5 while the plan is a loss saves the maintenance plan with the weight
+  (`weighInProfilePatch`), and Home says so once (`DeficitStoppedSheet`).
+  A slip of the finger does that too, so the weigh-in keeps the loss it
+  ended (`endedLoss`): the right weight typed over it on any day gives the
+  loss back, and so does the next weigh-in where it shows the slip up
+  (`lossEndedBySlip`), while the plan is still the one the slip left.
+  The learned target keeps the same two limits as the formula's: no deficit
+  under that BMI (`learnedGoalOffset`) and never under 1,200 kcal
+  (`floorLearnedTarget`), one read back from the profile included, in the app
+  and in the server's score (`appliedLearnedTarget` in both). It is held back
+  while the learned burn is under the resting burn, which is food left out of
+  the diary, not a slow body, and one already learned from such days is
+  dropped for the formula's (`capStateToKeep`).
+  A save that did not touch the goal, Settings' Recalculate and the
+  activity level among them, no longer turns a passed goal round into the
+  opposite plan (`buildKeptGoalPayload`): it saves maintenance.
 - **`targetProtein` under an adaptive target.** Still the stored bodyweight
   figure. STATUS 2026-08-12 — owner-decided: LEAVE, deliberately. Re-decide
   only if adaptive starts moving targets down materially. It agrees with the adaptive split except when the learned target

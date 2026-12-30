@@ -15,24 +15,17 @@
  * every wobble is a nag, not a coach. Changing the goal in Settings re-arms
  * the ask for the new goal.
  *
- * "Switch to maintenance" applies the SAME persist recipe Settings uses
- * (buildGoalWeightPersistPayload → buildMaintenancePayload) plus the same
- * programState.goal mirror — one source of truth, so this sheet cannot drift
- * from what the Settings surface would write.
+ * "Switch to maintenance" is `switchToMaintenance`, which saves what Settings
+ * would, so this sheet cannot drift from it.
  */
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { setDocGuarded } from "@/lib/firestoreWrite";
-import { toast } from "@/lib/toast";
-import { logger } from "@/lib/logger";
 import { ChoiceSheet, type Choice } from "@/components/ui/ChoiceSheet";
 import {
-  buildMaintenancePayload,
+  isBelowDeficitBmi,
+  MAINTAIN_DEADBAND_KG,
   type GoalReachedOffer,
 } from "@/lib/goalWeightPlan";
-import { resolveProgramGoalMirror } from "@/pages/settings/resolveProgramGoalMirror";
+import { switchToMaintenance } from "@/lib/switchToMaintenance";
 import { formatBodyWeight, resolveBodyWeightUnit } from "@/lib/weightUnits";
-import type { FitnessGoal } from "@/lib/tdee";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 
 interface GoalReachedSheetProps {
@@ -63,35 +56,18 @@ export default function GoalReachedSheet({
     stripTrailingZero: true,
   });
 
-  const switchToMaintenance = async () => {
-    const payload = buildMaintenancePayload(profile);
-    // Asked with throwOnError, so auth's own toast stays quiet and this
-    // one speaks; it throws on so the sheet stays open to try again.
-    try {
-      if (!payload) throw new Error("no current weight to anchor maintenance");
-      await updateProfile(payload, { throwOnError: true });
-    } catch (err) {
-      toast.error("Couldn’t switch to maintenance. Try again.");
-      throw err;
-    }
-    // Same programState.goal mirror as SettingsNutrition — the profile copy
-    // (macros) and the programState copy (lift rep scheme / header) must not
-    // drift after a phase change. Best-effort with the same error discipline.
-    try {
-      const programRef = doc(db, "users", uid, "programState", "current");
-      const snap = await getDoc(programRef);
-      const storedGoal = snap.exists()
-        ? (snap.data().goal as FitnessGoal | undefined)
-        : undefined;
-      const mirror = resolveProgramGoalMirror(payload.program.goal, storedGoal);
-      if (mirror !== null) {
-        await setDocGuarded(programRef, { goal: mirror }, { merge: true });
-      }
-    } catch (error) {
-      logger.error("[GoalReachedSheet] programState goal mirror failed", error);
-    }
+  // Nothing asks someone to lose more where no lower goal could be set.
+  const lowestGoal =
+    offer.storedDirection === "lose" &&
+    isBelowDeficitBmi({
+      currentKg: offer.currentKg,
+      targetKg: offer.goalWeightKg - MAINTAIN_DEADBAND_KG,
+      heightCm: profile.heightCm,
+    });
+
+  const maintain = async () => {
+    await switchToMaintenance({ uid, profile, updateProfile });
     onResolved();
-    toast.success("Maintenance calories set.");
   };
 
   const keepPlan = async () => {
@@ -104,7 +80,7 @@ export default function GoalReachedSheet({
       label: "Switch to maintenance",
       pendingLabel: "Switching…",
       variant: "primary",
-      onSelect: switchToMaintenance,
+      onSelect: maintain,
     },
     {
       id: "keep",
@@ -121,7 +97,11 @@ export default function GoalReachedSheet({
       // goal either way, so dismissing is a decision, not a snooze.
       onClose={onResolved}
       title="You’ve reached your goal weight"
-      description={`You set ${goalWeightDisplay} and you’re there. Keep pushing ${arrivedWord}, or hold steady at maintenance calories?`}
+      description={
+        lowestGoal
+          ? `You set ${goalWeightDisplay} and you’re there. Maintenance calories hold you steady.`
+          : `You set ${goalWeightDisplay} and you’re there. Keep pushing ${arrivedWord}, or hold steady at maintenance calories?`
+      }
       choices={choices}
       logTag="goalReached"
     />

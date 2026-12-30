@@ -18,14 +18,8 @@ import type { UserProfile } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { fetchSavedRuns, type RunSummaryItem } from "@/lib/savedRuns";
-import { calcWeightTrend } from "@/utils/weightTrend";
+import { tileTrend } from "@/utils/weightTrend";
 import { collapseBodyweightLogs } from "@/lib/bodyweightLogs";
-
-/** #984 direction signal for the home weight tile. Mapped from
- *  calcWeightTrend's "stable" → "flat". null = a weight exists but
- *  there isn't a usable history to call a direction (e.g. profile-
- *  only fallback weight, or a single log). */
-export type WeightTrendDirection = "down" | "up" | "flat" | null;
 
 interface WeightInfo {
   kg?: number;
@@ -48,19 +42,15 @@ interface HomeDataState {
      below for why a run cannot be recognised from `workouts`. */
   lastRunAtMs: number | null;
   lastWeightInfo: WeightInfo | null;
-  /** Up to the last 7 unique dated weigh-ins (ascending) for WeightTile's sparkline. */
+  /** Up to the last 30 days weighed on (ascending), which the weight
+   *  tile's trend is worked out from. */
   recentWeights: { date: string; kg: number }[];
-  /* #984 — direction derived from the logged weight history (7-day
-     avg vs latest), used by the home tile when "Hide the number" is
-     on. null when we can't call a direction (profile-fallback / one
-     log). */
-  weightTrend: WeightTrendDirection;
   loading: boolean;
   error: string | null;
 }
 
 /** Weigh-ins Home reads. It keeps the newest 30 days, and uses the
- *  newest one and the last week's direction; the chart and the adaptive
+ *  newest one and the trend across them; the chart and the adaptive
  *  targets read their own. Wider than 30 so a day weighed twice cannot
  *  crowd a distinct day out; the shared 400 would read a year's weigh-ins
  *  on every opening of the app. */
@@ -74,11 +64,9 @@ function weighInFigures(
 ): {
   weightInfo: WeightInfo | null;
   recentWeights: { date: string; kg: number }[];
-  weightTrend: WeightTrendDirection;
 } {
   let weightInfo: WeightInfo | null = null;
   let recentWeights: { date: string; kg: number }[] = [];
-  let weightTrend: WeightTrendDirection = null;
   if (snap.empty) {
     if (profileWeightKg) {
       weightInfo = {
@@ -88,7 +76,7 @@ function weighInFigures(
         rawDate: null,
       };
     }
-    return { weightInfo, recentWeights, weightTrend };
+    return { weightInfo, recentWeights };
   }
   // Collapse duplicate same-day rows to one trustworthy observation per day
   // BEFORE the trend engine sees them — the adaptive-TDEE engine and this
@@ -128,24 +116,12 @@ function weighInFigures(
       date: formatDayMonth(new Date(latest.date + "T12:00:00")),
       rawDate: latest.date,
     };
-    recentWeights = sorted.slice(-7).map((entry) => ({
+    recentWeights = sorted.map((entry) => ({
       date: entry.date,
       kg: entry.weight,
     }));
-    // #984 — derive direction from the logged history via the shared
-    // calcWeightTrend util (7-day avg vs latest; unit-agnostic, so we feed
-    // the raw kg values). Needs 2+ logs to be meaningful — a single log
-    // can't have a direction, so we leave it null.
-    if (sorted.length >= 2) {
-      const t = calcWeightTrend(sorted);
-      weightTrend = t
-        ? t.direction === "stable"
-          ? "flat"
-          : t.direction
-        : null;
-    }
   }
-  return { weightInfo, recentWeights, weightTrend };
+  return { weightInfo, recentWeights };
 }
 
 export function useHomeData(
@@ -194,7 +170,6 @@ export function useHomeData(
     lastRunAtMs: null,
     lastWeightInfo: null,
     recentWeights: [],
-    weightTrend: null,
     loading: true,
     error: null,
   });
@@ -331,7 +306,6 @@ export function useHomeData(
                     ...prev,
                     lastWeightInfo: figures.weightInfo,
                     recentWeights: figures.recentWeights,
-                    weightTrend: figures.weightTrend,
                     loading: false,
                   }
                 : prev
@@ -348,7 +322,6 @@ export function useHomeData(
         let lastRunAtMs: number | null = null;
         let weightInfo: WeightInfo | null = null;
         let recentWeights: { date: string; kg: number }[] = [];
-        let weightTrend: WeightTrendDirection = null;
 
         // Runs — read for the newest countable finish, which is the
         // post-workout nudge's only evidence a run happened. P0.5: skip
@@ -370,16 +343,13 @@ export function useHomeData(
 
         // Weight
         if (results[1].status === "fulfilled") {
-          ({ weightInfo, recentWeights, weightTrend } = readWeighIns(
-            results[1].value
-          ));
+          ({ weightInfo, recentWeights } = readWeighIns(results[1].value));
         } else {
           logger.error("[useHomeData] weight fetch failed:", results[1].reason);
           errors.push("Couldn’t load your weight");
           // The phone's own weigh-ins, already on the tile, stand; without
           // any, the weight on the profile.
-          if (fromPhone)
-            ({ weightInfo, recentWeights, weightTrend } = fromPhone);
+          if (fromPhone) ({ weightInfo, recentWeights } = fromPhone);
           else if (profile?.weightKg) {
             const w = formatBodyWeightValue(profile.weightKg, weightUnit);
             weightInfo = {
@@ -397,7 +367,6 @@ export function useHomeData(
           lastRunAtMs,
           lastWeightInfo: weightInfo,
           recentWeights,
-          weightTrend,
           loading: false,
           error: errors.length > 0 ? errors.join("; ") : null,
         };
@@ -539,18 +508,13 @@ export function useHomeData(
   const sortedWeights = [...mergedWeightByDate.entries()].sort(([a], [b]) =>
     a.localeCompare(b)
   );
-  const recentEntries = sortedWeights.slice(-7);
-  const mergedSeries = recentEntries.map(([, kg]) => kg);
-  const weightDeltaKg =
-    mergedSeries.length >= 2
-      ? mergedSeries[mergedSeries.length - 1] - mergedSeries[0]
-      : null;
+  const trend = tileTrend(
+    sortedWeights.map(([date, weight]) => ({ date, weight }))
+  );
   const weightDeltaPeriod = (() => {
-    if (recentEntries.length < 2) return null;
-    const firstMs = Date.parse(`${recentEntries[0][0]}T12:00:00Z`);
-    const lastMs = Date.parse(
-      `${recentEntries[recentEntries.length - 1][0]}T12:00:00Z`
-    );
+    if (!trend) return null;
+    const firstMs = Date.parse(`${trend.from}T12:00:00Z`);
+    const lastMs = Date.parse(`${trend.to}T12:00:00Z`);
     if (!Number.isFinite(firstMs) || !Number.isFinite(lastMs)) return null;
     const spanDays = Math.max(1, Math.round((lastMs - firstMs) / 86_400_000));
     if (spanDays <= 14) return `${spanDays}d`;
@@ -583,9 +547,9 @@ export function useHomeData(
           ? "Weight change saved on this device"
           : "Weight saved"
         : "",
-    weightTrend: state.weightTrend,
-    weightSparkline: mergedSeries,
-    weightDeltaKg,
+    weightTrend: trend?.direction ?? null,
+    weightSparkline: trend?.line ?? [],
+    weightDeltaKg: trend?.changeKg ?? null,
     weightDeltaPeriod,
     postWorkoutNudge,
     loading: state.loading,

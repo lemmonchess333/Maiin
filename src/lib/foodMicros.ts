@@ -125,6 +125,9 @@ const MICRO_ROWS: readonly MicroRow[] = [
     /\b(whole\s+milk|semi[- ]skimmed\s+milk|skimmed?\s+milk|milk)\b/i,
     120,
     [320, 280, 0, 26, 0, 2.5, 2.4],
+    false,
+    // Bars, not glasses.
+    /\b(dairy\s+milk|milk\s+chocolate)\b/i,
   ],
   [
     /\b(whey|protein\s+shakes?|protein\s+powder|casein)\b/i,
@@ -192,12 +195,14 @@ const MICRO_ROWS: readonly MicroRow[] = [
     5,
     [60, 0, 0, 0, 0, 0, 0, 45],
     true,
+    /\b(rich\s+tea|tea\s+cakes?)\b/i,
   ],
   [
     /\b(energy\s+drinks?|pre[- ]?workout|red\s+bull|monster)\b/i,
     20,
     [0, 0, 0, 0, 0, 0, 0, 160],
     true,
+    /\bmonster\s+munch\b/i,
   ],
   [/\b(dark\s+chocolate|cocoa|cacao)\b/i, 170, [200, 22, 3.3, 64, 0, 0, 7, 24]],
 ];

@@ -30,7 +30,11 @@ import { createMealEntry, notifyMealsLogged } from "@/lib/mealEntry";
 import { saveFoodPhoto } from "@/lib/foodPhotoStore";
 import { invalidateFoodPhotoCache } from "@/hooks/useFoodPhotoUrls";
 import { useUid } from "@/lib/auth";
-import { OFF_CREDIT, offProductToPortion } from "@/lib/offNutrition";
+import {
+  OFF_CREDIT,
+  offHasNutrition,
+  offProductToPortion,
+} from "@/lib/offNutrition";
 // The scan reads the model's figures; a barcode result's are numbers already.
 import { modelNumber } from "@/lib/foodParseHelpers";
 import { toast } from "@/lib/toast";
@@ -42,6 +46,7 @@ import {
   recordCallableLatency,
 } from "@/lib/perfTelemetry";
 import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
 import { isPhotoShareSupported, sharePhotoToLibrary } from "@/lib/sharePhoto";
 import FoodCameraModal, {
   type BarcodeLookupFailure,
@@ -59,7 +64,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Spinner } from "@/components/ui/Spinner";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
-import BottomSheet from "@/components/ui/BottomSheet";
+import BottomSheet, { SheetDisc } from "@/components/ui/BottomSheet";
 import { MEAL_LABELS } from "./food/mealConstants";
 import { mealSlotFor } from "@/lib/mealSlots";
 import {
@@ -114,14 +119,14 @@ interface Props {
   /** A barcode with no match, and the person chose Describe it (F2d):
    *  the scanner closes and the parent opens the composer. */
   onDescribeProduct?: () => void;
-  /** A barcode with no match, and the person chose Type details (F2d):
-   *  the scanner closes and the parent opens the product form with this
-   *  code. */
-  onTypeProductDetails?: (barcode: string) => void;
-  /** Open on the no-match choice for this code rather than the live
-   *  scanner: the way back from the product form, so the person can
-   *  change their mind without scanning again. */
-  notFoundBarcode?: string | null;
+  /** A barcode with no match or no figures, and the person chose Type
+   *  details (F2d): the scanner closes and the parent opens the product
+   *  form with what is known of it. */
+  onTypeProductDetails?: (product: ScannedProduct) => void;
+  /** Open on the choice for this product rather than the live scanner:
+   *  the way back from the product form, so the person can change their
+   *  mind without scanning again. */
+  notFoundProduct?: ScannedProduct | null;
   /** The day the result would be logged to, for the line under its
    *  totals that says what is left after it. */
   day?: DayBudget | null;
@@ -164,6 +169,27 @@ type MealResult = {
 /** The database answered, and has no product with this code. The scanner
  *  shows the no-match choice for it, not this message. */
 class BarcodeNotFoundError extends Error {}
+
+/** The database has the product and nobody has typed its nutrition in. It
+ *  used to come through as a food of 0 kcal, ready to log. */
+class NoNutritionError extends Error {
+  readonly productName: string | undefined;
+  constructor(productName: string | undefined) {
+    super("No nutrition listed.");
+    this.productName = productName;
+  }
+}
+
+/** A product to be typed in from its pack. */
+export interface ScannedProduct {
+  barcode: string;
+  /** The database has it, with no figures. Otherwise it has no such code. */
+  noNutrition?: true;
+  name?: string;
+}
+
+const productFailure = (product: ScannedProduct): ScanFailureKind =>
+  product.noNutrition ? "barcode-no-nutrition" : "barcode-not-found";
 const BARCODE_NOT_FOUND = "Barcode not found.";
 
 async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
@@ -204,6 +230,13 @@ async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
 
   if (!data || data.status !== 1 || !data.product) {
     throw new BarcodeNotFoundError(BARCODE_NOT_FOUND);
+  }
+
+  if (!offHasNutrition(data.product)) {
+    const known = data.product.product_name;
+    throw new NoNutritionError(
+      typeof known === "string" && known.trim() ? known.trim() : undefined
+    );
   }
 
   // One converter for OFF data, shared with the Food search results —
@@ -312,7 +345,7 @@ export default function FoodAnalyzer({
   onCameraShown,
   onDescribeProduct,
   onTypeProductDetails,
-  notFoundBarcode = null,
+  notFoundProduct = null,
   day = null,
 }: Props) {
   const uid = useUid();
@@ -331,7 +364,7 @@ export default function FoodAnalyzer({
   /* The mode a reopened scanner starts on: Retake on a barcode result
      goes back to Barcode, on a label photo back to Label. */
   const [cameraTab, setCameraTab] = useState<ScanMode>(
-    notFoundBarcode ? "barcode" : "food"
+    notFoundProduct ? "barcode" : "food"
   );
   const lastCaptureModeRef = useRef<"food" | "label">("food");
   /* Ref mirror for async capture handlers: `onCaptureBase64` awaits a
@@ -362,11 +395,11 @@ export default function FoodAnalyzer({
      every path that closes the modal, so a reopen can never show a
      stale verdict. */
   const [scanFailure, setScanFailure] = useState<ScanFailureKind | null>(
-    notFoundBarcode ? "barcode-not-found" : null
+    notFoundProduct ? productFailure(notFoundProduct) : null
   );
-  /* The code the no-match choice is about, handed to Type details. */
-  const [notFoundCode, setNotFoundCode] = useState<string | null>(
-    notFoundBarcode
+  /* The product the no-match choice is about, handed to Type details. */
+  const [productToType, setProductToType] = useState<ScannedProduct | null>(
+    notFoundProduct
   );
   /* The user-facing reason behind an "error" failure, straight from the
      hook (server rate-limit / quota / auth copy, or the hook's mapped
@@ -374,7 +407,7 @@ export default function FoodAnalyzer({
      rate-limited user reads "wait a moment" instead of a generic
      connection line telling them to retry a closed window. */
   const [scanFailureDetail, setScanFailureDetail] = useState<string | null>(
-    null
+    notFoundProduct?.name ?? null
   );
   const clearScanFailure = () => {
     setScanFailure(null);
@@ -407,9 +440,16 @@ export default function FoodAnalyzer({
     null
   );
 
-  // Auto-open camera with 150ms delay to avoid jarring
+  // Auto-open camera with 150ms delay to avoid jarring. Once: leaving Food
+  // for another page and coming back runs every effect again (Layout's
+  // <Activity>), and a scanner that had been closed opened by itself.
+  const openedItself = useRef(false);
   useEffect(() => {
-    const timer = setTimeout(() => setCameraOpen(true), 150);
+    if (openedItself.current) return;
+    const timer = setTimeout(() => {
+      openedItself.current = true;
+      setCameraOpen(true);
+    }, 150);
     return () => clearTimeout(timer);
   }, []);
 
@@ -1136,7 +1176,7 @@ export default function FoodAnalyzer({
        the capture) — and, pre-Food9, upload it as that meal's photo. */
     setCapturedBase64(null);
     clearScanFailure();
-    setNotFoundCode(null);
+    setProductToType(null);
 
     /* A product typed in after an earlier scan found nothing is in the
        pantry under its code. It is looked up first, so the same pack
@@ -1177,14 +1217,24 @@ export default function FoodAnalyzer({
       return undefined;
     } catch (e: unknown) {
       const failure =
-        e instanceof BarcodeNotFoundError ? "not-found" : "unreachable";
+        e instanceof BarcodeNotFoundError || e instanceof NoNutritionError
+          ? "not-found"
+          : "unreachable";
       if (!cameraOpenRef.current) return failure;
-      /* No such product: the scanner resolves on the choice of Describe
-         it or Type details (F2d) rather than a toast that left the
-         person to find the manual form. */
+      /* No such product, or none of its figures: the scanner resolves on
+         the choice of Describe it or Type details (F2d) rather than a
+         toast that left the person to find the manual form. */
       if (failure === "not-found") {
-        setNotFoundCode(code);
-        setScanFailure("barcode-not-found");
+        const product: ScannedProduct = {
+          barcode: code,
+          ...(e instanceof NoNutritionError && {
+            noNutrition: true,
+            name: e.productName,
+          }),
+        };
+        setProductToType(product);
+        setScanFailureDetail(product.name ?? null);
+        setScanFailure(productFailure(product));
         return failure;
       }
       /* TypeError = the fetch itself failed (connection dropped
@@ -1259,12 +1309,12 @@ export default function FoodAnalyzer({
             : undefined
         }
         onTypeProductDetails={
-          onTypeProductDetails && notFoundCode
+          onTypeProductDetails && productToType
             ? () => {
-                const code = notFoundCode;
+                const product = productToType;
                 clearScanFailure();
                 setCameraOpen(false);
-                onTypeProductDetails(code);
+                onTypeProductDetails(product);
               }
             : undefined
         }
@@ -1420,8 +1470,9 @@ export default function FoodAnalyzer({
                   tends to be a category such as "Lunch Plate". The title
                   follows the edits, so removing an item renames the log.
                   The photo is a thumbnail: you took it a second ago, and
-                  at full width it pushed the items down by about 215pt. */}
-              <div className="flex items-center gap-3">
+                  at full width it pushed the items down by about 215pt.
+                  In px: at large text the name needs the width. */}
+              <div className="flex items-center gap-[12px]">
                 {(heroImageSrc || isBarcode) && (
                   <img
                     src={
@@ -1442,7 +1493,7 @@ export default function FoodAnalyzer({
                         : undefined
                     }
                     alt=""
-                    className="size-16 shrink-0 rounded-xl bg-muted object-cover"
+                    className="size-[64px] shrink-0 rounded-xl bg-muted object-cover"
                   />
                 )}
                 <div className="min-w-0">
@@ -1454,6 +1505,21 @@ export default function FoodAnalyzer({
                       ? (activeResult.brand ?? "From its barcode")
                       : "AI estimate · check the portions"}
                   </p>
+                </div>
+                {/* As the shared header's, which this sheet does without.
+                    Out of sight while it saves, when the sheet cannot be
+                    left, and the name keeps its place. */}
+                <div
+                  className={cn(
+                    "-mr-[4px] ml-auto shrink-0 self-start",
+                    (saving || saved) && "invisible"
+                  )}
+                >
+                  <SheetDisc
+                    label="Close sheet"
+                    icon={X}
+                    onClick={handleResetAll}
+                  />
                 </div>
               </div>
 
@@ -1508,7 +1574,9 @@ export default function FoodAnalyzer({
                   variant="ghost"
                   fullWidth
                   disabled={saving || saved}
-                  onClick={() => onTypeProductDetails(activeResult.barcode!)}
+                  onClick={() =>
+                    onTypeProductDetails({ barcode: activeResult.barcode! })
+                  }
                 >
                   Wrong product? Enter details
                 </Button>
@@ -1679,9 +1747,10 @@ export default function FoodAnalyzer({
             {/* The actions, fixed at the sheet's foot so the log is always
                 a tap away. Log names where the meal goes: the pills that
                 pick the slot are on the page, well away from this button.
+                It takes its own line when large text leaves no room.
                 Food orange, an owner call recorded in CLAUDE.md's Button
                 mapping. */}
-            <div className="flex items-center gap-2 border-t border-border/40 px-4 pt-3 pb-4">
+            <div className="flex flex-wrap items-center gap-2 border-t border-border/40 px-4 pt-3 pb-4">
               <Button
                 variant="secondary"
                 size="lg"

@@ -8,7 +8,7 @@ import {
 } from "./tdee";
 import {
   GOAL_CALORIE_OFFSET,
-  floorTargetCalories,
+  floorLearnedTarget,
   offsetFromWeeklyRate,
 } from "./macroConstants";
 import { profileAge } from "./age";
@@ -223,6 +223,38 @@ export function goalCalorieOffset(
   return GOAL_CALORIE_OFFSET[goal] ?? 0;
 }
 
+/** Whether this profile is on a loss at a weight under MIN_DEFICIT_BMI. False
+ *  where the height or the weight is not known. */
+export function losesBelowDeficitBmi(
+  profile:
+    | {
+        weightKg?: number | null;
+        heightCm?: number | null;
+        weeklyRateKg?: number | null;
+        program?: { goal?: string } | null;
+      }
+    | null
+    | undefined
+): boolean {
+  const weightKg = profile?.weightKg ?? 0;
+  return (
+    goalCalorieOffset(profile) < 0 &&
+    isBelowDeficitBmi({
+      currentKg: weightKg,
+      targetKg: weightKg,
+      heightCm: profile?.heightCm,
+    })
+  );
+}
+
+/** The goal's offset as the learned target takes it: no deficit below
+ *  MIN_DEFICIT_BMI, as setup, Settings and a weigh-in give none. */
+export function learnedGoalOffset(
+  profile: Parameters<typeof losesBelowDeficitBmi>[0]
+): number {
+  return losesBelowDeficitBmi(profile) ? 0 : goalCalorieOffset(profile);
+}
+
 /**
  * The learned target a goal change saves, or null when it saves none.
  *
@@ -266,9 +298,7 @@ export function learnedTargetForGoal(
       ? cap.maintenance
       : lastApplied - fromOffset;
   return {
-    lastApplied: Math.round(
-      floorTargetCalories(maintenance + toOffset, maintenance)
-    ),
+    lastApplied: floorLearnedTarget(maintenance + toOffset),
     lastAppliedAt,
     ...(typeof cap.maintenance === "number" &&
     Number.isFinite(cap.maintenance) &&
@@ -397,21 +427,50 @@ export function buildGoalWeightPersistPayload(args: {
 }
 
 /**
- * The patch a change of activity level saves: the level, and the goal-
- * weight payload above worked out at it, with the inputs Settings →
- * Nutrition seeds that payload from (current weight `|| 70`, the stored
- * goal weight or else today's weight, the stored rate's size or else 0.5).
- * Settings writes the level, and its reactive save then writes this same
- * payload; the activity level offer on Food (whole-app grill Q31) writes
- * both in one patch.
+ * The recipe above for a save that changes something other than the goal or
+ * its pace: the activity level, a height, an age, a sex, or the target
+ * brought up to today's weight.
+ *
+ * It reads the stored goal, with the inputs Settings → Nutrition starts from
+ * (current weight `|| 70`, the stored goal weight or else today's weight, the
+ * stored rate's size or else 0.5), and the plan it gives is the one the
+ * person chose or maintenance, never the opposite. Direction is read from
+ * today's weight against the goal, so a weight past the goal reads as a plan
+ * back towards it: someone who had lost 1.2 kg more than they set out to was
+ * given a 550 kcal surplus by one tap on Recalculate, and someone holding
+ * their weight a deficit once they were 1.1 kg over it. Turning round is a
+ * change of goal, which is theirs to make.
+ */
+export function buildKeptGoalPayload(
+  profile: GoalWeightProfileInputs
+): ReturnType<typeof buildGoalWeightPersistPayload> {
+  const currentKg = profile.weightKg || 70;
+  const built = buildGoalWeightPersistPayload({
+    profile,
+    currentKg,
+    targetKg: profile.goalWeightKg ?? currentKg,
+    rateKgPerWeek: Math.abs(profile.weeklyRateKg ?? 0) || 0.5,
+  });
+  const turnedRound =
+    !!profile.program?.goal &&
+    built.plan.direction !== "maintain" &&
+    built.plan.fitnessGoal !== getNutritionPhase(profile);
+  return turnedRound ? buildMaintenance(profile, currentKg) : built;
+}
+
+/**
+ * The patch a change of activity level saves: the level, and the payload
+ * above worked out at it. Settings writes the level with this same payload,
+ * and the activity level offer on Food (whole-app grill Q31) writes both in
+ * one patch.
  *
  * `source` says whose level it is: the plan's own training, which a change
  * of plan may offer to move (G1), or the person's, which nothing recounts.
  *
  * `keepsPhase` says the save leaves the nutrition phase where it is. When
- * the person's weight has moved across their goal since the last save,
- * re-deriving would also switch them to maintenance or out of it, which
- * is the goal-reached prompt's question to ask, not this one's.
+ * the person's weight has reached their goal since the last save, the save
+ * would also switch them to maintenance, which is the goal-reached prompt's
+ * question to ask, not this one's.
  */
 export function buildActivityLevelPersistPayload(
   profile: GoalWeightProfileInputs,
@@ -425,13 +484,7 @@ export function buildActivityLevelPersistPayload(
   targetCalories: number;
   keepsPhase: boolean;
 } {
-  const currentKg = profile.weightKg || 70;
-  const built = buildGoalWeightPersistPayload({
-    profile: { ...profile, activityLevel },
-    currentKg,
-    targetKg: profile.goalWeightKg ?? currentKg,
-    rateKgPerWeek: Math.abs(profile.weeklyRateKg ?? 0) || 0.5,
-  });
+  const built = buildKeptGoalPayload({ ...profile, activityLevel });
   return {
     payload: {
       activityLevel,
@@ -546,12 +599,15 @@ export function buildMaintenancePayload(
   profile: GoalWeightProfileInputs
 ): GoalWeightPersistPayload | null {
   const currentKg = profile.weightKg ?? 0;
-  if (currentKg <= 0) return null;
+  return currentKg > 0 ? buildMaintenance(profile, currentKg).payload : null;
+}
+
+function buildMaintenance(profile: GoalWeightProfileInputs, currentKg: number) {
   const anchored = Math.round(currentKg * 10) / 10;
   return buildGoalWeightPersistPayload({
     profile,
     currentKg: anchored,
     targetKg: anchored,
     rateKgPerWeek: 0,
-  }).payload;
+  });
 }

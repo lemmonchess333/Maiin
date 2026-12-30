@@ -29,7 +29,7 @@ export const CHART_TOOLTIP_STYLE = {
  * Between a series' name and its value in a tooltip row that Recharts
  * draws itself ("Fitness: 6"). Its own default is " : ", a space before
  * the colon, which no other line in the app writes; the charts that draw
- * their own rows write "Trend: 70.2 kg" and "Estimated gap: +200 cal".
+ * their own rows write "Trend: 70.2 kg".
  */
 export const CHART_TOOLTIP_SEPARATOR = ": ";
 

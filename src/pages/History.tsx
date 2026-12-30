@@ -108,8 +108,9 @@ import {
   runningLine,
   runningSeries,
 } from "@/components/analytics/goDeeperLines";
-import { currentWeightRate } from "@/utils/weightTrend";
-import { attestedWeeklyRateKg } from "@/lib/goalWeightPlan";
+import { currentWeightRate, rateToGoal } from "@/utils/weightTrend";
+import { adaptiveCalorieStatus } from "@/lib/adaptiveStatus";
+import { savedPaceAtFloor } from "@/lib/paceAtFloor";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
 import {
   nutritionRows,
@@ -2061,7 +2062,15 @@ export default function History() {
                   <WeightRateCard
                     points={bodyweight.points}
                     unit={resolveBodyWeightUnit(profile?.preferredWeightUnit)}
-                    targetKgPerWeek={attestedWeeklyRateKg(profile)}
+                    targetKgPerWeek={rateToGoal(profile, bodyweight.points)}
+                    flooredPaceKg={
+                      profile &&
+                      savedPaceAtFloor(
+                        profile,
+                        adaptiveCalorieStatus(profile, isPro).kind ===
+                          "adapting"
+                      )
+                    }
                     hideNumber={!!profile?.hideWeightNumber}
                     today={range.now}
                   />
@@ -2302,6 +2311,7 @@ export default function History() {
                       <CalorieBalanceChart
                         meals={rangeMeals}
                         timeRange={timeRange}
+                        days={nutrition.days}
                         learnedMaintenance={effectiveTargets.learnedMaintenance}
                       />
                     </SectionErrorBoundary>

@@ -19,12 +19,15 @@ const trapping: HTMLElement[] = [];
  * `start` is where focus goes as the overlay opens: its first control; the
  * overlay itself (which then needs `tabIndex={-1}`), for one that plays by
  * itself and is heard by its name rather than by its way out; or its first
- * heading, for a whole screen. Focus already inside stays where it is, and
- * so does focus in something opened over this in the same moment.
+ * heading, for a whole screen. "read" is for one with something to read
+ * before its first control: that control, unless reaching it scrolled the
+ * words above it out of sight, then the overlay, at its top. Focus already
+ * inside stays where it is, and so does focus in something opened over this
+ * in the same moment.
  */
 export function useFocusTrap<T extends HTMLElement = HTMLDivElement>(
   enabled = true,
-  start: "first" | "overlay" | "heading" = "first"
+  start: "first" | "overlay" | "heading" | "read" = "first"
 ) {
   const ref = useRef<T>(null);
   const place = useFocusPlace(enabled);
@@ -54,6 +57,10 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>(
       if (start === "overlay") el.focus({ preventScroll: true });
       else if (start === "heading") focusOverlayName(el);
       else tabStops(el)[0]?.focus();
+      if (start === "read" && el.scrollTop > 0) {
+        el.focus({ preventScroll: true });
+        el.scrollTop = 0;
+      }
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
