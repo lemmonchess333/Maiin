@@ -309,12 +309,15 @@ describe("renewals RevenueCat could not tell us about", () => {
 
   it("moves a renewed account's end date on, once", async () => {
     db = memoryFirestore({ "users/alice": subscriberOf() });
-    expect(await at(RUN)).toEqual({ renewalsRead: 1, renewalsFailed: 0 });
+    expect(await at(RUN)).toEqual({ "renewals:read": 1, "renewals:error": 0 });
     expect(db.data.get("users/alice")).toMatchObject({
       subscriptionTier: "pro",
       subscriptionExpiresAt: RENEWED,
     });
-    expect(await at(RUN + DAY)).toEqual({ renewalsRead: 0, renewalsFailed: 0 });
+    expect(await at(RUN + DAY)).toEqual({
+      "renewals:read": 0,
+      "renewals:error": 0,
+    });
     expect(refreshed).toEqual(["alice"]);
   });
 
@@ -340,7 +343,7 @@ describe("renewals RevenueCat could not tell us about", () => {
       }),
       "users/free": { subscriptionTier: "free" },
     });
-    expect(await at(RUN)).toEqual({ renewalsRead: 0, renewalsFailed: 0 });
+    expect(await at(RUN)).toEqual({ "renewals:read": 0, "renewals:error": 0 });
     db.data.set("users/alice", subscriberOf());
     for (let hour = 1; hour < 24; hour += 1)
       expect(await at(RUN + hour * HOUR)).toEqual({});
@@ -361,8 +364,8 @@ describe("renewals RevenueCat could not tell us about", () => {
     };
     const shouldProceed = async (_db, uid) => uid !== "leaving";
     expect(await at(RUN, { refresh, shouldProceed })).toEqual({
-      renewalsRead: 1,
-      renewalsFailed: 1,
+      "renewals:read": 1,
+      "renewals:error": 1,
     });
     expect(refreshed).toEqual(["bob"]);
     expect(JSON.stringify(logs)).not.toContain(ADDRESS);
@@ -384,7 +387,7 @@ describe("renewals RevenueCat could not tell us about", () => {
       }),
     };
     expect(await at(RUN, { db: broken })).toEqual({
-      "renewals-not-checked": 1,
+      "renewals:error": 1,
     });
   });
 
@@ -450,7 +453,7 @@ describe("renewals RevenueCat could not tell us about", () => {
       });
       expect(db.data.get("jobRuns/trialReminderSweep")).toMatchObject({
         lastOutcome: "ok",
-        lastSummary: { renewalsRead: 1, renewalsFailed: 0 },
+        lastSummary: { "renewals:read": 1, "renewals:error": 0 },
       });
     });
   });

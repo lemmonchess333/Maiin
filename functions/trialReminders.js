@@ -171,7 +171,7 @@ async function repairRenewals(deps) {
     timeLimitMs = RENEWAL_TIME_LIMIT_MS,
   } = deps;
   const started = clock();
-  const counts = { renewalsRead: 0, renewalsFailed: 0 };
+  const counts = { "renewals:read": 0, "renewals:error": 0 };
   const snapshot = await db
     .collection("users")
     .where(
@@ -192,9 +192,9 @@ async function repairRenewals(deps) {
     try {
       if (!(await deps.shouldProceed(db, doc.id))) continue;
       await deps.refresh(doc.id);
-      counts.renewalsRead += 1;
+      counts["renewals:read"] += 1;
     } catch (err) {
-      counts.renewalsFailed += 1;
+      counts["renewals:error"] += 1;
       logger.warn("trialReminderSweep: renewal not read", {
         uid: doc.id,
         error: redact(err && (err.code || err.message)),
@@ -216,7 +216,7 @@ async function runHour(deps) {
     deps.logger.error("trialReminderSweep: renewals not checked", {
       error: redact(err && err.message),
     });
-    return { ...outcomes, "renewals-not-checked": 1 };
+    return { ...outcomes, "renewals:error": 1 };
   }
 }
 
