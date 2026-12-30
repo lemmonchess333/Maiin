@@ -466,6 +466,9 @@ reference at `/dev/ui`):
   cannot: the muscles at work. Another day's photograph fades in over the one
   before it (240 ms) while its words come in from the side; the card itself
   stays up.
+- **Weekly Review** uses three distinct session photographs, in the same
+  order on Home and in the review. Keep a later session's own photograph
+  available when choosing an alternative for a repeated lift or run.
 - **An offer about the week is one row** (`OfferRow`): what is offered and a
   chevron, on a white card. The reason, the yes and "Not this week" are in the
   sheet it opens. A tinted card with its own buttons, between the session and

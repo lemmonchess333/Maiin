@@ -1,4 +1,9 @@
-import { liftCover, runCover, type ReviewCover } from "@/lib/reviewCovers";
+import {
+  liftCover,
+  orderedReviewCovers,
+  runCover,
+  type ReviewCover,
+} from "@/lib/reviewCovers";
 import { JUDGEMENT_MUSCLE_LABEL } from "@/features/program/volumeModel";
 import {
   addLocalDays,
@@ -60,7 +65,7 @@ export function reviewSessions(
     art: runPoseUrl(runPoseFor(run.activityType as RunTemplate["type"])),
     to: `/run/${run.id}`,
   }));
-  return [...lifts, ...ran].sort((a, b) => a.day.localeCompare(b.day));
+  return orderedReviewCovers([...lifts, ...ran]);
 }
 
 /**

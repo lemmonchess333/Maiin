@@ -1,4 +1,4 @@
-import { liftPhoto, runPhoto } from "@/lib/homePhotos";
+import { HOME_PHOTOS, liftPhoto, finishedRunPhoto } from "@/lib/homePhotos";
 import type { SavedRun } from "@/lib/savedRuns";
 import type { Workout } from "@/lib/savedWorkouts";
 import { workoutTitle } from "@/lib/workoutLabels";
@@ -24,21 +24,44 @@ export function liftCover(workout: Workout): ReviewCover {
 }
 
 export function runCover(run: SavedRun): ReviewCover {
-  const kind = run.activityType;
   return {
     key: "run:" + run.id,
     day: run.day,
     sport: "run",
-    photo: runPhoto(
-      kind === "race" ||
-        kind === "tempo" ||
-        kind === "intervals" ||
-        kind === "long"
-        ? kind
-        : "easy",
-      run.day
-    ),
+    photo: finishedRunPhoto(run.activityType, run.day),
   };
+}
+
+/** Give the three visible cards distinct photographs without changing which
+ * sessions count. Reserve each original choice first, so a repeated Workout
+ * cannot borrow a later Legs A squat. Within a day lifts precede runs, and
+ * the saved key breaks ties consistently across reads. */
+export function orderedReviewCovers<T extends ReviewCover>(
+  covers: readonly T[]
+): T[] {
+  const ordered = [...covers].sort(
+    (a, b) => a.day.localeCompare(b.day) || a.key.localeCompare(b.key)
+  );
+  const fan = ordered.slice(0, 3);
+  const reserved = new Set(fan.map((cover) => cover.photo));
+  const seen = new Set<string>();
+  for (const [index, cover] of fan.entries()) {
+    if (!seen.has(cover.photo)) {
+      seen.add(cover.photo);
+      continue;
+    }
+    const { push, pull, legs, lower, full, easy } = HOME_PHOTOS;
+    const split = [push, pull, legs, lower].find((set) =>
+      set.some((photo) => photo === cover.photo)
+    );
+    const choices = cover.sport === "run" ? easy : [...(split ?? []), ...full];
+    const photo = choices.find((candidate) => !reserved.has(candidate));
+    if (photo) {
+      reserved.add(photo);
+      ordered[index] = { ...cover, photo };
+    }
+  }
+  return ordered;
 }
 
 /** Use only saved, counted sessions in chronological order, as on the
@@ -49,9 +72,10 @@ export function reviewCovers(
   runs: readonly SavedRun[]
 ) {
   const counted = countedSessions(workouts, runs);
-  return [...counted.lifts.map(liftCover), ...counted.runs.map(runCover)]
-    .sort((a, b) => a.day.localeCompare(b.day))
-    .slice(0, 3);
+  return orderedReviewCovers([
+    ...counted.lifts.map(liftCover),
+    ...counted.runs.map(runCover),
+  ]).slice(0, 3);
 }
 
 /** Carry geometry only through this tap. Cancelled navigation may not
