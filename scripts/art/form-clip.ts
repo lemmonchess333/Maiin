@@ -40,6 +40,11 @@
  * promise for a video. A key frame every 6 lets a drag through the rep
  * land on any frame quickly.
  *
+ * --hold is for a hold, where the figure only breathes. Its few pixels of
+ * movement are lost between key frames that close: the picture stands still
+ * for five frames and jumps on the sixth. So a hold has one key frame a step
+ * and a finer picture, and is half the size for it.
+ *
  * Writes public/form-art/clips/<id>.mp4 and
  * docs/exercise-art/motion/<id>/clip.json. Then run
  * scripts/art/form-motion.ts, which lays it over the guide's drawings.
@@ -64,6 +69,9 @@ const SCALE = 0.75;
 /** A pixel brighter than this is part of the drawing, not the backdrop. */
 const DRAWN = 40;
 const MARGIN = 8;
+/** x264 drops a change this small as noise unless told not to. */
+const KEEP_SMALL_MOVES =
+  "fast-pskip=0:dct-decimate=0:deadzone-inter=6:deadzone-intra=6";
 
 const { values } = parseArgs({
   options: {
@@ -75,6 +83,7 @@ const { values } = parseArgs({
     start: { type: "string", default: "0" },
     times: { type: "string", default: "1" },
     fps: { type: "string", default: "20" },
+    hold: { type: "boolean", default: false },
   },
 });
 const { id, down, up } = values;
@@ -183,6 +192,7 @@ try {
   const raw = join(work, "round.rgb");
   writeFileSync(raw, Buffer.concat(round));
   const [r, g, b] = FORM_CLIP_STAGE;
+  const gap = `${values.hold ? Math.round(round.length / 6) : 6}`;
   run("ffmpeg", [
     ...["-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24"],
     ...["-s", `${w}x${h}`, "-r", `${fps}`, "-i", raw, "-an", "-vf"],
@@ -194,7 +204,9 @@ try {
       "format=yuv420p",
     ].join(","),
     ...["-c:v", "libx264", "-profile:v", "high", "-preset", "veryslow"],
-    ...["-crf", "26", "-g", "6", "-keyint_min", "6", "-sc_threshold", "0"],
+    ...["-crf", values.hold ? "17" : "26"],
+    ...["-g", gap, "-keyint_min", gap, "-sc_threshold", "0"],
+    ...(values.hold ? ["-x264-params", KEEP_SMALL_MOVES] : []),
     ...["-colorspace", "bt709", "-color_primaries", "bt709"],
     ...["-color_trc", "bt709", "-color_range", "tv"],
     ...["-fflags", "+bitexact", "-flags:v", "+bitexact"],
