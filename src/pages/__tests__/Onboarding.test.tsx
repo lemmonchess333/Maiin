@@ -14,6 +14,7 @@ import {
   describe,
   it,
   expect,
+  onTestFinished,
   vi,
 } from "vitest";
 import Onboarding from "../Onboarding";
@@ -1209,6 +1210,11 @@ describe("kilometres or miles", () => {
   ] as const)(
     "draws the week in miles on every step that shows it: %s",
     (_, plan) => {
+      // This week's Monday: a race plan made from Thursday on opens with an
+      // easy week, which has no long run. Only the date moves; the timers
+      // stay real.
+      vi.setSystemTime(parseLocalDate(localWeekKey(new Date())).setHours(12));
+      onTestFinished(() => void vi.useRealTimers());
       setDeviceLanguage("en-US");
       // On the week's Monday: a race plan begun from Thursday on opens with
       // an easy week, which has no long run.
