@@ -116,7 +116,6 @@ export default function TapeFigure({ focus }: { focus?: Site }) {
           <g
             key={y}
             className="dark:text-foreground motion-safe:transition-opacity"
-            style={{ filter: "drop-shadow(0 0 3px hsl(var(--teal)))" }}
             opacity={focus && sites[i] !== focus ? 0.38 : 1}
           >
             <ellipse

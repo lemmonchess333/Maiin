@@ -110,13 +110,13 @@ describe("RacePredictionsCard", () => {
   it("cold start renders the how-to-get-predictions explainer with a settings deep-link", () => {
     renderCard(null);
     expect(
-      screen.getByText(/Race predictions appear after a race or tempo/)
+      screen.getByRole("heading", { name: "Race predictions" })
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Run a race, time trial or tempo outdoors/)
+      screen.getByText(/Record a race, time trial or tempo run outdoors/)
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /set a race time/i })
+      screen.getByRole("link", { name: /enter a recent race time/i })
     ).toHaveAttribute("href", "/settings/run-plan");
     expect(
       screen.queryByRole("button", { name: /Splits & fuelling/i })

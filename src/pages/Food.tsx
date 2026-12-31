@@ -6,6 +6,7 @@ import {
   useMemo,
   useCallback,
   useId,
+  type ReactNode,
   Suspense,
 } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
@@ -134,7 +135,10 @@ import { useAiConsent } from "@/hooks/useAiConsent";
 const AiConsentSheet = lazyRetry(
   () => import("@/components/food/AiConsentSheet")
 );
-import { useEffectiveTargets } from "@/hooks/useEffectiveTargets";
+import {
+  type EffectiveTargets,
+  useEffectiveTargets,
+} from "@/hooks/useEffectiveTargets";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useVoiceFoodInput } from "@/hooks/useVoiceFoodInput";
 import { useWidgetFoodSection } from "@/hooks/useHomeWidgetSections";
@@ -232,6 +236,25 @@ const NL_EXAMPLE_PROMPTS = [
 // so the extracted child components (FoodComposerCard,
 // FoodSuggestionsDropdown) share the same identity without prop-
 // drilling.
+
+function DiaryPrompt({
+  isToday,
+  targets,
+  children,
+}: {
+  isToday: boolean;
+  targets: EffectiveTargets;
+  children: ReactNode;
+}) {
+  if (!isToday) return children;
+  return (
+    <PlanLevelOffer targets={targets}>
+      <RaceCutOffer targets={targets}>
+        <StepActivityOffer targets={targets}>{children}</StepActivityOffer>
+      </RaceCutOffer>
+    </PlanLevelOffer>
+  );
+}
 
 export default function Food() {
   const uid = useUid();
@@ -3046,26 +3069,6 @@ export default function Food() {
             </Button>
           )}
 
-        {/* What asks something is under the log, so the day's meals start on
-            the first screen and a question arriving late moves none of them
-            (§14ay). */}
-        {/* A plan that now holds more or less training than the target counts
-            offers the target that fits it (G1), for every account. With
-            nothing to ask, someone losing weight through a race build whose
-            running leaves little is offered a slower cut (G2). Then a target
-            under what the body uses at rest is said, with a slower pace
-            (`LowTargetLine`), and last week's steps are set against the
-            activity level the target assumes (whole-app grill Q31): an offer
-            of the level they fall in. The steps' offer is the phone's only;
-            never on the web. */}
-        {isToday && (
-          <PlanLevelOffer targets={dailyTargets}>
-            <RaceCutOffer targets={dailyTargets}>
-              <StepActivityOffer targets={dailyTargets} />
-            </RaceCutOffer>
-          </PlanLevelOffer>
-        )}
-
         {/* Water for the day on screen, past days included (Mob2, call
             2). Isolated: a failed water read costs this row, not the
             diary above it. */}
@@ -3088,19 +3091,18 @@ export default function Food() {
         {isToday && <MetabolismCard targets={dailyTargets} />}
       </m.div>
 
-      {/* The page's one Pro offer, under the diary (owner, 28 November
-          2026: one Pro prompt a screen, below the main content): the
-          personal target when it is ready, otherwise the photo logging
-          line. Both sat higher, the card between the wheel and the week
-          and the line under the composer. */}
+      {/* One question below the diary. The plan, race, safety and step
+          prompts take precedence over a second calorie target from Pro. */}
       <m.div variants={pageItemVariant}>
-        <FoodProOffer
-          isToday={isToday}
-          personalTarget={dailyTargets.personalTarget}
-          currentTarget={dailyTargets.finalTarget}
-          scan={scanUsage}
-          photoLineWaits={proLineWaits}
-        />
+        <DiaryPrompt isToday={isToday} targets={dailyTargets}>
+          <FoodProOffer
+            isToday={isToday}
+            personalTarget={dailyTargets.personalTarget}
+            currentTarget={dailyTargets.finalTarget}
+            scan={scanUsage}
+            photoLineWaits={proLineWaits}
+          />
+        </DiaryPrompt>
       </m.div>
 
       <Suspense fallback={null}>
