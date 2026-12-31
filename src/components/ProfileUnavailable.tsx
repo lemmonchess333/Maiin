@@ -113,6 +113,7 @@ export default function ProfileUnavailable({
 
   return (
     <main
+      id="main-content"
       className="min-h-dvh bg-background text-foreground flex items-center justify-center px-4"
       style={{
         paddingTop: "max(1.5rem, env(safe-area-inset-top))",

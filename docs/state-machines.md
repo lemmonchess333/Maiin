@@ -70,6 +70,7 @@ inside that type.
 | Heat on a run            | `src/lib/heatAdjustment.ts` (`HeatLevel`), `src/hooks/useHotDay.ts` (`HotDay`)                                                         | none, hot, extreme; then offered, adjusted or swapped                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Making a segment         | `src/components/run/SegmentMaker.tsx` (`MakerState`)                                                                                   | picking, saving, refused; closed is RunDetail's (`segmentRange` null)                                                                                                                                                                                                                                                                                                                                                                                                  |
 | A segment's page         | `src/hooks/useSegment.ts` (`SegmentStatus`, `BoardStatus`)                                                                             | loading, ready, missing, failed; its board loading, ready, failed                                                                                                                                                                                                                                                                                                                                                                                                      |
+| An online food search    | `src/lib/offSearch.ts` (`OffSearchAnswer`), held with its words in `src/pages/Food.tsx`                                                | not asked (its row offers the search), searching, then found, none, busy (over the 8 a minute) or failed; other words typed bring back the offer, and an answer to old words is dropped                                                                                                                                                                                                                                                                                |
 | A lift's board           | `src/hooks/useLiftBoard.ts` (`LiftBoardStatus`), drawn by `src/components/analytics/LiftBoardSection.tsx`                              | loading, ready, failed; ready with nobody you follow on it is your best and Invite a friend (Run30 call 3)                                                                                                                                                                                                                                                                                                                                                             |
 | A sport added, removed   | `src/components/program/AddLiftingFlow.tsx` (`AddLiftingStep`), `src/lib/sportChange.ts`                                               | week, kit, limits, saving (after the saved workouts are read); a removal asked once, saved or refused (`SportRefusal`), the last sport's only once tried                                                                                                                                                                                                                                                                                                               |
 | Health-details agreement | `src/components/healthConsent/HealthConsentGate.tsx` (`HealthConsentGateView`), `src/components/healthConsent/HealthConsentRoutes.tsx` | before it, checking (the account read again); then asking, saving (the write waits at most 8 s, then counts as made on the device; a re-read without it says so), declined (Not now: back, Delete my account, Sign out); the app once the account carries the agreement (Priv1)                                                                                                                                                                                        |
@@ -196,7 +197,7 @@ code can hold that it should not, and what would make it explicit.
   `src/hooks/useFoodAnalysis.ts` and `src/components/FoodCameraModal.tsx`.
 - **States.** Camera open, captured, analysing, result being edited,
   confirming a warning, saving, saved, failed (by kind), barcode looking up,
-  barcode not found.
+  barcode not found, or known with no nutrition listed (never offered to log).
 - **Can hold.** `saving` and `saved` both true; a barcode error beside a
   barcode result.
 - **Explicit form.** One `ScanStage` union held by a reducer; the flags become
@@ -230,6 +231,15 @@ code can hold that it should not, and what would make it explicit.
 machine. ADR-0001 holds: do not split a page for its length. Where two flags
 can never both be true (two sheets over one screen), one union of "which sheet
 is open" removes the combination.
+
+### 8. Focus after a change of page. Risk: low.
+
+- **Where.** `src/components/RouteFocus.tsx`: waiting for a heading, on the
+  heading with the row still to come (a page gone back to), given, or done
+  (the person has touched something, or 10 seconds have gone), held as
+  `given`, `row` and `owed`.
+- **What holds it.** Only a page's own effect moves it on, and any touch or
+  key ends it; `RouteFocus.test.tsx` goes through each.
 
 ## What this pass changed
 

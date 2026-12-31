@@ -46,7 +46,9 @@ function videoSize(src: string): [number, number] {
  *  take. Hurried into four seconds they could not be followed. */
 const LONG_REPS: Readonly<Record<string, number>> = {
   "man-maker": 5,
+  "muscle-ups": 5,
   "turkish-get-up": 7,
+  "zottman-curl": 6,
 };
 
 describe("form motion", () => {

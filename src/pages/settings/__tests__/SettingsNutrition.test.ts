@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveProgramGoalMirror } from "../resolveProgramGoalMirror";
+import { resolveProgramGoalMirror } from "@/lib/resolveProgramGoalMirror";
 
 /**
  * Pins the mirrored-field invariant: a goal-weight change in Settings →

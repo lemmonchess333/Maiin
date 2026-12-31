@@ -1,3 +1,7 @@
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { setDocGuarded } from "@/lib/firestoreWrite";
+import { logger } from "@/lib/logger";
 import type { FitnessGoal } from "@/lib/tdee";
 
 /**
@@ -33,4 +37,27 @@ export function resolveProgramGoalMirror(
   if (storedProgramGoal == null) return null;
   if (storedProgramGoal === derivedPhase) return null;
   return derivedPhase;
+}
+
+/**
+ * Write a phase just saved on the profile to the programme too. Only the
+ * scalar is merged, and only where a plan holds another; a failure is logged
+ * and never thrown, since the profile's save stands without it.
+ */
+export async function mirrorProgramGoal(
+  uid: string,
+  phase: FitnessGoal
+): Promise<void> {
+  try {
+    const programRef = doc(db, "users", uid, "programState", "current");
+    const snap = await getDoc(programRef);
+    const mirror = resolveProgramGoalMirror(
+      phase,
+      snap.exists() ? (snap.data().goal as FitnessGoal | undefined) : undefined
+    );
+    if (mirror !== null)
+      await setDocGuarded(programRef, { goal: mirror }, { merge: true });
+  } catch (error) {
+    logger.error("[mirrorProgramGoal] programState goal mirror failed", error);
+  }
 }

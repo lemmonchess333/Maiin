@@ -63,6 +63,9 @@ interface EmptyStateProps {
    *  comes and goes as someone types, as a search's no results does:
    *  motion a keystroke sets off only slows the typing down. */
   drawIn?: boolean;
+  /** Where the state is all the page has: its headline is the page's
+   *  heading, which takes focus as the page opens (`RouteFocus`). */
+  pageTitle?: boolean;
   className?: string;
 }
 
@@ -74,6 +77,7 @@ export function EmptyState({
   accent = THEME.chrome.muted,
   compact = false,
   drawIn = true,
+  pageTitle = false,
   className,
 }: EmptyStateProps) {
   const reduced = useReducedMotion() || !drawIn;
@@ -153,7 +157,10 @@ export function EmptyState({
       <div className="space-y-2">
         {/* A word wider than the screen breaks rather than spilling past
             it; the margins above are what keep the words in use whole. */}
-        <p className="text-h3 font-semibold text-foreground break-words text-balance">
+        <p
+          {...(pageTitle && { role: "heading", "aria-level": 1 })}
+          className="text-h3 font-semibold text-foreground break-words text-balance"
+        >
           {headline}
         </p>
         {sub && (

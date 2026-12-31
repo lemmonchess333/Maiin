@@ -20,6 +20,7 @@ import { logger } from "@/lib/logger";
 import { holdForFirstScreen } from "@/lib/firstScreen";
 import { initialPathIsHome } from "@/lib/perfTelemetry";
 import { flushOnAppResume } from "@/lib/flushOnAppResume";
+import { PLAN_MOVED_EVENT } from "@/lib/deficitStopped";
 import { CONNECTED_TRAINING_RELEASED } from "@/lib/connectedTrainingRelease";
 import { DistanceUnitProvider } from "@/hooks/useDistanceUnit";
 import { LiftUnitProvider } from "@/hooks/useLiftUnit";
@@ -45,6 +46,7 @@ import ProfileUnavailable from "@/components/ProfileUnavailable";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
+import RouteFocusWait from "@/components/RouteFocusWait";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
 import { pageCode, preloadPressedLinks, settingsCode } from "@/lib/preloadTab";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
@@ -139,6 +141,9 @@ const RemindersProvider = lazyRetry(loadReminders);
 const DailyLogsProvider = lazyRetry(loadDailyLogs);
 
 // Lazy-loaded pages & layout for code splitting
+/* Focus moves at the first change of page, so it stays out of the code the
+   first screen waits for. RouteFocusWait keeps what it misses until then. */
+const RouteFocus = lazyRetry(() => import("@/components/RouteFocus"));
 const ShareComposerSheet = lazyRetry(
   () => import("@/components/social/ShareComposerSheet")
 );
@@ -503,6 +508,18 @@ function AppRoutes() {
     };
   }, [uid]);
 
+  // A weigh-in that ends a loss writes the new plan on the server, not in
+  // the app's copy, so the copy is read again (`deficitStopped.ts`).
+  useEffect(() => {
+    const readAgain = () => {
+      refreshProfile().catch((err: unknown) =>
+        logger.warn("[App] profile refresh after a weigh-in failed", err)
+      );
+    };
+    window.addEventListener(PLAN_MOVED_EVENT, readAgain);
+    return () => window.removeEventListener(PLAN_MOVED_EVENT, readAgain);
+  }, [refreshProfile]);
+
   // Keep one splash mounted across the three branches. Only look for
   // Home if the router can actually show it. A consent or deletion
   // screen at "/" has no Home header and must never wait for one.
@@ -636,6 +653,7 @@ function SignedInRoutes({
     return (
       <Suspense fallback={<PageLoader />}>
         <main
+          id="main-content"
           className="min-h-dvh bg-background text-foreground px-4 py-6 max-w-lg mx-auto"
           style={{
             paddingTop: "max(1.5rem, env(safe-area-inset-top))",
@@ -670,6 +688,7 @@ function SignedInRoutes({
             element={
               <RouteErrorBoundary>
                 <main
+                  id="main-content"
                   key={user.uid}
                   className="min-h-dvh bg-background text-foreground px-4 py-6 max-w-lg mx-auto"
                   style={{
@@ -1334,6 +1353,9 @@ function App() {
               <SignedInRootOverlays />
               <RevenueCatIdentity />
               <AppRoutes />
+              <Suspense fallback={<RouteFocusWait />}>
+                <RouteFocus />
+              </Suspense>
             </BackDismissProvider>
           </AuthProvider>
         </MinVersionGate>

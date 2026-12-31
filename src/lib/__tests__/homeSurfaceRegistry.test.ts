@@ -86,6 +86,7 @@ describe("Home's tier-4 surface registry", () => {
   it("registers the surfaces the coordinator arbitrates", () => {
     expect(regs.map((r) => r.id).sort()).toEqual(
       [
+        "deficit-stopped",
         "fell-behind",
         "goal-reached",
         "lift-return",
@@ -147,6 +148,16 @@ describe("Home's tier-4 surface registry", () => {
     expect(byId["fell-behind"]).toBeGreaterThan(byId["run-return"]);
     expect(byId["lift-return"]).toBeGreaterThan(byId["run-return"]);
     expect(byId["run-return"]).toBeGreaterThan(byId["goal-reached"]);
+  });
+
+  it("says a loss was ended before anything that asks about the plan", () => {
+    // The target has already moved, so it is said ahead of the returns and
+    // of the goal-reached question, whose earlier answer does not cover it.
+    const stopped = regs.find((r) => r.id === "deficit-stopped")!;
+    const byId = Object.fromEntries(regs.map((r) => [r.id, r.priority]));
+    expect(stopped.priority).toBeGreaterThan(byId["lift-return"]);
+    expect(stopped.priority).toBeGreaterThan(byId["goal-reached"]);
+    expect(stopped.suppressedBy).not.toContain("goal-reached");
   });
 
   it("opens no walk on a new account's first visit", () => {

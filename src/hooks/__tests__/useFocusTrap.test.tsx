@@ -19,7 +19,7 @@
  *      unmount.
  *   6. Empty container (no focusables) doesn't throw.
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, act, cleanup, fireEvent } from "@testing-library/react";
 import { useFocusTrap } from "../useFocusTrap";
 
@@ -60,6 +60,23 @@ function PlaysItself() {
   );
 }
 
+function Question() {
+  const ref = useFocusTrap<HTMLDivElement>(true, "read");
+  return (
+    <div ref={ref} tabIndex={-1} data-testid="question">
+      <p>Is this right?</p>
+      <button type="button" data-testid="edit">
+        Edit
+      </button>
+      <button type="button" data-testid="log">
+        Log
+      </button>
+    </div>
+  );
+}
+
+const focused = HTMLElement.prototype.focus;
+
 describe("useFocusTrap — initial focus", () => {
   afterEach(() => cleanup());
 
@@ -74,6 +91,29 @@ describe("useFocusTrap — initial focus", () => {
     expect(document.activeElement).toBe(overlay);
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(getByTestId("last"));
+  });
+
+  /* A question taller than a small phone at large text opened at its two
+     buttons, the question itself scrolled out of sight. */
+  it("stays at the top of words the first control would scroll away", () => {
+    const { getByTestId, unmount } = render(<Question />);
+    expect(document.activeElement).toBe(getByTestId("edit"));
+    unmount();
+
+    const focus = vi
+      .spyOn(HTMLElement.prototype, "focus")
+      .mockImplementation(function (this: HTMLElement, options) {
+        // jsdom lays nothing out: the scroll a browser makes to a control
+        // below the fold.
+        if (this.dataset.testid === "edit") this.parentElement!.scrollTop = 300;
+        focused.call(this, options);
+      });
+    const tall = render(<Question />).getByTestId("question");
+    focus.mockRestore();
+    expect(tall.scrollTop).toBe(0);
+    expect(document.activeElement).toBe(tall);
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(getByTestId("log"));
   });
 
   it("does NOT auto-focus when enabled=false", () => {

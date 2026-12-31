@@ -3096,6 +3096,7 @@ export default function Run() {
     return (
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- keyboard and assistive technology unlock through the focused Unlock run controls button inside
       <div
+        id="main-content"
         className="fixed inset-0 z-50 flex flex-col items-center touch-manipulation select-none pl-[var(--safe-left)] pr-[var(--safe-right)]"
         style={{ backgroundColor: THEME.bg }}
         onClick={handleLockSurfaceClick}
@@ -3225,6 +3226,7 @@ export default function Run() {
        beneath it (the setup screens follow the theme, the run is always
        dark). fullScreenSafeArea.test.ts holds the padding. */
     <div
+      id="main-content"
       className={`fixed inset-0 z-50 flex flex-col pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]${phase === "waiting" ? " bg-background" : ""}`}
       style={phase === "waiting" ? undefined : { backgroundColor: THEME.bg }}
     >

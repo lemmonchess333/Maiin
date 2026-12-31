@@ -7,6 +7,9 @@ const NEED_LINE: Record<WarmupNeed, string> = {
   firstWeighIn: "It starts with a weigh-in.",
   weighIns: "It needs more weigh-ins, a few a week.",
   food: "It needs food logged on more days.",
+  // Said when the food logged comes to less than the body uses at rest.
+  wholeDays:
+    "Some days may be only part logged. Open a day’s Details to mark it as partial.",
   time: "Keep logging. It takes about two weeks.",
 };
 

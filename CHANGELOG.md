@@ -72,6 +72,14 @@ follows [Semantic Versioning](https://semver.org/).
 - **Progress and Lifting agree.** One count of the lifts that went up, and all
   14 muscles listed.
 - **Distances follow your unit** in race choices, and UK races share one flag.
+- **Typed meals ask when they had to guess.** Everyday UK foods get sensible
+  calories, and nothing is saved until you say it's right.
+- **Searching for a food online finds products again**, and a scanned product with
+  no nutrition figures asks you to type them.
+- **Calorie targets have a floor.** A learned target is never under 1,200 kcal, and
+  a weigh-in in the underweight range ends a weight-loss plan.
+- **One weight trend.** Home, Progress and your goal agree, and Progress says when
+  you have reached it.
 - **Restoring a backup adds only what is missing.** It is now called a Tropos
   backup, and says what it holds.
 - **The Terms cover your 14 days to cancel**, and the Privacy Policy says how
@@ -202,6 +210,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- VoiceOver goes into a sheet as it opens and back to the button you pressed
+  as it closes. A new page starts at its heading, going back returns you to
+  the row you left by, and the feed can be read a post at a time.
 - Changing your running days keeps a long run or faster session you have
   already done, a race always shows on its own day, and the week you join counts
   a workout done on a rest day.

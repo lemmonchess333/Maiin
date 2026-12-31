@@ -660,7 +660,7 @@ export default function WeeklyReview() {
 
   const training = review?.kind === "normal" ? review.training : null;
   return (
-    <>
+    <main id="main-content">
       <RecapStory
         eyebrow={eyebrow}
         slides={slides}
@@ -684,6 +684,6 @@ export default function WeeklyReview() {
           }}
         />
       )}
-    </>
+    </main>
   );
 }

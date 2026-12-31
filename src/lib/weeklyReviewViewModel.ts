@@ -35,6 +35,9 @@
 
 import {
   calculateEMA,
+  daysBetween,
+  goalWeightMet,
+  trendDirection,
   userGoalWeightKg,
   projectGoalDate,
 } from "@/utils/weightTrend";
@@ -560,8 +563,9 @@ export function buildWeeklyReview(data: WeeklyReviewData): WeeklyReview | null {
     const beforeWeek = [...series].reverse().find((p) => p.date < range.start);
     const baseline = beforeWeek ?? series[0];
     const deltaKg = Math.round((last.trend - baseline.trend) * 10) / 10;
-    const direction =
-      Math.abs(deltaKg) < 0.1 ? "stable" : deltaKg > 0 ? "up" : "down";
+    // In words only, so a weight that wanders by a tenth reads as steady.
+    const way = trendDirection(deltaKg, daysBetween(baseline.date, last.date));
+    const direction = way === "flat" ? "stable" : way;
 
     const firstDate = new Date(series[0].date);
     const lastDate = new Date(last.date);
@@ -574,7 +578,10 @@ export function buildWeeklyReview(data: WeeklyReviewData): WeeklyReview | null {
     });
     const projection = projectGoalDate({
       trendSeries: series,
-      goalWeight: userGoalWeightKg(data.goalProfile),
+      // Drifting back to a goal already passed is not on the way to it.
+      goalWeight: goalWeightMet(data.goalProfile, last.trend)
+        ? undefined
+        : userGoalWeightKg(data.goalProfile),
       hasProjection: confidence.hasProjection,
       now: data.now,
     });

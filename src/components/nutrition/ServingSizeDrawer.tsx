@@ -34,14 +34,9 @@ interface Props {
   day?: DayBudget | null;
 }
 
-// Sprint 3 follow-up sweep: vaul boilerplate replaced with shared
-// BottomSheet primitive. The food header is rendered in children
-// (not via the primitive's title prop) because it includes a
-// secondary brand line + tertiary "per serving" line — three lines
-// of metadata that don't fit the single-line title strip. hideHeader
-// keeps the drag handle but skips the visible title row; the
-// food.name is still emitted as an sr-only Drawer.Title for the
-// aria-labelledby contract.
+/* The shared header names the food and carries the close button. The sheet
+   used to draw its own, with no button: Log food was the only thing to
+   press, and leaving took a swipe or a tap on the dim. */
 /* Per-100g foods are measured in GRAMS, everything else in servings, with
    the typed field PortionAmountField draws (see AMOUNT_STEP for why). */
 
@@ -79,22 +74,13 @@ export function ServingSizeDrawer({
       open={open}
       onOpenChange={(o) => !o && onClose()}
       title={food.name}
-      hideHeader
+      description={[food.brand, `per ${food.servingSize}`]
+        .filter(Boolean)
+        .join(" · ")}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-6">
-        {/* Drag handle */}
-        <div className="w-10 h-1 rounded-full mx-auto mb-4 sheet-handle" />
-
-        {/* Food header */}
-        <div className="mb-4">
-          <p className="text-xl font-semibold text-foreground">{food.name}</p>
-          <p className="text-sm text-muted-foreground">
-            {[food.brand, `per ${food.servingSize}`]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-
+      {/* The gaps are 12px so that on an iPhone SE, with a name of two lines
+          and the line below, Log food and the credit are both on screen. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-6">
         {/* F2 low-confidence banner. OFF responses without a real
             serving_size field fall back to per-100g macro values —
             the numbers above are then per 100g of the product, not
@@ -102,7 +88,7 @@ export function ServingSizeDrawer({
             don't unknowingly log 100g as a serving. */}
         {food.unitConfidence === "low" && (
           <div
-            className="mb-4 flex items-start gap-2 rounded-lg bg-nutrition/10 px-3 py-2 text-xs text-nutrition-strong"
+            className="mb-3 flex items-start gap-2 rounded-lg bg-nutrition/10 px-3 py-2 text-xs text-nutrition-strong"
             role="status"
           >
             <AlertTriangle
@@ -139,7 +125,7 @@ export function ServingSizeDrawer({
         />
 
         {/* Quantity — typeable, with the unit named beside it. */}
-        <div className="pt-4">
+        <div className="pt-3">
           <PortionAmountField
             unit={perHundred ? "grams" : "servings"}
             value={qty}
@@ -153,7 +139,7 @@ export function ServingSizeDrawer({
           variant="nutrition"
           size="lg"
           fullWidth
-          className="mt-4"
+          className="mt-3"
           onClick={() => onConfirm(servings)}
           disabled={!valid}
         >
@@ -163,7 +149,7 @@ export function ServingSizeDrawer({
         {/* An Open Food Facts search result: the database's licence (ODbL)
             asks for a credit wherever its data is shown. */}
         {!food.known && (
-          <p className="mt-3 text-center text-micro text-muted-foreground">
+          <p className="mt-2 text-center text-micro text-muted-foreground">
             {OFF_CREDIT}
           </p>
         )}

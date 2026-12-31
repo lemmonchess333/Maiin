@@ -1,13 +1,14 @@
 import { useMemo } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { IconButton } from "@/components/ui/IconButton";
+import InlineNumerals from "@/components/ui/InlineNumerals";
 import { chartWaitLine } from "@/lib/historyReadings";
 import UITooltip from "@/components/ui/Tooltip";
 
 /* The metric's definition and the gaps legend, moved off the surface.
    The caveat that follows the chart stays visible — see the title row
    for why the two halves of that paragraph parted company. */
-const CALORIE_BALANCE_EXPLAINER = `Estimated maintenance − logged food, with today excluded. A gap in the chart is a day with less than ${FOOD_DAY_KCAL} ${CALORIE_UNIT} logged, short of a day’s eating.`;
+const CALORIE_BALANCE_EXPLAINER = `Logged food against your estimated maintenance, with today excluded. A bar below the line is a day eaten under it, a bar above is a day over. A gap in the chart is a day with less than ${FOOD_DAY_KCAL} ${CALORIE_UNIT} logged, short of a day’s eating.`;
 import { Info } from "lucide-react";
 import type { Meal } from "@/hooks/useMeals";
 import { useAuth } from "@/lib/auth";
@@ -24,15 +25,19 @@ import {
   Cell,
   Tooltip,
 } from "recharts";
-import { calcDayBalance, getBalanceColor } from "@/utils/calorieBalance";
+import {
+  balanceWords,
+  calcDayBalance,
+  getBalanceColor,
+} from "@/utils/calorieBalance";
 import { calculateTDEE, type ActivityLevel } from "@/lib/tdee";
 import { profileAge } from "@/lib/age";
-import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { FOOD_DAY_KCAL, isFoodDay } from "@/lib/foodDay";
 import {
   formatDayMonth,
   formatDayMonthYear,
-  withSign,
+  MINUS_SIGN,
 } from "@/utils/formatters";
 import { computeDataConfidence, T5_BARS_MIN_COUNT } from "@/lib/dataConfidence";
 import { AnimatePresence, m } from "framer-motion";
@@ -107,6 +112,7 @@ export default function CalorieBalanceChart({
   meals,
   learnedMaintenance = null,
   timeRange,
+  days,
 }: {
   meals: Meal[];
   /** The maintenance the person's targets are learned from, when they are:
@@ -115,6 +121,10 @@ export default function CalorieBalanceChart({
   learnedMaintenance?: number | null;
   /** Optional Analytics time range pill. Omitted defaults to the 14-day view. */
   timeRange?: string;
+  /** The days the page counts logging out of, today included: an account
+   *  younger than the range has not had the whole of it. Omitted, the days
+   *  the chart covers. */
+  days?: number;
 }) {
   const { profile } = useAuth();
   const { text: macroText } = useMacroPalette();
@@ -140,15 +150,19 @@ export default function CalorieBalanceChart({
   );
   const pastDays = windowDays - 1;
 
-  const { dailyData, chartData } = useMemo(() => {
-    const now = new Date(today + "T12:00:00");
-    const consumedByDay = new Map<string, number>();
+  const consumedByDay = useMemo(() => {
+    const byDay = new Map<string, number>();
     for (const meal of meals) {
-      consumedByDay.set(
+      byDay.set(
         meal.date,
-        (consumedByDay.get(meal.date) ?? 0) + (meal.totalCalories || 0)
+        (byDay.get(meal.date) ?? 0) + (meal.totalCalories || 0)
       );
     }
+    return byDay;
+  }, [meals]);
+
+  const chartData = useMemo(() => {
+    const now = new Date(today + "T12:00:00");
     const daily = Array.from({ length: windowDays }, (_, i) => {
       const date = subDays(now, pastDays - i);
       const dateStr = format(date, "yyyy-MM-dd");
@@ -166,7 +180,7 @@ export default function CalorieBalanceChart({
       };
     });
     if (!weekly) {
-      return { dailyData: daily, chartData: daily };
+      return daily;
     }
     const weeks: typeof daily = [];
     for (let i = 0; i < daily.length; i += 7) {
@@ -186,21 +200,35 @@ export default function CalorieBalanceChart({
         balance: avgBalance,
       });
     }
-    return { dailyData: daily, chartData: weeks };
-  }, [meals, maintenance, today, windowDays, pastDays, weekly]);
+    return weeks;
+  }, [consumedByDay, maintenance, today, windowDays, pastDays, weekly]);
 
   const data = chartData;
-  const loggedDays = dailyData.filter((day) => day.balance !== null);
   const loggedBars = chartData.filter((bar) => bar.balance !== null);
-  const average = loggedDays.length
-    ? Math.round(
-        loggedDays.reduce((sum, day) => sum + (day.balance ?? 0), 0) /
-          loggedDays.length
-      )
+  /* Every bar is measured from maintenance, so the axis always holds zero:
+     with a year of days under it, it ran from −600 to −800. */
+  const anyUnder = loggedBars.some((bar) => (bar.balance ?? 0) < 0);
+  const anyOver = loggedBars.some((bar) => (bar.balance ?? 0) > 0);
+
+  /* The figures under the chart are over the page's days, not the bars':
+     bars are cut in whole weeks, and drawn before an account began. */
+  const countedDays = (days ?? windowDays) - 1;
+  const balances = useMemo(() => {
+    const now = new Date(today + "T12:00:00");
+    return Array.from(
+      { length: countedDays },
+      (_, i) =>
+        consumedByDay.get(format(subDays(now, i + 1), "yyyy-MM-dd")) ?? 0
+    )
+      .filter(isFoodDay)
+      .map((consumed) => consumed - maintenance);
+  }, [consumedByDay, maintenance, today, countedDays]);
+  const average = balances.length
+    ? balances.reduce((sum, b) => sum + b, 0) / balances.length
     : null;
 
   const hasChart = computeDataConfidence({
-    pointsInWindow: weekly ? loggedBars.length : loggedDays.length,
+    pointsInWindow: loggedBars.length,
     pointsInPriorWindow: 0,
     windowDays,
   }).hasBars;
@@ -245,7 +273,7 @@ export default function CalorieBalanceChart({
             >
               <ResponsiveContainer width="100%" height={176}>
                 <BarChart
-                  aria-label="Calorie balance: estimated maintenance minus logged food, by day"
+                  aria-label="Calorie balance: logged food against estimated maintenance, by day"
                   data={data}
                   margin={{ top: CHART_TOP_ROOM, right: 5, bottom: 5, left: 5 }}
                 >
@@ -259,11 +287,16 @@ export default function CalorieBalanceChart({
                   <YAxis
                     {...CHART_Y_AXIS_PROPS}
                     width={35}
-                    tickFormatter={(value) =>
-                      Math.abs(value) >= 1000
-                        ? `${(value / 1000).toFixed(1)}k`
-                        : String(value)
-                    }
+                    domain={[
+                      anyUnder ? "auto" : 0,
+                      anyUnder && !anyOver ? 0 : "auto",
+                    ]}
+                    tickFormatter={(value: number) => {
+                      const size = Math.abs(value);
+                      return `${value < 0 ? MINUS_SIGN : ""}${
+                        size >= 1000 ? `${(size / 1000).toFixed(1)}k` : size
+                      }`;
+                    }}
                   />
                   <ReferenceLine y={0} stroke="hsl(var(--border))" />
                   <Tooltip
@@ -279,18 +312,16 @@ export default function CalorieBalanceChart({
                         new Date(point.date + "T12:00:00")
                       );
                       return (
-                        <div style={CHART_TOOLTIP_STYLE}>
+                        /* Left to itself it takes the chart's whole width,
+                           and runs off the screen from half way along. */
+                        <div style={{ ...CHART_TOOLTIP_STYLE, maxWidth: 220 }}>
                           <p className="font-semibold">
                             {weekly ? `Week of ${dateText}` : dateText}
                           </p>
-                          <p>
-                            Estimated gap:{" "}
-                            {withSign(value, formatCalories(Math.abs(value)))}{" "}
-                            {CALORIE_UNIT}
-                            {weekly ? "/day avg" : ""}
-                          </p>
+                          <p>{balanceWords(value, { aDay: weekly })}</p>
                           <p className="text-muted-foreground">
-                            Based on logged food; entries may be incomplete.
+                            Estimated from logged food; entries may be
+                            incomplete.
                           </p>
                         </div>
                       );
@@ -355,14 +386,10 @@ export default function CalorieBalanceChart({
                   so the line is written here and held to the same budget
                   by this card's own test. */}
               <p className="text-xs text-muted-foreground pt-2">
-                {chartWaitLine(
-                  weekly ? loggedBars.length : loggedDays.length,
-                  T5_BARS_MIN_COUNT,
-                  {
-                    one: weekly ? "week" : "day",
-                    many: weekly ? "weeks" : "days",
-                  }
-                )}
+                {chartWaitLine(loggedBars.length, T5_BARS_MIN_COUNT, {
+                  one: weekly ? "week" : "day",
+                  many: weekly ? "weeks" : "days",
+                })}
               </p>
             </m.div>
           )}
@@ -371,20 +398,27 @@ export default function CalorieBalanceChart({
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-t border-border pt-3">
         <div>
           <p className="text-xs text-muted-foreground">
-            Average logged-day gap
+            Average on logged days
           </p>
-          <p className="text-sm font-bold font-mono text-foreground">
-            {average === null
-              ? "Not enough data"
-              : `${withSign(average, formatCalories(Math.abs(average)))} ${CALORIE_UNIT}`}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Past days logged</p>
-          <p className="text-sm font-bold font-mono text-foreground">
-            {loggedDays.length} / {pastDays}
+          <p className="text-sm font-bold text-foreground">
+            {average === null ? (
+              "Not enough data"
+            ) : (
+              <InlineNumerals>
+                {balanceWords(average, { aDay: true })}
+              </InlineNumerals>
+            )}
           </p>
         </div>
+        {/* None yet on an account's first day: "0 / 0" counted nothing. */}
+        {countedDays > 0 && (
+          <div>
+            <p className="text-xs text-muted-foreground">Past days logged</p>
+            <p className="text-sm font-bold font-mono text-foreground">
+              {balances.length} / {countedDays}
+            </p>
+          </div>
+        )}
       </div>
       <p className="text-xs text-muted-foreground">
         Partial logs can overstate a deficit, so this chart does not predict

@@ -257,6 +257,7 @@ function RoutineContent() {
     return (
       <div className="p-6 space-y-3 text-center">
         <ErrorState
+          pageTitle
           title="Couldn’t load this routine"
           description="Check your connection and try again."
           retry={{
@@ -283,7 +284,11 @@ function RoutineContent() {
   if (!routine || !synthDay) {
     return (
       <div className="p-6 text-center space-y-3">
-        <p className="text-sm font-semibold text-foreground">
+        <p
+          role="heading"
+          aria-level={1}
+          className="text-sm font-semibold text-foreground"
+        >
           Routine not found
         </p>
         <Button

@@ -21,7 +21,8 @@
 export function sentencesOf(cue: string): string[] {
   return cue
     .trim()
-    .split(/(?<=[.!?])\s+/)
+    .replace(/([.!?])\s+/g, "$1\n")
+    .split("\n")
     .filter(Boolean);
 }
 

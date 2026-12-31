@@ -29,11 +29,13 @@ import {
 import {
   saveWeightEntry,
   restoreWeightEntry,
+  readWeightCorrection,
   parseWeightEntry,
   validWeightDate,
 } from "../weightEntry";
+import { isDeficitStopUnsaid, PLAN_MOVED_EVENT } from "../deficitStopped";
 import { saveQuickMeal, scaleQuickMeal } from "../quickMealEntry";
-import { localDateString } from "../dateHelpers";
+import { addLocalDays, localDateString } from "../dateHelpers";
 import { toast } from "../toast";
 import type { QuickAddItem } from "../quickAddOrder";
 const today = localDateString();
@@ -356,6 +358,227 @@ describe("weight correction", () => {
     const undo = await saveWeightEntry("u1", today, 78);
     await undo();
     expect(readDoc(weightPath)?.weight).toBe(80);
+  });
+});
+describe("a weigh-in that ends a loss", () => {
+  const PROGRAM = "users/u1/programState/current";
+  const cutter = {
+    weightKg: 54.4,
+    heightCm: 170,
+    age: 30,
+    activityLevel: "moderate",
+    sex: "female",
+    goalWeightKg: 54,
+    weeklyRateKg: -0.75,
+    targetCalories: 1276,
+    targetProtein: 120,
+    program: { goal: "cut", currentPhase: "build" },
+    theme: "dark",
+  };
+  const moved = vi.fn();
+  beforeEach(() => {
+    moved.mockClear();
+    window.addEventListener(PLAN_MOVED_EVENT, moved);
+    seedFirestore({
+      "users/u1": cutter,
+      [PROGRAM]: { goal: "cut", workouts: [] },
+    });
+  });
+  afterEach(() => window.removeEventListener(PLAN_MOVED_EVENT, moved));
+
+  it("saves the plan on the profile and the lifting plan, and marks it unsaid", async () => {
+    expect(isDeficitStopUnsaid("u1")).toBe(false);
+    await saveWeightEntry("u1", today, 53);
+    expect(readDoc("users/u1")).toMatchObject({
+      weightKg: 53,
+      goalWeightKg: 53,
+      weeklyRateKg: 0,
+      program: { goal: "recomp", currentPhase: "build" },
+      theme: "dark",
+    });
+    expect(readDoc("users/u1")?.targetCalories).toBeGreaterThan(1850);
+    expect(readDoc(PROGRAM)).toEqual({ goal: "recomp", workouts: [] });
+    expect(isDeficitStopUnsaid("u1")).toBe(true);
+    expect(moved).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts all of it back on Undo", async () => {
+    const undo = await saveWeightEntry("u1", today, 53);
+    await undo();
+    expect(readDoc("users/u1")).toEqual(cutter);
+    expect(readDoc(PROGRAM)).toEqual({ goal: "cut", workouts: [] });
+    expect(isDeficitStopUnsaid("u1")).toBe(false);
+    expect(moved).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a plan chosen since on Undo, and puts the weight back", async () => {
+    const undo = await saveWeightEntry("u1", today, 53);
+    const chosen = {
+      goalWeightKg: 58,
+      weeklyRateKg: 0.25,
+      targetCalories: 2200,
+      program: { goal: "lean bulk", currentPhase: "build" },
+    };
+    seedFirestore({ "users/u1": { ...readDoc("users/u1"), ...chosen } });
+    await undo();
+    expect(readDoc("users/u1")).toMatchObject({ ...chosen, weightKg: 54.4 });
+  });
+
+  it("gives the loss back when the right weight is typed over a slip", async () => {
+    // 45 for 65.
+    seedFirestore({ "users/u1": { ...cutter, weightKg: 65.2 } });
+    await saveWeightEntry("u1", today, 45);
+    expect(readDoc("users/u1")?.weeklyRateKg).toBe(0);
+    await saveWeightEntry("u1", today, 65);
+    expect(readDoc("users/u1")).toMatchObject({
+      weightKg: 65,
+      goalWeightKg: 54,
+      weeklyRateKg: -0.75,
+      targetCalories: 1276,
+      program: { goal: "cut", currentPhase: "build" },
+    });
+    expect(readDoc(PROGRAM)?.goal).toBe("cut");
+    expect(isDeficitStopUnsaid("u1")).toBe(false);
+    // And a third weigh-in that day is an ordinary one.
+    await saveWeightEntry("u1", today, 64.9);
+    expect(readDoc("users/u1")).toMatchObject({
+      weightKg: 64.9,
+      weeklyRateKg: -0.75,
+    });
+  });
+
+  it("leaves the plan alone for an earlier day's weigh-in", async () => {
+    await saveWeightEntry("u1", "2025-01-01", 50);
+    expect(readDoc("users/u1")).toEqual(cutter);
+    expect(isDeficitStopUnsaid("u1")).toBe(false);
+  });
+
+  describe("found later to be a slip", () => {
+    const START = new Date(2026, 9, 5, 8);
+    const dayKey = (n: number) => localDateString(addLocalDays(START, n));
+    const onDay = (n: number) => vi.setSystemTime(addLocalDays(START, n));
+    // 65 kg and 170 cm, losing half a kilo a week to 60.
+    const losing = {
+      ...cutter,
+      weightKg: 65.2,
+      goalWeightKg: 60,
+      weeklyRateKg: -0.5,
+      targetCalories: 1530,
+      targetProtein: 143,
+    };
+    const lossBack = {
+      goalWeightKg: 60,
+      weeklyRateKg: -0.5,
+      targetCalories: 1530,
+      program: { goal: "cut", currentPhase: "build" },
+    };
+    const stopped = { weeklyRateKg: 0, program: { goal: "recomp" } };
+    const profile = () => readDoc("users/u1");
+
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: START });
+      seedFirestore({ "users/u1": losing });
+      await saveWeightEntry("u1", dayKey(0), 65);
+      // 45 typed for 65 the next morning.
+      onDay(1);
+      await saveWeightEntry("u1", dayKey(1), 45);
+      expect(profile()).toMatchObject({ ...stopped, goalWeightKg: 45 });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("gives the loss back at the next day's weigh-in", async () => {
+      onDay(2);
+      const undo = await saveWeightEntry("u1", dayKey(2), 64.9);
+      expect(profile()).toMatchObject({ ...lossBack, weightKg: 64.9 });
+      expect(readDoc(PROGRAM)?.goal).toBe("cut");
+      expect(isDeficitStopUnsaid("u1")).toBe(false);
+      await undo();
+      expect(profile()).toMatchObject({ ...stopped, weightKg: 45 });
+      expect(readDoc(PROGRAM)?.goal).toBe("recomp");
+    });
+
+    it("gives it back when the slip is put right the day after", async () => {
+      onDay(2);
+      await saveWeightEntry("u1", dayKey(1), 64.8);
+      expect(profile()).toMatchObject({ ...lossBack, weightKg: 64.8 });
+      expect(readDoc(PROGRAM)?.goal).toBe("cut");
+    });
+
+    it("gives it back at the weight since, once there is one", async () => {
+      // 53 for 58: too near what they weigh next to be sure of.
+      await saveWeightEntry("u1", dayKey(1), 53);
+      onDay(2);
+      await saveWeightEntry("u1", dayKey(2), 57);
+      expect(profile()).toMatchObject({ ...stopped, weightKg: 57 });
+      await saveWeightEntry("u1", dayKey(1), 58);
+      expect(profile()).toMatchObject({ ...lossBack, weightKg: 57 });
+    });
+
+    it("gives it back when the slip is undone after another weigh-in", async () => {
+      await saveWeightEntry("u1", dayKey(1), 53);
+      onDay(2);
+      await saveWeightEntry("u1", dayKey(2), 57);
+      const { kg, editId } = (await readWeightCorrection("u1", dayKey(1)))!;
+      await restoreWeightEntry("u1", dayKey(1), kg, editId!);
+      expect(profile()).toMatchObject({ ...lossBack, weightKg: 57 });
+      expect(readDoc(PROGRAM)?.goal).toBe("cut");
+      expect(isDeficitStopUnsaid("u1")).toBe(false);
+    });
+
+    it("remembers the loss through a second slip, and its Undo", async () => {
+      const undo = await saveWeightEntry("u1", dayKey(1), 46);
+      expect(profile()).toMatchObject({ ...stopped, weightKg: 46 });
+      await undo();
+      await saveWeightEntry("u1", dayKey(1), 46);
+      await saveWeightEntry("u1", dayKey(1), 65);
+      expect(profile()).toMatchObject({ ...lossBack, weightKg: 65 });
+    });
+
+    it("moves a learned target back too, one that has moved since included", async () => {
+      const [before, since] = ["2026-10-01T08:00:00Z", "2026-10-06T20:00:00Z"];
+      const learned = (lastApplied: number, lastAppliedAt: string) => ({
+        adaptiveCapState: { lastApplied, lastAppliedAt, maintenance: 2000 },
+      });
+      seedFirestore({ "users/u1": { ...losing, ...learned(1450, before) } });
+      await saveWeightEntry("u1", dayKey(1), 65.1);
+      await saveWeightEntry("u1", dayKey(1), 45);
+      expect(profile()).toMatchObject(learned(2000, before));
+      seedFirestore({ "users/u1": { ...profile(), ...learned(2010, since) } });
+      onDay(2);
+      await saveWeightEntry("u1", dayKey(2), 65);
+      expect(profile()).toMatchObject({ ...lossBack, ...learned(1450, since) });
+    });
+
+    it.each([
+      ["a few kilos put back on", 2, 49.5, {}],
+      ["the same weight weeks later", 16, 65, {}],
+      ["a weight unlike the one before it", 2, 85, {}],
+      ["a plan chosen since", 2, 65, { goalWeightKg: 50, weeklyRateKg: 0.25 }],
+    ])("does not give it back for %s", async (_what, day, kg, chosen) => {
+      seedFirestore({ "users/u1": { ...profile(), ...chosen } });
+      onDay(day);
+      await saveWeightEntry("u1", dayKey(day), kg);
+      expect(profile()).toMatchObject({
+        ...stopped,
+        goalWeightKg: kg,
+        ...chosen,
+        weightKg: kg,
+      });
+    });
+
+    it("does not give it back to someone just under 18.5 who is over it again", async () => {
+      seedFirestore({ "users/u1": { ...cutter, weightKg: 54.4 } });
+      await saveWeightEntry("u1", dayKey(1), 53);
+      onDay(8);
+      await saveWeightEntry("u1", dayKey(8), 55);
+      expect(profile()).toMatchObject({ ...stopped, weightKg: 55 });
+    });
+
+    it("leaves the profile's weight alone for a day before the last one", async () => {
+      onDay(3);
+      await saveWeightEntry("u1", dayKey(0), 66);
+      expect(profile()).toMatchObject({ ...stopped, weightKg: 45 });
+    });
   });
 });
 describe("repeat meal correction", () => {

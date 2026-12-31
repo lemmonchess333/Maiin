@@ -47,6 +47,12 @@ next batch of videos and [six](releases/2026-12-25-six-hands/README.md) elsewher
 The [handstand push-up's wall](releases/2026-12-27-handstand-wall/README.md) was
 made whole on 27 December, when its own video was made, and the dead bug's
 [near hand](releases/2026-12-28-dead-bug-hand/README.md) put right the day after.
+On 30 December the bicycle crunch's two twists were
+[drawn apart](releases/2026-12-30-crunch-arms/README.md), and the reverse-grip
+pushdown's weights brought [into the open](releases/2026-12-30-pushdown-stack/README.md),
+where they rise as the bar comes down. The donkey calf raise, the straight-arm
+pulldown and the T-bar row were [redrawn](releases/2026-12-30-last-three/README.md)
+the same day, so that they could move.
 
 All **153 sets** are owner releases with findings
 ([records](releases/2026-12-24/README.md)): the owner agreed the drawings, and

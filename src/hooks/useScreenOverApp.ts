@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 /**
  * A full-screen surface drawn over the app (the workout): what is under it
@@ -46,6 +46,7 @@ function makeInert(element: Element, changed: Element[]) {
 /** Pass the surface's element (from a callback ref, so it runs once the
  *  element is there), or null while it is not drawn. */
 export function useScreenOverApp(surface: HTMLElement | null) {
+  const putBack = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!surface) return;
     const changed: Element[] = [];
@@ -59,9 +60,18 @@ export function useScreenOverApp(surface: HTMLElement | null) {
     }
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => {
+    putBack.current = () => {
       for (const element of changed) element.removeAttribute("inert");
       document.body.style.overflow = overflow;
     };
   }, [surface]);
+  /* Put back before any effect of the workout's is cleaned up: focus goes
+     back to Start then (WorkoutRise), and an inert button takes none. */
+  useLayoutEffect(
+    () => () => {
+      putBack.current?.();
+      putBack.current = null;
+    },
+    [surface]
+  );
 }

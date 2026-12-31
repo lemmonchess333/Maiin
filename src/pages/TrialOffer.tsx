@@ -252,6 +252,7 @@ export default function TrialOffer() {
 
   return (
     <div
+      id="main-content"
       className="compact-type h-dvh md:h-auto md:min-h-dvh md:justify-center flex flex-col bg-background text-foreground px-[16px] max-w-lg mx-auto"
       style={{
         paddingTop: "max(1rem, env(safe-area-inset-top))",

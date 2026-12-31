@@ -525,6 +525,21 @@ describe("body (trend + projection reuse + hide-the-number)", () => {
     expect(r?.body?.projectionDate).toBeTruthy();
   });
 
+  it("names no date for drifting back to a goal already passed", () => {
+    // Losing to 80, past it, and back up half a kilo a week.
+    const back = history.map((h, i) => ({ ...h, weight: 76 + i * 0.07 }));
+    const r = (goalWeightKg: number, weeklyRateKg: number, goal: string) =>
+      buildWeeklyReview(
+        base({
+          weighIns: back,
+          goalProfile: { goalWeightKg, weeklyRateKg, program: { goal } },
+        })
+      )?.body?.projectionDate;
+    expect(r(80, -0.5, "cut")).toBeNull();
+    // The same weigh-ins are on the way there for someone gaining.
+    expect(r(80, 0.5, "lean bulk")).toBeTruthy();
+  });
+
   it("hideWeightNumber → no figure, direction only", () => {
     const r = buildWeeklyReview(
       base({
@@ -540,6 +555,17 @@ describe("body (trend + projection reuse + hide-the-number)", () => {
     expect(r?.body?.hidden).toBe(true);
     expect(r?.body?.deltaKg).toBeNull();
     expect(r?.body?.direction).toBe("down");
+  });
+
+  it("reads a weight that wanders by a tenth as steady", () => {
+    const steady = history.map((h, i) => ({
+      ...h,
+      weight: i < 33 ? 80 : 80.2,
+    }));
+    const body = buildWeeklyReview(
+      base({ weighIns: steady, hideWeightNumber: true })
+    )?.body;
+    expect(body?.direction).toBe("stable");
   });
 
   it("collapses without a weigh-in IN the week", () => {
