@@ -12,7 +12,11 @@
 import { collection, doc, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { localDateString } from "@/lib/dateHelpers";
-import { flushQueue, queueDurableWrite } from "@/lib/offlineQueue";
+import {
+  flushQueue,
+  queueDurableWrite,
+  QueueWriteError,
+} from "@/lib/offlineQueue";
 import {
   KEPT_ROUTE_POINTS,
   sampleRoute,
@@ -454,7 +458,11 @@ export function completeRun({
     try {
       queueRun();
     } catch (err) {
-      if (!saveWithoutStoredCopy(uid, id, queueRun)) throw err;
+      if (
+        !(err instanceof QueueWriteError) ||
+        !saveWithoutStoredCopy(uid, id, queueRun)
+      )
+        throw err;
     }
   }
   if (navigator.onLine) void flushQueue(db, uid).catch(() => {});

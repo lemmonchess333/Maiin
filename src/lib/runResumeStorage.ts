@@ -53,7 +53,13 @@ import {
   parseRunSessionIdentity,
   type RunSessionIdentity,
 } from "./runSessionIdentity";
-import { readString, remove, writeJson, writeString } from "@/lib/localStore";
+import {
+  readString,
+  readStringChecked,
+  remove,
+  writeJson,
+  writeString,
+} from "@/lib/localStore";
 import {
   parseSessionPlayerCheckpoint,
   type SessionPlayerCheckpoint,
@@ -241,8 +247,9 @@ function runStateAt(
 
 /** Best-effort read of the raw meta record (no age/version gating) —
  *  used by the write path to decide same-run vs fresh. */
-function readMetaRaw(uid: string): StoredMeta | null {
-  const raw = readString(runResumeKey(uid));
+function readMetaRaw(uid: string): StoredMeta | null | undefined {
+  const raw = readStringChecked(runResumeKey(uid));
+  if (raw === undefined) return undefined;
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -269,6 +276,7 @@ function readMetaRaw(uid: string): StoredMeta | null {
 export function writeStoredRun(uid: string, snapshot: StoredRun): boolean {
   if (!uid) return false;
   const prior = readMetaRaw(uid);
+  if (prior === undefined) return false;
   const newCount = snapshot.points.length;
   const newChunks = chunkCountFor(newCount);
 
@@ -404,7 +412,9 @@ export function readStoredRun(
   // makes the trail non-contiguous → unsafe to resume → discard.
   const points: GPSPoint[] = [];
   for (let i = 0; i < parsed.chunkCount; i++) {
-    const chunkRaw = readString(runResumeChunkKey(uid, i));
+    const chunkRaw = readStringChecked(runResumeChunkKey(uid, i));
+    // A transient read failure is not evidence that the trail has a gap.
+    if (chunkRaw === undefined) return null;
     if (chunkRaw === null) {
       clearStoredRun(uid);
       return null;
@@ -596,9 +606,9 @@ export function saveWithoutStoredCopy(
   save: () => void
 ): boolean {
   const meta = readMetaRaw(uid);
-  const storedId = parseRunSessionIdentity(meta?.identity, uid)?.runId;
+  const identity = parseRunSessionIdentity(meta?.identity, uid);
   // Never evict an unidentified legacy draft to make room for a different run.
-  if (!meta || storedId !== runId) return false;
+  if (!meta || identity?.runId !== runId) return false;
   const copy: [string, string][] = [];
   for (const key of [
     ...Array.from({ length: meta.chunkCount }, (_, i) =>
@@ -606,10 +616,16 @@ export function saveWithoutStoredCopy(
     ),
     runResumeKey(uid),
   ]) {
-    const value = readString(key);
-    if (value !== null) copy.push([key, value]);
+    const value = readStringChecked(key);
+    // Never free a copy we cannot fully restore if the save fails.
+    if (value == null) return false;
+    copy.push([key, value]);
   }
-  clearStoredRun(uid);
+  // A full store can still re-set an unchanged value. A read-only one
+  // may allow removal but refuse every attempt to put the draft back.
+  const original = copy[copy.length - 1][1];
+  if (!writeString(runResumeKey(uid), original)) return false;
+  clearStoredRun(uid, { identity });
   try {
     save();
     return true;
