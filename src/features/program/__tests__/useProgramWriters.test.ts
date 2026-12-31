@@ -2339,13 +2339,29 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     expect(raceRestSkipsSent()).toEqual([]);
   });
 
-  // The week was laid on its Monday, and a session has been missed since.
-  it("the week before race week is laid again on the day it is opened", async () => {
-    const monday = addLocalDays(parseLocalDate(localWeekKey()), 7);
-    // The Wednesday of race week: a 10K's three light days start this Sunday.
-    const targetDate = localDateString(addLocalDays(monday, 2));
-    const light =
-      localDateString() >= localDateString(addLocalDays(monday, -1));
+  // For a Wednesday 10K the three light days start on Sunday.
+  it.each([
+    { daysBefore: 7, light: false }, // Wednesday
+    { daysBefore: 5, light: false }, // Friday
+    { daysBefore: 4, light: false }, // Saturday
+    { daysBefore: 3, light: true }, // Sunday
+  ])(
+    "the week before race week is laid again on the day it is opened ($daysBefore days before a Wednesday 10K)",
+    async ({ daysBefore, light }) => {
+      const nextMonday = addLocalDays(parseLocalDate(localWeekKey()), 7);
+      const race = addLocalDays(nextMonday, 2);
+      const opened = addLocalDays(race, -daysBefore);
+      opened.setHours(12);
+      vi.useFakeTimers({ toFake: ["Date"], now: opened });
+      try {
+        await expectReopenedDeadlift(localDateString(race), light);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
+
+  async function expectReopenedDeadlift(targetDate: string, light: boolean) {
     mockProfile = raceProfile(targetDate);
     seedProgram({
       goal: "recomp",
@@ -2364,7 +2380,7 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
               name: "Deadlift",
               sets: 2,
               reps: 5,
-              // As laid for the other side of that Sunday.
+              // Start with the weight from the other side of the boundary.
               ...(light
                 ? { weight: 100 }
                 : { weight: 50, preDeloadWeight: 100 }),
@@ -2389,7 +2405,7 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     const { result } = mountProgram();
     const deadlift = () =>
       result.current.programState?.workouts[0].exercises[0].weight;
-    // The first plan it shows is already light, and it is stored so.
+    // Both the first render and the saved plan must use the new weight.
     await waitFor(() => expect(deadlift()).toBeDefined());
     expect(deadlift()).toBe(light ? 50 : 100);
     await waitFor(
@@ -2400,7 +2416,7 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
         ).toBe(light ? 50 : 100),
       { timeout: 2000 }
     );
-  });
+  }
 
   it("Lift4 (10) — advanceToNextWeek into a build week trims the legs on a yes at race setup", async () => {
     const targetDate = localDateString(addLocalDays(new Date(), 70));

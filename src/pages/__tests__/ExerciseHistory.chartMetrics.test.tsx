@@ -84,6 +84,10 @@ beforeEach(() => {
   h.unit = "kg";
   h.pro = true;
   h.track.mockClear();
+  seedMetricSessions();
+});
+
+function seedMetricSessions() {
   const repeated = session("volume", 2, 95, 2, 2);
   repeated.exercises.push({ ...repeated.exercises[0] });
   h.workouts = [
@@ -92,7 +96,7 @@ beforeEach(() => {
     repeated,
     session("latest", 1, 82.5, 15),
   ];
-});
+}
 
 async function open(name = "Bench Press") {
   render(
@@ -237,16 +241,33 @@ describe("exercise chart metric records", () => {
     expect(chart().data[0].isPR).toBe(false);
   });
 
-  it("reads the chosen metric's latest point against its first in the range", async () => {
-    await open();
-    select("Max weight");
-    // 90 kg three days ago, 82.5 kg yesterday; the 120-day-old session
-    // is outside the 3-month range. In the first days of January the
-    // earlier one was last year, and says so.
-    expect(screen.getByTestId("chart-reading").textContent).toMatch(
-      /^Down 7\.5\skg since \d{1,2}\s\w{3,4}(\s\d{4})?$/
-    );
-  });
+  it.each([
+    { today: "2027-01-01", first: "29 Dec 2026" },
+    { today: "2027-01-02", first: "30 Dec 2026" },
+    { today: "2027-01-03", first: "31 Dec 2026" },
+    { today: "2027-01-04", first: "1 Jan" },
+    { today: "2027-01-13", first: "10 Jan" },
+  ])(
+    "reads the chosen metric's latest point against its first in the range on $today",
+    async ({ today, first }) => {
+      vi.useFakeTimers({
+        toFake: ["Date"],
+        now: new Date(`${today}T12:00:00`),
+      });
+      try {
+        // The first point is three days ago. Only an earlier year is named.
+        seedMetricSessions();
+        await open();
+        select("Max weight");
+        const reading = screen.getByTestId("chart-reading");
+        expect(reading.textContent?.replace(/\s/g, " ")).toBe(
+          `Down 7.5 kg since ${first}`
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
 
   it("announces the metric selection and moves it with the keyboard", async () => {
     await open();
