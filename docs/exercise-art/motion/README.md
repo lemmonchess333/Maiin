@@ -166,6 +166,7 @@ the owner looks at each batch moving before the next one is paid for.
 | 9, 30 December 2026  | Muscle-Ups, Bicycle Crunch, Zottman Curl, Elliptical, Assault Bike, Pec Deck, Reverse-Grip Cable Pushdown                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 29, and three refused             | $6.09  |
 | 10, 30 December 2026 | Straight-Arm Pulldown, T-Bar Row, Donkey Calf Raise                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 5, two redone, and one in code    | $1.05  |
 | 11, 30 December 2026 | Sled Push/Pull                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 5, none redone, joined in code    | $1.05  |
+| 12, 31 December 2026 | Plank, Side Plank, Weighted Plank, L-Sit, Superman Hold                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | none, drawn in code               | $0     |
 
 What batch 2's redone takes had wrong, none of it caught by the script's
 own check: two came back zoomed in a little, a skull crusher dipped before
@@ -269,14 +270,25 @@ where the feet cross. The six
 [drawings](../releases/2026-12-30-sled/README.md) have the lines too, each
 where the video has them at that step.
 
+Batch 12 is the holds, and with it every exercise with drawings moves. A clip
+would make a hold look like reps, so the figure only breathes, 1.7 seconds in
+and 2.5 out, twice in a round: the belly, ribs and back move a few pixels and
+the hands, feet, bars and floor do not move at all. Each held drawing is bent
+in code to do it. The plank's knees-down step, the L-sit's raise and the
+Superman's lift still change from one drawing to the next, as they did in the
+guide's steps, with each drawing breathing while it shows. Pack a hold with
+`--hold`: at the usual settings its small moves were lost between key frames,
+and the body stood still for five frames and jumped on the sixth. An even
+breath is worth measuring, since a few stills do not show that.
+
 A lift whose drawing must change first carries `blocked` with the reason,
 and `form-clips.py` refuses it. None does now. Every machine and cable lift's
 stack was looked at on 24 December 2026, and rises as it should.
 
 `form-clips.json` lists the other 128, the most certain first, each with
 its first and last drawing, the clip's shape and a prompt each way. The
-pairs were picked by looking at the drawings (23 December 2026). Five stay
-drawings, the holds, with the reason beside each.
+pairs were picked by looking at the drawings (23 December 2026). Six are
+drawn in code and not made from prompts, with the reason beside each.
 `formClips.test.ts` keeps the list whole when an exercise is added.
 
 ```
@@ -290,8 +302,8 @@ its end. Look at every clip all the same: it cannot see a face or a third
 arm. One take of the 73 lifts that are not blocked is 175 clips, about
 9 minutes of video and $36.75; of all 118, 282 clips, 14 minutes and $59.22.
 
-**Sizes.** A video is 78 to 502 KB, 214 KB on average over the 129 there are:
-28 MB in all. A flipbook is 646 KB on average, and one
+**Sizes.** A video is 78 to 502 KB, 215 KB on average over the 134 there are:
+29 MB in all. A flipbook is 646 KB on average, and one
 as smooth as the video would be 1.2 to 2 MB and 60 MB in memory.
 
 The runner (`run-easy`) was made from one clip with its drawing as both the

@@ -52,6 +52,17 @@ const LONG_REPS: Readonly<Record<string, number>> = {
   "zottman-curl": 6,
 };
 
+/** Holds: the figure breathes twice while the six steps pass, at the pace of
+ *  a calm breath. */
+const HOLD_SECONDS = 9;
+const HOLDS: ReadonlySet<string> = new Set([
+  "l-sit",
+  "plank",
+  "side-plank",
+  "superman-hold",
+  "weighted-plank",
+]);
+
 describe("form motion", () => {
   it.each(Object.keys(FORM_MOTION))(
     "%s: six steps once round a clip that ships, over its drawings",
@@ -76,7 +87,9 @@ describe("form motion", () => {
       expect(box.width / box.height).toBeCloseTo(width / height, 1);
       // A controlled rep, whichever way it is kept.
       expect(frames / motion.fps).toBeGreaterThan(3);
-      expect(frames / motion.fps).toBeLessThan(LONG_REPS[id] ?? 4);
+      expect(frames / motion.fps).toBeLessThan(
+        HOLDS.has(id) ? HOLD_SECONDS : (LONG_REPS[id] ?? 4)
+      );
     }
   );
 
@@ -84,7 +97,8 @@ describe("form motion", () => {
     // Its flipbook, which Home and the Lock Screen use, is from the front.
     expect(HERO_MOTION["form-art/deadlift.webp"]).toBeDefined();
     expect(getFormMotion("deadlift")!.picture.kind).toBe("video");
-    expect(getFormMotion("plank")).toBeNull();
+    // An exercise someone made has no drawings, and nothing to play.
+    expect(getFormMotion("one-of-my-own")).toBeNull();
   });
 
   it("hands back the same object each time, so a player never restarts", () => {
