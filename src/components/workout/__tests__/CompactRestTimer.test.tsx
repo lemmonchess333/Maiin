@@ -81,12 +81,23 @@ describe("CompactRestTimer", () => {
     expect(time.className).not.toMatch(/ds-display|italic/);
   });
 
-  it("gives −15 s, +15 s and Skip rest one shape", () => {
-    row(10, 90);
+  it("gives −15 s, +15 s, Skip rest and Undo set one shape", () => {
+    // Skip rest and Undo set were purple words in the bar's own size (build
+    // 40), the only bare words among the workout's buttons.
+    render(
+      <CompactRestTimer
+        seconds={10}
+        target={90}
+        onExtend={() => {}}
+        onStop={() => {}}
+        onUndo={() => {}}
+      />
+    );
     const shapes = [
       "Remove 15 seconds of rest",
       "Add 15 seconds of rest",
       "Skip rest",
+      "Undo last set",
     ].map((name) =>
       screen
         .getByRole("button", { name })
@@ -97,6 +108,16 @@ describe("CompactRestTimer", () => {
         .join(" ")
     );
     expect(new Set(shapes).size).toBe(1);
+  });
+
+  it("puts the word over its clock, in the small grey of a figure's word", () => {
+    row(6, 90);
+    const word = screen.getByText("Rest");
+    expect(word).toHaveClass("text-xs", "text-muted-foreground");
+    expect(
+      word.compareDocumentPosition(screen.getByText("1:24")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it("names the set that comes next beside its exercise's drawing", () => {

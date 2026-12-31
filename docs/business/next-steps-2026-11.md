@@ -45,8 +45,8 @@ as approximate.
   added food (October 2025) and MacroFactor launched a lifting app (January
   2026). None of them yet plans lifts, runs and food as one week. That gap
   is open now and will not stay open.
-- **Pro is priced below what it now holds.** (Since 23 December 2026 the UK
-  month is £8.99; section 3 opens with why.) Recommend UK £6.99 a month or
+- **Pro is priced below what it now holds.** (The UK
+  month is £6.99 again since 31 December 2026; section 3 opens with why.) Recommend UK £6.99 a month or
   £39.99 a year, US $7.99 or $49.99, the yearly plan first. At the same
   number of buyers this earns 25% more per UK subscriber in year one.
 - **Offer the trial at the end of setup as well as at day 14.** Today the
@@ -187,7 +187,7 @@ every cell, are summarised here; each app's links are in section 2.2.
 
 | App                | UK price                                      | US price                             | Trial                 | Free tier                                   | US rating (count) | Positioning                                  |
 | ------------------ | --------------------------------------------- | ------------------------------------ | --------------------- | ------------------------------------------- | ----------------- | -------------------------------------------- |
-| **Tropos (today)** | £8.99/mo, £39.99/yr (from 23 Dec 2026)        | not set                              | 7 days                | Plan, tracking, barcode, 5K starter, social | not live          | One plan for lifting, running and food       |
+| **Tropos (today)** | £6.99/mo, £39.99/yr (from 31 Dec 2026)        | not set                              | 7 days                | Plan, tracking, barcode, 5K starter, social | not live          | One plan for lifting, running and food       |
 | Runna              | £17.99/mo, £109.99/yr (from 10 Nov 2026)      | $19.99/mo, $119.99/yr                | 7 days                | Week 1 of a plan                            | 4.8 (36K)         | "5k to Marathon Training"                    |
 | Strava             | £8.99/mo, £54.99/yr                           | $11.99/mo, $79.99/yr                 | 30 days               | Recording, feed, kudos                      | 4.8 (382K)        | "Track & share with friends"                 |
 | Strava + Runna     | £124.99/yr                                    | $149.99/yr                           | 30 days for new users | none                                        | n/a               | Plans plus Strava                            |
@@ -361,9 +361,15 @@ no Android, no chat coach, and no ratings yet.
 
 ## 3. Pricing and packaging for Pro
 
+> **Note, 31 December 2026.** The UK month is £6.99 again, with the year at
+> £39.99, "Save 52%" ([proPlans.ts](../../src/lib/proPlans.ts)). The owner:
+> £8.99 is too much for a new app, and the price can go up as people join.
+> Apple lets a later rise leave existing subscribers on the price they have
+> ([Apple](https://developer.apple.com/help/app-store-connect/manage-subscriptions/manage-pricing-for-auto-renewable-subscriptions/)).
+> The rest of the note below stands.
+
 > **Note, 24 December 2026.** The UK monthly price is now £8.99, and the
-> yearly price stays £39.99, "Save 63%"
-> ([proPlans.ts](../../src/lib/proPlans.ts)). £8.99 is Strava's UK monthly
+> yearly price stays £39.99, "Save 63%". £8.99 is Strava's UK monthly
 > price and about the UK Health & Fitness median. It earns more than £6.99
 > unless about 24 in 100 monthly buyers leave, and it makes the year the
 > plain choice. The trial stays at 7 days. Pro's AI limit is now one
@@ -379,8 +385,8 @@ no Android, no chat coach, and no ratings yet.
 - **Price:** £3.99 a month or £34.99 a year when this was written, with
   the yearly plan selected by default and labelled "Save 27%". The owner
   took this document's UK price (Biz1 call 2), and from 21 November the
-  app's plans were £6.99 and £39.99, "Save 52%" (#3432). Since 23 December
-  they are £8.99 and £39.99, "Save 63%"
+  app's plans were £6.99 and £39.99, "Save 52%" (#3432). From 23 to
+  31 December the month was £8.99, and it is £6.99 again since
   ([proPlans.ts](../../src/lib/proPlans.ts)). This section's tables still
   call the old price "today", since that is what they compare against.
   On the phone the paywall shows only the App Store's own prices, and no
@@ -533,7 +539,7 @@ of the price
 | UK monthly, today                                        | £3.99  | £2.83                |
 | UK yearly, today                                         | £34.99 | £24.78               |
 | UK monthly, recommended                                  | £6.99  | £4.95                |
-| UK monthly, since 23 December 2026                       | £8.99  | £6.37                |
+| UK monthly, 23 to 31 December 2026                       | £8.99  | £6.37                |
 | UK yearly, recommended                                   | £39.99 | £28.33               |
 | US monthly at today's pound price in dollars (never set) | $3.99  | $3.39                |
 | US yearly at today's pound price in dollars (never set)  | $34.99 | $29.74               |
@@ -626,7 +632,7 @@ the US Stripe row assumes an international card converted to pounds):
 | UK yearly £39.99, Tropos not VAT-registered   | £28.33          | **£39.19** (+38%) | £30.94 (Paddle charges VAT) |
 | UK yearly £39.99, Tropos VAT-registered       | £28.33          | £32.53 (+15%)     | £30.94                      |
 | UK monthly £6.99, not registered              | £4.95           | £6.69 (+35%)      | quoted by Paddle            |
-| UK monthly £8.99, since 23 December 2026      | £6.37           | £8.66 (+36%)      | quoted by Paddle            |
+| UK monthly £8.99, 23 to 31 December 2026      | £6.37           | £8.66 (+36%)      | quoted by Paddle            |
 | US yearly $49.99, no link-out fee             | $42.49          | **$47.16** (+11%) | $46.99                      |
 | US yearly $49.99, if a 5% link-out fee is set | $42.49          | $44.66 (+5%)      | $44.49                      |
 | US monthly $7.99                              | $6.79           | $7.32 (+8%)       | quoted by Paddle            |
@@ -1471,7 +1477,7 @@ prices were found.
 
 ## 8. The ten decisions
 
-1. **The price** (the UK month went to £8.99 on 23 December 2026, section 3).
+1. **The price** (£6.99 again since 31 December 2026, after a week at £8.99, section 3).
    **Recommend:** UK £6.99 a month and £39.99 a year; US $7.99 and $49.99. **Because** the monthly price today lets a race block
    undercut the yearly plan, £39.99 stays below every app that writes the
    plan for you, and no subscriber holds a price yet (section 3.3).

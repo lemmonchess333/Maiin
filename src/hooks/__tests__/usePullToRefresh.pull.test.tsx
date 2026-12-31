@@ -7,7 +7,7 @@
  * non-passive touchmove listener is the one the browser would call.
  * Reduce Motion is on here so every settle is immediate and readable.
  */
-import { useEffect } from "react";
+import { Activity, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -274,6 +274,61 @@ describe("the pull, drawn", () => {
     expect(pull.get()).toBe(0);
     expect(onRefresh).not.toHaveBeenCalled();
     expect(h.haptic).not.toHaveBeenCalled();
+  });
+
+  /* Layout keeps a left tab mounted and hidden, so a refresh can finish
+     while nobody is looking at it. */
+  describe("a tab left while it refreshes", () => {
+    const tab = (shown: boolean, onRefresh: () => Promise<void>) => (
+      <Activity mode={shown ? "visible" : "hidden"}>
+        <Page onRefresh={onRefresh} />
+      </Activity>
+    );
+    const pullDown = () => {
+      start(100);
+      move(260);
+      end(260);
+    };
+
+    it("comes back at rest and can be pulled again", async () => {
+      const finishers: (() => void)[] = [];
+      const onRefresh = vi.fn(
+        () => new Promise<void>((resolve) => finishers.push(resolve))
+      );
+      const { rerender } = render(tab(true, onRefresh));
+      pullDown();
+      const spinner = { name: "Refreshing" };
+      expect(screen.getByRole("status", spinner)).toBeInTheDocument();
+
+      rerender(tab(false, onRefresh));
+      await act(async () => finishers[0]());
+      rerender(tab(true, onRefresh));
+      expect(pull.get()).toBe(0);
+      expect(screen.queryByRole("status", spinner)).toBeNull();
+
+      pullDown();
+      expect(onRefresh).toHaveBeenCalledTimes(2);
+      await act(async () => finishers[1]());
+      expect(pull.get()).toBe(0);
+    });
+
+    it("does not let the old refresh end the one started after it", async () => {
+      const finishers: (() => void)[] = [];
+      const onRefresh = vi.fn(
+        () => new Promise<void>((resolve) => finishers.push(resolve))
+      );
+      const { rerender } = render(tab(true, onRefresh));
+      pullDown();
+      rerender(tab(false, onRefresh));
+      rerender(tab(true, onRefresh));
+      pullDown();
+      expect(pull.get()).toBe(PULL_HOLD);
+
+      await act(async () => finishers[0]());
+      expect(pull.get()).toBe(PULL_HOLD);
+      await act(async () => finishers[1]());
+      expect(pull.get()).toBe(0);
+    });
   });
 
   it("is hidden from a screen reader until a refresh runs", () => {

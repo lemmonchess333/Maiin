@@ -282,6 +282,13 @@ class ChallengeSourceTargetsTest(unittest.TestCase):
         self.assertEqual(len(paths), len(set(paths)))
         self.assertIn("onChallengeParticipantWritten", verifier.RETRY_REQUIRED)
 
+    def test_props_and_comment_callables_read_back_what_writes_them(self):
+        targets = verifier.source_targets()
+        for name in ("toggleKudosCallable", "addCommentCallable", "addSpacePostCommentCallable"):
+            with self.subTest(function=name):
+                self.assertIn("lib/postEngagement.js", targets[name])
+                self.assertEqual(len(targets[name]), len(set(targets[name])))
+
     def test_comment_callables_and_deletion_read_back_the_shared_comment_rules(self):
         targets = verifier.source_targets()
         for name in ("addCommentCallable", "addSpacePostCommentCallable"):

@@ -303,6 +303,40 @@ export function pendingDocumentWrites(
     }));
 }
 
+/** Whether something done to this document is still only on this phone. */
+export function isSaveWaiting(
+  uid: string,
+  collectionPath: string,
+  docId: string
+): boolean {
+  return pendingDocumentWrites(uid, collectionPath).some(
+    (entry) => entry.id === docId
+  );
+}
+
+/**
+ * Puts a change behind a save of the same document that is still waiting on
+ * this phone, starts a send when there is a connection, and says whether it
+ * did. False means nothing is waiting, and the caller writes the document.
+ *
+ * Ask this before changing anything a person has saved. A run finished with
+ * no signal has no document yet, so an update sent straight to it can reach
+ * the server before the run does, and is refused with nobody left on the
+ * screen to be told.
+ */
+export function queueBehindWaitingSave(
+  db: Firestore,
+  uid: string,
+  collectionPath: string,
+  docId: string,
+  change: Record<string, unknown>
+): boolean {
+  if (!isSaveWaiting(uid, collectionPath, docId)) return false;
+  queueDurableWrite(uid, collectionPath, docId, change, true);
+  if (navigator.onLine) void flushQueue(db, uid).catch(() => {});
+  return true;
+}
+
 /** One change this account still has to send, as the sheet that names them
  *  reads it (`unsynced.ts`). `target` is the document it is for. */
 export interface QueuedChange {

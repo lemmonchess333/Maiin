@@ -367,18 +367,25 @@ export async function postActivity(activity: ActivityPost) {
 // ============================================
 // Kudos
 //
-// The kudos toggle routes via the `toggleKudosCallable` Cloud
+// Giving props routes via the `toggleKudosCallable` Cloud
 // Function. Before that the client
 // wrote `kudos/{aid}/users/{uid}` + `activities/{aid}.kudosCount`
 // directly via `updateDoc(..., { kudosCount: increment(1) })` —
 // rules let any authed user set kudosCount to any value because
 // `affectedKeys().hasOnly(['kudosCount'])` doesn't validate values.
-// The CF flips both docs atomically in a Firestore txn.
+// The CF writes both docs atomically in a Firestore txn.
 // ============================================
-export async function toggleKudos(
+
+/**
+ * Gives a session props, from the feed and from the finish screens. It never
+ * takes them back: asked for again, because the answer was lost or because
+ * the person had already given them, they stay given (`giveOnly`). Without
+ * that the callable turns them the other way.
+ */
+export async function giveHighFive(
   activityId: string,
   userId: string,
-  opts?: { fromName?: string; giveOnly?: boolean }
+  opts?: { fromName?: string }
 ): Promise<boolean> {
   const authedUid = getAuthUid();
   if (userId !== authedUid) throw new Error("Identity mismatch");
@@ -388,36 +395,39 @@ export async function toggleKudos(
   // put text of their choosing in someone else's tray. The recipient
   // uid is read server-side from the activity doc too.
   const fn = httpsCallable<
-    { activityId: string; fromName?: string; giveOnly?: boolean },
+    { activityId: string; giveOnly: true; fromName?: string },
     { kudosed: boolean }
   >(getFirebaseFunctions(), "toggleKudosCallable");
   const result = await fn({
     activityId,
-    ...(opts?.giveOnly ? { giveOnly: true } : {}),
+    giveOnly: true,
     ...(opts?.fromName ? { fromName: opts.fromName } : {}),
   });
   return result.data.kudosed;
 }
 
-// SOC-P2c — space-post like toggle. Same lockdown as activity kudos:
-// likeCount is server-owned, so the flip routes through
-// `toggleSpacePostLikeCallable` (one transaction: likes/{uid} sub-doc +
-// counter). Returns the resulting liked state.
-export async function toggleSpacePostLike(
+/**
+ * SOC-P2c — likes a Space post, or takes the like back: `liked` is the one
+ * the person asked for, so a tap made again because its answer was lost
+ * changes nothing. Same lockdown as activity kudos: likeCount is
+ * server-owned, so it routes through `toggleSpacePostLikeCallable` (one
+ * transaction: likes/{uid} sub-doc + counter). Returns the resulting state.
+ */
+export async function setSpacePostLike(
   spaceId: string,
   postId: string,
+  liked: boolean,
   opts?: { fromName?: string }
 ): Promise<boolean> {
   const fn = httpsCallable<
-    { spaceId: string; postId: string; fromName?: string },
+    { spaceId: string; postId: string; liked: boolean; fromName?: string },
     { liked: boolean }
   >(getFirebaseFunctions(), "toggleSpacePostLikeCallable");
-  // fromName rides the payload for the author's notification, same as
-  // toggleKudos above. Without it the server falls back to "Someone" —
-  // which is what every like row shows when a wrapper forgets to send it.
+  // fromName is ignored by the server too, as in giveHighFive above.
   const result = await fn({
     spaceId,
     postId,
+    liked,
     ...(opts?.fromName ? { fromName: opts.fromName } : {}),
   });
   return result.data.liked;
@@ -533,15 +543,6 @@ export async function deleteSpacePostComment(
     { ok: boolean }
   >(getFirebaseFunctions(), "deleteSpacePostCommentCallable");
   await fn({ spaceId, postId, commentId });
-}
-
-// The feed only gives props. A retry after a lost response is a no-op.
-export async function giveHighFive(
-  activityId: string,
-  userId: string,
-  opts?: { fromName?: string }
-): Promise<boolean> {
-  return toggleKudos(activityId, userId, { ...opts, giveOnly: true });
 }
 
 export async function getKudosList(
@@ -886,34 +887,72 @@ export async function getSuggestedPeople(
     joinedSpaceIds = [],
   } = opts;
   const excludeIds = new Set<string>([uid, ...blockedUsers]);
+  /** A source that cannot be read leaves the list shorter or, for the
+   *  people to leave out, repeats one: better than no list at all. */
+  const orElse = async <T>(read: Promise<T>, fallback: T, fn: string) => {
+    try {
+      return await read;
+    } catch (e) {
+      captureError(e instanceof Error ? e : new Error(String(e)), "error", {
+        fn: `getSuggestedPeople.${fn}`,
+      });
+      return fallback;
+    }
+  };
 
-  // Exclude people we already follow — one-time read scoped to when
-  // the suggestion UI is actually rendered.
-  try {
-    const following = await getFollowingIds(uid);
-    following.forEach((id) => excludeIds.add(id));
-  } catch (e) {
-    // If we can't read following, suggestions may duplicate existing
-    // follows — acceptable degraded-state rather than failing outright.
-    captureError(e instanceof Error ? e : new Error(String(e)), "error", {
-      fn: "getSuggestedPeople.getFollowingIds",
-    });
-  }
-
-  // Exclude people who asked to follow you: People lists their requests
-  // (Accept / Decline) above the suggestions, and the same person in both
-  // offered Follow beside the answer. The same newest requests that list
-  // reads, so nobody it shows is suggested.
-  try {
-    const waiting = await getDocs(
-      waitingRequestsQuery(uid, FOLLOW_REQUESTS_SHOWN)
-    );
-    waiting.docs.forEach((d) => excludeIds.add(d.id));
-  } catch (e) {
-    captureError(e instanceof Error ? e : new Error(String(e)), "error", {
-      fn: "getSuggestedPeople.followRequests",
-    });
-  }
+  // Asked together: none needs another's answer. One after another they
+  // were four trips to the server before the first name, on the screen
+  // where someone looks for people (owner, 31 December 2026).
+  //
+  // - People already followed, left out.
+  // - People who asked to follow you, left out: People lists their requests
+  //   (Accept / Decline) above the suggestions, and the same person in both
+  //   offered Follow beside the answer. The same newest requests that list
+  //   reads, so nobody it shows is suggested.
+  // - Members of the Spaces you are in, the newest to join: with no order it
+  //   was the twelve lowest account ids, the same twelve for everyone in the
+  //   Space. At most 4 Spaces of 12 members.
+  // - The most recent public posts, for who wrote them.
+  const spaceIds = joinedSpaceIds.slice(0, 4);
+  const [following, waiting, spaceMembers, recentPosts] = await Promise.all([
+    orElse(getFollowingIds(uid), new Set<string>(), "getFollowingIds"),
+    orElse(
+      getDocs(waitingRequestsQuery(uid, FOLLOW_REQUESTS_SHOWN)).then(
+        (snap) => snap.docs
+      ),
+      [],
+      "followRequests"
+    ),
+    Promise.all(
+      spaceIds.map((spaceId) =>
+        orElse(
+          getDocs(
+            query(
+              collection(db, "spaces", spaceId, "members"),
+              orderBy("joinedAt", "desc"),
+              limit(12)
+            )
+          ).then((snap) => snap.docs),
+          [],
+          "sharedSpaces"
+        )
+      )
+    ),
+    orElse(
+      getDocs(
+        query(
+          collection(db, "activities"),
+          where("visibility", "==", "public"),
+          orderBy("createdAt", "desc"),
+          limit(50)
+        )
+      ).then((snap) => snap.docs),
+      [],
+      "recentPosters"
+    ),
+  ]);
+  following.forEach((id) => excludeIds.add(id));
+  waiting.forEach((d) => excludeIds.add(d.id));
 
   // Build an ordered list of candidate UIDs with their reason.
   const candidates = new Map<string, SuggestedPerson>();
@@ -921,36 +960,12 @@ export async function getSuggestedPeople(
   // Shared-space members first (SOC-P2e) — a person training in the
   // same space is a far stronger follow candidate than a stranger who
   // posted recently, and the label gives the row a REASON a user can
-  // feel ("Also in Runners"). Bounded: at most 4 spaces × 12 members,
-  // fetched in parallel only when the suggestion UI is actually open. The
-  // newest to join: with no order it was the twelve lowest account ids, the
-  // same twelve for everyone in the space.
-  const spaceIds = joinedSpaceIds.slice(0, 4);
-  const spaceSnapshots = await Promise.all(
-    spaceIds.map(async (spaceId) => {
-      try {
-        const snap = await getDocs(
-          query(
-            collection(db, "spaces", spaceId, "members"),
-            orderBy("joinedAt", "desc"),
-            limit(12)
-          )
-        );
-        return { spaceId, docs: snap.docs };
-      } catch (e) {
-        captureError(e instanceof Error ? e : new Error(String(e)), "error", {
-          fn: "getSuggestedPeople.sharedSpaces",
-        });
-        return { spaceId, docs: [] };
-      }
-    })
-  );
-  for (const { spaceId, docs } of spaceSnapshots) {
-    if (candidates.size >= limitCount) break;
+  // feel ("Also in Runners").
+  spaceMembers.forEach((docs, i) => {
     for (const d of docs) {
+      if (candidates.size >= limitCount) return;
       const memberUid = d.id;
-      if (excludeIds.has(memberUid)) continue;
-      if (candidates.has(memberUid)) continue;
+      if (excludeIds.has(memberUid) || candidates.has(memberUid)) continue;
       const data = d.data() as {
         displayName?: string;
         photoURL?: string;
@@ -962,42 +977,23 @@ export async function getSuggestedPeople(
         displayName: data.displayName || "Athlete",
         ...(data.photoURL ? { photoURL: data.photoURL } : {}),
         reason: "shared_space",
-        sharedSpaceId: spaceId,
+        sharedSpaceId: spaceIds[i],
       });
-      if (candidates.size >= limitCount) break;
     }
-  }
+  });
 
-  // Recent public posters — dedupe by authorId, keep the most recent.
-  if (candidates.size < limitCount) {
-    try {
-      const recent = await getDocs(
-        query(
-          collection(db, "activities"),
-          where("visibility", "==", "public"),
-          orderBy("createdAt", "desc"),
-          limit(50)
-        )
-      );
-      for (const d of recent.docs) {
-        const author = d.data().authorId as string | undefined;
-        if (!author) continue;
-        if (excludeIds.has(author)) continue;
-        if (candidates.has(author)) continue;
-        candidates.set(author, {
-          uid: author,
-          // The post's own author name until the public profile below
-          // (if any) answers; "Athlete" only when the post has none.
-          displayName: (d.data().authorName as string | undefined) || "Athlete",
-          reason: "recent_post",
-        });
-        if (candidates.size >= limitCount) break;
-      }
-    } catch (e) {
-      captureError(e instanceof Error ? e : new Error(String(e)), "error", {
-        fn: "getSuggestedPeople.recentPosters",
-      });
-    }
+  // Then recent public posters, each once, by their most recent post.
+  for (const d of recentPosts) {
+    if (candidates.size >= limitCount) break;
+    const author = d.data().authorId as string | undefined;
+    if (!author || excludeIds.has(author) || candidates.has(author)) continue;
+    candidates.set(author, {
+      uid: author,
+      // The post's own author name until the public profile below
+      // (if any) answers; "Athlete" only when the post has none.
+      displayName: (d.data().authorName as string | undefined) || "Athlete",
+      reason: "recent_post",
+    });
   }
 
   // Enrich with display names + avatars from the public profile

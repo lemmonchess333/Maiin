@@ -32,7 +32,7 @@ import {
 } from "@/lib/liftFinish";
 import { minutesToLastSet } from "@/lib/liftLength";
 import { holdSessionsInFlight } from "@/lib/sessionsInFlightHold";
-import { formatDayMonthYear } from "@/utils/formatters";
+import { formatDayMonthYear, formatClock } from "@/utils/formatters";
 import {
   showsRpeByDefault,
   toExperience,
@@ -150,7 +150,6 @@ import {
   warmupRestSecondsFor,
 } from "@/features/program/restTime";
 import {
-  formatRestChipLabel,
   readExerciseRestOverrides,
   writeExerciseRestOverride,
   type ExerciseRestOverrides,
@@ -3065,7 +3064,11 @@ export default function WorkoutSession({
         // the reveal comes from its record.
       };
       if (queuedReceipt) {
-        sendFinish({ type: "savedLocally", workoutId: receipt.workoutId });
+        sendFinish({
+          type: "savedLocally",
+          workoutId: receipt.workoutId,
+          sending: receipt.sending,
+        });
         void queuedReceipt.then((outcome) => {
           if (completionUid && auth.currentUser?.uid !== completionUid) return;
           if (outcome === "synced") acknowledge();
@@ -3086,8 +3089,14 @@ export default function WorkoutSession({
             // best below a lift already logged. Marked stale now, it is
             // rebuilt from the whole history, which holds the queued
             // workout (`fetchSavedWorkouts` includes this phone's queue).
+            //
+            // One whose answer is on the way (`sending`) waits for it
+            // instead: closed first, the queue sends the workout again and
+            // marks the map stale in that commit, and so does one that
+            // fails.
+            if (receipt.sending && (await receipt.sync) === "failed") return;
             if (auth.currentUser?.uid !== user.uid) return;
-            if (queuedReceipt || !loadedRecords) {
+            if ((queuedReceipt && !receipt.sending) || !loadedRecords) {
               await markLiftRecordsStale(user.uid);
               return;
             }
@@ -4410,7 +4419,7 @@ export default function WorkoutSession({
                     "flex-1 whitespace-nowrap px-3 text-sm",
                     SECONDARY_ON_CARD_EDGE
                   )}
-                  aria-label={`Rest timer for ${currentExercise.name}: ${formatRestChipLabel(displayedRestSec)}`}
+                  aria-label={`Rest timer for ${currentExercise.name}: ${formatClock(displayedRestSec)}`}
                   onClick={() => {
                     haptic("light");
                     setRestSheetOpen(true);
@@ -4419,7 +4428,7 @@ export default function WorkoutSession({
                   <span>
                     Rest{" "}
                     <span className="font-mono tabular-nums">
-                      {formatRestChipLabel(displayedRestSec)}
+                      {formatClock(displayedRestSec)}
                     </span>
                   </span>
                 </Button>
@@ -4783,7 +4792,7 @@ export default function WorkoutSession({
                         {/* The dot stays on this line, so a load that
                             wraps under it never starts with one. */}
                         {focusLoad && (
-                          <span className="text-sm font-semibold opacity-75 @max-[14em]:sr-only">
+                          <span className="opacity-75 @max-[14em]:sr-only">
                             ·
                           </span>
                         )}
@@ -4791,7 +4800,7 @@ export default function WorkoutSession({
                       {/* The row in hand shows the same weight and reps, so
                           at the largest text the button keeps to its verb. */}
                       {focusLoad && (
-                        <span className="text-sm font-semibold opacity-75 @max-[14em]:sr-only">
+                        <span className="opacity-75 @max-[14em]:sr-only">
                           {focusLoad}
                         </span>
                       )}

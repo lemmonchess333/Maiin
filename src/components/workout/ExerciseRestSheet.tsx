@@ -1,10 +1,8 @@
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { optionTile } from "@/components/ui/buttonClasses";
-import {
-  EXERCISE_REST_PRESETS,
-  formatRestChipLabel,
-} from "@/lib/exerciseRestOverrides";
+import { EXERCISE_REST_PRESETS } from "@/lib/exerciseRestOverrides";
+import { formatClock } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 
@@ -44,29 +42,30 @@ export default function ExerciseRestSheet({
       title={`Rest for ${exerciseName}`}
       description={
         warmupSeconds
-          ? `Warm-ups rest ${formatRestChipLabel(warmupSeconds)}. This is the rest after your working sets, saved on this device.`
+          ? `Warm-ups rest ${formatClock(warmupSeconds)}. This is the rest after your working sets, saved on this device.`
           : "Saved for this exercise on this device."
       }
     >
-      <div className="space-y-4 px-4 pt-4">
+      <div className="@container min-h-0 space-y-3 overflow-y-auto px-4 pb-6 pt-4">
         <Button
           variant="outline"
           fullWidth
           onClick={() => choose(null)}
           aria-pressed={overrideSeconds === null}
           className={cn(
-            "justify-between rounded-xl px-4 text-left text-sm",
-            optionTile(overrideSeconds === null, "sheet"),
-            overrideSeconds === null ? "font-semibold" : "font-normal"
+            "h-auto min-h-[52px] justify-between rounded-xl px-[16px] text-left text-base font-semibold",
+            optionTile(overrideSeconds === null, "sheet")
           )}
         >
           <span>Plan default</span>
-          <span className="text-muted-foreground">
-            {formatRestChipLabel(defaultSeconds)}
+          <span className="font-mono tabular-nums">
+            {formatClock(defaultSeconds)}
           </span>
         </Button>
 
-        <div className="grid grid-cols-4 gap-2">
+        {/* Two to a row at the largest text, where four spilled over their
+            tiles. */}
+        <div className="grid grid-cols-4 gap-2 @max-[12rem]:grid-cols-2">
           {EXERCISE_REST_PRESETS.map((seconds) => {
             const active = overrideSeconds === seconds;
             return (
@@ -76,20 +75,15 @@ export default function ExerciseRestSheet({
                 onClick={() => choose(seconds)}
                 aria-pressed={active}
                 className={cn(
-                  "rounded-xl px-2 text-sm",
-                  optionTile(active, "sheet"),
-                  active ? "font-semibold" : "font-normal"
+                  "h-auto min-h-[52px] rounded-xl px-[4px] font-mono text-base font-semibold tabular-nums",
+                  optionTile(active, "sheet")
                 )}
               >
-                {formatRestChipLabel(seconds)}
+                {formatClock(seconds)}
               </Button>
             );
           })}
         </div>
-
-        <Button variant="ghost" fullWidth onClick={onClose}>
-          Done
-        </Button>
       </div>
     </BottomSheet>
   );

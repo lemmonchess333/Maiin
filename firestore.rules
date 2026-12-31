@@ -2261,6 +2261,15 @@ service cloud.firestore {
         || (a[field] is number && a[field] >= 0 && a[field] <= max);
     }
 
+    /* The Spaces and circles this account is in, asked once across them all
+       (`useSpacesDirectory`): its own member rows and no one else's, so a
+       query that does not ask for its own uid is refused. The rules on each
+       collection still decide who reads a whole member list. */
+    match /{path=**}/members/{memberUid} {
+      allow list: if request.auth != null
+        && resource.data.uid == request.auth.uid;
+    }
+
     match /spaces/{spaceId} {
       // No parent doc in v1 (member counts are client aggregate
       // queries over /members — no forgeable counter, no trigger).

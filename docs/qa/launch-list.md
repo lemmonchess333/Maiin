@@ -39,7 +39,7 @@ in the [submission pack](../app-store/submission-pack.md).
 
 ## In order
 
-Day one is the United Kingdom alone, at £8.99 a month and £39.99 a year.
+Day one is the United Kingdom alone, at £6.99 a month and £39.99 a year.
 Book no creator, gym or press date until App Store Connect says "Pending
 Developer Release".
 
@@ -274,7 +274,7 @@ Do A1 to A5 now. A6 and A7 wait for the build and the checks on it.
       Medical Devices No. The licence agreement stays Apple's standard.
       Passing: the rating reads 18+. Console check 12 has the links.
 - [ ] **A4. The two subscriptions.** Monetization, Subscriptions, Tropos
-      Pro, for Monthly and then Yearly. Price in the UK: **£8.99** and
+      Pro, for Monthly and then Yearly. Price in the UK: **£6.99** and
       **£39.99**. Introductory offer: free for 1 week. Purchase Options,
       Edit, "Can a customer purchase multiple seats for this subscription?":
       No. Family Sharing: leave it off, since it cannot be turned off again.
@@ -443,7 +443,7 @@ Do A1 to A5 now. A6 and A7 wait for the build and the checks on it.
       checkout as one state each".
 - [ ] **17. Prices and the trial match Apple's sheet.** Open Pro and the
       Pro sheet with a UK sandbox Apple ID, then with a US one, then with
-      one that has already used the trial. Passing: the UK one reads £8.99 a
+      one that has already used the trial. Passing: the UK one reads £6.99 a
       month and £39.99 a year; the US one is in dollars with no £; each
       matches Apple's sheet; the used ID sees no "7 days free" and a fresh
       one does.
@@ -519,7 +519,7 @@ Start in the morning, on a day you are free, when App Store Connect says
 - [ ] **Release.** App Store Connect, the version, Release This Version. It
       can take up to a day to appear.
 - [ ] **The store page.** Open its link signed out, on a phone. Passing: the
-      In-App Purchases list says £8.99 and £39.99, and the age is 18+.
+      In-App Purchases list says £6.99 and £39.99, and the age is 18+.
 - [ ] **Install it** on a phone that has never had Tropos, and finish setup.
 - [ ] **Buy Pro with a real card.** Passing: Pro opens at once. Then cancel
       it: Settings, your name, Subscriptions.

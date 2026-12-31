@@ -22,11 +22,11 @@ import { lazyRetry } from "@/lib/lazyRetry";
 import { doc } from "firebase/firestore";
 import { updateDocGuarded } from "@/lib/firestoreWrite";
 import {
+  isSaveWaiting,
+  queueBehindWaitingSave,
   queueDurableWrite,
-  pendingDocumentWrites,
   subscribeQueuedWrites,
   queuedWritesVersion,
-  flushQueue,
 } from "@/lib/offlineQueue";
 import EditDistance from "@/components/run/EditDistance";
 import FinishFlight from "@/components/run/FinishFlight";
@@ -680,9 +680,7 @@ export default function RunSummary() {
   const pendingSync =
     !!user?.uid &&
     !!savedRunId &&
-    pendingDocumentWrites(user.uid, `users/${user.uid}/runs`).some(
-      (entry) => entry.id === savedRunId
-    );
+    isSaveWaiting(user.uid, `users/${user.uid}/runs`, savedRunId);
   /* What the notes and effort fields held at the moment the run was
      written. Both stay editable after saving, but the Save button is gone
      by then and Done only navigates — so a correction typed at that point
@@ -1236,20 +1234,14 @@ export default function RunSummary() {
       ...(asksIfRanAll ? { ranAll } : {}),
     };
     try {
-      if (pendingSync || !navigator.onLine) {
-        queueDurableWrite(
-          user.uid,
-          `users/${user.uid}/runs`,
-          savedRunId,
-          next,
-          true
-        );
-        if (navigator.onLine) void flushQueue(db, user.uid).catch(() => {});
-      } else {
-        await updateDocGuarded(
-          doc(db, "users", user.uid, "runs", savedRunId),
-          next
-        );
+      const path = `users/${user.uid}/runs`;
+      if (!queueBehindWaitingSave(db, user.uid, path, savedRunId, next)) {
+        if (navigator.onLine)
+          await updateDocGuarded(
+            doc(db, "users", user.uid, "runs", savedRunId),
+            next
+          );
+        else queueDurableWrite(user.uid, path, savedRunId, next, true);
       }
       setSavedFields({ ...next, ranAll });
       if (!opts?.leaving) {

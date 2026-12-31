@@ -31,7 +31,7 @@ describe("RacePlanProNote (whole-app grill Q85, Run27 (18))", () => {
         <RacePlanProNote distance={distance} isPro={false} />
       );
       expect(container.textContent).toBe(
-        `The first week is free. After that, plans for a half marathon or longer are part of Pro, £39.99 a year or £8.99 a month. ${FREE}`
+        `The first week is free. After that, plans for a half marathon or longer are part of Pro, £39.99 a year or £6.99 a month. ${FREE}`
       );
       cleanup();
     }
@@ -42,7 +42,7 @@ describe("RacePlanProNote (whole-app grill Q85, Run27 (18))", () => {
       <RacePlanProNote distance="half" isPro={false} freeWeekUsed />
     );
     expect(container.textContent).toBe(
-      `You’ve had your free week, so plans for a half marathon or longer are part of Pro, £39.99 a year or £8.99 a month. ${FREE}`
+      `You’ve had your free week, so plans for a half marathon or longer are part of Pro, £39.99 a year or £6.99 a month. ${FREE}`
     );
   });
 

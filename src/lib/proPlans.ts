@@ -44,7 +44,7 @@ export interface ProPlan {
   id: PlanId;
   /** Display label on the plan card (e.g. "Monthly"). */
   label: string;
-  /** Display price including its currency symbol: "£8.99" as authored
+  /** Display price including its currency symbol: "£6.99" as authored
    *  here, or the App Store's own string on the RevenueCat build. */
   price: string;
   /** The same price as a number, in `currencyCode` — drives derived copy
@@ -67,7 +67,7 @@ export interface ProPlan {
   shortPeriod: string;
   /** "Billed monthly" under the plan card's label. */
   billingFrequency: "monthly" | "annually";
-  /** The saving, the pill beside the label (e.g. "Save 63%"). It took the
+  /** The saving, the pill beside the label (e.g. "Save 52%"). It took the
    *  place of a "Most popular" ribbon, which no sale had yet shown. */
   savingsLabel?: string;
   /** Marks the default-selected plan. Exactly one entry should be true. */
@@ -94,14 +94,14 @@ export const PRO_PLANS: ProPlan[] = [
     periodPhrase: "a year",
     shortPeriod: "yr",
     billingFrequency: "annually",
-    savingsLabel: "Save 63%",
+    savingsLabel: "Save 52%",
     recommended: true,
   },
   {
     id: "monthly",
     label: "Monthly",
-    price: "£8.99",
-    priceValue: 8.99,
+    price: "£6.99",
+    priceValue: 6.99,
     currencyCode: "GBP",
     priceLocale: "en-GB",
     periodsPerYear: 12,
@@ -255,7 +255,7 @@ export function getRenewalDisclosure(
 
 /**
  * Short inline price summary for places with no room for a plan tile:
- * "£8.99 a month or £39.99 a year". Takes the plans the page is showing,
+ * "£6.99 a month or £39.99 a year". Takes the plans the page is showing,
  * so on the App Store build it is in the storefront's currency.
  */
 export function getInlinePriceSummary(plans: readonly ProPlan[]): string {
@@ -264,15 +264,27 @@ export function getInlinePriceSummary(plans: readonly ProPlan[]): string {
   return `${monthly.price} ${monthly.periodPhrase} or ${yearly.price} ${yearly.periodPhrase}`;
 }
 
-/** An amount in the plan's currency, written the way its price is. Null
- *  when the runtime cannot format that currency. */
+/** An amount in the plan's currency, with the symbol its price has: a phone
+ *  set to British English writes a US price "US$3.33", and it stood under
+ *  Apple's "$39.99". Null when the runtime cannot format that currency. */
 function formatInPlanCurrency(plan: ProPlan, amount: number): string | null {
   if (!Number.isFinite(amount) || amount <= 0) return null;
   try {
-    return new Intl.NumberFormat(plan.priceLocale, {
-      style: "currency",
-      currency: plan.currencyCode,
-    }).format(amount);
+    const [full, short] = (["symbol", "narrowSymbol"] as const).map(
+      (currencyDisplay) =>
+        new Intl.NumberFormat(plan.priceLocale, {
+          style: "currency",
+          currency: plan.currencyCode,
+          currencyDisplay,
+        })
+    );
+    const inPrice = (format: Intl.NumberFormat) =>
+      format
+        .formatToParts(amount)
+        .some(
+          (part) => part.type === "currency" && plan.price.includes(part.value)
+        );
+    return (!inPrice(full) && inPrice(short) ? short : full).format(amount);
   } catch {
     return null;
   }
