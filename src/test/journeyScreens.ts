@@ -13,7 +13,7 @@
  *   `RunSetupModal.journeyNames.test.tsx` (the run type, the treadmill and
  *   its start), `RunSummary.savedRunState.test.tsx` and `WeekStrip.test.tsx`.
  * - Welcome back's: `LiftReturnSheet.test.tsx`, and the runner's:
- *   `RunReturnSheet.test.tsx`.
+ *   `RunReturnHero.test.tsx`.
  * - Train's rows, its Start workout, its two halves, the run week, the
  *   lift week's banners and the recovery count, "Why this run", Home's
  *   title and the tab bar: `journeyScreens.test.tsx`.
@@ -200,10 +200,10 @@ export const WELCOME_BACK = {
 } as const;
 
 /** Home's greeting for a free runner back from two weeks or more away
- *  (`RunReturnSheet`). A race plan's opens the fell-behind sheet instead. */
+ *  (`RunReturnHero`). A race plan's opens the fell-behind sheet instead. */
 export const RUN_RETURN = {
-  sheet: "Welcome back",
-  easyRun: /^Start with an easy run/,
+  region: "Welcome back",
+  easyRun: "Start easy run",
   /** E2: a ladder's own next session, named in the button. */
   session: /^Start Run-walk/,
   stagesBack: /^Start a few stages back/,

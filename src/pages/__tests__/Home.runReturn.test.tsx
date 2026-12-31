@@ -1,22 +1,24 @@
 /**
- * The runner's return on Home: which sheet the `run-return` surface opens,
+ * The runner's return on Home: which welcome the `run-return` surface shows,
  * what its actions do, and that it never shows beside another of Home's
  * blocking surfaces.
  *
  * Who is greeted is `runReturn.test.ts`'s and `useTrainingReturn.test.tsx`'s;
  * here the assessment is handed in, and Home is rendered for real inside
  * the real surface coordinator, with its data hooks replaced as in
- * Home.dayAndWeek.test.tsx. The two run sheets are real; the rest of
+ * Home.dayAndWeek.test.tsx. The run hero and race sheet are real; the rest of
  * Home's sheets are stubs, the lift's drawn as a marker so the suite can
  * see which surface won. Dates come from the clock.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -33,6 +35,7 @@ const h = vi.hoisted(() => ({
   profile: null as any,
   programState: null as any,
   workouts: [] as Array<Record<string, unknown>>,
+  runPending: null as "history" | "confirmation" | null,
   runReturn: { daysAway: null, dismissKey: null, offer: null } as {
     daysAway: number | null;
     dismissKey: string | null;
@@ -225,6 +228,7 @@ vi.mock("@/features/program/useTrainingReturn", async () => {
         running: "none",
       }).lift,
       run: h.runReturn,
+      runPending: h.runPending,
     }),
   };
 });
@@ -374,8 +378,8 @@ function LocationProbe() {
   );
 }
 
-function renderHome() {
-  return render(
+function homeTree() {
+  return (
     <MemoryRouter initialEntries={["/"]}>
       <SurfaceCoordinatorProvider>
         <Home />
@@ -385,9 +389,16 @@ function renderHome() {
   );
 }
 
+function renderHome() {
+  return render(homeTree());
+}
+
 /** The coordinator picks after its settle window; the sheet is lazy. */
 const findSheet = (name: string | RegExp) =>
   screen.findByRole("dialog", { name }, { timeout: 3000 });
+
+const findRunHero = () =>
+  screen.findByRole("region", { name: RUN_RETURN.region }, { timeout: 3000 });
 
 const freeRunner = () => ({
   uid: "u1",
@@ -425,6 +436,7 @@ beforeEach(() => {
   h.profile = freeRunner();
   h.programState = programState();
   h.workouts = [];
+  h.runPending = null;
   h.runReturn = { daysAway: null, dismissKey: null, offer: null };
   h.recentLayoff = "none";
   h.recentRuns = [];
@@ -494,7 +506,7 @@ describe("Home — a free runner's welcome back", () => {
         const view = renderHome();
         await findSheet("Goal reached");
         expect(
-          screen.queryByRole("dialog", { name: RUN_RETURN.sheet })
+          screen.queryByRole("region", { name: RUN_RETURN.region })
         ).toBeNull();
         expect(h.dismissed.has(`tropos-run-return:${daysAgo(20)}`)).toBe(false);
         expect(readStoredRunSummary("u1")?.phase).toBe(phase);
@@ -504,14 +516,153 @@ describe("Home — a free runner's welcome back", () => {
       }
       h.goalOffer = null;
       renderHome();
-      await findSheet(RUN_RETURN.sheet);
+      await findRunHero();
     }
   );
 
+  it("keeps the run slot pending only until a first answer without an offer", () => {
+    h.runPending = "history";
+    h.runReturn = { daysAway: null, dismissKey: null, offer: null };
+    const view = renderHome();
+    const training = screen.getByRole("group", { name: "Today’s training" });
+    expect(training.querySelector("[data-hero-pending]")).toBeInTheDocument();
+    expect(within(training).queryByRole("button")).toBeNull();
+    h.runPending = null;
+    view.rerender(homeTree());
+    expect(
+      screen.getByRole("button", { name: "Start run" })
+    ).toBeInTheDocument();
+  });
+
+  it("allows a cached gap to be confirmed after a slow first read", async () => {
+    const welcome = h.runReturn;
+    h.runReturn = { daysAway: null, dismissKey: null, offer: null };
+    h.runPending = "history";
+    vi.useFakeTimers();
+    const view = renderHome();
+    try {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1100);
+      });
+      h.runPending = "confirmation";
+      view.rerender(homeTree());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
+      expect(
+        screen.queryByRole("region", { name: RUN_RETURN.region })
+      ).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+    h.runPending = null;
+    h.runReturn = welcome;
+    view.rerender(homeTree());
+    expect(await findRunHero()).toBeInTheDocument();
+  });
+
+  it("keeps the ordinary Start button in place after a slow history read", async () => {
+    vi.useFakeTimers();
+    try {
+      const welcome = h.runReturn;
+      h.runReturn = { daysAway: null, dismissKey: null, offer: null };
+      h.runPending = "history";
+      const view = renderHome();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1500);
+      });
+      const start = screen.getByRole("button", { name: "Start run" });
+      h.runPending = null;
+      h.runReturn = welcome;
+      view.rerender(homeTree());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+      });
+      expect(screen.getByRole("button", { name: "Start run" })).toBe(start);
+      expect(h.dismissed.has("tropos-run-return:" + daysAgo(20))).toBe(false);
+      // The late answer is useful on the next visit, without a reload.
+      const visibility = vi.spyOn(document, "visibilityState", "get");
+      try {
+        visibility.mockReturnValue("hidden");
+        fireEvent(document, new Event("visibilitychange"));
+        visibility.mockReturnValue("visible");
+        fireEvent(document, new Event("visibilitychange"));
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(500);
+        });
+        vi.useRealTimers();
+        expect(await findRunHero()).toBeInTheDocument();
+      } finally {
+        visibility.mockRestore();
+      }
+      view.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("withdraws an already visible welcome as soon as a resumable run arrives", async () => {
+    const view = renderHome();
+    await findRunHero();
+    const startedAt = Date.now() - 60_000;
+    try {
+      expect(
+        writeStoredRun("u1", {
+          v: RUN_RESUME_SCHEMA_VERSION,
+          config: { ...DEFAULT_CONFIG, activityType: "freerun" },
+          startedAt,
+          accumulatedSeconds: 60,
+          isRunning: false,
+          points: [],
+          phase: "paused",
+          lastWriteAt: Date.now(),
+        })
+      ).toBe(true);
+      h.runPending = "history";
+      fireEvent.focus(window);
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("region", { name: RUN_RETURN.region })
+        ).toBeNull()
+      );
+      expect(
+        screen.queryByRole("button", { name: RUN_RETURN.easyRun })
+      ).toBeNull();
+      expect(
+        screen.getByRole("button", { name: /Resume/i })
+      ).toBeInTheDocument();
+      expect(h.dismissed.has("tropos-run-return:" + daysAgo(20))).toBe(false);
+      expect(readStoredRunSummary("u1")?.phase).toBe("paused");
+    } finally {
+      view.unmount();
+      clearStoredRun("u1");
+    }
+  });
+
   it("starts the easy run on the Run page, and settles the absence", async () => {
     renderHome();
-    await findSheet(RUN_RETURN.sheet);
-    fireEvent.click(screen.getByRole("button", { name: RUN_RETURN.easyRun }));
+    const training = screen.getByRole("group", { name: "Today’s training" });
+    // While the coordinator picks, don't flash a different photo and start
+    // button in the same place the welcome is about to occupy.
+    expect(training.querySelector("[data-hero-pending]")).toBeInTheDocument();
+    expect(within(training).queryByRole("button")).toBeNull();
+    const hero = await findRunHero();
+    expect(training).toContainElement(hero);
+    expect(training.querySelectorAll("[data-hero]")).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      within(hero).getByRole("heading", { name: "Welcome back, Test" })
+    ).toBeInTheDocument();
+    expect(hero).toHaveTextContent("20 min · Conversational pace");
+    expect(
+      within(training)
+        .getAllByRole("button")
+        .map((b) => b.textContent)
+    ).toEqual(["Start easy run", "Not now"]);
+    fireEvent.click(
+      within(hero).getByRole("button", { name: RUN_RETURN.easyRun })
+    );
     // Home's run card starts a run the same way: the template, and the
     // start that begins it as the page opens.
     await waitFor(() =>
@@ -541,7 +692,7 @@ describe("Home — a free runner's welcome back", () => {
       ],
     });
     renderHome();
-    await findSheet(RUN_RETURN.sheet);
+    await findRunHero();
     fireEvent.click(screen.getByRole("button", { name: RUN_RETURN.session }));
     await waitFor(() =>
       expect(screen.getByTestId("location").textContent).toBe(
@@ -571,7 +722,7 @@ describe("Home — a free runner's welcome back", () => {
       renderHome();
       await findSheet("Goal reached");
       expect(
-        screen.queryByRole("dialog", { name: RUN_RETURN.sheet })
+        screen.queryByRole("region", { name: RUN_RETURN.region })
       ).not.toBeInTheDocument();
       expect(h.dismissed.has(`tropos-run-return:${daysAgo(20)}`)).toBe(false);
     }
@@ -579,12 +730,18 @@ describe("Home — a free runner's welcome back", () => {
 
   it("Not now starts nothing and settles the absence", async () => {
     renderHome();
-    await findSheet(RUN_RETURN.sheet);
+    await findRunHero();
     fireEvent.click(screen.getByRole("button", { name: RUN_RETURN.notNow }));
     await waitFor(() =>
       expect(h.dismissed.has(`tropos-run-return:${daysAgo(20)}`)).toBe(true)
     );
     expect(screen.getByTestId("location").textContent).toBe("/");
+    expect(
+      screen.queryByRole("region", { name: RUN_RETURN.region })
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Start run" })
+    ).toBeInTheDocument();
   });
 
   it("is not shown again for an absence already settled", async () => {
@@ -597,7 +754,7 @@ describe("Home — a free runner's welcome back", () => {
     renderHome();
     await findSheet("Goal reached");
     expect(
-      screen.queryByRole("dialog", { name: RUN_RETURN.sheet })
+      screen.queryByRole("region", { name: RUN_RETURN.region })
     ).not.toBeInTheDocument();
   });
 });
@@ -715,7 +872,7 @@ describe("Home — one welcome back at a time", () => {
     renderHome();
     await findSheet("Lift welcome back");
     expect(
-      screen.queryByRole("dialog", { name: RUN_RETURN.sheet })
+      screen.queryByRole("region", { name: RUN_RETURN.region })
     ).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Close the lift sheet" })
@@ -726,11 +883,17 @@ describe("Home — one welcome back at a time", () => {
       ).not.toBeInTheDocument()
     );
 
-    // One blocking surface a visit: the run's waits for the app to come
+    // A different winner spent this visit's budget. The ordinary run is
+    // now available without waiting for a second pick that won't happen.
+    expect(
+      screen.getByRole("button", { name: "Start run" })
+    ).toBeInTheDocument();
+
+    // One welcome per visit: the run's waits for the app to come
     // back to the foreground, a new visit.
     document.dispatchEvent(new Event("visibilitychange"));
-    await findSheet(RUN_RETURN.sheet);
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await findRunHero();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

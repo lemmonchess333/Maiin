@@ -278,7 +278,7 @@ vi.mock("@/components/program/LiftReturnSheet", () => ({
   default: () => null,
 }));
 /* The runner's return has its own suite (Home.runReturn.test.tsx). */
-vi.mock("@/components/program/RunReturnSheet", () => ({
+vi.mock("@/components/program/RunReturnHero", () => ({
   default: () => null,
 }));
 vi.mock("@/features/program/useTrainingReturn", async () => {

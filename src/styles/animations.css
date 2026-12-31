@@ -668,6 +668,7 @@
   .photo-hero__photo,
   .photo-hero__photo::before,
   .photo-hero__photo::after,
+  [data-run-return] .photo-hero__photo > img,
   .photo-hero__cut {
     transition-property: none !important;
   }

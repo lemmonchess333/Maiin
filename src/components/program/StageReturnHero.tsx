@@ -15,7 +15,7 @@
  * on it, no count of missed runs, no streak, nothing about what was lost.
  * The same welcome photograph heads both paths through `RunReturnFrame`.
  */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import RunReturnFrame from "./RunReturnFrame";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -41,7 +41,6 @@ import {
 const templateOf = (id: string) => RUN_TEMPLATES.find((t) => t.id === id);
 
 export interface StageReturnProps {
-  open: boolean;
   /** Close without starting anything. Persists, so this absence is not
    *  raised again. */
   onClose: () => void;
@@ -61,8 +60,7 @@ export interface StageReturnProps {
   ) => Promise<ProgramOutcome>;
 }
 
-export default function StageReturnSheet({
-  open,
+export default function StageReturnHero({
   onClose,
   onStart,
   daysAway,
@@ -74,15 +72,10 @@ export default function StageReturnSheet({
   returnToStage,
 }: StageReturnProps) {
   const unit = useDistanceUnit();
-  // Answered, the sheet goes on to the run, whatever the plan reads next.
+  // Once answered, continue to the run even if the plan is still syncing.
   const [answered, setAnswered] = useState(false);
-  // Reported at most once per opening, and re-armed per opening, as the
-  // lift sheet does: the close that follows a choice would otherwise land a
-  // second answer on top of the real one.
+  // Choosing a stage and then starting is one answer for this visit.
   const choiceReported = useRef(false);
-  useEffect(() => {
-    if (open) choiceReported.current = false;
-  }, [open]);
   const reportChoice = (choice: ReturnChoice) => {
     if (choiceReported.current) return;
     choiceReported.current = true;
@@ -119,54 +112,30 @@ export default function StageReturnSheet({
       setSaving(null);
     }
   };
-  const skip = (
-    <Button
-      variant="ghost"
-      fullWidth
-      disabled={!!saving}
-      onClick={() => {
-        reportChoice("skip");
-        onClose();
-      }}
-    >
-      Not now
-    </Button>
-  );
+  const skip = () => {
+    reportChoice("skip");
+    onClose();
+  };
 
   return (
     <RunReturnFrame
-      open={open}
-      onClose={() => {
-        reportChoice("dismissed");
-        onClose();
-      }}
       firstName={firstName}
       lastRunTemplateId={lastRunTemplateId}
       daysAway={daysAway}
-      saving={!!saving}
-      description={
-        question ? "Where to pick up your plan" : "Start again with an easy run"
-      }
-      footer={
-        !question && (
-          <>
-            <Button
-              variant="neutral"
-              fullWidth
-              size="lg"
-              onClick={() => {
-                // Unlock voice only on the tap that actually starts the run.
+      duration={!question && !walks ? template?.estimatedDuration : undefined}
+      action={
+        question
+          ? undefined
+          : {
+              label: walks ? `Start ${name}` : "Start easy run",
+              onPress: () => {
                 unlockSpeech();
                 reportChoice("easy_run");
                 onStart(run);
                 onClose();
-              }}
-            >
-              {walks ? `Start ${name}` : "Start with an easy run"}
-            </Button>
-            {skip}
-          </>
-        )
+              },
+              onSecondary: skip,
+            }
       }
     >
       {question ? (
@@ -208,19 +177,17 @@ export default function StageReturnSheet({
             );
           })}
           {failed && <p role="alert">Couldn’t save your choice. Try again.</p>}
-          {skip}
+          <Button variant="ghost" fullWidth disabled={!!saving} onClick={skip}>
+            Not now
+          </Button>
         </>
-      ) : (
-        <p className="text-sm text-muted-foreground text-pretty">
+      ) : walks && template ? (
+        <p className="text-sm text-foreground text-pretty">
           <InlineNumerals>
-            {walks && template
-              ? `Pick up with ${name}. ${runSessionAbout(template).what}`
-              : run.planned
-                ? `Your plan starts you back easy: ${template?.estimatedDuration ?? 20} minutes at a pace you could talk at.`
-                : `A short, easy run is a good way back in: ${template?.estimatedDuration ?? 20} minutes at a pace you could talk at.`}
+            {`Pick up with ${name}. ${runSessionAbout(template).what}`}
           </InlineNumerals>
         </p>
-      )}
+      ) : null}
     </RunReturnFrame>
   );
 }

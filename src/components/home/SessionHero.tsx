@@ -1,3 +1,4 @@
+import { m, type Transition } from "framer-motion";
 import {
   useEffect,
   useRef,
@@ -297,6 +298,8 @@ const KEEP_LAST_MS = 400;
 
 export function PhotoHeroFrame({
   photo: chosen,
+  sharedCrop,
+  photoMotion,
   card = false,
   brief = false,
   short = false,
@@ -306,6 +309,10 @@ export function PhotoHeroFrame({
   ...rest
 }: {
   photo: string | null;
+  /** One photograph and focal point in both themes, with each theme's ink. */
+  sharedCrop?: string;
+  /** Carry the chosen thumbnail into a session preview. */
+  photoMotion?: { layoutId?: string; transition: Transition };
   card?: boolean;
   /** The card of a lift, whose exercises are listed under it. */
   brief?: boolean;
@@ -324,11 +331,18 @@ export function PhotoHeroFrame({
   // Its ink, header and clock must change together with the picture.
   const [failedDay, setFailedDay] = useState<string | null>(null);
   const day =
-    chosen && chosen !== failedDay && !dark && !card && !short && !story
+    chosen &&
+    !sharedCrop &&
+    chosen !== failedDay &&
+    !dark &&
+    !card &&
+    !short &&
+    !story
       ? (DAYLIGHT[chosen] ?? null)
       : null;
   const photo = day?.src ?? chosen;
-  const bright = !!day || (!dark && !card && !chosen);
+  const bright = !!day || (!dark && !card && (!chosen || !!sharedCrop));
+  const Picture = photoMotion?.layoutId ? m.img : "img";
   const ref = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<string | null>(null);
@@ -355,14 +369,16 @@ export function PhotoHeroFrame({
   usePhotoCover(ref, words, card || story, bright);
   /** A lift's photograph on its short card, slid to its own cut. */
   const cut = (src: string): { className?: string; style?: CSSProperties } =>
-    day?.src === src
-      ? { style: { objectPosition: day.at } }
-      : brief && src in CARD_CUT
-        ? {
-            className: "photo-hero__cut",
-            style: { "--card-cut": CARD_CUT[src] } as CSSProperties,
-          }
-        : {};
+    sharedCrop
+      ? { style: { objectPosition: sharedCrop } }
+      : day?.src === src
+        ? { style: { objectPosition: day.at } }
+        : brief && src in CARD_CUT
+          ? {
+              className: "photo-hero__cut",
+              style: { "--card-cut": CARD_CUT[src] } as CSSProperties,
+            }
+          : {};
   return (
     <div
       ref={ref}
@@ -388,8 +404,9 @@ export function PhotoHeroFrame({
           />
         )}
         {photo && (
-          <img
+          <Picture
             key={photo}
+            {...(photoMotion?.layoutId && photoMotion)}
             /* A picture the phone already holds is drawn at once; one still
                arriving fades in rather than painting down the screen. */
             ref={(img) => {

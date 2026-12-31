@@ -1212,8 +1212,8 @@ test.describe("large text", () => {
       });
       const found: string[] = [];
       await page
-        .getByRole("dialog")
-        .getByText("since your last run", { exact: false })
+        .getByRole("region", { name: "Welcome back" })
+        .getByRole("button", { name: "Start easy run" })
         .waitFor({ timeout: 25_000 });
       await page.waitForTimeout(800);
       await measure(page, "run-return", width, found);
