@@ -16,7 +16,13 @@
  * well inside the Lock Screen card's 160 pt; `liveActivityArt.test.ts`
  * holds the sizes and the names the app sends.
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import sharp from "sharp";
 import {
@@ -40,8 +46,11 @@ interface Frames {
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
-rmSync(CATALOG, { recursive: true, force: true });
 mkdirSync(CATALOG, { recursive: true });
+// Only the poses: the rest dial in the same catalog is drawn by hand.
+for (const name of readdirSync(CATALOG))
+  if (/-pose-\d+\.imageset$/.test(name))
+    rmSync(resolve(CATALOG, name), { recursive: true });
 writeFileSync(
   resolve(CATALOG, "Contents.json"),
   json({ info: { author: "xcode", version: 1 } })

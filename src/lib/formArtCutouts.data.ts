@@ -724,8 +724,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     keyed: true,
     source: "form-frames/glute-bridge/3.webp",
     sourceSha256:
-      "b874dc24e9603ea4c16b84974d33a6d8cff300a8be2de0e11b582d4a8a39a971",
-    sha256: "d0da7cb8cda3883d2cd4125722fe1fde3c3504631a853da81fd55545630b72ce",
+      "d35cdd3893b6400a737ccaceb756046de992ea203c2c14c64868c70593abc374",
+    sha256: "b7ecccb7ee33b6e91b0b440dc71fb1c1e86d9979c4ef2d9f8c01dada2a82bb84",
     floorX: 0.56,
     floorW: 0.84,
   },
