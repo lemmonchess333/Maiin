@@ -128,6 +128,10 @@ describe("useMeals", () => {
     });
   });
 
+  /* The meals edited in this suite have no `createdAt`, so the hook's list
+     leaves them out and the edit is written on the server: the way left for
+     a meal the phone can't queue. A meal on screen is edited in
+     `useMeals.offlineEdit.test.tsx`. */
   describe("editMeal (F5a)", () => {
     it("bumps revisionCount + userEditCount atomically and stamps updatedAt", async () => {
       seedMeals([

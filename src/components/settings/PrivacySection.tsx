@@ -46,7 +46,7 @@ interface PrivacySectionProps {
   > | null;
   updateProfile: (
     data: Partial<UserProfile>,
-    opts?: { allowProtected?: boolean }
+    opts?: { allowProtected?: boolean; atOnce?: boolean }
   ) => Promise<UpdateProfileResult>;
   /** Saves the Sharing row's answers on the account (AuthProvider). */
   updateShareDefaults: (answers: ShareDefaults) => Promise<UpdateProfileResult>;
@@ -120,7 +120,10 @@ export default function PrivacySection({
                     toggle: "approve_followers",
                     value: next,
                   });
-                  await updateProfile({ approveFollowers: next });
+                  await updateProfile(
+                    { approveFollowers: next },
+                    { atOnce: true }
+                  );
                 }}
               />
             }
@@ -143,9 +146,10 @@ export default function PrivacySection({
                     toggle: "show_streak_on_profile",
                     value: next,
                   });
-                  const res = await updateProfile({
-                    showStreakOnProfile: next,
-                  });
+                  const res = await updateProfile(
+                    { showStreakOnProfile: next },
+                    { atOnce: true }
+                  );
                   if (res.ok && !next && user?.uid) {
                     void setDocGuarded(
                       doc(db, "users", user.uid, "public", "profile"),
@@ -185,7 +189,10 @@ export default function PrivacySection({
                     toggle: "hide_shared_route_ends",
                     value: next,
                   });
-                  await updateProfile({ hideSharedRouteEnds: next });
+                  await updateProfile(
+                    { hideSharedRouteEnds: next },
+                    { atOnce: true }
+                  );
                 }}
               />
             }
@@ -382,7 +389,10 @@ export default function PrivacySection({
                     toggle: "ai_analysis_enabled",
                     value: next,
                   });
-                  await updateProfile({ aiAnalysisEnabled: next });
+                  await updateProfile(
+                    { aiAnalysisEnabled: next },
+                    { atOnce: true }
+                  );
                 }}
               />
             }

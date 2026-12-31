@@ -104,7 +104,10 @@ describe("TrendWeight — #984 hide the number", function () {
     fireEvent.click(
       await screen.findByRole("button", { name: "Hide weight numbers" })
     );
-    expect(updateProfile).toHaveBeenCalledWith({ hideWeightNumber: true });
+    expect(updateProfile).toHaveBeenCalledWith(
+      { hideWeightNumber: true },
+      { atOnce: true }
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t change weight visibility. Try again."
     );

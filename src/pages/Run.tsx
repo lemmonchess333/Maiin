@@ -78,6 +78,7 @@ import {
   type StoredRun,
   type StoredRunFinish,
 } from "../lib/runResumeStorage";
+import { keepRunRoute, readRunRoute } from "../lib/runRouteKept";
 import {
   createRunSessionIdentity,
   identityStartedAt,
@@ -380,6 +381,8 @@ export default function Run() {
       ? "run"
       : null
   );
+  /** Start set the route from the run being raced, not the person. */
+  const raceSetRouteRef = useRef(false);
   // Run32 step 2: when arriving from RunDetail's "Run this route again", keep
   // the past run so useLiveGhostOffer can pull the route's full history and
   // race your best by default.
@@ -1597,6 +1600,7 @@ export default function Run() {
         if (!targetRoute) {
           setTargetRoute([...ghostOffer.chosenGhost.points]);
           setRouteSource("run");
+          raceSetRouteRef.current = true;
         }
       } else {
         ghostTrackerRef.current = null;
@@ -1643,6 +1647,14 @@ export default function Run() {
           lastWriteAt: startedAt,
           phase: "paused",
         })
+      );
+      const following = targetRoute ?? ghostOffer.chosenGhost?.points ?? null;
+      keepRunRoute(
+        uid,
+        identity.sessionId,
+        following && isOutdoorGpsRun(finalConfig)
+          ? { points: [...following], source: routeSource ?? "run" }
+          : null
       );
       // B0: runs ARE date-pinned (ADR-0002), so `offPlan` is meaningful here
       // and is already decided by computePlanMetadata — read, not re-derived.
@@ -1979,6 +1991,13 @@ export default function Run() {
         segmentIndexRef.current = place.checkpoint.index;
       }
       setRunConfig(resumePrompt.config);
+      const following =
+        resumePrompt.identity &&
+        readRunRoute(uid, resumePrompt.identity.sessionId);
+      if (following) {
+        setTargetRoute(following.points);
+        setRouteSource(following.source);
+      }
       startedAtRef.current = resumePrompt.startedAt;
       recordingStartedAtRef.current = resumePrompt.recordingStartedAt ?? null;
       // Nothing before the app closed was kept: the restored trace's hold
@@ -3036,6 +3055,13 @@ export default function Run() {
   const handleCancelAcquiring = useCallback(() => {
     gps.stop();
     if (profile?.uid) discardStoredSession(profile.uid, identityRef.current);
+    // A route that Start took from the raced run goes with the start: left
+    // set, it opened the whole setup in place of the run's own card.
+    if (raceSetRouteRef.current) {
+      raceSetRouteRef.current = false;
+      setTargetRoute(null);
+      setRouteSource(null);
+    }
     // Back to the run's own card, where Customise is.
     setArrival("done");
     dispatch({ type: "CANCEL_ACQUIRING" });

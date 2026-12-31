@@ -22,6 +22,7 @@ import { lazyRetry } from "@/lib/lazyRetry";
 import { doc } from "firebase/firestore";
 import { updateDocGuarded } from "@/lib/firestoreWrite";
 import {
+  flushQueue,
   isSaveWaiting,
   queueBehindWaitingSave,
   queueDurableWrite,
@@ -1236,12 +1237,17 @@ export default function RunSummary() {
     try {
       const path = `users/${user.uid}/runs`;
       if (!queueBehindWaitingSave(db, user.uid, path, savedRunId, next)) {
-        if (navigator.onLine)
+        if (navigator.onLine && !opts?.leaving)
           await updateDocGuarded(
             doc(db, "users", user.uid, "runs", savedRunId),
             next
           );
-        else queueDurableWrite(user.uid, path, savedRunId, next, true);
+        else {
+          // Done leaves at once: the phone keeps the note and sends it, and
+          // the run's page reads it from the queue meanwhile.
+          queueDurableWrite(user.uid, path, savedRunId, next, true);
+          if (navigator.onLine) void flushQueue(db, user.uid).catch(() => {});
+        }
       }
       setSavedFields({ ...next, ranAll });
       if (!opts?.leaving) {
@@ -1950,7 +1956,14 @@ export default function RunSummary() {
           { day: runDay(finishedRun), meters: distance, seconds: elapsed },
           historyRequest.current.result,
           () => auth.currentUser?.uid === user.uid
-        );
+        ).then((first) => {
+          // Weak signal holds that read for seconds: the finish says "Your
+          // first run!" when it lands, not never.
+          if (first)
+            setFinishFacts(
+              (facts) => facts && { ...facts, firstOfSport: true }
+            );
+        });
       }
       setFinishFacts({
         moments,

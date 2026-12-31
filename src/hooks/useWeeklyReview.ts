@@ -529,7 +529,9 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
               where("date", "<=", end)
             )
           ),
-          fetchBodyweightLogs(user.uid),
+          // The weight line is the only one that needs these: without them
+          // the review leaves it out.
+          fetchBodyweightLogs(user.uid).catch(() => []),
           getDocs(
             query(
               collection(db, "users", user.uid, "performance"),

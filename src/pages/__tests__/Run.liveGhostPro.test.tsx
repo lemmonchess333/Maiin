@@ -24,6 +24,7 @@ const T0 = Date.parse("2026-10-04T08:00:00Z");
 
 const h = vi.hoisted(() => ({
   isPro: false,
+  recent: [] as unknown[],
   watches: [] as { onFix: PositionCallback; cleared: boolean }[],
 }));
 
@@ -62,7 +63,7 @@ vi.mock("@/lib/firebase", async (importOriginal) => ({
 vi.mock("@/lib/savedRuns", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/savedRuns")>()),
   readRunTraces: vi.fn(async () => ({ runs: [], known: true })),
-  readRecentRunTraces: vi.fn(async () => ({ runs: [], known: true })),
+  readRecentRunTraces: vi.fn(async () => ({ runs: h.recent, known: true })),
 }));
 vi.mock("@/features/program/useProgram", () => ({
   useProgram: () => ({ programState: null, loading: false }),
@@ -190,6 +191,7 @@ const FOLLOW = { followRoute: PAST.points, followRun: PAST };
 
 beforeEach(() => {
   localStorage.clear();
+  h.recent = [];
   h.watches.length = 0;
   vi.useFakeTimers({
     toFake: [
@@ -223,6 +225,32 @@ afterEach(async () => {
 });
 
 describe("racing a past run live", { timeout: 30_000 }, () => {
+  it("a start cancelled takes back the route it raced, and the run's own card is there", async () => {
+    h.isPro = true;
+    h.recent = [
+      PAST,
+      { ...PAST, id: "older", startedAt: new Date(T0 - 9 * 86_400_000) },
+    ];
+    await runRoute({});
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("switch", { name: /^Race/ }));
+    const before = screen.getAllByRole("button").map((b) => b.textContent);
+    // Long enough stood there that the start waits for a new fix.
+    await act(async () => {
+      vi.advanceTimersByTime(120_000);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Start/ }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Start now" }));
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(
+      before
+    );
+  });
+
   it("with Pro, races it from Run this route again", async () => {
     h.isPro = true;
     const run = await runRoute(FOLLOW);

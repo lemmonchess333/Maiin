@@ -639,6 +639,68 @@ describe("Home — a free runner's welcome back", () => {
     }
   });
 
+  describe("with the welcome up, coming back to the app", () => {
+    /** Leaves the app and comes back, which starts a new visit: the
+     *  coordinator picks its surface again. */
+    function comeBack() {
+      const visibility = vi.spyOn(document, "visibilityState", "get");
+      visibility.mockReturnValue("hidden");
+      fireEvent(document, new Event("visibilitychange"));
+      visibility.mockReturnValue("visible");
+      fireEvent(document, new Event("visibilitychange"));
+      visibility.mockRestore();
+    }
+    const training = () =>
+      screen.getByRole("group", { name: "Today’s training" });
+    /** Past the coordinator's settle window. */
+    const picked = () =>
+      act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+
+    it("leaves it drawn while the coordinator picks", async () => {
+      renderHome();
+      const hero = await findRunHero();
+      comeBack();
+      expect(screen.getByRole("region", { name: RUN_RETURN.region })).toBe(
+        hero
+      );
+      expect(training().querySelector("[data-hero-pending]")).toBeNull();
+      await picked();
+      expect(screen.getByRole("region", { name: RUN_RETURN.region })).toBe(
+        hero
+      );
+    });
+
+    it("takes Not now before the pick is made", async () => {
+      renderHome();
+      await findRunHero();
+      comeBack();
+      fireEvent.click(screen.getByRole("button", { name: RUN_RETURN.notNow }));
+      await picked();
+      expect(
+        screen.getByRole("button", { name: "Start run" })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("region", { name: RUN_RETURN.region })
+      ).toBeNull();
+    });
+
+    it("gives way to a surface that comes first on the new visit", async () => {
+      const view = renderHome();
+      await findRunHero();
+      h.profile = { ...freeRunner(), athleteType: "Hybrid" };
+      h.workouts = [
+        { id: "w1", date: daysAgo(30), exercises: [{ sets: [{}] }] },
+      ];
+      comeBack();
+      view.rerender(homeTree());
+      await findSheet("Lift welcome back");
+      expect(
+        screen.queryByRole("region", { name: RUN_RETURN.region })
+      ).toBeNull();
+      expect(training().querySelector("[data-hero-pending]")).toBeNull();
+    });
+  });
+
   it("starts the easy run on the Run page, and settles the absence", async () => {
     renderHome();
     const training = screen.getByRole("group", { name: "Today’s training" });

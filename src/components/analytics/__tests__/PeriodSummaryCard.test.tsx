@@ -327,7 +327,7 @@ describe("History feeds the plan from this week's plan, not a literal", () => {
   );
 
   it("takes the lifts and runs the plan holds this week", () => {
-    expect(history).toContain("useWeekPulse()");
+    expect(history).toContain("= useWeekPulse(");
     expect(call).toContain("plannedThisWeek={plannedThisWeek}");
   });
 

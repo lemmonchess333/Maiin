@@ -15,12 +15,20 @@
  * can't be bypassed.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import {
   collection,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   limit,
   orderBy,
   query,
@@ -32,6 +40,7 @@ import { addDocGuarded } from "@/lib/firestoreWrite";
 import { logger } from "@/lib/logger";
 import { localWeekKey } from "@/lib/dateHelpers";
 import {
+  GOAL_SPACE_MAX_MEMBERS,
   checkEventPayload,
   parseGoalSpace,
   parseGoalSpaceEvent,
@@ -124,13 +133,31 @@ function fns() {
   return getFunctions();
 }
 
+/** What a phone asked the server to make, and the id it gave it. */
+interface Draft {
+  asked: string;
+  id: string;
+}
+
+/** The id for what is being asked for. The same request tried again after a
+ *  lost answer keeps its id, so the server finds the one it already made;
+ *  changed words are a new one. Cleared by its caller once one has landed. */
+function draftId(ref: RefObject<Draft | null>, asked: unknown): string {
+  const words = JSON.stringify(asked);
+  if (ref.current?.asked !== words) {
+    ref.current = { asked: words, id: crypto.randomUUID() };
+  }
+  return ref.current.id;
+}
+
 /** One Circle as its row and its sheet draw it, the invite code for its
  *  owner alone; null when there is no such Circle. */
 async function readCircle(
   uid: string,
-  spaceId: string
+  spaceId: string,
+  read: typeof getDoc = getDoc
 ): Promise<CircleSummary | null> {
-  const snap = await getDoc(doc(db, "goalSpaces", spaceId));
+  const snap = await read(doc(db, "goalSpaces", spaceId));
   if (!snap.exists()) return null;
   const data = snap.data();
   const space = parseGoalSpace(data);
@@ -146,23 +173,47 @@ async function readCircle(
   };
 }
 
+function newestFirst(circles: CircleSummary[]): CircleSummary[] {
+  return [...circles].sort((a, b) => b.space.createdAt - a.space.createdAt);
+}
+
 /** One read of the account's Circle index: its journey links, then each
- *  linked space, newest first. Only the journeys read can fail the list —
- *  a space removed since its link was written (or one the rules now deny)
- *  is skipped. */
-async function readCircleIndex(uid: string): Promise<CircleSummary[]> {
-  const links = await getDocs(collection(db, "users", uid, "journeys"));
+ *  linked space, newest first. A space removed since its link was written,
+ *  or one the rules now deny, is skipped.
+ *
+ *  Fails when the links can't be read, and when it finds no Circle without
+ *  the server saying there are none: with no signal, a phone that has never
+ *  read this account's links answers with an empty list. `serverOnly` takes
+ *  nothing from the phone's own copy, and fails if any of it can't be
+ *  reached. */
+async function readCircleIndex(
+  uid: string,
+  { serverOnly = false } = {}
+): Promise<CircleSummary[]> {
+  const readLinks: typeof getDocs = serverOnly ? getDocsFromServer : getDocs;
+  const readSpace: typeof getDoc = serverOnly ? getDocFromServer : getDoc;
+  const links = await readLinks(collection(db, "users", uid, "journeys"));
   const spaceIds = links.docs
     .map((d) => d.data()?.goalSpaceId)
     .filter((id): id is string => typeof id === "string");
-  const spaces = await Promise.all(
-    // Removed since the link was written (or rules denied): skip it
-    // rather than break the whole list.
-    spaceIds.map((id) => readCircle(uid, id).catch(() => null))
+  let unreached = false;
+  const found = await Promise.all(
+    spaceIds.map((id) =>
+      readCircle(uid, id, readSpace).catch((err: { code?: string } | null) => {
+        if (err?.code !== "permission-denied") unreached = true;
+        return null;
+      })
+    )
   );
-  return spaces
-    .filter((s): s is CircleSummary => s !== null)
-    .sort((a, b) => b.space.createdAt - a.space.createdAt);
+  const circles = found.filter((c): c is CircleSummary => c !== null);
+  if (
+    serverOnly
+      ? unreached
+      : circles.length === 0 && (unreached || links.metadata.fromCache)
+  ) {
+    throw new Error("The circles could not be read: no connection");
+  }
+  return newestFirst(circles);
 }
 
 /** A Circle's meet-ups ahead. A failed read is an empty list: the rest of
@@ -236,62 +287,127 @@ export function useGoalSpaces(uid: string | undefined) {
     void reload();
   }, [reload]);
 
+  /** Shows what the server has just answered, at once, and reads the list
+   *  again behind it. Only the server's own copy replaces what is shown: a
+   *  failed read, or the phone's copy from before the change, leaves it.
+   *  With no list on show there is nothing to change, so it is read. */
+  const showAnswer = useCallback(
+    (change: (circles: CircleSummary[]) => CircleSummary[]): void => {
+      if (!uid) return;
+      if (current === null || current.failed) {
+        void reload();
+        return;
+      }
+      setListing((prev) =>
+        prev?.uid === uid && !prev.failed
+          ? { ...prev, circles: change(prev.circles) }
+          : prev
+      );
+      const myGen = ++genRef.current;
+      readCircleIndex(uid, { serverOnly: true }).then(
+        (circles) => {
+          if (genRef.current === myGen)
+            setListing({ uid, circles, failed: false });
+        },
+        (err: unknown) => {
+          logger.warn("goalSpaces: list refresh failed", err);
+        }
+      );
+    },
+    [uid, current, reload]
+  );
+
+  /** `change` made to one Circle in the list. */
+  const showCircle = useCallback(
+    (spaceId: string, change: (circle: CircleSummary) => CircleSummary) =>
+      showAnswer((circles) =>
+        circles.map((c) => (c.space.id === spaceId ? change(c) : c))
+      ),
+    [showAnswer]
+  );
+
+  const circleDraft = useRef<Draft | null>(null);
+  const meetupDraft = useRef<Draft | null>(null);
+
   const createCircle = useCallback(
     async (input: {
       type: GoalSpaceType;
       title: string;
       targetDate?: string;
     }): Promise<({ spaceId: string } & CircleInvite) | null> => {
+      if (!uid) return null;
       try {
         const call = httpsCallable(fns(), "createGoalSpace");
-        const res = await call(input);
-        await reload();
+        const res = await call({
+          ...input,
+          spaceId: draftId(circleDraft, [uid, input]),
+        });
+        circleDraft.current = null;
         const data = res.data as {
           spaceId: string;
           inviteCode: string;
           inviteCodeExpiresAt?: unknown;
         };
-        return {
-          spaceId: data.spaceId,
+        const invite = {
           inviteCode: data.inviteCode,
           inviteCodeExpiresAt: answeredExpiry(data.inviteCodeExpiresAt),
         };
+        const space: GoalSpace = {
+          id: data.spaceId,
+          type: input.type,
+          title: input.title.trim(),
+          visibility: "invite_only",
+          ownerId: uid,
+          memberCount: 1,
+          maxMembers: GOAL_SPACE_MAX_MEMBERS,
+          targetDate: input.targetDate ?? null,
+          active: true,
+          createdAt: Date.now(),
+        };
+        // Listed already when an earlier try made it and its answer was lost.
+        showAnswer((circles) =>
+          circles.some((c) => c.space.id === space.id)
+            ? circles
+            : newestFirst([...circles, { space, ...invite }])
+        );
+        return { spaceId: data.spaceId, ...invite };
       } catch (err) {
         logger.error("goalSpaces: create failed", err);
         return null;
       }
     },
-    [reload]
+    [uid, showAnswer]
   );
 
   /** The owner's new invite code: the old one stops working at once.
-   *  Server-owned (the space doc is rules-locked), so the list reloads to
-   *  carry the new code into every summary. */
+   *  Server-owned (the space doc is rules-locked), so the list takes the
+   *  code the server answered with. */
   const renewInviteCode = useCallback(
     async (spaceId: string): Promise<CircleInvite | null> => {
       try {
         const call = httpsCallable(fns(), "renewGoalSpaceInviteCode");
         const res = await call({ spaceId });
-        await reload();
         const data = res.data as {
           inviteCode: string;
           inviteCodeExpiresAt?: unknown;
         };
-        return {
+        const invite = {
           inviteCode: data.inviteCode,
           inviteCodeExpiresAt: answeredExpiry(data.inviteCodeExpiresAt),
         };
+        showCircle(spaceId, (c) => ({ ...c, ...invite }));
+        return invite;
       } catch (err) {
         logger.error("goalSpaces: renew invite code failed", err);
         return null;
       }
     },
-    [reload]
+    [showCircle]
   );
 
   /** Run27 call 11: the owner renames a Circle. Server-owned (the space
-   *  doc is rules-locked), so the list reloads to carry the new name into
-   *  every row; the refusal comes back in words. */
+   *  doc is rules-locked), so the list takes the name the server stored;
+   *  the refusal comes back in words. */
   const renameCircle = useCallback(
     async (spaceId: string, title: string): Promise<RenameOutcome> => {
       try {
@@ -299,18 +415,19 @@ export function useGoalSpaces(uid: string | undefined) {
           fns(),
           "renameGoalSpace"
         )({ spaceId, title });
-        await reload();
         const data = res.data as { title?: unknown };
-        return {
-          ok: true,
-          title: typeof data.title === "string" ? data.title : title,
-        };
+        const stored = typeof data.title === "string" ? data.title : title;
+        showCircle(spaceId, (c) => ({
+          ...c,
+          space: { ...c.space, title: stored },
+        }));
+        return { ok: true, title: stored };
       } catch (err) {
         logger.error("goalSpaces: rename failed", err);
         return { ok: false, reason: describeRenameRejection(err) };
       }
     },
-    [reload]
+    [showCircle]
   );
 
   const joinCircle = useCallback(
@@ -340,14 +457,17 @@ export function useGoalSpaces(uid: string | undefined) {
     async (spaceId: string): Promise<boolean> => {
       try {
         await httpsCallable(fns(), "leaveGoalSpace")({ spaceId });
-        await reload();
+        // A Circle whose start lost its answer may be the one left: starting
+        // another by the same name must not ask for it again.
+        circleDraft.current = null;
+        showAnswer((circles) => circles.filter((c) => c.space.id !== spaceId));
         return true;
       } catch (err) {
         logger.error("goalSpaces: leave failed", err);
         return false;
       }
     },
-    [reload]
+    [showAnswer]
   );
 
   /** The owner takes a member out: they lose the Circle at once, and the
@@ -561,7 +681,13 @@ export function useGoalSpaces(uid: string | undefined) {
         const res = await httpsCallable(
           fns(),
           "circleMeetup"
-        )({ action: "plan", spaceId, meetup: plan });
+        )({
+          action: "plan",
+          spaceId,
+          meetupId: draftId(meetupDraft, [uid, spaceId, plan]),
+          meetup: plan,
+        });
+        meetupDraft.current = null;
         const data = res.data as { meetupId?: unknown };
         return { ok: true, meetupId: String(data.meetupId ?? "") };
       } catch (err) {
@@ -569,7 +695,7 @@ export function useGoalSpaces(uid: string | undefined) {
         return { ok: false, reason: describeMeetupRejection(err) };
       }
     },
-    []
+    [uid]
   );
 
   /** Say you're in, or that you can't make it. The list as stored, or a

@@ -424,6 +424,19 @@ describe("useReviewEligibility", () => {
   });
 });
 
+describe("a weigh-in read that fails", () => {
+  it("costs the review its weight line and nothing else", async () => {
+    seedFirestore({
+      "users/u1/workouts/w1": lift("2026-07-06", 100, 5),
+    });
+    failNextFirestore("getDocs", { path: "users/u1/bodyweightLogs" });
+    const { result } = renderHook(() => useWeeklyReview());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.failed).toBe(false);
+    expect(result.current.review?.training?.lifts).toMatchObject({ done: 1 });
+  });
+});
+
 describe("the load band is RESOLVED, not read raw", () => {
   /**
    * Weekly Review is the fourth surface to read this field, and it was

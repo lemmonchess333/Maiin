@@ -106,6 +106,9 @@ export function useActivityComments({
      place of the list; null is the list. */
   const [panel, setPanel] = useState<CommentPanel | null>(null);
   const lastDocRef = useRef<DocumentSnapshot | undefined>(undefined);
+  /** The post's comments are on the list, rather than still being read or
+   *  failed: a comment just sent can go straight in among them. */
+  const listedRef = useRef(false);
   /* Which read the list answers. Until the current one settles an empty
      list means "not loaded yet", not "no comments": the sheet said "No
      comments yet" under "Comments (3)" while it loaded, and kept saying
@@ -133,6 +136,7 @@ export function useActivityComments({
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
+    listedRef.current = false;
     getComments(activityId)
       .then(async (result) => {
         const rows = [...result.comments] as ActivityComment[];
@@ -144,6 +148,7 @@ export function useActivityComments({
         }
         if (cancelled) return;
         setComments(rows);
+        listedRef.current = true;
         lastDocRef.current = result.lastDoc;
         setHasMore(result.hasMore);
         setSettled({ key: loadKey, failed: false });
@@ -250,6 +255,7 @@ export function useActivityComments({
       clientId: draft.clientId ?? crypto.randomUUID(),
     };
     storeDraft(threadKey, attemptDraft);
+    const sentAt = new Date();
     try {
       const result = await addComment(
         targetActivityId,
@@ -271,25 +277,24 @@ export function useActivityComments({
         onCountChange?.(1);
       if (!mountedRef.current || activityIdRef.current !== targetActivityId)
         return;
-      // Isolate the post-add refresh so a transient read failure never
-      // falsely claims the already-posted comment failed.
-      try {
-        const result = await getComments(targetActivityId);
-        if (!mountedRef.current || activityIdRef.current !== targetActivityId)
-          return;
-        const refreshed = [...result.comments] as ActivityComment[];
-        // A reply can land on page one while its parent is on a later page.
-        if (parent && !refreshed.some((c) => c.id === parent)) {
-          const ancestor = await readActivityComment(targetActivityId, parent);
-          if (!mountedRef.current || activityIdRef.current !== targetActivityId)
-            return;
-          if (ancestor) refreshed.push(ancestor);
-        }
-        setComments(refreshed);
-        lastDocRef.current = result.lastDoc;
-        setHasMore(result.hasMore);
-      } catch (refreshErr) {
-        logger.error("[comments] refresh after send failed", refreshErr);
+      const commentId = result?.commentId;
+      if (commentId && listedRef.current) {
+        // Newest first, as the read has them.
+        const sent: ActivityComment = {
+          id: commentId,
+          ...(parent ? { parentCommentId: parent } : {}),
+          authorId: user.uid,
+          authorName: profile?.displayName || "You",
+          ...(profile?.photoURL ? { authorPhotoURL: profile.photoURL } : {}),
+          text: trimmed,
+          createdAt: { toDate: () => sentAt },
+        };
+        setComments((prev) =>
+          prev.some((c) => c.id === commentId) ? prev : [sent, ...prev]
+        );
+      } else {
+        // On its own it would read as the only comment on the post.
+        setAttempt((n) => n + 1);
       }
     } catch (err) {
       if (!mountedRef.current || activityIdRef.current !== targetActivityId)
@@ -351,22 +356,22 @@ export function useActivityComments({
     }
   };
 
-  // Optimistic reaction toggle — flip locally, reconcile via the callable,
-  // revert on failure (same optimistic pattern as the feed's props).
-  const applyReaction = (
-    prev: ActivityComment[],
+  // Shown at once, and put back if it could not be saved (the same
+  // optimistic pattern as the feed's props).
+  const showReaction = (
     commentId: string,
     reaction: CommentReaction,
-    uid: string
-  ): ActivityComment[] =>
-    prev.map((c) => {
-      if (c.id !== commentId) return c;
-      const current = c.reactions?.[reaction] ?? [];
-      const next = current.includes(uid)
-        ? current.filter((u) => u !== uid)
-        : [...current, uid];
-      return { ...c, reactions: { ...c.reactions, [reaction]: next } };
-    });
+    uid: string,
+    reacted: boolean
+  ) =>
+    setComments((prev) =>
+      prev.map((c) => {
+        if (c.id !== commentId) return c;
+        const others = (c.reactions?.[reaction] ?? []).filter((u) => u !== uid);
+        const next = reacted ? [...others, uid] : others;
+        return { ...c, reactions: { ...c.reactions, [reaction]: next } };
+      })
+    );
 
   const react = async (commentId: string, reaction: CommentReaction) => {
     if (!user) return;
@@ -384,14 +389,20 @@ export function useActivityComments({
     const targetActivityId = activityId;
     reactingRef.current.add(reactKey);
     haptic("light");
-    setComments((prev) => applyReaction(prev, commentId, reaction, user.uid));
+    showReaction(commentId, reaction, user.uid, adding);
     try {
-      await toggleCommentReaction(targetActivityId, commentId, reaction);
+      // The state wanted, not a turn of whatever is stored: tried again
+      // after a lost answer, it stands.
+      await toggleCommentReaction(
+        targetActivityId,
+        commentId,
+        reaction,
+        adding
+      );
     } catch (err) {
       if (!mountedRef.current || activityIdRef.current !== targetActivityId)
         return;
-      // Revert the optimistic flip (toggle is symmetric).
-      setComments((prev) => applyReaction(prev, commentId, reaction, user.uid));
+      showReaction(commentId, reaction, user.uid, !adding);
       haptic("error");
       if (isRestrictedRefusal(err)) showRestrictedToast();
       // The haptic alone says nothing on the web.

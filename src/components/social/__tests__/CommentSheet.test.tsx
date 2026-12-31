@@ -217,15 +217,10 @@ it("keeps the reply and its id across failure and reopening, then counts once", 
   await waitFor(() => expect(count).toHaveBeenCalledWith(1), {
     timeout: 12000,
   });
-  await act(async () =>
-    H.reads[2].resolve({
-      comments: [
-        PRIYA,
-        { id: "reply", text: "Good hills!", parentCommentId: "c1" },
-      ],
-      hasMore: false,
-    })
-  );
+  // Under the comment it answers, with nothing read again.
+  expect(screen.getByText("Good hills!")).toBeInTheDocument();
+  expect(screen.getByText("Reply to Priya")).toBeInTheDocument();
+  expect(H.reads).toHaveLength(2);
   expect(count).toHaveBeenCalledTimes(1);
   const request = H.addComment.mock.calls[0][6];
   expect(request).toMatchObject({
@@ -499,7 +494,8 @@ describe("a restricted account (S4e)", () => {
     expect(H.toggleCommentReaction).toHaveBeenCalledWith(
       "post-1",
       "c1",
-      "muscle"
+      "muscle",
+      false
     );
   });
 
@@ -524,37 +520,125 @@ describe("a restricted account (S4e)", () => {
       expect.anything()
     );
   });
+});
 
-  it("does not show a post-failed error when addComment succeeds but the follow-up refresh fails", async () => {
-    H.addComment.mockResolvedValue({ id: "c-new" });
-    const onCountChange = vi.fn();
-    render(
+describe("a comment just sent", () => {
+  const send = async (text: string) => {
+    fireEvent.change(screen.getByLabelText("Add a comment"), {
+      target: { value: text },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+  };
+  const bodies = () =>
+    screen
+      .getAllByText(/^(Strong finish|Nice one|Thanks)$/)
+      .map((el) => el.textContent);
+
+  it("shows as soon as it has landed, newest first, with nothing read again", async () => {
+    H.addComment.mockResolvedValue({ commentId: "c-new" });
+    await openWith([PRIYA]);
+    await send("Nice one");
+    expect(bodies()).toEqual(["Nice one", "Strong finish"]);
+    expect(H.reads).toHaveLength(1);
+    expect(screen.getByLabelText("Add a comment")).toHaveValue("");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("is listed once when a lost answer had already posted it", async () => {
+    // Read since the first send landed, it is on the list already.
+    H.addComment.mockResolvedValue({ commentId: "c2", alreadyPosted: true });
+    await openWith([MINE, PRIYA]);
+    await send("Thanks");
+    expect(bodies()).toEqual(["Thanks", "Strong finish"]);
+  });
+
+  it("is listed once when the comments are read again", async () => {
+    H.addComment.mockResolvedValue({ commentId: "c2" });
+    const { rerender } = openSheet();
+    await act(async () => H.reads[0].resolve({ comments: [], hasMore: false }));
+    await send("Thanks");
+    const sheet = (open: boolean) => (
       <CommentSheet
         activityId="post-1"
         activityAuthorId="author"
-        open
+        open={open}
         onOpenChange={vi.fn()}
-        commentCount={0}
-        onCountChange={onCountChange}
+        commentCount={3}
       />
     );
+    rerender(sheet(false));
+    rerender(sheet(true));
+    await act(async () =>
+      H.reads[1].resolve({ comments: [MINE, PRIYA], hasMore: false })
+    );
+    expect(bodies()).toEqual(["Thanks", "Strong finish"]);
+  });
+
+  it("keeps the comments paged in, and pages on from where it was", async () => {
+    H.addComment.mockResolvedValue({ commentId: "c-new" });
+    openSheet();
+    await act(async () =>
+      H.reads[0].resolve({ comments: [PRIYA], lastDoc: {}, hasMore: true })
+    );
     await act(async () => {
-      H.reads[0].resolve({ comments: [], hasMore: false });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Load more comments" })
+      );
     });
+    await send("Nice one");
+    // The page asked for before the send answers after it.
+    await act(async () =>
+      H.reads[1].resolve({ comments: [MINE], hasMore: false })
+    );
+    expect(bodies()).toEqual(["Nice one", "Strong finish", "Thanks"]);
+    expect(H.reads).toHaveLength(2);
+  });
 
-    const input = screen.getByLabelText("Add a comment") as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "Nice one" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  it("brings the rest with it when none had loaded", async () => {
+    H.addComment.mockResolvedValue({ commentId: "c2" });
+    openSheet();
+    await act(async () => H.reads[0].reject(new Error("offline")));
+    await send("Thanks");
+    // Alone, it would read as the only comment on the post.
+    expect(screen.queryByText("Thanks")).toBeNull();
+    await act(async () =>
+      H.reads[1].resolve({ comments: [MINE, PRIYA], hasMore: false })
+    );
+    expect(bodies()).toEqual(["Thanks", "Strong finish"]);
+  });
+});
 
-    await waitFor(() => expect(H.reads).toHaveLength(2));
-    await act(async () => {
-      H.reads[1].reject(new Error("transient refresh hiccup"));
+/* The server keeps what was asked for: `reacted` is the state wanted. A
+   request that only turned it the other way took the reaction back when it
+   was made again after a lost answer. */
+describe("a reaction whose answer was lost", () => {
+  it("is asked for again, not taken back", async () => {
+    const lost = Object.assign(new Error("deadline"), {
+      code: "functions/deadline-exceeded",
     });
-
-    expect(H.addComment).toHaveBeenCalledTimes(1);
-    expect(onCountChange).toHaveBeenCalledWith(1);
-    expect(input.value).toBe("");
-    expect(toast.error).not.toHaveBeenCalled();
+    H.toggleCommentReaction
+      .mockRejectedValueOnce(lost)
+      .mockResolvedValue({ reacted: true, count: 1 });
+    await openWith([{ ...PRIYA, reactions: {} }]);
+    const tap = (name: string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      });
+    await tap("Add fire reaction");
+    await tap("Add fire reaction");
+    expect(H.toggleCommentReaction.mock.calls).toEqual([
+      ["post-1", "c1", "fire", true],
+      ["post-1", "c1", "fire", true],
+    ]);
+    await tap("1 fire reaction, remove yours");
+    expect(H.toggleCommentReaction).toHaveBeenLastCalledWith(
+      "post-1",
+      "c1",
+      "fire",
+      false
+    );
   });
 });
 

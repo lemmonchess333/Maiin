@@ -148,7 +148,20 @@ export interface EditMealUpdates {
   totalFiber?: number;
   totalSugar?: number;
   totalSodium?: number;
+  totalMicros?: MealMicros;
   meal?: "breakfast" | "lunch" | "snacks" | "dinner";
+}
+
+/** What an edit writes beside its own fields: both counters one up, and the
+ *  fields edited added to the ones already locked (F1d). */
+function editMarks(meal: Meal, updates: EditMealUpdates) {
+  return {
+    revisionCount: (meal.revisionCount ?? 0) + 1,
+    userEditCount: (meal.userEditCount ?? 0) + 1,
+    userEditedFields: Array.from(
+      new Set([...(meal.userEditedFields ?? []), ...Object.keys(updates)])
+    ),
+  };
 }
 
 /** Coerce a value to a finite number, defaulting to 0 */
@@ -668,22 +681,22 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
   );
 
   /**
-   * F5a — partial update for a single meal doc. Atomic via Firestore
-   * transaction so the counter bumps and field updates land together
-   * even under concurrent writes. Bumps BOTH `revisionCount` (any
-   * write) AND `userEditCount` (manual edit signal that drives the
-   * Food6 ci7 "Edited" pill); AI-refinement code paths bump only
-   * `revisionCount` and should NOT call through this function.
+   * F5a: partial update for a single meal doc. Queued on the phone first,
+   * as a new meal and a deletion are, so the diary shows it at once and one
+   * order holds for every change to a meal: an edit after an edit, a delete
+   * or its undo lands in the order it was made. A save that does not land
+   * stays in the diary and is named by the sync line; one refused for good
+   * can be discarded there, which puts the diary back. A phone with no room
+   * to queue it writes through the server instead.
+   *
+   * Bumps BOTH `revisionCount` (any write) AND `userEditCount` (manual edit
+   * signal that drives the Food6 ci7 "Edited" pill); AI-refinement code
+   * paths bump only `revisionCount` and should NOT call through this
+   * function. A doc without the F5b counters reads as 0 and is written 1.
    *
    * Validates macro totals against the same `validateFoodEntry` floor
-   * the create path uses — BLOCKED-tier values throw and the doc
-   * is not written. WARN-tier values are returned to the caller via
-   * the result so the UI can run its own confirmation flow before
-   * retrying with `force=true` (mirrors the NL parse pattern).
-   *
-   * Lazy migration: if the doc predates the F5b counters (missing
-   * `revisionCount` / `userEditCount`), the transaction reads them
-   * as 0 and writes back 1.
+   * the create path uses: BLOCKED-tier values throw and the doc
+   * is not written. WARN-tier values are the UI's to confirm.
    */
   const editMeal = useCallback(
     async (mealId: string, updates: EditMealUpdates): Promise<void> => {
@@ -710,97 +723,54 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
       };
 
       const collectionPath = `users/${uid}/meals`;
-      const isPendingInQueue = isSaveWaiting(uid, collectionPath, mealId);
-      const isOffline =
-        typeof navigator !== "undefined" && navigator.onLine === false;
-
-      const queueOfflineEdit = () => {
-        const existing = allMeals.find((m) => m.id === mealId);
-        if (!existing) throw new Error("Meal not found");
-        const currentRevision =
-          typeof existing.revisionCount === "number"
-            ? existing.revisionCount
-            : 0;
-        const currentUserEdit =
-          typeof existing.userEditCount === "number"
-            ? existing.userEditCount
-            : 0;
-        const currentLocks = Array.isArray(existing.userEditedFields)
-          ? existing.userEditedFields.filter(
-              (k): k is string => typeof k === "string"
-            )
-          : [];
-        const nextLocks = Array.from(
-          new Set<string>([...currentLocks, ...Object.keys(updates)])
-        );
-        queueDurableWrite(
-          uid,
-          collectionPath,
-          mealId,
-          {
-            ...sanitizedUpdates,
-            updatedAt: Timestamp.now(),
-            revisionCount: currentRevision + 1,
-            userEditCount: currentUserEdit + 1,
-            userEditedFields: nextLocks,
-          },
-          true
-        );
-        if (typeof navigator !== "undefined" && navigator.onLine) {
-          void flushQueue(db, uid).catch(() => {});
+      const existing = allMeals.find((m) => m.id === mealId);
+      if (existing) {
+        const online = navigator.onLine !== false;
+        try {
+          queueDurableWrite(
+            uid,
+            collectionPath,
+            mealId,
+            {
+              ...sanitizedUpdates,
+              ...(updates.totalMicros && {
+                // The queue merges, which keeps a key left out: a vitamin
+                // only a food taken out had has to be written as none.
+                totalMicros: {
+                  ...Object.fromEntries(
+                    Object.keys(existing.totalMicros ?? {}).map((key) => [
+                      key,
+                      0,
+                    ])
+                  ),
+                  ...updates.totalMicros,
+                },
+              }),
+              updatedAt: Timestamp.now(),
+              ...editMarks(existing, updates),
+            },
+            true
+          );
+          if (online) void flushQueue(db, uid).catch(() => {});
+          return;
+        } catch (error) {
+          // The phone couldn't take it. The server still can, unless a
+          // change waiting here would land after this one and undo it.
+          if (!online || isSaveWaiting(uid, collectionPath, mealId))
+            throw error;
         }
-      };
-
-      if (isPendingInQueue || isOffline) {
-        queueOfflineEdit();
-        return;
       }
 
       const ref = doc(db, "users", uid, "meals", mealId);
-      try {
-        await runTransaction(db, async (tx) => {
-          const snap = await tx.get(ref);
-          if (!snap.exists()) throw new Error("Meal not found");
-          const current = snap.data() as Record<string, unknown>;
-          const currentRevision =
-            typeof current.revisionCount === "number"
-              ? current.revisionCount
-              : 0;
-          const currentUserEdit =
-            typeof current.userEditCount === "number"
-              ? current.userEditCount
-              : 0;
-          // F1d: union of existing locks + the keys of THIS update.
-          // Deduped via Set. Defensive on the existing value: anything
-          // not an array of strings is treated as empty so a corrupted
-          // doc doesn't propagate junk.
-          const currentLocks = Array.isArray(current.userEditedFields)
-            ? (current.userEditedFields as unknown[]).filter(
-                (k): k is string => typeof k === "string"
-              )
-            : [];
-          const nextLocks = Array.from(
-            new Set<string>([...currentLocks, ...Object.keys(updates)])
-          );
-          tx.update(ref, {
-            ...sanitizedUpdates,
-            updatedAt: serverTimestamp(),
-            revisionCount: currentRevision + 1,
-            userEditCount: currentUserEdit + 1,
-            userEditedFields: nextLocks,
-          });
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) throw new Error("Meal not found");
+        tx.update(ref, {
+          ...sanitizedUpdates,
+          updatedAt: serverTimestamp(),
+          ...editMarks(parseMealDoc(mealId, snap.data()), updates),
         });
-      } catch (err) {
-        const code = (err as { code?: string })?.code;
-        if (
-          code === "unavailable" ||
-          (typeof navigator !== "undefined" && navigator.onLine === false)
-        ) {
-          queueOfflineEdit();
-          return;
-        }
-        throw err;
-      }
+      });
     },
     [uid, allMeals]
   );

@@ -653,6 +653,61 @@ describe("ProModal — restore purchases visibility", () => {
   });
 });
 
+describe("ProModal — restoring purchases", () => {
+  /* Apple can take several seconds to answer, and the sheet said nothing
+     meanwhile: Buy and close stayed live, and a failure said nothing at
+     all. Upgrade and the trial offer hold still the same way. */
+  const openOnIPhone = () => {
+    isNativeIOSMock.mockReturnValue(true);
+    const onClose = vi.fn();
+    renderModal({ onClose });
+    return onClose;
+  };
+  beforeEach(() => {
+    vi.mocked(toast.error).mockClear();
+  });
+
+  it("says so while it works, and holds Buy, the plans and closing until it ends", async () => {
+    let answer!: (result: unknown) => void;
+    restoreMock.mockImplementation(
+      () => new Promise((resolve) => (answer = resolve))
+    );
+    const onClose = openOnIPhone();
+    fireEvent.click(screen.getByRole("button", { name: "Restore purchases" }));
+    const working = await screen.findByRole("button", { name: "Restoring…" });
+    expect(working).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Start Pro/ })).toBeDisabled();
+    for (const plan of screen.getAllByRole("radio"))
+      expect(plan).toBeDisabled();
+    const close = screen.getByRole("button", { name: "Close upgrade modal" });
+    expect(close).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    fireEvent.click(working);
+    await waitFor(() => expect(restoreMock).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+
+    answer({ success: true });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("says when it could not be asked, and lets go", async () => {
+    restoreMock.mockRejectedValue(new Error("no connection"));
+    const onClose = openOnIPhone();
+    fireEvent.click(screen.getByRole("button", { name: "Restore purchases" }));
+    await waitFor(() =>
+      expect(vi.mocked(toast.error).mock.calls.map(([said]) => said)).toEqual([
+        "Couldn’t restore purchases. Try again.",
+      ])
+    );
+    expect(
+      await screen.findByRole("button", { name: "Restore purchases" })
+    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Start Pro/ })).toBeEnabled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
 describe("ProModal — close button", () => {
   it("close button has an accessible name", () => {
     renderModal({ onClose: () => {} });

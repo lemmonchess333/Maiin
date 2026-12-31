@@ -22,7 +22,12 @@ import {
 import { Activity } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addLocalDays, localDateString } from "@/lib/dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
 import { parseSavedRun, type SavedRun } from "@/lib/savedRuns";
 
 const h = vi.hoisted(() => ({
@@ -30,6 +35,14 @@ const h = vi.hoisted(() => ({
   workouts: [] as unknown[],
   loadCard: null as null | { runs: readonly { id: string }[] },
   weeklyKm: [] as (number | null | undefined)[],
+  /** Sessions the plan holds, by the week's Monday. */
+  planned: {} as Record<string, number>,
+  /** What the page asked to be fetched ahead, and whether it was ready. */
+  ahead: null as null | {
+    loaders: readonly (() => Promise<unknown>)[];
+    ready: boolean;
+  },
+  runsLoading: false,
   profile: {
     createdAt: "2025-06-01T00:00:00.000Z",
     primaryGoal: "general",
@@ -77,7 +90,7 @@ vi.mock("@/hooks/useRunningStats", async () => {
           },
         ],
         runs,
-        loading: false,
+        loading: h.runsLoading,
         failed: false,
         refresh: vi.fn(),
       };
@@ -115,7 +128,30 @@ vi.mock("@/hooks/useLifetimeRunStats", () => ({
 vi.mock("@/hooks/useLifetimeMealStats", () => ({
   useLifetimeMealStats: () => ({ mealCount: 3, daysLogged: 1 }),
 }));
-vi.mock("@/hooks/useWeekPulse", () => ({ useWeekPulse: () => null }));
+/* The week of the day asked for; with none, the week the page was opened in,
+   as the real hook keeps it. */
+vi.mock("@/hooks/useWeekPulse", async () => {
+  const { useState } = await vi.importActual<typeof import("react")>("react");
+  const dates = await import("@/lib/dateHelpers");
+  return {
+    useWeekPulse: (_lifts = 0, _run = null, day: string | null = null) => {
+      const [opened] = useState(() => dates.localWeekKey(new Date()));
+      const planned =
+        h.planned[day ? dates.localWeekKey(dates.parseLocalDate(day)) : opened];
+      return planned
+        ? { lifts: { done: 0, planned }, runs: null, streak: null }
+        : null;
+    },
+  };
+});
+vi.mock("@/hooks/useLoadAhead", () => ({
+  useLoadAhead: (
+    loaders: readonly (() => Promise<unknown>)[],
+    ready = true
+  ) => {
+    h.ahead = { loaders, ready };
+  },
+}));
 vi.mock("@/hooks/useEffectiveTargets", () => ({
   useEffectiveTargets: () => ({
     finalTarget: 2400,
@@ -245,6 +281,9 @@ beforeEach(() => {
   h.workouts = [];
   h.loadCard = null;
   h.weeklyKm = [];
+  h.planned = {};
+  h.ahead = null;
+  h.runsLoading = false;
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -471,4 +510,81 @@ describe("the Progress overview reads in sections", () => {
       screen.queryByRole("button", { name: "Fitness and form" })
     ).toBeNull();
   });
+});
+
+describe("Progress left open into a new week", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const chart = () => screen.getByRole("img", { name: /^Sessions: / });
+
+  it("counts the new week's planned sessions", async () => {
+    const monday = parseLocalDate(localWeekKey(addLocalDays(new Date(), 7)));
+    const sunday = addLocalDays(monday, -1);
+    h.planned = { [localWeekKey(sunday)]: 3, [localWeekKey(monday)]: 5 };
+    // The date alone: faked timers would stop the page's own.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(sunday.setHours(20)));
+    open("/history?range=3M");
+    await settle();
+    expect(chart()).toHaveAccessibleName(/, 3 planned/);
+
+    vi.setSystemTime(new Date(monday.setHours(8)));
+    fireEvent.focus(window);
+    await settle();
+    expect(chart()).toHaveAccessibleName(/, 5 planned/);
+  });
+});
+
+describe("the first tap into a page of Progress", () => {
+  /** A page module of its own, with none of its pages' code fetched yet. */
+  async function openAfresh() {
+    vi.resetModules();
+    const { default: Fresh } = await import("../History");
+    render(
+      <MemoryRouter initialEntries={["/history"]}>
+        <Fresh />
+      </MemoryRouter>
+    );
+    await settle();
+  }
+
+  it("asks for nothing until its own reads have answered", async () => {
+    h.runsLoading = true;
+    await openAfresh();
+    expect(h.ahead?.ready).toBe(false);
+  });
+
+  it.each(["Running", "Lifting", "Food", "Body"])(
+    "opens %s at once",
+    async (page) => {
+      h.workouts = liftWeeks();
+      await openAfresh();
+      expect(h.ahead?.ready).toBe(true);
+      await act(async () => {
+        for (const load of h.ahead!.loaders) await load();
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: new RegExp(`^${page}`) })
+      );
+      expect(
+        screen.getByRole("button", { name: "Back to Progress" })
+      ).toBeInTheDocument();
+    },
+    20_000
+  );
+
+  it("opens Bests at once", async () => {
+    await openAfresh();
+    await act(async () => {
+      for (const load of h.ahead!.loaders) await load();
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Bests" }));
+    expect(
+      screen.queryByRole("region", {
+        name: "Lifting, running, body and food",
+      })
+    ).toBeNull();
+  }, 20_000);
 });

@@ -103,6 +103,11 @@ export function runResumeChunkKey(uid: string, i: number): string {
   return `${runResumeKey(uid)}:pts:${i}`;
 }
 
+/** Where the route the run follows is kept (`runRouteKept.ts`). */
+export function runResumeRouteKey(uid: string): string {
+  return `${runResumeKey(uid)}:route`;
+}
+
 /** How long a run under way can be carried on with, from its last write.
  *  Six hours exceeds any plausible gap within one run (marathon finishers
  *  do not pause for 6h). Past it the run is over and waits for review. */
@@ -581,6 +586,7 @@ export function clearStoredRun(
       return;
   }
   remove(runResumeKey(uid));
+  remove(runResumeRouteKey(uid));
   const known = meta?.chunkCount ?? 0;
   // Remove the known chunks, then keep sweeping until the first gap so
   // a stale run with more chunks than a corrupt meta claims is still

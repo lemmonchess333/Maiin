@@ -187,6 +187,83 @@ describe("updateProfile offline", () => {
   });
 });
 
+/* A Settings switch moves where it is tapped, before the server answers
+   (`profileAtOnce.ts`). `maxHeartRate` stands in for the setting: the probe
+   reads it. */
+describe("updateProfile, a setting shown at once", () => {
+  const held = () => {
+    let land!: () => void;
+    let refuse!: (err: Error) => void;
+    H.setDoc.mockReturnValueOnce(
+      new Promise<void>((resolve, reject) => {
+        land = resolve;
+        refuse = reject;
+      })
+    );
+    return { land: () => land(), refuse: () => refuse(new Error("denied")) };
+  };
+  const tap = async (maxHeartRate: number) => {
+    let saved!: Promise<UpdateProfileResult>;
+    await act(async () => {
+      saved = H.update!({ maxHeartRate }, { atOnce: true });
+    });
+    return () => saved;
+  };
+
+  it("shows the change while the save is still on its way", async () => {
+    const write = held();
+    const saved = await tap(190);
+    expect(maxHr()).toBe("190");
+    await act(async () => write.land());
+    expect(await saved()).toEqual({ ok: true });
+    expect(maxHr()).toBe("190");
+  });
+
+  it("puts it back, and says so, when the save fails", async () => {
+    const write = held();
+    const saved = await tap(190);
+    await act(async () => write.refuse());
+    expect(await saved()).toMatchObject({ ok: false });
+    expect(maxHr()).toBe("none");
+    expect(H.toastError).toHaveBeenCalledWith(
+      "Couldn’t save your settings. Try again.",
+      { id: "update-profile-error" }
+    );
+  });
+
+  it("keeps a second tap when the first one's answer comes late", async () => {
+    const first = held();
+    const second = held();
+    await tap(190);
+    await tap(180);
+    await act(async () => first.land());
+    expect(maxHr()).toBe("180");
+    await act(async () => second.land());
+    expect(maxHr()).toBe("180");
+  });
+
+  it("goes back to what is saved when two taps are both refused", async () => {
+    const first = held();
+    const second = held();
+    await tap(190);
+    await tap(180);
+    await act(async () => first.refuse());
+    expect(maxHr()).toBe("180");
+    await act(async () => second.refuse());
+    expect(maxHr()).toBe("none");
+  });
+
+  it("goes back to the first tap when only the second is refused", async () => {
+    const first = held();
+    const second = held();
+    await tap(190);
+    await tap(180);
+    await act(async () => first.land());
+    await act(async () => second.refuse());
+    expect(maxHr()).toBe("190");
+  });
+});
+
 /* Settings › Profile's Not set takes `sex` off the profile (owner, 22
    November 2026). A `deleteField()` handed in as a value would also have
    landed in the profile the app holds, where every reader would meet it. */

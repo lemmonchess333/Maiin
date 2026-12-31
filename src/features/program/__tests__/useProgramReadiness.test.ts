@@ -53,6 +53,7 @@ vi.mock("sonner", () => ({
 }));
 
 import {
+  flushSnapshots,
   resetFirestore,
   resumeReads,
   deferReads,
@@ -65,6 +66,7 @@ import {
   failNextFirestore,
   unfiredFailures,
 } from "@/test/firestoreHarness";
+import { subscribeProgramState } from "@/lib/programStateStore";
 import { useProgram } from "../useProgram";
 
 const PROGRAM = "users/userA/programState/current";
@@ -102,6 +104,26 @@ describe("readiness", () => {
     releaseAllReads();
     resumeReads();
     await waitFor(() => expect(result.current.readiness).toBe("ready"));
+  });
+
+  it("shows the plan the app has already read, before asking for it", async () => {
+    const first = renderHook(() => useProgram());
+    await waitFor(() => expect(first.result.current.readiness).toBe("ready"));
+    first.unmount();
+
+    // What `warmHomeData` holds open from the start.
+    const leave = subscribeProgramState("userA", () => {});
+    await flushSnapshots();
+    deferReads();
+    const { result } = renderHook(() => useProgram());
+    await waitFor(() => expect(result.current.programState).not.toBeNull());
+    expect(result.current.loading).toBe(false);
+    expect(result.current.readiness).toBe("pending");
+
+    releaseAllReads();
+    resumeReads();
+    await waitFor(() => expect(result.current.readiness).toBe("ready"));
+    leave();
   });
 
   it("is failed when the server read fails", async () => {

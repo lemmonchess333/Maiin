@@ -2,7 +2,7 @@ const write = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/firebase", () => ({ db: {} }));
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firestoreWrite", () => ({
-  addDocGuarded: write,
+  setDocGuarded: write,
   deleteDocGuarded: vi.fn(),
 }));
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -79,7 +79,22 @@ describe("coordsToPoints", () => {
 
 describe("saved route segment persistence", () => {
   beforeEach(() => {
-    write.mockReset().mockResolvedValue({ id: "saved" });
+    write.mockReset().mockResolvedValue(undefined);
+  });
+  it("does not wait for a signal: the phone holds the route and sends it", async () => {
+    write.mockReturnValue(new Promise(() => {}));
+    vi.stubGlobal("navigator", { onLine: false });
+    try {
+      const id = await saveRoute("owner", {
+        name: "No signal",
+        source: "run",
+        points: [pt(51.5, -0.1), pt(51.51, -0.1)],
+      });
+      expect(id).toBeTruthy();
+      expect(write.mock.calls[0][0].id).toBe(id);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it("preserves redaction gaps when the library route is reconstructed", async () => {
     const points = [

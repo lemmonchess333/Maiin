@@ -645,22 +645,28 @@ export const COMMENT_REACTIONS = ["muscle", "fire"] as const;
 export type CommentReaction = (typeof COMMENT_REACTIONS)[number];
 
 /**
- * Toggle the caller's reaction on a comment. Comments are server-write-only
- * (rules deny client writes), so this routes through
- * `toggleCommentReactionCallable` — transactional + idempotent per
- * (uid, reaction). Returns the new own-state + count for reconciliation
- * after an optimistic flip.
+ * Give the caller's reaction on a comment, or take it back: `reacted` is the
+ * one the person asked for, so a tap made again because its answer was lost
+ * changes nothing. Comments are server-write-only (rules deny client
+ * writes), so this routes through `toggleCommentReactionCallable`. Returns
+ * the new own-state + count.
  */
 export async function toggleCommentReaction(
   activityId: string,
   commentId: string,
-  reaction: CommentReaction
+  reaction: CommentReaction,
+  reacted: boolean
 ): Promise<{ reacted: boolean; count: number }> {
   const fn = httpsCallable<
-    { activityId: string; commentId: string; reaction: CommentReaction },
+    {
+      activityId: string;
+      commentId: string;
+      reaction: CommentReaction;
+      reacted: boolean;
+    },
     { reacted: boolean; count: number }
   >(getFirebaseFunctions(), "toggleCommentReactionCallable");
-  const res = await fn({ activityId, commentId, reaction });
+  const res = await fn({ activityId, commentId, reaction, reacted });
   return res.data;
 }
 

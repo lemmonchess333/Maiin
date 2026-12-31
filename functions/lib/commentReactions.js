@@ -9,9 +9,9 @@
  *
  * Data shape on the comment doc (comments/{activityId}/items/{commentId}):
  *   reactions: { muscle: [uid...], fire: [uid...] }
- * Uid arrays (not counters) so the toggle is idempotent per user and the
- * client can render own-state without a second read. Runs in a transaction —
- * two users reacting at once must not lose each other's toggle.
+ * Uid arrays (not counters) so each person counts once and the client can
+ * render own-state without a second read. Runs in a transaction — two users
+ * reacting at once must not lose each other's toggle.
  */
 
 const {
@@ -29,8 +29,12 @@ const { refusedAddError } = require("./restriction");
 const REACTION_KEYS = ["muscle", "fire"];
 
 /**
- * Toggle `uid`'s reaction on a comment. Returns { reacted, count } for the
- * caller's optimistic-UI reconciliation.
+ * Give or take back `uid`'s reaction on a comment. Returns { reacted, count }
+ * for the caller's optimistic-UI reconciliation.
+ *
+ * `wanted` is the state asked for: a comment already in it is left alone, so
+ * asking again after a lost answer changes nothing. Without one the reaction
+ * turns the other way, as every build before 31 December 2026 expects.
  *
  * @param {object} args
  * @param {FirebaseFirestore.Firestore} args.firestore
@@ -38,6 +42,7 @@ const REACTION_KEYS = ["muscle", "fire"];
  * @param {string} args.activityId
  * @param {string} args.commentId
  * @param {string} args.reaction - one of REACTION_KEYS
+ * @param {boolean} [args.wanted]
  */
 async function toggleCommentReaction({
   firestore,
@@ -45,6 +50,7 @@ async function toggleCommentReaction({
   activityId,
   commentId,
   reaction,
+  wanted,
   // A restricted account may take a reaction back but not add one (S4e).
   refuseAdd = false,
 }) {
@@ -75,6 +81,7 @@ async function toggleCommentReaction({
         ? data.reactions[reaction]
         : [];
     const has = current.includes(uid);
+    if (has === wanted) return { reacted: has, count: current.length };
     if (!has && refuseAdd) throw refusedAddError();
     const next = has ? current.filter((u) => u !== uid) : [...current, uid];
     // merge:true + nested map so the OTHER reaction key is preserved.

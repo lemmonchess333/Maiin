@@ -353,3 +353,38 @@ describe("useWeekPulse — a session begun on Sunday night, reviewed after midni
     expect(result.current?.lifts).toMatchObject({ done: 1 });
   });
 });
+
+describe("useWeekPulse: a screen left open into a new week", () => {
+  const SUNDAY = "2026-07-19";
+  const MONDAY = "2026-07-20";
+  const open = () =>
+    renderHook(({ day }) => useWeekPulse(0, null, day), {
+      initialProps: { day: SUNDAY },
+    });
+
+  it("reads the new week, and never shows the old one for it", async () => {
+    seedFirestore({
+      "users/u1/workouts/in": { date: IN_WEEK, exercises: [] },
+    });
+    const { result, rerender } = open();
+    await waitFor(() => expect(result.current?.lifts?.done).toBe(1));
+
+    vi.setSystemTime(new Date(2026, 6, 20, 9, 0, 0));
+    rerender({ day: MONDAY });
+    expect(result.current).toBeNull();
+    await waitFor(() => expect(result.current?.lifts?.done).toBe(0));
+  });
+
+  it("shows nothing when the new week could not be read", async () => {
+    seedFirestore({
+      "users/u1/workouts/in": { date: IN_WEEK, exercises: [] },
+    });
+    const { result, rerender } = open();
+    await waitFor(() => expect(result.current?.lifts?.done).toBe(1));
+
+    failNextFirestore("getDocs", { path: "users/u1/workouts" });
+    rerender({ day: MONDAY });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(result.current).toBeNull();
+  });
+});

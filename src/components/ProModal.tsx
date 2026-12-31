@@ -104,6 +104,10 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
     requiresSignIn,
   } = useProCheckout();
   const { cardRef, factsSeen, showFacts } = useFactsFirst();
+  const [restoring, setRestoring] = useState(false);
+  const restoringRef = useRef(false);
+  /** With the store: nothing else is bought, picked or closed meanwhile. */
+  const busy = loading || restoring;
   const { user, profile } = useAuth();
   const { isPro } = useSubscription();
   const wasProRef = useRef(isPro);
@@ -209,18 +213,28 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
   // returns an error — rendering the link there was an anti-pattern
   // (links that don't work).
   const handleRestore = async () => {
-    track("restore_purchases_clicked", {
-      source: featureKey ? "feature_gate" : "unknown",
-      featureKey,
-      platform,
-    });
-    const { restorePurchases } = await import("@/lib/purchaseProvider");
-    const result = await restorePurchases(user?.uid);
-    if (result.success) {
-      toast.success("Purchases restored");
-      onClose();
-    } else {
-      sayNotRestored(result);
+    if (restoringRef.current) return;
+    restoringRef.current = true;
+    setRestoring(true);
+    try {
+      track("restore_purchases_clicked", {
+        source: featureKey ? "feature_gate" : "unknown",
+        featureKey,
+        platform,
+      });
+      const { restorePurchases } = await import("@/lib/purchaseProvider");
+      const result = await restorePurchases(user?.uid);
+      if (result.success) {
+        toast.success("Purchases restored");
+        onClose();
+      } else {
+        sayNotRestored(result);
+      }
+    } catch {
+      toast.error("Couldn’t restore purchases. Try again.");
+    } finally {
+      restoringRef.current = false;
+      setRestoring(false);
     }
   };
 
@@ -242,13 +256,13 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
     <BottomSheet
       open
       onOpenChange={(next) => {
-        if (!next && !loading) onClose();
+        if (!next && !busy) onClose();
       }}
       title={title}
       description={words.sub}
       hideHeader
       maxHeight="max-h-[92dvh]"
-      dismissible={!loading}
+      dismissible={!busy}
     >
       {/* The gutter is the wrapper's; the three parts run edge to edge and
           keep it inside, so the footer's line and the scroll reach the
@@ -267,7 +281,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
             type="button"
             onClick={onClose}
             aria-label="Close upgrade modal"
-            disabled={loading}
+            disabled={busy}
             className="absolute top-2 right-3 size-11 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-40"
           >
             <X className="size-4" aria-hidden="true" />
@@ -307,7 +321,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
                   plans={plans}
                   selectedPlan={selectedPlan}
                   onSelect={handlePlanSelect}
-                  disabled={loading}
+                  disabled={busy}
                 />
                 <p className="text-xs text-muted-foreground leading-snug text-pretty">
                   {FREE_KEEPS}
@@ -355,7 +369,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
                   size="lg"
                   fullWidth
                   onClick={factsFirst ? showFacts : handleCheckout}
-                  disabled={loading}
+                  disabled={busy}
                 >
                   {loading ? (
                     <>
@@ -386,10 +400,10 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
                 <button
                   type="button"
                   onClick={handleRestore}
-                  disabled={loading}
+                  disabled={busy}
                   className="inline-flex items-center justify-center min-h-[44px] px-2 text-micro text-muted-foreground underline underline-offset-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
                 >
-                  Restore purchases
+                  {restoring ? "Restoring…" : "Restore purchases"}
                 </button>
               </div>
             ) : null}

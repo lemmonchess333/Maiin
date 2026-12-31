@@ -1552,6 +1552,82 @@ describe("WorkoutSession — an accidental extra set can be removed", () => {
   });
 });
 
+describe("WorkoutSession — a set added once the exercise is finished", () => {
+  it("is the one Log is for, after Edit workout", async () => {
+    // Log is for the set in hand, which was still the last one done: the
+    // button named it and stayed off.
+    openSession();
+    for (let i = 0; i < 3; i++) logOutstandingSet(0);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit workout" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add set" }));
+    expect(logButton()).toHaveTextContent(/^Log set 4\b/);
+    expect(logButton()).toBeEnabled();
+  });
+
+  it("is the one Log is for, on an exercise opened again from the top", () => {
+    render(
+      <WorkoutSession
+        day={{
+          dayName: "Test lift",
+          dayType: "upper",
+          completed: false,
+          exercises: ["First lift", "Second lift"].map(
+            (name, i) =>
+              ({
+                exerciseId: `test-${i}`,
+                name,
+                sets: 2,
+                reps: 8,
+                weight: 0,
+                restSeconds: 0,
+              }) as ProgramExercise
+          ),
+        }}
+        dayIndex={0}
+        onCompleteDay={writer()}
+        onClose={vi.fn()}
+      />
+    );
+    logOutstandingSet(0);
+    logOutstandingSet(0);
+    fireEvent.click(screen.getByRole("button", { name: "First lift, done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add set" }));
+    expect(logButton()).toHaveTextContent(/^Log set 3\b/);
+    expect(logButton()).toBeEnabled();
+  });
+
+  it("waits its turn while another set is in hand", () => {
+    openSession();
+    logOutstandingSet(0);
+    fireEvent.click(screen.getByRole("button", { name: "Add set" }));
+    expect(logButton()).toHaveTextContent(/^Log set 2\b/);
+  });
+});
+
+describe("WorkoutSession — a drop set runs straight on", () => {
+  const resting = () => screen.queryByRole("group", { name: "Rest timer" });
+  const makeDropSet = (name: string) => {
+    fireEvent.click(
+      screen.getByRole("button", { name: `${name}. Change set type` })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^D?Drop set/ }));
+  };
+
+  it("has no rest before it, and one after it", () => {
+    // "Less weight, no rest", its line in the menu says, and the timer ran
+    // the exercise's whole rest in front of it.
+    openSession(writer(), vi.fn(), { restSeconds: 90 });
+    makeDropSet("Set 2");
+    fireEvent.click(logButton());
+    expect(resting()).toBeNull();
+    expect(logButton()).toHaveTextContent(/^Log set 2\b/);
+    fireEvent.click(logButton());
+    expect(resting()).not.toBeNull();
+  });
+});
+
 describe("WorkoutSession — a set's type is picked from its badge", () => {
   /* As in Hevy and MacroFactor: tap the set's badge, pick a type. Each
      type says what it does, because a W on its own told nobody why the

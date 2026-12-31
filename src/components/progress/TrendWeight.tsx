@@ -220,7 +220,10 @@ export function TrendWeight({
     setChanging(true);
     setFailed(false);
     try {
-      const result = await updateProfile({ hideWeightNumber: !hideNumber });
+      const result = await updateProfile(
+        { hideWeightNumber: !hideNumber },
+        { atOnce: true }
+      );
       setFailed(!result.ok);
     } catch {
       setFailed(true);

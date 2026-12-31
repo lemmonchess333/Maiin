@@ -104,15 +104,18 @@ function readJoined(uid: string): Promise<ReadonlySet<string> | null> {
   const read = getDocs(
     query(collectionGroup(db, "members"), where("uid", "==", uid))
   )
-    .then(
-      (snap) =>
-        new Set(
-          snap.docs
-            .map((d) => d.ref.path.split("/"))
-            .filter(([top]) => top === "spaces")
-            .map(([, spaceId]) => spaceId)
-        )
-    )
+    .then((snap) => {
+      const joined = new Set(
+        snap.docs
+          .map((d) => d.ref.path.split("/"))
+          .filter(([top]) => top === "spaces")
+          .map(([, spaceId]) => spaceId)
+      );
+      // With no signal, a phone that has never read these answers with none.
+      if (joined.size === 0 && snap.metadata.fromCache)
+        throw new Error("The Spaces could not be read: no connection");
+      return joined;
+    })
     .catch(() => {
       if (sharedMemberships.get(uid) === read) sharedMemberships.delete(uid);
       return null;
@@ -171,7 +174,9 @@ export function useSpacesDirectory(
     nonce: number;
     values: Record<string, Membership>;
     done: boolean;
-  }>({ uid, nonce, values: {}, done: false });
+    /** The memberships could not be read: nothing says which are joined. */
+    failed: boolean;
+  }>({ uid, nonce, values: {}, done: false, failed: false });
 
   useEffect(() => {
     mountedCopies += 1;
@@ -222,6 +227,7 @@ export function useSpacesDirectory(
         nonce: asOf,
         values: Object.fromEntries(values),
         done: true,
+        failed: joined === null,
       });
     })();
     return () => {
@@ -249,9 +255,16 @@ export function useSpacesDirectory(
   const refresh = useCallback(() => {
     if (uid) invalidateSpacesDirectory(uid);
   }, [uid]);
-  /** True once this account's membership reads have answered, so the
-   *  `joined` flags are known rather than defaulted to false. */
+  /** True once this account's membership read has settled. The `joined`
+   *  flags are then known, unless it `failed`: they are all false then, and
+   *  that is not an account in no Space. */
   const ready =
     enabled && loaded.done && loaded.uid === uid && loaded.nonce === nonce;
-  return { entries, upcomingRaces, refresh, ready };
+  return {
+    entries,
+    upcomingRaces,
+    refresh,
+    ready,
+    failed: ready && loaded.failed,
+  };
 }

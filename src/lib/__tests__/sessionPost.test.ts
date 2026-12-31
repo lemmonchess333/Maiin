@@ -60,6 +60,7 @@ import {
   getQueueLength,
   cancelQueuedShare,
   drainQueue,
+  enqueueShare,
   resolveCompose,
   subscribeShareComposer,
   type ShareDecision,
@@ -74,8 +75,9 @@ const UID = "u1";
 let sessionN = 0;
 let workoutId = "";
 
-function workoutShare(id = workoutId) {
+function workoutShare(id = workoutId, landing?: Promise<"synced" | "failed">) {
   return createSessionShare({
+    landing,
     uid: UID,
     type: "workout",
     source: { kind: "workout", id },
@@ -387,6 +389,123 @@ describe("Undo", () => {
     releaseAllWrites();
     await Promise.resolve();
     expect(activityPaths()).toEqual([]);
+  });
+});
+
+describe("a workout shared while its save is still being sent", () => {
+  const decision = { visibility: "followers" as const, caption: "" };
+  /** A finished workout in the phone's queue, its first send still out. */
+  function sendingWorkout() {
+    const id = `w-sending-${++sessionN}`;
+    setOnline(false);
+    void queueWorkoutCompletion(db, UID, id, { date: "x", exercises: [] });
+    setOnline(true);
+    let answer: (outcome: "synced" | "failed") => void = () => {};
+    const landing = new Promise<"synced" | "failed">((resolve) => {
+      answer = resolve;
+    });
+    return { id, share: workoutShare(id, landing), answer };
+  }
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("is kept on the phone meanwhile, so closing the app does not lose it", async () => {
+    const { share } = sendingWorkout();
+    void share.post(decision);
+    await settle();
+    expect(activityPaths()).toEqual([]);
+    expect(getQueueLength(UID)).toBe(1);
+    // The app closed there and opened again: the phone sends it, once.
+    await drainQueue(UID, drainPost);
+    expect(activityPaths()).toHaveLength(1);
+  });
+
+  it("is posted once when the save lands", async () => {
+    const { id, share, answer } = sendingWorkout();
+    const posting = share.post(decision);
+    await settle();
+    await flushQueue(db, UID);
+    answer("synced");
+    await expect(posting).resolves.toMatchObject({ status: "posted" });
+    expect(getQueueLength(UID)).toBe(0);
+    await drainQueue(UID, drainPost);
+    expect(activityPaths()).toHaveLength(1);
+    expect(readDoc(`users/${UID}/workouts/${id}`)).toMatchObject({
+      sharedActivityId: activityPaths()[0].slice("activities/".length),
+    });
+  });
+
+  it("is not posted again when the app sent it before the save landed", async () => {
+    const { share, answer } = sendingWorkout();
+    const posting = share.post(decision);
+    await settle();
+    await drainQueue(UID, drainPost);
+    answer("synced");
+    await expect(posting).resolves.toEqual({
+      status: "posted",
+      visibility: "followers",
+      activityId: activityPaths()[0].slice("activities/".length),
+    });
+    expect(activityPaths()).toHaveLength(1);
+  });
+
+  it("waits on the phone with a workout whose save failed", async () => {
+    const { share, answer } = sendingWorkout();
+    const posting = share.post(decision);
+    answer("failed");
+    await expect(posting).resolves.toEqual({
+      status: "queued",
+      visibility: "followers",
+    });
+    expect(activityPaths()).toEqual([]);
+    expect(getQueueLength(UID)).toBe(1);
+  });
+
+  it("is posted at once when a later try has saved the workout", async () => {
+    const { share, answer } = sendingWorkout();
+    answer("failed");
+    await flushQueue(db, UID);
+    await expect(share.post(decision)).resolves.toMatchObject({
+      status: "posted",
+    });
+    expect(activityPaths()).toHaveLength(1);
+    expect(getQueueLength(UID)).toBe(0);
+  });
+});
+
+describe("a post an earlier finish left in the queue", () => {
+  const decision = { visibility: "followers" as const, caption: "" };
+
+  it("is taken out when the session is posted again", async () => {
+    // Queued, then the app closed: only the phone's queue remembers it.
+    const share = workoutShare();
+    enqueueShare(UID, { authorId: UID, type: "workout" }, share.source);
+    await share.post(decision);
+    await drainQueue(UID, drainPost);
+    expect(activityPaths()).toHaveLength(1);
+  });
+
+  it("does not stand in for a new one once Undo has deleted it", async () => {
+    setOnline(false);
+    const share = workoutShare();
+    const outcome = await share.post(decision);
+    if (outcome.status !== "queued") throw new Error("expected a queue");
+    setOnline(true);
+    await drainQueue(UID, drainPost);
+    await withdrawSessionPost(share, outcome);
+    expect(activityPaths()).toEqual([]);
+    await expect(share.post(decision)).resolves.toMatchObject({
+      status: "posted",
+    });
+    expect(activityPaths()).toHaveLength(1);
+  });
+
+  it("does not stop a post when the phone's store cannot be read", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Denied", "SecurityError");
+    });
+    await expect(workoutShare().post(decision)).resolves.toMatchObject({
+      status: "posted",
+    });
   });
 });
 

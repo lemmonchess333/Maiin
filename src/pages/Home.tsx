@@ -1048,6 +1048,14 @@ export default function Home() {
     eligible: runReturnEligible,
     suppressedBy: ["fell-behind"],
   });
+  /* Each return to the app starts a new visit, and the coordinator picks
+     again. A welcome already on Home stays drawn while it does, and goes only
+     if something else is picked. */
+  const [welcomeUp, setWelcomeUp] = useState(false);
+  if (!runReturnSurface.pending && welcomeUp !== runReturnSurface.active)
+    setWelcomeUp(runReturnSurface.active);
+  const welcomeShown =
+    runReturnSurface.active || (runReturnSurface.pending && welcomeUp);
   const closeRunReturn = () => {
     dismissRunReturn();
     runReturnSurface.dismiss();
@@ -1295,7 +1303,9 @@ export default function Home() {
     raceWeekBuilding ||
     // Keep the run's place while the coordinator picks. Resume never waits.
     !!waitingForRun ||
-    (runReturn.offer === "easy-run" && runReturnSurface.pending) ||
+    (runReturn.offer === "easy-run" &&
+      runReturnSurface.pending &&
+      !welcomeShown) ||
     (firstWeekLifts && workoutsLoading);
   // The kicker beside the date is the hero's, so it waits with it: "Your
   // first workout" is not said before the workouts say so.
@@ -1568,7 +1578,7 @@ export default function Home() {
 
   const runReturnHero =
     runReturnEligible &&
-    runReturnSurface.active &&
+    welcomeShown &&
     runReturn.offer === "easy-run" &&
     runReturn.daysAway !== null ? (
       <Suspense fallback={<PhotoHeroFrame photo={null} data-hero-pending="" />}>

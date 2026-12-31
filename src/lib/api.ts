@@ -37,7 +37,8 @@ export async function fetchBodyweightLogs(
       })
     );
   } catch (error) {
+    // Thrown on: an empty list here says the person has never weighed in.
     logger.error("Error fetching bodyweight logs:", error);
-    return [];
+    throw error;
   }
 }

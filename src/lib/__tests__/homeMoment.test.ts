@@ -282,7 +282,10 @@ describe("the finish screen's note", () => {
   const runFacts = { day: TUESDAY, meters: 5000, seconds: 1801 };
   it("keeps a first run when Save beats the history read and Done closes the page", async () => {
     const read = Promise.resolve({ known: true, runs: [{ id: "this" }] });
-    await keepFirstRunWhenKnown("u1", "this", runFacts, read, () => true);
+    // The finish still on the screen says so too.
+    expect(
+      await keepFirstRunWhenKnown("u1", "this", runFacts, read, () => true)
+    ).toBe(true);
     expect(readReward("u1")).toMatchObject({
       ...runFacts,
       sport: "run",

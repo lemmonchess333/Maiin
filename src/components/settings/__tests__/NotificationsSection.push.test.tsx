@@ -421,18 +421,62 @@ describe("NotificationsSection — badges and monthly challenges", () => {
     expect(state.register).toHaveBeenCalledWith("runner");
   });
 
-  it("says so when push cannot be set up for one", async () => {
+  const turnOn = (kind: string) =>
+    act(async () => {
+      fireEvent.click(
+        screen.getByRole("switch", { name: `Toggle ${kind} push` })
+      );
+    });
+  const ALLOW =
+    "Allow notifications for Tropos in your device settings, then try again.";
+  const NOT_SAVED =
+    "Couldn’t save notification settings. Try again when you’re online.";
+
+  it("sends someone who refused notifications to the phone's settings", async () => {
     state.consent.enabled = false;
     state.request.mockResolvedValueOnce(false);
     renderSection();
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("switch", { name: "Toggle Badge unlocked push" })
-      );
-    });
-    await waitFor(() => expect(state.error).toHaveBeenCalled());
+    await turnOn("Badge unlocked");
+    await waitFor(() => expect(state.error.mock.calls).toEqual([[ALLOW]]));
     expect(state.update).not.toHaveBeenCalled();
     expect(state.register).not.toHaveBeenCalled();
+
+    // Turned off in the phone's settings since it was asked.
+    state.error.mockClear();
+    state.register.mockResolvedValueOnce({
+      ok: false,
+      reason: "no-permission",
+    });
+    await turnOn("Badge unlocked");
+    await waitFor(() => expect(state.error.mock.calls).toEqual([[ALLOW]]));
+  });
+
+  it("with no signal says it could not save, not that the phone is stopping it", async () => {
+    // Notifications are allowed: its settings had nothing to put right.
+    state.consent.enabled = false;
+    renderSection();
+    const failures: (() => void)[] = [
+      () =>
+        state.register.mockResolvedValueOnce({
+          ok: false,
+          reason: "token-failed",
+        }),
+      () => state.register.mockRejectedValueOnce(new Error("offline")),
+      () => state.update.mockRejectedValueOnce(new Error("unavailable")),
+    ];
+    const kinds = [
+      "Badge unlocked",
+      "Monthly challenges",
+      "Challenge reminders",
+    ];
+    for (const [i, fail] of failures.entries()) {
+      state.error.mockClear();
+      fail();
+      await turnOn(kinds[i]);
+      await waitFor(() =>
+        expect(state.error.mock.calls).toEqual([[NOT_SAVED]])
+      );
+    }
   });
 
   it("keeps their switches disabled until the account's settings are loaded", () => {

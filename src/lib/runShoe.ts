@@ -9,6 +9,8 @@
 import { doc, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { queueBehindWaitingSave } from "@/lib/offlineQueue";
+import { settleWrite } from "@/lib/settleWrite";
+import { shoeMovedBy } from "@/lib/shoeMileage";
 import type { Shoe } from "@/hooks/useShoes";
 
 export type ShoeMileageAlert = "warning" | "replace" | null;
@@ -26,14 +28,11 @@ export interface AssignRunShoeOptions {
   shoes: readonly Shoe[];
 }
 
-function roundTenth(value: number): number {
-  return Math.round(Math.max(0, value) * 10) / 10;
-}
-
 /**
- * Persists a run’s shoe assignment and atomically adjusts mileage on affected
- * active shoes. If the run itself is still waiting in the offline queue, the
- * shoe assignment is queued behind it without touching Firestore yet.
+ * Persists a run’s shoe and moves its distance between the affected active
+ * pairs in one batch. While the run itself still waits in the offline queue
+ * its shoe is queued behind it, and the distance moves now all the same: the
+ * finish already put it on the first pair, and nothing moves it later.
  */
 export async function assignRunShoe(
   uid: string,
@@ -44,57 +43,42 @@ export async function assignRunShoe(
     options;
   if (previousShoeId === nextShoeId) return null;
 
-  if (
-    queueBehindWaitingSave(db, uid, `users/${uid}/runs`, runId, {
-      shoeId: nextShoeId,
-    })
-  )
-    return null;
-
   const batch = writeBatch(db);
-  batch.update(doc(db, "users", uid, "runs", runId), { shoeId: nextShoeId });
+  const queued = queueBehindWaitingSave(db, uid, `users/${uid}/runs`, runId, {
+    shoeId: nextShoeId,
+  });
+  if (!queued)
+    batch.update(doc(db, "users", uid, "runs", runId), { shoeId: nextShoeId });
 
   let alert: ShoeMileageAlert = null;
-  const deltaKm =
+  const km =
     volumeEligible && Number.isFinite(distanceMeters) && distanceMeters > 0
       ? distanceMeters / 1000
       : 0;
+  const active = (id: string | null) =>
+    id ? shoes.find((shoe) => shoe.id === id && !shoe.retired) : undefined;
 
-  if (deltaKm > 0) {
-    const prevShoe = previousShoeId
-      ? shoes.find((s) => s.id === previousShoeId && !s.retired)
-      : undefined;
-    if (prevShoe) {
-      const nextTotal = roundTenth(prevShoe.totalKm - deltaKm);
-      const pct = prevShoe.maxKm > 0 ? nextTotal / prevShoe.maxKm : 0;
-      batch.update(doc(db, "users", uid, "shoes", prevShoe.id), {
-        totalKm: nextTotal,
-        alert85Shown: pct >= 0.85,
-        alert100Shown: pct >= 1.0,
-      });
-    }
+  const previous = active(previousShoeId);
+  const lighter = previous && shoeMovedBy({ ...previous }, -km);
+  if (previous && lighter)
+    batch.update(doc(db, "users", uid, "shoes", previous.id), lighter);
 
-    const nextShoe = nextShoeId
-      ? shoes.find((s) => s.id === nextShoeId && !s.retired)
-      : undefined;
-    if (nextShoe) {
-      const nextTotal = roundTenth(nextShoe.totalKm + deltaKm);
-      const pct = nextShoe.maxKm > 0 ? nextTotal / nextShoe.maxKm : 0;
-      const updates: Record<string, number | boolean> = {
-        totalKm: nextTotal,
-      };
-      if (pct >= 0.85 && !nextShoe.alert85Shown) updates.alert85Shown = true;
-      if (pct >= 1.0 && !nextShoe.alert100Shown) updates.alert100Shown = true;
-      batch.update(doc(db, "users", uid, "shoes", nextShoe.id), updates);
-
-      if (pct >= 1.0 && !nextShoe.alert100Shown) {
-        alert = "replace";
-      } else if (pct >= 0.85 && !nextShoe.alert85Shown) {
-        alert = "warning";
-      }
-    }
+  const next = active(nextShoeId);
+  const heavier = next && shoeMovedBy({ ...next }, km);
+  if (next && heavier) {
+    const used = next.maxKm > 0 ? heavier.totalKm / next.maxKm : 0;
+    const past85 = used >= 0.85 && !next.alert85Shown;
+    const past100 = used >= 1 && !next.alert100Shown;
+    batch.update(doc(db, "users", uid, "shoes", next.id), {
+      ...heavier,
+      ...(past85 ? { alert85Shown: true } : {}),
+      ...(past100 ? { alert100Shown: true } : {}),
+    });
+    alert = past100 ? "replace" : past85 ? "warning" : null;
   }
 
-  await batch.commit();
+  // Without a signal Firestore holds the batch and sends it later, so the
+  // picker is not left locked until the phone is back online.
+  await settleWrite(batch.commit(), { label: "assignRunShoe" });
   return alert;
 }
