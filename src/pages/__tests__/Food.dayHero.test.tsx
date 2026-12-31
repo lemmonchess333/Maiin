@@ -24,6 +24,8 @@ const api = vi.hoisted(() => ({
   createMealEntry: vi.fn(),
   meals: [] as unknown[],
   offer: null as unknown,
+  personalTarget: null as number | null,
+  readingPlan: false,
 }));
 
 vi.mock("firebase/firestore");
@@ -44,6 +46,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/subscription", () => ({
   useSubscription: () => ({ isPro: true }),
+  isCheckoutTrialEligible: () => false,
 }));
 vi.mock("@/lib/mealEntry", () => ({
   createMealEntry: api.createMealEntry,
@@ -77,6 +80,7 @@ vi.mock("@/hooks/useFoodFavourites", () => ({
 vi.mock("@/hooks/useEffectiveTargets", () => ({
   useEffectiveTargets: () => ({
     finalTarget: 2200,
+    personalTarget: api.personalTarget,
     protein: 150,
     carbs: 250,
     fat: 70,
@@ -87,7 +91,7 @@ vi.mock("@/hooks/useEffectiveTargets", () => ({
 vi.mock("@/hooks/usePlanLevelOffer", () => ({
   usePlanLevelOffer: () => ({
     offer: api.offer,
-    reading: false,
+    reading: api.readingPlan,
     accept: vi.fn(),
     keep: vi.fn(),
   }),
@@ -127,6 +131,8 @@ afterEach(() => {
   vi.clearAllMocks();
   api.meals = [];
   api.offer = null;
+  api.personalTarget = null;
+  api.readingPlan = false;
 });
 
 describe("Food — one day at a time", () => {
@@ -220,6 +226,35 @@ describe("Food — one day at a time", () => {
       fireEvent.click(screen.getByRole("button", { name: "Next day" }));
     });
     expect(offer()).toBeInTheDocument();
+  });
+
+  it("waits for the plan and never pairs its question with a second calorie target", () => {
+    api.personalTarget = 1829;
+    api.readingPlan = true;
+    const view = () => (
+      <MemoryRouter>
+        <Food />
+      </MemoryRouter>
+    );
+    const { rerender } = render(view());
+    const personal = () => screen.queryByText("Your personal target is ready");
+    expect(personal()).toBeNull();
+    api.readingPlan = false;
+    api.offer = {
+      planned: { runs: 5, runKm: 65, liftDays: 0, sessionMinutes: null },
+      from: "moderate",
+      to: "active",
+      nextTarget: 2286,
+    };
+    rerender(view());
+    expect(screen.getByText(/Your plan now has about 65\skm/)).toBeVisible();
+    expect(personal()).toBeNull();
+    api.offer = null;
+    rerender(view());
+    expect(personal()).toBeVisible();
+    expect(screen.queryByText(/Your plan now has about 65\skm/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Previous day" }));
+    expect(personal()).toBeNull();
   });
 
   it("supports one-handed horizontal swiping on the hero zone to step between days", () => {

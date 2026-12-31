@@ -125,7 +125,7 @@ describe("purple text is lifting's, not the chrome's", () => {
      a lift’s own word, label or icon (a lift’s card, a set’s chip, a done
      set in the workout’s chip row, the
      lift plan's headings, the recap's kg lifted, a lift's bar in Progress's
-     first week, "stronger" in the story Progress opens with, the disc a
+     first week, the disc a
      lifting row's icon stands on and the load in Units' example, both the
      owner's of 26 December 2026; and theirs too, the Pro pill, the marks
      and links of the two lilac-lit pages, `LIT_PAGE_INK`, and on the third,
@@ -138,7 +138,7 @@ describe("purple text is lifting's, not the chrome's", () => {
      author has to look at the site and give it `text-foreground` instead.
      The developer labs under pages/dev are not the app: production builds
      leave them out. */
-  it("text-lifting-strong is used on at most 54 lines of the app", () => {
+  it("text-lifting-strong is used on at most 53 lines of the app", () => {
     const n = globSync("src/**/*.{ts,tsx}")
       .filter(
         (f) =>
@@ -151,6 +151,6 @@ describe("purple text is lifting's, not the chrome's", () => {
           sum + (read(f).match(/\btext-lifting-strong\b/g) ?? []).length,
         0
       );
-    expect(n).toBeLessThanOrEqual(54);
+    expect(n).toBeLessThanOrEqual(53);
   });
 });

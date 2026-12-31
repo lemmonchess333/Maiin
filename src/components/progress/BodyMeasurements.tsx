@@ -47,13 +47,7 @@ function TapeCard({
   onSelect: (site: Site) => void;
 }) {
   return (
-    <div
-      className="@container relative isolate overflow-hidden rounded-2xl bg-card surface-flat"
-      style={{
-        backgroundImage:
-          "radial-gradient(ellipse 54% 85% at 22% 55%,hsl(var(--teal) / .2),transparent 88%)",
-      }}
-    >
+    <div className="@container relative isolate overflow-hidden rounded-2xl bg-card surface-flat">
       <TapeFigure focus={focus} />
       <div className="ml-[50%] @max-[15rem]:ml-3 mr-3 grid auto-rows-fr divide-y divide-border">
         {sites.map((site) => {

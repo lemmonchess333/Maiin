@@ -87,6 +87,7 @@ import {
   raceEventPlanDistance,
   type SpaceEventInfo,
 } from "@/features/spaces/spaceDefs";
+import { raceDistanceLabel } from "@/features/spaces/raceBrowse";
 import RaceTicket from "@/features/spaces/RaceTicket";
 import { raceEntryLink } from "@/features/spaces/raceEntry";
 import {
@@ -712,7 +713,8 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
         <HeroTitle as="h1" title={def.name} />
         {resolvedEvent && (
           <p className="mt-2 text-sm font-semibold text-white">
-            {resolvedEvent.city} {resolvedEvent.countryFlag}
+            {raceDistanceLabel(resolvedEvent)} · {resolvedEvent.city}{" "}
+            {resolvedEvent.countryFlag}
           </p>
         )}
         <p
@@ -779,8 +781,7 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
   );
   return (
     <div className="pb-6">
-      {/* Keep the controls above race tickets and over the full-bleed
-          photo in interest spaces. */}
+      {/* Back and Share sit over the Space's photograph. */}
       <div className="flex items-center justify-between">
         <MapDisc
           icon={ChevronLeft}
@@ -847,7 +848,9 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
             }}
           />
         )}
-        <p className="text-sm text-muted-foreground">{def.tagline}</p>
+        {(!resolvedEvent || raceDiscussion) && (
+          <p className="text-sm text-muted-foreground">{def.tagline}</p>
+        )}
 
         {/* A restricted account can read a Space and leave it, but not
             join, post or comment (S4e). */}

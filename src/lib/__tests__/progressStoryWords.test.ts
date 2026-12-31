@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { liftsMoved, progressStory, type StoryInput } from "../progressStory";
 import {
   liftsMovedLine,
+  runHighlight,
   storyWords,
   type StoryUnits,
 } from "../progressStoryWords";
@@ -172,6 +173,49 @@ describe("running", () => {
     // Two lifts and the run, so both halves of the claim are on show.
     expect(told.rows).toHaveLength(3);
     expect(told.rows[2]).toMatch(/^Easy pace/);
+  });
+});
+
+describe("running figures alongside lifts", () => {
+  const record = {
+    runId: "recent",
+    date: storyDay(3),
+    beforeDate: storyDay(42),
+  };
+
+  it("keeps a record distance in the chosen unit with the local day", () => {
+    const longest = runHighlight(
+      { ...record, kind: "longest", distanceM: 5000, beforeDistanceM: 4200 },
+      { ...METRIC, distance: "mi" }
+    );
+    expect(longest.value).toBe("3.1");
+    expect(longest.unit).toBe("mi");
+    expect(plain(longest.label)).toBe("Longest run · 20 Dec");
+  });
+
+  it("keeps finish times separate from average pace", () => {
+    const fastest = runHighlight(
+      { ...record, kind: "fastest", km: 5, seconds: 1471, beforeSeconds: 1498 },
+      METRIC
+    );
+    expect(fastest).toMatchObject({ value: "24:31", unit: null });
+    expect(plain(fastest.label)).toBe("Fastest 5K · 20 Dec");
+    const pace = runHighlight(
+      {
+        kind: "easyPace",
+        paceSecPerKm: 358,
+        beforePaceSecPerKm: 370,
+        runs: 12,
+        beforeRuns: 12,
+        bpm: null,
+      },
+      METRIC
+    );
+    expect(pace).toEqual({
+      value: "5:58",
+      unit: "/km",
+      label: "Average easy pace",
+    });
   });
 });
 

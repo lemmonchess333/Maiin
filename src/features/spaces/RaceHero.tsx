@@ -7,7 +7,8 @@ import { localDateString } from "@/lib/dateHelpers";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import SectionLabel from "@/components/ui/SectionLabel";
-import { RaceTicketStub } from "./RaceTicket";
+import { formatRaceEventDate } from "./raceDates";
+import { raceDistanceLabel } from "./raceBrowse";
 import { rememberRaceCover } from "./raceCover";
 import { useRaceEventOverrides } from "./raceEventOverrides";
 import {
@@ -31,7 +32,7 @@ import { cn } from "@/lib/utils";
  * passed (`planGroupRace`); the weekly challenge's card leads instead.
  * The weeks are counted from the viewer's own today to their race day.
  *
- * The date and distance sit on the ticket below the race's own photo.
+ * The date and distance sit with the location on the photograph.
  */
 /** The scrim PhotoCaption draws: full behind the words, fading out over
  *  the 2.5rem above them. */
@@ -109,7 +110,11 @@ export default function RaceHero() {
           <p
             className={`text-sm font-medium ${photo ? "text-white/85" : "text-muted-foreground"}`}
           >
+            <InlineNumerals>{formatRaceEventDate(race.event)}</InlineNumerals>
+            {" · "}
             {race.event.city} {race.event.countryFlag}
+            {" · "}
+            {raceDistanceLabel(race.event)}
           </p>
           {group && (
             <p
@@ -120,7 +125,6 @@ export default function RaceHero() {
           )}
         </div>
       </div>
-      <RaceTicketStub event={race.event} />
     </Link>
   );
 }

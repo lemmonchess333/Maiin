@@ -225,7 +225,7 @@ export const SPACE_DEFS: SpaceDef[] = [
   {
     id: "london-marathon",
     name: "London Marathon",
-    tagline: "Training for the capital’s 26.2? This is your crew.",
+    tagline: "London Marathon training, travel and race day.",
     kind: "race",
     accent: "running",
     icon: "flag",

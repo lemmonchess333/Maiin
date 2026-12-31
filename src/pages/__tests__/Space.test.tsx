@@ -230,8 +230,12 @@ it("requires London's assigned day and sends that day to the training editor", a
     "213 days to go"
   );
   expect(train).toBeEnabled();
-  expect(document.querySelector(".race-ticket-stub")).toHaveTextContent(
-    /24–25 Apr.*2027/
+  expect(document.querySelector(".race-ticket-stub")).toBeNull();
+  const cover = document.querySelector(".photo-hero--short");
+  expect(cover).toHaveTextContent("Marathon · London");
+  expect(cover).not.toHaveTextContent(/24–25 Apr/);
+  expect(screen.getByTestId("race-days-to-go").parentElement).toHaveTextContent(
+    "24–25 April 2027"
   );
   fireEvent.click(screen.getByRole("radio", { name: "Discussion" }));
   expect(await screen.findByRole("radio", { name: "Posts" })).toHaveAttribute(

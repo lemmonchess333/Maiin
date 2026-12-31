@@ -73,6 +73,7 @@ import PerformanceSection from "@/components/analytics/PerformanceSection";
 import ProgressStory, { StoryRows } from "@/components/analytics/ProgressStory";
 import TrainingLoadFold from "@/components/analytics/TrainingLoadFold";
 import { progressStory, STORY_DAYS } from "@/lib/progressStory";
+import { showsLiftCount } from "@/lib/progressStoryWords";
 import { keepStoryPicture, storyBodyExpected } from "@/lib/progressStoryMemory";
 import { useReadAnswer } from "@/hooks/useReadAnswer";
 import { sessionWeek } from "@/lib/sessionWeek";
@@ -1140,56 +1141,6 @@ export default function History() {
     () => weeklySetCounts(workouts, range.todayKey),
     [workouts, range.todayKey]
   );
-  const deeperRows = useMemo(() => {
-    const line = runningLine({
-      pace: runningInsight.pace.rows,
-      longest: runningInsight.longest,
-      unit,
-    });
-    return goDeeperRows({
-      lifting: liftingRow({
-        progress: liftingInsight.progress,
-        moved: liftingInsight.moved,
-        musclesOnTarget,
-        weeklySets,
-      }),
-      running: {
-        line,
-        series: runningSeries({
-          runs,
-          sinceKey: range.sinceKey,
-          easy: !!line?.startsWith("Easy"),
-        }),
-      },
-      bodyLine: bodyLine({
-        kgPerWeek: currentWeightRate(bodyweight.points)?.kgPerWeek ?? null,
-        unit: resolveBodyWeightUnit(profile?.preferredWeightUnit),
-        hideNumber: !!profile?.hideWeightNumber,
-      }),
-      foodLine: foodLine({
-        daysLogged: nutrition.daysLogged,
-        rangeDays: nutrition.days,
-      }),
-      trends: trendRows,
-    });
-  }, [
-    liftingInsight.progress,
-    liftingInsight.moved,
-    musclesOnTarget,
-    weeklySets,
-    runningInsight.pace.rows,
-    runningInsight.longest,
-    runs,
-    range.sinceKey,
-    unit,
-    bodyweight.points,
-    profile?.preferredWeightUnit,
-    profile?.hideWeightNumber,
-    nutrition.daysLogged,
-    nutrition.days,
-    trendRows,
-  ]);
-
   /* The story the overview opens with (`progressStory`): the last four
      weeks against the four before, whatever range the pill shows, so
      choosing a range never changes what the page says about the person.
@@ -1266,6 +1217,76 @@ export default function History() {
     range.todayKey,
     weightDown,
   ]);
+  const countInSummary = showsLiftCount(story);
+  const featuredRun =
+    countInSummary && story?.run?.kind === "longest" ? story.run.runId : null;
+  const deeperRows = useMemo(() => {
+    // If the summary already names this exact run, use the row for the
+    // same time total as the Running page. Preserve a different range's best.
+    const repeated =
+      featuredRun !== null && runningInsight.longest?.runId === featuredRun;
+    const line = runningLine({
+      pace: runningInsight.pace.rows,
+      longest: repeated ? null : runningInsight.longest,
+      unit,
+    });
+    return goDeeperRows({
+      lifting: liftingRow({
+        progress: liftingInsight.progress,
+        moved: liftingInsight.moved,
+        countInSummary,
+        musclesOnTarget,
+        weeklySets,
+      }),
+      running: {
+        line,
+        activity: repeated
+          ? {
+              count: runningTotals.runCount,
+              days: rangeDays,
+              seconds: runningInsight.seconds,
+            }
+          : undefined,
+        series: runningSeries({
+          runs,
+          sinceKey: range.sinceKey,
+          easy: !!line?.startsWith("Easy"),
+        }),
+      },
+      bodyLine: bodyLine({
+        kgPerWeek: currentWeightRate(bodyweight.points)?.kgPerWeek ?? null,
+        unit: resolveBodyWeightUnit(profile?.preferredWeightUnit),
+        hideNumber: !!profile?.hideWeightNumber,
+      }),
+      foodLine: foodLine({
+        daysLogged: nutrition.daysLogged,
+        rangeDays: nutrition.days,
+      }),
+      trends: trendRows,
+    });
+  }, [
+    countInSummary,
+    featuredRun,
+    rangeDays,
+    runningTotals.runCount,
+    runningInsight.seconds,
+    liftingInsight.progress,
+    liftingInsight.moved,
+    musclesOnTarget,
+    weeklySets,
+    runningInsight.pace.rows,
+    runningInsight.longest,
+    runs,
+    range.sinceKey,
+    unit,
+    bodyweight.points,
+    profile?.preferredWeightUnit,
+    profile?.hideWeightNumber,
+    nutrition.daysLogged,
+    nutrition.days,
+    trendRows,
+  ]);
+
   const waitsAsBody = useMemo(() => storyBodyExpected(uid), [uid]);
   const storyPicture = story?.picture.kind;
   useEffect(() => {

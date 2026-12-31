@@ -115,9 +115,8 @@ describe("the race hero", () => {
       screen.getByText("Manchester Marathon", { selector: "p" })
     ).toBeInTheDocument();
     expect(link.textContent).toContain("Manchester");
-    expect(link.querySelector(".race-ticket-stub")).toHaveTextContent(
-      "Marathon"
-    );
+    expect(link).toHaveTextContent(/Manchester 🇬🇧 · Marathon/);
+    expect(link.querySelector(".race-ticket-stub")).toBeNull();
   });
 
   it("hands the tapped photo's position to that destination only once", async () => {
