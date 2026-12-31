@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { lazy, Suspense, useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import {
+  Link,
+  MemoryRouter,
+  Routes,
+  Route,
+  useNavigate,
+} from "react-router-dom";
 import Layout from "../Layout";
 import { preloadTab } from "@/lib/preloadTab";
 
@@ -349,6 +355,53 @@ describe("Layout — primary tab keep-alive", () => {
       </button>
     );
   }
+
+  it("keeps the overview position separate from a Progress page and its range", () => {
+    function Progress() {
+      const navigate = useNavigate();
+      return (
+        <>
+          <Link to="/history?view=body">Body page</Link>
+          <Link to="/history?view=body&range=1W" replace>
+            Change period
+          </Link>
+          <button onClick={() => navigate(-1)}>Back to overview</button>
+        </>
+      );
+    }
+    authState.uid = "progress-position";
+    vi.stubGlobal("scrollY", 0);
+    try {
+      render(
+        <MemoryRouter initialEntries={["/history"]}>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/history" element={<Progress />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      );
+      vi.stubGlobal("scrollY", 750);
+      fireEvent.scroll(window);
+      fireEvent.click(screen.getByText("Body page"));
+      expect(window.scrollTo).toHaveBeenLastCalledWith({
+        top: 0,
+        behavior: "instant",
+      });
+      vi.stubGlobal("scrollY", 285);
+      fireEvent.scroll(window);
+      vi.mocked(window.scrollTo).mockClear();
+      fireEvent.click(screen.getByText("Change period"));
+      expect(window.scrollTo).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByText("Back to overview"));
+      expect(window.scrollTo).toHaveBeenLastCalledWith({
+        top: 750,
+        behavior: "instant",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it("preserves primary tab state when switching tabs and returning", () => {
     render(
