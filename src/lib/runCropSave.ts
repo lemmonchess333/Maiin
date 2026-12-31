@@ -7,8 +7,8 @@
  * before the crop, its shoe and that shoe's total, so two phones cropping
  * or tagging at once cannot add or take the same kilometres twice. The
  * shoe moves by the difference the crop made, by the rule the shoe picker
- * (`runShoe.ts`) and the mileage recount (`useShoes`) share: only a run
- * that counts toward distance, and only an active shoe.
+ * and a delete share (`shoeMileage.ts`): only a run that counts toward
+ * distance, and only an active shoe.
  *
  * What the server derives from a run's track, its credits to challenges,
  * the community goal and lifetime distance, its segment efforts and its
@@ -25,26 +25,8 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { stripUndefined } from "@/lib/firestoreGuards";
-import { isVolumeEligible } from "@/lib/runStatsEligibility";
+import { countedMetres, shoeMovedBy } from "@/lib/shoeMileage";
 import type { CroppedRunStats } from "@/lib/runCrop";
-
-function roundTenth(value: number): number {
-  return Math.round(Math.max(0, value) * 10) / 10;
-}
-
-const finite = (value: unknown): number =>
-  typeof value === "number" && Number.isFinite(value) ? value : 0;
-
-/** The run as it counts toward distance, from a stored document. */
-function countedMetres(run: Record<string, unknown>): number {
-  const counted = isVolumeEligible({
-    distance: finite(run.distance),
-    duration: finite(run.duration),
-    isInvalid: run.isInvalid === true,
-    savedAnyway: run.savedAnyway === true,
-  });
-  return counted ? finite(run.distance) : 0;
-}
 
 /** What `saveCroppedRun` wrote, for the toast and the tests. */
 export interface CroppedRunSaved {
@@ -121,23 +103,11 @@ export async function saveCroppedRun(
     const shoeData = shoe?.exists()
       ? (shoe.data() as Record<string, unknown>)
       : null;
-    if (shoeRef && shoeData && shoeData.retired !== true && deltaKm !== 0) {
-      const total = roundTenth(finite(shoeData.totalKm) + deltaKm);
-      const maxKm = finite(shoeData.maxKm);
-      const pct = maxKm > 0 ? total / maxKm : 0;
-      tx.update(
-        shoeRef,
-        deltaKm < 0
-          ? // Below a line again, the warning may come back when it is
-            // crossed, as when the picker takes a run off a shoe.
-            {
-              totalKm: total,
-              alert85Shown: pct >= 0.85,
-              alert100Shown: pct >= 1,
-            }
-          : { totalKm: total }
-      );
-      shoeKm = total - finite(shoeData.totalKm);
+    const moved = shoeData && shoeMovedBy(shoeData, deltaKm);
+    if (shoeRef && moved) {
+      tx.update(shoeRef, moved);
+      const had = shoeData?.totalKm;
+      shoeKm = moved.totalKm - (typeof had === "number" ? had : 0);
     }
     return { shoeKm, heartRateRemoved };
   });

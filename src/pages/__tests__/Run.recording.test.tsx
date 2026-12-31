@@ -1851,6 +1851,26 @@ describe("interrupted manual distance entry", () => {
     expect(readStoredRun("recording-test")).toBeNull();
   });
 
+  /* Stopping the clock renders the page once more before it leaves, as the
+     router's own transition does here, and that render wrote the run back:
+     Home then offered the discarded run to be resumed. */
+  it("leaves nothing to resume when an outdoor run is discarded while moving", async () => {
+    const { view } = await resumeFromSnapshot("active");
+    h.timer.elapsed = 1200;
+    h.gps.distance = 4000;
+    view.rerender(tree());
+    expect(readStoredRun("recording-test")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    fireEvent.click(
+      within(
+        screen.getByRole("alertdialog", { name: "Discard this run?" })
+      ).getByRole("button", { name: "Discard" })
+    );
+    view.rerender(tree());
+    act(() => vi.advanceTimersByTime(5000));
+    expect(readStoredRun("recording-test")).toBeNull();
+  });
+
   it("starts a new manual run with an empty draft after replacing the previous run", async () => {
     const seed = saveInterruptedRun("active", { activityType: "manual" });
     expect(

@@ -184,12 +184,20 @@ export function useLiveGhostOffer({
     if (fetchedRecentForRef.current === readKey) return;
     fetchedRecentForRef.current = readKey;
     let cancelled = false;
-    void readRecentRunTraces(uid, routeRuns).then(({ runs }) => {
+    let answered = false;
+    void readRecentRunTraces(uid, routeRuns).then(({ runs, known }) => {
       if (cancelled) return;
+      // A read that failed is asked again the next time this runs: a switch
+      // to the treadmill and back, or a start cancelled.
+      answered = known;
+      if (!known) fetchedRecentForRef.current = null;
       setRecentCache({ uid, runs });
     });
     return () => {
       cancelled = true;
+      // Left before it answered, the read is still to be made.
+      if (!answered && fetchedRecentForRef.current === readKey)
+        fetchedRecentForRef.current = null;
     };
   }, [uid, enabled, fromFollowRun, hasWarmFix, routeRuns]);
 

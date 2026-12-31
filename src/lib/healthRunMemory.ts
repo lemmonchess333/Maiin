@@ -25,6 +25,7 @@ import {
   getDocFromServer,
   writeBatch,
   type DocumentReference,
+  type WriteBatch,
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { setDocGuarded } from "./firestoreWrite";
@@ -158,7 +159,9 @@ export function saveRunImportChoice(uid: string, choice: RunImportChoice) {
 export async function removeHealthRun(
   uid: string,
   workoutId: string,
-  run: DocumentReference
+  run: DocumentReference,
+  /** Goes in the same commit: the shoe's distance, on a delete. */
+  alongside?: (batch: WriteBatch) => void
 ): Promise<void> {
   markJudged(uid, [workoutId]);
   dropAddedHealthRuns(uid, [run.id]);
@@ -169,5 +172,6 @@ export async function removeHealthRun(
     { merge: true }
   );
   batch.delete(run);
+  alongside?.(batch);
   await batch.commit();
 }

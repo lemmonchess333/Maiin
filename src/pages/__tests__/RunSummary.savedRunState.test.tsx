@@ -26,6 +26,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { RUN } from "@/test/journeyScreens";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -216,9 +217,12 @@ import {
   clearHeartRateSessionsForUser,
   pauseMoving,
 } from "@/lib/heartRateSession";
+import * as firestoreWrite from "@/lib/firestoreWrite";
 import {
   allPaths,
+  deferReads,
   flushSnapshots,
+  readDoc,
   readsAt,
   releaseAllReads,
   resetFirestore,
@@ -730,6 +734,56 @@ describe("RunSummary — Save", () => {
     await screen.findByRole("button", { name: RUN.done });
     await waitFor(expectCard);
     expect(queued()).toHaveLength(1);
+  });
+
+  it("says it was the first run when the history answers after Save", async () => {
+    online.mockReturnValue(true);
+    deferReads();
+    renderUnsaved();
+    fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
+    await screen.findByRole("button", { name: RUN.done });
+    expect(screen.queryByText(/first run/i)).toBeNull();
+    await act(async () => {
+      resumeReads();
+      releaseAllReads();
+    });
+    expect((await screen.findAllByText(/first run/i)).length).toBeGreaterThan(
+      0
+    );
+  });
+
+  it("leaves on Done at once with a note still to send", async () => {
+    online.mockReturnValue(true);
+    render(
+      <MemoryRouter
+        initialEntries={[{ pathname: "/run-summary", state: savedRun() }]}
+      >
+        <Routes>
+          <Route path="/run-summary" element={<RunSummary />} />
+          <Route path="/program" element={<p>Train</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    fireEvent.change(await screen.findByLabelText("Run notes"), {
+      target: { value: "Felt strong" },
+    });
+    // The server's answer never comes: a slow connection.
+    const write = vi
+      .spyOn(firestoreWrite, "updateDocGuarded")
+      .mockReturnValue(new Promise(() => {}));
+    try {
+      fireEvent.click(screen.getByRole("button", { name: RUN.done }));
+      expect(await screen.findByText("Train")).toBeInTheDocument();
+      expect(
+        queued().at(-1) ?? readDoc("users/runner/runs/run-1")
+      ).toMatchObject(
+        queued().length
+          ? { id: "run-1", merge: true, data: { notes: "Felt strong" } }
+          : { notes: "Felt strong" }
+      );
+    } finally {
+      write.mockRestore();
+    }
   });
 
   it("queues the run, then shows it saved", async () => {

@@ -82,6 +82,56 @@ describe("deleteLoggedSession", () => {
     expect(queueHealthWorkoutDeletion).toHaveBeenCalledWith("u1", "r-1");
   });
 
+  describe("a deleted run's shoe", () => {
+    const run = (more: Record<string, unknown> = {}) => ({
+      "users/u1/runs/r-1": {
+        date: "2026-08-05",
+        distance: 6000,
+        duration: 1800,
+        shoeId: "s-1",
+        ...more,
+      },
+    });
+    const shoe = (more: Record<string, unknown> = {}) => ({
+      "users/u1/shoes/s-1": {
+        totalKm: 512,
+        maxKm: 600,
+        alert85Shown: true,
+        alert100Shown: false,
+        ...more,
+      },
+    });
+    const remove = () =>
+      deleteLoggedSession({ uid: "u1", kind: "run", id: "r-1" });
+
+    it("gives the run's distance back, and its warning with it", async () => {
+      seedFirestore({ ...run(), ...shoe() });
+      await remove();
+      expect(allPaths()).not.toContain("users/u1/runs/r-1");
+      expect(readDoc("users/u1/shoes/s-1")).toMatchObject({
+        totalKm: 506,
+        alert85Shown: false,
+      });
+    });
+
+    it("leaves the pair alone when the run never counted, or it is retired", async () => {
+      seedFirestore({ ...run({ isInvalid: true }), ...shoe() });
+      await remove();
+      expect(readDoc("users/u1/shoes/s-1")?.totalKm).toBe(512);
+      seedFirestore({ ...run(), ...shoe({ retired: true }) });
+      await remove();
+      expect(readDoc("users/u1/shoes/s-1")?.totalKm).toBe(512);
+    });
+
+    it("still deletes the run when its shoe cannot be read", async () => {
+      seedFirestore({ ...run(), ...shoe() });
+      failNextFirestore("getDoc", { path: "users/u1/shoes/s-1" });
+      await remove();
+      expect(unfiredFailures()).toEqual([]);
+      expect(allPaths()).not.toContain("users/u1/runs/r-1");
+    });
+  });
+
   it("takes a deleted run out of the history a run's page ranks against", async () => {
     forgetPlacingHistory();
     const at = new Date(2026, 7, 5);

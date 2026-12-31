@@ -20,8 +20,9 @@ import {
   serverTimestamp,
   Timestamp,
 } from "firebase/firestore";
-import { addDocGuarded, deleteDocGuarded } from "@/lib/firestoreWrite";
+import { setDocGuarded, deleteDocGuarded } from "@/lib/firestoreWrite";
 import { db } from "@/lib/firebase";
+import { settleWrite } from "@/lib/settleWrite";
 import { sampleRoute } from "./routeSegments";
 import { routeTotalDistance, type GPSPoint } from "@/lib/gps";
 
@@ -106,7 +107,8 @@ export async function saveRoute(
   const segmentStarts = sampled.flatMap((point, index) =>
     point.breakBefore && index > 0 ? [index] : []
   );
-  const ref = await addDocGuarded(collection(db, "users", uid, "savedRoutes"), {
+  const ref = doc(collection(db, "users", uid, "savedRoutes"));
+  const write = setDocGuarded(ref, {
     name: input.name,
     distanceMeters: Math.round(routeTotalDistance(input.points)),
     source: input.source,
@@ -116,6 +118,9 @@ export async function saveRoute(
     ...(segmentStarts.length ? { segmentStarts } : {}),
     createdAt: serverTimestamp(),
   });
+  // Without a signal Firestore keeps the route and sends it later; waiting
+  // for that left "Saving…" on the button until the phone was back online.
+  await settleWrite(write, { label: "saveRoute" });
   return ref.id;
 }
 
