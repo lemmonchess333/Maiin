@@ -1,18 +1,16 @@
-import { ArrowRight, Play } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import ResumeButton from "@/components/session/ResumeButton";
 import MetaLine from "@/components/ui/MetaLine";
-import { haptic } from "@/lib/haptic";
-import { unlockSpeech } from "@/lib/speechUnlock";
-import { cn } from "@/lib/utils";
-import { formatClock } from "@/utils/formatters";
 import type { SessionInProgress } from "@/lib/sessionsInFlight";
+import { standingWords } from "@/lib/sessionStanding";
+import { cn } from "@/lib/utils";
 
 /**
  * A session under way, said where the day's session is: "In progress ·
  * Pull B · 5 sets · 18:40" and Resume, as Hevy and Strong show a workout
- * left open. Home's session card and Train's day card draw it in place of
- * Start when the session under way is theirs, and on its own above them
- * when it is another.
+ * left open. Train's day card draws it in place of Start when the session
+ * under way is its own, and Home and Train on its own above their cards
+ * when it is another. Home's own cards say it in their own lines instead
+ * (`HeroInProgress`, and the compact card's kicker and button).
  *
  * On its own card the strip leaves the name out: the card's title already
  * says it. The figures are what was done, and stand still: time away from
@@ -38,43 +36,11 @@ export default function InProgressStrip({
   className?: string;
 }) {
   const isRun = session.sport === "run";
-  const reviewPending = isRun && session.reviewPending === true;
-  const hasTotal =
-    typeof session.totalSets === "number" && session.totalSets > 0;
-  const allSetsTicked =
-    !isRun &&
-    hasTotal &&
-    typeof session.sets === "number" &&
-    session.sets >= session.totalSets!;
-  const setsLabel =
-    hasTotal && typeof session.sets === "number"
-      ? `${session.sets}/${session.totalSets} sets`
-      : session.sets
-        ? `${session.sets} ${session.sets === 1 ? "set" : "sets"}`
-        : null;
-  const items = [
-    ...(onCard ? [] : [session.name]),
-    ...(setsLabel ? [setsLabel] : []),
-    formatClock(session.elapsedSeconds),
-  ];
-  const ctaLabel = reviewPending
-    ? "Review run"
-    : allSetsTicked
-      ? "Finish"
-      : "Resume";
-  const ctaAriaLabel = reviewPending
-    ? `Review ${session.name}`
-    : allSetsTicked
-      ? `Finish ${session.name}`
-      : `Resume ${session.name}`;
+  const { state, facts } = standingWords(session);
   return (
     <div
       role="group"
-      aria-label={
-        reviewPending
-          ? `${session.name} ready to review`
-          : `${session.name} in progress`
-      }
+      aria-label={`${session.name} ${state === "Ready to review" ? "ready to review" : "in progress"}`}
       className={cn(
         "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-card p-3",
         raised && "surface-flat",
@@ -91,35 +57,11 @@ export default function InProgressStrip({
             isRun ? "text-running-strong" : "text-lifting-strong"
           )}
         >
-          {reviewPending
-            ? "Ready to review"
-            : allSetsTicked
-              ? "Ready to finish"
-              : "In progress"}
+          {state}
         </p>
-        <MetaLine items={items} />
+        <MetaLine items={onCard ? facts : [session.name, ...facts]} />
       </div>
-      <Button
-        variant={isRun ? "sport" : "primary"}
-        aria-label={ctaAriaLabel}
-        leftIcon={
-          reviewPending || allSetsTicked ? (
-            <ArrowRight className="size-4" />
-          ) : (
-            <Play className="size-4 fill-current" />
-          )
-        }
-        className="pointer-events-auto shrink-0"
-        onClick={() => {
-          // A run carries on as its page opens, so its voice cues are
-          // unlocked inside this tap, as Start's are.
-          if (isRun && !reviewPending) unlockSpeech();
-          haptic();
-          onResume();
-        }}
-      >
-        {ctaLabel}
-      </Button>
+      <ResumeButton session={session} onResume={onResume} />
     </div>
   );
 }

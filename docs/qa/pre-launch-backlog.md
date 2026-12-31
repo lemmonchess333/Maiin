@@ -9942,6 +9942,49 @@ Known and left:
 - `largeText.capture.spec.ts` fails at 320 px on Social's "Bronze" and on Circle
   invite codes, and the notifications sheet can fail while its rows load.
 
+## Signing in and carrying on with a run (30 December 2026)
+
+From the owner's phone on 30 December: a Google sign-in failed as its sheet
+closed with the network fine, the account would not load until it was asked
+again, a run screen broke, and the run left behind could only be carried on
+without its coaching. The app now sends a dropped sign-in again, reads an
+account again by itself, starts itself afresh when a screen breaks twice or
+its code did not arrive, and always carries on a session's coaching. The
+steps it took are no longer listed on any screen a person uses; they go with
+the error report and stand on the hidden `/diagnostics` page.
+
+The owner's iPhone was in Lockdown Mode, which takes parts of the web view
+away. Without WebGL2, MapLibre 6 makes half a map, says nothing, and throws
+when the map is closed, which is the press of Start: `createMap.ts` now holds
+that in, and the run records without a map. Without IndexedDB, a sign-in was
+held in memory and any reload or launch signed the person out: it is now kept
+in localStorage too. On the web preview, Google and Apple open a window on a
+phone as on a computer; the redirect came back signed out.
+
+- [ ] **Sign in with Google and with Apple, three times each.** Sign out
+      between them, and once stay on Google's sheet for a minute. Passing:
+      Home opens every time with no "Network issue" and no list of steps.
+- [ ] **Sign in as the signal comes and goes.** Turn aeroplane mode on as
+      the Google sheet closes and off a few seconds later. Passing: it signs
+      in by itself, or says "Network issue" and the next try works; the
+      account opens without "Couldn't load your account", or that message
+      goes by itself once the signal is back.
+- [ ] **Close a run as it starts.** Start a planned run and swipe the app
+      away during the countdown or at 0:00, then open it. Passing: Home's
+      card says "In progress" on one row with Resume, and Resume goes on
+      with the run's steps and the coach's voice.
+- [ ] **Close an interval run in its third repeat, and Resume.** Passing: it
+      goes on in that repeat, and finishing says how the repeats went.
+- [ ] **Start a run straight after the app has been in the background.** Open
+      Run, go to another app for a few minutes, come back and tap Start.
+      Passing: the run starts and records every time, with its map or with
+      "Map unavailable" under the GPS chip.
+- [ ] **Use the app in Lockdown Mode.** Settings, Privacy & Security, Lockdown
+      Mode, with Tropos not turned off under Customize Web Sites. Sign in,
+      swipe the app away and open it, then start a run and finish it. Passing:
+      still signed in, "Map unavailable" where a map would be, the run
+      recorded and saved, and no "Couldn't load this screen".
+
 ## VoiceOver follows the app (30 December 2026)
 
 Focus was tested by keyboard in Chromium (`e2e/focusFollows.auth.spec.ts`).

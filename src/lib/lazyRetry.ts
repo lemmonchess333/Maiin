@@ -22,6 +22,18 @@ function answered<T>(code: T): Promise<T> {
   } as unknown as Promise<T>;
 }
 
+/** Whether an error is a screen's code not arriving, in any browser's words. */
+export function isChunkError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    message.includes("Failed to fetch dynamically imported module") ||
+    message.includes("Importing a module script failed") ||
+    message.includes("error loading dynamically imported module") ||
+    message.includes("Loading chunk") ||
+    message.includes("Loading CSS chunk")
+  );
+}
+
 /* Retry wrapper for lazy imports — handles stale cache serving old
    HTML that references chunk hashes that no longer exist after a
    deploy. Also catches "Failed to fetch dynamically imported module"
@@ -38,14 +50,6 @@ export function lazyRetry<T extends { default: ComponentType<any> }>(
   return lazy(() => {
     if (here.has(factory)) return answered(here.get(factory) as T);
     return factory().catch((err: unknown) => {
-      const message = err instanceof Error ? err.message : String(err);
-      const isChunkError =
-        message.includes("Failed to fetch dynamically imported module") ||
-        message.includes("Importing a module script failed") ||
-        message.includes("error loading dynamically imported module") ||
-        message.includes("Loading chunk") ||
-        message.includes("Loading CSS chunk");
-
       const isOffline =
         typeof navigator !== "undefined" && navigator.onLine === false;
 
@@ -53,7 +57,11 @@ export function lazyRetry<T extends { default: ComponentType<any> }>(
       // of reloading the page and interrupting an active recorder. When the
       // device is offline, clearing SW caches and reloading would brick the
       // cached shell into a browser offline screen, so rethrow locally instead.
-      if (isChunkError && options.reloadOnChunkError !== false && !isOffline) {
+      if (
+        isChunkError(err) &&
+        options.reloadOnChunkError !== false &&
+        !isOffline
+      ) {
         // Clear SW app caches (preserving form-art) so reload fetches fresh HTML
         if ("caches" in window) {
           caches

@@ -440,21 +440,21 @@ describe("Login — closing the Google or Apple sheet", () => {
     );
     await tap("Continue with Google");
     expect(screen.getByRole("alert")).toHaveTextContent(/Network issue/);
-    // The step list is for the iPhone, where nothing else can be inspected.
-    expect(screen.queryByText("Details")).toBeNull();
   });
 
-  it("on the iPhone, a failed sign-in offers what each step did", async () => {
+  /* The owner's phone, 30 December 2026: a dropped sign-in listed every
+     step the app had taken, under Details. */
+  it("on the iPhone it says no more than that", async () => {
     h.native = true;
-    traceBoot("Firebase: failed after 30012 ms (auth/network-request-failed)");
+    traceBoot("Firebase: failed after 1359 ms (auth/network-request-failed)");
     h.signInWithGoogle.mockRejectedValueOnce(
       new Error("Firebase: Error (auth/network-request-failed).")
     );
     await tap("Continue with Google");
-    fireEvent.click(screen.getByText("Details"));
-    expect(
-      screen.getByRole("list", { name: "What Tropos has done so far" })
-    ).toHaveTextContent("auth/network-request-failed");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^Network issue\. Check your connection and try again$/
+    );
+    expect(screen.queryByText("Details")).toBeNull();
   });
 });
 

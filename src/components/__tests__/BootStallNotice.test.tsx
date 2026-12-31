@@ -18,9 +18,8 @@ it("says nothing while starting is quick", async () => {
   expect(screen.queryByText("Tropos is taking a while to start")).toBeNull();
 });
 
-it("shows the steps so far once starting has taken too long, and the ones after", async () => {
+it("offers to try again once starting has taken too long, without the steps", async () => {
   vi.useFakeTimers();
-  traceBoot("App code started");
   traceBoot("Waiting for sign-in to answer");
   render(<BootStallNotice />);
   await act(async () => {
@@ -29,14 +28,7 @@ it("shows the steps so far once starting has taken too long, and the ones after"
   expect(
     screen.getByText("Tropos is taking a while to start")
   ).toBeInTheDocument();
-  const list = screen.getByRole("list", {
-    name: "What Tropos has done so far",
-  });
-  expect(list.textContent).toContain("App code started");
-  expect(list.textContent).toContain("Waiting for sign-in to answer");
-  await act(async () => {
-    traceBoot("Unhandled: Error: auth/network-request-failed");
-  });
-  expect(list.textContent).toContain("auth/network-request-failed");
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  // What the app did is for us, not for the person waiting.
+  expect(screen.queryByText(/Waiting for sign-in to answer/)).toBeNull();
 });

@@ -281,6 +281,7 @@ import {
   refusedForExistingPlan,
   startSetupSave,
 } from "@/lib/setupSave";
+import { restartApp } from "@/lib/restartApp";
 import { pathAfterSetup } from "@/lib/trialOffer";
 import { trackSetupStarted } from "@/lib/firstRunEvents";
 import type { PickedRace } from "@/components/onboarding/SetupRacePicker";
@@ -2032,7 +2033,7 @@ export default function Onboarding() {
         // Re-read the completed profile on Home. The server-stamped journey
         // marker selects the same first visit after this recovery reload.
         // Preserve the hosting basename.
-        window.location.assign(import.meta.env.BASE_URL || "/");
+        restartApp();
         return;
       }
 

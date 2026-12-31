@@ -1,5 +1,7 @@
 import { Component, type ReactNode } from "react";
 import { captureError } from "@/lib/errorReporting";
+import { isChunkError } from "@/lib/lazyRetry";
+import { restartApp } from "@/lib/restartApp";
 import { Button } from "@/components/ui/Button";
 
 interface Props {
@@ -29,6 +31,21 @@ export default class RouteErrorBoundary extends Component<Props, State> {
     // componentStack via the built-in React overlay.
     captureError(error, "component", { componentStack: info.componentStack });
   }
+
+  private triedAgain = false;
+
+  /** Draws the screen again. A screen whose code did not arrive keeps that
+   *  failure for as long as the page is open (`React.lazy`), and one that
+   *  broke twice will not mend by being drawn a third time, so those start
+   *  the app again instead. */
+  private tryAgain = () => {
+    if (this.triedAgain || isChunkError(this.state.error)) {
+      window.location.reload();
+      return;
+    }
+    this.triedAgain = true;
+    this.setState({ hasError: false, error: null });
+  };
 
   render() {
     if (this.state.hasError) {
@@ -70,19 +87,10 @@ export default class RouteErrorBoundary extends Component<Props, State> {
             </h2>
             <p className="text-sm text-muted-foreground">{errorText}</p>
             <div className="flex flex-wrap gap-2 justify-center">
-              <Button
-                variant="secondary"
-                onClick={() => this.setState({ hasError: false, error: null })}
-              >
+              <Button variant="secondary" onClick={this.tryAgain}>
                 Try again
               </Button>
-              <Button
-                onClick={() => {
-                  window.location.href = import.meta.env.BASE_URL;
-                }}
-              >
-                Go home
-              </Button>
+              <Button onClick={() => restartApp()}>Go home</Button>
             </div>
           </div>
         </div>

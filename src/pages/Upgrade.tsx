@@ -95,7 +95,6 @@ import Card from "@/components/ui/Card";
 import IconButton from "@/components/ui/IconButton";
 import BackButton from "@/components/ui/BackButton";
 import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
-import StepDetails from "@/components/StepDetails";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import PlanPicker from "@/components/paywall/PlanPicker";
 import RenewalDisclosure from "@/components/paywall/RenewalDisclosure";
@@ -844,7 +843,6 @@ export default function Upgrade() {
             platform={platform}
             withTrial={withTrial}
           />
-          <StepDetails failed={!!error} waiting={loading} />
 
           {footer}
 
