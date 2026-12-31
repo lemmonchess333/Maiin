@@ -15,6 +15,7 @@ import {
 import {
   canChooseLiveGhost,
   followRouteGhost,
+  FREE_ROUTE_RUNS,
   liveGhostRun,
   nearbyRouteGhosts,
   type NearbyRouteGhost,
@@ -27,8 +28,15 @@ import {
   type RaceGhostRun,
 } from "@/lib/raceGhost";
 
+/** How many recent runs a Pro account's familiar routes are found in. */
+const ROUTE_RUNS = 60;
+
 export interface UseLiveGhostOfferArgs {
   uid: string | null | undefined;
+  /** Pro or in a trial. Without it a route or race run before is still
+   *  found, so the page can say what Pro would do there, and nothing is
+   *  raced (owner, 31 December 2026). */
+  isPro: boolean;
   /** True while on the pre-start waiting screens outdoors (false on treadmill
    *  or once the run has started). */
   enabled: boolean;
@@ -80,9 +88,15 @@ export interface LiveGhostOfferState {
  *
  * Offline or failed reads degrade quietly to no offer (or, for "Run this route
  * again", to racing the passed-in run itself).
+ *
+ * Racing live is Pro; the ghost in Replay and the flyover after a run is free
+ * (`useRouteHistory`). A free account reads less, since all it is shown is
+ * one line: the last few runs to know a route, and none for "Run this route
+ * again", whose run came with it.
  */
 export function useLiveGhostOffer({
   uid,
+  isPro,
   enabled,
   warmPoint,
   followRun,
@@ -116,7 +130,7 @@ export function useLiveGhostOffer({
   // Follow-route mode: read runs within the route's distance band to find
   // whether the runner has a faster best or newer last on this route.
   useEffect(() => {
-    if (!uid || !enabled || !validFollow) return;
+    if (!uid || !isPro || !enabled || !validFollow) return;
     let cancelled = false;
     void readRunTraces(uid, routeDistanceBand(validFollow.distance)).then(
       ({ runs }) => {
@@ -130,7 +144,7 @@ export function useLiveGhostOffer({
     return () => {
       cancelled = true;
     };
-  }, [uid, enabled, validFollow]);
+  }, [uid, isPro, enabled, validFollow]);
 
   // Same-race mode (Run32 step 3): single-field equality read on the runner's
   // own runs of this catalogue race.
@@ -162,19 +176,22 @@ export function useLiveGhostOffer({
   // Nearby-start auto-discovery mode: one bounded read of recent traced runs
   // once a warm outdoor GPS fix exists.
   const hasWarmFix = warmPoint !== null;
+  const routeRuns = isPro ? ROUTE_RUNS : FREE_ROUTE_RUNS;
   useEffect(() => {
     if (!uid || !enabled || fromFollowRun || !hasWarmFix) return;
-    if (fetchedRecentForRef.current === uid) return;
-    fetchedRecentForRef.current = uid;
+    // Once per account, and again if Pro starts while the page is open.
+    const readKey = `${uid}:${routeRuns}`;
+    if (fetchedRecentForRef.current === readKey) return;
+    fetchedRecentForRef.current = readKey;
     let cancelled = false;
-    void readRecentRunTraces(uid, 60).then(({ runs }) => {
+    void readRecentRunTraces(uid, routeRuns).then(({ runs }) => {
       if (cancelled) return;
       setRecentCache({ uid, runs });
     });
     return () => {
       cancelled = true;
     };
-  }, [uid, enabled, fromFollowRun, hasWarmFix]);
+  }, [uid, enabled, fromFollowRun, hasWarmFix, routeRuns]);
 
   const raceOffer = useMemo<RaceGhostOffer | null>(() => {
     if (!enabled || !activeRaceId) return null;
@@ -216,7 +233,8 @@ export function useLiveGhostOffer({
   const [selectedIndex, setSelectedIndex] = useState(0);
   // Default ON when arriving from "Run this route again"; opt-in when
   // standing at a familiar start or on race day.
-  const [racing, setRacing] = useState(fromFollowRun);
+  const [wantsRace, setRacing] = useState(fromFollowRun);
+  const racing = isPro && wantsRace;
   const [choice, setChoice] = useState<GhostChoice>("best");
 
   const safeIndex =

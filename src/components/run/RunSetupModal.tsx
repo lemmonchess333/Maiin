@@ -81,7 +81,7 @@ function presetChipClass(selected: boolean): string {
   return cn(
     "min-h-11 px-2.5 rounded-xl text-xs border text-center transition-[transform,background-color,color,border-color] active:scale-[0.97] chip-edge focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
     selected
-      ? "bg-segment-selected font-semibold text-foreground border-transparent"
+      ? "bg-segment-selected font-semibold text-segment-selected-foreground border-transparent"
       : "bg-muted font-medium text-muted-foreground border-border/50 dark:border-transparent"
   );
 }

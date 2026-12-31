@@ -68,6 +68,9 @@ export type PaywallSource =
   /** A half, marathon or ultra plan past its free first week: Home's run
    *  card or Train's (whole-app grill Q85, Run27 (18)). */
   | "race_plan"
+  /** The Run page's line on a route or in a race run before (owner, 31
+   *  December 2026). */
+  | "live_ghost"
   | "unknown";
 
 export interface PaywallEventMetadata {

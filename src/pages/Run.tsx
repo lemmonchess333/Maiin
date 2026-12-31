@@ -123,9 +123,11 @@ import { hudTextSize } from "../components/run/runHudTypography";
 import PaceZoneBar from "../components/run/PaceZoneBar";
 import { useGpsWarmup } from "@/hooks/useGpsWarmup";
 import GhostDeltaChip from "../components/run/GhostDeltaChip";
+import LiveGhostHint from "../components/run/LiveGhostHint";
 import LiveGhostOffer from "../components/run/LiveGhostOffer";
 import RouteSetupSection from "../components/run/RouteSetupSection";
 import { useLastRunTrace } from "@/hooks/useLastRunTrace";
+import { useDismissOnce } from "@/hooks/useDismissOnce";
 import { useLiveGhostOffer } from "@/hooks/useLiveGhostOffer";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
@@ -407,6 +409,7 @@ export default function Run() {
   const gps = useGPS(timer.elapsed);
   const wakeLock = useWakeLock();
   const { user, profile, updateProfile } = useAuth();
+  const { isPro } = useSubscription();
   const { prefs: connectedPrefs } = useConnectedTrainingPrefs();
   // The account's privacy zones, from the server, before the run starts
   // (usually at home, with a signal). A run is saved only with its zones
@@ -596,9 +599,18 @@ export default function Run() {
     const isRaceUrl = searchParams.get("type") === "race";
     return isRaceDay || isRaceUrl ? goal : null;
   }, [profile?.raceGoal, searchParams, launchToday]);
+  // Racing live is Pro (owner, 31 December 2026). A free account who has put
+  // the line about it away reads nothing for it.
+  const { dismissed: ghostHintGone, dismiss: dismissGhostHint } =
+    useDismissOnce("tropos-run-ghost-hint");
   const ghostOffer = useLiveGhostOffer({
     uid: runnerUid,
-    enabled: phase === "waiting" && launchPlace === "outdoor",
+    isPro,
+    enabled:
+      phase === "waiting" &&
+      launchPlace === "outdoor" &&
+      !!profile &&
+      (isPro || !ghostHintGone),
     warmPoint: gps.warmPoint,
     followRun,
     raceEventSpaceId: todayCatalogueRace?.eventSpaceId ?? null,
@@ -1476,7 +1488,6 @@ export default function Run() {
         }
       : null;
 
-  const { isPro } = useSubscription();
   const launchIsHardRun = isScheduledHardRun(launchWorkout);
   const checkLaunchReadiness =
     phase === "waiting" && canFastLaunch && launchIsHardRun;
@@ -3205,7 +3216,18 @@ export default function Run() {
       ? [...ghostOffer.chosenGhost.points]
       : null);
   const ghostOfferCard =
-    ghostOffer.raceOffer || ghostOffer.activeRoute ? (
+    !ghostOffer.raceOffer && !ghostOffer.activeRoute ? null : !isPro ? (
+      ghostHintGone ? null : (
+        <LiveGhostHint
+          raceName={
+            ghostOffer.raceOffer
+              ? ghostOffer.raceOffer.raceName || "this race"
+              : null
+          }
+          onDismiss={dismissGhostHint}
+        />
+      )
+    ) : (
       <LiveGhostOffer
         routes={ghostOffer.routes}
         selectedIndex={ghostOffer.selectedIndex}
@@ -3218,7 +3240,7 @@ export default function Run() {
         onChoiceChange={ghostOffer.setChoice}
         canChoose={ghostOffer.canChoose}
       />
-    ) : null;
+    );
 
   return (
     /* Not inside Layout, so nothing else pads it: every phase starts under
@@ -3669,7 +3691,9 @@ export default function Run() {
                                 gapSec: liveGhostSnap.gapSec,
                                 choice: activeGhost.choice,
                               }
-                            : ghostOffer.fromFollowRun
+                            : // The gap against a loaded route's own times is
+                              // the same race, so it is Pro too.
+                              ghostOffer.fromFollowRun || !isPro
                               ? { onRoute: false, gapSec: null, choice: "best" }
                               : null
                         }

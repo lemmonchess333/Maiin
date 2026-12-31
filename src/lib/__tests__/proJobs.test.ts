@@ -12,6 +12,7 @@ const NOW = new Date(2026, 8, 28);
 const looker = (over: Partial<ProLooker> = {}): ProLooker => ({
   asked: null,
   proRace: false,
+  runs: false,
   readsMeals: false,
   refusedAi: false,
   pinnedTarget: false,
@@ -34,6 +35,16 @@ describe("orderProJobs", () => {
     );
     // Without one it is the last thing they need.
     expect(orderProJobs(looker()).at(-1)).toBe("race_plan");
+  });
+
+  it("a runner meets racing their best before meals and macros, a lifter after", () => {
+    const place = (runs: boolean, job: "ai_meals" | "live_ghost") =>
+      orderProJobs(looker({ runs })).indexOf(job);
+    expect(place(true, "live_ghost")).toBeLessThan(place(true, "ai_meals"));
+    expect(place(false, "live_ghost")).toBeGreaterThan(
+      place(false, "ai_meals")
+    );
+    expect(orderProJobs(looker({ asked: "live_ghost" }))[0]).toBe("live_ghost");
   });
 
   it("someone whose meals AI already reads: the meals", () => {
@@ -91,6 +102,7 @@ describe("orderProJobs", () => {
             expect([...jobs].sort()).toEqual([
               "adaptive_target",
               "ai_meals",
+              "live_ghost",
               "long_charts",
               "race_plan",
               "readiness",
@@ -146,6 +158,8 @@ describe("proLooker", () => {
     expect(read({ ...lifter, createdAt: since(120) }).longHistory).toBe(true);
     expect(read({ ...lifter, createdAt: since(60) }).longHistory).toBe(false);
     expect(read(lifter).longHistory).toBe(false);
+    expect(read(lifter).runs).toBe(false);
+    expect(read({ athleteType: "Runner" }).runs).toBe(true);
   });
 
   it("holds for nobody signed in", () => {

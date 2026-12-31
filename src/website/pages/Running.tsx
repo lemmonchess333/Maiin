@@ -73,7 +73,7 @@ export default function Running() {
         checkClass="text-running-strong"
         points={[
           "Spoken splits and pace alerts while you run",
-          "Plan a route and run it again against your last time",
+          "Run a route again and see how you did against your best",
           "Segments timed against the people you follow",
         ]}
         picture={
