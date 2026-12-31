@@ -1,6 +1,7 @@
 /** Saved race-row reconciliation. The load path repairs current-week template
- * mismatches; auto-rollover owns older weeks and their history. Callers carry
- * completions and the original block's week count through regeneration. */
+ * mismatches; auto-rollover owns older weeks and their history. The rebuild
+ * keeps completions and the original block's week count
+ * (`regenerateRacePlan`). */
 
 import {
   localWeekKey,

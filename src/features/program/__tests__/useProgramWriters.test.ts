@@ -158,6 +158,7 @@ import {
   releaseAllReads,
   readsAt,
 } from "@/test/firestoreHarness";
+import { savedRunDoc } from "@/test/sessionFixtures";
 import {
   clearStoredRun,
   RUN_RESUME_SCHEMA_VERSION,
@@ -1157,6 +1158,55 @@ describe("Run19 — a race week built partway through plans no run before today 
     expect(beforeToday(saved)).toEqual([done]);
   });
 
+  it("the load that rebuilds a stale race week counts a run already saved as done", async () => {
+    mockProfile = runner();
+    const week = localWeekKey();
+    const today = localDateString();
+    // Today's long run, run and saved. A saved run leaves its row "planned".
+    const longRun: ScheduledRunDay = {
+      id: "runday_long",
+      dayIndex: 6,
+      templateId: "long_12k",
+      type: "long",
+      completed: false,
+      status: "planned",
+      date: today,
+      weekKey: week,
+    };
+    const strayRace: ScheduledRunDay = {
+      id: "runday_stray_race",
+      dayIndex: 0,
+      templateId: "10k_race",
+      type: "race",
+      completed: false,
+      status: "planned",
+      date: localDateString(addLocalDays(parseLocalDate(week), 6)),
+      weekKey: week,
+    };
+    seedProgram(
+      programDoc({
+        runDays: [longRun, strayRace],
+        runPlan: runPlanOf(mockProfile),
+      })
+    );
+    seedFirestore({
+      "users/test-user-1/runs/r1": savedRunDoc(today, {
+        distance: 12_000,
+        duration: 4500,
+        templateId: "long_12k",
+      }),
+    });
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false), {
+      timeout: 2000,
+    });
+    const { runDays } = lastSaved();
+    expect(runDays!.some((d) => d.id === strayRace.id)).toBe(false);
+    // Its row stays, and Sunday does not ask for the long run again.
+    expect(runDays!.filter((d) => d.date === today)).toEqual([longRun]);
+    expect(runDays!.filter((d) => d.type === "long")).toEqual([longRun]);
+  });
+
   /** This week's Monday run done and Wednesday's skipped, each on its own
    *  session, as the layout tests below seed them. */
   function seededWeek() {
@@ -1392,7 +1442,17 @@ describe("H9 — a change of lift days keeps the run plan where it is", () => {
       weeklyRunDaysTarget: 3,
     });
     const built = regenerateRacePlan({
-      record: null,
+      record: {
+        runPlan: {
+          mode: "race_prep",
+          raceGoal,
+          currentWeek: 9,
+          totalWeeks: 16,
+          blockInputs,
+          completedRaces,
+        },
+      },
+      week: "stays",
       profile: mockProfile as never,
       raceGoal,
       recentLayoff: "none",
@@ -1401,14 +1461,6 @@ describe("H9 — a change of lift days keeps the run plan where it is", () => {
       weeklyRunDays: 3,
       currentDate: localDateString(monday),
       weekStart: localWeekKey(),
-      carry: {
-        currentWeek: 9,
-        totalWeeks: 16,
-        blockInputs,
-        shortBase: undefined,
-        startedOn: undefined,
-        completedRaces,
-      },
     });
     const runDays = built.runDays.map((d) =>
       d.dayIndex === 2

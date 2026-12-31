@@ -29,7 +29,6 @@ import {
 } from "./beforeRace";
 import { weekAsRaceSaid } from "./lateRace";
 import { raceRestSkips } from "./raceRest";
-import { racePlanStartedOn } from "./racePlanContinuation";
 import {
   completionLandsOn,
   markDayDone,
@@ -594,17 +593,7 @@ export function useProgram() {
             weekStart: thisWeek,
             // Run19: no run before today; the week's own days stay.
             plannedFrom: today,
-            carry: next.runPlan
-              ? {
-                  currentWeek: next.runPlan.currentWeek,
-                  totalWeeks: next.runPlan.totalWeeks,
-                  leadInWeek: next.runPlan.leadInWeek,
-                  blockInputs: next.runPlan.blockInputs,
-                  shortBase: next.runPlan.shortBase,
-                  startedOn: racePlanStartedOn(next.runPlan, today),
-                  completedRaces: next.runPlan.completedRaces,
-                }
-              : undefined,
+            week: "stays",
             prior: next.runDays
               ? {
                   runDays: next.runDays,
@@ -674,6 +663,7 @@ export function useProgram() {
             weekStart,
             // Run19: a plan made mid-week plans no run before today.
             plannedFrom: today,
+            week: "stays",
           }));
         }
 

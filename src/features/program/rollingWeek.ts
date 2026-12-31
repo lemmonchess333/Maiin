@@ -17,7 +17,6 @@ import {
   type ComingBack,
   type DatedRun,
   type LayoffClass,
-  type PlannedRunsRecord,
 } from "./layoffDetection";
 import {
   cameThroughStarter,
@@ -30,7 +29,11 @@ import type {
   RunPlan,
   ScheduledRunDay,
 } from "./programTypes";
-import { raceWeekFromToday, type KeptWeek } from "./racePlanContinuation";
+import {
+  raceWeekFromToday,
+  type PriorWeek,
+  type RunWeekRecord,
+} from "./racePlanContinuation";
 import { rebuiltForReturn, returnWeekOf } from "./returnWeek";
 import { plannedMinutes } from "./sessionDose";
 import type { RollingGoal } from "./rollingPlan";
@@ -357,28 +360,26 @@ export function regenerateRollingPlan(input: {
   recentLayoff: LayoffClass;
   recentRuns: readonly DatedRun[] | null;
   recentRunsAsOf?: string;
-  /** Required, as on `regenerateRacePlan`: the programme as it stands. */
-  record: PlannedRunsRecord | null;
-  prior?: Omit<KeptWeek, "days">;
+  /** Required, as on `regenerateRacePlan`: the programme as it stands. What
+   *  its runner has got to is read from its plan: the run-walk ladder of a
+   *  plan for this goal, and the first quality week of one for any. */
+  record: RunWeekRecord | null;
+  prior?: PriorWeek;
   plannedFrom?: string;
-  /** Eng1 call 14: the plan's run-walk ladder as it stands
-   *  (`RunPlan.runWalk`), moved on here by the weeks done; absent on a plan
-   *  made now, which begins it at the calendar's day. */
-  runWalk?: unknown;
-  /** Run24 (8): the plan's first quality week as it stands
-   *  (`RunPlan.qualityFrom`), kept unless the runs show an earlier one. */
-  qualityFrom?: unknown;
 }): {
   runDays: ScheduledRunDay[];
   runPlan: RunPlan;
   manualCompletions?: Record<string, ManualCompletion>;
 } {
   const { runner } = input;
+  const stored = input.record?.runPlan;
+  const plan = stored?.mode === "rolling" ? stored : undefined;
   const recentRuns = withCarriedLongRuns(input.recentRuns, input.record);
   /* Eng1 call 14: a new runner's run-walk ladder moves on the weeks they
-     do, as a race block's does (`runWalkProgressFor`). */
+     do, as a race block's does (`runWalkProgressFor`). A plan made now, for
+     another goal too, begins it at the calendar's day. */
   const runWalk = runWalkProgressFor({
-    stored: input.runWalk,
+    stored: plan?.rollingGoal === input.goal ? plan.runWalk : undefined,
     calendarUntil: runner.newRunnerUntil,
     weekKey: localWeekKey(parseLocalDate(input.weekStart)),
     runsReadOn: input.recentRunsAsOf ?? input.currentDate,
@@ -394,8 +395,9 @@ export function regenerateRollingPlan(input: {
      once the runs have shown it, so a read that fails, or a window of the
      latest 20 runs whose 40-minute run has left it, doesn't take quality
      back out or start the ladders again (engine audit, 1 December 2026,
-     H11). Read for a plan whose quality waits, below. */
-  const qualityFrom = keptBeginnerQualityWeek(input.qualityFrom, recentRuns);
+     H11). It is the runner's, so a change of goal keeps it as it does their
+     level (Eng2 call 1). Read for a plan whose quality waits, below. */
+  const qualityFrom = keptBeginnerQualityWeek(plan?.qualityFrom, recentRuns);
   const runsReadOn = input.recentRunsAsOf ?? input.currentDate;
   /** The return from a break the runs show, which the week is built for. */
   const coming = readReturn(
@@ -437,6 +439,8 @@ export function regenerateRollingPlan(input: {
       input.plannedFrom,
       input.prior && {
         ...input.prior,
+        // As saved, as on `regenerateRacePlan`.
+        recentRuns: input.recentRuns,
         days: { weekSchedule: input.weekSchedule, comingBack },
       }
     ));
