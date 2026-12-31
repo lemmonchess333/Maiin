@@ -1453,7 +1453,7 @@ Five of the last six agreed drawings: Home, a workout under way, Food, Load the 
 **Home.**
 
 - **"This week" is headed**, with its count beside it and one line under its bars. A planned session is a hollow bar in its sport's colour, a done one is filled, a rest day is plain grey. It was seven small pills with no title.
-- **Food reads the same on both pages**: the ring, then the three macros on one line each.
+- **Food reads the same on both pages**: the ring, then the three macros on one line each. On Home a macro's word sits under its figure since 31 December 2026: in a 70 px column "left" fitted beside it and "of 140g" did not, so every switch between the two moved the lines.
 - **Water's button says what it adds**, so the line that explained it goes.
 - **In light mode the photograph is a daylight one**, with dark words, a dark header and the phone's clock turned dark with it. This moves §14ac's "Dark in both themes". An easy run and a pull day have one. Push, legs, full body, intervals, tempo, the long run, a race and rest still show their dark photograph, whole: a dark picture brightened by a filter looked worse than either. Train's card keeps the dark ones.
 - **A day's second session keeps its own Start**, where the drawing had an arrow.

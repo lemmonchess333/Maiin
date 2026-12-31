@@ -54,8 +54,8 @@ interface MacroColumnProps {
    * one row under the calorie wheel.
    *
    * "compact" is the row a size down, for Home's food card, beside the
-   * calorie ring (§14bd): the same line, so the two pages' macros read
-   * alike. It was centred, with "left" on a line of its own.
+   * calorie ring (§14bd), read from the left like Food's, with the word
+   * under its figure (`lineClass`).
    *
    * "tile" is the centred form on a card.
    */
