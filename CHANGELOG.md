@@ -241,6 +241,8 @@ follows [Semantic Versioning](https://semver.org/).
   coral buttons are easier to read.
 - Home and Train give the same weight in pounds, and a badge you opened on the
   finish screen does not come back.
+- Props you have given stay given: the finish screen's prompt no longer takes
+  them back, and nor does trying again on a Space post after a lost connection.
 
 - **Typed food portions log the right amount.** 36 built-in foods held
   per-100 g figures under a smaller serving, so a typed portion scaled

@@ -70,7 +70,9 @@ describe("reachability: no callable takes the sender's name from the request", (
 
   it("props, space-post likes, both comment callables and an invite ask senderDisplayName", () => {
     // Anchor on the five notifications by their wording, so the count below
-    // is about these callables.
+    // is about these callables. It is three calls: one for props and one for
+    // comments, each shared by the feed's callable and a Space's, and one
+    // for the invite.
     expect(index).toContain("gave you props");
     expect(index).toContain("gave your space post props");
     expect(index).toContain("commented on your activity");
@@ -78,7 +80,7 @@ describe("reachability: no callable takes the sender's name from the request", (
     expect(index).toContain("joined from your invite");
     expect(
       index.match(/socialFanout\.senderDisplayName\(/g) || []
-    ).toHaveLength(5);
+    ).toHaveLength(3);
   });
 
   it("reads no fromName off a request", () => {

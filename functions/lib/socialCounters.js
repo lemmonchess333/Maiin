@@ -1,4 +1,8 @@
 /**
+ * A post in the feed: its props and its comments, for the callables in
+ * index.js. What happens to them is in postEngagement.js; here is where a
+ * feed post keeps them, who may reach it, and the latest givers it names.
+ *
  * 2026-05-26 audit PR 2 — counter mutations via Cloud Functions.
  *
  * Closes findings #2 (activity counters forgeable) + #5 (legacy crew
@@ -24,16 +28,12 @@
  * `subscriptionReconciliation.js` pattern from prior PRs).
  */
 
-const { createHash } = require("node:crypto");
-const { isBlockedBetweenInTransaction } = require("./blockGuard");
+const postEngagement = require("./postEngagement");
 const {
   assertCanInteractWithActivity, notAccessible,
 } = require("./activityAccess");
-const { refusedAddError } = require("./restriction");
-const { publicPhotoUrl, profilePhotoUrl } = require("./publicPhotoUrl");
+const { publicPhotoUrl } = require("./publicPhotoUrl");
 const { carriedName } = require("./identityResync");
-const { MAX_DISPLAY_NAME_LENGTH } = require("../profileSanitizer");
-const { MAX_COMMENT_LENGTH } = require("./commentLimit");
 
 /** The givers a post names under its props (Mob2: "Ann and 4 others"),
  *  newest first. Pinned to the app's `RECENT_PROPS_MAX` by
@@ -75,74 +75,66 @@ function giversFields(givers) {
   };
 }
 
-/**
- * Toggle kudos: if the kudos sub-doc exists for {uid} on
- * {activityId}, delete it + decrement the activity's kudosCount.
- * Otherwise create it + increment. Returns the new state.
- *
- * Args:
- *   - firestore: admin.firestore() handle
- *   - uid:       authenticated caller's uid
- *   - activityId: target activity
- *   - increment(n): factory for Firestore increment sentinel
- *                  (admin.firestore.FieldValue.increment in prod)
- *   - serverTimestamp(): factory for serverTimestamp sentinel
- *                  (admin.firestore.FieldValue.serverTimestamp in prod)
- *
- * Returns: { kudosed: boolean } — true if the call just added kudos,
- *   false if it removed them. Idempotent under re-tap (the next call
- *   will flip back).
- */
-async function toggleKudos({
-  firestore,
-  uid,
-  activityId,
-  increment,
-  serverTimestamp,
-  // A restricted account may take props back but not give them (S4e).
-  refuseAdd = false,
-  giveOnly = false,
-}) {
-  if (!firestore || !uid || !activityId) {
-    throw new Error("toggleKudos: firestore, uid, activityId required");
-  }
-  const activityRef = firestore.collection("activities").doc(activityId);
-  const kudosRef = firestore
-    .collection("kudos")
-    .doc(activityId)
-    .collection("users")
-    .doc(uid);
+/** A post in the feed, for postEngagement.js, which says what each part is
+ *  for. Its ids are `[activityId]`. */
+const FEED_POST = {
+  where: (firestore, activityId) => ({
+    post: firestore.collection("activities").doc(activityId),
+    props: firestore.collection("kudos").doc(activityId).collection("users"),
+    comments: firestore
+      .collection("comments")
+      .doc(activityId)
+      .collection("items"),
+  }),
+  propsCount: "kudosCount",
+  unavailable: notAccessible,
 
-  return firestore.runTransaction(async (txn) => {
-    // Enforce the parent activity's visibility (public / owner / accepted
-    // follower) INSIDE the txn — a former follower or stranger must not kudos
-    // content they can no longer view. Also covers the non-existent-activity
-    // integrity case (throws activity-not-accessible). What giving needs is
-    // read alongside, and used only once the gate has let them through.
-    const [activity, kudosSnap, giver] = await Promise.all([
-      assertCanInteractWithActivity({ tx: txn, firestore, activityRef, uid }),
-      txn.get(kudosRef),
-      propsGiver(txn, firestore, uid),
-    ]);
-    const givers = storedGivers(activity);
-    if (kudosSnap.exists) {
-      // A retry after a lost acknowledgement must never undo the original
-      // props or increment the count again. Keep legacy toggle callers intact.
-      if (giveOnly) {
-        return { kudosed: true, alreadyGiven: true, activityAuthorId: activity.authorId };
+  /* The activity's own visibility (public, the author, or a follower they
+     accepted), so a former follower or a stranger cannot give props to a
+     post they can no longer see, or tell its author. */
+  admit: ({ txn, firestore, uid, post }, reads) =>
+    Promise.all([
+      assertCanInteractWithActivity({
+        tx: txn,
+        firestore,
+        activityRef: post,
+        uid,
+      }),
+      ...reads(),
+    ]),
+
+  /* The same visibility: a former follower may not come back to take a
+     comment, and one off the count, from a post they can no longer see. */
+  async admitRemoval({ txn, firestore, uid, post }, check) {
+    const activity = await assertCanInteractWithActivity({
+      tx: txn,
+      firestore,
+      activityRef: post,
+      uid,
+      // Taking down your own comment remains possible after blocking.
+      allowBlockedRemoval: true,
+    });
+    await check(activity);
+  },
+
+  async recentGivers({ txn, firestore, uid, props }) {
+    const giver = await propsGiver(txn, firestore, uid);
+    return async (activity, give) => {
+      const givers = storedGivers(activity);
+      const others = givers.filter((g) => g.uid !== uid);
+      if (give) {
+        return giversFields([giver, ...others].slice(0, RECENT_PROPS_MAX));
       }
-      let kept = givers.filter((g) => g.uid !== uid);
+      let kept = others;
       /* Taking props back from a post that named you: the next newest
          giver takes the place, so the names still match the count. */
       const remaining = Math.max(0, (Number(activity.kudosCount) || 0) - 1);
-      if (kept.length < givers.length && kept.length < Math.min(remaining, RECENT_PROPS_MAX)) {
+      if (
+        kept.length < givers.length &&
+        kept.length < Math.min(remaining, RECENT_PROPS_MAX)
+      ) {
         const newest = await txn.get(
-          firestore
-            .collection("kudos")
-            .doc(activityId)
-            .collection("users")
-            .orderBy("createdAt", "desc")
-            .limit(RECENT_PROPS_MAX + 1)
+          props.orderBy("createdAt", "desc").limit(RECENT_PROPS_MAX + 1)
         );
         const named = new Set(kept.map((g) => g.uid));
         for (const doc of newest.docs) {
@@ -152,173 +144,90 @@ async function toggleKudos({
           named.add(doc.id);
         }
       }
-      txn.delete(kudosRef);
-      txn.update(activityRef, {
-        kudosCount: increment(-1),
-        ...(kept.map((g) => g.uid).join() !== givers.map((g) => g.uid).join()
-          ? giversFields(kept)
-          : {}),
-      });
-      return { kudosed: false, activityAuthorId: activity.authorId };
-    }
-    if (refuseAdd) throw refusedAddError();
-    txn.set(kudosRef, { createdAt: serverTimestamp() });
-    txn.update(activityRef, {
-      kudosCount: increment(1),
-      ...giversFields(
-        [giver, ...givers.filter((g) => g.uid !== uid)].slice(
-          0,
-          RECENT_PROPS_MAX
-        )
-      ),
-    });
-    return { kudosed: true, activityAuthorId: activity.authorId };
-  });
-}
+      return kept.map((g) => g.uid).join() !== givers.map((g) => g.uid).join()
+        ? giversFields(kept)
+        : {};
+    };
+  },
+};
 
 /**
- * Add a comment to an activity. Creates the comment sub-doc and
- * increments commentCount atomically.
+ * Gives an activity props, or takes them back.
  *
  * Args:
- *   - firestore, uid, activityId — as above
- *   - text:        comment body (1 to MAX_COMMENT_LENGTH chars, validated)
- *   - authorName:  denormalised display name on the comment doc
- *   - increment, serverTimestamp — sentinel factories
+ *   - firestore: admin.firestore() handle
+ *   - uid:       authenticated caller's uid
+ *   - activityId: target activity
+ *   - increment(n): factory for Firestore increment sentinel
+ *                  (admin.firestore.FieldValue.increment in prod)
+ *   - serverTimestamp(): factory for serverTimestamp sentinel
+ *                  (admin.firestore.FieldValue.serverTimestamp in prod)
+ *   - refuseAdd: a restricted account may take props back but not give them
+ *   - giveOnly:  props already there stay. Without it the call turns them
+ *                the other way, which no build of the app asks for since
+ *                31 December 2026
  *
- * The avatar on the comment is the commenter's public profile photo, read
- * in the transaction (profilePhotoUrl), never a URL the request names: the
- * profile's photo is one the photo screen checked.
- *
- * Returns: { commentId } — the generated comment doc id.
- *
- * Validation:
- *   - text trimmed length 1..MAX_COMMENT_LENGTH (lib/commentLimit.js)
- *   - authorName length 1..MAX_DISPLAY_NAME_LENGTH
- *
- * Caller (the CF wrapper in index.js) translates throw → HttpsError.
+ * Returns: { kudosed, alreadyGiven?, activityAuthorId }, which the callable
+ *   hands to the app.
  */
-async function addComment({
+async function toggleKudos({
   firestore,
   uid,
   activityId,
-  text,
-  authorName,
-  clientId,
-  parentCommentId,
   increment,
   serverTimestamp,
+  refuseAdd = false,
+  giveOnly = false,
 }) {
   if (!firestore || !uid || !activityId) {
-    throw new Error("addComment: firestore, uid, activityId required");
+    throw new Error("toggleKudos: firestore, uid, activityId required");
   }
-  const trimmed = typeof text === "string" ? text.trim() : "";
-  if (trimmed.length < 1 || trimmed.length > MAX_COMMENT_LENGTH) {
-    throw new Error(`addComment: text must be 1-${MAX_COMMENT_LENGTH} chars`);
-  }
-  const name =
-    typeof authorName === "string" && authorName.trim().length > 0
-      ? authorName.trim().slice(0, MAX_DISPLAY_NAME_LENGTH)
-      : "Athlete";
-
-  const activityRef = firestore.collection("activities").doc(activityId);
-  const commentsRef = firestore
-    .collection("comments")
-    .doc(activityId)
-    .collection("items");
-
-  if (clientId !== undefined && (typeof clientId !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(clientId))) throw new Error("Invalid comment request.");
-  if (parentCommentId !== undefined && (typeof parentCommentId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(parentCommentId))) throw notAccessible();
-  // An opaque retry key cannot claim another author's id. Older clients
-  // continue to get server-generated ids. Only the first write counts.
-  const commentRef = clientId
-    ? commentsRef.doc(createHash("sha256").update(JSON.stringify([activityId, uid, clientId])).digest("hex"))
-    : commentsRef.doc();
-
-  return firestore.runTransaction(async (txn) => {
-    // Same visibility gate as kudos — a stranger/former-follower must not be
-    // able to comment on (and notify the author of) content they can't view.
-    // The rest is read alongside, and used only once the gate has let them by.
-    const [activity, previous, parent, photo] = await Promise.all([
-      assertCanInteractWithActivity({ tx: txn, firestore, activityRef, uid }),
-      clientId ? txn.get(commentRef) : null,
-      parentCommentId ? txn.get(commentsRef.doc(parentCommentId)) : null,
-      profilePhotoUrl(txn, firestore, uid),
-    ]);
-    const activityAuthorId = activity.authorId;
-    if (previous && previous.exists) {
-      const old = previous.data();
-      if (old.authorId !== uid || old.text !== trimmed || old.parentCommentId !== parentCommentId) throw notAccessible();
-      return { commentId: commentRef.id, activityAuthorId, alreadyPosted: true };
+  const { given, authorId, ...rest } = await postEngagement.setProps(
+    FEED_POST,
+    [activityId],
+    {
+      firestore,
+      uid,
+      wanted: giveOnly ? true : undefined,
+      refuseAdd,
+      increment,
+      serverTimestamp,
     }
-    if (parent) {
-      const writer = parent.exists && parent.data().authorId;
-      if (!writer || await isBlockedBetweenInTransaction(txn, firestore, writer, uid)) throw notAccessible();
-    }
-    const data = {
-      ...(parentCommentId ? { parentCommentId } : {}),
-      authorId: uid,
-      authorName: name,
-      text: trimmed,
-      createdAt: serverTimestamp(),
-    };
-    if (photo) data.authorPhotoURL = photo;
-    txn.set(commentRef, data);
-    txn.update(activityRef, { commentCount: increment(1) });
-    return { commentId: commentRef.id, activityAuthorId };
-  });
+  );
+  return { kudosed: given, ...rest, activityAuthorId: authorId };
 }
 
 /**
- * Delete a comment: its own author may, and so may the author of the post it
- * is on, who has to be able to take a comment off their own post. Atomically
- * removes the doc and decrements commentCount. A report of it has its
- * words already (reportedCopy.js).
+ * Adds a comment to an activity, or a reply to one (`parentCommentId`).
+ *
+ * Returns: { commentId, alreadyPosted?, activityAuthorId }. The caller (the
+ * CF wrapper in index.js) translates throw → HttpsError.
  */
-async function deleteComment({
-  firestore,
-  uid,
-  activityId,
-  commentId,
-  increment,
-}) {
-  if (!firestore || !uid || !activityId || !commentId) {
+async function addComment({ activityId, ...request }) {
+  if (!request.firestore || !request.uid || !activityId) {
+    throw new Error("addComment: firestore, uid, activityId required");
+  }
+  const { authorId, ...rest } = await postEngagement.addComment(
+    FEED_POST,
+    [activityId],
+    request
+  );
+  return { ...rest, activityAuthorId: authorId };
+}
+
+/** Takes a comment off an activity. */
+async function deleteComment({ activityId, ...request }) {
+  if (
+    !request.firestore ||
+    !request.uid ||
+    !activityId ||
+    !request.commentId
+  ) {
     throw new Error(
-      "deleteComment: firestore, uid, activityId, commentId required",
+      "deleteComment: firestore, uid, activityId, commentId required"
     );
   }
-  const activityRef = firestore.collection("activities").doc(activityId);
-  const commentRef = firestore
-    .collection("comments")
-    .doc(activityId)
-    .collection("items")
-    .doc(commentId);
-
-  await firestore.runTransaction(async (txn) => {
-    // deleteComment is also an interaction with the parent. A former follower
-    // otherwise keeps a callable path to delete their old comment (and
-    // decrement the counter) on an activity they can no longer see. Gate on
-    // parent access FIRST — all reads before any write.
-    const activity = await assertCanInteractWithActivity({
-      tx: txn,
-      firestore,
-      activityRef,
-      uid,
-      // Taking down your own comment remains possible after blocking.
-      allowBlockedRemoval: true,
-    });
-
-    const commentSnap = await txn.get(commentRef);
-    if (!commentSnap.exists) {
-      throw new Error(`deleteComment: comment ${commentId} not found`);
-    }
-    const data = commentSnap.data();
-    if (!data || (data.authorId !== uid && activity.authorId !== uid)) {
-      throw new Error("deleteComment: not authorized");
-    }
-    txn.delete(commentRef);
-    txn.update(activityRef, { commentCount: increment(-1) });
-  });
+  await postEngagement.deleteComment(FEED_POST, [activityId], request);
 }
 
 module.exports = {

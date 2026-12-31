@@ -19,7 +19,7 @@ vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ user: { uid: "me" }, profile: { displayName: "Me" } }),
 }));
 vi.mock("@/lib/socialApi", () => ({
-  toggleSpacePostLike: (...args: unknown[]) => H.toggle(...args),
+  setSpacePostLike: (...args: unknown[]) => H.toggle(...args),
 }));
 vi.mock("@/hooks/useRestrictedStatus", () => ({
   useRestrictedStatus: () => H.restriction,
@@ -65,7 +65,7 @@ describe("useSpacePostLikes — a restricted account (S4e)", () => {
     await act(async () => {
       await result.current.toggle("p1");
     });
-    expect(H.toggle).toHaveBeenCalledWith("runners", "p1", {
+    expect(H.toggle).toHaveBeenCalledWith("runners", "p1", false, {
       fromName: "Me",
     });
     expect(result.current.liked.has("p1")).toBe(false);
