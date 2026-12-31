@@ -19,6 +19,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { useState } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Run from "../Run";
 import {
@@ -56,6 +57,8 @@ const h = vi.hoisted(() => ({
   /** `elapsed` is the second last drawn; `clock`, when set, is the clock
    *  as it stands, which a locked screen leaves ahead of it. */
   timer: { isRunning: false, elapsed: 600, clock: null as number | null },
+  /** Draws the page again, as the real timer's own state does. */
+  redraw: () => {},
   unit: "mi" as "km" | "mi",
   timerPause: vi.fn(),
   timerResume: vi.fn(),
@@ -141,20 +144,24 @@ vi.mock("@/hooks/useGPS", () => ({
   }),
 }));
 vi.mock("@/hooks/useRunTimer", () => ({
-  useRunTimer: () => ({
-    elapsed: h.timer.elapsed,
-    isRunning: h.timer.isRunning,
-    start: h.timerStart,
-    pause: h.timerPause,
-    resume: h.timerResume,
-    reset: () => {},
-    rehydrate: ({ isRunning }: { isRunning: boolean }) => {
-      h.timer.isRunning = isRunning;
-    },
-    recalcNow: () => {},
-    formatTime: () => "10:00",
-    getAccumulatedSeconds: () => h.timer.clock ?? h.timer.elapsed,
-  }),
+  useRunTimer: () => {
+    const [, draw] = useState(0);
+    h.redraw = () => draw((n) => n + 1);
+    return {
+      elapsed: h.timer.elapsed,
+      isRunning: h.timer.isRunning,
+      start: h.timerStart,
+      pause: h.timerPause,
+      resume: h.timerResume,
+      reset: () => {},
+      rehydrate: ({ isRunning }: { isRunning: boolean }) => {
+        h.timer.isRunning = isRunning;
+      },
+      recalcNow: () => {},
+      formatTime: () => "10:00",
+      getAccumulatedSeconds: () => h.timer.clock ?? h.timer.elapsed,
+    };
+  },
 }));
 vi.mock("@/hooks/useRunMotion", () => ({
   useRunMotion: (sessionId: string | null) => {
@@ -1520,6 +1527,52 @@ describe("a run with auto-pause off keeps its moving time (Run28 call 1)", () =>
     const finish = payload();
     expect(finish.elapsed).toBe(160);
     expect(finish.points).toEqual(trace);
+  });
+});
+
+/* The clock stopping draws the page once more before the move to Home takes
+   it down, and the backup is written on that draw: the run came back as one
+   to resume. */
+describe("a run discarded while it is moving", () => {
+  async function moving(minutes: number, metres: number) {
+    const resumed = await resumeFromSnapshot("active");
+    h.timer.elapsed = minutes * 60;
+    h.gps.distance = metres;
+    h.timerPause.mockImplementation(() => {
+      h.timer.isRunning = false;
+      h.redraw();
+    });
+    resumed.view.rerender(tree());
+    expect(h.timer.isRunning).toBe(true);
+    expect(readStoredRun("recording-test")).not.toBeNull();
+  }
+
+  function staysGone() {
+    expect(h.timerPause).toHaveBeenCalled();
+    expect(h.gpsCalls.at(-1)).toBe("stop");
+    // Home: the page that was recording is gone, and nothing is kept.
+    expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+    expect(readStoredRun("recording-test")).toBeNull();
+    act(() => vi.advanceTimersByTime(5000));
+    expect(readStoredRun("recording-test")).toBeNull();
+  }
+
+  it("does not come back, once the question is answered", async () => {
+    await moving(25, 4000);
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    fireEvent.click(
+      within(
+        screen.getByRole("alertdialog", { name: "Discard this run?" })
+      ).getByRole("button", { name: "Discard" })
+    );
+    staysGone();
+  });
+
+  it("does not come back when it was too short to ask about", async () => {
+    await moving(0.1, 3);
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByText("Discard this run?")).toBeNull();
+    staysGone();
   });
 });
 
