@@ -469,6 +469,31 @@ describe("Undo", () => {
     expect(screen.queryByText("It won’t be shared.")).toBeNull();
   });
 
+  it("keeps a failed queued Undo visible only until a retry succeeds", async () => {
+    saved({ run: "followers" });
+    const a = action(
+      "run",
+      vi.fn(async (): Promise<ShareOutcome> => ({
+        status: "queued",
+        visibility: "followers",
+      }))
+    );
+    render(<SessionShareRow action={a} />);
+    const undo = await screen.findByRole("button", { name: "Undo sharing" });
+    h.withdraw
+      .mockRejectedValueOnce(new Error("unavailable"))
+      .mockResolvedValueOnce("cancelled");
+    fireEvent.click(undo);
+    const warning = "Couldn’t undo sharing. Try again before leaving.";
+    await screen.findByText(warning);
+    expect(screen.queryByText("It won’t be shared.")).toBeNull();
+    expect(undo).toBeEnabled();
+    fireEvent.click(undo);
+    await screen.findByText("It won’t be shared.");
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Undo sharing" })).toBeNull();
+  });
+
   it("keeps showing the post when Undo fails", async () => {
     saved({ workout: "public" });
     render(<SessionShareRow action={action("workout")} />);

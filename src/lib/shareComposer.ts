@@ -20,7 +20,7 @@
  * is mounted once at app root.
  */
 
-import { readJson, writeJson } from "@/lib/localStore";
+import { readStoredArray, remove, writeJson } from "@/lib/localStore";
 import type { RouteCoordinate } from "@/lib/routeSegments";
 import type { ShareSource } from "@/lib/sessionDelete";
 
@@ -183,8 +183,8 @@ export interface PendingShare {
 }
 
 function readQueue(): PendingShare[] {
-  const parsed = readJson<unknown>(QUEUE_KEY, null);
-  if (!Array.isArray(parsed)) return [];
+  const parsed = readStoredArray(QUEUE_KEY);
+  if (!parsed) throw new Error("Could not read pending shares.");
   return parsed.filter(
     (item): item is PendingShare =>
       item != null &&
@@ -194,7 +194,10 @@ function readQueue(): PendingShare[] {
 }
 
 function writeQueue(items: PendingShare[]) {
-  writeJson(QUEUE_KEY, items);
+  // Removing the last entry still works when the storage quota is full.
+  if (items.length === 0 && remove(QUEUE_KEY)) return;
+  if (!writeJson(QUEUE_KEY, items))
+    throw new Error("Could not save pending shares.");
 }
 
 function isFor(item: PendingShare, uid: string, source: ShareSource): boolean {
@@ -216,6 +219,9 @@ const sending = new Map<string, Promise<string | null>>();
 /** Posts the drain has sent in this app session, by session: the id it was
  *  passed back, so an Undo after the drain can delete the post by id. */
 const sent = new Map<string, string>();
+/** If Undo cannot be persisted, keep this app's drain from posting the item
+ *  on reconnect while the finish screen offers a retry. */
+const pendingUndo = new Set<string>();
 
 export function enqueueShare(
   uid: string,
@@ -228,9 +234,6 @@ export function enqueueShare(
   const items = source
     ? readQueue().filter((item) => !isFor(item, uid, source))
     : readQueue();
-  // A new post for the session: one the drain sent earlier is not the one
-  // an Undo of this queued post means.
-  if (source) sent.delete(sessionKey(uid, source));
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   items.push({
     id,
@@ -240,17 +243,26 @@ export function enqueueShare(
     ...(source ? { source } : {}),
   });
   writeQueue(items);
+  // Only a committed replacement supersedes an earlier post or Undo.
+  if (source) {
+    const key = sessionKey(uid, source);
+    sent.delete(key);
+    pendingUndo.delete(key);
+  }
 }
 
 /** Drops a session's pending post (the finish screen's Undo while offline).
  *  False when there was none: the queue drained first, or the drain is
  *  sending it now (see `withdrawQueuedShare`). */
 export function cancelQueuedShare(uid: string, source: ShareSource): boolean {
+  const key = sessionKey(uid, source);
+  pendingUndo.add(key);
   const items = readQueue();
   const kept = items.filter((item) => !isFor(item, uid, source));
-  if (kept.length === items.length) return false;
-  writeQueue(kept);
-  return true;
+  const found = kept.length !== items.length;
+  if (found) writeQueue(kept);
+  pendingUndo.delete(key);
+  return found;
 }
 
 export function getQueueLength(uid?: string): number {
@@ -334,13 +346,15 @@ async function drainOnce(
 ): Promise<void> {
   const mine = readQueue().filter((item) => item.uid === uid);
   for (const item of mine) {
+    const key = item.source ? sessionKey(uid, item.source) : null;
+    if (key && pendingUndo.has(key)) continue;
     const queue = readQueue();
-    if (!queue.some((q) => q.id === item.id)) continue;
+    const kept = queue.filter((q) => q.uid !== uid || q.id !== item.id);
+    if (kept.length === queue.length) continue;
     // Out of the queue before the request goes, so an Undo while the post
     // is on its way cannot find it there and report it cancelled, and an
     // app closed mid-request cannot send it a second time from the queue.
-    writeQueue(queue.filter((q) => q.id !== item.id));
-    const key = item.source ? sessionKey(uid, item.source) : null;
+    writeQueue(kept);
     let settle: (activityId: string | null) => void = () => {};
     if (key) {
       sending.set(
@@ -363,8 +377,10 @@ async function drainOnce(
       if (!source || !current.some((q) => isFor(q, uid, source))) {
         writeQueue([...current, item]);
       }
+    } finally {
+      // A storage failure during requeue must not leave Undo waiting forever.
+      if (key) sending.delete(key);
+      settle(activityId);
     }
-    if (key) sending.delete(key);
-    settle(activityId);
   }
 }
