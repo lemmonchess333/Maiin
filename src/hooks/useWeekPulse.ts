@@ -78,6 +78,7 @@ export function useWeekPulse(
    * (`liftSessionDay`), and a run's own date when not given. The card reads
    * that day's week, so a session begun on Sunday night and reviewed after
    * midnight is shown with its own week, not the new one it is not in.
+   * A screen that stays open passes today, and moves on with the week.
    * Without one, the week the screen opened in.
    */
   sessionDay: string | null = null
@@ -140,7 +141,8 @@ export function useWeekPulse(
   const pendingDuration = pendingRun?.duration ?? 0;
   const pendingInvalid = pendingRun?.isInvalid ?? false;
   return useMemo(() => {
-    if (!week) return null;
+    // A week read before the day moved on is not the week asked for.
+    if (!week || week.weekKey !== weekKey) return null;
     const alreadyRead =
       pendingId !== null && week.runs.some((r) => r.id === pendingId);
     const runs: WeekFetch["runs"] =
@@ -173,6 +175,7 @@ export function useWeekPulse(
     });
   }, [
     week,
+    weekKey,
     hasPending,
     pendingId,
     pendingDate,
