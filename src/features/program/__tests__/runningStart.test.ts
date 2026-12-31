@@ -311,13 +311,13 @@ describe("a plan made partway through a week starts with a lead-in (D)", () => {
 
   it("stays a lead-in when the week is built again before it ends", () => {
     const made = buildPlan(input);
-    const plan = made.programState.runPlan!;
     const profile = {
       uid: "u",
       ...made.profileUpdates,
     } as unknown as UserProfile;
     const rebuilt = regenerateRacePlan({
-      record: null,
+      record: made.programState,
+      week: "stays",
       profile,
       raceGoal: input.raceGoal!,
       weekSchedule: made.weekSchedule,
@@ -327,14 +327,6 @@ describe("a plan made partway through a week starts with a lead-in (D)", () => {
       recentLayoff: "none",
       recentRuns: null,
       plannedFrom: SUNDAY,
-      carry: {
-        currentWeek: plan.currentWeek,
-        totalWeeks: plan.totalWeeks,
-        leadInWeek: plan.leadInWeek,
-        blockInputs: plan.blockInputs,
-        shortBase: plan.shortBase,
-        startedOn: plan.startedOn,
-      },
       prior: { runDays: made.programState.runDays ?? [] },
     });
     expect(rebuilt.runDays).toEqual(made.programState.runDays);

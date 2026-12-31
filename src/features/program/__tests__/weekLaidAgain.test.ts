@@ -55,6 +55,8 @@ import { buildPlan } from "../planBuilder";
 import { raceWeekNeedsBuilding, rollingGoalOf } from "../programMaintenance";
 import { betterPlan, pausedPlan } from "../runPauseChange";
 import { rebuildChangesWeek } from "../rebuildPreview";
+import { regenerateRollingPlan, rollingRunnerOf } from "../rollingWeek";
+import { regenerateRacePlan } from "../weekRollover";
 import type {
   ProgramState,
   RaceDistance,
@@ -345,6 +347,68 @@ describe.each(LAYING)(
     });
   }
 );
+
+/* ── the two builders over the week they hold ──────────────────────── */
+
+describe("a week built again over its own days counts a saved run as done", () => {
+  // What the app does as it opens on a race week that no longer matches its
+  // race: the builder is given the saved runs once, and the days to keep.
+  const SAT = seasonDay(6, 5);
+  const built = (at: SeasonAt, today: string) => ({
+    record: at.state,
+    recentLayoff: layoffFromRuns(runsRead(at), today),
+    recentRuns: runsRead(at),
+    weekSchedule: at.profile.weekSchedule!,
+    weeklyRunDays: runningDays(at.profile.weekSchedule!),
+    currentDate: today,
+    weekStart: mondayOf(today),
+    plannedFrom: today,
+    prior: {
+      runDays: at.state.runDays!,
+      manualCompletions: at.state.manualCompletions,
+    },
+  });
+  it.each([
+    {
+      who: "a race plan",
+      runner: marathonRunner(16, 3),
+      build: (at: SeasonAt, today: string) =>
+        regenerateRacePlan({
+          ...built(at, today),
+          profile: at.profile,
+          raceGoal: at.profile.raceGoal!,
+          week: "stays",
+        }),
+    },
+    {
+      who: "a plan with no race date",
+      runner: noDateRunner("keep_fit", 3),
+      build: (at: SeasonAt, today: string) =>
+        regenerateRollingPlan({
+          ...built(at, today),
+          runner: rollingRunnerOf(at.profile),
+          goal: "keep_fit",
+          planWeek: at.state.runPlan!.currentWeek!,
+        }),
+    },
+  ])(
+    "$who: Saturday's long run, run and saved, is not asked for on Sunday",
+    ({ runner, build }) => {
+      const evening = save(followedTo(runner, "TuThSa", SAT), SAT);
+      const before = week(evening, SAT);
+      expect(before[2]).toMatch(/^Sa long_.* done$/);
+      // The running days changed on another device, Saturday for Sunday.
+      const changed: SeasonAt = {
+        ...evening,
+        profile: { ...evening.profile, weekSchedule: running("TuThSu") },
+      };
+      const { runDays } = build(changed, SAT);
+      expect(
+        week({ ...changed, state: { ...changed.state, runDays } }, SAT)
+      ).toEqual(before);
+    }
+  );
+});
 
 /* ── a session still to do ─────────────────────────────────────────── */
 

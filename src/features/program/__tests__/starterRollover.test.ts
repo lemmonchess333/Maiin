@@ -494,7 +494,7 @@ describe("starterWeekFrom", () => {
       weekSchedule: SCHEDULE,
       stage: 2,
       today: shift(W0, 2),
-      prior: { runDays: prior },
+      prior: { runDays: prior, recentRuns: null },
     });
     expect(built.runPlan).toEqual(starterRunPlan(2, W0));
     expect(built.runDays.map((d) => d.date)).toEqual([

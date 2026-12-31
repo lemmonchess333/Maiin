@@ -402,6 +402,33 @@ describe("a plan's week from today (Run19, as a race plan's)", () => {
       true
     );
   });
+
+  it("reads a new runner's run-walk ladder from the plan of the same goal, and begins it for another", () => {
+    // Two weeks not done have moved the plan's ladder two weeks later.
+    const calendar = day(8 * 7);
+    const held = {
+      until: day(10 * 7),
+      stageStartedWeek: START,
+      weighedTo: START,
+    };
+    const ladderOf = (goal: "keep_fit" | "build_10k") =>
+      regenerateRollingPlan({
+        record: {
+          runPlan: { ...rollingRunPlan("keep_fit", 2, START), runWalk: held },
+        },
+        runner: { ...runner, newRunnerUntil: calendar },
+        goal,
+        planWeek: 2,
+        weekSchedule: generateSchedule(0, 3),
+        weeklyRunDays: 3,
+        currentDate: START,
+        weekStart: START,
+        recentLayoff: "none",
+        recentRuns: null,
+      }).runPlan.runWalk;
+    expect(ladderOf("keep_fit")).toMatchObject(held);
+    expect(ladderOf("build_10k")).toMatchObject({ until: calendar });
+  });
 });
 
 const profile = (over: Partial<UserProfile> = {}): UserProfile =>

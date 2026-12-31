@@ -45,7 +45,6 @@ import {
   runSessionDays,
   weeksOfReturn,
   type ComingBack,
-  type PlannedRunsRecord,
   type DatedRun,
   type LayoffClass,
 } from "./layoffDetection";
@@ -81,8 +80,9 @@ import { peakPlannedLongRunKm } from "./raceLongRunCheck";
 import {
   racePlanStartedOn,
   raceWeekFromToday,
-  type KeptWeek,
+  type PriorWeek,
   type RaceWeekStart,
+  type RunWeekRecord,
 } from "./racePlanContinuation";
 import { clampPlanWeek, weekendHoldsBackToBacks } from "./runPlanTiming";
 import {
@@ -124,12 +124,9 @@ import {
 
 /**
  * PR-0b-ii: assemble a v7 RunPlan record from a V2 race-plan
- * output. Preserves previous-plan continuity for the
- * "Week N of M" display: callers that advance / refresh pass
- * the prior `currentWeek` + `totalWeeks` through `carry` so the
- * stored counters keep their semantic meaning. Initial /
- * full-regenerate paths leave `carry` empty and accept V2's
- * fresh values + currentWeek=0.
+ * output. `count` keeps the "Week N of M" display where the plan
+ * stands. A first plan has none, and takes V2's fresh length
+ * from week 0.
  *
  * `compressed` always trusts V2's fresh output — config changes
  * (e.g. race date pushed earlier) can flip an uncompressed plan
@@ -153,13 +150,13 @@ function makeRunPlanRecord(
   },
   /** The day the plan was made (`RunPlan.startedOn`). */
   startedOn: string | undefined,
-  carry: { currentWeek?: number; totalWeeks?: number } = {}
+  count: { currentWeek?: number; totalWeeks?: number }
 ): RunPlan {
   return {
     mode: "race_prep",
     raceGoal,
-    totalWeeks: carry.totalWeeks ?? v2.totalWeeks,
-    currentWeek: carry.currentWeek ?? 0,
+    totalWeeks: count.totalWeeks ?? v2.totalWeeks,
+    currentWeek: count.currentWeek ?? 0,
     compressed: v2.compressed,
     // Run9 phase-3 (Slice B): surface below-floor so the Realign UI names the
     // finish-safely risk instead of presenting a tight plan as a normal one.
@@ -190,10 +187,11 @@ function makeRunPlanRecord(
  *
  * Callers pass what varies per site — which week, schedule and target
  * (load uses today, week-advance uses next-week start, editor-apply uses
- * an overridden schedule). What does not vary — the runner's tuning, easy
- * pace, time limits, running baseline and a new runner's first weeks — is
- * read off the profile here, so no site can leave one out. They were
- * required arguments, written out the same way at all seven sites.
+ * an overridden schedule). What does not vary is read here, so no site can
+ * leave one out: the runner's tuning, easy pace, time limits, running
+ * baseline and a new runner's first weeks off the profile, and what the
+ * plan carries into the week off the plan itself (`record`). Each was
+ * written out the same way at every site.
  */
 export function regenerateRacePlan({
   profile,
@@ -206,15 +204,22 @@ export function regenerateRacePlan({
   currentDate,
   weekStart,
   tuning,
-  carry,
+  week,
   prior,
   plannedFrom,
   record,
 }: {
-  /** The programme as it stands, for the planned runs a break missed
-   *  (`comingBackOn`): required, and null only for a first plan, so no
-   *  site drops a return's easier week by leaving it out. */
-  record: PlannedRunsRecord | null;
+  /** The programme as it stands: required, and null only for a first plan,
+   *  so no site drops what is read from it by leaving it out. Its planned
+   *  runs say what a break missed (`comingBackOn`), for a return's easier
+   *  week. Its plan says what this week carries on: the count, the block's
+   *  length, its lead-in week, what the block was sized from, its shorter
+   *  base, the day it was made and the races run. A recovery phase is not
+   *  carried: leaving one is the site's decision (`resolveRecoveryExit`). */
+  record: RunWeekRecord | null;
+  /** Whether the week built is the plan's next, which counts one on, or the
+   *  one it is in, whose count stays. */
+  week: "moves-on" | "stays";
   /** The runner. Pgm6's tuning (`runTuningFromProfile`), Run17's confirmed
    *  easy pace (`planningEasyPaceSPerKm`), the run time limits and the
    *  running baseline all come from here: a plan built without one would
@@ -248,44 +253,13 @@ export function regenerateRacePlan({
   /** The day `recentRuns` were read (`RacePlanV2Input.recentRunsAsOf`):
    *  absent, `currentDate`. */
   recentRunsAsOf?: string;
-  carry?: {
-    currentWeek?: number;
-    totalWeeks?: number;
-    /** The plan's lead-in week (`RunPlan.leadInWeek`): carried with
-     *  `totalWeeks`, or a rebuild in that week reads the plan as a week
-     *  shorter than the time left and starts it again from this week. */
-    leadInWeek?: string;
-    /** Run24 (1), (2), (8): the block's inputs (`RunPlan.blockInputs`),
-     *  carried with `totalWeeks`. A key every carry names, set or not: a
-     *  rebuild that left it out would size the block from whichever runs it
-     *  was given. */
-    blockInputs: RaceBlockInputs | undefined;
-    /** Run24 (2): the plan's shorter base (`RunPlan.shortBase`), carried
-     *  with `totalWeeks`. A key every carry names, set or not: a rebuild
-     *  that left it out would read the block's phases with the longer base
-     *  and move its build a few weeks later. */
-    shortBase: boolean | undefined;
-    /** The day the plan was made (`RunPlan.startedOn`). A key every carry
-     *  names, set or not: a rebuild that left it out would lose whether the
-     *  runner trained on the plan with Pro. */
-    startedOn: string | undefined;
-    completedRaces?: string[];
-    /** RUN-H1: an active recovery phase + its end date. A regen must NEVER
-     *  silently drop recovery (makeRunPlanRecord doesn't emit these fields), so
-     *  callers that run while recovery is live pass them through to be
-     *  preserved. Recovery EXIT stays a deliberate decision
-     *  (resolveRecoveryExit) — callers that intend to exit simply don't pass
-     *  them. */
-    phase?: "recovery";
-    recoveryEndDate?: string;
-  };
   /** Run9 phase-3 Slice A — when a regen rewrites the CURRENT week with
    *  existing completions (compress / shift / schedule edit), pass the
    *  pre-regen runDays + manualCompletions so terminal status is re-stamped
    *  and manualCompletions are re-keyed onto the same-date new days. Omitted
    *  on fresh-creation sites (load with no prior runDays) where there is
    *  nothing to carry. */
-  prior?: Omit<KeptWeek, "days">;
+  prior?: PriorWeek;
   /** Run19: the first day the week may plan a run, today for a week built
    *  partway through (the load-time rebuild of a stale race week, "Re-plan
    *  from today", a plan made on this device). Runs generated before it are
@@ -305,6 +279,16 @@ export function regenerateRacePlan({
    *  when none of its run days is left (`raceWeekFromToday`). */
   runWeekStart: string;
 } {
+  const plan = record?.runPlan;
+  /** The plan's count in this week. The week after a lead-in is its first. */
+  const currentWeek =
+    week === "stays"
+      ? plan?.currentWeek
+      : plan?.leadInWeek &&
+          plan.leadInWeek ===
+            localWeekKey(addLocalDays(parseLocalDate(weekStart), -7))
+        ? 0
+        : (plan?.currentWeek ?? 0) + 1;
   const recentRuns = withCarriedLongRuns(savedRuns, record);
   /** The return from a break the runs show, which the week is built for. */
   const runsReadOn = recentRunsAsOf ?? currentDate;
@@ -331,13 +315,19 @@ export function regenerateRacePlan({
       // Without it `weeks[0]` — the only week any caller persists — is
       // always a base week, and the ramp lives in `weeks[1..n]` where
       // nothing reads it. See the `planTotalWeeks` doc comment in
-      // runScheduler.ts for the measurement. Absent on fresh-creation
-      // sites, which is the correct fallback: a new plan genuinely is at
+      // runScheduler.ts for the measurement. Absent for a first plan,
+      // which is the correct fallback: a new plan genuinely is at
       // position 0.
-      planTotalWeeks: carry?.totalWeeks,
-      leadInWeek: carry?.leadInWeek,
-      blockInputs: carry?.blockInputs,
-      shortBase: carry?.shortBase,
+      planTotalWeeks: plan?.totalWeeks,
+      // With `totalWeeks`, or a rebuild in the lead-in week reads the plan
+      // as a week shorter than the time left and starts it again from here.
+      leadInWeek: plan?.leadInWeek,
+      // Run24 (1), (2), (8): or the block is sized from whichever runs this
+      // rebuild was given.
+      blockInputs: plan?.blockInputs,
+      // Run24 (2): or the block's phases are read with the longer base, and
+      // its build moves a few weeks later.
+      shortBase: plan?.shortBase,
       recentRuns,
       recentRunsAsOf,
       ...coming,
@@ -361,6 +351,9 @@ export function regenerateRacePlan({
       plannedFrom,
       prior && {
         ...prior,
+        // As saved: `recentRuns` counts a long run carried to Monday in the
+        // week it was planned in.
+        recentRuns: savedRuns,
         days: { weekSchedule, raceDate: raceGoal.targetDate, comingBack },
       }
     ));
@@ -393,35 +386,33 @@ export function regenerateRacePlan({
   // count fell a week behind the race date for good, and every lifting week
   // read from the block (lighter weeks, the leg trim, taper, race week, the
   // week after) came a week late (calendar audit, 30 November 2026, K1). A
-  // plan with no count carried is a fresh one, whose first week this is. One
-  // made at the weekend has its runs, and its count, in next week already, and
-  // the week after a lead-in is the plan's first (`nextRunWeek`).
+  // plan with no count is a fresh one, whose first week this is. One made at
+  // the weekend has its runs, and its count, in next week already, and the
+  // week after a lead-in is the plan's first.
   const movedOn =
     runWeekStart !== weekStart &&
     record?.runDays?.[0]?.weekKey !== runWeekStart &&
-    carry?.leadInWeek !== weekStart;
+    plan?.leadInWeek !== weekStart;
   const runPlan = makeRunPlanRecord(
     v2,
     raceGoal,
-    carry ? carry.startedOn : currentDate,
-    movedOn && typeof carry?.currentWeek === "number"
-      ? { ...carry, currentWeek: carry.currentWeek + 1 }
-      : carry
+    racePlanStartedOn(plan, currentDate),
+    {
+      currentWeek:
+        movedOn && typeof currentWeek === "number"
+          ? currentWeek + 1
+          : currentWeek,
+      totalWeeks: plan?.totalWeeks,
+    }
   );
   if (runDays.length === 0) runPlan.emptyRunWeekKey = runWeekStart;
   if (comingBack) runPlan.comingBack = comingBack;
   if (raceBehind) runPlan.recoveryRace = raceBehind;
   const marked = doneByHand(recentRuns, runsReadOn, record);
   if (marked.length > 0) runPlan.doneByHand = marked;
-  if (carry?.completedRaces) {
-    runPlan.completedRaces = carry.completedRaces;
+  if (plan?.completedRaces) {
+    runPlan.completedRaces = plan.completedRaces;
   }
-  // RUN-H1: preserve an active recovery phase across regen when the caller
-  // passes it. makeRunPlanRecord emits a fresh race_prep record with no
-  // phase/recoveryEndDate, so without this a regen during recovery (e.g.
-  // week auto-rollover, realign) would silently exit recovery.
-  if (carry?.phase) runPlan.phase = carry.phase;
-  if (carry?.recoveryEndDate) runPlan.recoveryEndDate = carry.recoveryEndDate;
   // Compress / late-mid-week regen can produce a smaller totalWeeks
   // than the carried currentWeek (user on week 5 of 8, plan compresses
   // to 3 → "Week 5 of 3" surfaces in the race-strip and downstream
@@ -454,7 +445,7 @@ function recordInto(
   current: ProgramState,
   next: { weekStart: string; plannedFrom?: string },
   weekSchedule: readonly { day: number; type: string }[]
-): PlannedRunsRecord {
+): RunWeekRecord {
   const from = next.plannedFrom;
   if (!from || from === next.weekStart) return current;
   const gone = weekSchedule
@@ -765,8 +756,6 @@ function plannedRunWeek(
     const week = regenerateRollingPlan({
       runner: rollingRunnerOf(profile),
       goal: rollingGoal,
-      runWalk: runPlan?.runWalk,
-      qualityFrom: runPlan?.qualityFrom,
       planWeek: waitsOnRecovery(runPlan) ? 0 : (runPlan?.currentWeek ?? 0) + 1,
       // As the weeks ahead read it (`rollingWeeksFrom`).
       ...rollingLayoutOf(profile),
@@ -835,20 +824,7 @@ function plannedRunWeek(
         next.plannedFrom <= profile.raceGoal.targetDate && {
           plannedFrom: next.plannedFrom,
         }),
-      carry: {
-        // The week after a lead-in is the plan's first.
-        currentWeek:
-          runPlan?.leadInWeek &&
-          runPlan.leadInWeek ===
-            localWeekKey(addLocalDays(parseLocalDate(next.weekStart), -7))
-            ? 0
-            : (runPlan?.currentWeek ?? 0) + 1,
-        totalWeeks: runPlan?.totalWeeks,
-        blockInputs: runPlan?.blockInputs,
-        shortBase: runPlan?.shortBase,
-        startedOn: racePlanStartedOn(runPlan, next.date),
-        completedRaces: runPlan?.completedRaces,
-      },
+      week: "moves-on",
     });
     return {
       runDays: regenerated.runDays,
@@ -1303,7 +1279,6 @@ function plannedFromToday(
   const prior = {
     runDays: state.runDays ?? [],
     manualCompletions: state.manualCompletions,
-    recentRuns,
   };
   if (profile.runMode === "race_prep" && profile.raceGoal) {
     const { runDays, runPlan, manualCompletions } = regenerateRacePlan({
@@ -1319,21 +1294,7 @@ function plannedFromToday(
       // Run19: re-planned from today, so no run before it; the week's own
       // days before today stay as they were.
       plannedFrom: today,
-      carry: {
-        currentWeek: plan?.currentWeek,
-        // Carried WITH currentWeek, as every other regen site does: the
-        // phase of a week is currentWeek against totalWeeks, so carrying
-        // the position without the block length re-derived the phase from
-        // the weeks REMAINING: a realign at week 10 of 18 with 6 weeks left
-        // generated a base week while the cockpit showed the carried build
-        // phase.
-        totalWeeks: plan?.totalWeeks,
-        leadInWeek: plan?.leadInWeek,
-        blockInputs: plan?.blockInputs,
-        shortBase: plan?.shortBase,
-        startedOn: racePlanStartedOn(plan, today),
-        completedRaces: plan?.completedRaces,
-      },
+      week: "stays",
       prior,
     });
     return { ...state, runDays, runPlan, manualCompletions };
@@ -1343,8 +1304,6 @@ function plannedFromToday(
   const { runDays, runPlan, manualCompletions } = regenerateRollingPlan({
     runner: rollingRunnerOf(profile),
     goal,
-    runWalk: plan.runWalk,
-    qualityFrom: plan.qualityFrom,
     planWeek: plan.currentWeek ?? 0,
     // One made at the weekend starts next week, and its count with it.
     fresh: (plan.rollingWeekKey ?? weekStart) > weekStart,

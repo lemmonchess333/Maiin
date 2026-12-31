@@ -1686,7 +1686,7 @@ function recoveryAgain(
   const behind = recoveringFromNow(input);
   if (!behind) return null;
   const runDays = rebuiltWeekFromToday(
-    { ...input.existingState, recentRuns: input.recentRuns },
+    { ...input.existingState, recentRuns: input.recentRuns ?? null },
     scheduleRecoveryWeekV2({
       weekSchedule,
       weekStart,
@@ -1803,14 +1803,6 @@ function buildRunPlan(
       record: input.existingState ?? null,
       runner,
       goal,
-      runWalk: continuing ? existing.runWalk : undefined,
-      // Run24 (8): the first week a 40-minute run let quality in is the
-      // runner's, kept through a change of goal as the level is (Eng2
-      // call 1).
-      qualityFrom:
-        input.preserveHistory && existing?.mode === "rolling"
-          ? existing.qualityFrom
-          : undefined,
       planWeek: waited
         ? 0
         : (continuing ? (existing.currentWeek ?? 0) : startWeek) +
@@ -1832,7 +1824,6 @@ function buildRunPlan(
             (run) => continuing || !isNotThisWeek(run)
           ),
           manualCompletions: input.existingState?.manualCompletions,
-          recentRuns: input.recentRuns,
           ...(!continuing && { isNewPlan: true }),
         },
       }),
@@ -1855,7 +1846,7 @@ function buildRunPlan(
       today: input.currentDate,
       prior:
         existing?.mode === "starter"
-          ? { ...input.existingState, recentRuns: input.recentRuns }
+          ? { ...input.existingState, recentRuns: input.recentRuns ?? null }
           : undefined,
       carry: existing?.mode === "starter" ? existing : undefined,
     });
