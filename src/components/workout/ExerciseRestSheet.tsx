@@ -53,7 +53,7 @@ export default function ExerciseRestSheet({
           onClick={() => choose(null)}
           aria-pressed={overrideSeconds === null}
           className={cn(
-            "h-auto min-h-[52px] justify-between rounded-xl px-4 text-left text-base font-semibold",
+            "h-auto min-h-[52px] justify-between rounded-xl px-[16px] text-left text-base font-semibold",
             optionTile(overrideSeconds === null, "sheet")
           )}
         >
@@ -65,7 +65,7 @@ export default function ExerciseRestSheet({
 
         {/* Two to a row at the largest text, where four spilled over their
             tiles. */}
-        <div className="grid grid-cols-4 gap-2 @max-[12em]:grid-cols-2">
+        <div className="grid grid-cols-4 gap-2 @max-[12rem]:grid-cols-2">
           {EXERCISE_REST_PRESETS.map((seconds) => {
             const active = overrideSeconds === seconds;
             return (
@@ -75,7 +75,7 @@ export default function ExerciseRestSheet({
                 onClick={() => choose(seconds)}
                 aria-pressed={active}
                 className={cn(
-                  "h-auto min-h-[52px] rounded-xl px-2 font-mono text-base font-semibold tabular-nums",
+                  "h-auto min-h-[52px] rounded-xl px-[4px] font-mono text-base font-semibold tabular-nums",
                   optionTile(active, "sheet")
                 )}
               >
