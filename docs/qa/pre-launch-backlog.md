@@ -9137,6 +9137,17 @@ ghost out. Unit-tested; no phone or browser has shown it.
 
 ### Run32 step 2 — Live ghost during a run (iPhone + Apple Watch)
 
+Racing live is Pro since 31 December 2026, so every row below but the first
+needs an account with Pro or a trial.
+
+- [ ] **A free account's line.** Signed in without Pro, stand at the start of
+      a route run at least twice in the last 12 runs and open Run. Passing:
+      one small line, "You’ve run this route before. Race your best live with
+      Pro", with Try Pro free (or See Pro) and a close; Start works beside it
+      and the run shows no gap, dot, spoken gap or Watch line. The offer it
+      opens leads with "Race your best run, live", and Not now comes back to
+      Run. Close the line and open Run again. Passing: it stays gone. The
+      ghost in Replay and the flyover after a run still shows.
 - [ ] **Start-line prompt (familiar route).** After at least two GPS runs
       from the same start, open Run while standing within ~150 m of that
       start. Passing: a quiet `"Race your best"` card appears above the shoe

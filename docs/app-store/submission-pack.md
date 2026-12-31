@@ -88,7 +88,7 @@ Running
 • Easy runs, tempo runs, intervals and long runs, with spoken splits and pace alerts.
 • Race plans built back from race day through base, build and taper. 5K and 10K plans are free. The first week of your first longer plan is free too, and the rest is Pro. Choose a race from the directory or enter your own date.
 • Adjust a week when you're unwell or busy, and keep the race date.
-• Plan routes, run them again against your last time, and hide the start and end of the runs you share.
+• Plan routes, compare runs with your best, and hide the start and end of the runs you share.
 • Make a segment from a stretch of your run, and see your times on it and those of the people you follow.
 • Training paces from a recent race time, race predictions and shoe mileage.
 • A drawn guide to running form.
@@ -116,6 +116,7 @@ Tropos Pro
 • A calorie target that adapts to what you log and how your weight moves.
 • Race plans for a half marathon or longer. The first week of your first one is free.
 • Protein, carbs and fat that shift with each day's training.
+• Racing your best live when you repeat a route or race.
 • Charts beyond 3 months, plus your score's 12-week trend and breakdown.
 • Readiness from your sleep and heart rate in Apple Health.
 

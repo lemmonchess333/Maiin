@@ -460,7 +460,13 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
             .querySelector("[data-pro-picture]")
             ?.getAttribute("data-pro-picture") ?? null
       )
-    ).toEqual(["ai_meals", "long_charts", "readiness", "race_plan"]);
+    ).toEqual([
+      "ai_meals",
+      "long_charts",
+      "readiness",
+      "live_ghost",
+      "race_plan",
+    ]);
     expect(rows[0].textContent).toContain(
       `A photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro}\u00A0a\u00A0day.`
     );
@@ -559,6 +565,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       // Run27 (18): the ultras are Pro after week 1 too.
       "Half marathon, marathon and ultra plans beyond week 1",
       "Macros that shift with your training",
+      "Racing your best live when you repeat a route or race",
       // The owner, 18 November: the score's number is free; its 12-week
       // chart, average and details are Pro. Q16 took the minutes-based
       // training load chart out of them, so the line names what is there.
@@ -758,6 +765,18 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     expect(screen.getAllByRole("img")[0].getAttribute("aria-label")).toMatch(
       /^Sample: a meal photo/
     );
+  });
+
+  it("from the Run page's line, racing your best leads, as an example", () => {
+    renderPage("/upgrade?from=live_ghost");
+    expect(
+      screen.getByRole("heading", { name: "Race your best run, live" })
+    ).toBeInTheDocument();
+    const lead = screen.getByRole("region", {
+      name: "Sample: A route you’ve run before",
+    });
+    expect(lead).toHaveTextContent("14 s ahead of your best");
+    expect(lead).toHaveTextContent("Watching it back after a run is free.");
   });
 
   it("carries the legal links on the offer beat too (Guideline 3.1.2)", () => {
