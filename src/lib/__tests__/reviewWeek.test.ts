@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HOME_PHOTOS } from "@/lib/homePhotos";
+import { reviewCovers } from "@/lib/reviewCovers";
 import { reviewPhoto } from "@/lib/reviewPhoto";
 import {
   MUSCLE_GROUPS,
@@ -170,5 +171,75 @@ describe("reviewPhoto", () => {
     expect(running.has(reviewPhoto("2027-01-04", { lifts: 2, runs: 2 }))).toBe(
       false
     );
+  });
+});
+
+describe("Weekly Review photos", () => {
+  const monday = "2027-01-04";
+  const wednesday = "2027-01-06";
+  const friday = "2027-01-08";
+
+  it("distinguishes three unnamed lifts and keeps the same session links", () => {
+    const lifts = [lift("c", friday), lift("a", monday), lift("b", wednesday)];
+    const sessions = reviewSessions(lifts, []);
+    expect(sessions.map((s) => s.to)).toEqual([
+      "/workout/a",
+      "/workout/b",
+      "/workout/c",
+    ]);
+    expect(new Set(sessions.map((s) => s.photo)).size).toBe(3);
+    for (const { photo } of sessions) expect(HOME_PHOTOS.full).toContain(photo);
+    expect(reviewCovers([...lifts].reverse(), [])).toEqual(
+      sessions.map(({ key, day, sport, photo }) => ({ key, day, sport, photo }))
+    );
+  });
+
+  it("keeps same-day session identity across reads and uses the other push photo first", () => {
+    const lifts = [lift("z", monday, "Push"), lift("a", monday, "Push")];
+    const covers = reviewCovers(lifts, []);
+    expect(covers.map((c) => c.photo)).toEqual(HOME_PHOTOS.push);
+    expect(reviewCovers([...lifts].reverse(), [])).toEqual(covers);
+  });
+
+  it("reserves the later split's photo when a generic lift repeats", () => {
+    const lifts = [
+      lift("a", monday),
+      lift("b", wednesday),
+      lift("legs", friday, "Legs A"),
+    ];
+    const covers = reviewCovers(lifts, []);
+    expect(covers[0].photo).toBe(HOME_PHOTOS.full[0]);
+    expect(covers[2].photo).toBe(HOME_PHOTOS.legs[0]);
+    expect(new Set(covers.map((s) => s.photo)).size).toBe(3);
+  });
+
+  it("keeps a mixed week in order and never promotes an excluded run", () => {
+    const lifts = [lift("a", monday), lift("b", wednesday), lift("c", friday)];
+    const runs = [
+      run("invalid", monday, { isInvalid: true }),
+      run("race", monday, { activityType: "race" }),
+    ];
+    const covers = reviewCovers(lifts, runs);
+    expect(covers.map((c) => c.key)).toEqual(["lift:a", "run:race", "lift:b"]);
+    expect(covers[1].photo).toBe(HOME_PHOTOS.race[0]);
+    expect(covers[2].photo).not.toBe(covers[0].photo);
+    const sessions = reviewSessions(lifts, runs);
+    expect(sessions).toHaveLength(4);
+    expect(sessions.slice(0, 3).map((s) => s.photo)).toEqual(
+      covers.map((s) => s.photo)
+    );
+  });
+
+  it("uses running photos for three tempos and leaves a short week short", () => {
+    const runs = [monday, wednesday, friday].map((day) =>
+      run(day, day, { activityType: "tempo" })
+    );
+    const photos = reviewCovers([], runs).map((c) => c.photo);
+    expect(photos[0]).toBe(HOME_PHOTOS.tempo[0]);
+    expect(new Set(photos).size).toBe(3);
+    for (const photo of photos.slice(1))
+      expect(HOME_PHOTOS.easy).toContain(photo);
+    expect(reviewCovers([], runs.slice(0, 1))).toHaveLength(1);
+    expect(reviewCovers([], [])).toEqual([]);
   });
 });

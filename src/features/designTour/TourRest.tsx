@@ -3,11 +3,9 @@ import BetweenSets from "@/components/workout/BetweenSets";
 import {
   adjustRest,
   restartRestClock,
-  restEnd,
-  restLeft,
   toggleRest,
-  type LiftRest,
-} from "@/lib/liftRest";
+} from "@/features/program/liftRestActions";
+import { restEnd, restLeft, type LiftRest } from "@/lib/liftRest";
 
 /** Use the actual dial and its clock, without mounting the workout's
  * notification scheduler, watch bridge or session persistence. */

@@ -537,9 +537,39 @@ export function storedRunSignature(uid: string): string {
  * sweeps forward defensively (bounded) so orphan chunks from a corrupt
  * meta can't linger.
  */
-export function clearStoredRun(uid: string): void {
+export function clearStoredRun(
+  uid: string,
+  review?: {
+    identity?: RunSessionIdentity | null;
+    finishedAt?: number;
+    legacySignature?: string;
+  }
+): void {
   if (!uid) return;
   const meta = readMetaRaw(uid);
+  // An old review can still be open in another tab after this account
+  // starts a new run. Only clear the review's own checkpoint and trail.
+  if (review) {
+    if (!meta) return;
+    if (review.identity || meta.identity !== undefined) {
+      if (
+        review.identity?.uid !== uid ||
+        parseRunSessionIdentity(meta.identity, uid)?.sessionId !==
+          review.identity.sessionId
+      )
+        return;
+    } else if (meta.phase === "finished") {
+      if (
+        review.finishedAt === undefined ||
+        parseStoredRunFinish(meta.finish)?.finishedAt !== review.finishedAt
+      )
+        return;
+    } else if (
+      !review.legacySignature ||
+      review.legacySignature !== storedRunSignature(uid)
+    )
+      return;
+  }
   remove(runResumeKey(uid));
   const known = meta?.chunkCount ?? 0;
   // Remove the known chunks, then keep sweeping until the first gap so
@@ -567,7 +597,8 @@ export function saveWithoutStoredCopy(
 ): boolean {
   const meta = readMetaRaw(uid);
   const storedId = parseRunSessionIdentity(meta?.identity, uid)?.runId;
-  if (!meta || (storedId !== undefined && storedId !== runId)) return false;
+  // Never evict an unidentified legacy draft to make room for a different run.
+  if (!meta || storedId !== runId) return false;
   const copy: [string, string][] = [];
   for (const key of [
     ...Array.from({ length: meta.chunkCount }, (_, i) =>

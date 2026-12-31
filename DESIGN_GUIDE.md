@@ -395,9 +395,8 @@ is visible. Keep the original full-page timing for comparisons.
 
 ### Rest, recovery and progress
 
-- **Between sets** uses the 26 v2 clock. At 390 × 844 the face is 336 px with figures up to 82 px. Use the paired `--ds-dial-*` tokens for the surface, lilac halo, ticks and transport. The compact bar opens in 460 ms and closes in 380 ms. The marker follows the deadline. The last of 90 rays goes dark at zero. Only the clock reveals the presets and Undo in the full view. The logged row opens Edit. The Lock Screen uses a static segmented rim and a system clock.
+- **The rest on the Lock Screen** draws the dial as a still, segmented rim with the system clock inside it. In the app, only the clock reveals the presets and Undo, and the last of its 90 rays goes dark at zero.
 - **Shorter lift** keeps the drawings in place while the set bars and selector travel for 335 ms. The solid pill clips a second copy of its labels so they stay legible as it moves. Only the original labels enter the accessibility tree. Wrapped controls keep their usual layout.
-- **Rest day** keeps the Home photograph. Take a minute starts six breaths on the theme’s default landscape. Changing scenery pauses the exercise and offers four scenes. Leave the words, time and controls available with reduced motion.
 - **Progress → Body** keeps dated chest, waist and hip entries private to the account. Only draw bands for readings the person entered. A chart selection sticks to a date until changed. Latest returns to the most recent reading. Respect the hidden weight preference throughout.
 - **First week** uses the first lift medal after a successful save. Its 540 ms reveal and 850 ms reflection play once per appearance. Weekly review fans out the actual session covers over 610 ms with 55 ms between starts, then settles them into the row in 550 ms.
 - **Social** uses event photography on the ticket. Keep member photos on their own posts. Open the ticket in 450 ms and change its tab in 300 ms. Use the hand for Props and keep Cheer anonymous. With reduced motion, show the result immediately.
@@ -477,6 +476,19 @@ reference at `/dev/ui`):
   cannot: the muscles at work. Another day's photograph fades in over the one
   before it (240 ms) while its words come in from the side; the card itself
   stays up.
+- **Run finishes** lead with the route when there is one. A run without a
+  map and the final reward of a plan use the same short photo card as Train.
+  Keep the date, time and title on the photograph, with the result immediately
+  below. A plan reward keeps its route below the reward.
+- **Weekly Review** uses three distinct session photographs, in the same
+  order on Home and in the review. Keep a later session's own photograph
+  available when choosing an alternative for a repeated lift or run.
+- **Between sets** uses the large lilac dial and the paired `--ds-dial-*`
+  colours. The marker follows the countdown. Keep the 15-second controls and
+  pause under the clock, and the editable logged set below those controls.
+- **Rest day** keeps its photograph. Take a minute guides six breaths on the
+  selected landscape. Changing scenery pauses the exercise. Keep the prompts,
+  time and controls available with reduced motion.
 - **An offer about the week is one row** (`OfferRow`): what is offered and a
   chevron, on a white card. The reason, the yes and "Not this week" are in the
   sheet it opens. A tinted card with its own buttons, between the session and

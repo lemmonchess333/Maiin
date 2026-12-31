@@ -1,3 +1,8 @@
+import {
+  HeroMeta,
+  HeroTitle,
+  PhotoHeroFrame,
+} from "@/components/home/SessionHero";
 import { EASE_OUT, EASE_OVERSHOOT } from "@/lib/motion";
 import {
   useEffect,
@@ -144,6 +149,7 @@ export default function FinishHero({
   tone,
   confetti = false,
   picture,
+  photo,
   band,
   title,
   titleLevel = 2,
@@ -164,6 +170,8 @@ export default function FinishHero({
   /** The object: the session's drawing, centred, about two thirds of the
    *  screen's width. */
   picture?: ReactNode;
+  /** A run without a leading map uses its Train photograph and title. */
+  photo?: string;
   /** A full-bleed band in the picture's place: a run's map (rule 23). It
    *  is drawn to fill its area (`absolute inset-0`, wider for full bleed). */
   band?: ReactNode;
@@ -230,9 +238,26 @@ export default function FinishHero({
           {band}
         </div>
       )}
-      <p className={cn("text-sm text-muted-foreground", band ? "mt-4" : "")}>
-        <InlineNumerals>{kicker}</InlineNumerals>
-      </p>
+      {photo ? (
+        <div
+          className={cn(
+            "relative mt-2 w-full text-left",
+            fill && "flex flex-1 flex-col [&>.photo-hero]:flex-1"
+          )}
+          data-finish-object
+        >
+          <PhotoHeroFrame card brief photo={photo} data-finish-photo="run">
+            <HeroMeta sport="run" items={kicker.split(" · ")} />
+            <div id={titleId}>
+              <HeroTitle as={titleLevel === 1 ? "h1" : "h2"} title={title} />
+            </div>
+          </PhotoHeroFrame>
+        </div>
+      ) : (
+        <p className={cn("text-sm text-muted-foreground", band ? "mt-4" : "")}>
+          <InlineNumerals>{kicker}</InlineNumerals>
+        </p>
+      )}
       {picture && (
         <div
           data-finish-object
@@ -270,7 +295,7 @@ export default function FinishHero({
       )}
       <div className={cn("relative w-full", review ? "mt-2" : "mt-3")}>
         {!picture && celebrate && tone && <FinishPulseCeremony tone={tone} />}
-        {titleLevel === 1 ? (
+        {photo ? null : titleLevel === 1 ? (
           <h1
             ref={titleRef}
             tabIndex={titleRef ? -1 : undefined}

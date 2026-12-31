@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Play, Wind } from "lucide-react";
-import BreathingGuide from "@/components/home/BreathingGuide";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/Button";
 import SessionHero from "@/components/home/SessionHero";
 import { haptic } from "@/lib/haptic";
@@ -8,6 +8,11 @@ import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import { restPhoto } from "@/lib/homePhotos";
+
+// Only a rest day needs the guide and its four landscapes. Start fetching
+// its code when the invitation appears so the tap can open it immediately.
+const loadGuide = () => import("@/components/home/BreathingGuide");
+type Guide = Awaited<ReturnType<typeof loadGuide>>["default"];
 
 /**
  * Home's hero on a rest day (DS4; `SessionHero` draws it).
@@ -44,7 +49,25 @@ export default function RestDayCard({
    *  off (D2): the card suggests nothing to do. */
   runsOff?: boolean;
 }) {
-  const [breathing, setBreathing] = useState(false);
+  const [BreathingGuide, setGuide] = useState<Guide | null>(null);
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    if (!runsOff) void loadGuide().catch(() => {});
+  }, [runsOff]);
+
+  async function breathe() {
+    haptic("light");
+    setOpening(true);
+    try {
+      const guide = await loadGuide();
+      setGuide(() => guide.default);
+    } catch {
+      toast.error("Couldn’t open the breathing guide. Try again.");
+    } finally {
+      setOpening(false);
+    }
+  }
+
   const upcomingDay = tomorrow?.dateKey
     ? formatShortWeekdayDayMonth(parseLocalDate(tomorrow.dateKey))
     : null;
@@ -80,10 +103,8 @@ export default function RestDayCard({
                 <Button
                   variant="secondary"
                   className="pointer-events-auto w-full justify-start gap-3 rounded-2xl px-4 py-3 text-left"
-                  onClick={() => {
-                    haptic("light");
-                    setBreathing(true);
-                  }}
+                  onClick={breathe}
+                  loading={opening}
                   aria-haspopup="dialog"
                 >
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-teal/10 text-teal">
@@ -120,8 +141,8 @@ export default function RestDayCard({
           )
         }
       />
-      {breathing && !runsOff && (
-        <BreathingGuide onClose={() => setBreathing(false)} />
+      {BreathingGuide && !runsOff && (
+        <BreathingGuide onClose={() => setGuide(null)} />
       )}
     </>
   );
