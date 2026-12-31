@@ -203,6 +203,7 @@ import {
   SET_TYPE_ORDER,
   asSetType,
   countedSets,
+  restsBefore,
   setBadge,
   setCounts,
   setName,
@@ -1833,10 +1834,14 @@ export default function WorkoutSession({
 
   /* The set being logged stays on screen. Ticking a set moves the current
      one down the table while the compact rest timer docks over the list's
-     foot, so the list keeps `--dock-h` as scroll padding and `--dock-pad`
-     at its end. The dock pulls itself up by `--dock-h` so nothing above it
-     shifts when a rest arrives or leaves, and `--dock-room` keeps it inside
-     the list box at large text sizes. */
+     foot, so the list keeps the dock's height as scroll padding and room
+     for it at its end. The dock pulls itself up by its own height so
+     nothing above it shifts when a rest arrives or leaves, and the list's
+     height is its limit at large text sizes.
+
+     Written as the properties themselves, not as variables: every set row
+     inherits a variable, so writing one worked out the style of the whole
+     table again, on opening and with each set logged. */
   const contentRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const placedOnce = useRef(false);
@@ -1855,6 +1860,9 @@ export default function WorkoutSession({
     const list = contentRef.current;
     const dock = dockRef.current;
     if (!list || !dock) return;
+    /* Nothing docked and nothing made room for: the classes are right as
+       they are, and measuring would lay the workout out as it opens. */
+    if (!dock.firstElementChild && !list.style.paddingBottom) return;
     const natural = dock.offsetHeight;
     const listH = list.offsetHeight;
     const scrollTop = list.scrollTop;
@@ -1870,29 +1878,30 @@ export default function WorkoutSession({
     ) {
       return;
     }
-    const set = (el: HTMLElement, name: string, px: number): boolean => {
+    const set = (
+      el: HTMLElement,
+      name: "paddingBottom" | "scrollPaddingBottom" | "marginTop" | "maxHeight",
+      px: number
+    ): boolean => {
       const value = `${Math.round(px)}px`;
-      if (el.style.getPropertyValue(name) !== value) {
-        el.style.setProperty(name, value);
-        return true;
-      }
-      return false;
+      if (el.style[name] === value) return false;
+      el.style[name] = value;
+      return true;
     };
-    const listDockHChanged = set(list, "--dock-h", natural);
-    const dockOwnHChanged = set(dock, "--dock-h", natural);
-    const dockHChanged = listDockHChanged || dockOwnHChanged;
+    const lift = (px: number) => {
+      const listChanged = set(list, "scrollPaddingBottom", px);
+      return set(dock, "marginTop", -px) || listChanged;
+    };
+    const dockHChanged = lift(natural);
     const settledListH = dockHChanged ? list.offsetHeight : listH;
-    const roomChanged = set(dock, "--dock-room", settledListH);
+    const roomChanged = set(dock, "maxHeight", settledListH);
     const height = dockHChanged || roomChanged ? dock.offsetHeight : natural;
-    if (height !== natural) {
-      set(list, "--dock-h", height);
-      set(dock, "--dock-h", height);
-    }
+    if (height !== natural) lift(height);
     const finalScrollH =
       dockHChanged || height !== natural ? list.scrollHeight : scrollH;
-    const room = parseFloat(list.style.getPropertyValue("--dock-pad")) || 0;
+    const room = parseFloat(list.style.paddingBottom) || 0;
     const roomInView = scrollTop + clientH - (finalScrollH - room);
-    set(list, "--dock-pad", Math.max(height + 16, roomInView));
+    set(list, "paddingBottom", Math.max(height + 16, roomInView));
     cached.dockH = height;
     cached.listH = settledListH;
     cached.scrollTop = scrollTop;
@@ -1902,8 +1911,8 @@ export default function WorkoutSession({
   const releaseRoom = useCallback(() => {
     const list = contentRef.current;
     if (!list) return;
-    const room = parseFloat(list.style.getPropertyValue("--dock-pad")) || 0;
-    const dockH = parseFloat(list.style.getPropertyValue("--dock-h")) || 0;
+    const room = parseFloat(list.style.paddingBottom) || 0;
+    const dockH = parseFloat(list.style.scrollPaddingBottom) || 0;
     if (room > dockH + 16) writeDock();
   }, [writeDock]);
   const setDock = useCallback(
@@ -2006,6 +2015,14 @@ export default function WorkoutSession({
       });
       return updated;
     });
+    // On a set already done, as when the workout or the exercise is opened
+    // again once finished, the cursor moves on to the one to do: Log is for
+    // the cursor's set, so left there it stayed off.
+    const sets = setLogs[exIdx] ?? [];
+    if (!isSetOutstanding(sets, currentSetIndex)) {
+      const open = sets.findIndex((_, i) => isSetOutstanding(sets, i));
+      setCurrentSetIndex(open >= 0 ? open : sets.length);
+    }
   };
 
   /* "Add set" had no inverse. A mis-tap left an uncompleted set that the
@@ -2194,9 +2211,23 @@ export default function WorkoutSession({
       prescription.supersets,
       targetExIdx
     );
-    const turn = members
-      ? nextInSuperset(updatedLogs, members, targetExIdx, set.type === "warmup")
-      : null;
+    const next = nextIncompleteSet(updatedLogs, targetExIdx);
+    /* A drop set runs straight on from the set above it, with no rest
+       between them. In a superset too: the turn stays on the exercise for
+       it, as it does for a warm-up, and then passes on. */
+    const dropFollows =
+      next?.exerciseIndex === targetExIdx &&
+      !restsBefore(updatedLogs[targetExIdx][next.setIndex]);
+    const turn = !members
+      ? null
+      : dropFollows
+        ? { ...next, rest: false }
+        : nextInSuperset(
+            updatedLogs,
+            members,
+            targetExIdx,
+            set.type === "warmup"
+          );
     if (members && user?.uid) {
       if (
         auth.currentUser?.uid !== user.uid ||
@@ -2298,7 +2329,6 @@ export default function WorkoutSession({
     setLastCompleted({ ...logged, pr: prContext });
 
     const isLastSet = isExerciseDone(updatedLogs[targetExIdx]);
-    const next = nextIncompleteSet(updatedLogs, targetExIdx);
     /* In a superset (Mob1 call 2) the next set is the next exercise's in
        the group, A1 → B1 → A2 → B2, and the rest waits for the end of the
        round: it runs after the group's last exercise, before its first
@@ -2411,7 +2441,10 @@ export default function WorkoutSession({
         setCurrentExIndex(next.exerciseIndex);
       }
       setCurrentSetIndex(next?.setIndex ?? 0);
-      if (autoRest)
+      // Stopped, not only left unstarted: a set logged from the Watch can
+      // land while the rest before it still runs.
+      if (dropFollows) stopRest();
+      else if (autoRest)
         startRest(day.exercises[targetExIdx], set.type === "warmup", logged.at);
     }
     return "logged";
@@ -3716,9 +3749,9 @@ export default function WorkoutSession({
           />
         </div>
 
-        {/* Scrollable exercise & set table list. Keeps `--dock-h` as scroll
-          padding and `--dock-pad` at its end so the docked compact rest
-          timer never obscures the active set row. */}
+        {/* Scrollable exercise & set table list. `writeDock` sets its scroll
+          padding and its foot so the docked compact rest timer never
+          obscures the active set row. */}
         <div
           ref={contentRef}
           data-workout-list
@@ -3726,7 +3759,7 @@ export default function WorkoutSession({
             releaseRoom();
             setListScrolled(event.currentTarget.scrollTop > 0);
           }}
-          className="flex-1 overflow-y-auto px-4 pb-[var(--dock-pad,1rem)] scroll-pt-3 scroll-pb-[var(--dock-h,0px)] space-y-4 motion-safe:scroll-smooth short:space-y-3"
+          className="flex-1 overflow-y-auto px-4 pb-4 scroll-pt-3 space-y-4 motion-safe:scroll-smooth short:space-y-3"
         >
           {/* Exercise head: title, form guide, exercise menu, set count,
             per-exercise rest chip, and effort cue. */}
@@ -4606,7 +4639,7 @@ export default function WorkoutSession({
         <div
           ref={setDock}
           data-workout-dock
-          className="pointer-events-none relative z-10 -mt-[var(--dock-h,0px)] flex max-h-[var(--dock-room,100%)] shrink-0 flex-col overflow-y-auto"
+          className="pointer-events-none relative z-10 flex max-h-full shrink-0 flex-col overflow-y-auto"
         >
           <AnimatePresence initial={false}>
             {rest && (

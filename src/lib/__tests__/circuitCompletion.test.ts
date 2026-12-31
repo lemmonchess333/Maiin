@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { allPaths, readDoc, resetFirestore } from "@/test/firestoreHarness";
+import {
+  allPaths,
+  deferReads,
+  failNextFirestore,
+  readDoc,
+  releaseAllReads,
+  resetFirestore,
+  resumeReads,
+} from "@/test/firestoreHarness";
 import { localDateString } from "@/lib/dateHelpers";
 
 /**
@@ -30,7 +38,8 @@ import {
 } from "../circuitCompletion";
 import { builtInCircuit } from "@/features/circuit/builtInCircuits";
 import { workoutCircuit } from "@/features/circuit/savedCircuit";
-import { hasQueuedWorkoutCompletion } from "../offlineQueue";
+import { flushQueue, hasQueuedWorkoutCompletion } from "../offlineQueue";
+import { db } from "../firebase";
 
 const STARTED = new Date(2026, 4, 12, 7, 30).getTime();
 const circuit = builtInCircuit({ kit: "minimal", minutes: 20 });
@@ -158,6 +167,26 @@ describe("completeCircuit (Circ1 (11))", () => {
       },
     });
     expect(readDoc(path!)).not.toHaveProperty("exercises");
+  });
+
+  it("can be shared once a later try has saved it", async () => {
+    // The save was slow, then failed. The phone sent it again while the
+    // finish stayed open, and "Share this session" still said it couldn't.
+    deferReads();
+    const receipt = await completeCircuit(finished({ completionId: "slow" }));
+    expect(receipt.sending).toBe(true);
+    failNextFirestore("commit", { code: "unavailable" });
+    resumeReads();
+    releaseAllReads();
+    await expect(receipt.sync).resolves.toBe("failed");
+    await flushQueue(db, "lifter");
+    expect(readDoc("users/lifter/workouts/free-slow")).toBeDefined();
+    await expect(
+      receipt.share.post({ visibility: "followers", caption: "" })
+    ).resolves.toMatchObject({ status: "posted" });
+    expect(
+      allPaths().filter((path) => path.startsWith("activities/"))
+    ).toHaveLength(1);
   });
 
   it("refuses to save for another account", async () => {

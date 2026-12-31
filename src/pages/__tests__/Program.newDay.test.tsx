@@ -961,6 +961,16 @@ describe("Train — ill on a lifting day", () => {
     expect(screen.queryByText("Switch gym")).toBeNull();
   });
 
+  it("nor its Time today, which starts a shorter one", async () => {
+    const lengths = () =>
+      screen.queryByRole("region", { name: "Workout length" });
+    await openIll("/program?day=0", null);
+    expect(lengths()).toBeInTheDocument();
+    cleanup();
+    await openIll("/program?day=0");
+    expect(lengths()).toBeNull();
+  });
+
   it("offers no lighter week of the training it holds off", async () => {
     const lighter = async (kind: "ill" | null) => {
       await openIll("/program?day=0", kind);

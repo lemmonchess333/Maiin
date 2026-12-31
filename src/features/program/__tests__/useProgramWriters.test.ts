@@ -262,6 +262,7 @@ vi.mock("@/lib/shareComposer", () => ({
   compose: vi.fn(),
   composeSettled: vi.fn(),
   enqueueShare: vi.fn(),
+  withdrawQueuedShare: vi.fn(async () => ({ status: "cancelled" })),
   showQueuedToast: vi.fn(),
 }));
 vi.mock("@/lib/workoutBurn", () => ({ estimateLiftBurn: vi.fn(() => 0) }));

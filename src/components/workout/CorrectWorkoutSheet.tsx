@@ -153,7 +153,11 @@ export default function CorrectWorkoutSheet({
       position="bottom"
       className="max-h-[85dvh] overflow-y-auto"
     >
+      {/* What a set or a length can be is `correctedWorkout`'s to say, in the
+          app's words: the browser's own check stopped a set of no reps,
+          which a pull-up tried and not done is. */}
       <form
+        noValidate
         className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
@@ -215,7 +219,7 @@ export default function CorrectWorkoutSheet({
                   <input
                     id={`correction-${i}-${j}-reps`}
                     type="number"
-                    min="1"
+                    min={exercise.repUnit === "seconds" ? "1" : "0"}
                     step="1"
                     value={set.reps}
                     onChange={(event) =>

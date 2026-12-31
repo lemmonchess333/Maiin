@@ -19,6 +19,7 @@ import {
 import { lazyRetry } from "@/lib/lazyRetry";
 import { useCustomExercises } from "@/lib/customExercises";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { useLongPress } from "@/hooks/useLongPress";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { useNavigate } from "react-router-dom";
@@ -175,8 +176,9 @@ interface LiftSessionViewProps {
   /** A week-level notice shows above: the day's own advice waits
    *  (`programNotices`). */
   weekAdvice?: boolean;
-  /** After a skip, the session up next now. */
-  onSkipped?: (nextUp: number) => void;
+  /** Moves to another of the week's sessions: a skip's to the one up next,
+   *  and one the plan refused back to the session it was for. */
+  onSkipped?: (day: number) => void;
   /** Enter drag-to-reorder mode from the session options sheet. */
   onStartReorder?: () => void;
   /** Train's day pager on the day's column: its swipe edges and touch
@@ -188,6 +190,12 @@ interface LiftSessionViewProps {
    *  compact with a secondary Start button so one primary CTA leads the screen. */
   secondarySession?: boolean;
 }
+
+/** The day of the session on screen, or null when none is. Held outside the
+ *  view, because a lift's own page starts a new one for each day. */
+const onScreen: { day: number | null } = { day: null };
+
+const REMOVED_TOAST_ID = "exercise-removed";
 
 /**
  * A lift session as a person looks it over and changes it (TrainWk1 call
@@ -312,6 +320,17 @@ export default function LiftSessionView({
     []
   );
 
+  // The toast's Undo is tapped after the plan has changed under it, and the
+  // server refuses an undo signed for the day as it was: it takes the newest
+  // one, whose day has the exercise gone.
+  const restoreRemoved = useLatestCallback(restoreRemovedExercise);
+  useEffect(() => {
+    onScreen.day = idx;
+    return () => {
+      onScreen.day = null;
+    };
+  }, [idx]);
+
   // Exercise management helpers — accept dayIdx to work on any day (auto-save to Firestore)
   const removeExFromDay = async (dayIdx: number, exIndex: number) => {
     if (isViewingHistory) return;
@@ -330,12 +349,16 @@ export default function LiftSessionView({
     // That is also why this pair could not be half-migrated: leaving the undo
     // as a direct write would have kept the mixed-mode clobbering the boundary
     // exists to remove.
+    //
+    // The server keeps the last removal alone, so its toast takes the place of
+    // an earlier one's, whose Undo would bring this exercise back.
     toast(`Removed ${removed.name}`, {
+      id: REMOVED_TOAST_ID,
       action: {
         label: "Undo",
         onClick: () => {
           haptic("light");
-          void restoreRemovedExercise(dayIdx);
+          void restoreRemoved(dayIdx);
         },
       },
     });
@@ -370,12 +393,27 @@ export default function LiftSessionView({
       exercises[newIdx],
       exercises[exIndex],
     ];
+    // Closed before the server answers. The menu holds its row by place, so
+    // left open it was on the exercise that had taken this one's, and a
+    // second tap moved that.
+    setContextMenu(null);
     // P6: same boundary as drag-and-drop — one reorder path, one authority.
     await reorderDayExercises(
       dayIdx,
       exercises.map((ex) => ex.instanceId ?? "")
     );
-    setContextMenu(null);
+  };
+
+  /** Skips a session and moves on to the one up next. The server answers
+   *  after: a skip it refuses has been said by the writer, and someone still
+   *  where the skip put them goes back to the session, which is to do. */
+  const skipSession = async (dayIdx: number) => {
+    haptic("medium");
+    const nextUp = nextUpIndex(programState, dayIdx);
+    const skipping = skipWorkoutDay(dayIdx);
+    if (nextUp >= 0) onSkipped?.(nextUp);
+    if (changeStands(await skipping)) return;
+    if (nextUp >= 0 && onScreen.day === nextUp) onSkipped?.(dayIdx);
   };
 
   const replaceExercise = async (
@@ -917,9 +955,7 @@ export default function LiftSessionView({
                   again each time Train comes back, it dropped in a moment
                   after the page and pushed the day's exercises down on
                   every visit (owner's recording, 31 December 2026). */}
-              {status === "today" &&
-                selectedWorkout &&
-                !isViewingHistory &&
+              {startable &&
                 !session.workoutInFlight &&
                 !session.inFlight?.run &&
                 !reorderMode &&
@@ -1229,10 +1265,12 @@ export default function LiftSessionView({
               }`}
               initial={motionSafe({ opacity: 0, scale: 0.95 })}
               animate={{ opacity: 1, scale: 1 }}
-              /* Closing answers a tap, so it is quicker than opening. */
+              /* Closing answers a tap, so it is quicker than opening, and
+                 takes no second one: its row may have moved. */
               exit={motionSafe({
                 opacity: 0,
                 scale: 0.95,
+                pointerEvents: "none",
                 transition: { duration: DURATION_INSTANT, ease: EASE_OUT },
               })}
               transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
@@ -1333,22 +1371,10 @@ export default function LiftSessionView({
               )
             : ""
         }
-        onConfirm={async () => {
-          if (skipTargetDay !== null) {
-            const outcome = await skipWorkoutDay(skipTargetDay);
-            // A refused skip has been said by the writer, and the day is
-            // still the one to look at.
-            if (changeStands(outcome)) {
-              haptic("medium");
-              // On to the session that is up next now.
-              const nextUp = nextUpIndex(programState, skipTargetDay);
-              if (nextUp >= 0) {
-                onSkipped?.(nextUp);
-              }
-            }
-          }
+        onConfirm={() => {
           setShowSkipConfirm(false);
           setSkipTargetDay(null);
+          if (skipTargetDay !== null) void skipSession(skipTargetDay);
         }}
         onCancel={() => {
           setShowSkipConfirm(false);
