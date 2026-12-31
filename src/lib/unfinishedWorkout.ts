@@ -1,14 +1,14 @@
-import { draftRoutineId } from "@/features/program/routineSession";
-import {
-  EMPTY_WORKOUT_NAME,
-  emptyWorkoutDraftSession,
-  emptyWorkoutResumeTarget,
-} from "@/features/program/emptyWorkout";
+import { EMPTY_WORKOUT_NAME } from "@/features/program/emptyWorkout";
+import { programmeDraftPlace } from "@/features/program/programmeDraft";
 import { countedSets } from "@/features/program/setLabels";
 import { listWorkoutDrafts, type WorkoutDraft } from "@/hooks/useWorkoutDraft";
 import { liftDayTitle } from "@/lib/liftDayLabel";
-import { RESUME_PARAM } from "@/lib/resumeParam";
-import { draftNextSet, type NextSet } from "@/lib/sessionsInFlight";
+import {
+  draftNextSet,
+  keptWorkout,
+  workoutResumeTarget,
+  type NextSet,
+} from "@/lib/sessionsInFlight";
 
 /** A workout left with sets done, as the sheet that asks about it says it. */
 export interface UnfinishedWorkout {
@@ -24,28 +24,22 @@ export interface UnfinishedWorkout {
 
 const counted = (draft: WorkoutDraft) => countedSets(draft.setLogs.flat());
 
-/** A programme draft's plan week ("v1|programme|e12|d0|…"). */
-const weekOf = (identity: string) => identity.split("|")[2];
-
 /** What an unfinished workout says of itself. */
 export function unfinishedWorkout(draft: WorkoutDraft): UnfinishedWorkout {
   const sets = counted(draft);
-  const routineId = draftRoutineId(draft);
-  const emptyId = emptyWorkoutDraftSession(draft);
+  const kept = keptWorkout(draft);
   const named = draft.prescription?.dayName ?? draft.dayName;
   return {
     name:
       draft.dayLabel ??
-      (routineId ? named : liftDayTitle(named).title || EMPTY_WORKOUT_NAME),
+      (kept.kind === "routine"
+        ? named
+        : liftDayTitle(named).title || EMPTY_WORKOUT_NAME),
     done: sets.filter((set) => set.completed).length,
     total: sets.length,
     draft,
     next: draftNextSet(draft),
-    resumeTarget: emptyId
-      ? emptyWorkoutResumeTarget(emptyId)
-      : routineId
-        ? `/routine/${encodeURIComponent(routineId)}?${RESUME_PARAM}=1`
-        : `/program?day=${draft.dayIndex}&${RESUME_PARAM}=1`,
+    resumeTarget: workoutResumeTarget(kept),
   };
 }
 
@@ -59,17 +53,12 @@ export function otherUnfinished(
   identity: string,
   drafts: readonly WorkoutDraft[] = uid ? listWorkoutDrafts(uid) : []
 ): UnfinishedWorkout | null {
-  const programme = (id: string) =>
-    id.startsWith("v1|programme") || id.startsWith("v1|gym:");
-  const draft = drafts.find(
-    (d) =>
-      d.identity !== identity &&
-      counted(d).some((set) => set.completed) &&
-      !(
-        programme(d.identity) &&
-        programme(identity) &&
-        weekOf(d.identity) !== weekOf(identity)
-      )
-  );
+  const opened = programmeDraftPlace(identity);
+  const draft = drafts.find((d) => {
+    if (d.identity === identity || !counted(d).some((set) => set.completed))
+      return false;
+    const place = programmeDraftPlace(d.identity);
+    return !place || !opened || place.weekNumber === opened.weekNumber;
+  });
   return draft ? unfinishedWorkout(draft) : null;
 }

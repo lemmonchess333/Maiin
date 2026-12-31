@@ -2,9 +2,7 @@ import { getNutritionPhase } from "@/lib/nutritionPhase";
 import { returnWeekOf } from "@/features/program/returnWeek";
 import { useSessionsInFlight } from "@/hooks/useSessionsInFlight";
 import {
-  liftInProgress,
-  routineInProgress,
-  emptyWorkoutInProgress,
+  workoutInProgress,
   runInProgress,
   storedRunName,
   storedRunTemplate,
@@ -660,20 +658,15 @@ function ProgramInner() {
 
   // In-progress banners
   const { workoutInFlight, resumable } = session;
-  const liftStrip = resumable
-    ? liftInProgress(
-        resumable,
-        liftDayNameIn(
-          programState.workouts.map((w) => w.dayName),
-          resumable.dayIndex,
-          programState.workouts[resumable.dayIndex].dayName
-        )
+  const liftStrip =
+    workoutInFlight &&
+    workoutInProgress(workoutInFlight, (dayIndex) =>
+      liftDayNameIn(
+        programState.workouts.map((w) => w.dayName),
+        dayIndex,
+        programState.workouts[dayIndex].dayName
       )
-    : workoutInFlight?.kind === "routine"
-      ? routineInProgress(workoutInFlight)
-      : workoutInFlight?.kind === "empty"
-        ? emptyWorkoutInProgress(workoutInFlight)
-        : null;
+    );
   const liftStripOnCard =
     resumable !== null &&
     !isViewingHistory &&

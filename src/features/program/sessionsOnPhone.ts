@@ -20,6 +20,7 @@ import {
 } from "@/lib/runResumeStorage";
 import { hasPendingProgrammeCompletion } from "@/lib/offlineQueue";
 import { isLiftSessionOpen } from "./openLiftSession";
+import { programmeDraftPlace } from "./programmeDraft";
 import type { ProgramState } from "./programTypes";
 import { countedSets } from "./setLabels";
 
@@ -54,10 +55,10 @@ export function earlierWeeksRunOnPhone(
  * the day), so once the week rolled it was no longer offered, and the sets
  * done on Sunday night were lost.
  *
- * Read from the draft's identity rather than through `resumableLift`,
- * which brings the In progress strip's modules into every page that
- * mounts the plan; a draft whose day was rebuilt since holds the week
- * no longer than six hours either way.
+ * Read from the draft's name (`programmeDraftPlace`) rather than through
+ * `resumableLift`, which brings the In progress strip's modules into every
+ * page that mounts the plan; a draft whose day was rebuilt since holds the
+ * week no longer than six hours either way.
  */
 export function planWeeksLiftOnPhone(
   uid: string,
@@ -66,12 +67,10 @@ export function planWeeksLiftOnPhone(
 ): boolean {
   return listWorkoutDrafts(uid).some((draft) => {
     if (draft.completionPending || now - draft.savedAt > HOLD_MS) return false;
-    const [version, scope, epoch, day] = draft.identity.split("|");
+    const place = programmeDraftPlace(draft.identity);
     if (
-      version !== "v1" ||
-      !scope?.startsWith("programme") ||
-      epoch !== `e${programState.weekNumber}` ||
-      day !== `d${draft.dayIndex}`
+      place?.weekNumber !== programState.weekNumber ||
+      place.dayIndex !== draft.dayIndex
     )
       return false;
     const planned = programState.workouts?.[draft.dayIndex];

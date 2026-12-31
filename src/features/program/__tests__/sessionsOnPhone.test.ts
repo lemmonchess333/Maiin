@@ -21,6 +21,13 @@ import {
   earlierWeeksRunOnPhone,
   planWeeksLiftOnPhone,
 } from "../sessionsOnPhone";
+import {
+  computeDraftIdentity,
+  listWorkoutDrafts,
+} from "@/hooks/useWorkoutDraft";
+import { resumableLift } from "@/lib/sessionsInFlight";
+import { emptyWorkoutDraftIdentity } from "../emptyWorkout";
+import { gymDraftScope } from "../programmeDraft";
 import { programmeDraftIdentity, sessionDayContext } from "../sessionDay";
 import type { ProgramState } from "../programTypes";
 
@@ -182,15 +189,25 @@ describe("planWeeksLiftOnPhone", () => {
   function storeDraft(
     weekNumber: number,
     savedAt: number,
-    completed: boolean
+    completed: boolean,
+    /** Started under a Switch gym kit override, on that gym's lifts. */
+    gymProfileId?: string
   ): void {
-    const identity = programmeDraftIdentity(
-      plan.workouts[1],
-      1,
-      weekNumber,
-      "full",
-      context
-    );
+    const identity = gymProfileId
+      ? computeDraftIdentity({
+          scope: gymDraftScope(gymProfileId),
+          epoch: weekNumber,
+          dayIndex: 1,
+          dayName: "Lower",
+          layout: [{ id: "goblet-squat", sets: 3 }],
+        })
+      : programmeDraftIdentity(
+          plan.workouts[1],
+          1,
+          weekNumber,
+          "full",
+          context
+        );
     localStorage.setItem(
       `tropos_workout_draft:v2:${UID}:${encodeURIComponent(identity)}`,
       JSON.stringify({
@@ -230,6 +247,46 @@ describe("planWeeksLiftOnPhone", () => {
     localStorage.clear();
     storeDraft(2, NOW - HOUR, true);
     expect(planWeeksLiftOnPhone(UID, plan, NOW)).toBe(false);
+  });
+
+  it("holds for a lift started in another gym as for any other", () => {
+    storeDraft(3, NOW - HOUR, true, "travel-bodyweight");
+    expect(planWeeksLiftOnPhone(UID, plan, NOW)).toBe(true);
+    // Home and Train offer the same one back.
+    expect(resumableLift(listWorkoutDrafts(UID), plan, context)).toMatchObject({
+      dayIndex: 1,
+      gymProfileId: "travel-bodyweight",
+    });
+
+    localStorage.clear();
+    storeDraft(3, NOW - HOUR, false, "travel-bodyweight");
+    expect(planWeeksLiftOnPhone(UID, plan, NOW)).toBe(false);
+
+    localStorage.clear();
+    storeDraft(3, NOW - 6 * HOUR - 1, true, "travel-bodyweight");
+    expect(planWeeksLiftOnPhone(UID, plan, NOW)).toBe(false);
+
+    localStorage.clear();
+    storeDraft(2, NOW - HOUR, true, "travel-bodyweight");
+    expect(planWeeksLiftOnPhone(UID, plan, NOW)).toBe(false);
+  });
+
+  it("does not hold for a routine's or an empty workout", () => {
+    for (const identity of [
+      "v1|routine:r1|e3|d1|Lower|barbell-squatx3",
+      emptyWorkoutDraftIdentity("s1"),
+    ]) {
+      localStorage.clear();
+      storeDraft(3, NOW - HOUR, true);
+      const [key] = Object.keys(localStorage);
+      const draft = JSON.parse(localStorage.getItem(key)!);
+      localStorage.clear();
+      localStorage.setItem(
+        `tropos_workout_draft:v2:${UID}:${encodeURIComponent(identity)}`,
+        JSON.stringify({ ...draft, identity })
+      );
+      expect(planWeeksLiftOnPhone(UID, plan, NOW)).toBe(false);
+    }
   });
 
   it("does not hold for a day already done", () => {

@@ -6,6 +6,7 @@ import { buttonClasses } from "@/components/ui/buttonClasses";
 import TintedIcon from "@/components/ui/TintedIcon";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { useSessionsInFlight } from "@/hooks/useSessionsInFlight";
+import { useWorkoutToResume } from "@/hooks/useWorkoutToResume";
 import { haptic } from "@/lib/haptic";
 import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import { runTicks, sessionBar, type SessionBar } from "@/lib/sessionBar";
@@ -144,6 +145,7 @@ export default function ActiveSessionMiniBar({
   pathname: string;
 }) {
   const inFlight = useSessionsInFlight(uid);
+  const workout = useWorkoutToResume(uid, inFlight);
   const motionSafe = useMotionSafe();
   const showing = Boolean(uid) && !isHiddenPath(pathname);
   const ticking = showing && runTicks(inFlight.run);
@@ -154,7 +156,7 @@ export default function ActiveSessionMiniBar({
     return () => window.clearInterval(id);
   }, [ticking]);
 
-  const bar = showing ? sessionBar(inFlight, now) : null;
+  const bar = showing ? sessionBar({ run: inFlight.run, workout }, now) : null;
   return (
     <AnimatePresence>
       {bar && (

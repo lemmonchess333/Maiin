@@ -36,6 +36,7 @@ const authState = vi.hoisted(() => ({ uid: "u-test" as string | null }));
 vi.mock("@/lib/auth", () => ({
   useUid: () => authState.uid,
   useAuth: () => ({ profile: null }),
+  useProfileSelector: <T,>(select: (profile: null) => T) => select(null),
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/preloadTab", () => ({

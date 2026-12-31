@@ -1909,20 +1909,6 @@ export default function Run() {
     return saved;
   };
 
-  /* The run is thrown away: Home, with nothing left to resume. Stopping the
-     clock renders once more before the page leaves, and that render writes a
-     snapshot of a run still in flight, so a discarded run came back asking
-     to be resumed. With no start there is no run to write: the writer is
-     retired first, then what is stored goes. */
-  const discardRun = () => {
-    startedAtRef.current = null;
-    timer.pause();
-    gps.stop();
-    wakeLock.release();
-    if (profile?.uid) discardStoredSession(profile.uid, identityRef.current);
-    navigate("/");
-  };
-
   const handleManualDistanceDraftChange = useCallback(
     (draft: ManualDistanceDraft) => {
       replaceManualDistanceDraft(draft.raw === "" ? null : draft);
@@ -3081,6 +3067,21 @@ export default function Run() {
     dispatch({ type: "CANCEL_ACQUIRING" });
   }, [gps, profile]);
 
+  /* Throws the run on screen away: the one path every Discard here takes.
+     The page can draw again before the move to Home takes it down (the
+     clock stopping is enough), and the backup is written on that draw. So
+     the writer is retired first (`writeSnapshot` keeps nothing without a
+     start), or it would keep the run just thrown away. */
+  const discardRun = () => {
+    startedAtRef.current = null;
+    timer.pause();
+    gps.stop();
+    wakeLock.release();
+    if (profile?.uid) discardStoredSession(profile.uid, identityRef.current);
+    replaceManualDistanceDraft(null);
+    navigate("/");
+  };
+
   if (locked && (phase === "active" || phase === "paused")) {
     const unlockScreen = () => {
       lastLockTapRef.current = 0;
@@ -3497,10 +3498,7 @@ export default function Run() {
                   haptic("finish");
                   finishRun(distance);
                 }}
-                onDiscard={() => {
-                  discardRun();
-                  replaceManualDistanceDraft(null);
-                }}
+                onDiscard={discardRun}
               />
             </div>
           )}
