@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import RunPlanPurpose from "../RunPlanPurpose";
 import { TIMED_LONG_RUN_WHY } from "@/lib/returnRunWhy";
+import { runSessionAbout } from "@/lib/runSessionAbout";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 
@@ -103,7 +104,10 @@ describe("current run planning explanation", () => {
     render(
       <RunPlanPurpose
         purpose={TIMED_LONG_RUN_WHY}
-        template={RUN_TEMPLATES.find((t) => t.id === "long_time_90")!}
+        about={runSessionAbout(
+          RUN_TEMPLATES.find((t) => t.id === "long_time_90")!,
+          { timedForNow: true }
+        )}
         run={{
           ...neighbour,
           templateId: "long_time_90",
@@ -130,11 +134,13 @@ describe("current run planning explanation", () => {
     expect(screen.queryByText(/climb/i)).toBeNull();
   });
   it("Run21 (3): says what the session is, how it should feel, why and what to do", () => {
-    const tempo = RUN_TEMPLATES.find((t) => t.id === "tempo_20")!;
+    const tempo = runSessionAbout(
+      RUN_TEMPLATES.find((t) => t.id === "tempo_20")!
+    );
     const { rerender } = render(
       <RunPlanPurpose
         purpose="Build sustained effort."
-        template={tempo}
+        about={tempo}
         run={source}
         runDays={[source]}
       />
@@ -152,9 +158,7 @@ describe("current run planning explanation", () => {
     expect(screen.getByText(/^Comfortably hard: a few words/)).toBeVisible();
     expect(screen.getByText("Build sustained effort.")).toBeVisible();
     // No plan to give a reason: the other three lines still show.
-    rerender(
-      <RunPlanPurpose template={tempo} run={source} runDays={[source]} />
-    );
+    rerender(<RunPlanPurpose about={tempo} run={source} runDays={[source]} />);
     expect(screen.getAllByRole("term").map((el) => el.textContent)).toEqual([
       "What it is",
       "How it should feel",

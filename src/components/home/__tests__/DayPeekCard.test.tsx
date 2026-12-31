@@ -297,6 +297,62 @@ describe("DayPeekCard — planned run rendering (spec gate #11, resolver-aware)"
     expect(why).not.toHaveTextContent(/race week/);
   });
 
+  it("says the first hard run back from a break is by feel, as Train does", () => {
+    const date = localDateString();
+    const profile = {
+      ...makeProfile(
+        makeSchedule(["run", "run", "run", "run", "run", "run", "run"])
+      ),
+      runMode: "race_prep",
+    } as UserProfile;
+    const program = makeProgramState([
+      makeRunDay({
+        dayIndex: parseLocalDate(date).getDay(),
+        date,
+        weekKey: localWeekKey(parseLocalDate(date)),
+        templateId: "tempo_20",
+        type: "tempo",
+      }),
+    ]);
+    program.runPlan = {
+      mode: "race_prep",
+      currentWeek: 5,
+      totalWeeks: 16,
+      raceGoal: { distance: "marathon", targetDate: "2099-04-18" },
+      comingBack: {
+        lastRun: "2020-01-01",
+        back: "2020-02-01",
+        daysOff: 31,
+        before: {
+          longestKm: 14,
+          longestMinutes: 80,
+          otherMinutes: 90,
+          ranHard: true,
+          backToBack: false,
+        },
+      },
+    } as ProgramState["runPlan"];
+    renderCard(
+      <DayPeekCard
+        todayKey={date}
+        dateKey={date}
+        profile={profile}
+        programState={program}
+        claimMap={emptyClaimMap}
+        extras={emptyExtras}
+        workouts={[]}
+        dailyTotals={emptyTotals()}
+        onClose={vi.fn()}
+      />
+    );
+    expect(
+      screen.getByText(/First harder run back\. Go by feel\.$/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Why this run").closest("details")
+    ).toHaveTextContent(/Your first harder run since your break/);
+  });
+
   it("keeps the actual dose and strides visible while disclosing the coaching reason", () => {
     const date = dayOfThisWeek(2);
     // A race plan's runner: the card reads the run mode through the

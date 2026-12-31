@@ -344,6 +344,7 @@ describe("DayActionSheet — planned run", () => {
           dateKey={todayKey()}
           profile={{
             ...profile,
+            runMode: "race_prep",
             runFitness: {
               benchmark: { distanceM: 5000, timeS: 25 * 60 },
               vdot: 38.3,
@@ -367,6 +368,10 @@ describe("DayActionSheet — planned run", () => {
       "Your first harder run since your break. Go by feel, with no pace to hit."
     );
     expect(document.body.textContent).not.toMatch(/\d:\d\d \/km/);
+    // The line under its name says it too, as Train's card does.
+    expect(
+      screen.getByText("First harder run back. Go by feel.")
+    ).toBeInTheDocument();
   });
 
   it("E2: offers the last session first, its own back, and the ladder's sessions before the rest", () => {
@@ -899,7 +904,7 @@ describe("DayActionSheet — planned run", () => {
           open={true}
           onClose={() => {}}
           dateKey={todayKey()}
-          profile={profile}
+          profile={{ ...profile, runMode: "race_prep" }}
           programState={programState}
           claimMap={emptyClaimMap}
           unclaimedByDate={emptyUnclaimed}
