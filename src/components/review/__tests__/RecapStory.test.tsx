@@ -15,6 +15,63 @@ const slide = (key: string, over: Partial<RecapSlide> = {}): RecapSlide => ({
    to be drawn only from two cards, so the header and the card dropped
    11 px as the review arrived. The row is there either way. */
 describe("RecapStory — the bars' row holds its place", () => {
+  it("measures the real header before putting the reader back below it", () => {
+    const { container, rerender } = render(
+      <RecapStory
+        eyebrow="Last week"
+        slides={[slide("loading")]}
+        onClose={vi.fn()}
+      />
+    );
+    const head = container.querySelector<HTMLElement>("[data-story-head]")!;
+    Object.defineProperty(head, "offsetHeight", { value: 141 });
+    rerender(
+      <RecapStory
+        eyebrow="Last week · 21–27 Dec"
+        visit="test:week:entry"
+        slides={[slide("week"), slide("ahead")]}
+        onClose={vi.fn()}
+      />
+    );
+    expect(head.parentElement?.style.getPropertyValue("--story-head")).toBe(
+      "141px"
+    );
+  });
+
+  it("restores only the card that opened the session, once, in the same visit", () => {
+    const story = (visit: string) => (
+      <RecapStory
+        eyebrow="Last week"
+        visit={visit}
+        slides={[
+          slide("week"),
+          slide("muscles", {
+            render: () => (
+              <a href="/workout/example" onClick={(e) => e.preventDefault()}>
+                Lift
+              </a>
+            ),
+          }),
+        ]}
+        onClose={vi.fn()}
+      />
+    );
+    const panel = () => screen.getByRole("group", { name: /^muscles/ });
+    const first = render(story("a:week:entry"));
+    panel().scrollTop = 460;
+    fireEvent.click(screen.getByText("Lift"));
+    first.unmount();
+    const other = render(story("b:week:entry"));
+    expect(panel().scrollTop).toBe(0);
+    other.unmount();
+    const restored = render(story("a:week:entry"));
+    expect(panel().scrollTop).toBe(460);
+    expect(screen.getByRole("group", { name: /^week/ }).scrollTop).toBe(0);
+    restored.unmount();
+    render(story("a:week:entry"));
+    expect(panel().scrollTop).toBe(0);
+  });
+
   it("is drawn, empty, with one card", () => {
     const { container } = render(
       <RecapStory
