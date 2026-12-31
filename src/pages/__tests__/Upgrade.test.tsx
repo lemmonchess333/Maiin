@@ -278,13 +278,13 @@ describe("Upgrade — CTA copy reflects selected plan", () => {
     expect(screen.getByText("Start Pro · £39.99/yr")).toBeTruthy();
   });
 
-  it("CTA flips to 'Start Pro · £8.99/mo' after selecting Monthly", () => {
+  it("CTA flips to 'Start Pro · £6.99/mo' after selecting Monthly", () => {
     renderPlans();
     const monthly = screen
       .getAllByRole("radio")
       .find((r) => r.textContent?.includes("Monthly"))!;
     fireEvent.click(monthly);
-    expect(screen.getByText("Start Pro · £8.99/mo")).toBeTruthy();
+    expect(screen.getByText("Start Pro · £6.99/mo")).toBeTruthy();
   });
 
   it("disclosure flips between the yearly and monthly price with the selected plan", () => {
@@ -301,7 +301,7 @@ describe("Upgrade — CTA copy reflects selected plan", () => {
     fireEvent.click(monthly);
     expect(
       screen.getByText(
-        "£8.99 a month. Renews automatically until cancelled. Cancel any time."
+        "£6.99 a month. Renews automatically until cancelled. Cancel any time."
       )
     ).toBeTruthy();
   });
@@ -527,8 +527,8 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
 
   it("puts the year's monthly figure and saving under the price it bills", () => {
     renderPage();
-    const price = screen.getByText("£8.99 a month or £39.99 a year");
-    const year = screen.getByText("The year is £3.33 a month. Save 63%");
+    const price = screen.getByText("£6.99 a month or £39.99 a year");
+    const year = screen.getByText("The year is £3.33 a month. Save 52%");
     expect(
       price.compareDocumentPosition(year) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
@@ -617,7 +617,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       screen.getByRole("button", { name: "Back to the Pro overview" })
     );
     expect(
-      screen.getByText("7 days free, then £8.99 a month")
+      screen.getByText("7 days free, then £6.99 a month")
     ).toBeInTheDocument();
   });
 
@@ -718,7 +718,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
   it("shows a post-trial user the prices instead of a trial promise", () => {
     renderPage();
     expect(
-      screen.getByText("£8.99 a month or £39.99 a year")
+      screen.getByText("£6.99 a month or £39.99 a year")
     ).toBeInTheDocument();
     expect(screen.queryByText("No payment due today")).toBeNull();
   });

@@ -103,7 +103,7 @@ describe("findPlan", () => {
 describe("getCheckoutCtaLabel", () => {
   it("formats as 'Start Pro · <price>/<short-period>'", () => {
     expect(getCheckoutCtaLabel(getPlan("monthly"))).toBe(
-      "Start Pro · £8.99/mo"
+      "Start Pro · £6.99/mo"
     );
     expect(getCheckoutCtaLabel(getPlan("yearly"))).toBe(
       "Start Pro · £39.99/yr"
@@ -134,13 +134,13 @@ describe("getBilledPriceLine — what is billed, and from when", () => {
       "7 days free, then £39.99 a year"
     );
     expect(getBilledPriceLine(getPlan("monthly"), true)).toBe(
-      "7 days free, then £8.99 a month"
+      "7 days free, then £6.99 a month"
     );
   });
 
   it("without the trial, the price and its period", () => {
     expect(getBilledPriceLine(getPlan("yearly"), false)).toBe("£39.99 a year");
-    expect(getBilledPriceLine(getPlan("monthly"), false)).toBe("£8.99 a month");
+    expect(getBilledPriceLine(getPlan("monthly"), false)).toBe("£6.99 a month");
   });
 });
 
@@ -158,18 +158,18 @@ describe("getRenewalDisclosure", () => {
 
   it("iOS without the trial: the price, then the same renewal sentence", () => {
     expect(getRenewalDisclosure(getPlan("monthly"), { platform: "ios" })).toBe(
-      "£8.99 a month. Renews automatically until cancelled. Manage or cancel in your Apple Account subscriptions."
+      "£6.99 a month. Renews automatically until cancelled. Manage or cancel in your Apple Account subscriptions."
     );
   });
 
   it("names the selected plan's period, so it flips with the selection", () => {
     expect(getRenewalDisclosure(getPlan("yearly"))).toContain("£39.99 a year");
-    expect(getRenewalDisclosure(getPlan("monthly"))).toContain("£8.99 a month");
+    expect(getRenewalDisclosure(getPlan("monthly"))).toContain("£6.99 a month");
   });
 
   it("web: renews until cancelled, and can be cancelled any time", () => {
     expect(getRenewalDisclosure(getPlan("monthly"), { platform: "web" })).toBe(
-      "£8.99 a month. Renews automatically until cancelled. Cancel any time."
+      "£6.99 a month. Renews automatically until cancelled. Cancel any time."
     );
   });
 
@@ -187,7 +187,7 @@ describe("getRenewalDisclosure", () => {
 describe("getInlinePriceSummary", () => {
   it("both plans, from the list it is given", () => {
     expect(getInlinePriceSummary(PRO_PLANS)).toBe(
-      "£8.99 a month or £39.99 a year"
+      "£6.99 a month or £39.99 a year"
     );
     expect(getInlinePriceSummary(localizePlans(US_STOREFRONT))).toBe(
       "$4.99 a month or $39.99 a year"
@@ -249,7 +249,7 @@ describe("localizePlans — the App Store's prices, in one currency", () => {
   });
 
   it("works the saving out from the store's own prices", () => {
-    // $4.99 × 12 = $59.88 against $39.99: 33%, not the pound plans' 63%.
+    // $4.99 × 12 = $59.88 against $39.99: 33%, not the pound plans' 52%.
     const plans = localizePlans(US_STOREFRONT);
     expect(yearlySavingPercent(plans)).toBe(33);
     expect(findPlan(plans, "yearly").savingsLabel).toBe("Save 33%");
@@ -328,7 +328,7 @@ describe("localizePlans — the App Store's prices, in one currency", () => {
  * number and the STRING agree — and they are two hand-written fields on the
  * same object literal, bound by nothing. Edit `price` to "£4.99" and forget
  * `priceValue` and every existing test here still passes, while the paywall
- * shows £4.99 and works everything else out from £8.99.
+ * shows £4.99 and works everything else out from £6.99.
  *
  * `savingsLabel` is the third copy of the same two numbers, and the one most
  * likely to be left behind: it reads as marketing copy rather than as a
