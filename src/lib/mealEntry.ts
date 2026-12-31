@@ -5,7 +5,7 @@ import { deleteFoodPhoto } from "@/lib/foodPhotoStore";
 import { invalidateFoodPhotoCache } from "@/hooks/useFoodPhotoUrls";
 import {
   flushQueue,
-  pendingDocumentWrites,
+  isSaveWaiting,
   queueDurableWrite,
 } from "@/lib/offlineQueue";
 import { toast } from "@/lib/toast";
@@ -106,11 +106,7 @@ export async function hardDeleteMealEntry(
   await flushQueue(db, uid);
   assertOwner();
   assertOnline();
-  if (
-    pendingDocumentWrites(uid, `users/${uid}/meals`).some(
-      (entry) => entry.id === id
-    )
-  ) {
+  if (isSaveWaiting(uid, `users/${uid}/meals`, id)) {
     throw new Error(
       "This meal has changes waiting to sync. Retry before deleting it permanently."
     );

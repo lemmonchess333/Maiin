@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth";
-import { toggleSpacePostLike } from "@/lib/socialApi";
+import { setSpacePostLike } from "@/lib/socialApi";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
@@ -21,8 +21,10 @@ import {
  * predictable read set (no listeners).
  *
  * Toggle: optimistic — the hand fills and the count moves instantly;
- * the server's answer reconciles, and a failure reverts + toasts. The
- * counter itself is server-owned (the callable's transaction); the
+ * the server's answer reconciles, and a failure reverts + toasts. Each
+ * tap asks for the state it shows, liked or not: the failure may be only
+ * the answer's, and the tap that follows must not undo what was saved.
+ * The counter itself is server-owned (the callable's transaction); the
  * local delta map only adjusts what THIS session displays.
  *
  * uid-scoped: an account switch resets all local state (queues/caches
@@ -139,11 +141,11 @@ export function useSpacePostLikes(
         [postId]: (prev[postId] ?? 0) + (wasLiked ? -1 : 1),
       }));
       try {
-        const serverLiked = await toggleSpacePostLike(spaceId, postId, {
+        const serverLiked = await setSpacePostLike(spaceId, postId, !wasLiked, {
           fromName,
         });
         if (!mountedRef.current || scopeRef.current !== startScope) return;
-        // Reconcile if the server disagrees (e.g. a stale seed).
+        // Reconcile if the server disagrees.
         if (serverLiked === wasLiked) {
           setLiked((prev) => {
             const next = new Set(prev);

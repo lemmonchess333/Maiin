@@ -4,6 +4,7 @@ import rigatoniUrl from "@/assets/pro-demo/rigatoni.webp";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
 import type { ProExamples } from "@/lib/proExamples";
 import { cn } from "@/lib/utils";
+import GhostRoute from "./GhostRoute";
 import HistoryLine from "./HistoryLine";
 import TargetSteps from "./TargetSteps";
 import { SAMPLE_LIFT, SAMPLE_MACROS, SAMPLE_RACE_WEEKS } from "./proSamples";
@@ -70,6 +71,8 @@ function Drawing({ job, examples }: { job: ProJob; examples: ProExamples }) {
       return <RaceWeeks {...(examples.race ?? SAMPLE_RACE_WEEKS)} />;
     case "training_macros":
       return <MacroBars macros={examples.macros ?? SAMPLE_MACROS} />;
+    case "live_ghost":
+      return <GhostRoute square className="mx-[8px]" />;
     case "long_charts":
       return (
         <HistoryLine

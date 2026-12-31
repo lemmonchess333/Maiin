@@ -600,11 +600,12 @@ test.describe("axe, other accounts", () => {
       email: "runreturn-capture@tropos.test",
       password: "test-password-123",
     });
-    await sheetReady(
-      page,
-      page.locator(sheet).getByText("since your last run", { exact: false })
-    );
-    await check(page, "sheet-run-return", found, sheet);
+    const hero = page.getByRole("region", { name: "Welcome back" });
+    await expect(
+      hero.getByRole("button", { name: "Start easy run" })
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await check(page, "home-run-return", found, "[data-run-return]");
     expect(unaccepted(found)).toEqual([]);
   });
 

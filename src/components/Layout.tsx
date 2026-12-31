@@ -32,11 +32,13 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
   type ContextType,
   type ReactNode,
 } from "react";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
+import { leaveAsShown, notePlayed, settleArrivals } from "@/lib/keptTabMotion";
 import { lazyRetry } from "@/lib/lazyRetry";
 
 /** The iPhone's own tab bar: loaded only where it is drawn. */
@@ -197,6 +199,22 @@ export default function Layout() {
   }
   const visibleKeptTabs = keptTabs.uid === uid ? keptTabs.tabs : [];
 
+  /* A kept tab comes back as it was left, with no entrance played a second
+     time (`keptTabMotion`). */
+  const mainRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!isPrimaryTab) return;
+    const main = mainRef.current;
+    const shown = () =>
+      main?.querySelector(`[data-keep-alive-tab="${currentKey}"]`);
+    const tab = shown();
+    if (tab) settleArrivals(tab);
+    return () => {
+      const left = shown();
+      if (left) leaveAsShown(left);
+    };
+  }, [isPrimaryTab, currentKey, uid]);
+
   // Swipe-between-tabs. Active only on the tab roots (the hook no-ops on
   // sub-pages); conflict avoidance lives in the hook + the data-no-page-swipe
   // / data-swipe-card opt-outs on horizontal-gesture owners.
@@ -288,8 +306,10 @@ export default function Layout() {
           (ui/TwoPanes) widens the column where there is room for them,
           the iPhone Duo's inner display open on its side (§14aa). */}
       <main
+        ref={mainRef}
         id="main-content"
         className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-[16px] py-6 sm:py-7 lg:pb-10 split:has-[[data-two-panes]]:max-w-[60rem]"
+        onAnimationEnd={notePlayed}
         onTouchStart={(e) => {
           onSwipeStart(e);
           onEdgeBackStart(e);

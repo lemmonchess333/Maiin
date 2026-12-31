@@ -560,26 +560,36 @@ describe("MacroColumn — compact size", () => {
     expect(compact.track).toContain("var(--muted-foreground)");
   });
 
-  it("leads with the name, then the figure and its word on one line, as Food's does", () => {
-    const { container } = render(
-      <MacroColumn
-        macroKey="carbs"
-        consumed={56}
-        target={220}
-        label="Carbs"
-        mode="left"
-        size="compact"
-        drawIn={false}
-      />
-    );
-    const tile = container.querySelector("[data-macro]")!;
-    expect(tile).toHaveTextContent(/^Carbs 164g left$/);
-    expect(tile.firstElementChild).toHaveTextContent(/^Carbs$/);
-    expect(tile.lastElementChild).toHaveAttribute("data-macro-bar");
-    const figure = tile.querySelector("[data-macro-unit]")!.parentElement!;
-    expect(figure.nextElementSibling).toHaveTextContent(/^left$/);
-    expect(figure.parentElement).toHaveClass("flex-wrap", "items-baseline");
-  });
+  /* Side by side, "164g left" fitted Home's 70 px columns and "56g of 220g"
+     did not, so each tap on the wheel lifted some of the three columns and
+     let them drop. One under the other, both views are as tall. */
+  it.each([
+    ["left", /^Carbs 164g left$/, /^left$/],
+    ["eaten", /^Carbs 56g of 220g$/, /^of 220g$/],
+  ] as const)(
+    "puts the word under the figure in the %s view",
+    (mode, all, word) => {
+      const { container } = render(
+        <MacroColumn
+          macroKey="carbs"
+          consumed={56}
+          target={220}
+          label="Carbs"
+          mode={mode}
+          size="compact"
+          showTargetWhenLogged
+          drawIn={false}
+        />
+      );
+      const tile = container.querySelector("[data-macro]")!;
+      expect(tile).toHaveTextContent(all);
+      expect(tile.firstElementChild).toHaveTextContent(/^Carbs$/);
+      expect(tile.lastElementChild).toHaveAttribute("data-macro-bar");
+      const figure = tile.querySelector("[data-macro-unit]")!.parentElement!;
+      expect(figure.nextElementSibling).toHaveTextContent(word);
+      expect(figure.parentElement).toHaveClass("flex-col", "items-start");
+    }
+  );
 });
 
 /**

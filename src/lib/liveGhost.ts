@@ -16,6 +16,11 @@
  *   line, and yields both the gap in seconds and the ghost's live position
  *   on the map.
  * - Nothing new is stored (call 5 / What is stored).
+ * - Racing live is Pro (owner, 31 December 2026): a free account is told so
+ *   in one line where the offer stands (`LiveGhostHint`), and always starts
+ *   its run. The ghost in Replay and the flyover after a run stays free. The
+ *   ghost is chosen at Start, so Pro ending during a run takes nothing away
+ *   from that run.
  *
  * Pure: no Firebase, no React.
  */
@@ -41,6 +46,14 @@ export const LIVE_GHOST_EVEN_S = 2;
 /** Minimum past runs on a route before it is offered automatically at the
  *  start (call 1 — Apple Watch's Race Route rule). */
 export const AUTO_GHOST_MIN_RUNS = 2;
+
+/** How many recent runs a free account's familiar routes are found in. Each
+ *  is read with its whole trace, often over a phone network at the start of
+ *  a run, and all it buys them is one line. */
+export const FREE_ROUTE_RUNS = 12;
+
+/** Where the free account's line leads. */
+export const LIVE_GHOST_UPGRADE_PATH = "/upgrade?from=live_ghost";
 
 /** Forward / backward search margins (metres) around the runner's current
  *  progress along the ghost's line so out-and-back and overlapping loops

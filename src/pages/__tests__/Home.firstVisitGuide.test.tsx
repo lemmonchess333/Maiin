@@ -51,7 +51,8 @@ const h = vi.hoisted(() => ({
 
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
-vi.mock("framer-motion", () => {
+vi.mock("framer-motion", async () => {
+  const { useState } = await vi.importActual<typeof import("react")>("react");
   const makeMotionValue = (initial: any) => {
     let current = initial;
     return {
@@ -112,7 +113,8 @@ vi.mock("framer-motion", () => {
     domMax: {},
     AnimatePresence: ({ children }: any) => children,
     useReducedMotion: () => true,
-    useMotionValue: (v: any) => makeMotionValue(v),
+    // One value for the life of the component, as the library keeps it.
+    useMotionValue: (v: any) => useState(() => makeMotionValue(v))[0],
     useTransform: (mv: any, fn: (v: any) => any) =>
       makeMotionValue(fn(typeof mv?.get === "function" ? mv.get() : mv)),
     animate: (mv: any, to: any) => {
@@ -276,7 +278,7 @@ vi.mock("@/components/program/LiftReturnSheet", () => ({
   default: () => null,
 }));
 /* The runner's return has its own suite (Home.runReturn.test.tsx). */
-vi.mock("@/components/program/RunReturnSheet", () => ({
+vi.mock("@/components/program/RunReturnHero", () => ({
   default: () => null,
 }));
 vi.mock("@/features/program/useTrainingReturn", async () => {

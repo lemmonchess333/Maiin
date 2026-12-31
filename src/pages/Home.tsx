@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useHomeMoment } from "@/hooks/useHomeMoment";
+import { useSettledVisit } from "@/hooks/useSettledVisit";
 import HomeMomentRow from "@/components/home/HomeMomentRow";
 import { useTrainingReturn } from "@/features/program/useTrainingReturn";
 import {
@@ -203,8 +204,8 @@ const FellBehindSheet = lazyRetry(
 const LiftReturnSheet = lazyRetry(
   () => import("@/components/program/LiftReturnSheet")
 );
-const RunReturnSheet = lazyRetry(
-  () => import("@/components/program/RunReturnSheet")
+const RunReturnHero = lazyRetry(
+  () => import("@/components/program/RunReturnHero")
 );
 
 /** A plain week's card, in px: its place before this phone has drawn one. */
@@ -944,7 +945,11 @@ export default function Home() {
    * of uncompleted days is not evidence of absence, and someone training
    * off plan is not away. A sport the plan does not hold is never greeted.
    */
-  const { lift: liftReturn, run: runReturn } = useTrainingReturn({
+  const {
+    lift: liftReturn,
+    run: runReturn,
+    runPending,
+  } = useTrainingReturn({
     profile,
     programState,
     programLoading,
@@ -986,22 +991,6 @@ export default function Home() {
    */
   const { dismissed: runReturnDismissed, dismiss: dismissRunReturn } =
     useDismissOnce(`tropos-run-return:${runReturn.dismissKey ?? "none"}`);
-  const runReturnSurface = useSurface({
-    id: "run-return",
-    priority: 27,
-    eligible:
-      runReturn.offer !== null &&
-      !runReturnDismissed &&
-      // The stored run can be on a free day or in the separate Resume row.
-      // Let the person finish it before suggesting a new start.
-      !runInFlight &&
-      !heroRun?.inProgress &&
-      !heroRun?.locked &&
-      !heroRun?.completed &&
-      !programState?.runPlan?.pause &&
-      programState?.runPlan?.phase !== "recovery",
-    suppressedBy: ["fell-behind"],
-  });
   // Today's eligible run only. A return must never borrow a future run,
   // bring back an earlier one, or bypass a locked or completed plan.
   const returnRunDay =
@@ -1016,6 +1005,49 @@ export default function Home() {
       : null;
   const plannedReturnId =
     returnRunDay?.userOverride || returnRunDay?.templateId;
+  // Replace only the run that would lead Home. Leave a recovery, another
+  // sport and a scheduled rest or harder day in their own places. Recheck
+  // on render too: a saved run can arrive after the coordinator chose us.
+  const canReturnToRun =
+    !runInFlight &&
+    !heroRun?.inProgress &&
+    !heroRun?.locked &&
+    !heroRun?.completed &&
+    !programState?.runPlan?.pause &&
+    programState?.runPlan?.phase !== "recovery";
+  const canReplaceRun =
+    canReturnToRun &&
+    heroLead(session) === "run" &&
+    !freeRunDone &&
+    !heroLift?.inProgress &&
+    !session.inProgressElsewhere?.length &&
+    (!heroRun?.runDay || !!returnRunDay);
+  // Give history up to 1.5s, then only a possible gap gets a separate
+  // 1.5s to confirm. A late answer waits for the next visit so it can't
+  // move the ordinary Start button under a thumb.
+  const returnDay = `${homeVisitUid}:${todayKey}`;
+  const [deferredReturn, setDeferredReturn] = useState("");
+  const welcomeAtEntry = useSettledVisit(runReturn.offer === "easy-run");
+  const deferred = deferredReturn === returnDay;
+  const waitingForRun =
+    !programLoading && canReplaceRun && !deferred ? runPending : null;
+  useEffect(() => {
+    if (!waitingForRun) return;
+    const timer = window.setTimeout(() => setDeferredReturn(returnDay), 1500);
+    return () => window.clearTimeout(timer);
+  }, [waitingForRun, returnDay]);
+  const runReturnEligible =
+    runReturn.offer !== null &&
+    !runReturnDismissed &&
+    (runReturn.offer === "rebuild"
+      ? canReturnToRun
+      : canReplaceRun && (!deferred || welcomeAtEntry));
+  const runReturnSurface = useSurface({
+    id: "run-return",
+    priority: 27,
+    eligible: runReturnEligible,
+    suppressedBy: ["fell-behind"],
+  });
   const closeRunReturn = () => {
     dismissRunReturn();
     runReturnSurface.dismiss();
@@ -1261,6 +1293,9 @@ export default function Home() {
     programLoading ||
     maintenanceReconciling ||
     raceWeekBuilding ||
+    // Keep the run's place while the coordinator picks. Resume never waits.
+    !!waitingForRun ||
+    (runReturn.offer === "easy-run" && runReturnSurface.pending) ||
     (firstWeekLifts && workoutsLoading);
   // The kicker beside the date is the hero's, so it waits with it: "Your
   // first workout" is not said before the workouts say so.
@@ -1531,6 +1566,55 @@ export default function Home() {
 
   if (!profile) return <HomeSkeleton />;
 
+  const runReturnHero =
+    runReturnEligible &&
+    runReturnSurface.active &&
+    runReturn.offer === "easy-run" &&
+    runReturn.daysAway !== null ? (
+      <Suspense fallback={<PhotoHeroFrame photo={null} data-hero-pending="" />}>
+        <RunReturnHero
+          onClose={closeRunReturn}
+          onEasyRun={(templateId) => {
+            closePeek();
+            navigate(
+              heroRun && templateId === plannedReturnId
+                ? heroRun.startTarget
+                : `/run?template=${templateId}&${START_ON_ARRIVAL_PARAM}=1`
+            );
+          }}
+          profile={profile}
+          programState={programState}
+          returnToStage={returnToStage}
+          onStart={(run) => {
+            closePeek();
+            const params = new URLSearchParams({
+              template: run.templateId,
+              ...(run.scheduledRunId && {
+                scheduledRunId: run.scheduledRunId,
+              }),
+              [START_ON_ARRIVAL_PARAM]: "1",
+            });
+            navigate(`/run?${params.toString()}`);
+          }}
+          todayKey={todayKey}
+          firstName={
+            (profile?.displayName || user?.displayName)?.trim().split(/\s+/)[0]
+          }
+          lastRunTemplateId={runReturn.lastRunTemplateId}
+          planned={
+            plannedReturnId && heroRun
+              ? {
+                  id: plannedReturnId,
+                  name: heroRun.name,
+                  dose: heroRun.dose,
+                }
+              : undefined
+          }
+          daysAway={runReturn.daysAway}
+        />
+      </Suspense>
+    ) : null;
+
   /* Every hero is a photograph behind the header, and so is the frame that
      holds its place. A plan that could not be read, or a lifting day with
      no workout linked, opens on a notice instead. */
@@ -1686,6 +1770,7 @@ export default function Home() {
                   <div ref={measureHero}>
                     <StackedCTACards
                       session={session}
+                      runReturnHero={runReturnHero}
                       liftReadiness={liftReadiness}
                       runReadiness={runReadiness}
                       offerEasier={homeMoment?.kind === "streak"}
@@ -2161,62 +2246,11 @@ export default function Home() {
         )}
       </Suspense>
 
-      {/* The runner's return, one of two sheets by the offer: a free
-          runner's easy run, or the race plan's rebuild in the fell-behind
-          sheet's welcome-back register. Either close settles this absence
-          (`closeRunReturn`). */}
+      {/* Only decisions about a race plan still need the rebuild sheet. */}
       <Suspense fallback={null}>
-        {runReturn.offer === "easy-run" && runReturn.daysAway !== null && (
-          <RunReturnSheet
-            open={runReturnSurface.active}
-            onClose={closeRunReturn}
-            onEasyRun={(templateId) => {
-              closePeek();
-              navigate(
-                heroRun && templateId === plannedReturnId
-                  ? heroRun.startTarget
-                  : `/run?template=${templateId}&${START_ON_ARRIVAL_PARAM}=1`
-              );
-            }}
-            profile={profile}
-            programState={programState}
-            returnToStage={returnToStage}
-            onStart={(run) => {
-              // Settled before the page goes, so the run back is not
-              // greeted on the way home.
-              closeRunReturn();
-              closePeek();
-              const params = new URLSearchParams({
-                template: run.templateId,
-                ...(run.scheduledRunId && {
-                  scheduledRunId: run.scheduledRunId,
-                }),
-                [START_ON_ARRIVAL_PARAM]: "1",
-              });
-              navigate(`/run?${params.toString()}`);
-            }}
-            todayKey={todayKey}
-            firstName={
-              (profile?.displayName || user?.displayName)
-                ?.trim()
-                .split(/\s+/)[0]
-            }
-            lastRunTemplateId={runReturn.lastRunTemplateId}
-            planned={
-              plannedReturnId && heroRun
-                ? {
-                    id: plannedReturnId,
-                    name: heroRun.name,
-                    dose: heroRun.dose,
-                  }
-                : undefined
-            }
-            daysAway={runReturn.daysAway}
-          />
-        )}
         {runReturn.offer === "rebuild" && (
           <FellBehindSheet
-            open={runReturnSurface.active}
+            open={runReturnEligible && runReturnSurface.active}
             onClose={closeRunReturn}
             surface="run-return"
             // No weekly prompt to clear: "Not now" here changes nothing.

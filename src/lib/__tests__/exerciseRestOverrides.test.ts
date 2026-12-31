@@ -5,7 +5,7 @@ vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
 
 import {
-  formatRestChipLabel,
+  formatHoldLabel,
   readExerciseRestOverrides,
   writeExerciseRestOverride,
 } from "../exerciseRestOverrides";
@@ -32,13 +32,13 @@ describe("exerciseRestOverrides", () => {
     expect(readExerciseRestOverrides("u1")).toEqual({ "db-curl": 60 });
   });
 
-  it("formats compact rest labels cleanly", () => {
-    expect(formatRestChipLabel(45)).toBe("45 s");
-    expect(formatRestChipLabel(60)).toBe("1:00");
-    expect(formatRestChipLabel(75)).toBe("1:15");
-    expect(formatRestChipLabel(90)).toBe("1:30");
-    expect(formatRestChipLabel(120)).toBe("2:00");
-    expect(formatRestChipLabel(180)).toBe("3:00");
+  it("writes a hold in few letters", () => {
+    expect(formatHoldLabel(45)).toBe("45 s");
+    expect(formatHoldLabel(60)).toBe("1:00");
+    expect(formatHoldLabel(75)).toBe("1:15");
+    expect(formatHoldLabel(90)).toBe("1:30");
+    expect(formatHoldLabel(120)).toBe("2:00");
+    expect(formatHoldLabel(180)).toBe("3:00");
   });
 });
 

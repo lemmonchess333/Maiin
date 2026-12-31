@@ -50,6 +50,7 @@ export default function StackedCTACards({
   liftUnit = "kg",
   smallPlates = false,
   freeRunLine = null,
+  runReturnHero,
   liftReadiness = null,
   runReadiness = null,
   offerEasier = false,
@@ -71,6 +72,8 @@ export default function StackedCTACards({
   /** A free run's line, the week's distance (`freeRunHeroLine`), drawn
    *  when the hero is a run with no plan behind it. */
   freeRunLine?: HeroLine | null;
+  /** The first easy run back takes the leading run's slot, never a second Start. */
+  runReturnHero?: ReactNode;
   /** Readiness for the lift hero (`useTodayReadiness`); the compact card
    *  under a run hero shows none. */
   liftReadiness?: ComponentProps<typeof LiftCTACard>["readiness"];
@@ -94,7 +97,7 @@ export default function StackedCTACards({
   // when the lift has no workout to draw, and when the lift is done and
   // the run is not (`heroLead`, which the label beside the date reads too).
   const runLeads = !!run && heroLead(session) === "run";
-  const runCard = run && (
+  const runCard = run && !runReturnHero && (
     <m.div key="run" variants={fadeUp}>
       <RunCTACard
         todayRun={run.runDay}
@@ -215,6 +218,7 @@ export default function StackedCTACards({
           />
         </m.div>
       ))}
+      {runReturnHero}
       {runLeads ? (
         <>
           {runCard}
@@ -226,7 +230,7 @@ export default function StackedCTACards({
           {runCard}
         </>
       )}
-      {rest && (
+      {rest && !runReturnHero && (
         <m.div key="rest" variants={fadeUp}>
           {/* Rest-day hero. Previously neither lift nor run rendered on
               rest days and the page looked half-empty — users couldn't

@@ -36,7 +36,7 @@ store returns "product not found":
    **exact** product IDs above:
    - `com.tropos.app.pro.monthly` — duration **1 month**
    - `com.tropos.app.pro.yearly` — duration **1 year**
-   - Set the UK base price of each: **£8.99** a month and **£39.99** a year, the
+   - Set the UK base price of each: **£6.99** a month and **£39.99** a year, the
      prices in `src/lib/proPlans.ts`, and let App Store Connect work out the
      other storefronts from them. Add a localised display name + description for
      each (required before review).

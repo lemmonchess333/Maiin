@@ -1,9 +1,9 @@
 /**
- * RunReturnSheet: the free runner's welcome back.
+ * RunReturnHero: the free runner's welcome back.
  *
  * What a later edit could quietly break:
- *   1. It offers two things. "Start with an easy run" starts one; "Not now"
- *      closes the sheet and starts nothing.
+ *   1. It offers two things. "Start easy run" starts one; "Not now"
+ *      restores the ordinary session and starts nothing.
  *   2. It states the gap and nothing else: no missed-run count, no streak,
  *      no loss framing, for the person who has just come back.
  *   3. On a run-walk ladder it starts the plan's own session, and from three
@@ -20,7 +20,7 @@ vi.mock("@/lib/lifecycleAnalytics", () => ({ track }));
 const unlockSpeech = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/speechUnlock", () => ({ unlockSpeech }));
 
-import RunReturnSheet from "../RunReturnSheet";
+import RunReturnHero from "../RunReturnHero";
 import type { UserProfile } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
 import {
@@ -29,7 +29,7 @@ import {
 } from "@/features/program/programOutcome";
 import { starterRunPlan } from "@/features/program/starterWeek";
 
-/** A paragraph by its whole text: the sheet sets its numerals in their own
+/** A paragraph by its whole text: the hero sets its numerals in their own
  *  font (`InlineNumerals`), so the words and the figure are separate nodes. */
 const paragraph = (text: string | RegExp) =>
   screen.getByText((_, el) => {
@@ -54,9 +54,8 @@ function setup(
 ) {
   const onClose = vi.fn();
   const onStart = vi.fn();
-  const sheet = (state: ProgramState | null) => (
-    <RunReturnSheet
-      open
+  const hero = (state: ProgramState | null) => (
+    <RunReturnHero
       onClose={onClose}
       onStart={onStart}
       daysAway={daysAway}
@@ -66,12 +65,12 @@ function setup(
       returnToStage={returnToStage}
     />
   );
-  const { rerender } = render(sheet(programState));
+  const { rerender } = render(hero(programState));
   return {
     onClose,
     onStart,
     returnToStage,
-    planIs: (state: ProgramState) => rerender(sheet(state)),
+    planIs: (state: ProgramState) => rerender(hero(state)),
   };
 }
 
@@ -80,14 +79,18 @@ beforeEach(() => {
   unlockSpeech.mockClear();
 });
 
-describe("RunReturnSheet — what it offers", () => {
+describe("RunReturnHero — what it offers", () => {
   it("starts the easy run, then closes", async () => {
     const { onClose, onStart } = setup();
-    // The E2E journeys find the sheet and its choices by these
+    // The E2E journeys find the hero and its choices by these
     // (src/test/journeyScreens.ts).
     expect(
-      screen.getByRole("dialog", { name: RUN_RETURN.sheet })
+      screen.getByRole("region", { name: RUN_RETURN.region })
     ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      document.querySelector("[data-hero] img")?.getAttribute("src")
+    ).toMatch(/return-mottolone/);
     fireEvent.click(screen.getByRole("button", { name: RUN_RETURN.easyRun }));
     expect(onStart).toHaveBeenCalledWith({
       templateId: "easy_20",
@@ -109,6 +112,7 @@ describe("RunReturnSheet — what it offers", () => {
     fireEvent.click(screen.getByRole("button", { name: RUN_RETURN.notNow }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onStart).not.toHaveBeenCalled();
+    expect(unlockSpeech).not.toHaveBeenCalled();
     expect(track).toHaveBeenCalledTimes(1);
     expect(track).toHaveBeenCalledWith("return_choice", {
       returnSurface: "run-return",
@@ -122,17 +126,16 @@ describe("RunReturnSheet — what it offers", () => {
       .getAllByRole("button")
       .map((b) => b.textContent ?? "")
       .filter((t) => /easy run|not now/i.test(t));
-    expect(labels).toEqual(["Start with an easy run", "Not now"]);
+    expect(labels).toEqual(["Start easy run", "Not now"]);
   });
 });
 
-describe("RunReturnSheet — someone on a ladder of stages (E2)", () => {
-  it("puts the stage choices under the photo in a single scroll area", () => {
+describe("RunReturnHero — someone on a ladder of stages (E2)", () => {
+  it("keeps the stage choices in the same Home scroll area", () => {
     const onStart = vi.fn();
     const onEasyRun = vi.fn();
     render(
-      <RunReturnSheet
-        open
+      <RunReturnHero
         onClose={vi.fn()}
         onStart={onStart}
         onEasyRun={onEasyRun}
@@ -144,17 +147,18 @@ describe("RunReturnSheet — someone on a ladder of stages (E2)", () => {
         returnToStage={vi.fn()}
       />
     );
-    const heading = screen.getByText("Welcome back, Alex");
-    const area = heading.closest(".overflow-y-auto");
+    const heading = screen.getByRole("heading", { name: "Welcome back, Alex" });
+    const area = screen.getByRole("region", { name: RUN_RETURN.region });
+    expect(area).toContainElement(heading);
+    expect(heading.closest(".overflow-y-auto")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(area).toContainElement(
       screen.getByRole("button", { name: RUN_RETURN.stagesBack })
     );
     expect(area).toContainElement(
       screen.getByRole("button", { name: RUN_RETURN.notNow })
     );
-    expect(
-      screen.getByRole("button", { name: "Close" }).closest(".dark.on-photo")
-    ).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
     expect(onStart).not.toHaveBeenCalled();
     expect(onEasyRun).not.toHaveBeenCalled();
   });
@@ -185,7 +189,7 @@ describe("RunReturnSheet — someone on a ladder of stages (E2)", () => {
   it("picks up with the plan's own session after two weeks", async () => {
     const { onStart } = setup(16, starterOn(2));
     expect(
-      paragraph("It’s been about 2 weeks since your last run")
+      paragraph("It’s been about 2 weeks since your last run.")
     ).toBeInTheDocument();
     expect(paragraph(/^Pick up with Run-walk 2\. /)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start Run-walk 2" }));
@@ -248,26 +252,24 @@ describe("RunReturnSheet — someone on a ladder of stages (E2)", () => {
   });
 });
 
-describe("RunReturnSheet — what it says", () => {
+describe("RunReturnHero — what it says", () => {
   it("states the gap as a time, not a count", () => {
     setup(24);
     expect(
-      paragraph("It’s been about 3 weeks since your last run")
+      paragraph("It’s been about 3 weeks since your last run.")
     ).toBeInTheDocument();
   });
 
   it("says months after a long break", () => {
     setup(130);
     expect(
-      paragraph("It’s been about 4 months since your last run")
+      paragraph("It’s been about 4 months since your last run.")
     ).toBeInTheDocument();
   });
 
   it("says what the easy run is before it starts", () => {
     setup();
-    expect(
-      paragraph(/20 minutes at a pace you could talk at/i)
-    ).toBeInTheDocument();
+    expect(paragraph("20 min · Conversational pace")).toBeInTheDocument();
   });
 
   it("says the plan's own run where the plan has one", () => {
@@ -286,11 +288,7 @@ describe("RunReturnSheet — what it says", () => {
         },
       ],
     } as unknown as ProgramState);
-    expect(
-      paragraph(
-        "Your plan starts you back easy: 30 minutes at a pace you could talk at."
-      )
-    ).toBeInTheDocument();
+    expect(paragraph("30 min · Conversational pace")).toBeInTheDocument();
   });
 
   it("does not count misses, keep score or cheer", () => {
@@ -300,12 +298,11 @@ describe("RunReturnSheet — what it says", () => {
   });
 });
 
-describe("RunReturnSheet — today's choices", () => {
+describe("RunReturnHero — today's choices", () => {
   it("does not present a continuous run as easier than a scheduled run-walk", () => {
     const onEasyRun = vi.fn();
     render(
-      <RunReturnSheet
-        open
+      <RunReturnHero
         daysAway={16}
         todayKey={TODAY}
         planned={{ id: "run_walk_2", dose: null }}
@@ -322,8 +319,7 @@ describe("RunReturnSheet — today's choices", () => {
     const onEasyRun = vi.fn(),
       onClose = vi.fn();
     render(
-      <RunReturnSheet
-        open
+      <RunReturnHero
         daysAway={16}
         firstName="Jamie"
         lastRunTemplateId="easy_30"
@@ -338,7 +334,9 @@ describe("RunReturnSheet — today's choices", () => {
 
   it("starts today's planned run only after a preview", () => {
     const { onEasyRun, onClose } = renderPlan();
-    expect(screen.getByText("Welcome back, Jamie")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Welcome back, Jamie" })
+    ).toBeInTheDocument();
     expect(paragraph(/Your last run was Easy 30/)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Today’s plan/ })

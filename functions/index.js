@@ -9734,248 +9734,320 @@ exports.onAuthUserCreated = functions
 // one Firestore transaction.
 // ══════════════════════════════════════════════
 
-exports.toggleKudosCallable = functions
-  .runWith(DEFAULT_HTTP_CAP)
-  .https.onCall(async (data, context) => {
-    if (!context.auth) {
-      throw new functions.https.HttpsError(
-        "unauthenticated",
-        "Sign-in required."
-      );
-    }
-    const activityId = data && data.activityId;
-    // One document's id: a "/" would point .doc() somewhere else.
-    if (!isDocumentId(activityId)) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "activityId required."
-      );
-    }
-    // R1A-Deletion: callable-actor lock. A user mid-deletion cannot
-    // mutate kudos on other users' activities on the way out — the
-    // counter+sub-doc write would leak past the cascade.
-    // The toggle refuses only an add with `refuseAdd`.
-    const [, refuseAdd] = await Promise.all([
-      accountDeletionLocks.assertCallableActorNotDeleting(
-        admin.firestore(),
-        context.auth.uid
-      ),
-      restriction.isRestricted(admin.firestore(), context.auth.uid),
-    ]);
-    const limited = await isRateLimited(
-      context.auth.uid,
-      "toggleKudos",
-      30,
-      60_000
-    );
-    if (limited) {
-      throw new functions.https.HttpsError(
-        "resource-exhausted",
-        "Too many props at once. Slow down."
-      );
-    }
-    try {
-      /* A block, either way, is refused inside the toggle, before any write
-         and in the same transaction (lib/activityAccess.js), and answered as
-         a private or missing activity is: a different sentence would tell
-         the person blocked that the activity exists and who blocked them. */
-      const [result, fromName] = await Promise.all([
-        socialCounters.toggleKudos({
-          firestore: admin.firestore(),
-          uid: context.auth.uid,
-          activityId,
-          increment: admin.firestore.FieldValue.increment,
-          serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
-          refuseAdd,
-          giveOnly: data.giveOnly === true,
-        }),
-        socialFanout.senderDisplayName(admin.firestore(), context.auth.uid),
-      ]);
-      // 2026-05-26 audit PR 3 (finding #6) — kudos notification is
-      // now written server-side, atomically with the kudos doc.
-      // Pre-PR-3 the client wrote `/notifications/...` directly
-      // after the callable returned; that path is now rule-denied.
-      // Only the ADD edge (kudosed=true) notifies, under one id per giver
-      // and activity: props taken back and given again find that row and
-      // leave it as it is (keepExisting), so toggling them cannot fill the
-      // recipient's tray or bring the row back as unread.
-      if (result && result.kudosed && !result.alreadyGiven) {
-        try {
-          // Use the author verified inside the toggle txn — no post-txn
-          // re-read (which would also re-expose a now-private activity).
-          const activityAuthorId = result && result.activityAuthorId;
-          if (activityAuthorId && activityAuthorId !== context.auth.uid) {
-            await socialFanout.createNotification({
-              firestore: admin.firestore(),
-              fromUid: context.auth.uid,
-              toUid: activityAuthorId,
-              data: {
-                type: "kudos",
-                fromName,
-                activityId,
-                message: `${fromName} gave you props`,
-              },
-              serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
-              notificationId: `kudos_${activityId}_${context.auth.uid}`,
-              keepExisting: true,
-            });
-          }
-        } catch (notifErr) {
-          // Notification write failure is non-fatal — the kudos
-          // already landed. Log and continue so the client still
-          // sees kudosed=true and the UI stays consistent.
-          functions.logger.warn("toggleKudosCallable.notification_failed", {
-            uid: context.auth.uid,
-            activityId,
-            error: notifErr && notifErr.message,
-          });
-        }
-      }
-      return result;
-    } catch (err) {
-      if (err && err.code === restriction.RESTRICTED_REASON) {
-        throw restriction.restrictedError(functions);
-      }
-      functions.logger.warn("toggleKudosCallable.error", {
-        uid: context.auth.uid,
-        activityId,
-        error: err && err.message,
-      });
-      // A visibility denial maps to a GENERIC permission-denied — never
-      // disclose whether the activity exists, is private, or followers-only.
-      // Anything else is a sentence for the person or a generic internal,
-      // never the engine's own message (lib/engagementRejection.js).
-      throw engagementRejection(err, {
-        functions,
-        isAccessError: err && err.code === "activity-not-accessible",
-        accessMessage: "This activity is unavailable.",
-        fallback: "Couldn't give props. Try again.",
-      });
-    }
-  });
-
-// SOC-P2c — space-post like toggle (props for Community Space posts).
-// Mirrors toggleKudosCallable: server-owned counter + sub-doc flipped in
-// one transaction (lib/spacePostEngagement.js), deletion actor-lock,
-// rate-limited. spaceId is validated against the known-space allowlist so
-// junk paths never reach Firestore. SOC-P2g added the space_post_like
-// notification on the add edge (self + the retired coach author excluded).
 const spacePostEngagement = lazyMod("./lib/spacePostEngagement");
 const { SPACE_IDS: KNOWN_SPACE_IDS } = require("./lib/spaceIds");
 
+/* Props and comments on a post: three callables for a post in the feed and
+   three for one in a Space. What they write is lib/postEngagement.js. What
+   they do round it is the three functions below, once for both kinds: who
+   may ask and how often, the notice to the post's author, and what a
+   failure says. FEED_REQUESTS and SPACE_REQUESTS are what the requests and
+   answers for each kind call things, and each callable adds its own name,
+   words and notice. */
+
+const FEED_REQUESTS = {
+  // One document's id: a "/" would point .doc() somewhere else.
+  idsIn: ({ activityId }) => (isDocumentId(activityId) ? { activityId } : null),
+  idsNeeded: "activityId required.",
+  isGiven: (result) => result.kudosed,
+  authorToTell: (result) => result.activityAuthorId,
+  isUnavailable: (err) => !!err && err.code === "activity-not-accessible",
+  unavailable: "This activity is unavailable.",
+};
+
+const SPACE_REQUESTS = {
+  // The Space is one of the known ones, so junk paths never reach Firestore.
+  idsIn: ({ spaceId, postId }) =>
+    typeof spaceId === "string" &&
+    KNOWN_SPACE_IDS.includes(spaceId) &&
+    isDocumentId(postId)
+      ? { spaceId, postId }
+      : null,
+  idsNeeded: "spaceId and postId required.",
+  isGiven: (result) => result.liked,
+  // Never the retired coach author, which is not a person.
+  authorToTell: ({ postAuthorId }) =>
+    postAuthorId === spacePostEngagement.COACH_AUTHOR_ID ? null : postAuthorId,
+  isUnavailable: (err) =>
+    !!err && err.code === spacePostEngagement.POST_NOT_ACCESSIBLE,
+  unavailable: "This post is unavailable.",
+};
+
+function assertSignedIn(context) {
+  if (!context.auth) {
+    throw new functions.https.HttpsError(
+      "unauthenticated",
+      "Sign-in required."
+    );
+  }
+}
+
+async function assertNotTooMany(uid, action, perMinute, message) {
+  if (await isRateLimited(uid, action, perMinute, 60_000)) {
+    throw new functions.https.HttpsError("resource-exhausted", message);
+  }
+}
+
+/** Tells a post's author what someone else did on it. The author is the one
+ *  the write itself read, in its transaction: a read after it could show a
+ *  post made private since. What was done is saved by now, so a notice that
+ *  fails is logged and the person still gets their answer. */
+async function tellPostAuthor(
+  kind,
+  { action, uid, ids, fromName, result, tell }
+) {
+  try {
+    const toUid = kind.authorToTell(result);
+    if (!toUid || toUid === uid) return;
+    const to = {
+      firestore: admin.firestore(),
+      fromUid: uid,
+      toUid,
+      serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+    };
+    await tell(to, { ...ids, fromName, commentId: result.commentId });
+  } catch (notifErr) {
+    functions.logger.warn(`${action}Callable.notification_failed`, {
+      uid,
+      ...ids,
+      error: notifErr && notifErr.message,
+    });
+  }
+}
+
+/** Gives a post props, or takes them back. */
+async function answerProps(
+  kind,
+  data,
+  context,
+  { action, tooMany, failed, write, tell }
+) {
+  assertSignedIn(context);
+  const { uid } = context.auth;
+  const ids = kind.idsIn(data || {});
+  if (!ids) {
+    throw new functions.https.HttpsError("invalid-argument", kind.idsNeeded);
+  }
+  // R1A-Deletion: callable-actor lock. A user mid-deletion cannot
+  // give props on other people's posts on the way out — the
+  // counter+sub-doc write would leak past the cascade.
+  // The write refuses only an add with `refuseAdd`.
+  const [, refuseAdd] = await Promise.all([
+    accountDeletionLocks.assertCallableActorNotDeleting(admin.firestore(), uid),
+    restriction.isRestricted(admin.firestore(), uid),
+  ]);
+  await assertNotTooMany(uid, action, 30, tooMany);
+  try {
+    /* A block, either way, is refused inside the write, before anything is
+       written and in the same transaction, and answered as a private or
+       missing post is: a different sentence would tell the person blocked
+       that the post exists and who blocked them. */
+    const [result, fromName] = await Promise.all([
+      write({
+        firestore: admin.firestore(),
+        uid,
+        ...ids,
+        increment: admin.firestore.FieldValue.increment,
+        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+        refuseAdd,
+      }),
+      socialFanout.senderDisplayName(admin.firestore(), uid),
+    ]);
+    // Props given now, not taken back and not there already.
+    if (kind.isGiven(result) && !result.alreadyGiven) {
+      await tellPostAuthor(kind, { action, uid, ids, fromName, result, tell });
+    }
+    return result;
+  } catch (err) {
+    if (err && err.code === restriction.RESTRICTED_REASON) {
+      throw restriction.restrictedError(functions);
+    }
+    functions.logger.warn(`${action}Callable.error`, {
+      uid,
+      ...ids,
+      error: err && err.message,
+    });
+    // A visibility denial maps to a GENERIC permission-denied — never
+    // disclose whether the post exists, is private, or followers-only.
+    // Anything else is a sentence for the person or a generic internal,
+    // never the engine's own message (lib/engagementRejection.js).
+    throw engagementRejection(err, {
+      functions,
+      isAccessError: kind.isUnavailable(err),
+      accessMessage: kind.unavailable,
+      fallback: failed,
+    });
+  }
+}
+
+/** Writes a comment on a post. */
+async function answerComment(kind, data, context, { action, write, tell }) {
+  assertSignedIn(context);
+  assertCallerEmailVerified(context);
+  const { uid } = context.auth;
+  const ids = kind.idsIn(data || {});
+  if (!ids) {
+    throw new functions.https.HttpsError("invalid-argument", kind.idsNeeded);
+  }
+  const { text, authorName, clientId } = data;
+  // The word filter, before any read or write: these callables are the only
+  // writers of comments, so nothing gets past it to clean up later, and no
+  // notice of it has gone to the author.
+  assertCommentTextAllowed({ text, authorName });
+  // R1A-Deletion: callable-actor lock — deleting users cannot
+  // post new comments mid-cascade.
+  // The name on the comment and in the notification is the commenter's
+  // public profile name; the request's authorName is never written.
+  const [, restricted, fromName] = await Promise.all([
+    accountDeletionLocks.assertCallableActorNotDeleting(admin.firestore(), uid),
+    restriction.isRestricted(admin.firestore(), uid),
+    socialFanout.senderDisplayName(admin.firestore(), uid),
+  ]);
+  if (restricted) throw restriction.restrictedError(functions);
+  await assertNotTooMany(uid, action, 20, "Too many comments. Slow down.");
+  try {
+    // A block is refused inside, as it is for props above.
+    const result = await write({
+      firestore: admin.firestore(),
+      uid,
+      ...ids,
+      text,
+      authorName: fromName,
+      clientId,
+      increment: admin.firestore.FieldValue.increment,
+      serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+    });
+    // A comment sent again was announced the first time.
+    if (!result.alreadyPosted) {
+      await tellPostAuthor(kind, { action, uid, ids, fromName, result, tell });
+    }
+    return result;
+  } catch (err) {
+    throw commentFailure(kind, err, { action, uid, ids });
+  }
+}
+
+/** Takes a comment off a post. */
+async function answerCommentRemoval(
+  kind,
+  data,
+  context,
+  { action, idsNeeded, write }
+) {
+  assertSignedIn(context);
+  const { uid } = context.auth;
+  const { commentId } = data || {};
+  const ids = kind.idsIn(data || {});
+  // The comment's id names one document too: a "/" would let a delete reach
+  // a document nested under a comment and take it off the post's count.
+  if (!ids || !isDocumentId(commentId)) {
+    throw new functions.https.HttpsError("invalid-argument", idsNeeded);
+  }
+  // R1A-Deletion: callable-actor lock — author-checked delete still
+  // needs the freeze gate; the cascade will tear down the user's
+  // comments in Phase D and a mid-cascade self-delete would race.
+  await accountDeletionLocks.assertCallableActorNotDeleting(
+    admin.firestore(),
+    uid
+  );
+  try {
+    await write({
+      firestore: admin.firestore(),
+      uid,
+      ...ids,
+      commentId,
+      increment: admin.firestore.FieldValue.increment,
+    });
+    return { ok: true };
+  } catch (err) {
+    throw commentFailure(kind, err, {
+      action,
+      uid,
+      ids: { ...ids, commentId },
+    });
+  }
+}
+
+/** Logs why a comment was not written or taken down, and is the error the
+ *  person gets: one they cannot see any more is refused without saying what
+ *  became of it (lib/commentRejection.js). */
+function commentFailure(kind, err, { action, uid, ids }) {
+  functions.logger.warn(`${action}Callable.error`, {
+    uid,
+    ...ids,
+    error: err && err.message,
+  });
+  return commentRejection(err, {
+    functions,
+    isAccessError: kind.isUnavailable(err),
+    accessMessage: kind.unavailable,
+  });
+}
+
+exports.toggleKudosCallable = functions
+  .runWith(DEFAULT_HTTP_CAP)
+  .https.onCall((data, context) =>
+    answerProps(FEED_REQUESTS, data, context, {
+      action: "toggleKudos",
+      tooMany: "Too many props at once. Slow down.",
+      failed: "Couldn't give props. Try again.",
+      write: (request) =>
+        socialCounters.toggleKudos({
+          ...request,
+          giveOnly: data.giveOnly === true,
+        }),
+      // 2026-05-26 audit PR 3 (finding #6) — the notice is written here, not
+      // by the app. One id per giver and activity: props taken back and
+      // given again find that row and leave it as it is (keepExisting), so
+      // toggling them cannot fill the recipient's tray or bring the row back
+      // as unread.
+      tell: (to, { fromName, activityId }) =>
+        socialFanout.createNotification({
+          ...to,
+          data: {
+            type: "kudos",
+            fromName,
+            activityId,
+            message: `${fromName} gave you props`,
+          },
+          notificationId: `kudos_${activityId}_${to.fromUid}`,
+          keepExisting: true,
+        }),
+    })
+  );
+
+// SOC-P2c — props for a Community Space post. The app says which state it
+// wants (`liked`), so a tap made again because its answer was lost changes
+// nothing. A build from before 31 December 2026 sends none, and its call
+// turns the like the other way.
 exports.toggleSpacePostLikeCallable = functions
   .runWith(DEFAULT_HTTP_CAP)
-  .https.onCall(async (data, context) => {
-    if (!context.auth) {
-      throw new functions.https.HttpsError(
-        "unauthenticated",
-        "Sign-in required."
-      );
-    }
-    const spaceId = data && data.spaceId;
-    const postId = data && data.postId;
-    if (
-      typeof spaceId !== "string" ||
-      !KNOWN_SPACE_IDS.includes(spaceId) ||
-      !isDocumentId(postId)
-    ) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "spaceId and postId required."
-      );
-    }
-    const [, refuseAdd] = await Promise.all([
-      accountDeletionLocks.assertCallableActorNotDeleting(
-        admin.firestore(),
-        context.auth.uid
-      ),
-      restriction.isRestricted(admin.firestore(), context.auth.uid),
-    ]);
-    const limited = await isRateLimited(
-      context.auth.uid,
-      "toggleSpacePostLike",
-      30,
-      60_000
-    );
-    if (limited) {
-      throw new functions.https.HttpsError(
-        "resource-exhausted",
-        "Too many updates. Slow down."
-      );
-    }
-    try {
-      const [result, fromName] = await Promise.all([
+  .https.onCall((data, context) =>
+    answerProps(SPACE_REQUESTS, data, context, {
+      action: "toggleSpacePostLike",
+      tooMany: "Too many updates. Slow down.",
+      failed: "Couldn't like the post. Try again.",
+      write: (request) =>
         spacePostEngagement.toggleSpacePostLike({
-          firestore: admin.firestore(),
-          uid: context.auth.uid,
-          spaceId,
-          postId,
-          increment: admin.firestore.FieldValue.increment,
-          serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
-          refuseAdd,
+          ...request,
+          wanted: typeof data.liked === "boolean" ? data.liked : undefined,
         }),
-        socialFanout.senderDisplayName(admin.firestore(), context.auth.uid),
-      ]);
-      // SOC-P2g — notify on the ADD edge only, never self, never the
-      // retired coach author (not a notifiable user). One id per liker and
-      // post, kept once written (keepExisting), so a like taken back and
-      // given again cannot add a row or bring one back as unread.
-      if (result && result.liked) {
-        try {
-          const postAuthorId = result.postAuthorId;
-          if (
-            postAuthorId &&
-            postAuthorId !== context.auth.uid &&
-            postAuthorId !== spacePostEngagement.COACH_AUTHOR_ID
-          ) {
-            await socialFanout.createNotification({
-              firestore: admin.firestore(),
-              fromUid: context.auth.uid,
-              toUid: postAuthorId,
-              data: {
-                type: "space_post_like",
-                fromName,
-                spaceId,
-                postId,
-                message: `${fromName} gave your space post props`,
-              },
-              serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
-              notificationId: `space_post_like_${spaceId}_${postId}_${context.auth.uid}`,
-              keepExisting: true,
-            });
-          }
-        } catch (notifErr) {
-          functions.logger.warn(
-            "toggleSpacePostLikeCallable.notification_failed",
-            {
-              uid: context.auth.uid,
-              spaceId,
-              postId,
-              error: notifErr && notifErr.message,
-            }
-          );
-        }
-      }
-      return result;
-    } catch (err) {
-      if (err && err.code === restriction.RESTRICTED_REASON) {
-        throw restriction.restrictedError(functions);
-      }
-      functions.logger.warn("toggleSpacePostLikeCallable.error", {
-        uid: context.auth.uid,
-        spaceId,
-        postId,
-        error: err && err.message,
-      });
-      throw engagementRejection(err, {
-        functions,
-        isAccessError:
-          err && err.code === spacePostEngagement.POST_NOT_ACCESSIBLE,
-        accessMessage: "This post is unavailable.",
-        fallback: "Couldn't like the post. Try again.",
-      });
-    }
-  });
+      // One id per liker and post, kept once written, as for props above.
+      tell: (to, { fromName, spaceId, postId }) =>
+        socialFanout.createNotification({
+          ...to,
+          data: {
+            type: "space_post_like",
+            fromName,
+            spaceId,
+            postId,
+            message: `${fromName} gave your space post props`,
+          },
+          notificationId: `space_post_like_${spaceId}_${postId}_${to.fromUid}`,
+          keepExisting: true,
+        }),
+    })
+  );
 
 // SOC-P2g — Space-post comments (the addComment lockdown applied to
 // spaces/{id}/posts/{postId}/comments). Client writes are rules-denied;
@@ -10118,326 +10190,68 @@ exports.editSpacePostCallable = functions
 
 exports.addSpacePostCommentCallable = functions
   .runWith(DEFAULT_HTTP_CAP)
-  .https.onCall(async (data, context) => {
-    if (!context.auth) {
-      throw new functions.https.HttpsError(
-        "unauthenticated",
-        "Sign-in required."
-      );
-    }
-    assertCallerEmailVerified(context);
-    const { spaceId, postId, text, authorName } = data || {};
-    // Each id names one document: a "/" in postId would point the comment
-    // and its counter at some other document under the post.
-    if (
-      typeof spaceId !== "string" ||
-      !KNOWN_SPACE_IDS.includes(spaceId) ||
-      !isDocumentId(postId)
-    ) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "spaceId and postId required."
-      );
-    }
-    // The word filter, before any read or write: this callable is the only
-    // writer of space comments, so nothing gets past it to clean up later.
-    assertCommentTextAllowed({ text, authorName });
-    // The name on the comment and in the notification is the commenter's
-    // public profile name; the request's authorName is never written.
-    const [, restricted, fromName] = await Promise.all([
-      accountDeletionLocks.assertCallableActorNotDeleting(
-        admin.firestore(),
-        context.auth.uid
-      ),
-      restriction.isRestricted(admin.firestore(), context.auth.uid),
-      socialFanout.senderDisplayName(admin.firestore(), context.auth.uid),
-    ]);
-    if (restricted) throw restriction.restrictedError(functions);
-    const limited = await isRateLimited(
-      context.auth.uid,
-      "addSpacePostComment",
-      20,
-      60_000
-    );
-    if (limited) {
-      throw new functions.https.HttpsError(
-        "resource-exhausted",
-        "Too many comments. Slow down."
-      );
-    }
-    try {
-      const result = await spacePostEngagement.addSpacePostComment({
-        firestore: admin.firestore(),
-        uid: context.auth.uid,
-        spaceId,
-        postId,
-        text,
-        authorName: fromName,
-        clientId: data.clientId,
-        increment: admin.firestore.FieldValue.increment,
-        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
-      });
-      try {
-        // A comment sent again was announced the first time.
-        const postAuthorId =
-          result && !result.alreadyPosted && result.postAuthorId;
-        if (
-          postAuthorId &&
-          postAuthorId !== context.auth.uid &&
-          postAuthorId !== spacePostEngagement.COACH_AUTHOR_ID
-        ) {
-          await socialFanout.createNotification({
-            firestore: admin.firestore(),
-            fromUid: context.auth.uid,
-            toUid: postAuthorId,
-            data: {
-              type: "space_post_comment",
-              fromName,
-              spaceId,
-              postId,
-              message: `${fromName} commented on your space post`,
-            },
-            serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
-          });
-        }
-      } catch (notifErr) {
-        functions.logger.warn(
-          "addSpacePostCommentCallable.notification_failed",
-          {
-            uid: context.auth.uid,
+  .https.onCall((data, context) =>
+    answerComment(SPACE_REQUESTS, data, context, {
+      action: "addSpacePostComment",
+      write: (request) => spacePostEngagement.addSpacePostComment(request),
+      tell: (to, { fromName, spaceId, postId }) =>
+        socialFanout.createNotification({
+          ...to,
+          data: {
+            type: "space_post_comment",
+            fromName,
             spaceId,
             postId,
-            error: notifErr && notifErr.message,
-          }
-        );
-      }
-      return result;
-    } catch (err) {
-      functions.logger.warn("addSpacePostCommentCallable.error", {
-        uid: context.auth.uid,
-        spaceId,
-        postId,
-        error: err && err.message,
-      });
-      throw commentRejection(err, {
-        functions,
-        isAccessError:
-          !!err && err.code === spacePostEngagement.POST_NOT_ACCESSIBLE,
-        accessMessage: "This post is unavailable.",
-      });
-    }
-  });
+            message: `${fromName} commented on your space post`,
+          },
+        }),
+    })
+  );
 
 exports.deleteSpacePostCommentCallable = functions
   .runWith(DEFAULT_HTTP_CAP)
-  .https.onCall(async (data, context) => {
-    if (!context.auth) {
-      throw new functions.https.HttpsError(
-        "unauthenticated",
-        "Sign-in required."
-      );
-    }
-    const { spaceId, postId, commentId } = data || {};
-    // Each id names one document, as in the add above: a "/" would let a
-    // delete reach a document nested under a comment and take it off the
-    // post's count.
-    if (
-      typeof spaceId !== "string" ||
-      !KNOWN_SPACE_IDS.includes(spaceId) ||
-      !isDocumentId(postId) ||
-      !isDocumentId(commentId)
-    ) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "spaceId, postId and commentId required."
-      );
-    }
-    await accountDeletionLocks.assertCallableActorNotDeleting(
-      admin.firestore(),
-      context.auth.uid
-    );
-    try {
-      await spacePostEngagement.deleteSpacePostComment({
-        firestore: admin.firestore(),
-        uid: context.auth.uid,
-        spaceId,
-        postId,
-        commentId,
-        increment: admin.firestore.FieldValue.increment,
-      });
-      return { ok: true };
-    } catch (err) {
-      functions.logger.warn("deleteSpacePostCommentCallable.error", {
-        uid: context.auth.uid,
-        spaceId,
-        postId,
-        commentId,
-        error: err && err.message,
-      });
-      throw commentRejection(err, {
-        functions,
-        isAccessError:
-          !!err && err.code === spacePostEngagement.POST_NOT_ACCESSIBLE,
-        accessMessage: "This post is unavailable.",
-      });
-    }
-  });
+  .https.onCall((data, context) =>
+    answerCommentRemoval(SPACE_REQUESTS, data, context, {
+      action: "deleteSpacePostComment",
+      idsNeeded: "spaceId, postId and commentId required.",
+      write: (request) => spacePostEngagement.deleteSpacePostComment(request),
+    })
+  );
 
 exports.addCommentCallable = functions
   .runWith(DEFAULT_HTTP_CAP)
-  .https.onCall(async (data, context) => {
-    if (!context.auth) {
-      throw new functions.https.HttpsError(
-        "unauthenticated",
-        "Sign-in required."
-      );
-    }
-    assertCallerEmailVerified(context);
-    const { activityId, text, authorName } = data || {};
-    if (!isDocumentId(activityId)) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "activityId required."
-      );
-    }
-    // Refused here rather than written and then deleted by
-    // onCommentCreated: the comment would be visible until the trigger ran,
-    // and its notification would already have gone to the author.
-    assertCommentTextAllowed({ text, authorName });
-    // R1A-Deletion: callable-actor lock — deleting users cannot
-    // post new comments mid-cascade.
-    // The name on the comment and in the notification is the commenter's
-    // public profile name; the request's authorName is never written.
-    const [, restricted, fromName] = await Promise.all([
-      accountDeletionLocks.assertCallableActorNotDeleting(
-        admin.firestore(),
-        context.auth.uid
-      ),
-      restriction.isRestricted(admin.firestore(), context.auth.uid),
-      socialFanout.senderDisplayName(admin.firestore(), context.auth.uid),
-    ]);
-    if (restricted) throw restriction.restrictedError(functions);
-    const limited = await isRateLimited(
-      context.auth.uid,
-      "addComment",
-      20,
-      60_000
-    );
-    if (limited) {
-      throw new functions.https.HttpsError(
-        "resource-exhausted",
-        "Too many comments. Slow down."
-      );
-    }
-    try {
-      // A block, either way, is refused inside, before any write, and
-      // answered as an activity the person cannot see is (activityAccess).
-      const result = await socialCounters.addComment({
-        clientId: data.clientId,
-        parentCommentId: data.parentCommentId,
-        firestore: admin.firestore(),
-        uid: context.auth.uid,
-        activityId,
-        text,
-        authorName: fromName,
-        increment: admin.firestore.FieldValue.increment,
-        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
-      });
-      // 2026-05-26 audit PR 3 (finding #6) — comment notification is
-      // now written server-side. Lookup activity author so we don't
-      // trust client-supplied target uid (no impersonation surface).
-      try {
-        // Notify the author verified inside the addComment txn — no post-txn
-        // re-read of a possibly-now-private activity.
-        const activityAuthorId =
-          result && !result.alreadyPosted && result.activityAuthorId;
-        if (activityAuthorId && activityAuthorId !== context.auth.uid) {
-          await socialFanout.createNotification({
-            firestore: admin.firestore(),
-            fromUid: context.auth.uid,
-            toUid: activityAuthorId,
-            data: {
-              type: "comment",
-              commentId: result.commentId,
-              fromName,
-              activityId,
-              message: `${fromName} commented on your activity`,
-            },
-            serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
-          });
-        }
-      } catch (notifErr) {
-        functions.logger.warn("addCommentCallable.notification_failed", {
-          uid: context.auth.uid,
-          activityId,
-          error: notifErr && notifErr.message,
-        });
-      }
-      return result;
-    } catch (err) {
-      functions.logger.warn("addCommentCallable.error", {
-        uid: context.auth.uid,
-        activityId,
-        error: err && err.message,
-      });
-      throw commentRejection(err, {
-        functions,
-        isAccessError: !!err && err.code === "activity-not-accessible",
-        accessMessage: "This activity is unavailable.",
-      });
-    }
-  });
+  .https.onCall((data, context) =>
+    answerComment(FEED_REQUESTS, data, context, {
+      action: "addComment",
+      // A reply names the comment it answers.
+      write: (request) =>
+        socialCounters.addComment({
+          ...request,
+          parentCommentId: data.parentCommentId,
+        }),
+      tell: (to, { fromName, activityId, commentId }) =>
+        socialFanout.createNotification({
+          ...to,
+          data: {
+            type: "comment",
+            commentId,
+            fromName,
+            activityId,
+            message: `${fromName} commented on your activity`,
+          },
+        }),
+    })
+  );
 
 exports.deleteCommentCallable = functions
   .runWith(DEFAULT_HTTP_CAP)
-  .https.onCall(async (data, context) => {
-    if (!context.auth) {
-      throw new functions.https.HttpsError(
-        "unauthenticated",
-        "Sign-in required."
-      );
-    }
-    const { activityId, commentId } = data || {};
-    // Each id names one document: a "/" would point the delete elsewhere.
-    if (!isDocumentId(activityId) || !isDocumentId(commentId)) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "activityId + commentId required."
-      );
-    }
-    // R1A-Deletion: callable-actor lock — author-checked delete still
-    // needs the freeze gate; the cascade will tear down the user's
-    // comments in Phase D and a mid-cascade self-delete would race.
-    await accountDeletionLocks.assertCallableActorNotDeleting(
-      admin.firestore(),
-      context.auth.uid
-    );
-    try {
-      await socialCounters.deleteComment({
-        firestore: admin.firestore(),
-        uid: context.auth.uid,
-        activityId,
-        commentId,
-        increment: admin.firestore.FieldValue.increment,
-      });
-      return { ok: true };
-    } catch (err) {
-      functions.logger.warn("deleteCommentCallable.error", {
-        uid: context.auth.uid,
-        activityId,
-        commentId,
-        error: err && err.message,
-      });
-      // "not authorized" (wrong author) AND "activity-not-accessible" (lost
-      // visibility) both → permission-denied; the access case returns a
-      // generic message that doesn't disclose the activity's state.
-      throw commentRejection(err, {
-        functions,
-        isAccessError: !!err && err.code === "activity-not-accessible",
-        accessMessage: "This activity is unavailable.",
-      });
-    }
-  });
+  .https.onCall((data, context) =>
+    answerCommentRemoval(FEED_REQUESTS, data, context, {
+      action: "deleteComment",
+      idsNeeded: "activityId + commentId required.",
+      write: (request) => socialCounters.deleteComment(request),
+    })
+  );
 
 /**
  * Comment reactions (social features pass, 2026-07) — one-tap 💪/🔥 on a

@@ -18,6 +18,7 @@ import {
   formatDayMonthYear,
   keepHyphens,
 } from "@/utils/formatters";
+import GhostRoute from "./GhostRoute";
 import HistoryLine from "./HistoryLine";
 import ProLeadCard from "./ProLeadCard";
 import TargetSteps from "./TargetSteps";
@@ -61,6 +62,8 @@ export default function ProJobLead({
       return <RaceLead race={examples.race} loading={loading} />;
     case "training_macros":
       return <MacroLead macros={examples.macros} loading={loading} />;
+    case "live_ghost":
+      return <GhostLead />;
     case "long_charts":
       return <LiftLead lift={examples.lift} loading={loading} />;
     default:
@@ -239,6 +242,26 @@ export function RaceLead({
         {race
           ? "Pro plans every week from here to race day."
           : "Pro plans every week from the second to race day."}
+      </Reading>
+    </ProLeadCard>
+  );
+}
+
+/** A runner ahead of their best on a route. Always the sample: finding this
+ *  person's own route would read weeks of their runs with every trace. */
+function GhostLead() {
+  return (
+    <ProLeadCard name="live_ghost" kicker="A route you’ve run before" sample>
+      <p className="text-3xl font-extrabold leading-none text-foreground font-figure">
+        14 s{" "}
+        <span className="text-sm font-medium text-muted-foreground">
+          ahead of your best
+        </span>
+      </p>
+      <GhostRoute />
+      <Reading>
+        Your best run follows the route with you, and the voice says the gap as
+        you go. Watching it back after a run is free.
       </Reading>
     </ProLeadCard>
   );

@@ -172,7 +172,7 @@ export default function LiveGhostOffer({
                 className={cn(
                   "px-3 text-xs",
                   active
-                    ? "bg-segment-selected font-semibold text-foreground"
+                    ? "bg-segment-selected font-semibold text-segment-selected-foreground hover:bg-segment-selected"
                     : "bg-muted text-muted-foreground hover:text-foreground"
                 )}
               >

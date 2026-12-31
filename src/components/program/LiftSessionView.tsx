@@ -911,14 +911,19 @@ export default function LiftSessionView({
                 </button>
               )}
 
+              {/* Drawn with the plan, as Start above it is: the pick only
+                  opens the workout, and writes nothing. Held back until
+                  the server had answered (`readiness`), which is asked
+                  again each time Train comes back, it dropped in a moment
+                  after the page and pushed the day's exercises down on
+                  every visit (owner's recording, 31 December 2026). */}
               {status === "today" &&
                 selectedWorkout &&
                 !isViewingHistory &&
                 !session.workoutInFlight &&
                 !session.inFlight?.run &&
                 !reorderMode &&
-                !session.sessionOpen &&
-                readiness === "ready" && (
+                !session.sessionOpen && (
                   <SessionLengthPreview
                     key={JSON.stringify([
                       user?.uid,

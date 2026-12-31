@@ -48,6 +48,11 @@ export const PRO_JOB_WORDS: Record<ProJob, JobWords> = {
     sub: "Pro moves fat to carbs on the days you train, at the same calories.",
     title: "Macros that shift",
   },
+  live_ghost: {
+    heading: "Race your best run, live",
+    sub: "On a route or in a race you’ve run before, Pro shows how far ahead or behind your best you are as you run.",
+    title: "Race your best run, live",
+  },
   long_charts: {
     heading: "See your charts past 3 months",
     sub: "Free charts go back 3 months. Pro draws the rest, with your score’s 12-week trend and breakdown.",
@@ -88,6 +93,8 @@ export function proJobLine(job: ProJob, examples: ProExamples): string {
         ? `${macros.training.carbs}g carbs on your hardest day, ${macros.rest.carbs}g at rest, at the same calories.`
         : "More carbs on the days you train, at the same calories.";
     }
+    case "live_ghost":
+      return "Seconds ahead or behind your best, as you run a route again.";
     case "long_charts":
       return examples.lift
         ? `Your ${examples.lift.name} since ${since(examples.lift.first.date)}, plus your score’s 12-week trend and breakdown.`
@@ -116,6 +123,8 @@ export function jobForSource(source: PaywallSource): ProJob | null {
       return "long_charts";
     case "race_plan":
       return "race_plan";
+    case "live_ghost":
+      return "live_ghost";
     default:
       return null;
   }

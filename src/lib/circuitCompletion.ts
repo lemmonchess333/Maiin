@@ -111,6 +111,7 @@ export async function completeCircuit(
     preview: () => circuitPostPreview(forPost),
     payload: (decision) =>
       circuitPost({ uid: finished.uid, ...finished.author }, forPost, decision),
+    ...(saved.sending ? { landing: saved.sync } : {}),
   });
   return { workoutId, share, ...saved };
 }

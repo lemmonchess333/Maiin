@@ -11,8 +11,12 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  deferReads,
   failNextFirestore,
+  pendingReads,
+  releaseAllReads,
   resetFirestore,
+  resumeReads,
   seedFirestore,
   unfiredFailures,
 } from "@/test/firestoreHarness";
@@ -56,6 +60,24 @@ const names = async () =>
 beforeEach(() => resetFirestore());
 
 describe("getSuggestedPeople", () => {
+  /* One after another these were four trips to the server before the first
+     name, on a phone's connection a second or two of grey rows. */
+  it("asks for everything it leaves out and everyone it could suggest at once", async () => {
+    seedPosters("Tom");
+    deferReads();
+    const list = getSuggestedPeople("me", { joinedSpaceIds: ["runners"] });
+    await Promise.resolve();
+    expect([...pendingReads()].sort()).toEqual([
+      "activities",
+      "followRequests/me/users",
+      "following/me/users",
+      "spaces/runners/members",
+    ]);
+    resumeReads();
+    releaseAllReads();
+    expect((await list).map((p) => p.displayName)).toEqual(["Tom"]);
+  });
+
   it("leaves out someone who has asked to follow you", async () => {
     seedPosters("Dan", "Tom");
     seedFirestore({ "followRequests/me/users/dan": { requestedAt: 5 } });
