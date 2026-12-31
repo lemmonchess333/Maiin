@@ -1,25 +1,25 @@
-const { createHash } = require("node:crypto");
-const { isBlockedBetweenInTransaction } = require("./blockGuard");
-const { assertTransactionAccountsLive } = require("./deletionTransactionGuard");
 /**
- * Space-post engagement (SOC-P2c) — the server-owned like ("props")
- * toggle for Community Space posts.
+ * A Community Space post: its likes ("props") and its comments, for the
+ * callables in index.js (SOC-P2c, SOC-P2g). What happens to them is in
+ * postEngagement.js; here is where a Space post keeps them and who may
+ * reach it.
  *
- * Mirrors the activity-kudos lockdown (socialCounters.toggleKudos):
- * likeCount on the post is SERVER-OWNED (rules deny any client diff
- * touching it — the 2026-05-26 counter-forgery lesson), so the like
- * sub-doc and the counter flip in ONE transaction here, and the client
- * goes through the callable in index.js.
+ * likeCount and commentCount on the post are SERVER-OWNED (rules deny any
+ * client diff touching them: the 2026-05-26 counter-forgery lesson).
  *
  * Layout: spaces/{spaceId}/posts/{postId}/likes/{uid}
- *   — doc id IS the liker uid, so the toggle is naturally idempotent
+ *   — doc id IS the liker uid, so a like is naturally idempotent
  *     per user and a retry can't double-count.
  *
  * Visibility note: space posts are readable by ANY signed-in user
- * (rules), so liking deliberately does NOT require space membership —
- * membership gates POSTING, not encouragement. The register is
- * support; the cheapest social act should have the fewest gates.
+ * (rules), so liking and commenting deliberately do NOT require space
+ * membership — membership gates POSTING, not encouragement. The register
+ * is support; the cheapest social act should have the fewest gates.
  */
+
+const postEngagement = require("./postEngagement");
+const { isBlockedBetweenInTransaction } = require("./blockGuard");
+const { assertTransactionAccountsLive } = require("./deletionTransactionGuard");
 
 /** Thrown-code the callable maps to a generic permission error —
  *  never disclose whether a post exists vs was removed. */
@@ -30,10 +30,6 @@ const POST_NOT_ACCESSIBLE = "space-post-not-accessible";
  *  can still like or reply to one, so the callables keep this id out of
  *  notifications: it is not a user. Clients hide those posts. */
 const COACH_AUTHOR_ID = "tropos-coach";
-const { profilePhotoUrl } = require("./publicPhotoUrl");
-const { MAX_DISPLAY_NAME_LENGTH } = require("../profileSanitizer");
-const { refusedAddError } = require("./restriction");
-const { MAX_COMMENT_LENGTH } = require("./commentLimit");
 
 function notAccessible() {
   const err = new Error("Post unavailable.");
@@ -41,23 +37,68 @@ function notAccessible() {
   return err;
 }
 
-/** Both accounts live and neither blocking the other, with what else the
- *  caller needs (`reads`) asked for in the same trip and handed back only
- *  once they are let through. */
-async function readPastGate({ firestore, txn, uid, authorId, reads }) {
-  const [, blocked, ...rest] = await Promise.all([
-    assertTransactionAccountsLive({
-      firestore,
-      tx: txn,
-      uids: [uid, authorId],
-    }),
-    isBlockedBetweenInTransaction(txn, firestore, authorId, uid),
-    ...reads,
-  ]);
-  if (blocked) throw notAccessible();
-  return rest;
+/** The post's data, or the refusal when it is gone. */
+async function readPost({ txn, post }) {
+  const snap = await txn.get(post);
+  if (!snap.exists) throw notAccessible();
+  return snap.data();
 }
 
+/** A post in a Space, for postEngagement.js, which says what each part is
+ *  for. Its ids are `[spaceId, postId]`. */
+const SPACE_POST = {
+  where(firestore, spaceId, postId) {
+    const post = firestore
+      .collection("spaces")
+      .doc(spaceId)
+      .collection("posts")
+      .doc(postId);
+    return {
+      post,
+      props: post.collection("likes"),
+      comments: post.collection("comments"),
+    };
+  },
+  propsCount: "likeCount",
+  unavailable: notAccessible,
+
+  /* Both accounts live and neither blocking the other. */
+  async admit(at, reads) {
+    const { txn, firestore, uid } = at;
+    const data = await readPost(at);
+    const [, blocked, ...rest] = await Promise.all([
+      assertTransactionAccountsLive({
+        firestore,
+        tx: txn,
+        uids: [uid, data.authorId],
+      }),
+      isBlockedBetweenInTransaction(txn, firestore, data.authorId, uid),
+      ...reads(),
+    ]);
+    if (blocked) throw notAccessible();
+    return [data, ...rest];
+  },
+
+  async admitRemoval(at, check) {
+    const { txn, firestore, uid } = at;
+    const data = await readPost(at);
+    await check(data);
+    await assertTransactionAccountsLive({
+      firestore,
+      tx: txn,
+      uids: [uid, data.authorId],
+    });
+  },
+};
+
+/**
+ * Gives a Space post a like, or takes it back: `wanted` true or false for
+ * the one the person asked for. An app build from before 31 December 2026
+ * says neither, and its call turns the like the other way.
+ *
+ * Returns: { liked, alreadyGiven?, postAuthorId }, which the callable hands
+ * to the app.
+ */
 async function toggleSpacePostLike({
   firestore,
   uid,
@@ -67,182 +108,56 @@ async function toggleSpacePostLike({
   serverTimestamp,
   // A restricted account may take a like back but not give one (S4e).
   refuseAdd = false,
+  wanted,
 }) {
   if (!firestore || !uid || !spaceId || !postId) {
     throw new Error(
       "toggleSpacePostLike: firestore, uid, spaceId, postId required"
     );
   }
-  const postRef = firestore
-    .collection("spaces")
-    .doc(spaceId)
-    .collection("posts")
-    .doc(postId);
-  const likeRef = postRef.collection("likes").doc(uid);
-
-  return firestore.runTransaction(async (txn) => {
-    const postSnap = await txn.get(postRef);
-    if (!postSnap.exists) throw notAccessible();
-    const [likeSnap] = await readPastGate({
-      firestore,
-      txn,
-      uid,
-      authorId: postSnap.data().authorId,
-      reads: [txn.get(likeRef)],
-    });
-    if (likeSnap.exists) {
-      txn.delete(likeRef);
-      txn.update(postRef, { likeCount: increment(-1) });
-      return { liked: false, postAuthorId: postSnap.data().authorId };
-    }
-    if (refuseAdd) throw refusedAddError();
-    txn.set(likeRef, { createdAt: serverTimestamp() });
-    txn.update(postRef, { likeCount: increment(1) });
-    return { liked: true, postAuthorId: postSnap.data().authorId };
-  });
+  const { given, authorId, ...rest } = await postEngagement.setProps(
+    SPACE_POST,
+    [spaceId, postId],
+    { firestore, uid, wanted, refuseAdd, increment, serverTimestamp }
+  );
+  return { liked: given, ...rest, postAuthorId: authorId };
 }
 
 /**
- * Add a comment to a Space post (SOC-P2g) — the socialCounters.addComment
- * discipline: comment doc + server-owned commentCount in ONE transaction.
- * No visibility gate beyond post-exists — space posts are readable by any
- * signed-in user, so commenting matches the read surface (the same
- * posture as likes: membership gates POSTING, not engagement).
+ * Adds a comment to a Space post.
  *
- * The avatar on the comment is the commenter's public profile photo, read
- * in the transaction (profilePhotoUrl), never a URL the request names.
- *
- * `clientId` is the app's id for one press of Post, kept over its retries:
- * a send whose answer was lost finds the comment it already wrote and is
- * answered with it (`alreadyPosted`), as on an activity's comments.
+ * Returns: { commentId, alreadyPosted?, postAuthorId }.
  */
-async function addSpacePostComment({
-  firestore,
-  uid,
-  spaceId,
-  postId,
-  text,
-  authorName,
-  clientId,
-  increment,
-  serverTimestamp,
-}) {
-  if (!firestore || !uid || !spaceId || !postId) {
+async function addSpacePostComment({ spaceId, postId, ...request }) {
+  if (!request.firestore || !request.uid || !spaceId || !postId) {
     throw new Error(
       "addSpacePostComment: firestore, uid, spaceId, postId required"
     );
   }
-  const trimmed = typeof text === "string" ? text.trim() : "";
-  if (trimmed.length < 1 || trimmed.length > MAX_COMMENT_LENGTH) {
-    throw new Error(
-      `addSpacePostComment: text must be 1-${MAX_COMMENT_LENGTH} chars`
-    );
-  }
-  const name =
-    typeof authorName === "string" && authorName.trim().length > 0
-      ? authorName.trim().slice(0, MAX_DISPLAY_NAME_LENGTH)
-      : "Athlete";
-
-  const postRef = firestore
-    .collection("spaces")
-    .doc(spaceId)
-    .collection("posts")
-    .doc(postId);
-  if (
-    clientId !== undefined &&
-    (typeof clientId !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(clientId))
-  ) {
-    throw new Error("Invalid comment request.");
-  }
-  // Hashed with who sent it, so the id cannot claim another person's comment.
-  const commentRef = clientId
-    ? postRef
-        .collection("comments")
-        .doc(
-          createHash("sha256")
-            .update(JSON.stringify([spaceId, postId, uid, clientId]))
-            .digest("hex")
-        )
-    : postRef.collection("comments").doc();
-
-  return firestore.runTransaction(async (txn) => {
-    const postSnap = await txn.get(postRef);
-    if (!postSnap.exists) throw notAccessible();
-    const postAuthorId = postSnap.data().authorId;
-    const [photo, previous] = await readPastGate({
-      firestore,
-      txn,
-      uid,
-      authorId: postAuthorId,
-      reads: [
-        profilePhotoUrl(txn, firestore, uid),
-        clientId ? txn.get(commentRef) : null,
-      ],
-    });
-    if (previous && previous.exists) {
-      const old = previous.data() || {};
-      if (old.authorId !== uid || old.text !== trimmed) throw notAccessible();
-      return { commentId: commentRef.id, postAuthorId, alreadyPosted: true };
-    }
-    const data = {
-      authorId: uid,
-      authorName: name,
-      text: trimmed,
-      createdAt: serverTimestamp(),
-    };
-    if (photo) data.authorPhotoURL = photo;
-    txn.set(commentRef, data);
-    txn.update(postRef, { commentCount: increment(1) });
-    return { commentId: commentRef.id, postAuthorId };
-  });
+  const { authorId, ...rest } = await postEngagement.addComment(
+    SPACE_POST,
+    [spaceId, postId],
+    // A comment in a Space answers the post, never another comment.
+    { ...request, parentCommentId: undefined }
+  );
+  return { ...rest, postAuthorId: authorId };
 }
 
-/**
- * Delete a Space-post comment: its own author, or the author of the post it
- * is on, as on an activity (moderation takedowns go through the report
- * path). Doc delete + commentCount decrement in one transaction; all reads
- * before writes. A report of it has its words already (reportedCopy.js).
- */
-async function deleteSpacePostComment({
-  firestore,
-  uid,
-  spaceId,
-  postId,
-  commentId,
-  increment,
-}) {
-  if (!firestore || !uid || !spaceId || !postId || !commentId) {
+/** Takes a comment off a Space post (a moderation takedown goes through the
+ *  report path). */
+async function deleteSpacePostComment({ spaceId, postId, ...request }) {
+  if (
+    !request.firestore ||
+    !request.uid ||
+    !spaceId ||
+    !postId ||
+    !request.commentId
+  ) {
     throw new Error(
       "deleteSpacePostComment: firestore, uid, spaceId, postId, commentId required"
     );
   }
-  const postRef = firestore
-    .collection("spaces")
-    .doc(spaceId)
-    .collection("posts")
-    .doc(postId);
-  const commentRef = postRef.collection("comments").doc(commentId);
-
-  await firestore.runTransaction(async (txn) => {
-    const postSnap = await txn.get(postRef);
-    if (!postSnap.exists) throw notAccessible();
-    const commentSnap = await txn.get(commentRef);
-    if (!commentSnap.exists) {
-      throw new Error(`deleteSpacePostComment: comment ${commentId} not found`);
-    }
-    const data = commentSnap.data();
-    const postAuthorId = postSnap.data().authorId;
-    if (!data || (data.authorId !== uid && postAuthorId !== uid)) {
-      throw new Error("deleteSpacePostComment: not authorized");
-    }
-    await assertTransactionAccountsLive({
-      firestore,
-      tx: txn,
-      uids: [uid, postAuthorId],
-    });
-    txn.delete(commentRef);
-    txn.update(postRef, { commentCount: increment(-1) });
-  });
+  await postEngagement.deleteComment(SPACE_POST, [spaceId, postId], request);
 }
 
 module.exports = {

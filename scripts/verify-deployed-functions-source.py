@@ -67,8 +67,9 @@ def read(request, timeout, opener=urllib.request.urlopen, sleep=time.sleep):
 
 def source_targets():
     """The executing exports and source artifacts each release must read back."""
-    comment_paths = ["index.js", "package-lock.json", "lib/publicPhotoUrl.js", "lib/socialCounters.js", "lib/spacePostEngagement.js",
-                     "lib/restriction.js", "lib/commentLimit.js", "lib/commentRejection.js"]
+    comment_paths = ["index.js", "package-lock.json", "lib/publicPhotoUrl.js", "lib/postEngagement.js",
+                     "lib/socialCounters.js", "lib/spacePostEngagement.js", "lib/restriction.js",
+                     "lib/commentLimit.js", "lib/commentRejection.js"]
     training_paths = ["index.js", "package-lock.json", "lib/stateTransition.js", "lib/workoutCorrections.js", "lib/programCommands.js"]
     # All seven writers must read the private and public streaks separately.
     # The session triggers already download their own source archives below.
@@ -252,8 +253,9 @@ def source_targets():
                                       "lib/accountDeletionStatus.js", "adminAuth.js",
                                       "rateLimiter.js"],
         # S4e: a restriction refuses props and comments; the moderation page lifts one.
-        "toggleKudosCallable": ["index.js", "lib/restriction.js", "lib/socialCounters.js",
-                                "lib/engagementRejection.js", "lib/documentId.js"],
+        "toggleKudosCallable": ["index.js", "lib/restriction.js", "lib/postEngagement.js",
+                                "lib/socialCounters.js", "lib/engagementRejection.js",
+                                "lib/documentId.js"],
         "liftRestriction": ["index.js", "adminAuth.js", "lib/decisionNotices.js"],
         # Who may moderate: the owner's list, and what nobody may do to the owner.
         "listModerators": ["index.js"] + moderator_paths,

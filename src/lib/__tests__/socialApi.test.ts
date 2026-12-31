@@ -15,7 +15,7 @@ import { Timestamp } from "firebase/firestore";
 
 // Mock Firebase modules before importing socialApi
 const mockDeleteUser = vi.fn();
-// 2026-05-26 audit PR 2 — toggleKudos / addComment / deleteComment
+// 2026-05-26 audit PR 2 — giveHighFive / addComment / deleteComment
 // now route through Cloud Function callables. Provide a stub for
 // httpsCallable so the unit tests assert "the callable was invoked
 // with the right payload" rather than direct Firestore writes.
@@ -34,7 +34,7 @@ mockHttpsCallable.mockImplementation(() => mockCallableInvoke);
  * could have landed on the same path and the test would not have moved.
  * Follows are now real documents, asserted by path.
  *
- * The callable stubs stay: `toggleKudos` / `addComment` / `reportContent`
+ * The callable stubs stay: `giveHighFive` / `addComment` / `reportContent`
  * route through Cloud Functions, so the callable IS their boundary — the
  * same reasoning that keeps `firestoreWrite` on a spy permanently.
  */
@@ -71,7 +71,7 @@ import {
   isFollowing,
   getFollowCounts,
   giveHighFive,
-  toggleKudos,
+  setSpacePostLike,
   fetchActivitiesByIds,
   batchGetKudos,
   blockUser,
@@ -478,24 +478,25 @@ describe("getFollowCounts", () => {
   });
 });
 
-describe("toggleKudos", () => {
-  // 2026-05-26 audit PR 2 (finding #2) — toggleKudos now invokes
-  // `toggleKudosCallable`. The server flips the kudos doc and the
+describe("giveHighFive", () => {
+  // 2026-05-26 audit PR 2 (finding #2) — giving props invokes
+  // `toggleKudosCallable`. The server writes the kudos doc and the
   // activity counter atomically; the client just relays the user
   // intent + receives the resulting `kudosed` boolean.
   it("routes to the toggleKudosCallable Cloud Function with the activity id", async () => {
     mockCallableInvoke.mockResolvedValue({ data: { kudosed: true } });
-    await toggleKudos("activity1", "user1");
+    await giveHighFive("activity1", "user1");
     expect(mockHttpsCallable).toHaveBeenCalledWith(
       "mock-functions",
       "toggleKudosCallable"
     );
     expect(mockCallableInvoke).toHaveBeenCalledWith({
       activityId: "activity1",
+      giveOnly: true,
     });
   });
 
-  it("forwards giveOnly for one-way props on a feed card", async () => {
+  it("asks only to give, with the giver's name", async () => {
     mockCallableInvoke.mockResolvedValue({ data: { kudosed: true } });
     await expect(
       giveHighFive("activity1", "user1", { fromName: "Mia" })
@@ -514,7 +515,7 @@ describe("toggleKudos", () => {
 
   it("returns false when the server reports kudos were removed", async () => {
     mockCallableInvoke.mockResolvedValue({ data: { kudosed: false } });
-    const result = await toggleKudos("activity1", "user1");
+    const result = await giveHighFive("activity1", "user1");
     expect(result).toBe(false);
     // Client must NOT touch Firestore directly — that path is denied
     // at the rules layer post-PR-2 (audit finding #2). Asserted against
@@ -525,7 +526,7 @@ describe("toggleKudos", () => {
 
   it("returns true when the server reports kudos were added", async () => {
     mockCallableInvoke.mockResolvedValue({ data: { kudosed: true } });
-    const result = await toggleKudos("activity1", "user1");
+    const result = await giveHighFive("activity1", "user1");
     expect(result).toBe(true);
     // Packet 14: the callable is the only writer. Asserted against the
     // real write log, so ANY direct write shows up — not just the three
@@ -534,11 +535,31 @@ describe("toggleKudos", () => {
   });
 
   it("throws an identity mismatch before invoking the callable", async () => {
-    await expect(toggleKudos("activity1", "someone-else")).rejects.toThrow(
+    await expect(giveHighFive("activity1", "someone-else")).rejects.toThrow(
       /identity mismatch/i
     );
     expect(mockHttpsCallable).not.toHaveBeenCalled();
     expect(mockCallableInvoke).not.toHaveBeenCalled();
+  });
+});
+
+describe("setSpacePostLike", () => {
+  it.each([true, false])("asks for the state it is given: %s", async (want) => {
+    mockCallableInvoke.mockResolvedValue({ data: { liked: want } });
+    await expect(
+      setSpacePostLike("runners", "p1", want, { fromName: "Mia" })
+    ).resolves.toBe(want);
+    expect(mockHttpsCallable).toHaveBeenCalledWith(
+      "mock-functions",
+      "toggleSpacePostLikeCallable"
+    );
+    expect(mockCallableInvoke).toHaveBeenCalledWith({
+      spaceId: "runners",
+      postId: "p1",
+      liked: want,
+      fromName: "Mia",
+    });
+    expect(writeLog()).toEqual([]);
   });
 });
 
