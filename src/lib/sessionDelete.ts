@@ -10,10 +10,10 @@ import {
 } from "@/lib/workoutCompletion";
 import type { ProgramState } from "@/features/program/programTypes";
 import {
-  pendingDocumentWrites,
   flushQueue,
   hasQueuedWorkoutCompletion,
-  queueDurableWrite,
+  isSaveWaiting,
+  queueBehindWaitingSave,
 } from "@/lib/offlineQueue";
 import { logger } from "@/lib/logger";
 import { removeHealthRun } from "@/lib/healthRunMemory";
@@ -93,19 +93,10 @@ export async function deleteLoggedSession({
 }): Promise<void> {
   // A queued create must finish before deletion, or replay could restore it.
   // Retain the local recovery copy if reconnect or sync fails.
-  if (
-    kind === "run" &&
-    pendingDocumentWrites(uid, `users/${uid}/runs`).some(
-      (entry) => entry.id === id
-    )
-  ) {
+  if (kind === "run" && isSaveWaiting(uid, `users/${uid}/runs`, id)) {
     if (!navigator.onLine) throw new Error("Connect to delete this run.");
     await flushQueue(db, uid);
-    if (
-      pendingDocumentWrites(uid, `users/${uid}/runs`).some(
-        (entry) => entry.id === id
-      )
-    )
+    if (isSaveWaiting(uid, `users/${uid}/runs`, id))
       throw new Error("Sync this run before deleting it.");
   }
   // A finished workout whose save is still queued, or failed and kept to
@@ -235,29 +226,20 @@ async function writeSharedMarker(
   source: ShareSource,
   activityId: string | null
 ): Promise<void> {
-  // A session still in the offline save queue has no document yet, so an
-  // update would fail. The marker goes into the same queue behind the save,
-  // which lands first. Runs and workouts both save through that queue.
-  const collectionPath = `users/${uid}/${COLLECTION[source.kind]}`;
+  const marker = { sharedActivityId: activityId };
+  const collection = COLLECTION[source.kind];
+  // Runs and workouts both save through the offline queue.
   if (
-    pendingDocumentWrites(uid, collectionPath).some(
-      (entry) => entry.id === source.id
-    )
-  ) {
-    queueDurableWrite(
+    queueBehindWaitingSave(
+      db,
       uid,
-      collectionPath,
+      `users/${uid}/${collection}`,
       source.id,
-      { sharedActivityId: activityId },
-      true
-    );
-    if (navigator.onLine) void flushQueue(db, uid).catch(() => {});
+      marker
+    )
+  )
     return;
-  }
-  await updateDocGuarded(
-    doc(db, "users", uid, COLLECTION[source.kind], source.id),
-    { sharedActivityId: activityId }
-  );
+  await updateDocGuarded(doc(db, "users", uid, collection, source.id), marker);
 }
 
 /** The post a session links to, read from the session itself: an Undo
