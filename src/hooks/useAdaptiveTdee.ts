@@ -10,7 +10,8 @@ import {
   type AdaptiveTdeeView,
 } from "@/lib/adaptiveTarget";
 import { isAdaptiveExcludedDate, isAdaptiveFrozen } from "@/lib/taperNutrition";
-import { goalCalorieOffset } from "@/lib/goalWeightPlan";
+import { learnedGoalOffset } from "@/lib/goalWeightPlan";
+import { knownRestingBurn } from "@/lib/foodAfterTraining";
 import { appendProChange } from "@/lib/proReport";
 
 /**
@@ -42,7 +43,8 @@ export function useAdaptiveTdee(): AdaptiveTdeeView {
     profile?.customCalorieTarget || profile?.targetCalories || 2200;
   // Offset baked into formulaTarget, re-applied to the learned maintenance
   // estimate so the adaptive target preserves the deficit/surplus.
-  const goalOffset = goalCalorieOffset(profile);
+  const goalOffset = learnedGoalOffset(profile);
+  const restingBurn = profile ? knownRestingBurn(profile) : null;
   const isManualOverride = !!profile?.customCalorieTarget;
   const workedOut = isPersonalTargetWorkedOut({
     hasUser: !!user,
@@ -69,6 +71,7 @@ export function useAdaptiveTdee(): AdaptiveTdeeView {
       isManualOverride,
       formulaTarget,
       goalOffset,
+      restingBurn,
       intakeByDay: intakeFiltered,
       weighIns: weighInsFiltered,
       loaded,
@@ -84,6 +87,7 @@ export function useAdaptiveTdee(): AdaptiveTdeeView {
     isManualOverride,
     formulaTarget,
     goalOffset,
+    restingBurn,
     intakeByDay,
     weighIns,
     loaded,
@@ -95,8 +99,19 @@ export function useAdaptiveTdee(): AdaptiveTdeeView {
   // Persist the new cap state once (guarded so the resulting profile reload
   // doesn't re-trigger the write).
   useEffect(() => {
-    if (!resolved.capChanged || !resolved.capState) return;
+    if (!resolved.capChanged) return;
     const capState = resolved.capState;
+    if (!capState) {
+      if (persistKeyRef.current === "dropped") return;
+      persistKeyRef.current = "dropped";
+      const retry = () => {
+        persistKeyRef.current = "";
+      };
+      void updateProfile({ adaptiveCapState: null })
+        .then((result) => (result.ok ? undefined : retry()))
+        .catch(retry);
+      return;
+    }
     const key = `${capState.lastApplied}@${capState.lastAppliedAt}`;
     if (persistKeyRef.current === key) return;
     persistKeyRef.current = key;

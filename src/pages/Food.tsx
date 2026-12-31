@@ -53,6 +53,8 @@ import FinishDayRow from "@/components/food/FinishDayRow";
 import { duplicatedServingPayload } from "@/lib/servingEdit";
 import {
   applyFoodSuggestionToInput,
+  foodSearchWords,
+  withoutNumberCommas,
   parseFoodText,
   getFoodSuggestions,
 } from "@/lib/nlFoodParser";
@@ -60,6 +62,7 @@ import type { ParsedFood, FoodSuggestion } from "@/lib/nlFoodParser";
 import { modelNumber, parseModelNumber, safeNum } from "@/lib/foodParseHelpers";
 import { Pencil, X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
+import type { ScannedProduct } from "@/components/FoodAnalyzer";
 const FoodAnalyzer = lazyRetry(() => import("@/components/FoodAnalyzer"));
 /* The sheets a tap opens load with the tap, not with the page: Food's
    chunk is the page's first paint. They are fetched once the page has
@@ -104,7 +107,12 @@ const FoodWaterRow = lazyRetry(() => import("@/components/food/FoodWaterRow"));
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { validateFoodEntry } from "@/lib/foodValidation";
-import { offProductToPortion, type OffProductLike } from "@/lib/offNutrition";
+import {
+  searchOpenFoodFacts,
+  type OFFResult,
+  type OffSearchAnswer,
+} from "@/lib/offSearch";
+import { typedMealLogged, typedMealQuestion } from "@/lib/typedMealCheck";
 import {
   compareQuickAddTallies,
   orderQuickAddItems,
@@ -174,8 +182,7 @@ import { FoodSkeleton } from "@/components/LoadingSkeleton";
 import type {
   PantrySuggestion,
   QuickAddSection,
-  OffFailure,
-  OFFResult,
+  OnlineSearch,
 } from "@/components/food/FoodSuggestionsDropdown";
 import {
   MEAL_LABELS,
@@ -294,9 +301,11 @@ export default function Food() {
      with its code; leaving the form without saving reopens the scanner on
      the same choice, so Describe it is still one tap away. Describe it
      opens the composer asking what the product is. */
-  const [manualBarcode, setManualBarcode] = useState<string | null>(null);
+  const [manualProduct, setManualProduct] = useState<ScannedProduct | null>(
+    null
+  );
   const manualSavedRef = useRef(false);
-  const [scanForkCode, setScanForkCode] = useState<string | null>(null);
+  const [scanFork, setScanFork] = useState<ScannedProduct | null>(null);
   const [describeHint, setDescribeHint] = useState(false);
   /* The opening animation: the Scan button's box when tapped, until the
      layer that grows out of it has faded (null under reduced motion). */
@@ -464,22 +473,12 @@ export default function Food() {
     Map<string, string[]>
   >(() => new Map());
 
-  const [offResults, setOffResults] = useState<OFFResult[]>([]);
-  /* OFF API outcome for the most recent query — surfaces inline
-     fallback states in the suggestions dropdown so the user
-     understands "we searched and there's nothing" vs "you haven't
-     typed enough yet". */
-  const [offEmpty, setOffEmpty] = useState(false);
-  /* The online search failed for the query as it stands, or is being
-     tried again. With foods found on the phone it is one line under
-     them; with none it is a toast (below). */
-  const [offFailure, setOffFailure] = useState<OffFailure | null>(null);
-  const offDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /* Bumped by Retry, on the search-failure toast or its line under the foods
-     found (`retryOffSearch`). Included in the OFF search effect deps so a
-     retry re-runs the fetch against whatever the CURRENT query is (the user
-     may have kept typing after the failure). */
-  const [offRetryNonce, setOffRetryNonce] = useState(0);
+  /* The last online search and what it came to. It is shown only while the
+     words in the box are the ones it was for. */
+  const [offSearch, setOffSearch] = useState<{
+    query: string;
+    answer: OffSearchAnswer | { kind: "searching" };
+  } | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [offDrawerFood, setOffDrawerFood] = useState<OFFResult | null>(null);
   /* Hour-of-day pinned at the moment the user opens (or switches
@@ -516,16 +515,18 @@ export default function Food() {
      keep the clock's, pinned as above. */
   const favouritesHour = typicalHourForMeal(targetMeal) ?? timeRelevantHour;
 
-  /* Suspicious-value confirm state for the NL parse path. The
-     pending save closure is captured at validation time and
-     replayed on confirm — closures over `items` / `confidence` /
-     `targetMeal` so the eventual save uses the same data the user
-     was warned about, even if state changes mid-prompt. */
-  const [nlWarnTitle, setNlWarnTitle] = useState<string | null>(null);
-  const [nlWarnDescription, setNlWarnDescription] = useState<string>("");
-  const [nlPendingSave, setNlPendingSave] = useState<
-    (() => Promise<void>) | null
-  >(null);
+  /* The question a typed meal waits on: a guess to be looked at, or a
+     figure that looks too high. The save is captured when it is asked and
+     replayed on yes (closures over `items` / `confidence` / `targetMeal`),
+     so what is saved is what the person was shown, even if state changes
+     mid-prompt. */
+  const [nlQuestion, setNlQuestion] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    save: () => Promise<void>;
+  } | null>(null);
+  const [nlQuestionOpen, setNlQuestionOpen] = useState(false);
 
   const selectedDateObj = useMemo(
     () => new Date(selectedDate + "T12:00:00"),
@@ -565,7 +566,7 @@ export default function Food() {
     haptic();
     setScannerShown(false);
     setScanGrowFrom(origin && !reducedMotion ? origin : null);
-    setScanForkCode(null);
+    setScanFork(null);
     setDescribeHint(false);
     setScanSession((n) => n + 1);
     setScanOpen(true);
@@ -931,11 +932,13 @@ export default function Food() {
     return () => document.removeEventListener("pointerdown", handler);
   }, [openRowId]);
 
+  // A comma inside a number ("1,5 bananas") does not start another food.
+  const typedText = useMemo(() => withoutNumberCommas(nlInput), [nlInput]);
   const suggestions = useMemo(() => {
-    const parts = nlInput.split(/,/);
+    const parts = typedText.split(/,/);
     const lastPart = (parts[parts.length - 1] || "").trim();
     return lastPart.length >= 2 ? getFoodSuggestions(lastPart, 4) : [];
-  }, [nlInput]);
+  }, [typedText]);
 
   /** Pantry typeahead — case-insensitive substring match across the
    *  user's whole favourites collection. F2d locked decision: gate
@@ -947,7 +950,7 @@ export default function Food() {
    *  full FoodFavourite (with Timestamp + timeOfDay) doesn't leak
    *  into the presentational component's prop contract. */
   const pantrySuggestions = useMemo<PantrySuggestion[]>(() => {
-    const parts = nlInput.split(/,/);
+    const parts = typedText.split(/,/);
     const lastPart = (parts[parts.length - 1] || "").trim();
     if (lastPart.length < 2) return [];
     const needle = lastPart.toLowerCase();
@@ -971,141 +974,58 @@ export default function Food() {
         ...(f.kind ? { kind: f.kind } : {}),
         ...(f.recipe ? { recipe: f.recipe } : {}),
       }));
-  }, [nlInput, visibleFavourites]);
+  }, [typedText, visibleFavourites]);
 
-  const offSearchQuery = useMemo(() => {
-    const parts = nlInput.split(/,/);
-    const lastPart = (parts[parts.length - 1] || "").trim();
-    return lastPart.length >= 2 && suggestionsActive ? lastPart : null;
-  }, [nlInput, suggestionsActive]);
+  /* What an online search would ask for: the food being typed, without the
+     amount before it. Nothing is asked until the person asks. */
+  const lastComma = typedText.lastIndexOf(",");
+  const lastFood = typedText.slice(lastComma + 1).trim();
+  const earlierFoods = typedText.slice(0, Math.max(0, lastComma));
+  const lastFoodWords = useMemo(() => foodSearchWords(lastFood), [lastFood]);
+  const offSearchQuery =
+    suggestionsActive && lastFoodWords.length >= 2 ? lastFoodWords : null;
+  const offAnswer =
+    offSearch?.query === lastFoodWords ? offSearch.answer : null;
 
-  /* Dropdown surfaces local NL suggestions, OFF results, OR an
-     inline "No matches" fallback row when the OFF API completed
-     with zero matches and we have no local suggestions to show.
-     Without that fallback the dropdown silently disappeared and
-     the user had no signal that the search returned nothing. */
+  const searchOnline = async () => {
+    const query = lastFoodWords;
+    if (query.length < 2) return;
+    setSuggestionsActive(true);
+    setOffSearch({ query, answer: { kind: "searching" } });
+    const answer = await searchOpenFoodFacts(query);
+    // Unless another search has been asked for since.
+    setOffSearch((now) => (now?.query === query ? { query, answer } : now));
+  };
+
   const hasLocalMatches =
     pantrySuggestions.length > 0 || suggestions.length > 0;
+  /* Pro's typed meals are read by the AI unless the person has said no, so
+     what the phone makes of the words is not what Send would log. */
+  const aiReads = isPro && aiConsent.gate.status !== "off";
+  /* With nothing in the list, what the phone reads the words as, or null
+     where Send could only say it cannot. */
+  const typedRows = useMemo(() => {
+    if (hasLocalMatches || aiReads || nlInput.trim().length < 2) return null;
+    const rows = parseFoodText(nlInput);
+    return rows.length === 0 ||
+      rows.some((row) => row.unrecognized || row.quantityIssue)
+      ? null
+      : rows;
+  }, [nlInput, hasLocalMatches, aiReads]);
+  /* A guess is left out of the list: Send asks about it first. */
+  const typedMeal = useMemo(
+    () =>
+      typedRows === null || typedRows.some((row) => row.check)
+        ? null
+        : {
+            name: typedRows.map((row) => row.name).join(", "),
+            calories: typedRows.reduce((sum, row) => sum + row.calories, 0),
+          },
+    [typedRows]
+  );
   const showSuggestions =
     suggestionsActive &&
-    (hasLocalMatches ||
-      offResults.length > 0 ||
-      (offEmpty && offSearchQuery !== null));
-
-  const [prevOffQuery, setPrevOffQuery] = useState(offSearchQuery);
-  if (offSearchQuery !== prevOffQuery) {
-    setPrevOffQuery(offSearchQuery);
-    // A failure belongs to the query it was for.
-    setOffFailure(null);
-    if (offSearchQuery === null) {
-      setOffResults([]);
-      /* Reset the inline empty state when the query clears so a
-         stale "No matches" doesn't linger after the user has
-         deleted their input. */
-      setOffEmpty(false);
-    }
-  }
-
-  useEffect(() => {
-    if (!offSearchQuery) return;
-    // Guard against out-of-order resolution: a newer query or Retry supersedes
-    // this run. `cancelled` (set in cleanup) gates every state write, and the
-    // AbortController cancels the in-flight fetch so a stale response can't
-    // overwrite a newer one after resolving late.
-    let cancelled = false;
-    const controller = new AbortController();
-    if (offDebounceRef.current) clearTimeout(offDebounceRef.current);
-    offDebounceRef.current = setTimeout(async () => {
-      try {
-        const res = await fetch(
-          `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(offSearchQuery)}&search_simple=1&action=process&json=1&page_size=4&fields=product_name,brands,nutriments,serving_size&lc=en&countries_tags_contains=en`,
-          { signal: controller.signal }
-        );
-        if (!res.ok) throw new Error(`OFF HTTP ${res.status}`);
-        const data = await res.json();
-        const products: OFFResult[] = (data.products || [])
-          .filter(
-            (p: {
-              product_name?: string;
-              nutriments?: Record<string, number>;
-            }) => p.product_name && p.nutriments
-          )
-          .map((p: OffProductLike) => {
-            // The barcode path's converter, shared: OFF publishes
-            // nutrients per 100 g, so a stated gram serving scales the
-            // numbers to that serving (high confidence) and anything else
-            // is labelled "100g" and flagged low, which the drawer turns
-            // into its confirm-serving banner. Pre-fix this mapping stored
-            // the per-100 g values under the serving's label and flagged
-            // HIGH precisely when a serving existed — a 30 g bar logged at
-            // its 100 g numbers with the banner suppressed.
-            const portion = offProductToPortion(p);
-            return {
-              name: portion.name,
-              brand: portion.brand,
-              calories: portion.calories,
-              protein: portion.protein,
-              carbs: portion.carbs,
-              fat: portion.fat,
-              ...(portion.fiber !== undefined ? { fiber: portion.fiber } : {}),
-              ...(portion.sugar !== undefined ? { sugar: portion.sugar } : {}),
-              ...(portion.sodium !== undefined
-                ? { sodium: portion.sodium }
-                : {}),
-              ...(portion.micros ? { micros: portion.micros } : {}),
-              servingSize: portion.servingSize,
-              unitConfidence: portion.unitConfidence,
-            };
-          });
-        if (cancelled) return; // a newer query/retry superseded this run
-        setOffResults(products);
-        setOffEmpty(products.length === 0);
-        setOffFailure(null);
-      } catch {
-        // A superseded run's fetch is aborted in cleanup; that rejection is
-        // not a user-facing failure, so drop it before touching state/toast.
-        if (cancelled) return;
-        /* Pre-F1 this caught silently with no user feedback. The
-           catch fires for OFF API timeouts / network errors /
-           5xx — distinct from a successful query that returned
-           zero matches. */
-        setOffResults([]);
-        setOffEmpty(false);
-        setOffFailure("failed");
-      }
-    }, 400);
-    return () => {
-      cancelled = true;
-      controller.abort();
-      if (offDebounceRef.current) clearTimeout(offDebounceRef.current);
-    };
-  }, [offSearchQuery, offRetryNonce]);
-
-  // Re-runs the fetch: the nonce is in the effect's deps.
-  const retryOffSearch = useCallback(() => {
-    setOffFailure("retrying");
-    setOffRetryNonce((n) => n + 1);
-  }, []);
-
-  /* A failed search is a toast only when it left nothing to pick. Over
-     foods the phone did find, the toast said "Couldn’t search foods"
-     across the foods it had just listed, and hid the top ones; there the
-     dropdown says it in a line under them. The toast goes with the query
-     it was for. */
-  const offFailedEmpty = offFailure === "failed" && !hasLocalMatches;
-  useEffect(() => {
-    if (!offFailedEmpty) return;
-    toast.error("Couldn’t search foods.", {
-      id: "food-off-error",
-      // sonner allows one action + one cancel, so both ways on stay on
-      // the same toast.
-      action: { label: "Retry", onClick: retryOffSearch },
-      cancel: { label: "Log manually", onClick: () => setManualOpen(true) },
-    });
-    return () => {
-      toast.dismiss("food-off-error");
-    };
-  }, [offFailedEmpty, retryOffSearch]);
+    (hasLocalMatches || typedMeal !== null || offSearchQuery !== null);
 
   /* "2 eggs, toa" is a meal half written, so a match finishes its words. A
      food typed alone was a search, and its match opens how much, as an
@@ -1130,8 +1050,9 @@ export default function Food() {
   const handleOFFSelect = (food: OFFResult) => {
     setOffDrawerFood(food);
     setSuggestionsActive(false);
-    setNlInput("");
-    setOffResults([]);
+    // The words it was found by go; foods written before them are still to
+    // be logged.
+    setNlInput(earlierFoods);
   };
 
   const handleOFFConfirm = async (servings: number) => {
@@ -1219,10 +1140,7 @@ export default function Food() {
 
   const handleNLParse = async () => {
     if (!nlInput.trim() || !uid || nlParsing) return;
-    // Autocomplete is a separate, optional request. Once the user submits,
-    // cancel its effect and dismiss its stale error before parsing/saving.
     setSuggestionsActive(false);
-    toast.dismiss("food-off-error");
     setNlParsing(true);
     let items: ParsedFood[];
     let confidence: string;
@@ -1415,32 +1333,22 @@ export default function Food() {
             inputRef.current?.blur();
           setInputFocused(false);
         }
-        const inputSegmentCount = nlInput
+        const typed = typedText
           .split(/[,\n]+/)
-          .map((s) => s.trim())
-          .filter(Boolean).length;
-        const mergedCount = inputSegmentCount - items.length;
-        const itemNoun = items.length > 1 ? "items" : "item";
-        const mergedSuffix =
-          mergedCount > 0 ? ` (${mergedCount} combined)` : "";
+          .filter((part) => part.trim() !== "").length;
         /* Source-aware success copy. AI-parsed entries surface
            "Logged from AI estimate" so the user understands the
            numbers came from an AI guess and can review them.
-           Local NL parser keeps the existing item-count copy
-           (the user typed it themselves). */
-        if (confidence === "ai-parse") {
-          notifyMealsLogged(uid, [added.id], "Logged from AI estimate", {
-            path: "nl",
-          });
-        } else {
-          notifyMealsLogged(
-            uid,
-            [added.id],
-            `${items.length} ${itemNoun} logged${mergedSuffix}`,
-            { path: "nl" },
-            readOnPhone
-          );
-        }
+           The phone's own reader says what it read. */
+        notifyMealsLogged(
+          uid,
+          [added.id],
+          confidence === "ai-parse"
+            ? "Logged from AI estimate"
+            : typedMealLogged(items, typed),
+          { path: "nl" },
+          confidence === "ai-parse" ? undefined : readOnPhone
+        );
 
         /* F2d grill — auto-add to Quick Add pantry. Fire-and-forget
            per item: the favourites write is best-effort cache (see
@@ -1470,18 +1378,47 @@ export default function Food() {
       setNlParsing(false);
     };
 
-    if (warnVerdict) {
-      /* Park the save behind the confirm dialog. setNlParsing stays
+    const guess = confidence === "nl-parse" ? typedMealQuestion(items) : null;
+    if (guess || warnVerdict) {
+      /* Park the save behind the question. setNlParsing stays
          true so Log stays disabled while the user decides;
-         performNLSave will reset it on resolve. */
-      setNlPendingSave(() => performNLSave);
-      setNlWarnTitle(warnVerdict.title);
-      setNlWarnDescription(warnVerdict.description);
+         performNLSave will reset it on resolve. A guess is asked about
+         first: its words say the calories too. */
+      setNlQuestion({
+        ...(guess ?? warnVerdict!),
+        confirmLabel: guess ? "Log" : "Save anyway",
+        save: performNLSave,
+      });
+      setNlQuestionOpen(true);
       return;
     }
 
     await performNLSave();
   };
+
+  /* Return does what Send does. For a last food nothing here can read, Send
+     could only say so, so Return looks it up online first; asked again with
+     an answer on screen, it is Send. */
+  const handleReturn = () => {
+    if (offAnswer?.kind === "searching" && suggestionsActive) return;
+    const answered = offAnswer?.kind === "found" || offAnswer?.kind === "none";
+    const lookUp =
+      !aiReads &&
+      !answered &&
+      lastFoodWords.length >= 2 &&
+      parseFoodText(lastFood).some((row) => row.unrecognized) &&
+      !parseFoodText(earlierFoods).some((row) => row.unrecognized);
+    void (lookUp ? searchOnline() : handleNLParse());
+  };
+
+  const online: OnlineSearch | null =
+    offSearchQuery === null
+      ? null
+      : {
+          query: offSearchQuery,
+          state: offAnswer?.kind ?? "ready",
+          onSearch: () => void searchOnline(),
+        };
 
   // Edit-servings state. The sheet itself (EditServingsSheet) owns
   // the stepper's target value — Food.tsx just tracks which group is
@@ -2772,17 +2709,21 @@ export default function Food() {
                 : NL_EXAMPLE_PROMPTS[placeholderIdx]
           }
           onParse={handleNLParse}
+          onReturn={handleReturn}
           inputRef={inputRef}
           showSuggestions={showSuggestions || showQuickAdd}
           suggestions={suggestions}
           suggestionsFill={suggestionsFill}
-          offResults={offResults}
+          offResults={
+            offSearchQuery !== null && offAnswer?.kind === "found"
+              ? offAnswer.foods
+              : []
+          }
           pantryResults={pantrySuggestions}
           quickAdd={quickAddSection}
-          offEmpty={offEmpty}
-          offFailure={offFailure}
-          onRetryOff={retryOffSearch}
-          offSearchQuery={offSearchQuery}
+          online={online}
+          typedMeal={typedMeal}
+          typedReadable={aiReads || typedRows !== null}
           onSelectSuggestion={handleSuggestionSelect}
           onSelectOff={handleOFFSelect}
           onSelectPantry={handlePantrySelect}
@@ -3007,23 +2948,23 @@ export default function Food() {
               setScanOpen(false);
               setTimeout(() => setManualOpen(true), 50);
             }}
-            notFoundBarcode={scanForkCode}
+            notFoundProduct={scanFork}
             onDescribeProduct={() => {
               // F2d's primary choice: the composer, asking what the
               // product is, with nothing typed for the person.
               setScanOpen(false);
-              setScanForkCode(null);
+              setScanFork(null);
               setDescribeHint(true);
               setTimeout(() => {
                 inputRef.current?.focus();
                 setSuggestionsActive(true);
               }, 100);
             }}
-            onTypeProductDetails={(code) => {
+            onTypeProductDetails={(product) => {
               setScanOpen(false);
-              setScanForkCode(null);
+              setScanFork(null);
               manualSavedRef.current = false;
-              setManualBarcode(code);
+              setManualProduct(product);
               setTimeout(() => setManualOpen(true), 50);
             }}
             onRequestTypedInput={() => {
@@ -3169,22 +3110,23 @@ export default function Food() {
              that case (no default slot, matches NL convention). */
           meal={targetMeal}
           open={manualOpen}
-          barcode={manualBarcode}
+          barcode={manualProduct?.barcode ?? null}
+          productName={manualProduct?.name}
           onSaved={() => {
             manualSavedRef.current = true;
           }}
           onClose={() => {
             setManualOpen(false);
-            const code = manualBarcode;
+            const product = manualProduct;
             const saved = manualSavedRef.current;
             manualSavedRef.current = false;
-            setManualBarcode(null);
+            setManualProduct(null);
             /* Back from a product's form without saving: the scanner
-               reopens on the no-match choice for the same code. */
-            if (code && !saved) {
+               reopens on the choice it came from, for the same code. */
+            if (product && !saved) {
               setScannerShown(false);
               setScanGrowFrom(null);
-              setScanForkCode(code);
+              setScanFork(product);
               setScanSession((n) => n + 1);
               setScanOpen(true);
             }
@@ -3422,28 +3364,27 @@ export default function Food() {
           />
         </Suspense>
       )}
-      {/* Suspicious-value override prompt for the NL parse path.
-          AI-parsed and locally-parsed entries with a single item
-          above the warn threshold (5000 cal / 300g protein etc)
-          land here. Save anyway commits the entry as-is; Edit
-          dismisses the dialog and resets parsing state so the
-          user can adjust their input. */}
+      {/* The question a typed meal waits on. A meal the phone read with a
+          guess in it, and one with a single item above the warn threshold
+          (5000 cal / 300g protein etc), land here. The first button
+          commits the entry as-is; Edit dismisses the dialog and resets
+          parsing state so the user can adjust their input. */}
       <ConfirmDialog
-        open={nlWarnTitle !== null}
-        title={nlWarnTitle ?? ""}
-        description={nlWarnDescription}
-        confirmLabel="Save anyway"
+        open={nlQuestionOpen}
+        title={nlQuestion?.title ?? ""}
+        description={nlQuestion?.description}
+        confirmLabel={nlQuestion?.confirmLabel}
         cancelLabel="Edit"
         onConfirm={async () => {
-          const save = nlPendingSave;
-          setNlWarnTitle(null);
-          setNlPendingSave(null);
-          if (save) await save();
+          setNlQuestionOpen(false);
+          await nlQuestion?.save();
         }}
         onCancel={() => {
-          setNlWarnTitle(null);
-          setNlPendingSave(null);
+          setNlQuestionOpen(false);
           setNlParsing(false);
+          // Edit goes back to the words. After the dialog has gone, which
+          // gives the focus back to whatever opened it.
+          requestAnimationFrame(() => inputRef.current?.focus());
         }}
       />
       {/* #978 — contextual inline paywall at the AI-scan gate. Opened by

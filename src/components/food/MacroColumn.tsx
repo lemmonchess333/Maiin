@@ -98,6 +98,10 @@ const barClass = (size: MacroSize) =>
   );
 const iconClass = (size: MacroSize) =>
   size === "row" ? "size-4" : size === "compact" ? "size-[14px]" : "size-6";
+/** Under 390 px Home's three lines have no room for a mark beside the name:
+ *  with three-figure grams left it cut "Protein" to "Prot…". */
+const iconRoomClass = (size: MacroSize) =>
+  size === "compact" && "max-[389px]:hidden";
 /** The line's name, over its figure. */
 const nameClass = (size: MacroSize) =>
   cn(
@@ -132,7 +136,14 @@ export function MacroColumnPlaceholder({
       >
         <div aria-hidden="true" className="contents">
           <span className={nameClass(size)}>
-            <span className={cn(grey, "shrink-0 rounded", iconClass(size))} />
+            <span
+              className={cn(
+                grey,
+                "shrink-0 rounded",
+                iconClass(size),
+                iconRoomClass(size)
+              )}
+            />
             <SkeletonText>{label}</SkeletonText>
           </span>
           <span className={cn(LINE_CLASS, "mt-0.5 pb-1.5")}>
@@ -375,7 +386,10 @@ export default function MacroColumn({
       the Nutrition colour lives strictly on the progress bar below. */
   const icon = (
     <m.span
-      className="relative inline-flex shrink-0 items-center justify-center"
+      className={cn(
+        "relative inline-flex shrink-0 items-center justify-center",
+        iconRoomClass(size)
+      )}
       style={{ scale: iconScale }}
     >
       <Icon

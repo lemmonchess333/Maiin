@@ -14,6 +14,7 @@
 import { describe, it, expect } from "vitest";
 import {
   OFF_CREDIT,
+  offHasNutrition,
   offProductToPortion,
   type OffProductLike,
 } from "../offNutrition";
@@ -283,5 +284,83 @@ it("scales every nutrient by the whole fractional count, not its last digit", ()
     carbs: 30,
     fat: 6,
     unitConfidence: "high",
+  });
+});
+
+describe("energy given only in kilojoules", () => {
+  it("is divided into kilocalories", () => {
+    // 1,674 kJ is 400 kcal. It read as 0 with no macros beside it.
+    expect(
+      offProductToPortion(
+        bar({ serving_size: "30 g", nutriments: { "energy-kj_100g": 1674 } })
+      ).calories
+    ).toBe(120);
+    // `energy_100g` is kJ whatever unit was typed in.
+    expect(
+      offProductToPortion(bar({ nutriments: { energy_100g: 1674 } })).calories
+    ).toBe(400);
+  });
+
+  it("counts for more than macros with one of them left out", () => {
+    // Crisps with only their protein filled in read 1 kcal a packet.
+    for (const [nutriments, serving_size, kcal] of [
+      [{ "energy-kj_100g": 1883, proteins_100g: 1 }, "30 g", 135],
+      [{ "energy-kj_100g": 2000, fat_100g: 5 }, undefined, 478],
+      [{ energy_100g: 1500, carbohydrates_100g: 10 }, undefined, 359],
+      // The two macros there are, when there is no energy at all.
+      [
+        { "energy-kcal_100g": 0, proteins_100g: 10, fat_100g: 10 },
+        undefined,
+        130,
+      ],
+    ] as const)
+      expect(
+        offProductToPortion(bar({ serving_size, nutriments })).calories
+      ).toBe(kcal);
+  });
+
+  it("gives way to the kilocalories when both are there", () => {
+    expect(
+      offProductToPortion(
+        bar({
+          nutriments: { "energy-kcal_100g": 400, "energy-kj_100g": 9999 },
+        })
+      ).calories
+    ).toBe(400);
+  });
+});
+
+describe("offHasNutrition: a missing figure is not a zero", () => {
+  it.each([
+    ["no list at all", undefined],
+    ["an empty list", {}],
+    ["blank figures", { "energy-kcal_100g": "", proteins_100g: null }],
+    ["words for figures", { "energy-kcal_100g": "traces" }],
+    ["one macro and nothing else", { proteins_100g: 12 }],
+    ["only the figure that may be per serving", { "energy-kcal": 120 }],
+    ["salt and fibre alone", { salt_100g: 1, fiber_100g: 3 }],
+  ])("%s is no nutrition", (_name, nutriments) => {
+    expect(
+      offHasNutrition(
+        bar({ nutriments: nutriments as OffProductLike["nutriments"] })
+      )
+    ).toBe(false);
+  });
+
+  it.each([
+    ["energy alone", { "energy-kcal_100g": 400 }],
+    ["energy in kilojoules alone", { "energy-kj_100g": 1674 }],
+    [
+      "all three macros",
+      { proteins_100g: 1, carbohydrates_100g: 2, fat_100g: 0 },
+    ],
+    ["a diet drink's stated zero", { "energy-kcal_100g": 0 }],
+    ["figures sent as text", { "energy-kcal_100g": "0.4" }],
+  ])("%s is enough", (_name, nutriments) => {
+    expect(
+      offHasNutrition(
+        bar({ nutriments: nutriments as OffProductLike["nutriments"] })
+      )
+    ).toBe(true);
   });
 });

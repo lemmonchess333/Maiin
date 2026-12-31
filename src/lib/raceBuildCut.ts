@@ -27,6 +27,7 @@ import {
 } from "./goalWeightPlan";
 import { getNutritionPhase } from "./nutritionPhase";
 import type { ActivityOfferWords } from "./stepActivity";
+import { flooredPaceLabel, savedPaceAtFloor } from "./paceAtFloor";
 import { POST_RACE_EXCLUDE_DAYS } from "./taperNutrition";
 import { targetLeavesLittle, trainingLeavesLittle } from "./foodAfterTraining";
 import { restingBurn } from "./tdee";
@@ -71,6 +72,8 @@ export interface RaceCutOffer {
   race: string;
   /** Going back, the pace the cut had, where the one offered is slower. */
   was?: number;
+  /** What the cut loses where the lowest target decides it, not `from`. */
+  loses?: number;
   nextTarget: number;
   payload: GoalWeightPersistPayload;
 }
@@ -158,7 +161,15 @@ export function slowCutOffer(
   const change = cutAtRate(profile, SLOWED_RATE_KG, learned);
   // One the calorie floor swallows is no help.
   if (!change || change.nextTarget <= target) return null;
-  return { kind: "slow", from, to: SLOWED_RATE_KG, race, ...change };
+  const loses = savedPaceAtFloor(profile, learned);
+  return {
+    kind: "slow",
+    from,
+    to: SLOWED_RATE_KG,
+    race,
+    ...(loses !== null ? { loses } : {}),
+    ...change,
+  };
 }
 
 /**
@@ -232,11 +243,13 @@ export function raceCutWords(
   const kcal = `${formatCalories(offer.nextTarget)} ${CALORIE_UNIT} a day`;
   const now = lossPerWeek(offer.from, unit);
   const next = lossPerWeek(offer.to, unit);
+  const floored =
+    offer.loses === undefined ? null : flooredPaceLabel(offer.loses, unit);
   return offer.kind === "slow"
     ? {
         heading: "Your daily target is low for next week’s running.",
         line: "Lose weight more slowly until the race?",
-        target: `You would eat ${kcal} and lose ${next} a week in place of ${now}.`,
+        target: `You would eat ${kcal} and lose ${next} a week in place of ${floored ? `about ${floored}` : now}.`,
         caveat: null,
         accept: "Slow it down",
         keep: "Keep it",

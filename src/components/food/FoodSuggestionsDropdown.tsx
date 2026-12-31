@@ -2,7 +2,8 @@ import {
   useEffect,
   useRef,
   type Ref,
-  type ComponentProps,
+  type HTMLAttributes,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Button } from "@/components/ui/Button";
@@ -13,6 +14,7 @@ import {
   ChevronRight,
   PenLine,
   Plus,
+  Search,
 } from "lucide-react";
 import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
 import { cn } from "@/lib/utils";
@@ -23,6 +25,7 @@ import type { FoodKind, RecipeData } from "@/lib/recipeMath";
 import type { AthleteMicroKey } from "@/lib/microTargets";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { OFF_CREDIT } from "@/lib/offNutrition";
+import { OFF_SEARCH_TROUBLE, type OFFResult } from "@/lib/offSearch";
 import { joinFacts } from "@/utils/formatters";
 
 /* Long-press gesture constants — moved verbatim from the retired
@@ -51,7 +54,7 @@ const RESULT_LINE = "row-divider [--row-start:calc(16px+3.5rem)]";
 /** The pressable part of a result: tall enough to hit, short enough that
  *  five show over the keyboard. */
 const RESULT_ROW =
-  "flex min-h-[3.75rem] w-full min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left transition-colors hover:bg-muted/80 disabled:opacity-60 @max-[14em]:flex-col @max-[14em]:items-start @max-[14em]:gap-1.5";
+  "flex min-h-[3.75rem] w-full min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left transition-colors disabled:opacity-60 @max-[14em]:flex-col @max-[14em]:items-start @max-[14em]:gap-1.5";
 
 /** Said once under a list whose rows log: the rest of the row is a button
  *  too, and looks like words. */
@@ -97,30 +100,39 @@ function ResultRow({
   /** What the row still needs from the person. */
   note?: string;
   /** What a tap on the row does, for a reader. */
-  outcome: string;
+  outcome?: string;
   fills?: boolean;
-  onOpen: () => void;
+  /** Left out where the words are only read back and "+ Log" is the one
+   *  thing to do. */
+  onOpen?: () => void;
   onLog?: () => void;
   disabled?: boolean;
   /** A held press on the row (removing a saved food). */
-  press?: ComponentProps<"button">;
+  press?: HTMLAttributes<HTMLElement>;
   /** Skip drawing it while it is scrolled away: a search has many. */
   offscreen?: boolean;
 }) {
   const End = fills ? ArrowUpLeft : ChevronRight;
+  const Row = onOpen ? "button" : "div";
   return (
     <div
       className={cn("@container", offscreen && "ds-cv-food-row", RESULT_LINE)}
     >
       {/* The Log button goes under the food once its name needs the width. */}
       <div className="flex items-center @max-[16em]:flex-col @max-[16em]:items-end">
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          disabled={disabled}
-          {...press}
-          onClick={onOpen}
-          className={cn(RESULT_ROW, onLog ? "pr-2" : "pr-4")}
+        <Row
+          {...(onOpen && {
+            type: "button",
+            onMouseDown: (e: ReactMouseEvent) => e.preventDefault(),
+            disabled,
+            ...press,
+            onClick: onOpen,
+          })}
+          className={cn(
+            RESULT_ROW,
+            onOpen && "hover:bg-muted/80",
+            onLog ? "pr-2" : "pr-4"
+          )}
         >
           <img
             src={foodArtUrl(foodArtKindFor([name]))}
@@ -141,14 +153,14 @@ function ResultRow({
               </span>
             )}
           </span>{" "}
-          <span className="sr-only">{outcome}</span>
+          {outcome && <span className="sr-only">{outcome}</span>}
           {!onLog && (
             <End
               aria-hidden="true"
               className="size-[18px] shrink-0 text-muted-foreground @max-[14em]:hidden"
             />
           )}
-        </button>
+        </Row>
         {onLog && (
           <Button
             variant="nutrition-tinted"
@@ -164,6 +176,85 @@ function ResultRow({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The way to the online search, then what became of it, in one place: the
+ * row the person tapped is where they look for the answer.
+ */
+function OnlineSearchRow({
+  online: { query, state, onSearch },
+  onLogManually,
+}: {
+  online: OnlineSearch;
+  onLogManually: () => void;
+}) {
+  if (state === "found") return null;
+  if (state === "none")
+    return (
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onLogManually}
+        className="w-full min-h-11 px-4 py-3 text-left hover:bg-muted/50 transition-colors flex flex-wrap items-center justify-between gap-x-2"
+      >
+        <span className="text-sm text-muted-foreground">No matches online</span>{" "}
+        <span className="text-xs font-medium text-nutrition-strong">
+          Log manually
+        </span>
+      </button>
+    );
+  if (state === "failed" || state === "busy")
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-x-2 pl-4 pr-1">
+        <span className="py-2 text-sm text-muted-foreground">
+          {OFF_SEARCH_TROUBLE[state]}
+        </span>
+        <span className="flex flex-wrap items-center">
+          <Button
+            variant="ghost"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onLogManually}
+          >
+            Log manually
+          </Button>
+          <Button
+            variant="ghost"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              haptic("light");
+              onSearch();
+            }}
+          >
+            Retry
+          </Button>
+        </span>
+      </div>
+    );
+  const searching = state === "searching";
+  return (
+    <button
+      type="button"
+      // Not `disabled`: a focused button that turns disabled drops the
+      // focus, and the list closes when the composer loses it.
+      aria-disabled={searching}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        if (searching) return;
+        haptic("light");
+        onSearch();
+      }}
+      className="w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex items-center gap-3 aria-disabled:opacity-60"
+    >
+      <Search
+        aria-hidden="true"
+        className="size-4 shrink-0 text-nutrition-strong"
+      />
+      <span className="min-w-0 flex-1 text-sm font-medium text-foreground line-clamp-3 break-words">
+        {searching ? "Searching online…" : `Search online for “${query}”`}
+      </span>
+    </button>
   );
 }
 
@@ -187,30 +278,6 @@ export interface PantrySuggestion {
   source: "manual" | "photo" | "barcode" | "search" | "nl";
   kind?: FoodKind;
   recipe?: RecipeData;
-}
-
-export interface OFFResult {
-  name: string;
-  brand: string;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  fiber?: number;
-  sugar?: number;
-  sodium?: number;
-  micros?: import("@/hooks/useMeals").MealMicros;
-  servingSize: string;
-  /** One of the foods the app itself knows, not an Open Food Facts product:
-   *  no credit, and nothing was looked up online. */
-  known?: true;
-  /** F2: signal from the OFF mapper that a real serving size was
-   *  available ('high') vs the fall-back per-100g default ('low').
-   *  Drives the "Per-100g data only · Confirm serving size" banner
-   *  in ServingSizeDrawer so the user knows the macro numbers are
-   *  per 100g, not per actual serving. Optional for back-compat
-   *  with existing fixtures. */
-  unitConfidence?: "high" | "low";
 }
 
 /** Empty-query mode payload (wave2 D). Non-null ONLY while the input is
@@ -237,9 +304,22 @@ export interface QuickAddSection {
   onRemove?: (favouriteId: string, name: string) => void;
 }
 
-/** The online search's failure for the words as typed: it failed, or it is
- *  being tried again. */
-export type OffFailure = "failed" | "retrying";
+/** The online search for the words as typed. It runs only when the person
+ *  asks (its row, or Return): Open Food Facts forbids a search on every
+ *  letter. `busy` is this phone holding back from too many in a minute. */
+export interface OnlineSearch {
+  /** The words it asks for. */
+  query: string;
+  state: "ready" | "searching" | "found" | "none" | "busy" | "failed";
+  onSearch: () => void;
+}
+
+/** What the phone reads the whole box as, when nothing in the list is it:
+ *  Send logs the same. */
+export interface TypedMeal {
+  name: string;
+  calories: number;
+}
 
 interface FoodSuggestionsDropdownProps {
   suggestions: FoodSuggestion[];
@@ -254,19 +334,11 @@ interface FoodSuggestionsDropdownProps {
    *  the user types a food they've eaten before, the one-tap log lands
    *  first. Neither group is named when there are none. */
   pantryResults: PantrySuggestion[];
-  /** True only when the OFF API completed with zero matches AND
-   *  there are also no local suggestions. Drives the "No matches"
-   *  fallback row that surfaces the manual-log escape hatch. */
-  offEmpty: boolean;
-  /** The online search failed. A line under the foods the phone found,
-   *  with Retry; with none found Food says it in a toast instead. */
-  offFailure?: OffFailure | null;
-  onRetryOff?: () => void;
-  /** Null when offSearchQuery hasn't been computed yet (initial
-   *  render after focus). The "no matches" fallback only fires
-   *  when this is set so we don't briefly flash it during the
-   *  parse → fetch → render gap. */
-  offSearchQuery: string | null;
+  /** Null when there is nothing to search for yet. */
+  online?: OnlineSearch | null;
+  /** A meal the phone can read that no row above says. */
+  typedMeal?: TypedMeal | null;
+  onLogTyped?: () => void;
   onSelectSuggestion: (s: FoodSuggestion) => void;
   onSelectOff: (food: OFFResult) => void;
   onSelectPantry: (p: PantrySuggestion) => void;
@@ -277,14 +349,16 @@ interface FoodSuggestionsDropdownProps {
 }
 
 /**
- * Suggestions dropdown that surfaces under the NL food input.
- * Three render branches, in priority order:
+ * Suggestions dropdown that surfaces under the NL food input:
  *
- *   1. Local FOOD_DB matches (`suggestions`) — fast, free, exact.
- *   2. OpenFoodFacts results (`offResults`) — remote, branded foods.
- *   3. "No matches found" + manual-log escape — only when both of
- *      the above came back empty AND we know we attempted an OFF
- *      fetch (`offSearchQuery !== null && offEmpty`).
+ *   1. The person's own foods, then the app's (`suggestions`), as they type.
+ *   2. With neither, what the phone reads the words as (`typedMeal`). The
+ *      list used to say "No matches found" over a meal Send would log.
+ *   3. "Search online" for a product (`online`), and what came of it
+ *      (`offResults`), in the same place.
+ *
+ * Nothing here is a live region: FoodComposerCard says the count, and what
+ * the search came to, in one line that is on the page before they change.
  *
  * The parent owns `suggestionsRef` because it uses the same handle
  * for outside-click detection; we accept it via forwardRef so the
@@ -300,10 +374,9 @@ function FoodSuggestionsDropdown({
   offResults,
   quickAdd = null,
   pantryResults,
-  offEmpty,
-  offFailure = null,
-  onRetryOff,
-  offSearchQuery,
+  online = null,
+  typedMeal = null,
+  onLogTyped,
   onSelectSuggestion,
   onSelectOff,
   onSelectPantry,
@@ -336,6 +409,17 @@ function FoodSuggestionsDropdown({
     },
     []
   );
+
+  /* The online foods land under the list the person was reading, at the
+     bottom of a box that scrolls: bring them into it. */
+  const onlineRef = useRef<HTMLDivElement | null>(null);
+  const hasOnline = offResults.length > 0;
+  const hasLocal = pantryResults.length > 0 || suggestions.length > 0;
+  useEffect(() => {
+    const group = onlineRef.current;
+    if (!hasOnline || !hasLocal || !group?.parentElement) return;
+    group.parentElement.scrollTop = group.offsetTop;
+  }, [hasOnline, hasLocal]);
 
   const clearLongPressTimer = () => {
     if (longPressTimerRef.current !== null) {
@@ -373,10 +457,7 @@ function FoodSuggestionsDropdown({
     stopWaitingForLiftRef.current = stop;
   };
 
-  const beginPress = (
-    e: ReactPointerEvent<HTMLButtonElement>,
-    item: QuickAddItem
-  ) => {
+  const beginPress = (e: ReactPointerEvent, item: QuickAddItem) => {
     // Only arm the timer for rows that CAN be removed.
     if (!item.favouriteId || !quickAdd?.onRemove) return;
     pressStartRef.current = { x: e.clientX, y: e.clientY };
@@ -389,7 +470,7 @@ function FoodSuggestionsDropdown({
     }, LONG_PRESS_MS);
   };
 
-  const movePress = (e: ReactPointerEvent<HTMLButtonElement>) => {
+  const movePress = (e: ReactPointerEvent) => {
     const start = pressStartRef.current;
     if (!start || longPressTimerRef.current === null) return;
     const dx = e.clientX - start.x;
@@ -580,7 +661,7 @@ function FoodSuggestionsDropdown({
           ))}
         </div>
       )}
-      {(suggestions.length > 0 || offResults.length > 0) && (
+      {suggestions.length > 0 && (
         <div
           className={cn(
             pantryResults.length > 0 && "border-t border-border/50"
@@ -605,6 +686,22 @@ function FoodSuggestionsDropdown({
               }}
             />
           ))}
+        </div>
+      )}
+      {pantryResults.length > 0 && AMOUNT_HINT}
+      {!hasLocal && typedMeal && onLogTyped && (
+        <ResultRow
+          name={typedMeal.name}
+          facts={[`${formatCalories(typedMeal.calories)} ${CALORIE_UNIT}`]}
+          onLog={() => {
+            haptic();
+            onLogTyped();
+          }}
+        />
+      )}
+      {hasOnline && (
+        <div ref={onlineRef}>
+          {hasLocal && <p className={GROUP_NAME}>Online</p>}
           {offResults.map((food, i) => (
             /* Without a serving size the figures are for 100g and the
                portion sheet asks, so the row says so first. */
@@ -632,57 +729,14 @@ function FoodSuggestionsDropdown({
           ))}
           {/* These rows are Open Food Facts' data, whose licence (ODbL)
               asks for a credit wherever it is shown. */}
-          {offResults.length > 0 && (
-            <p className="px-4 py-2 text-micro text-muted-foreground">
-              {OFF_CREDIT}
-            </p>
-          )}
+          <p className="px-4 py-2 text-micro text-muted-foreground">
+            {OFF_CREDIT}
+          </p>
         </div>
       )}
-      {pantryResults.length > 0 && AMOUNT_HINT}
-      {offFailure && (pantryResults.length > 0 || suggestions.length > 0) && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-x-2 pl-4 pr-1"
-        >
-          <span className="py-2 text-xs text-muted-foreground">
-            {offFailure === "retrying"
-              ? "Searching online…"
-              : "Couldn’t search online for more."}
-          </span>
-          {onRetryOff && (
-            <Button
-              variant="ghost"
-              disabled={offFailure === "retrying"}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                haptic("light");
-                onRetryOff();
-              }}
-            >
-              Retry
-            </Button>
-          )}
-        </div>
+      {online && (
+        <OnlineSearchRow online={online} onLogManually={onLogManually} />
       )}
-      {suggestions.length === 0 &&
-        offResults.length === 0 &&
-        offEmpty &&
-        offSearchQuery !== null && (
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={onLogManually}
-            className="w-full px-4 py-3 text-left hover:bg-muted/50 transition-colors flex items-center justify-between gap-2"
-          >
-            <span className="text-sm text-muted-foreground">
-              No matches found
-            </span>
-            <span className="text-xs font-medium text-nutrition-strong">
-              Log manually
-            </span>
-          </button>
-        )}
     </div>
   );
 }

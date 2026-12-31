@@ -698,6 +698,15 @@ function ResultSheet({ live }: { live: boolean }) {
                 AI estimate · check the portions
               </p>
             </div>
+            {/* Gone once Log is tapped, as the sheet's own is. */}
+            <m.span
+              className="-mr-[4px] ml-auto flex size-[44px] shrink-0 items-center justify-center self-start"
+              {...(live ? until(TAP, 0.1) : {})}
+            >
+              <span className="flex size-[36px] items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <X className="size-[18px]" strokeWidth={2.4} />
+              </span>
+            </m.span>
           </div>
           <div className="space-y-2">
             <PortionFigures figures={r} />

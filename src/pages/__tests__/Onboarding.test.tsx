@@ -2987,6 +2987,35 @@ describe("goal weight and weekly pace", () => {
     expect(payload.goalWeightKg).toBe(70);
     expect(payload.weeklyRateKg).toBe(-0.25);
   });
+  it("says the pace the lowest target gives, not the one picked", () => {
+    // 45 this year: about 1,560 kcal a day burned, so 1,200 loses 0.33 kg.
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      gender: "female",
+      birthYearText: String(new Date().getFullYear() - 45),
+      heightCm: 155,
+      weightKg: 55,
+      bodyAnswered: true,
+    });
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit about you" }));
+    fireEvent.change(screen.getByLabelText(/Goal weight/), {
+      target: { value: "50" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "0.75 kg" }));
+    expect(
+      screen.getByText(
+        `${(1200).toLocaleString()} kcal is the lowest target Tropos sets, so expect about 0.3 kg a week.`
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Lose about/)).toBeNull();
+    expect(
+      screen.getByRole("region", { name: "Your daily target" })
+    ).toHaveTextContent("To lose about 0.3 kg a week.");
+    // One the target can give is said as picked.
+    fireEvent.click(screen.getByRole("radio", { name: "0.25 kg" }));
+    expect(screen.getByText("Lose about 0.25 kg a week.")).toBeInTheDocument();
+  });
   it("converts the goal when body-weight presentation changes from kg to lb", async () => {
     editGoal();
     const units = screen.getByRole("radiogroup", { name: "Weight unit" });
@@ -3075,7 +3104,7 @@ describe("goal weight and weekly pace", () => {
       screen.getByRole("button", { name: "Back to review" })
     ).toBeDisabled();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "66.1386 and 661.386 lb"
+      "between 67 and 661 lb."
     );
     cleanup();
     open();

@@ -11,6 +11,8 @@
  * is one the server keeps; the sanitizer side is pinned by
  * `bodyMetrics.cross.test.ts`.
  */
+import { kgToLb } from "./weightUnits";
+
 export const HEIGHT_CM = { min: 120, max: 230 } as const;
 /** Whole years; the sanitizer drops a fraction as well as a value outside. */
 /** 18 since Biz1 call 4 (18 November 2026), overturning App1 Q65's 16. */
@@ -27,6 +29,14 @@ export function parseAgeYears(text: string): number | null {
   return years >= AGE_YEARS.min && years <= AGE_YEARS.max ? years : null;
 }
 export const WEIGHT_KG = { min: 30, max: 300 } as const;
+
+/** The weight range in the reader's unit, rounded inside the kilogram
+ *  bounds so either end is accepted: "30 and 300 kg", "67 and 661 lb". */
+export function weightRange(unit: "kg" | "lbs"): string {
+  return unit === "lbs"
+    ? `${Math.ceil(kgToLb(WEIGHT_KG.min))} and ${Math.floor(kgToLb(WEIGHT_KG.max))} lb`
+    : `${WEIGHT_KG.min} and ${WEIGHT_KG.max} kg`;
+}
 
 const CM_PER_INCH = 2.54;
 
