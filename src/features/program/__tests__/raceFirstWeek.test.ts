@@ -131,6 +131,7 @@ describe("a race plan made after its week's last run day (Run19)", () => {
       onDay(today, () =>
         regenerateRacePlan({
           record: null,
+          week: "stays",
           profile,
           raceGoal: RACE,
           recentLayoff: "none",

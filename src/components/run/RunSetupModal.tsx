@@ -51,6 +51,7 @@ import {
   DISTANCE_TARGET_MAX_M,
 } from "@/lib/distanceUnits";
 import { parseLocalDate } from "@/lib/dateHelpers";
+import { readDecimal } from "@/lib/decimalText";
 import {
   heatLine,
   heatSwapLine,
@@ -81,7 +82,7 @@ function presetChipClass(selected: boolean): string {
   return cn(
     "min-h-11 px-2.5 rounded-xl text-xs border text-center transition-[transform,background-color,color,border-color] active:scale-[0.97] chip-edge focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
     selected
-      ? "bg-segment-selected font-semibold text-foreground border-transparent"
+      ? "bg-segment-selected font-semibold text-segment-selected-foreground border-transparent"
       : "bg-muted font-medium text-muted-foreground border-border/50 dark:border-transparent"
   );
 }
@@ -884,8 +885,7 @@ export default function RunSetupModal({
                             onChange={(e) => {
                               const raw = e.target.value;
                               setDistanceDraft(raw);
-                              const trimmed = raw.trim();
-                              if (trimmed === "") {
+                              if (raw.trim() === "") {
                                 updateConfig({
                                   target: {
                                     type: "distance",
@@ -894,8 +894,8 @@ export default function RunSetupModal({
                                 });
                                 return;
                               }
-                              const parsed = Number(trimmed.replace(",", "."));
-                              if (Number.isFinite(parsed)) {
+                              const parsed = readDecimal(raw);
+                              if (parsed !== null) {
                                 updateConfig({
                                   target: {
                                     type: "distance",
@@ -905,15 +905,12 @@ export default function RunSetupModal({
                               }
                             }}
                             onBlur={(e) => {
-                              const raw = e.target.value.trim();
                               setDistanceDraft(null);
-                              const parsed = Number(raw.replace(",", "."));
-                              const typed = distanceToMetres(parsed, unit);
-                              if (
-                                !raw ||
-                                !Number.isFinite(typed) ||
-                                typed <= 0
-                              ) {
+                              const typed = distanceToMetres(
+                                readDecimal(e.target.value) ?? 0,
+                                unit
+                              );
+                              if (typed <= 0) {
                                 updateConfig({
                                   target: {
                                     type: "distance",

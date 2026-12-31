@@ -16,6 +16,7 @@ import {
   type BodyWeightUnit,
 } from "@/lib/weightUnits";
 import { localDateString } from "@/lib/dateHelpers";
+import { decimalPoint } from "@/lib/decimalText";
 import {
   parseWeightEntry,
   validWeightDate,
@@ -125,7 +126,7 @@ export default function WeightLogSheet({
     if (trimmedPounds !== "" && !/^\d+(?:[.,]\d+)?$/.test(trimmedPounds))
       return null;
     const remaining =
-      trimmedPounds === "" ? 0 : Number(trimmedPounds.replace(",", "."));
+      trimmedPounds === "" ? 0 : Number(decimalPoint(trimmedPounds));
     if (remaining < 0 || remaining >= 14) return null;
     const kg = stonePoundsToKg(Number(trimmedStone), remaining);
     return kg >= 20 && kg <= 350 ? kg : null;

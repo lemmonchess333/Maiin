@@ -1,6 +1,7 @@
 import { Timestamp } from "firebase/firestore";
 import { describe, expect, it } from "vitest";
 import type { QueuedChange } from "../offlineQueue";
+import type { PhoneHolds } from "../phoneHolds";
 import { unsyncedChanges } from "../unsynced";
 
 const NOW = new Date(2026, 11, 26, 19, 0);
@@ -26,12 +27,27 @@ const change = (
   ...more,
 });
 const plain = (s: string) => s.replace(/\u00a0/g, " ");
+const NOTHING: PhoneHolds = {
+  saves: [],
+  plan: [],
+  weighIns: [],
+  drinks: [],
+  posts: [],
+  weighInsFailed: false,
+  drinksFailed: false,
+};
 const read = (
-  queued: QueuedChange[],
+  saves: QueuedChange[],
   plan: { queuedAt: number }[] = [],
-  unit: "km" | "mi" = "km"
+  distance: "km" | "mi" = "km",
+  rest: Partial<PhoneHolds> = {},
+  weight: "kg" | "lbs" | "st" = "kg"
 ) =>
-  unsyncedChanges(queued, plan, unit, NOW).map((c) => ({
+  unsyncedChanges(
+    { ...NOTHING, saves, plan, ...rest },
+    { distance, weight },
+    NOW
+  ).map((c) => ({
     ...c,
     title: plain(c.title),
     detail: plain(c.detail),
@@ -142,5 +158,84 @@ describe("unsyncedChanges", () => {
       title: "2 changes to your plan",
       count: 2,
     });
+  });
+
+  it("names a day's weight by the last one typed, in the reader's own unit", () => {
+    const weighIns = [
+      { id: "a", date: "2026-12-26", kg: 82 },
+      { id: "b", date: "2026-12-25", kg: 82.6 },
+      { id: "c", date: "2026-12-26", kg: 82.4 },
+    ];
+    const rows = (unit: "kg" | "st", weighInsFailed = false) =>
+      read([], [], "km", { weighIns, weighInsFailed }, unit).map((r) => [
+        r.title,
+        r.detail,
+        r.state,
+        r.count,
+      ]);
+    expect(rows("kg")).toEqual([
+      ["Weigh-in, 82.4 kg", "Today", "waiting", 1],
+      ["Weigh-in, 82.6 kg", "Yesterday", "waiting", 1],
+    ]);
+    expect(rows("st", true)[0]).toEqual([
+      "Weigh-in, 12 st 13.7 lb",
+      "Today",
+      "failed",
+      1,
+    ]);
+    const undone = [...weighIns, { ...weighIns[2], id: "d", undoOf: "c" }];
+    expect(read([], [], "km", { weighIns: undone })[0].title).toBe(
+      "A change to a weigh-in"
+    );
+  });
+
+  it("counts drinks, and says changes where one was taken back", () => {
+    const drink = (id: string, hour: number, more = {}) => ({
+      id,
+      date: "2026-12-26",
+      delta: 250,
+      targetMl: 2000,
+      queuedAt: at(26, hour).getTime(),
+      ...more,
+    });
+    const row = (...drinks: ReturnType<typeof drink>[]) =>
+      read([], [], "km", { drinks }).map((r) => [r.title, r.detail, r.count]);
+    expect(row(drink("a", 9))).toEqual([["A drink", "Today 09:00", 1]]);
+    expect(row(drink("a", 9), drink("b", 11))).toEqual([
+      ["2 drinks", "Today 11:00", 2],
+    ]);
+    expect(row(drink("a", 9), drink("b", 11, { undoOf: "a" }))).toEqual([
+      ["2 changes to your water", "Today 11:00", 2],
+    ]);
+    expect(row(drink("b", 11, { undoOf: "z", delta: -250 }))).toEqual([
+      ["A change to your water", "Today 11:00", 1],
+    ]);
+  });
+
+  it("names a post by the session it is about", () => {
+    const post = (
+      key: string,
+      payload: Record<string, unknown>,
+      more = {}
+    ) => ({
+      id: key,
+      uid: "u",
+      key,
+      payload,
+      queuedAt: at(26, 18, key.length).getTime(),
+      ...more,
+    });
+    const rows = read([], [], "km", {
+      posts: [
+        post("a", { type: "run" }),
+        post("bb", { type: "workout", workoutName: "Push A" }),
+        post("ccc", { type: "run", runName: "Hills" }, { trouble: "refused" }),
+      ],
+    });
+    expect(rows.map((r) => [r.key, r.title, r.state])).toEqual([
+      ["ccc", "Post, Hills", "refused"],
+      ["bb", "Post, Push A", "waiting"],
+      ["a", "Post about a run", "waiting"],
+    ]);
   });
 });

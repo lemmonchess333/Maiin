@@ -443,7 +443,10 @@ describe("a week rebuilt by a change to its layout (Run19)", () => {
     ];
     expect(
       rebuiltWeekFromToday(
-        { runDays: [done, skipped, missed, sundayBefore] },
+        {
+          runDays: [done, skipped, missed, sundayBefore],
+          recentRuns: null,
+        },
         rebuilt,
         saturday,
         monday,
@@ -457,7 +460,7 @@ describe("a week rebuilt by a change to its layout (Run19)", () => {
     const rebuilt = [day("2026-10-11", "sunday-new")];
     expect(
       rebuiltWeekFromToday(
-        { runDays: [lastWeek] },
+        { runDays: [lastWeek], recentRuns: null },
         rebuilt,
         saturday,
         monday,
@@ -498,6 +501,7 @@ describe("a long run the new layout puts on a day already run", () => {
           row("2026-10-09", "easy_40"),
           row("2026-10-10", "long_12k"),
         ],
+        recentRuns: null,
         days: {
           weekSchedule: [2, 4, 6].map((day) => ({
             day,

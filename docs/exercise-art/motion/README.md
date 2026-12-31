@@ -20,7 +20,8 @@ the clip does not load, the guide is as it was.
 small H.264 video, `public/form-art/clips/<id>.mp4`
 (`src/hooks/useClipVideo.ts`): 71 frames a rep at 20 a second where a
 flipbook has 34 at 10, in about 195 KB where one is 646 KB. The first 23
-keep their flipbooks, because the clips they were cut from were not kept.
+kept their flipbooks until 31 December (below), because the clips they were cut
+from were not kept.
 What a video needs that a flipbook does not:
 
 - **It is drawn on the stage's own colour** (`FORM_CLIP_STAGE`), not on
@@ -313,8 +314,23 @@ its end. Look at every clip all the same: it cannot see a face or a third
 arm. One take of the 73 lifts that are not blocked is 175 clips, about
 9 minutes of video and $36.75; of all 118, 282 clips, 14 minutes and $59.22.
 
-**Sizes.** A video is 78 to 653 KB, 222 KB on average over the 134 there are:
-29 MB in all. A flipbook is 646 KB on average, and one
+**Sharper, 31 December 2026.** The owner saw grain on a phone. The first 23
+flipbooks are 480 pixels on their longer side, and a 3x phone draws them about
+twice that; 27 of the videos are drawn at 1.6 times their size or more. The
+clips the flipbooks were cut from were not kept, so each of these was drawn
+again at twice its size from its own frames
+([form-sharpen.py](../../../scripts/art/form-sharpen.py)), which costs nothing
+and moves nothing, and packed as a video at `--scale` 0.8 to 1. Every form guide
+with a rep plays a video now. A flipbook is still what Home and the sign-in
+screen play and what the Lock Screen's poses are cut from. The nineteen made
+from flipbooks keep their 34 pictures a rep, ten a second.
+
+To see how far a video is stretched, multiply its `box.width` in
+`formMotion.data.ts` by 1008 (the stage of a 402 pt phone, in pixels) and divide
+by its width. Under 1.5 it looks sharp.
+
+**Sizes.** A video is 78 to 653 KB, 258 KB on average over the 153 there are:
+39 MB in all. A flipbook is 646 KB on average, and one
 as smooth as the video would be 1.2 to 2 MB and 60 MB in memory.
 
 The runner (`run-easy`) was made from one clip with its drawing as both the

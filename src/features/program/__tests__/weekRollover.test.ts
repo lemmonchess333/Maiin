@@ -500,7 +500,10 @@ describe("a race week built mid-week (Run19, R21)", () => {
   ) =>
     onDay(saturday, () =>
       regenerateRacePlan({
-        record: null,
+        // The plan it rebuilds, made on the week's Monday: a fresh plan made
+        // on a Saturday would be a lead-in.
+        record: plan.state,
+        week: "stays",
         profile: plan.profile,
         raceGoal: plan.profile.raceGoal!,
         weekSchedule: plan.profile.weekSchedule ?? [],
@@ -509,15 +512,6 @@ describe("a race week built mid-week (Run19, R21)", () => {
         weekStart: weekOf(saturday),
         recentLayoff: "none",
         recentRuns: null,
-        // The plan it rebuilds, made on the week's Monday: a fresh plan made
-        // on a Saturday would be a lead-in.
-        carry: {
-          currentWeek: plan.state.runPlan?.currentWeek,
-          totalWeeks: plan.state.runPlan?.totalWeeks,
-          blockInputs: plan.state.runPlan?.blockInputs,
-          shortBase: plan.state.runPlan?.shortBase,
-          startedOn: plan.state.runPlan?.startedOn,
-        },
         ...extra,
       })
     );

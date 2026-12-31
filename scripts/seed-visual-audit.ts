@@ -104,7 +104,6 @@ async function main() {
     .collection("programState")
     .doc("current")
     .set({
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 2,
       splitType: "upper_lower",

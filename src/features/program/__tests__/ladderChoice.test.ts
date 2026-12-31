@@ -73,7 +73,6 @@ const rolling = {
 
 const state = (rest: Partial<ProgramState>): ProgramState =>
   ({
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 1,
     splitType: "full_body",

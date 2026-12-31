@@ -67,21 +67,22 @@ export default function CompactRestTimer({
 
   return (
     <div
-      className="@container relative mx-[17px] min-h-[65px] rounded-2xl bg-card px-3 py-2 flex flex-col justify-center gap-1"
+      className="@container relative mx-4 mt-2 min-h-[65px] rounded-2xl bg-card surface-flat px-[12px] py-[8px] flex flex-col justify-center gap-1"
       role="group"
       inert={!present}
       aria-hidden={!present || undefined}
       aria-label="Rest timer"
     >
-      {/* Inset the line so it stays inside the corners of the compact bar. */}
+      {/* The line runs the card's whole foot, cut to its corners: held in
+          from them it hung under the card as a line of its own. */}
       <span
         aria-hidden="true"
-        className="absolute inset-x-4 bottom-0 h-[3px] overflow-hidden rounded-full"
+        className="pointer-events-none absolute inset-0 flex items-end overflow-hidden rounded-[inherit]"
       >
         <span
           data-rest-line
           className={cn(
-            "block h-full origin-left",
+            "block h-[3px] w-full origin-left",
             // Over: the whole line in the status green, at once. Emptied,
             // it would leave nothing to be green.
             done
@@ -95,12 +96,12 @@ export default function CompactRestTimer({
         <div className="flex min-w-0 items-center gap-2">
           <ExerciseThumb exerciseId={newExercise.exerciseId} size="sm" />
           <p className="min-w-0 leading-tight">
-            <span className="block truncate -order-1 text-base text-foreground">
+            <span className="block truncate text-sm text-muted-foreground">
               Next ·{" "}
               {newExercise.exerciseName ? `${newExercise.exerciseName} · ` : ""}
               {newExercise.name}
             </span>
-            <span className="block truncate text-sm font-semibold text-foreground">
+            <span className="block truncate font-mono tabular-nums text-sm font-semibold text-foreground">
               {newExercise.load}
             </span>
           </p>
@@ -124,29 +125,37 @@ export default function CompactRestTimer({
           aria-expanded={expanded}
           aria-haspopup="dialog"
           aria-label={`Rest time remaining ${clock(remaining)}. Open between sets timer`}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 px-1 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition-transform"
+          className="min-h-[44px] shrink-0 justify-start px-1 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition-transform"
         >
-          <span className="text-h2 font-extrabold font-figure leading-none tabular-nums whitespace-nowrap text-foreground">
-            {clock(remaining)}
+          {/* The word sits over its clock, as every figure in the app has
+              its word: beside it, the two sizes shared no line. */}
+          <span className="flex flex-col items-start gap-0.5">
+            <span
+              className={cn(
+                "text-xs font-medium leading-none text-muted-foreground",
+                done ? "@max-[15em]:sr-only" : "@max-[15em]:hidden"
+              )}
+            >
+              {done
+                ? onRestart
+                  ? "Ready"
+                  : "Rest done"
+                : paused
+                  ? "Paused"
+                  : "Rest"}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="text-h2 font-extrabold font-figure leading-none tabular-nums whitespace-nowrap text-foreground">
+                {clock(remaining)}
+              </span>
+              <ChevronUp
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </span>
           </span>
-          <span
-            className={cn(
-              "-order-1 text-base text-foreground",
-              // −15 s goes once the rest is over, so its words have the room.
-              done ? "@max-[15em]:sr-only" : "@max-[19em]:hidden"
-            )}
-          >
-            {done
-              ? onRestart
-                ? "Ready"
-                : "Rest done"
-              : paused
-                ? "Paused"
-                : "Rest"}
-          </span>
-          <ChevronUp className="size-4" aria-hidden="true" />
         </Button>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-[6px]">
           {!done && target - seconds > 0 && (
             <Button
               variant="secondary"
@@ -182,10 +191,8 @@ export default function CompactRestTimer({
           <Button
             variant="secondary"
             className={cn(
-              "whitespace-nowrap px-3 text-sm @max-[19em]:px-2",
-              onUndo
-                ? "bg-transparent shadow-none text-[var(--ds-dial-accent)] px-2 text-base"
-                : SECONDARY_ON_CARD_EDGE
+              "whitespace-nowrap px-3 text-sm @max-[19em]:px-2 @max-[15em]:px-[10px]",
+              SECONDARY_ON_CARD_EDGE
             )}
             onClick={() => {
               haptic("light");
@@ -197,9 +204,12 @@ export default function CompactRestTimer({
           </Button>
           {onUndo && (
             <Button
-              variant="ghost"
+              variant="secondary"
               aria-label="Undo last set"
-              className="whitespace-nowrap px-2 text-base text-[var(--ds-dial-accent)]"
+              className={cn(
+                "whitespace-nowrap px-3 text-sm @max-[19em]:px-2 @max-[15em]:px-[10px]",
+                SECONDARY_ON_CARD_EDGE
+              )}
               onClick={onUndo}
             >
               Undo set

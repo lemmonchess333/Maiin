@@ -146,7 +146,6 @@ async function run() {
     .collection("programState")
     .doc("current")
     .set({
-      goal: "recomp",
       primaryGoal: "hypertrophy",
       currentPhase: "progression",
       weekNumber: 7,

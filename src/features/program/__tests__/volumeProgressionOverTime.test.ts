@@ -78,7 +78,6 @@ function simulate(weeks: number): WeekRow[] {
     "intermediate"
   );
   let state: ProgramState = {
-    goal: "recomp",
     currentPhase: "accumulation",
     weekNumber: 1,
     splitType,

@@ -8,11 +8,7 @@
  */
 import { doc, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import {
-  flushQueue,
-  pendingDocumentWrites,
-  queueDurableWrite,
-} from "@/lib/offlineQueue";
+import { queueBehindWaitingSave } from "@/lib/offlineQueue";
 import type { Shoe } from "@/hooks/useShoes";
 
 export type ShoeMileageAlert = "warning" | "replace" | null;
@@ -48,14 +44,12 @@ export async function assignRunShoe(
     options;
   if (previousShoeId === nextShoeId) return null;
 
-  const runsPath = `users/${uid}/runs`;
   if (
-    pendingDocumentWrites(uid, runsPath).some((entry) => entry.id === runId)
-  ) {
-    queueDurableWrite(uid, runsPath, runId, { shoeId: nextShoeId }, true);
-    if (navigator.onLine) void flushQueue(db, uid).catch(() => {});
+    queueBehindWaitingSave(db, uid, `users/${uid}/runs`, runId, {
+      shoeId: nextShoeId,
+    })
+  )
     return null;
-  }
 
   const batch = writeBatch(db);
   batch.update(doc(db, "users", uid, "runs", runId), { shoeId: nextShoeId });

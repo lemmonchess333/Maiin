@@ -50,7 +50,7 @@ export function starterWeekFrom(input: {
 }): { runDays: ScheduledRunDay[]; runPlan: RunPlan } {
   const weekKey = localWeekKey(parseLocalDate(input.today));
   const runDays = rebuiltWeekFromToday(
-    input.prior ?? {},
+    input.prior ?? { recentRuns: null },
     scheduleStarterWeek({
       weekSchedule: input.weekSchedule,
       weekStart: weekKey,

@@ -302,10 +302,11 @@ describe("the stored plan", () => {
       })
     );
     expect(rebuilt.programState.runPlan?.shortBase).toBe(true);
-    // A realign re-plans from today with the plan's carry.
+    // A realign re-plans from today, on the plan it has.
     const realigned = onDay(shift(START, 29), () =>
       regenerateRacePlan({
-        record: null,
+        record: week5,
+        week: "stays",
         profile,
         raceGoal: RACE,
         recentLayoff: "none",
@@ -315,14 +316,6 @@ describe("the stored plan", () => {
         currentDate: shift(START, 29),
         weekStart: shift(START, 28),
         plannedFrom: shift(START, 29),
-        carry: {
-          currentWeek: week5.runPlan?.currentWeek,
-          totalWeeks: week5.runPlan?.totalWeeks,
-          leadInWeek: week5.runPlan?.leadInWeek,
-          blockInputs: week5.runPlan?.blockInputs,
-          shortBase: week5.runPlan?.shortBase,
-          startedOn: week5.runPlan?.startedOn,
-        },
       })
     );
     expect(realigned.runPlan.shortBase).toBe(true);

@@ -32,6 +32,8 @@ vi.mock("@/lib/auth", () => ({ useUid: () => "a" }));
 
 const WEIGHTS = "users/a/bodyweightLogs";
 const RUNNERS = "spaces/runners/members/a";
+/** Where the one query for every Space an account is in is logged. */
+const MEMBERSHIPS = "members";
 const USER = { uid: "a" };
 const PROFILE = { weightKg: 75 } as UserProfile;
 const TODAY = { key: "2026-09-14", protein: 0 };
@@ -154,7 +156,7 @@ describe("Social's Space memberships", () => {
     seedFirestore({ [RUNNERS]: { uid: "a" } });
     const tab = openTab(<Social />);
     await waitFor(() => expect(joined()).toBe(true));
-    expect(readsAt(RUNNERS)).toHaveLength(1);
+    expect(readsAt(MEMBERSHIPS)).toHaveLength(1);
     tab.leave();
     return tab;
   }
@@ -164,27 +166,27 @@ describe("Social's Space memberships", () => {
     await act(async () => tab.comeBack());
     expect(joined()).toBe(true);
     expect(spaces.ready).toBe(true);
-    expect(readsAt(RUNNERS)).toHaveLength(1);
+    expect(readsAt(MEMBERSHIPS)).toHaveLength(1);
   });
 
   it("are read again once they are old", async () => {
     const tab = await openSocial();
     now += KEPT_READ_MS;
     tab.comeBack();
-    await waitFor(() => expect(readsAt(RUNNERS)).toHaveLength(2));
+    await waitFor(() => expect(readsAt(MEMBERSHIPS)).toHaveLength(2));
   });
 
   it("are read again after a join or a leave made on another page", async () => {
     const tab = await openSocial();
     invalidateSpacesDirectory("a", "runners");
     tab.comeBack();
-    await waitFor(() => expect(readsAt(RUNNERS)).toHaveLength(2));
+    await waitFor(() => expect(readsAt(MEMBERSHIPS)).toHaveLength(2));
     await waitFor(() => expect(joined()).toBe(true));
   });
 
   it("are read again after a read that failed", async () => {
     seedFirestore({ [RUNNERS]: { uid: "a" } });
-    failNextFirestore("getDoc", { path: RUNNERS });
+    failNextFirestore("getDocs", { path: MEMBERSHIPS });
     const tab = openTab(<Social />);
     await waitFor(() => expect(spaces.ready).toBe(true));
     expect(joined()).toBe(false);

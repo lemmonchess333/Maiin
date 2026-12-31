@@ -8,12 +8,12 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
 const H = vi.hoisted(() => ({
   getFeed: vi.fn(),
-  toggleKudos: vi.fn(),
+  giveHighFive: vi.fn(),
   restriction: { isRestricted: false, loading: false },
 }));
 vi.mock("@/lib/socialApi", () => ({
   getFeed: (...args: unknown[]) => H.getFeed(...args),
-  toggleKudos: (...args: unknown[]) => H.toggleKudos(...args),
+  giveHighFive: (...args: unknown[]) => H.giveHighFive(...args),
 }));
 vi.mock("@/lib/postCompletionKudos", () => ({
   localDayKey: () => "2026-10-07",
@@ -30,7 +30,7 @@ import { usePostCompletionKudos } from "../usePostCompletionKudos";
 beforeEach(() => {
   localStorage.clear();
   H.getFeed.mockReset().mockResolvedValue({ items: [] });
-  H.toggleKudos.mockReset().mockResolvedValue(true);
+  H.giveHighFive.mockReset().mockResolvedValue(true);
   H.restriction.isRestricted = false;
 });
 afterEach(cleanup);
@@ -57,6 +57,6 @@ describe("usePostCompletionKudos", () => {
     await act(async () => {
       await result.current.sendKudos();
     });
-    expect(H.toggleKudos).not.toHaveBeenCalled();
+    expect(H.giveHighFive).not.toHaveBeenCalled();
   });
 });

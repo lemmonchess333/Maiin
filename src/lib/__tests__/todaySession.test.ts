@@ -62,7 +62,6 @@ function profileWith(
 
 function programStateWith(overrides: Record<string, unknown> = {}) {
   return {
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 3,
     splitType: "ppl",

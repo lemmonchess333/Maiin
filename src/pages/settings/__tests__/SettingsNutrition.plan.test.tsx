@@ -1,6 +1,6 @@
 /**
- * What Settings → Nutrition says and saves, with the real section, the real
- * recipe and the lifting plan's copy of the goal.
+ * What Settings → Nutrition says and saves, with the real section and the real
+ * recipe.
  *
  * Past a goal weight: the direction is read from today's weight against the
  * goal, so 1.2 kg past a loss read as a gain, and Recalculate, a change of
@@ -21,7 +21,6 @@ import type { UserProfile } from "@/lib/auth";
 import { buildMaintenancePayload } from "@/lib/goalWeightPlan";
 import {
   flushSnapshots,
-  readDoc,
   resetFirestore,
   seedFirestore,
 } from "@/test/firestoreHarness";
@@ -95,7 +94,6 @@ function open(profile: UserProfile) {
   h.profile = profile;
   seedFirestore({
     "users/u1/programState/current": {
-      goal: profile.program!.goal,
       workouts: [{ day: "Upper A" }],
     },
   });
@@ -114,7 +112,6 @@ const settle = async () => {
   await flushSnapshots();
 };
 const stored = () => h.profile as UserProfile;
-const liftGoal = () => readDoc("users/u1/programState/current")?.goal;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -150,7 +147,6 @@ describe.each([
     );
     await settle();
     expect(stored()).toMatchObject(maintenance);
-    expect(liftGoal()).toBe("recomp");
     // Saved once: the goal it moved is not read as one set here.
     expect(h.patches).toHaveLength(1);
     expect(screen.queryByText(/works out at maintenance/)).toBeNull();
@@ -167,7 +163,6 @@ describe.each([
       activityLevel: "light",
       activityLevelSource: "chosen",
     });
-    expect(liftGoal()).toBe("recomp");
   });
 
   it("gives maintenance when the target they set themselves is cleared", async () => {
@@ -180,7 +175,6 @@ describe.each([
     );
     await settle();
     expect(stored()).toMatchObject({ ...maintenance, customCalorieTarget: 0 });
-    expect(liftGoal()).toBe("recomp");
   });
 
   it("still turns round for a goal changed here", async () => {
@@ -193,7 +187,6 @@ describe.each([
     expect(stored().program!.goal).toBe(
       profile === cutter ? "lean bulk" : "cut"
     );
-    expect(liftGoal()).toBe(stored().program!.goal);
   });
 });
 
@@ -230,7 +223,6 @@ it("holds a weight that has moved from the one it was set at", async () => {
     weeklyRateKg: 0,
     program: { goal: "recomp" },
   });
-  expect(liftGoal()).toBe("recomp");
 });
 
 it("Recalculate brings an older target up to today's weight, on the same plan", async () => {
@@ -247,7 +239,6 @@ it("Recalculate brings an older target up to today's weight, on the same plan", 
     program: { goal: "cut" },
   });
   expect(stored().targetCalories).toBeLessThan(mid.targetCalories);
-  expect(liftGoal()).toBe("cut");
   expect(h.patches).toHaveLength(1);
 });
 

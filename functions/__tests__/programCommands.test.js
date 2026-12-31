@@ -531,21 +531,6 @@ describe("preconditionless commands", () => {
     }
   });
 
-  it("setProgramGoalMirror accepts only the allowed goal enum", () => {
-    expect(
-      assertClientProgramCommand({
-        kind: "setProgramGoalMirror",
-        commandId: CMD_ID,
-        goal: "recomp",
-      }).goal
-    ).toBe("recomp");
-    expectRejected({
-      kind: "setProgramGoalMirror",
-      commandId: CMD_ID,
-      goal: "bulk",
-    });
-  });
-
   it("setManualRunCompletion validates runDayId + boolean", () => {
     expect(
       assertClientProgramCommand({
@@ -664,7 +649,6 @@ describe("every declared client kind round-trips", () => {
         "updateExercise",
         "reorderExercises",
         "setProgramSettings",
-        "setProgramGoalMirror",
         "setManualRunCompletion",
         "transitionRunDay",
         "overrideRunDay",
@@ -745,7 +729,6 @@ const NOW = 2_000_000;
 
 function baseState() {
   return {
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 5,
     splitType: "upper_lower",
@@ -1206,15 +1189,6 @@ describe("preconditionless field commands", () => {
       state.settings.smallPlates = false;
       expect(turnOff(state, true)[0].weight).toBe(61.25);
     });
-  });
-
-  it("setProgramGoalMirror updates goal", () => {
-    const { state } = apply({
-      kind: "setProgramGoalMirror",
-      commandId: CMD,
-      goal: "cut",
-    });
-    expect(state.goal).toBe("cut");
   });
 });
 

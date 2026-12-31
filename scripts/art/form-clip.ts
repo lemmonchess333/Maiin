@@ -34,6 +34,11 @@
  *   npx tsx scripts/art/form-clip.ts --id treadmill --every 1 --fps 28 \
  *     --part walk.mp4@13-56 --times 2 --start 37
  *
+ * --scale is how much of the clip's size is kept, three quarters unless
+ * given: a clip is 720 pixels high and its figure sits small in it. A rep
+ * drawn again from an old flipbook (form-sharpen.py) is already cut to the
+ * figure, so it keeps all of it.
+ *
  * The figure is drawn on black and the guide's stage is not quite black,
  * so everything darker than the stage is lifted to the stage's own colour
  * here. The still drawings do that with a blend mode, which iOS does not
@@ -69,8 +74,6 @@ import { parseArgs } from "node:util";
 import { FORM_CLIP_STAGE } from "../../src/lib/formMotion";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
-/** The stage is at most 360 pt: this is sharp on it, and no more. */
-const SCALE = 0.75;
 /** A pixel brighter than this is part of the drawing, not the backdrop. */
 const DRAWN = 40;
 const MARGIN = 8;
@@ -90,6 +93,7 @@ const { values } = parseArgs({
     fps: { type: "string", default: "20" },
     hold: { type: "boolean", default: false },
     breath: { type: "string", default: "0" },
+    scale: { type: "string", default: "0.75" },
   },
 });
 const { id, down, up } = values;
@@ -100,6 +104,8 @@ const [every, start, times, fps, breath] = [
   values.fps,
   values.breath,
 ].map(Number);
+const scale = Number(values.scale);
+if (!(scale > 0 && scale <= 1)) throw new Error("--scale: above 0, up to 1");
 const hold = values.hold || breath > 0;
 if (![every, times, fps].every((n) => Number.isInteger(n) && n > 0))
   throw new Error("--every, --times and --fps are whole numbers from 1");
@@ -192,7 +198,7 @@ x0 = Math.max(0, x0 - MARGIN);
 y0 = Math.max(0, y0 - MARGIN);
 x1 = Math.min(w, x1 + 1 + MARGIN);
 y1 = Math.min(h, y1 + 1 + MARGIN);
-const even = (n: number) => Math.round((n * SCALE) / 2) * 2;
+const even = (n: number) => Math.round((n * scale) / 2) * 2;
 const [width, height] = [even(x1 - x0), even(y1 - y0)];
 
 const src = `form-art/clips/${id}.mp4`;

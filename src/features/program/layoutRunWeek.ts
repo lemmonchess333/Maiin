@@ -23,7 +23,6 @@ import { recoveryRaceOf } from "./recoveryRace";
 import { recoveryHoldsWeek, waitsOnRecovery } from "./rollingAfterRecovery";
 import { scheduleRecoveryWeekV2, type RunTuning } from "./runScheduler";
 import { starterWeekFrom } from "./starterWeek";
-import { racePlanStartedOn } from "./racePlanContinuation";
 import { regenerateRacePlan, withRecoveryWeekKey } from "./weekRollover";
 
 /**
@@ -156,15 +155,7 @@ function laidRunWeek(input: LayoutRunWeekInput): {
         currentDate: today,
         weekStart,
         plannedFrom,
-        carry: {
-          currentWeek: plan?.currentWeek,
-          totalWeeks: plan?.totalWeeks,
-          leadInWeek: plan?.leadInWeek,
-          blockInputs: plan?.blockInputs,
-          shortBase: plan?.shortBase,
-          startedOn: racePlanStartedOn(plan, today),
-          completedRaces: plan?.completedRaces,
-        },
+        week: "stays",
       });
     ({ runDays, runPlan } = lay());
   } else if (raceAwaitsItsEnding(plan, profile, today)) {
@@ -188,8 +179,6 @@ function laidRunWeek(input: LayoutRunWeekInput): {
         record: base ?? null,
         runner: rollingRunnerOf(profile, input.tuning),
         goal: rollingGoal,
-        runWalk: plan?.runWalk,
-        qualityFrom: plan?.qualityFrom,
         // One that waited on a recovery starts at its opening.
         planWeek: waitsOnRecovery(plan)
           ? 0

@@ -6,29 +6,31 @@ import {
   CloudUpload,
   RefreshCw,
   Settings,
+  Share,
 } from "lucide-react";
-import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
+import {
+  BodyWeightIcon,
+  LiftIcon,
+  RunIcon,
+  WaterIcon,
+} from "@/components/icons/TroposIcons";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import SectionHeading from "@/components/ui/SectionHeading";
 import TintedIcon from "@/components/ui/TintedIcon";
-import { outboxLength, queuedCommands } from "@/features/program/commandOutbox";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useUnsyncedVersion } from "@/hooks/useUnsynced";
-import { db } from "@/lib/firebase";
+import { useProfileSelector } from "@/lib/auth";
 import { foodArtUrl } from "@/lib/foodArt";
 import { haptic } from "@/lib/haptic";
-import {
-  discardRefusedSaves,
-  flushQueue,
-  queuedChanges,
-} from "@/lib/offlineQueue";
+import { discardPhoneHold, phoneHolds, sendPhoneHolds } from "@/lib/phoneHolds";
 import { toast } from "@/lib/toast";
 import { unsyncedChanges, type UnsyncedChange } from "@/lib/unsynced";
 import { cn } from "@/lib/utils";
+import { resolveBodyWeightUnit } from "@/lib/weightUnits";
 
 /** A change this visit has seen, and whether it has landed since. */
 type Held = UnsyncedChange & { landed?: boolean };
@@ -59,6 +61,9 @@ function Lead({ change }: { change: Held }) {
       run: [RunIcon, "running"],
       workout: [LiftIcon, "lifting"],
       meal: [RefreshCw, "plain"],
+      weight: [BodyWeightIcon, "body"],
+      water: [WaterIcon, "body"],
+      post: [Share, "plain"],
       plan: [CalendarDays, "plain"],
       other: [Settings, "plain"],
     } as const
@@ -174,13 +179,16 @@ export default function UnsyncedSheet({
   uid: string;
   onClose: () => void;
 }) {
-  const unit = useDistanceUnit();
+  const distance = useDistanceUnit();
+  const weight = useProfileSelector((profile) =>
+    resolveBodyWeightUnit(profile?.preferredWeightUnit)
+  );
   const { isOnline } = useOnlineStatus();
   const version = useUnsyncedVersion();
   const now = useMemo(() => {
     void version;
-    return unsyncedChanges(queuedChanges(uid), queuedCommands(uid), unit);
-  }, [uid, unit, version]);
+    return unsyncedChanges(phoneHolds(uid), { distance, weight });
+  }, [uid, distance, weight, version]);
   const [held, setHeld] = useState<{ version: string; list: Held[] }>({
     version,
     list: now,
@@ -203,26 +211,17 @@ export default function UnsyncedSheet({
   const retry = async () => {
     haptic("light");
     setTrying(true);
-    try {
-      await flushQueue(db, uid);
-      if (outboxLength(uid) > 0) {
-        const { flushProgramCommands } =
-          await import("@/features/program/programCommandClient");
-        await flushProgramCommands(uid);
-      }
-    } catch {
-      // The change stays queued and its row stays here. A failed retry must
-      // never read as one that was saved.
-    } finally {
-      setTrying(false);
-    }
+    // What does not go stays queued and its row stays here: a failed retry
+    // must never read as one that was saved.
+    await sendPhoneHolds(uid);
+    setTrying(false);
   };
 
   const discard = async (change: Held) => {
     setDiscarding(null);
     haptic("light");
     try {
-      await discardRefusedSaves(uid, change.key);
+      await discardPhoneHold(uid, change.key);
       // Let go, not synced: no tick for it.
       setHeld((was) => ({
         ...was,

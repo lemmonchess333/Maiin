@@ -4,12 +4,9 @@
  * The prompt half of the goal-crossed fix (probe sweep 2026-08-05): a cutter
  * who arrives is ASKED about maintenance — never silently flipped, never
  * silently kept cutting. "Switch to maintenance" must write exactly what the
- * Settings surface would (shared buildGoalWeightPersistPayload recipe) plus
- * the same programState.goal mirror; "Keep my current plan" must write
- * NOTHING and still resolve the ask.
- *
- * ADR-0009: bare vi.mock("firebase/firestore") + seedFirestore for the
- * programState mirror's read-then-merge.
+ * Settings surface would (shared buildGoalWeightPersistPayload recipe);
+ * "Keep my current plan" must write NOTHING and still resolve the ask. The
+ * goal is the profile's alone, so neither touches the lifting plan.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -20,22 +17,15 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
 }));
 
-import {
-  seedFirestore,
-  resetFirestore,
-  writeLog,
-} from "@/test/firestoreHarness";
+import { resetFirestore, writeLog } from "@/test/firestoreHarness";
 import { toast } from "sonner";
 import { groupText } from "@/test/localeGrouping";
 import GoalReachedSheet from "../GoalReachedSheet";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 
-const UID = "u1";
-const PROGRAM = `users/${UID}/programState/current`;
-
 function cutterProfile(): UserProfile {
   return {
-    uid: UID,
+    uid: "u1",
     weightKg: 76.5,
     heightCm: 180,
     age: 30,
@@ -47,14 +37,8 @@ function cutterProfile(): UserProfile {
   } as unknown as UserProfile;
 }
 
-function setup(
-  programGoal: string | null = "cut",
-  profile: UserProfile = cutterProfile()
-) {
+function setup(profile: UserProfile = cutterProfile()) {
   resetFirestore();
-  if (programGoal !== null) {
-    seedFirestore({ [PROGRAM]: { goal: programGoal } });
-  }
   const updateProfile = vi.fn(
     async (_patch: Partial<UserProfile>) =>
       ({ ok: true }) as UpdateProfileResult
@@ -65,7 +49,6 @@ function setup(
       open={true}
       offer={{ storedDirection: "lose", goalWeightKg: 78, currentKg: 76.5 }}
       profile={profile}
-      uid={UID}
       updateProfile={updateProfile}
       onResolved={onResolved}
     />
@@ -80,7 +63,7 @@ describe("GoalReachedSheet", () => {
     // Learned maintenance 2500 with the cut's -550 applied: Home and Food
     // show 1950, and maintenance is 2500 the moment the toast says so.
     const appliedAt = "2026-05-18T12:00:00.000Z";
-    const { updateProfile, onResolved } = setup("cut", {
+    const { updateProfile, onResolved } = setup({
       ...cutterProfile(),
       adaptiveCapState: { lastApplied: 1950, lastAppliedAt: appliedAt },
     } as UserProfile);
@@ -104,7 +87,6 @@ describe("GoalReachedSheet", () => {
         open={true}
         offer={{ storedDirection: "lose", goalWeightKg, currentKg: 54.5 }}
         profile={{ ...cutterProfile(), heightCm: 170 }}
-        uid={UID}
         updateProfile={vi.fn()}
         onResolved={vi.fn()}
       />
@@ -120,8 +102,8 @@ describe("GoalReachedSheet", () => {
     expect(screen.getByText(/Keep pushing down/)).toBeTruthy();
   });
 
-  it("switch-to-maintenance writes the shared recipe and mirrors programState", async () => {
-    const { updateProfile, onResolved } = setup("cut");
+  it("switch-to-maintenance writes the shared recipe, on the profile alone", async () => {
+    const { updateProfile, onResolved } = setup();
     fireEvent.click(
       screen.getByRole("button", { name: /Switch to maintenance/i })
     );
@@ -141,19 +123,12 @@ describe("GoalReachedSheet", () => {
     expect(typeof patch.targetCalories).toBe("number");
     expect(typeof patch.targetProtein).toBe("number");
 
-    // programState.goal mirror — same read-then-merge as SettingsNutrition.
-    await waitFor(() => {
-      const mirror = writeLog().find(
-        (w) => w.path === PROGRAM && w.op.startsWith("set")
-      );
-      expect(mirror).toBeTruthy();
-      expect((mirror!.data as { goal: string }).goal).toBe("recomp");
-    });
+    expect(writeLog()).toEqual([]);
   });
 
   it("says a target they typed stays, which the switch does not touch", async () => {
     const own = { ...cutterProfile(), customCalorieTarget: 1900 };
-    const { updateProfile, onResolved } = setup("cut", own);
+    const { updateProfile, onResolved } = setup(own);
     vi.mocked(toast.success).mockClear();
     fireEvent.click(
       screen.getByRole("button", { name: /Switch to maintenance/i })
@@ -172,33 +147,21 @@ describe("GoalReachedSheet", () => {
   });
 
   it("keep-my-current-plan writes nothing and still resolves the ask", async () => {
-    const { updateProfile, onResolved } = setup("cut");
+    const { updateProfile, onResolved } = setup();
     fireEvent.click(
       screen.getByRole("button", { name: /Keep my current plan/i })
     );
     await waitFor(() => expect(onResolved).toHaveBeenCalled());
     expect(updateProfile).not.toHaveBeenCalled();
-    expect(
-      writeLog().filter((w) => w.path === PROGRAM && w.op.startsWith("set"))
-    ).toEqual([]);
+    expect(writeLog()).toEqual([]);
   });
 
-  it("skips the programState mirror when the stored goal already matches", async () => {
-    const { onResolved } = setup("recomp");
-    fireEvent.click(
-      screen.getByRole("button", { name: /Switch to maintenance/i })
-    );
-    await waitFor(() => expect(onResolved).toHaveBeenCalled());
-    expect(
-      writeLog().filter((w) => w.path === PROGRAM && w.op.startsWith("set"))
-    ).toEqual([]);
-  });
   /* updateProfile is asked with throwOnError, which silences auth's own
      toast, and the sheet's only catch logged. A failed switch reset the
      row and said nothing: the person's macros were unchanged and they
      were not told. */
   it("a failed switch says so, keeps the sheet open and resolves nothing", async () => {
-    const { updateProfile, onResolved } = setup("cut");
+    const { updateProfile, onResolved } = setup();
     updateProfile.mockRejectedValueOnce(new Error("permission-denied"));
     vi.mocked(toast.error).mockClear();
     fireEvent.click(

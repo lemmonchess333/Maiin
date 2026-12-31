@@ -30,6 +30,8 @@ export interface ProLooker {
   /** Their plan is for a half marathon or longer, which is Pro after its
    *  first week. */
   proRace: boolean;
+  /** They run, on a plan or not. */
+  runs: boolean;
   /** They have said yes to meals being read by AI. */
   readsMeals: boolean;
   /** They were asked and said no. */
@@ -57,6 +59,7 @@ export function proLooker(
   return {
     asked,
     proRace: isProRaceDistance(profile?.raceGoal?.distance),
+    runs,
     readsMeals: profile?.aiAnalysisEnabled === true,
     refusedAi: profile?.aiAnalysisEnabled === false,
     pinnedTarget: !!profile?.customCalorieTarget,
@@ -80,10 +83,14 @@ export function orderProJobs(looker: ProLooker): ProJob[] {
     looker.readsMeals && "ai_meals",
     !looker.pinnedTarget && "adaptive_target",
     looker.longHistory && "long_charts",
+    looker.runs && "race_times",
+    looker.runs && "live_ghost",
     !looker.refusedAi && "ai_meals",
     looker.macrosShift && "training_macros",
     "long_charts",
     "readiness",
+    "race_times",
+    "live_ghost",
     "race_plan",
     "adaptive_target",
     "ai_meals",

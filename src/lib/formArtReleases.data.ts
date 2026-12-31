@@ -486,8 +486,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "glute-bridge": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
+    folder: "2026-12-31-glute-bridge-hip",
+    version: "anatomy-v3-2026-12-31-glute-bridge-hip-v1",
     width: 1536,
     height: 1024,
     reference: 1,
@@ -1022,8 +1022,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "skull-crushers": {
     status: "owner-released-with-findings",
-    folder: "2026-12-25-six-hands",
-    version: "anatomy-v3-2026-12-25-six-hands-v1",
+    folder: "2026-12-31-skull-crusher-head",
+    version: "anatomy-v3-2026-12-31-skull-crusher-head-v1",
     width: 870,
     height: 1072,
     reference: 3,

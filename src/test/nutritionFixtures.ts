@@ -108,7 +108,6 @@ export function makeProgram(
   overrides: Partial<ProgramState> = {}
 ): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 1,
     splitType: "full_body",
@@ -288,7 +287,6 @@ export function HEAVY_CUTTER(
       ]),
     }),
     program: makeProgram({
-      goal: "cut",
       primaryGoal: "fat_loss",
       currentPhase: "progression",
       weekNumber: 2,

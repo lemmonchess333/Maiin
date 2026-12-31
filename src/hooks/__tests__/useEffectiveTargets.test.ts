@@ -521,7 +521,6 @@ describe("useEffectiveTargets — same-day ≥2 h long-run refuel on a cut (N3)"
   it("adds a bounded carb refuel on ≥120-min scheduled long runs on a cut, the same for free and Pro, and leaves rest days untouched", () => {
     const cutThursday = makeProgram({
       primaryGoal: "running",
-      goal: "cut",
       runDays: [
         {
           id: "run-long-24",

@@ -176,7 +176,6 @@ function seed(withIds: boolean, bravo: object = {}, over: object = {}): void {
     ...over,
     weekNumber: 1,
     splitType: "upper_lower",
-    goal: "recomp",
     workouts: [
       {
         dayName: "Push",
@@ -771,7 +770,6 @@ describe("every migrated writer sends a command the server accepts", () => {
       [RUN_PROGRAM]: {
         weekNumber: 1,
         splitType: "upper_lower",
-        goal: "recomp",
         workouts: [
           {
             dayName: "Push",
@@ -903,7 +901,6 @@ describe("every migrated writer sends a command the server accepts", () => {
         [RUN_PROGRAM]: {
           weekNumber: 1,
           splitType: "upper_lower",
-          goal: "recomp",
           workouts: [],
           runDays: [
             day("fri", 5, "2026-03-06"),
@@ -964,7 +961,6 @@ describe("every migrated writer sends a command the server accepts", () => {
         [RUN_PROGRAM]: {
           weekNumber: 1,
           splitType: "upper_lower",
-          goal: "recomp",
           workouts: [],
           liftWeekKey: "2026-03-09",
           runDays: [row("mon", "2026-03-09")],
@@ -1013,7 +1009,6 @@ describe("every migrated writer sends a command the server accepts", () => {
         [RUN_PROGRAM]: {
           weekNumber: 1,
           splitType: "upper_lower",
-          goal: "recomp",
           workouts: [],
           liftWeekKey: "2026-03-09",
           runDays: [
@@ -1066,7 +1061,6 @@ describe("every migrated writer sends a command the server accepts", () => {
       [RUN_PROGRAM]: {
         weekNumber: 1,
         splitType: "upper_lower",
-        goal: "recomp",
         primaryGoal: "hypertrophy",
         workouts: [
           {
@@ -1113,7 +1107,6 @@ describe("a block with the week's own focus changes nothing", () => {
         programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
         weekNumber: 1,
         splitType: "upper_lower",
-        goal: "recomp",
         primaryGoal: "strength",
         workouts: [
           {
@@ -1278,7 +1271,6 @@ describe("keeping a block's focus (H22)", () => {
       [PROGRAM]: {
         weekNumber: 9,
         splitType: "upper_lower",
-        goal: "recomp",
         primaryGoal: "strength",
         workouts: [
           {

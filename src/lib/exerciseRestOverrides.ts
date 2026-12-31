@@ -49,9 +49,10 @@ export function writeExerciseRestOverride(
   return next;
 }
 
-/** A rest or a hold in few letters: "45 s", "1:15", "2:30". The hold's ring
- *  and the button under it both read this, so one time is written one way. */
-export function formatRestChipLabel(seconds: number): string {
+/** A hold in few letters: "45 s", "1:15", "2:30". A rest is a clock
+ *  whatever its length ("0:45", `formatClock`): the rest bar counts one
+ *  down, and its button and its sheet write it as the bar does. */
+export function formatHoldLabel(seconds: number): string {
   const whole = Math.max(0, Math.round(seconds));
   if (whole < 60) return `${whole} s`;
   const mins = Math.floor(whole / 60);

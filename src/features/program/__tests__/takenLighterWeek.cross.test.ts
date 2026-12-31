@@ -32,7 +32,6 @@ describe("a lighter week taken from Train, then the rollovers", () => {
   it("brings the next calendar one four trained weeks later", () => {
     const { workouts } = generateProgram(3, undefined, "hypertrophy");
     const week2 = {
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 2,
       splitType: "full_body",

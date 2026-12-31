@@ -315,9 +315,7 @@ export function learnedTargetForGoal(
  * goal-reached prompt cannot drift from what Settings writes — the
  * tested-copy rule: two hand-maintained copies of "what does a goal change
  * persist?" is exactly how the e1b0296 / 4db6cb7 class of bug ships. Both
- * callers now compute the payload here; SettingsNutrition additionally
- * mirrors `programState.goal` (resolveProgramGoalMirror), which the
- * prompt's apply path reuses too.
+ * callers now compute the payload here.
  *
  * Derivation rules preserved exactly:
  * - the SIGNED effective rate is persisted (0 when maintaining), so

@@ -77,6 +77,39 @@ describe("Together's league row", () => {
     await waitFor(() => expect(row()).toHaveTextContent(/1st of 2.*left$/));
   });
 
+  it("opens on the answer another screen has just had, then takes the new one", async () => {
+    seedFirestore({
+      "leagueStatus/current": { joined: 40, needed: 50, open: false },
+    });
+    const together = renderRow();
+    await waitFor(() =>
+      expect(row()).toHaveTextContent("Starts once 50 people have joined")
+    );
+    together.unmount();
+    seedFirestore({
+      "leagueStatus/current": { joined: 40, needed: 45, open: false },
+    });
+    renderRow();
+    expect(row()).not.toHaveAttribute("aria-busy");
+    expect(row()).toHaveTextContent("Starts once 50 people have joined");
+    await waitFor(() =>
+      expect(row()).toHaveTextContent("Starts once 45 people have joined")
+    );
+  });
+
+  it("does not open one account on another's answer", async () => {
+    renderRow().unmount();
+    const mine = renderRow();
+    await waitFor(() => expect(row()).not.toHaveAttribute("aria-busy"));
+    mine.unmount();
+    render(
+      <MemoryRouter>
+        <LeagueRow uid="someone-else" />
+      </MemoryRouter>
+    );
+    expect(row()).toHaveAttribute("aria-busy", "true");
+  });
+
   it("still opens the league when it could not be read", async () => {
     failNextFirestore("getDoc", { path: "leagueStatus/current" });
     renderRow();

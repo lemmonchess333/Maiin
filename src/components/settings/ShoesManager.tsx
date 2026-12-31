@@ -25,6 +25,7 @@ import {
   SHOE_MAX_DEFAULT_KM,
   SHOE_MAX_MIN_KM,
 } from "@/lib/distanceUnits";
+import { readDecimal } from "@/lib/decimalText";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { haptic } from "@/lib/haptic";
 import { SHOE_ROLES, SHOE_ROLE_SHORT, type ShoeRole } from "@/lib/shoeRotation";
@@ -239,16 +240,16 @@ export default function ShoesManager() {
        the displayed unit minimum (so 31 mi, shown as the floor, is accepted
        rather than rejected at 49.89 km). */
     const typed = newMax.trim();
-    const typedNumber = Number(typed.replace(",", "."));
+    const typedNumber = readDecimal(typed);
     if (
       typed !== "" &&
-      (!Number.isFinite(typedNumber) || typedNumber < minReplaceDisplay)
+      (typedNumber === null || typedNumber < minReplaceDisplay)
     ) {
       setMaxRefused(true);
       return;
     }
     const maxKm =
-      typed === ""
+      typedNumber === null
         ? SHOE_MAX_DEFAULT_KM
         : Math.max(SHOE_MAX_MIN_KM, distanceToMetres(typedNumber, unit) / 1000);
     addingRef.current = true;
@@ -367,7 +368,6 @@ export default function ShoesManager() {
               nothing. */}
           <FigureField
             id="shoe-max-km"
-            type="text"
             label="Replace at"
             unit={distanceUnitLabel(unit)}
             value={newMax}

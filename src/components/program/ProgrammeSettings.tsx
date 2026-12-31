@@ -155,10 +155,7 @@ interface ProgrammeSettingsProps {
   updateSettings: (patch: Partial<ProgramSettings>) => Promise<unknown> | void;
   /** Destructive rebuild of the lifts from scratch (Week 1, clears
    *  weekHistory). The run plan stays where it is (`layoutRunWeek`). */
-  regenerateProgram: (
-    goal?: string,
-    weeklyTarget?: number
-  ) => Promise<void> | void;
+  regenerateProgram: (weeklyTarget?: number) => Promise<void> | void;
   /** Re-hydrates profile state after the atomic server-side rebuild. */
   refreshProfile: () => Promise<void>;
   /** Opens the day-by-day weekly-layout editor (ScheduleLayoutSheet). */

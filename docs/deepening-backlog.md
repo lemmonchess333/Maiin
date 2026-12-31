@@ -107,6 +107,10 @@ the footgun entirely.
 field rename is a bigger migration — defer unless the accessor proves
 insufficient.
 
+**Done, 31 December 2026.** The accessor alone was not enough: three savers
+never copied the goal to the plan, and a reset wrote the plan's old one back over
+the profile. The plan's `goal` is gone, with the module that kept the two in step.
+
 ### D3 · Onboarding ↔ Settings: shared capture, one Training-Profile model — **P1 · L·Med**
 
 **Problem.** `buildPlan` already unifies the _logic_ (one engine, both

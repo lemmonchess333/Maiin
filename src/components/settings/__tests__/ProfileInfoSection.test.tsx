@@ -35,7 +35,6 @@ import {
   buildGoalWeightPersistPayload,
   buildMaintenancePayload,
 } from "@/lib/goalWeightPlan";
-import { mirrorProgramGoal } from "@/lib/resolveProgramGoalMirror";
 
 afterEach(() => cleanup());
 
@@ -46,9 +45,6 @@ const { queueWeightEntry, flushQueuedWeights } = vi.hoisted(() => ({
 // The real filter, unless a test holds its load.
 vi.mock("@/lib/wordFilter", { spy: true });
 vi.mock("@/lib/weightQueue", () => ({ queueWeightEntry, flushQueuedWeights }));
-vi.mock("@/lib/resolveProgramGoalMirror", () => ({
-  mirrorProgramGoal: vi.fn(async () => {}),
-}));
 beforeEach(() => {
   queueWeightEntry.mockClear();
   flushQueuedWeights.mockClear();
@@ -1242,7 +1238,6 @@ describe("ProfileInfoSection — a weight past the goal", () => {
   ])(
     "%s corrected gives maintenance, not a surplus",
     async (_n, act, change) => {
-      vi.mocked(mirrorProgramGoal).mockClear();
       const { updateProfile } = renderSection(past);
       act();
       await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
@@ -1250,20 +1245,13 @@ describe("ProfileInfoSection — a weight past the goal", () => {
         ...buildMaintenancePayload({ ...past, ...change } as never),
         ...change,
       });
-      // The lifting plan's copy of the goal goes with it.
-      await waitFor(() =>
-        expect(mirrorProgramGoal).toHaveBeenCalledWith("u-1", "recomp")
-      );
     }
   );
 
-  it("leaves the lifting plan alone while the plan is still theirs", async () => {
-    vi.mocked(mirrorProgramGoal).mockClear();
+  it("keeps the goal while the plan is still theirs", async () => {
     const { updateProfile } = renderSection({ ...past, weightKg: 76 });
     field("Height (cm)", "180");
     await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
     expect(updateProfile.mock.calls[0][0].program?.goal).toBe("cut");
-    await Promise.resolve();
-    expect(mirrorProgramGoal).not.toHaveBeenCalled();
   });
 });

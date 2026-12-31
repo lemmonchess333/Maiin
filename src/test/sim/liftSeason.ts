@@ -1401,7 +1401,13 @@ export function simulateLiftSeason(
         if (lift && lift.status === "planned" && lift.index !== null) {
           offered++;
           // Train's today, by the week's own rule (Eng1 call 3).
-          const train = nextPlanLiftIndex(state, profile, date, saved, runSide?.saved);
+          const train = nextPlanLiftIndex(
+            state,
+            profile,
+            date,
+            saved,
+            runSide?.saved
+          );
           if (lift.index !== train)
             fail(
               "home-train",
@@ -1447,7 +1453,13 @@ export function simulateLiftSeason(
           !(lift && lift.status === "planned") &&
           lifter.chance(elsewhere)
         ) {
-          const index = nextPlanLiftIndex(state, profile, date, saved, runSide?.saved);
+          const index = nextPlanLiftIndex(
+            state,
+            profile,
+            date,
+            saved,
+            runSide?.saved
+          );
           if (index >= 0) {
             const result = runSession(state, index, date, card.restContext);
             state = result.state;
@@ -2156,7 +2168,6 @@ export function simulateLiftSeason(
                   progression: storeSessionProgression(progression),
                 },
                 policy: {
-                  goal: before.goal,
                   settings: before.settings,
                   trainingBlock: before.trainingBlock,
                 },

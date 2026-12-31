@@ -124,6 +124,33 @@ describe("useTrainingReturn — the run side", () => {
     await waitFor(() => expect(runReads()).toBe(1));
   });
 
+  it.each([
+    { days: 20, hold: true },
+    { days: 2, hold: false },
+  ])(
+    "holds a place only for a plausible cached gap ($days days)",
+    async ({ days, hold }) => {
+      seedRunDaysAgo("last", days);
+      setSnapshotMetadata(RUNS, { fromCache: true });
+      const { result } = renderHook(() =>
+        useTrainingReturn({
+          profile: runner,
+          programState: null,
+          programLoading: false,
+          todayKey: localDateString(new Date()),
+          workouts: NO_LIFTS,
+        })
+      );
+      await flushSnapshots();
+      expect(result.current.runPending).toBe(hold ? "confirmation" : null);
+      expect(result.current.run.offer).toBeNull();
+      setSnapshotMetadata(RUNS, { fromCache: false });
+      seedRunDaysAgo("older", 45);
+      await waitFor(() => expect(result.current.run.daysAway).toBe(days));
+      expect(result.current.runPending).toBeNull();
+    }
+  );
+
   it("waits for the server before greeting anyone", async () => {
     seedRunDaysAgo("last", 30);
     setSnapshotMetadata(RUNS, { fromCache: true });

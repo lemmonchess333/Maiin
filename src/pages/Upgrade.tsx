@@ -126,6 +126,8 @@ function sourceFromParam(from: string | null): PaywallSource {
   if (from === "score") return "score";
   if (from === "personal_target") return "personal_target";
   if (from === "race_plan") return "race_plan";
+  if (from === "live_ghost") return "live_ghost";
+  if (from === "race_times") return "race_times";
   if (from === "settings") return "settings";
   return "upgrade_page";
 }

@@ -267,7 +267,8 @@ describe("durable workout completion replay", () => {
     deferReads();
     online.mockReturnValue(true);
     const flush = flushQueue(db, "user-a");
-    await vi.waitFor(() => expect(pendingReads()).toHaveLength(1));
+    // The workout and the plan, asked for together.
+    await vi.waitFor(() => expect(pendingReads()).toHaveLength(2));
     auth.currentUser = { uid: "user-b" };
     releaseAllReads();
     expect(await flush).toBe(0);

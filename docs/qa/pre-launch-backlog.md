@@ -4806,10 +4806,15 @@ test reaches is a real iPad, a real storefront and App Store Connect.
       sheet, never Stripe; once subscribed, Manage subscription (Settings →
       Subscription) opens Apple's subscriptions page.
 - [ ] **A storefront not in pounds** (a US sandbox account). The offer's
-      lead line, the plan cards, the per-week figures, the "Save N%" on the
-      yearly card, the CTA, the line under it and the timeline's Day 7 are
-      all in dollars, and nothing on either beat or in ProModal shows £.
-      The prices match Apple's purchase sheet.
+      lead line, the plan cards, what the year comes to a month, the "Save
+      N%" on the yearly card, the CTA, the line under it and the timeline's
+      Day 7 are all in dollars, and nothing on either beat or in ProModal
+      shows £. The monthly figure has the same symbol as Apple's price
+      ("$3.33" under "$39.99", not "US$3.33": the owner's phone, 31 December
+      2026). The prices match Apple's purchase sheet. TestFlight can show
+      dollars to a UK account too, which RevenueCat calls a known quirk of
+      Apple's test environments, so read the pounds with a UK sandbox
+      account (launch list, 17).
 - [ ] **The trial copy against Apple's sheet.** Apple grants the
       introductory offer per Apple Account, so the paywall now also asks
       RevenueCat's intro-eligibility check (`useStoreTrialEligibility`,
@@ -9137,6 +9142,17 @@ ghost out. Unit-tested; no phone or browser has shown it.
 
 ### Run32 step 2 — Live ghost during a run (iPhone + Apple Watch)
 
+Racing live is Pro since 31 December 2026, so every row below but the first
+needs an account with Pro or a trial.
+
+- [ ] **A free account's line.** Signed in without Pro, stand at the start of
+      a route run at least twice in the last 12 runs and open Run. Passing:
+      one small line, "You’ve run this route before. Race your best live with
+      Pro", with Try Pro free (or See Pro) and a close; Start works beside it
+      and the run shows no gap, dot, spoken gap or Watch line. The offer it
+      opens leads with "Race your best run, live", and Not now comes back to
+      Run. Close the line and open Run again. Passing: it stays gone. The
+      ghost in Replay and the flyover after a run still shows.
 - [ ] **Start-line prompt (familiar route).** After at least two GPS runs
       from the same start, open Run while standing within ~150 m of that
       start. Passing: a quiet `"Race your best"` card appears above the shoe
@@ -9942,8 +9958,10 @@ Known and left:
 - [ ] **A run cut off.** Force quit during a run and open the app more than 6
       hours later. Passing: Home says "Ready to review" and the run saves.
 - [ ] **A comma for the decimal.** iPhone in English (UK) with region Germany:
-      type 72,5 in a workout, Correct workout and Profile, and 5,2 on a treadmill
-      run. Passing: each saves as typed.
+      type 72,5 in a workout, Correct workout and Profile, 5,2 on a treadmill
+      run, and 3,5 g of fat in Quick add, a scanned product and a meal you edit.
+      Passing: each saves as typed. An edited meal's figures are whole, so its
+      fat is 4 g, never 35.
 - [ ] **Precise Location off** for Tropos. Start an outdoor run and wait 15
       seconds. Passing: it names the setting, and Open Settings opens it.
 - [ ] **A run over 90 km** saves and opens in History.

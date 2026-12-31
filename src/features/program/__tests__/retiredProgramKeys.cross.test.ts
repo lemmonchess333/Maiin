@@ -27,7 +27,6 @@ const server =
   };
 
 const plan = {
-  goal: "recomp",
   currentPhase: "progression",
   weekNumber: 2,
   splitType: "ppl",

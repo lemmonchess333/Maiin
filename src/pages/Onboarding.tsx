@@ -94,6 +94,7 @@ import {
   pullUpBarWhenChosen,
 } from "@/features/program/programLabels";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { readDecimal } from "@/lib/decimalText";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import {
   ageFromBirthYear,
@@ -984,11 +985,7 @@ export default function Onboarding() {
   /* Goal weight (optional): the target weight owns the nutrition direction
      (goalWeightPlan's locked MacroFactor model), so an empty box holds the
      current weight, as before. Typed in the person's weight unit. */
-  const goalWeightNumber = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(
-    goalWeightText.trim()
-  )
-    ? Number(goalWeightText.trim().replace(",", "."))
-    : NaN;
+  const goalWeightNumber = readDecimal(goalWeightText) ?? NaN;
   const goalWeightKgInput = useMemo(() => {
     if (!Number.isFinite(goalWeightNumber)) return null;
     const kg =

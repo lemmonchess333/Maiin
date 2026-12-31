@@ -14,7 +14,7 @@
  *     render. (An earlier single-context version recreated the value object
  *     each render → consumers re-registered every render → bump → infinite
  *     loop. The split is the fix.)
- *   - SurfaceActiveContext — the single active id. Reactive: changes when the
+ *   - SurfaceActiveContext — the per-open decision. Reactive: changes when the
  *     coordinator picks, so consumers re-render to show/hide.
  *
  * Design notes:
@@ -65,7 +65,7 @@ interface CoordinatorMethods {
 }
 
 const SurfaceMethodsContext = createContext<CoordinatorMethods | null>(null);
-const SurfaceActiveContext = createContext<string | null>(null);
+const SurfaceActiveContext = createContext<CoordinatorState>(initialState());
 
 export function SurfaceCoordinatorProvider({
   children,
@@ -164,7 +164,7 @@ export function SurfaceCoordinatorProvider({
 
   return (
     <SurfaceMethodsContext.Provider value={methods}>
-      <SurfaceActiveContext.Provider value={state.active}>
+      <SurfaceActiveContext.Provider value={state}>
         {children}
       </SurfaceActiveContext.Provider>
     </SurfaceMethodsContext.Provider>
@@ -183,10 +183,13 @@ export function SurfaceCoordinatorProvider({
 // eslint-disable-next-line react-refresh/only-export-components
 export function useSurface(config: SurfaceConfig): {
   active: boolean;
+  /** Eligible but still awaiting this visit’s pick. Inline surfaces can
+   * keep their existing placeholder until the decision is made. */
+  pending: boolean;
   dismiss: () => void;
 } {
   const methods = useContext(SurfaceMethodsContext);
-  const activeId = useContext(SurfaceActiveContext);
+  const { active, budgetSpent } = useContext(SurfaceActiveContext);
   const { id, priority, eligible, suppressedBy, dropWhenMissed, onDrop } =
     config;
 
@@ -211,7 +214,11 @@ export function useSurface(config: SurfaceConfig): {
   }, [methods, id, priority, eligible, suppressedBy, dropWhenMissed, onDrop]);
 
   if (!methods) {
-    return { active: eligible, dismiss: () => {} };
+    return { active: eligible, pending: false, dismiss: () => {} };
   }
-  return { active: activeId === id, dismiss: () => methods.dismiss(id) };
+  return {
+    active: active === id,
+    pending: eligible && !budgetSpent,
+    dismiss: () => methods.dismiss(id),
+  };
 }

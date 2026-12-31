@@ -1,132 +1,140 @@
 import type { CSSProperties, ReactNode } from "react";
-import { m, type Transition } from "framer-motion";
-import { ChevronLeft, X } from "lucide-react";
+import type { Transition } from "framer-motion";
+import { Play, X } from "lucide-react";
+import { PhotoHeroFrame } from "@/components/home/SessionHero";
 import MotionMaxRoot from "@/components/MotionMaxRoot";
-import BottomSheet, { SheetDisc } from "@/components/ui/BottomSheet";
+import Button from "@/components/ui/Button";
+import IconButton from "@/components/ui/IconButton";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { returnGap } from "@/features/program/runReturn";
 import returnTrail from "@/assets/plan/return-mottolone.webp";
 
-/** The same welcome for a runner picking a session or resuming a stage.
- * Long choices scroll with their question. Only short actions sit below it. */
+/** The welcome takes the run's place on Home. The week and navigation
+ * remain available, and any plan choices scroll with the rest of Home. */
 export default function RunReturnFrame({
-  open,
-  onClose,
-  description,
   firstName,
   daysAway,
   lastRunTemplateId,
-  saving = false,
+  duration,
   preview,
   children,
-  footer,
+  action,
 }: {
-  open: boolean;
-  onClose: () => void;
-  description: string;
   firstName?: string;
   daysAway: number;
   lastRunTemplateId?: string;
-  saving?: boolean;
+  duration?: number;
   preview?: {
     name: string;
     detail: string;
     photo: string;
     layoutId?: string;
     transition: Transition;
-    back: () => void;
+    onClose: () => void;
   };
-  children: ReactNode;
-  footer?: ReactNode;
+  children?: ReactNode;
+  action?: {
+    label: string;
+    isPreview?: boolean;
+    onPress: () => void;
+    onSecondary: () => void;
+  };
 }) {
   const last = RUN_TEMPLATES.find((run) => run.id === lastRunTemplateId);
+  const title = firstName ? (
+    <>
+      Welcome back, <span className="block">{firstName}</span>
+    </>
+  ) : (
+    "Welcome back"
+  );
   return (
-    <BottomSheet
-      open={open}
-      onOpenChange={(v) => {
-        if (!v && !saving) onClose();
-      }}
-      dismissible={!saving}
-      onBack={preview?.back}
-      title="Welcome back"
-      description={description}
-      hideHeader
-      maxHeight="max-h-[95dvh]"
-      className="overflow-hidden"
-    >
+    <section aria-label="Welcome back" data-run-return="">
       <MotionMaxRoot>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-4">
-          <div className="relative isolate -mx-4 flex min-h-[clamp(205px,38svh,385px)] flex-col justify-between overflow-hidden bg-black p-4 text-white">
-            {preview ? (
-              <m.img
-                src={preview.photo}
-                alt=""
-                layoutId={preview.layoutId}
-                transition={preview.transition}
-                className="absolute inset-0 size-full object-cover object-[50%_30%]"
+        <PhotoHeroFrame
+          photo={preview?.photo ?? returnTrail}
+          sharedCrop={preview ? "50% 30%" : "51% 45%"}
+          photoMotion={
+            preview && {
+              layoutId: preview.layoutId,
+              transition: preview.transition,
+            }
+          }
+          data-hero=""
+          data-hero-sport="run"
+        >
+          {preview && (
+            <div className="mb-2 flex justify-end">
+              <IconButton
+                aria-label="Close"
+                variant="secondary"
+                icon={<X className="size-[18px]" />}
+                className="pointer-events-auto hero-look"
+                onClick={preview.onClose}
               />
-            ) : (
-              <img
-                src={returnTrail}
-                className="absolute inset-0 size-full object-cover object-[50%_38%]"
-                alt=""
-              />
-            )}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-linear-to-t from-black/90 via-black/10 to-transparent"
-            />
-            <div className="relative dark on-photo flex items-center justify-between">
-              {preview ? (
-                <SheetDisc
-                  label="Back"
-                  icon={ChevronLeft}
-                  onClick={preview.back}
-                />
-              ) : (
-                <span />
-              )}
-              {!saving && (
-                <SheetDisc label="Close" icon={X} onClick={onClose} />
-              )}
             </div>
-            <div
-              className="relative mt-14"
-              aria-live="polite"
-              aria-atomic="true"
+          )}
+          <div aria-live="polite" aria-atomic="true">
+            <h2
+              className="photo-hero__title text-foreground wrap-anywhere"
+              style={
+                {
+                  "--title-size": "2.5rem",
+                  "--title-cap": "3.5rem",
+                  "--title-fit": "10.3cqi",
+                  lineHeight: 1.02,
+                } as CSSProperties
+              }
             >
-              <h2
-                className="photo-hero__title text-white text-pretty wrap-anywhere"
-                style={
-                  {
-                    "--title-size": "2.5rem",
-                    "--title-cap": "3.5rem",
-                    "--title-fit": "11vw",
-                  } as CSSProperties
-                }
-              >
-                {preview
-                  ? preview.name
-                  : firstName
-                    ? `Welcome back, ${firstName}`
-                    : "Welcome back"}
-              </h2>
-              <p className="mt-2 text-sm text-white">
+              {preview?.name ?? title}
+            </h2>
+            <div className="mt-2">
+              {duration != null && (
+                <p className="text-base font-bold leading-snug text-foreground">
+                  <InlineNumerals>{`${duration} min · Conversational pace`}</InlineNumerals>
+                </p>
+              )}
+              <p className="mt-0.5 text-sm font-medium text-foreground">
                 <InlineNumerals>
                   {preview
                     ? preview.detail
                     : last
                       ? `Your last run was ${last.name}, ${returnGap(daysAway)} ago.`
-                      : `It’s been ${returnGap(daysAway)} since your last run`}
+                      : `It’s been ${returnGap(daysAway)} since your last run.`}
                 </InlineNumerals>
               </p>
             </div>
           </div>
-          <div className="space-y-3 py-4">{children}</div>
-        </div>
-        {footer && <div className="space-y-1 px-4 pb-2 pt-2">{footer}</div>}
+          {children && (
+            <div className="pointer-events-auto mt-4 space-y-3">{children}</div>
+          )}
+          {action && (
+            <div className="pointer-events-auto mt-4 flex flex-wrap items-center justify-center gap-x-[10px] gap-y-1">
+              <Button
+                variant="neutral"
+                className="min-w-0 basis-[10.5rem] grow gap-[8px] py-2 text-base"
+                onClick={action.onPress}
+              >
+                {!action.isPreview && (
+                  <Play
+                    aria-hidden="true"
+                    className="size-[16px] shrink-0 fill-current"
+                  />
+                )}
+                {action.label}
+              </Button>
+              <Button
+                variant="ghost"
+                className="shrink-0 px-3 @[16rem]:-mr-[8px]"
+                onClick={action.onSecondary}
+              >
+                {preview ? "Back to choices" : "Not now"}
+              </Button>
+            </div>
+          )}
+        </PhotoHeroFrame>
       </MotionMaxRoot>
-    </BottomSheet>
+    </section>
   );
 }

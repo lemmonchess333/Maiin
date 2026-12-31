@@ -1,5 +1,6 @@
 /**
- * A number typed into a distance or weight box, with either decimal mark.
+ * A number typed into a box that takes decimals (a distance, a weight, a
+ * food's figures), with either decimal mark.
  *
  * The iPhone's decimal keypad shows the mark of the phone's region, so in
  * Germany, France or Spain it has a comma and no point. A
@@ -16,10 +17,19 @@ export function decimalPoint(text: string): string {
 }
 
 /** The number in a box ("72.5", "72,5", "72,", ",5"), or null: a sign, a
- *  thousands separator, a second mark or a word is not one. */
+ *  second mark or a word is not one. A comma is always the decimal mark,
+ *  never a thousands one: "1,000" reads as 1. */
 export function readDecimal(text: string): number | null {
   const typed = decimalPoint(text);
-  return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(typed) ? Number(typed) : null;
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(typed)) return null;
+  const number = Number(typed);
+  return Number.isFinite(number) ? number : null;
+}
+
+/** Whether a box has no figure in it yet: nothing, or a mark with its digits
+ *  still to come (","). */
+export function isBlankDecimal(text: string): boolean {
+  return !/\d/.test(text);
 }
 
 /** Whether a box may hold this while a number is being typed: digits and

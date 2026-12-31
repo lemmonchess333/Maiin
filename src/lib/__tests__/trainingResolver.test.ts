@@ -64,7 +64,6 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
 
 function makeProgramState(overrides: Partial<ProgramState> = {}): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 1,
     splitType: "ppl",

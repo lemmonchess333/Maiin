@@ -15,7 +15,6 @@ const profile = {
   raceGoal: { distance: "marathon", targetDate: "2026-11-08" },
 } as UserProfile;
 const base = {
-  goal: "recomp",
   currentPhase: "base",
   weekNumber: 1,
   splitType: "full_body",

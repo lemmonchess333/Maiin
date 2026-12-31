@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { updateDocGuarded } from "@/lib/firestoreWrite";
+import { queueBehindWaitingSave } from "@/lib/offlineQueue";
 import { settleWrite } from "@/lib/settleWrite";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
@@ -48,7 +49,8 @@ interface Props {
 
 /**
  * Lets a runner add or edit how a saved run felt and their notes after the
- * finish screen has closed. Saves directly to the run document.
+ * finish screen has closed. Saves to the run document, or behind the run's
+ * own save while that is still waiting on this phone.
  */
 export default function RunNotesSheet({
   open,
@@ -80,20 +82,24 @@ export default function RunNotesSheet({
     setSaving(true);
     haptic("light");
     try {
-      const nextNotes = trimmedNotes.length > 0 ? trimmedNotes : null;
-      const outcome = await settleWrite(
-        updateDocGuarded(doc(db, "users", uid, "runs", runId), {
-          notes: nextNotes,
-          relativeEffort: effort,
-          ...(asksIfRanAll ? { ranAll } : {}),
-        }),
-        { label: "RunNotesSheet.save" }
-      );
-      onSaved({
-        notes: nextNotes,
+      const next = {
+        notes: trimmedNotes.length > 0 ? trimmedNotes : null,
         relativeEffort: effort,
         ...(asksIfRanAll ? { ranAll } : {}),
-      });
+      };
+      const outcome = queueBehindWaitingSave(
+        db,
+        uid,
+        `users/${uid}/runs`,
+        runId,
+        next
+      )
+        ? "queued"
+        : await settleWrite(
+            updateDocGuarded(doc(db, "users", uid, "runs", runId), next),
+            { label: "RunNotesSheet.save" }
+          );
+      onSaved(next);
       toast.success(
         outcome === "queued"
           ? "Run notes saved on this phone"

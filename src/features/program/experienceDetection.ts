@@ -171,7 +171,7 @@ export function suggestionSignature(s: ExperienceSuggestion): string {
 export interface ExperienceDetectionContext {
   /** programState.weekNumber — programme tenure. */
   weekNumber?: number;
-  /** programState.goal / profile nutrition goal — "cut" suppresses
+  /** The profile's nutrition goal (`getNutritionPhase`) — "cut" suppresses
    *  promotion: in a deficit, holding strength IS the win (Helms), and a
    *  stall there is expected physiology rather than phase exhaustion. */
   nutritionGoal?: string;

@@ -43,7 +43,6 @@ const programPath = "users/u1/programState/current";
 const plan = () =>
   normalizeProgramState({
     weekNumber: 2,
-    goal: "recomp",
     currentPhase: "progression",
     splitType: "ppl",
     workouts: [

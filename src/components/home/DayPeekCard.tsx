@@ -1,12 +1,7 @@
+import { plannedRunFacts } from "@/lib/plannedRunFacts";
 import { DURATION_BASE, DURATION_FAST, EASE_OUT } from "@/lib/motion";
-import { firstHardBack } from "@/features/program/returnWeek";
-import {
-  isTimedLongRun,
-  returnRunWhy,
-  returnSpokenOf,
-} from "@/lib/returnRunWhy";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
-import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
+import { plannedIntervalPaceSPerKm } from "@/lib/intervalRest";
 import RunAbout from "@/components/run/RunAbout";
 import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
 import {
@@ -17,14 +12,6 @@ import {
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import RunPurpose from "@/components/run/RunPurpose";
 import LiftPurpose from "@/components/program/LiftPurpose";
-import { nameWithOffer } from "@/lib/offeredTrial";
-import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
-import { racePaceWorkFor } from "@/lib/racePace";
-import {
-  isRecoveryRunDay,
-  runSessionPresentation,
-  weekHoldsQuality,
-} from "@/lib/runSessionExplainer";
 import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
@@ -33,7 +20,6 @@ import { FoodIcon, LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { useNavigate } from "react-router-dom";
 import type { UserProfile } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
-import { runModeWithPlan } from "@/features/program/programMaintenance";
 import type { RollingSessionContext } from "@/features/program/rollingWeeksAhead";
 import { resolveTrainingDayForDate } from "@/lib/trainingResolver";
 import {
@@ -43,7 +29,6 @@ import {
   type LayoutLift,
   type SlidOut,
 } from "@/lib/layOutWeek";
-import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import {
   getCompletionKind,
   type ClaimState,
@@ -58,10 +43,6 @@ import { workoutTitle } from "@/hooks/useWorkouts";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { runDoseLine, runMinutesLine } from "@/lib/runDose";
-import {
-  easyRunAdvice,
-  prescriptivePaceTableFromFitness,
-} from "@/lib/runPaces";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { lazyRetry } from "@/lib/lazyRetry";
@@ -426,72 +407,16 @@ export default function DayPeekCard({
         dayLift.workout.dayName
       )
     : null;
-  const runTemplateId =
-    resolved.run.runDay?.userOverride || resolved.run.runDay?.templateId;
-  const runTemplate = RUN_TEMPLATES.find((t) => t.id === runTemplateId);
-  // Run21 (2): a long run that finishes at race pace says so, by the
-  // launch's own gate.
-  const runRacePace = racePaceWorkFor(
-    runTemplate,
+  const planned = plannedRunFacts({
+    runDay: resolved.run.runDay,
+    done: resolved.run.isCompleted,
     profile,
-    programState?.runPlan
-  );
-  const runName = nameWithOffer(
-    runSessionName(runTemplate, runRacePace, unit),
-    resolved.run.isCompleted ? null : resolved.run.runDay
-  );
-  const runAbout = runTemplate
-    ? runSessionAbout(
-        withPlannedRest(
-          runTemplate,
-          plannedIntervalPaceSPerKm(profile?.runFitness)
-        ),
-        {
-          racePace: runRacePace,
-          timedForNow: isTimedLongRun(resolved.run.runDay),
-          easyAdvice: easyRunAdvice(
-            prescriptivePaceTableFromFitness(profile?.runFitness)
-          ),
-        }
-      )
-    : null;
-  // Read through the programme as well as the profile: a plan with no
-  // race date keeps the profile on free running (Run24 (3)).
-  const runPurpose =
-    runTemplate && runModeWithPlan(profile, programState) !== "freeform"
-      ? runSessionPresentation({
-          type: runTemplate.type,
-          templateId: runTemplate.id,
-          currentWeek: programState?.runPlan?.currentWeek,
-          totalWeeks: programState?.runPlan?.totalWeeks,
-          shortBase: programState?.runPlan?.shortBase,
-          distance:
-            programState?.runPlan?.raceGoal?.distance ??
-            profile?.raceGoal?.distance,
-          weekHasQuality: weekHoldsQuality(
-            programState?.runDays,
-            resolved.run.runDay?.weekKey
-          ),
-          racePace: runRacePace?.kind,
-          inRecovery: isRecoveryRunDay(
-            programState?.runPlan,
-            resolved.run.runDay?.date
-          ),
-          rolling: resolved.run.runDay?.weekKey
-            ? rollingContexts?.get(resolved.run.runDay.weekKey)
-            : null,
-          returning:
-            resolved.run.runDay &&
-            returnRunWhy(
-              resolved.run.runDay,
-              programState?.runDays,
-              returnSpokenOf(programState?.runPlan),
-              unit,
-              runRacePace?.kind !== "tempo" &&
-                firstHardBack(programState, resolved.run.runDay)
-            ),
-        }).purpose
-      : null;
+    programState,
+    unit,
+    rollingContexts,
+  });
+  const runTemplate = planned?.template;
+  const runName = planned?.name ?? "Run";
   // Q5 P69: extras on the Home peek surface. Cap-at-2 (P71)
   // mirrors the RunWeekStrip pattern; overflow taps through to
   // /history. Counts toward the activity-section gate so a
@@ -636,10 +561,10 @@ export default function DayPeekCard({
                 </span>
                 {/* Run21 (2): the session's one feel line. */}
                 {" · "}
-                {runAbout?.feel}
+                {planned?.feel}
               </p>
               <RunPurpose>
-                <RunAbout about={runAbout} why={runPurpose} />
+                <RunAbout about={planned?.about ?? null} why={planned?.why} />
               </RunPurpose>
               {todayRunAhead && heat.level !== "none" && heatLineToday && (
                 <HeatPanel

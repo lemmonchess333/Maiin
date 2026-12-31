@@ -1,12 +1,9 @@
+import { plannedRunFacts } from "@/lib/plannedRunFacts";
+import { templateOfRunDay } from "@/lib/plannedSessionName";
 import { LockOpen } from "lucide-react";
 import { hillsOver } from "@/lib/workHills";
-import { firstHardBack } from "@/features/program/returnWeek";
+import { goesByFeel } from "@/features/program/returnWeek";
 import { parseLocalDate } from "@/lib/dateHelpers";
-import {
-  isRecoveryRunDay,
-  runSessionPresentation,
-  weekHoldsQuality,
-} from "@/lib/runSessionExplainer";
 import { runSessionName, WALK_BREAKS_AT_START } from "@/lib/runSessionAbout";
 import {
   useState,
@@ -56,12 +53,6 @@ import RunSetupModal, {
   type ProgramContextStrip,
 } from "../components/run/RunSetupModal";
 import { deriveStrip } from "../lib/runContextStrip";
-import {
-  FIRST_HARD_BACK_WHY,
-  isTimedLongRun,
-  returnRunWhy,
-  returnSpokenOf,
-} from "@/lib/returnRunWhy";
 import RunLaunchCard from "../components/run/RunLaunchCard";
 import RunTilePicker from "../components/run/RunTilePicker";
 import { useLastRunType } from "../hooks/useLastRunType";
@@ -123,9 +114,11 @@ import { hudTextSize } from "../components/run/runHudTypography";
 import PaceZoneBar from "../components/run/PaceZoneBar";
 import { useGpsWarmup } from "@/hooks/useGpsWarmup";
 import GhostDeltaChip from "../components/run/GhostDeltaChip";
+import LiveGhostHint from "../components/run/LiveGhostHint";
 import LiveGhostOffer from "../components/run/LiveGhostOffer";
 import RouteSetupSection from "../components/run/RouteSetupSection";
 import { useLastRunTrace } from "@/hooks/useLastRunTrace";
+import { useDismissOnce } from "@/hooks/useDismissOnce";
 import { useLiveGhostOffer } from "@/hooks/useLiveGhostOffer";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
@@ -407,6 +400,7 @@ export default function Run() {
   const gps = useGPS(timer.elapsed);
   const wakeLock = useWakeLock();
   const { user, profile, updateProfile } = useAuth();
+  const { isPro } = useSubscription();
   const { prefs: connectedPrefs } = useConnectedTrainingPrefs();
   // The account's privacy zones, from the server, before the run starts
   // (usually at home, with a signal). A run is saved only with its zones
@@ -596,9 +590,18 @@ export default function Run() {
     const isRaceUrl = searchParams.get("type") === "race";
     return isRaceDay || isRaceUrl ? goal : null;
   }, [profile?.raceGoal, searchParams, launchToday]);
+  // Racing live is Pro (owner, 31 December 2026). A free account who has put
+  // the line about it away reads nothing for it.
+  const { dismissed: ghostHintGone, dismiss: dismissGhostHint } =
+    useDismissOnce("tropos-run-ghost-hint");
   const ghostOffer = useLiveGhostOffer({
     uid: runnerUid,
-    enabled: phase === "waiting" && launchPlace === "outdoor",
+    isPro,
+    enabled:
+      phase === "waiting" &&
+      launchPlace === "outdoor" &&
+      !!profile &&
+      (isPro || !ghostHintGone),
     warmPoint: gps.warmPoint,
     followRun,
     raceEventSpaceId: todayCatalogueRace?.eventSpaceId ?? null,
@@ -1066,23 +1069,26 @@ export default function Run() {
       };
     }
     // F3: the first hard session back from three weeks off has no pace to
-    // hit, unless it is a tempo at the runner's own goal pace.
+    // hit, by the rule Home and Train say it by.
     const prefill = result.prefill as Partial<RunConfig>;
     const pinnedDay = result.metadata.matchedPlanExact
       ? programState?.runDays?.find(
           (d) => d.id === result.metadata.scheduledRunId
         )
       : undefined;
-    const byFeel =
-      pinnedWorkPace(prefill.segments) === null &&
-      firstHardBack(
-        {
-          runPlan: programState?.runPlan,
-          runDays: programState?.runDays,
-          runWeekHistory: programState?.runWeekHistory,
-        },
-        pinnedDay
-      );
+    const byFeel = goesByFeel(
+      {
+        runPlan: programState?.runPlan,
+        runDays: programState?.runDays,
+        runWeekHistory: programState?.runWeekHistory,
+      },
+      pinnedDay,
+      racePaceWorkFor(
+        templateOfRunDay(pinnedDay ?? null),
+        { runMode: profileRunMode, raceGoal, runFitness },
+        programState?.runPlan
+      )
+    );
     return {
       metadata: result.metadata,
       prefill: byFeel ? { ...withoutPaceTargets(prefill), byFeel } : prefill,
@@ -1171,17 +1177,6 @@ export default function Run() {
         : null,
     [planDecision.metadata.actualTemplateId]
   );
-  // Run21 (2): the launch card names a race-pace finish, by the gate that
-  // gave the prefill its block, on the same inputs.
-  const launchRacePace = useMemo(
-    () =>
-      racePaceWorkFor(
-        launchWorkout,
-        { runMode: profileRunMode, raceGoal, runFitness },
-        programState?.runPlan
-      ),
-    [launchWorkout, profileRunMode, raceGoal, runFitness, programState?.runPlan]
-  );
   const canFastLaunch =
     !forceModal &&
     (isFreeformUser || !programLoading) &&
@@ -1197,35 +1192,6 @@ export default function Run() {
     const day = programState?.runDays?.find((d) => d.id === id);
     return day ? isScheduledRunTerminal(getScheduledRunStatus(day)) : false;
   }, [planDecision.metadata.scheduledRunId, programState?.runDays]);
-  // Whether the pinned run's week holds a tempo or intervals session, for
-  // "Why this run" (an easy day's reason names them only then).
-  const launchWeekHasQuality = useMemo(() => {
-    const id = planDecision.metadata.scheduledRunId;
-    const day = id ? programState?.runDays?.find((d) => d.id === id) : null;
-    return weekHoldsQuality(programState?.runDays, day?.weekKey);
-  }, [planDecision.metadata.scheduledRunId, programState?.runDays]);
-  // C1: whether the pinned run is a long run by time, and the line a return
-  // or that gives it (`returnRunWhy`), as Home and Train say it.
-  const { launchTimedLongRun, launchReturning } = useMemo(() => {
-    const id = planDecision.metadata.scheduledRunId;
-    const day = id ? programState?.runDays?.find((d) => d.id === id) : null;
-    return {
-      launchTimedLongRun: isTimedLongRun(day),
-      launchReturning: day
-        ? returnRunWhy(
-            day,
-            programState?.runDays,
-            returnSpokenOf(programState?.runPlan),
-            unit
-          )
-        : null,
-    };
-  }, [
-    planDecision.metadata.scheduledRunId,
-    programState?.runDays,
-    programState?.runPlan,
-    unit,
-  ]);
   // Run24 (3): a plan with no race date's weeks, for the pinned run's
   // reason in the plan's terms.
   const rollingContexts = useRollingSessionContexts({
@@ -1235,25 +1201,27 @@ export default function Run() {
     recentRuns,
     today: launchToday,
   });
-  const launchRolling = useMemo(() => {
+  // What the launch card says of the run, as Home and Train say it.
+  const launchFacts = useMemo(() => {
+    if (!launchWorkout) return null;
     const id = planDecision.metadata.scheduledRunId;
-    const day = id ? programState?.runDays?.find((d) => d.id === id) : null;
-    return day?.weekKey ? (rollingContexts?.get(day.weekKey) ?? null) : null;
+    return plannedRunFacts({
+      runDay: id ? programState?.runDays?.find((d) => d.id === id) : null,
+      template: launchWorkout,
+      profile,
+      programState,
+      unit,
+      rollingContexts,
+    });
   }, [
+    launchWorkout,
     planDecision.metadata.scheduledRunId,
-    programState?.runDays,
+    profile,
+    programState,
+    unit,
     rollingContexts,
   ]);
-  // Whether the pinned run is one of the recovery's, after race day.
-  const launchInRecovery = useMemo(() => {
-    const id = planDecision.metadata.scheduledRunId;
-    const day = id ? programState?.runDays?.find((d) => d.id === id) : null;
-    return isRecoveryRunDay(programState?.runPlan, day?.date);
-  }, [
-    planDecision.metadata.scheduledRunId,
-    programState?.runDays,
-    programState?.runPlan,
-  ]);
+  const launchRacePace = launchFacts?.racePace ?? null;
 
   /* The planned tempo or interval session's minutes, as its cards state
      them, which a hot day offers as an easy run. Null for any other run. */
@@ -1476,7 +1444,6 @@ export default function Run() {
         }
       : null;
 
-  const { isPro } = useSubscription();
   const launchIsHardRun = isScheduledHardRun(launchWorkout);
   const checkLaunchReadiness =
     phase === "waiting" && canFastLaunch && launchIsHardRun;
@@ -3205,7 +3172,18 @@ export default function Run() {
       ? [...ghostOffer.chosenGhost.points]
       : null);
   const ghostOfferCard =
-    ghostOffer.raceOffer || ghostOffer.activeRoute ? (
+    !ghostOffer.raceOffer && !ghostOffer.activeRoute ? null : !isPro ? (
+      ghostHintGone ? null : (
+        <LiveGhostHint
+          raceName={
+            ghostOffer.raceOffer
+              ? ghostOffer.raceOffer.raceName || "this race"
+              : null
+          }
+          onDismiss={dismissGhostHint}
+        />
+      )
+    ) : (
       <LiveGhostOffer
         routes={ghostOffer.routes}
         selectedIndex={ghostOffer.selectedIndex}
@@ -3218,7 +3196,7 @@ export default function Run() {
         onChoiceChange={ghostOffer.setChoice}
         canChoose={ghostOffer.canChoose}
       />
-    ) : null;
+    );
 
   return (
     /* Not inside Layout, so nothing else pads it: every phase starts under
@@ -3265,27 +3243,9 @@ export default function Run() {
                 coachVoice={coachVoice}
                 voiceEnabled={profile?.audioCues !== false}
                 racePace={launchRacePace}
-                timedForNow={launchTimedLongRun}
+                timedForNow={launchFacts?.timedForNow}
                 easyAdvice={easyAdvice}
-                purpose={
-                  runSessionPresentation({
-                    type: launchWorkout.type,
-                    templateId: launchWorkout.id,
-                    currentWeek: programState?.runPlan?.currentWeek,
-                    totalWeeks: programState?.runPlan?.totalWeeks,
-                    shortBase: programState?.runPlan?.shortBase,
-                    distance:
-                      programState?.runPlan?.raceGoal?.distance ??
-                      profile?.raceGoal?.distance,
-                    weekHasQuality: launchWeekHasQuality,
-                    racePace: launchRacePace?.kind,
-                    inRecovery: launchInRecovery,
-                    rolling: launchRolling,
-                    returning: plannedByFeel
-                      ? FIRST_HARD_BACK_WHY
-                      : launchReturning,
-                  }).purpose
-                }
+                purpose={launchFacts?.why}
                 prefill={planDecision.prefill}
                 strip={planDecision.strip}
                 isExtra={isExtraLaunch}
@@ -3669,7 +3629,9 @@ export default function Run() {
                                 gapSec: liveGhostSnap.gapSec,
                                 choice: activeGhost.choice,
                               }
-                            : ghostOffer.fromFollowRun
+                            : // The gap against a loaded route's own times is
+                              // the same race, so it is Pro too.
+                              ghostOffer.fromFollowRun || !isPro
                               ? { onRoute: false, gapSec: null, choice: "best" }
                               : null
                         }

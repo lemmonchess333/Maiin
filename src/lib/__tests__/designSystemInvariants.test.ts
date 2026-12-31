@@ -725,6 +725,10 @@ describe("DS ratchets — surface-level drift", () => {
   function raisedCardUses(src: string, rel: string): number {
     // The primitive itself passes its caller's tone on.
     if (rel.startsWith("src/website/") || rel === CARD_PRIMITIVE_TSX) return 0;
+    // Everything counted below names one of these. Parsing the hundreds of
+    // files that name none took the scan past its time limit on a busy
+    // machine.
+    if (!/card-shadow|cardClasses|\/ui\/Card"/.test(src)) return 0;
     const file = ts.createSourceFile(
       rel,
       src,
@@ -1012,6 +1016,20 @@ describe("DS ratchets — surface-level drift", () => {
             tokens.includes("border-primary")
           );
         })
+      )
+    ).toEqual([]);
+  });
+
+  /* The selected grey is the same in both themes, so its words are too. In
+     the page's own ink a race route and a run's presets read 4.2:1 in light
+     mode, under the 4.5 floor (31 December 2026). Each string is read by
+     itself: a `cn()` call holds the unselected state's ink as well. */
+  it("words on the selected grey take its own ink, never the page's", () => {
+    expect(
+      offenders((src) =>
+        [...src.matchAll(/"([^"\n]*\bbg-segment-selected\b[^"\n]*)"/g)]
+          .map((m) => m[1])
+          .filter((words) => words.split(/\s+/).includes("text-foreground"))
       )
     ).toEqual([]);
   });

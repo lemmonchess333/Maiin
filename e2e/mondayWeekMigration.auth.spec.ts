@@ -103,7 +103,6 @@ test.describe("Monday migration on an existing account", () => {
           movedToDate: "2026-09-11",
         };
         const original: ProgramState = {
-          goal: "recomp",
           currentPhase: "base",
           weekNumber: 3,
           splitType: "upper_lower",

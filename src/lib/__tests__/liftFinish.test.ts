@@ -21,7 +21,8 @@ const STATES: Record<string, LiftFinish> = {
   review: { kind: "review" },
   saving: { kind: "saving", retry: false },
   savingRetry: { kind: "saving", retry: true },
-  queued: { kind: "queued", workoutId: W },
+  queued: { kind: "queued", workoutId: W, sending: false },
+  sending: { kind: "queued", workoutId: W, sending: true },
   synced: { kind: "synced", workoutId: W },
   needsAttention: { kind: "needsAttention" },
 };
@@ -31,6 +32,7 @@ const EVENTS: Record<string, LiftFinishEvent> = {
   edit: { type: "edit" },
   save: { type: "save" },
   savedLocally: { type: "savedLocally", workoutId: W2 },
+  sendingOn: { type: "savedLocally", workoutId: W2, sending: true },
   acknowledged: { type: "acknowledged", workoutId: W2 },
   failed: { type: "failed" },
 };
@@ -45,6 +47,7 @@ const TABLE: Record<
     edit: "same",
     save: "same",
     savedLocally: "same",
+    sendingOn: "same",
     acknowledged: "same",
     failed: "same",
   },
@@ -53,6 +56,7 @@ const TABLE: Record<
     edit: { kind: "logging" },
     save: { kind: "saving", retry: false },
     savedLocally: "same",
+    sendingOn: "same",
     acknowledged: "same",
     failed: "same",
   },
@@ -60,7 +64,8 @@ const TABLE: Record<
     finish: "same",
     edit: "same",
     save: "same",
-    savedLocally: { kind: "queued", workoutId: W2 },
+    savedLocally: { kind: "queued", workoutId: W2, sending: false },
+    sendingOn: { kind: "queued", workoutId: W2, sending: true },
     acknowledged: { kind: "synced", workoutId: W2 },
     failed: { kind: "needsAttention" },
   },
@@ -68,7 +73,8 @@ const TABLE: Record<
     finish: "same",
     edit: "same",
     save: "same",
-    savedLocally: { kind: "queued", workoutId: W2 },
+    savedLocally: { kind: "queued", workoutId: W2, sending: false },
+    sendingOn: { kind: "queued", workoutId: W2, sending: true },
     acknowledged: { kind: "synced", workoutId: W2 },
     failed: { kind: "needsAttention" },
   },
@@ -77,6 +83,16 @@ const TABLE: Record<
     edit: "same",
     save: "same",
     savedLocally: "same",
+    sendingOn: "same",
+    acknowledged: { kind: "synced", workoutId: W2 },
+    failed: { kind: "needsAttention" },
+  },
+  sending: {
+    finish: "same",
+    edit: "same",
+    save: "same",
+    savedLocally: "same",
+    sendingOn: "same",
     acknowledged: { kind: "synced", workoutId: W2 },
     failed: { kind: "needsAttention" },
   },
@@ -85,6 +101,7 @@ const TABLE: Record<
     edit: "same",
     save: "same",
     savedLocally: "same",
+    sendingOn: "same",
     acknowledged: "same",
     failed: "same",
   },
@@ -93,6 +110,7 @@ const TABLE: Record<
     edit: "same",
     save: { kind: "saving", retry: true },
     savedLocally: "same",
+    sendingOn: "same",
     acknowledged: { kind: "synced", workoutId: W2 },
     failed: "same",
   },
@@ -126,7 +144,7 @@ describe("liftFinishTransition", () => {
         "synced",
       ].sort()
     );
-    expect(Object.values(EVENTS).map((e) => e.type)).toEqual([
+    expect([...new Set(Object.values(EVENTS).map((e) => e.type))]).toEqual([
       "finish",
       "edit",
       "save",
@@ -185,6 +203,17 @@ describe("liftFinishView", () => {
       },
     ],
     [
+      "sending",
+      {
+        ...blank,
+        finishScreen: true,
+        saved: true,
+        locked: true,
+        saveStatus: "sending",
+        workoutId: W,
+      },
+    ],
+    [
       "synced",
       {
         ...blank,
@@ -233,6 +262,7 @@ describe("the combinations that should not exist", () => {
       [
         "logging",
         "needsAttention",
+        "queued",
         "queued",
         "review",
         "saving",

@@ -138,7 +138,6 @@ const CLIENT_COMMAND_KINDS = Object.freeze([
   "updateExercise",
   "reorderExercises",
   "setProgramSettings",
-  "setProgramGoalMirror",
   "setManualRunCompletion",
   "transitionRunDay",
   "overrideRunDay",
@@ -167,7 +166,6 @@ const CLIENT_COMMAND_KIND_SET = new Set(CLIENT_COMMAND_KINDS);
 // the generic "unsupported kind".
 const PRIVATE_SERVER_KINDS = new Set(["replaceProgramme"]);
 
-const PROGRAM_GOALS = new Set(["cut", "lean bulk", "recomp"]);
 // Blk2. `PRIMARY_GOALS` is the represcribe mirror's own list, which the
 // cross-test pins set-equal to the client union — so a new goal cannot be
 // accepted here without the prescription table gaining a row for it.
@@ -833,11 +831,6 @@ const KIND_VALIDATORS = {
         LOAD_UNITS
       ),
     };
-  },
-
-  setProgramGoalMirror(command, out) {
-    assertKeys(command, "setProgramGoalMirror", ["kind", "commandId", "goal"], []);
-    out.goal = assertEnum(command.goal, "goal", PROGRAM_GOALS);
   },
 
   setManualRunCompletion(command, out) {
@@ -2958,9 +2951,6 @@ function applyProgramCommand({ state, profile, command, now }) {
       };
       break;
     }
-    case "setProgramGoalMirror":
-      next = { ...current, goal: validated.goal };
-      break;
     case "setManualRunCompletion":
       next = setManualRunCompletion(current, validated, now);
       break;

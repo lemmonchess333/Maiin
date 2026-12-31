@@ -257,7 +257,13 @@ describe("goDeeperRows", () => {
         trend({}),
         trend({ key: "calories", value: "2,248", unit: "kcal", page: "food" }),
         trend({ key: "protein", value: "164", unit: "g", page: "food" }),
-        trend({ key: "10k", value: "48:35", unit: undefined, page: "running" }),
+        trend({
+          key: "prediction",
+          label: "10K prediction",
+          value: "48:35",
+          unit: "10K",
+          page: "running",
+        }),
       ],
     });
     expect(rows.lifting).toMatchObject({ value: "3" });
@@ -277,12 +283,24 @@ describe("goDeeperRows", () => {
     });
   });
 
-  it("calls the 10K a prediction on the row when it is all there is", () => {
+  it("calls a prediction one on the row when it is all there is", () => {
     const rows = goDeeperRows({
       ...NOTHING,
-      trends: [trend({ key: "10k", value: "48:35", page: "running" })],
+      trends: [
+        trend({
+          key: "prediction",
+          label: "5K prediction",
+          value: "23:18",
+          unit: "5K",
+          page: "running",
+        }),
+      ],
     });
-    expect(rows.running!.detail).toBe("10K prediction");
+    expect(rows.running).toMatchObject({
+      detail: "5K prediction",
+      unit: "5K",
+      said: "5K prediction 23:18",
+    });
   });
 
   it("falls back to the page's own line, and leaves out what it cannot say", () => {

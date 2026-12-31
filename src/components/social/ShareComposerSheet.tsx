@@ -5,15 +5,12 @@ import { haptic } from "@/lib/haptic";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
 import { useAuthActions, useAuthUser, useUid } from "@/lib/auth";
-import { postActivity } from "@/lib/socialApi";
-import { recordSharedActivity } from "@/lib/sessionDelete";
 import { useWordFilter } from "@/hooks/useWordFilter";
 import ShareSheetBody from "./ShareSheetBody";
 import { AUDIENCE_ANSWERS, DONT_SHARE } from "./shareAnswers";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
 import {
   closeCompose,
-  drainQueue,
   resolveCompose,
   shareComposerState,
   subscribeShareComposer,
@@ -37,10 +34,6 @@ const WAIT_MS = 1500;
  * shareComposer singleton — opens when a finish screen's "Share this
  * session" calls `compose()` for a one-off post. Automatic sharing never
  * opens it: the finish screen posts with the saved default directly.
- *
- * Doubles as the place where the offline share queue is drained: when
- * the user comes back online, any postActivity calls that were queued
- * while offline replay here.
  */
 export default function ShareComposerSheet() {
   const [state, setState] = useState(shareComposerState);
@@ -73,42 +66,6 @@ export default function ShareComposerSheet() {
       }),
     []
   );
-
-  // Drain the offline share queue when we come back online.
-  // Scoped to the current user — items queued under a different
-  // uid stay in the queue for that user's next sign-in.
-  useEffect(() => {
-    if (!isOnline || !uid) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        await drainQueue(uid, async (payload, source) => {
-          const activityId = await postActivity(
-            payload as Parameters<typeof postActivity>[0]
-          );
-          /* Queued items carry their source since the delete-link fix; a
-             drained post records the same marker an online post would, so
-             an offline share is deletable later exactly like an online
-             one. Legacy items without a source drain as before and simply
-             leave no link. recordSharedActivity is best-effort inside —
-             a failed marker must NOT re-queue an already-successful post,
-             which is also why it sits after postActivity resolves. */
-          if (source) {
-            await recordSharedActivity(uid, source, activityId);
-          }
-          // Passed back so an Undo can delete this post by its id, without
-          // depending on the link above having been written.
-          return activityId;
-        });
-        if (cancelled) return;
-      } catch {
-        /* swallow — anything that fails stays queued for next drain */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [isOnline, uid]);
 
   useEffect(() => {
     if (state.open && state.uid && state.uid !== uid) {

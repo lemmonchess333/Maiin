@@ -154,7 +154,6 @@ const HYBRID: Partial<UserProfile> = {
 
 const programme = (overrides: Partial<ProgramState> = {}): ProgramState =>
   ({
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 4,
     splitType: "ppl",

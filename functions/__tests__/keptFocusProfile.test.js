@@ -26,7 +26,6 @@ const NOW = Date.parse("2026-12-01T12:00:00Z");
 
 function planWithBlock() {
   return {
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 9,
     splitType: "upper_lower",

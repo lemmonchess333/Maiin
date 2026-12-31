@@ -892,6 +892,42 @@ it("a workout saved offline leaves the records for the next session to rebuild",
   expect(readDoc(path)?.map).toEqual(stored);
 });
 
+it("a workout still being sent says so, and saves its records once it lands", async () => {
+  // Saved on this phone with the server slow to answer (`sending`): the
+  // finished session is up, and its records wait for the answer rather
+  // than being marked stale, as a workout finished offline marks them.
+  h.user = { uid: "pr-user" };
+  const path = "users/pr-user/stats/prMap";
+  seedFirestore({
+    [path]: { revision: 3, map: {}, sessionCounts: {}, volumeBest: {} },
+  });
+  let settle!: (outcome: "synced" | "failed") => void;
+  const sync = new Promise<"synced" | "failed">((resolve) => {
+    settle = resolve;
+  });
+  await act(async () => {
+    openSession(
+      vi.fn<CompleteDay>(async () => ({ ...receipt(sync), sending: true }))
+    );
+  });
+  for (let i = 0; i < 3; i++) logOutstandingSet(0);
+  fireEvent.click(await screen.findByRole("button", { name: "Save workout" }));
+  await vi.waitFor(() =>
+    expect(screen.getByText("Saved on this phone · syncing")).toBeVisible()
+  );
+  expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+  expect(readDoc(path)).toMatchObject({ revision: 3 });
+  await act(async () => settle("synced"));
+  expect(screen.getByText("Saved")).toBeVisible();
+  await vi.waitFor(() =>
+    expect(readDoc(path)).toMatchObject({
+      invalidated: false,
+      revision: 4,
+      sessionCounts: { "Test exercise": 1 },
+    })
+  );
+});
+
 it("dates a session's records by the day it started, as its workout is", async () => {
   // G4-51: records were dated as each set was logged and the workout by
   // the day it started (Lift3), so a best set at 00:05 in a session begun
@@ -1927,7 +1963,7 @@ describe("WorkoutSession — warm-ups are optional", () => {
   it("shows warm-up rest duration on warm-up sets and collapses completed warm-ups once working sets start", () => {
     openSession(writer(), vi.fn(), squat);
     expect(
-      screen.getByRole("button", { name: "Rest timer for Barbell Squat: 45 s" })
+      screen.getByRole("button", { name: "Rest timer for Barbell Squat: 0:45" })
     ).toBeInTheDocument();
     // Tick all three warm-ups in order.
     for (let i = 0; i < 3; i++) {

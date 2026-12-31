@@ -5,7 +5,8 @@ import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { useSavedRuns } from "@/hooks/useSavedRuns";
 import type { ProgramState } from "./programTypes";
 import { datedRuns, RECENT_RUN_SCAN_LIMIT } from "./fetchRecentLayoff";
-import type { DatedWorkout } from "./liftLayoff";
+import { type DatedWorkout, WELCOME_BACK_DAYS } from "./liftLayoff";
+import { absenceFromDays, runSessionDays } from "./layoffDetection";
 import { runningPlan } from "./runReturn";
 import {
   assessTrainingReturn,
@@ -38,7 +39,7 @@ export function useTrainingReturn(input: {
   todayKey: string;
   /** The logged lifts Home holds (`useWorkouts`). */
   workouts: readonly DatedWorkout[];
-}): TrainingReturn {
+}): TrainingReturn & { runPending: "history" | "confirmation" | null } {
   const { profile, programState, programLoading, todayKey, workouts } = input;
   const running = useMemo(
     () => runningPlan(profile, programState, todayKey),
@@ -47,13 +48,34 @@ export function useTrainingReturn(input: {
   const lifting = useMemo(() => liftingPlan(profile), [profile]);
   const read = useSavedRuns(running === "none" ? null : RETURN_WINDOW);
   return useMemo(() => {
-    const assessment = assessTrainingReturn({
-      workouts,
-      runs: programLoading || !read.evidenceReady ? null : datedRuns(read.runs),
-      todayKey,
-      lifting,
-      running,
-    });
+    const runs = datedRuns(read.runs);
+    // A cached gap may briefly hold the run slot, never qualify a welcome.
+    // A recent cached run, a failed read or an offline phone needn't wait.
+    let runPending: "history" | "confirmation" | null = null;
+    if (
+      running === "free" &&
+      !read.evidenceReady &&
+      !read.failed &&
+      navigator.onLine !== false
+    ) {
+      if (read.loading) runPending = "history";
+      else if (
+        (absenceFromDays(runSessionDays(runs), todayKey).daysAway ?? 0) >=
+        WELCOME_BACK_DAYS
+      ) {
+        runPending = "confirmation";
+      }
+    }
+    const assessment = {
+      ...assessTrainingReturn({
+        workouts,
+        runs: programLoading || !read.evidenceReady ? null : runs,
+        todayKey,
+        lifting,
+        running,
+      }),
+      runPending,
+    };
     // Use the same confirmed, counted history as the absence. Never
     // name a flagged entry or a different run from an earlier date.
     if (assessment.run.offer !== "easy-run") return assessment;
@@ -69,6 +91,8 @@ export function useTrainingReturn(input: {
   }, [
     workouts,
     programLoading,
+    read.failed,
+    read.loading,
     read.evidenceReady,
     read.runs,
     todayKey,

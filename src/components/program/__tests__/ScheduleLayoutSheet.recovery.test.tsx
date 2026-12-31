@@ -125,7 +125,6 @@ describe("Your week, saving", () => {
     press("Save and rebuild");
     await waitFor(() => expect(callbacks.onClose).toHaveBeenCalledTimes(1));
     expect(callbacks.regenerateProgram).toHaveBeenCalledWith(
-      undefined,
       5,
       expect.objectContaining({
         weekSchedule: expect.arrayContaining([{ day: 2, type: "lift" }]),

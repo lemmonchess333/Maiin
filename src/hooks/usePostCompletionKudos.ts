@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { getFeed, toggleKudos } from "@/lib/socialApi";
+import { getFeed, giveHighFive } from "@/lib/socialApi";
 import { readString, writeString } from "@/lib/localStore";
 import {
   pickKudosCandidate,
@@ -31,6 +31,8 @@ import {
  *  - uid-scoped storage key (no cross-account leakage on a shared device).
  *  - Fails silent: a feed-read error just means no prompt, never an error UI.
  *  - Never offered to a restricted account (S4e), which cannot give props.
+ *  - Only ever gives: the feed read does not say whether this person already
+ *    gave props to the session it offers, so a toggle here took them back.
  */
 function storageKey(uid: string): string {
   return `tropos.kudosPrompt.${uid}`;
@@ -81,7 +83,7 @@ export function usePostCompletionKudos(opts: {
     setSending(true);
     haptic("light");
     try {
-      await toggleKudos(
+      await giveHighFive(
         candidate.activityId,
         uid,
         fromName ? { fromName } : undefined

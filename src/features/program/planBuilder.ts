@@ -437,10 +437,10 @@ export interface PlanBuilderOutput {
     pullUps?: PullUps;
     /** The race-setup answer on the leg trim (Lift4 (10)). */
     raceLegTrim?: boolean;
-    // Pgm4: nutrition phase lives on profile.program.goal — that's what
-    // every macro/calorie consumer reads (phaseNutrition, useEffectiveTargets,
-    // calorieBalance, …), NOT programState.goal. Emit it so a phase change in
-    // the unified editor actually moves the user's targets. The CF write is
+    // Pgm4: the nutrition phase is profile.program.goal, which every
+    // macro/calorie consumer reads (phaseNutrition, useEffectiveTargets,
+    // calorieBalance, …). Emit it so a phase change in the unified editor
+    // actually moves the user's targets. The CF write is
     // merge:true on a nested map, so this updates goal while preserving the
     // existing currentPhase. (The deleted ProgramSettingsPanel
     // synced this via regenerateProgram → updateProfile; the new path must
@@ -1686,7 +1686,7 @@ function recoveryAgain(
   const behind = recoveringFromNow(input);
   if (!behind) return null;
   const runDays = rebuiltWeekFromToday(
-    { ...input.existingState, recentRuns: input.recentRuns },
+    { ...input.existingState, recentRuns: input.recentRuns ?? null },
     scheduleRecoveryWeekV2({
       weekSchedule,
       weekStart,
@@ -1803,14 +1803,6 @@ function buildRunPlan(
       record: input.existingState ?? null,
       runner,
       goal,
-      runWalk: continuing ? existing.runWalk : undefined,
-      // Run24 (8): the first week a 40-minute run let quality in is the
-      // runner's, kept through a change of goal as the level is (Eng2
-      // call 1).
-      qualityFrom:
-        input.preserveHistory && existing?.mode === "rolling"
-          ? existing.qualityFrom
-          : undefined,
       planWeek: waited
         ? 0
         : (continuing ? (existing.currentWeek ?? 0) : startWeek) +
@@ -1832,7 +1824,6 @@ function buildRunPlan(
             (run) => continuing || !isNotThisWeek(run)
           ),
           manualCompletions: input.existingState?.manualCompletions,
-          recentRuns: input.recentRuns,
           ...(!continuing && { isNewPlan: true }),
         },
       }),
@@ -1855,7 +1846,7 @@ function buildRunPlan(
       today: input.currentDate,
       prior:
         existing?.mode === "starter"
-          ? { ...input.existingState, recentRuns: input.recentRuns }
+          ? { ...input.existingState, recentRuns: input.recentRuns ?? null }
           : undefined,
       carry: existing?.mode === "starter" ? existing : undefined,
     });
@@ -2329,7 +2320,6 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
   });
 
   const programState: ProgramState = {
-    goal: input.nutritionPhase,
     /* LIFT-EV-02 (owner decision 2026-08-09): a fresh plan opens in
        "progression" — the engine's own lifecycle vocabulary (rollover
        writes "progression"/"deload", programEngine ~line 2695) — instead

@@ -3,6 +3,7 @@ import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatLoad } from "@/lib/liftLoad";
+import { finishTimeLabel } from "@/lib/runLabels";
 import type {
   LiftExample,
   MacroExample,
@@ -18,12 +19,14 @@ import {
   formatDayMonthYear,
   keepHyphens,
 } from "@/utils/formatters";
+import GhostRoute from "./GhostRoute";
 import HistoryLine from "./HistoryLine";
 import ProLeadCard from "./ProLeadCard";
 import TargetSteps from "./TargetSteps";
 import {
   SAMPLE_LIFT,
   SAMPLE_MACROS,
+  SAMPLE_RACE_TIMES,
   SAMPLE_RACE_WEEKS,
   SAMPLE_TARGET,
 } from "./proSamples";
@@ -61,6 +64,10 @@ export default function ProJobLead({
       return <RaceLead race={examples.race} loading={loading} />;
     case "training_macros":
       return <MacroLead macros={examples.macros} loading={loading} />;
+    case "race_times":
+      return <RaceTimesLead />;
+    case "live_ghost":
+      return <GhostLead />;
     case "long_charts":
       return <LiftLead lift={examples.lift} loading={loading} />;
     default:
@@ -239,6 +246,50 @@ export function RaceLead({
         {race
           ? "Pro plans every week from here to race day."
           : "Pro plans every week from the second to race day."}
+      </Reading>
+    </ProLeadCard>
+  );
+}
+
+/** A runner ahead of their best on a route. Always the sample: finding this
+ *  person's own route would read weeks of their runs with every trace. */
+function RaceTimesLead() {
+  return (
+    <ProLeadCard name="race_times" kicker="From a 5K in 25:00" sample>
+      <dl>
+        {SAMPLE_RACE_TIMES.map(({ race, seconds }) => (
+          <div
+            key={race}
+            className="row-divider flex flex-wrap items-baseline justify-between gap-x-3 py-2 first:pt-0 [--row-start:0px] [--row-end:0px]"
+          >
+            <dt className="text-sm text-muted-foreground">{race}</dt>
+            <dd className="ml-auto text-h3 font-bold text-foreground font-figure">
+              {finishTimeLabel(seconds)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <Reading>
+        Worked out from a race, time trial or tempo you run, or a time you set.
+        The 5K is free.
+      </Reading>
+    </ProLeadCard>
+  );
+}
+
+function GhostLead() {
+  return (
+    <ProLeadCard name="live_ghost" kicker="A route you’ve run before" sample>
+      <p className="text-3xl font-extrabold leading-none text-foreground font-figure">
+        14 s{" "}
+        <span className="text-sm font-medium text-muted-foreground">
+          ahead of your best
+        </span>
+      </p>
+      <GhostRoute />
+      <Reading>
+        Your best run follows the route with you, and the voice says the gap as
+        you go. Watching it back after a run is free.
       </Reading>
     </ProLeadCard>
   );

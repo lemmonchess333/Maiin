@@ -21,6 +21,7 @@ import {
   readString,
   readStringChecked,
   remove,
+  removeKeysForUid,
   scopedKey,
   writeJson,
   writeString,
@@ -187,5 +188,37 @@ describe("storage unreachable (the getter itself throws — site data blocked)",
         delete (globalThis as { localStorage?: unknown }).localStorage;
       }
     }
+  });
+});
+
+describe("removeKeysForUid", () => {
+  it("clears every key and session entry that holds the account's id, and no other", () => {
+    const keys = (id: string) => [
+      `tropos-weight-queue:${id}`,
+      `tropos-water-action:${id}:drink-1`,
+      `${id}:tropos.lifting.customExercises`,
+      `tropos.onboarding.draft.${id}`,
+      `tropos.racePacing.${id}.10k.2027-03-14`,
+      `tropos.kudosPrompt.${id}`,
+      `tropos.firstRun.trialOfferViewed.${id}`,
+    ];
+    const session = (id: string) => [
+      `tropos.trialOffer.webCheckout.${id}`,
+      `tropos.review.elig:${id}:2026-W53`,
+    ];
+    // The second account's id begins with the first's.
+    for (const id of ["u1", "u1b"]) {
+      keys(id).forEach((key) => localStorage.setItem(key, "x"));
+      session(id).forEach((key) => sessionStorage.setItem(key, "x"));
+    }
+    localStorage.setItem("tropos-dark-mode", "true");
+    removeKeysForUid("u1");
+    expect(Object.keys({ ...localStorage }).sort()).toEqual(
+      [...keys("u1b"), "tropos-dark-mode"].sort()
+    );
+    expect(Object.keys({ ...sessionStorage }).sort()).toEqual(
+      session("u1b").sort()
+    );
+    sessionStorage.clear();
   });
 });

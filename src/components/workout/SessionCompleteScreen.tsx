@@ -104,7 +104,7 @@ interface SessionCompleteScreenProps {
   sessionVariant?: "express45" | "express30" | "easier_today" | "time_budget";
   completing: boolean;
   saved?: boolean;
-  saveStatus?: "queued" | "synced" | "needs-attention";
+  saveStatus?: "queued" | "sending" | "synced" | "needs-attention";
   planContext?: { next: string };
   /** The saved session's feed post. The finish screen asks once, posts
    *  automatically, or offers the one-off share (`SessionShareRow`). */
@@ -202,11 +202,13 @@ export default function SessionCompleteScreen({
     ? "Saving workout…"
     : saveStatus === "queued"
       ? "Waiting to sync"
-      : saveStatus === "needs-attention"
-        ? "Needs attention · your session is here to retry"
-        : saved
-          ? "Saved"
-          : "Not saved yet";
+      : saveStatus === "sending"
+        ? "Saved on this phone · syncing"
+        : saveStatus === "needs-attention"
+          ? "Needs attention · your session is here to retry"
+          : saved
+            ? "Saved"
+            : "Not saved yet";
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const detailsRef = useRef<HTMLDetailsElement>(null);

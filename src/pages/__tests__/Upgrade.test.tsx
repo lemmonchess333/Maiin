@@ -278,13 +278,13 @@ describe("Upgrade — CTA copy reflects selected plan", () => {
     expect(screen.getByText("Start Pro · £39.99/yr")).toBeTruthy();
   });
 
-  it("CTA flips to 'Start Pro · £8.99/mo' after selecting Monthly", () => {
+  it("CTA flips to 'Start Pro · £6.99/mo' after selecting Monthly", () => {
     renderPlans();
     const monthly = screen
       .getAllByRole("radio")
       .find((r) => r.textContent?.includes("Monthly"))!;
     fireEvent.click(monthly);
-    expect(screen.getByText("Start Pro · £8.99/mo")).toBeTruthy();
+    expect(screen.getByText("Start Pro · £6.99/mo")).toBeTruthy();
   });
 
   it("disclosure flips between the yearly and monthly price with the selected plan", () => {
@@ -301,7 +301,7 @@ describe("Upgrade — CTA copy reflects selected plan", () => {
     fireEvent.click(monthly);
     expect(
       screen.getByText(
-        "£8.99 a month. Renews automatically until cancelled. Cancel any time."
+        "£6.99 a month. Renews automatically until cancelled. Cancel any time."
       )
     ).toBeTruthy();
   });
@@ -460,7 +460,14 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
             .querySelector("[data-pro-picture]")
             ?.getAttribute("data-pro-picture") ?? null
       )
-    ).toEqual(["ai_meals", "long_charts", "readiness", "race_plan"]);
+    ).toEqual([
+      "ai_meals",
+      "long_charts",
+      "readiness",
+      "race_times",
+      "live_ghost",
+      "race_plan",
+    ]);
     expect(rows[0].textContent).toContain(
       `A photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro}\u00A0a\u00A0day.`
     );
@@ -527,8 +534,8 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
 
   it("puts the year's monthly figure and saving under the price it bills", () => {
     renderPage();
-    const price = screen.getByText("£8.99 a month or £39.99 a year");
-    const year = screen.getByText("The year is £3.33 a month. Save 63%");
+    const price = screen.getByText("£6.99 a month or £39.99 a year");
+    const year = screen.getByText("The year is £3.33 a month. Save 52%");
     expect(
       price.compareDocumentPosition(year) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
@@ -559,6 +566,8 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       // Run27 (18): the ultras are Pro after week 1 too.
       "Half marathon, marathon and ultra plans beyond week 1",
       "Macros that shift with your training",
+      "Predicted times for a 10K, half marathon and marathon",
+      "Racing your best live when you repeat a route or race",
       // The owner, 18 November: the score's number is free; its 12-week
       // chart, average and details are Pro. Q16 took the minutes-based
       // training load chart out of them, so the line names what is there.
@@ -617,7 +626,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       screen.getByRole("button", { name: "Back to the Pro overview" })
     );
     expect(
-      screen.getByText("7 days free, then £8.99 a month")
+      screen.getByText("7 days free, then £6.99 a month")
     ).toBeInTheDocument();
   });
 
@@ -718,7 +727,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
   it("shows a post-trial user the prices instead of a trial promise", () => {
     renderPage();
     expect(
-      screen.getByText("£8.99 a month or £39.99 a year")
+      screen.getByText("£6.99 a month or £39.99 a year")
     ).toBeInTheDocument();
     expect(screen.queryByText("No payment due today")).toBeNull();
   });
@@ -758,6 +767,32 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     expect(screen.getAllByRole("img")[0].getAttribute("aria-label")).toMatch(
       /^Sample: a meal photo/
     );
+  });
+
+  it("from Progress's locked times, the race times lead, as an example", () => {
+    renderPage("/upgrade?from=race_times");
+    expect(
+      screen.getByRole("heading", { name: "See your time for every race" })
+    ).toBeInTheDocument();
+    const lead = screen.getByRole("region", {
+      name: "Sample: From a 5K in 25:00",
+    });
+    expect(lead).toHaveTextContent(
+      "5K25:0010K52:07Half marathon1:55:00Marathon3:59:47"
+    );
+    expect(lead).toHaveTextContent("The 5K is free.");
+  });
+
+  it("from the Run page's line, racing your best leads, as an example", () => {
+    renderPage("/upgrade?from=live_ghost");
+    expect(
+      screen.getByRole("heading", { name: "Race your best run, live" })
+    ).toBeInTheDocument();
+    const lead = screen.getByRole("region", {
+      name: "Sample: A route you’ve run before",
+    });
+    expect(lead).toHaveTextContent("14 s ahead of your best");
+    expect(lead).toHaveTextContent("Watching it back after a run is free.");
   });
 
   it("carries the legal links on the offer beat too (Guideline 3.1.2)", () => {

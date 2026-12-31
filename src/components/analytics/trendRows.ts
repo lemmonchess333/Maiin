@@ -170,19 +170,25 @@ export function nutritionRows({
 }
 
 export function predictionRow({
-  tenKSeconds,
+  distance,
+  seconds,
   source,
 }: {
-  /** The predicted 10K, or null with no benchmark to predict from. */
-  tenKSeconds: number | null;
+  /** The one shown here: the 10K, or a free account's 5K
+   *  (`overviewPrediction`). */
+  distance: "5k" | "10k";
+  /** Its predicted time, or null with no benchmark to predict from. */
+  seconds: number | null;
   source: string | null | undefined;
 }): TrendRow | null {
-  if (tenKSeconds === null || !(tenKSeconds > 0)) return null;
+  if (seconds === null || !(seconds > 0)) return null;
+  const name = distance === "10k" ? "10K" : "5K";
   return {
-    key: "10k",
-    label: "10K prediction",
+    key: "prediction",
+    label: `${name} prediction`,
     detail: (source && PREDICTION_SOURCE[source]) || "Estimated",
-    value: finishTimeLabel(tenKSeconds),
+    value: finishTimeLabel(seconds),
+    unit: name,
     color: dataColour("running"),
     page: "running",
   };

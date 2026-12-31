@@ -251,6 +251,18 @@ export function firstHardBack(
   );
 }
 
+/**
+ * Whether a run goes by feel, with no pace to hit: the first hard one back
+ * (`firstHardBack`), whatever kind it is. Only a tempo at the runner's own
+ * goal pace (`racePaceWorkFor`) keeps its pace: that one is the race's, and
+ * the rest come from a fitness of before the break.
+ */
+export const goesByFeel = (
+  state: KeptRunWeeks | null | undefined,
+  run: ScheduledRunDay | null | undefined,
+  racePace: { kind: string } | null | undefined
+): boolean => racePace?.kind !== "tempo" && firstHardBack(state, run);
+
 const isHardSession = (day: KeptRunDay) => {
   const type = templateOf(day.userOverride || day.templateId || "")?.type;
   return type === "tempo" || type === "intervals";

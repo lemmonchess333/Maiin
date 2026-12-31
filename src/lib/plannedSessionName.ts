@@ -22,7 +22,7 @@ import type {
 export function templateOfRunDay(runDay: ScheduledRunDay | null) {
   return runDay
     ? RUN_TEMPLATES.find(
-        (t) => t.id === (runDay.userOverride ?? runDay.templateId)
+        (t) => t.id === (runDay.userOverride || runDay.templateId)
       )
     : undefined;
 }

@@ -64,34 +64,60 @@ test.describe("Responsive — authenticated fragile routes (390px)", () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  // A 12 mini or an SE. Beside the calorie wheel, three-figure grams left cut
-  // "Protein" to "Prot…" and put their "left" on a second line.
-  test("Home: the food card's macros keep one line each at 375px", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("", { waitUntil: "domcontentloaded" });
-    const macros = page
-      .getByRole("region", { name: "Today’s food" })
-      .locator("[data-macro]");
-    await expect(macros.first()).toContainText(/\d{3}g left/);
-    const broken = await macros.evaluateAll((tiles) =>
-      tiles.flatMap((tile) => {
-        const name = tile.querySelector<HTMLElement>(".truncate")!;
-        const figure = tile.querySelector("[data-macro-unit]")!.parentElement!;
-        const word = figure.nextElementSibling!;
-        const oneLine =
-          Math.abs(
-            word.getBoundingClientRect().bottom -
-              figure.getBoundingClientRect().bottom
-          ) < 8;
-        return oneLine && name.scrollWidth <= name.clientWidth
-          ? []
-          : [tile.textContent];
-      })
-    );
-    expect(broken).toEqual([]);
-  });
+  // Beside the calorie wheel a macro's column is about 70 px. Three-figure
+  // grams once cut "Protein" to "Prot…"; and with the word beside its figure,
+  // "125g left" held one line where "of 140g" took two, so switching between
+  // left and logged moved the lines (owner's recording, 31 December 2026).
+  // 375 is a 12 mini or an SE, 393 an iPhone 15. This account has logged
+  // nothing, and "0g of 140g" is short enough for one line at 375, so 393 is
+  // the width that catches the word going back beside its figure.
+  for (const width of [375, 393]) {
+    test(`Home: the food card's macros keep their places between left and logged at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto("", { waitUntil: "domcontentloaded" });
+      const food = page.getByRole("region", { name: "Today’s food" });
+      const macros = food.locator("[data-macro]");
+      await expect(macros).toHaveCount(3);
+      /** Where each macro's four lines start, down from the card's top, and
+       *  whether its name is whole. */
+      const lines = () =>
+        food.evaluate((card) =>
+          [...card.querySelectorAll("[data-macro]")].map((tile) => {
+            const name = tile.querySelector<HTMLElement>(".truncate")!;
+            const figure =
+              tile.querySelector("[data-macro-unit]")!.parentElement!;
+            const bar = tile.querySelector("[data-macro-bar]")!;
+            const top = (el: Element) =>
+              Math.round(
+                el.getBoundingClientRect().top -
+                  card.getBoundingClientRect().top
+              );
+            return {
+              name: top(name),
+              nameWhole: name.scrollWidth <= name.clientWidth,
+              figure: top(figure),
+              word: top(figure.nextElementSibling!),
+              bar: top(bar),
+            };
+          })
+        );
+
+      for (const macro of await macros.all())
+        await expect(macro).toHaveText(/\d+g left$/);
+      await expect(macros.first()).toHaveText(/\d{3}g left$/);
+      const left = await lines();
+      expect(left[0].nameWhole).toBe(true);
+      expect(left).toEqual([left[0], left[0], left[0]]);
+
+      await macros.first().click();
+      // Only the new words: the old ones are gone once the switch is over.
+      for (const macro of await macros.all())
+        await expect(macro).toHaveText(/^\D+\d+g of \d+g$/);
+      await expect.poll(lines).toEqual(left);
+    });
+  }
 
   test("Food: no horizontal overflow, bottom nav present", async ({ page }) => {
     await page.goto("food", { waitUntil: "domcontentloaded" });

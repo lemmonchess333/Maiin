@@ -217,7 +217,7 @@ describe("starting the plan again around a marathon", () => {
       if (liftDays === 4)
         schedule.find((day) => day.type === "rest")!.type = "lift";
       await act(async () => {
-        await result.current.regenerateProgram(undefined, liftDays, {
+        await result.current.regenerateProgram(liftDays, {
           weekSchedule: schedule,
         });
       });

@@ -8,7 +8,9 @@ export interface SavedProgrammeCompletion {
   context: Omit<ProgrammeCompletionContext, "progression"> & {
     progression?: StoredSessionProgression;
   };
-  policy: Pick<ProgramState, "goal" | "settings" | "trainingBlock">;
+  /** A session saved before 31 December 2026 has the calorie goal here too.
+   *  It is not compared: nothing the goal decides is in the plan's lifts. */
+  policy: Pick<ProgramState, "settings" | "trainingBlock">;
   committedExercises: ProgramState["workouts"][number]["exercises"];
 }
 
@@ -137,11 +139,8 @@ export function sessionStillInPlan(
   if (!context.progression) return null;
   const day = state.workouts[context.dayIndex];
   if (
-    !sameStoredValue(saved.policy, {
-      goal: state.goal,
-      settings: state.settings,
-      trainingBlock: state.trainingBlock,
-    }) ||
+    !sameStoredValue(saved.policy.settings, state.settings) ||
+    !sameStoredValue(saved.policy.trainingBlock, state.trainingBlock) ||
     state.weekNumber !== context.weekNumber ||
     state.trainingBlock?.id !== context.trainingBlockId ||
     workoutCompletionDayIdentity(day) !== context.dayIdentity ||
@@ -270,7 +269,12 @@ export async function commitWorkoutCompletion(
   const workoutRef = doc(db, "users", uid, "workouts", workoutId);
   const programRef = doc(db, "users", uid, "programState", "current");
   return runTransaction(db, async (transaction) => {
-    const existing = await transaction.get(workoutRef);
+    // Read together: one after the other was a trip to the server each, on
+    // the tap that ends a workout.
+    const [existing, snapshot] = await Promise.all([
+      transaction.get(workoutRef),
+      completion ? transaction.get(programRef) : null,
+    ]);
     assertOwner();
     if (existing.exists()) {
       if (options.invalidateRecords) invalidateLiftRecords(transaction, uid);
@@ -278,9 +282,7 @@ export async function commitWorkoutCompletion(
     }
     let next: ProgramState | null = null;
     let programmeCompletion: SavedProgrammeCompletion | undefined;
-    if (completion) {
-      const snapshot = await transaction.get(programRef);
-      assertOwner();
+    if (completion && snapshot) {
       const state = snapshot.data() as ProgramState | undefined;
       if (completionLandsOn(state, completion, workoutId)) {
         const progressed = completion.progression
@@ -299,7 +301,6 @@ export async function commitWorkoutCompletion(
               progression: storeSessionProgression(completion.progression),
             },
             policy: {
-              goal: state.goal,
               settings: state.settings,
               trainingBlock: state.trainingBlock,
             },

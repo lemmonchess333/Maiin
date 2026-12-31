@@ -146,7 +146,6 @@ describe("onboarding preview and commit plan", () => {
         today
       );
       expect(plan.programState.primaryGoal).toBe(primaryGoal);
-      expect(plan.programState.goal).toBe("recomp");
       expect(plan.programState.workouts).toHaveLength(4);
     }
   );

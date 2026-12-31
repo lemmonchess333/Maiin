@@ -17,6 +17,8 @@
  * (`localStorageUidScoping.test.ts` checks every call site).
  */
 
+import { keyHasPart, removeSessionKeysFor } from "@/lib/sessionStore";
+
 function store(): Storage | null {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;
@@ -152,9 +154,9 @@ export function scopedKey(base: string, uid: string): string {
 }
 
 /**
- * Remove every localStorage entry scoped to `uid` (whether suffix `:<uid>`,
- * middle segment `:<uid>:`, URI-encoded `:<encodeURIComponent(uid)}:`, or
- * prefix `<uid>:`). On confirmed deletion also remove this owner's rows
+ * Remove every entry scoped to `uid`, the session's own store included: one
+ * whose key has it, or its URI-encoded form, as a whole part
+ * (`keyHasPart`). On confirmed deletion also remove this owner's rows
  * from the specified shared queues. Never clear a whole queue on error.
  * A false result lets the caller report incomplete device cleanup.
  */
@@ -163,6 +165,7 @@ export function removeKeysForUid(
   sharedQueues: readonly string[] = []
 ): boolean {
   if (!uid) return false;
+  removeSessionKeysFor(uid);
   const s = store();
   if (!s) return false;
   let cleared = true;
@@ -171,14 +174,7 @@ export function removeKeysForUid(
   try {
     for (let i = 0; i < s.length; i++) {
       const key = s.key(i);
-      if (
-        key !== null &&
-        (key.endsWith(`:${uid}`) ||
-          key.endsWith(`:${encoded}`) ||
-          key.includes(`:${uid}:`) ||
-          key.includes(`:${encoded}:`) ||
-          key.startsWith(`${uid}:`))
-      ) {
+      if (key !== null && (keyHasPart(key, uid) || keyHasPart(key, encoded))) {
         toRemove.push(key);
       }
     }

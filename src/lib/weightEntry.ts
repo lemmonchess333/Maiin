@@ -12,6 +12,7 @@ import {
   type Transaction,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { decimalPoint } from "@/lib/decimalText";
 import { lbToKg } from "@/lib/weightUnits";
 import {
   addLocalDays,
@@ -29,7 +30,6 @@ import {
 } from "@/lib/bodyweightLogs";
 import { readString, writeString, remove, scopedKey } from "@/lib/localStore";
 import { notePlanMoved } from "@/lib/deficitStopped";
-import { resolveProgramGoalMirror } from "@/lib/resolveProgramGoalMirror";
 import type { FitnessGoal } from "@/lib/tdee";
 
 export function parseWeightEntry(
@@ -37,7 +37,7 @@ export function parseWeightEntry(
   unit: "kg" | "lbs"
 ): number | null {
   if (!/^\d+(?:[.,]\d+)?$/.test(value.trim())) return null;
-  const amount = Number(value.trim().replace(",", "."));
+  const amount = Number(decimalPoint(value));
   const kg = unit === "lbs" ? lbToKg(amount) : amount;
   return Number.isFinite(kg) && kg >= 20 && kg <= 350 ? kg : null;
 }
@@ -53,8 +53,6 @@ interface WeightReceipt {
   mirror: Record<string, unknown> | null;
   targetCalories: number | null;
   goal: string | null;
-  /** The lifting plan's copy of the goal, where this entry changed it. */
-  liftGoalBefore?: FitnessGoal;
 }
 
 /** Whether the stored value still holds everything `written` put there: a
@@ -184,7 +182,6 @@ export async function saveWeightEntry(
     );
   const ref = doc(db, "users", uid, "bodyweightLogs", date);
   const profileRef = doc(db, "users", uid);
-  const programRef = doc(db, "users", uid, "programState", "current");
   const today = date === localDateString();
   const newest = today
     ? date
@@ -228,15 +225,7 @@ export async function saveWeightEntry(
       counts || loss
         ? weighedPlan(current, loss, counts ? kg : Number(current.weightKg))
         : null;
-    // The goal is stored twice, on the profile and on the lifting plan
-    // (`resolveProgramGoalMirror`), so a plan that moves writes both.
     const goal = goalMovedTo({ mirror } as WeightReceipt);
-    const liftGoalBefore = goal
-      ? ((await tx.get(programRef)).data()?.goal as FitnessGoal | undefined)
-      : undefined;
-    const liftGoal = goal
-      ? resolveProgramGoalMirror(goal, liftGoalBefore)
-      : null;
     const profileBefore = Object.fromEntries(
       Object.keys(mirror ?? {}).map((k) => [k, current[k] ?? null])
     );
@@ -246,7 +235,6 @@ export async function saveWeightEntry(
       mirror,
       targetCalories: current.targetCalories ?? null,
       goal: current.program?.goal ?? null,
-      ...(liftGoal && { liftGoalBefore }),
     };
     const kept = { ...before };
     delete kept.endedLoss;
@@ -266,7 +254,6 @@ export async function saveWeightEntry(
     });
     // Merged, so a map such as `program` keeps the keys not written here.
     if (mirror) tx.set(profileRef, asWritten(mirror), { merge: true });
-    if (liftGoal) tx.update(programRef, { goal: liftGoal });
     return editReceipt;
   });
   if (!receipt)
@@ -289,7 +276,6 @@ export async function restoreWeightEntry(
 ) {
   const ref = doc(db, "users", uid, "bodyweightLogs", date);
   const profileRef = doc(db, "users", uid);
-  const programRef = doc(db, "users", uid, "programState", "current");
   const backTo = await runTransaction(db, async (tx) => {
     if (auth.currentUser?.uid !== uid)
       throw new Error("Sign in again before undoing.");
@@ -308,9 +294,6 @@ export async function restoreWeightEntry(
       expectedReceipt ?? (row.data()?.editReceipt as WeightReceipt | undefined);
     if (!receipt)
       throw new Error("The previous weight could not be recovered.");
-    const liftGoal = goalMovedTo(receipt)
-      ? ((await tx.get(programRef)).data()?.goal as FitnessGoal | undefined)
-      : undefined;
     if (receipt.before) tx.set(ref, receipt.before);
     else tx.delete(ref);
     const current = profile.data() ?? {};
@@ -346,8 +329,6 @@ export async function restoreWeightEntry(
           );
       }
       tx.update(profileRef, restore);
-      if (receipt.liftGoalBefore && liftGoal === goalAfter)
-        tx.update(programRef, { goal: receipt.liftGoalBefore });
       return goalMovedTo(receipt) && receipt.goal;
     }
     // The profile has moved on. The weight goes back to the one before,
@@ -360,10 +341,7 @@ export async function restoreWeightEntry(
     if (typeof weight !== "number" || (!isLast && !loss)) return null;
     const plan = weighedPlan(current, loss, weight);
     if (plan) tx.set(profileRef, asWritten(plan), { merge: true });
-    const goal = goalMovedTo({ mirror: plan } as WeightReceipt);
-    const liftTo = goal && resolveProgramGoalMirror(goal, liftGoal);
-    if (liftTo) tx.update(programRef, { goal: liftTo });
-    return goal;
+    return goalMovedTo({ mirror: plan } as WeightReceipt);
   });
   if (backTo) notePlanMoved(uid, backTo);
 }

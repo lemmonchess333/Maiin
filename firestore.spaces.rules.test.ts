@@ -21,7 +21,7 @@
  */
 import { SPACE_DEFS } from "./src/features/spaces/spaceDefs";
 import { DISPLAY_NAME_MAX } from "./src/lib/displayName";
-import { describe, it, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, expect, it, beforeAll, afterAll, beforeEach } from "vitest";
 import {
   initializeTestEnvironment,
   assertFails,
@@ -31,6 +31,7 @@ import {
 import { readFileSync } from "node:fs";
 import {
   collection,
+  collectionGroup,
   doc,
   getDoc,
   getDocs,
@@ -42,6 +43,7 @@ import {
   updateDoc,
   deleteDoc,
   serverTimestamp,
+  where,
 } from "firebase/firestore";
 
 const EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST;
@@ -295,6 +297,43 @@ suite("firestore.rules — community spaces", () => {
         );
       }
     }, 30_000);
+
+    it("lists an account's own rows across every Space and circle, and no one else's", async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        for (const [path, uid] of [
+          [`spaces/${SPACE}/members/${MEMBER}`, MEMBER],
+          [`goalSpaces/circle/members/${MEMBER}`, MEMBER],
+          [`spaces/${SPACE}/members/${OTHER}`, OTHER],
+          [`goalSpaces/theirs/members/${OTHER}`, OTHER],
+        ])
+          await setDoc(doc(ctx.firestore(), path), { uid });
+      });
+      const all = collectionGroup(db(MEMBER), "members");
+      const mine = await assertSucceeds(
+        getDocs(query(all, where("uid", "==", MEMBER)))
+      );
+      expect(mine.docs.map((d) => d.ref.path).sort()).toEqual([
+        `goalSpaces/circle/members/${MEMBER}`,
+        `spaces/${SPACE}/members/${MEMBER}`,
+      ]);
+      await assertFails(getDocs(query(all, where("uid", "==", OTHER))));
+      await assertFails(getDocs(all));
+      await assertFails(
+        getDocs(
+          query(
+            collectionGroup(
+              env.unauthenticatedContext().firestore(),
+              "members"
+            ),
+            where("uid", "==", MEMBER)
+          )
+        )
+      );
+      // A circle's whole list still needs a place in that circle.
+      await assertFails(
+        getDocs(collection(db(MEMBER), "goalSpaces", "theirs", "members"))
+      );
+    });
 
     it("denies direct client updates on membership docs (identityResync owns updates)", async () => {
       await seedMember(MEMBER);

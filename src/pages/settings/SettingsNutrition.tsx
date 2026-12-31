@@ -24,7 +24,6 @@ import { profileAge } from "@/lib/age";
 import { loggedTrainingWeek } from "@/lib/targetEvidence";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { useTrainingFuelData } from "@/hooks/useTrainingFuelData";
-import { mirrorProgramGoal } from "@/lib/resolveProgramGoalMirror";
 import SettingsSection from "@/components/settings/SettingsSection";
 import NutritionSection from "@/components/settings/NutritionSection";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
@@ -182,12 +181,6 @@ function SettingsNutritionForm({
     // program fields, custom-override precedence and all. See
     // buildGoalWeightPersistPayload for the derivation rules.
     void updateProfile(payload);
-    // Mirror the derived nutrition phase into programState.goal in the same
-    // logical operation (`resolveProgramGoalMirror`). Without this the
-    // profile copy (macros) and the programState copy (lift rep scheme / header
-    // / regenerate preference) drift after a goal-weight change. Workouts and
-    // the rest of programState are left untouched (Pgm5: no silent restructure).
-    if (uid) void mirrorProgramGoal(uid, goalPlan.fitnessGoal);
   };
 
   useEffect(() => {

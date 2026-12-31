@@ -1173,7 +1173,6 @@ describe("a lift kept before the week rolled on untrained", () => {
     normalizeProgramState({
       weekNumber: 2,
       liftWeekKey: lastWeek,
-      goal: "recomp",
       currentPhase: "progression",
       splitType: "full_body",
       workouts: [

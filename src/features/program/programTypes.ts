@@ -1263,7 +1263,6 @@ export interface ActiveTrainingBlock {
 }
 
 export interface ProgramState {
-  goal: Goal;
   currentPhase: string;
   weekNumber: number;
   splitType: SplitType;
@@ -1524,12 +1523,13 @@ export interface ProgramState {
  * Top-level keys a plan used to carry that nothing reads or writes now
  * (App1 Q24): the retired fatigue shave's score, the retired adjustment
  * rule's count, the handwritten template a plan was matched to (the plan's
- * own `templateId`, never a run day's) and the retired recovery session's
- * muscles. None is on `ProgramState`.
+ * own `templateId`, never a run day's), the retired recovery session's
+ * muscles, and its copy of the calorie goal, which is the profile's alone
+ * (`getNutritionPhase`). None is on `ProgramState`.
  *
- * A one-off strip removed them from every stored plan (on 18 November
- * 2026, 0 of 8 held one), and an app from before the change can write one
- * back. The server deletes them from every plan a programme command
+ * A one-off strip removed the first four from every stored plan (on 18
+ * November 2026, 0 of 8 held one), and an app from before a change can write
+ * one back. The server deletes them from every plan a programme command
  * writes, and never refuses a write for one
  * (`RETIRED_PROGRAM_STATE_KEYS` in functions/lib/programStateSanitizer.js,
  * which this list is pinned to by `retiredProgramKeys.cross.test.ts`); the
@@ -1541,6 +1541,7 @@ export const RETIRED_PROGRAM_STATE_KEYS = [
   "plateauResponses",
   "templateId",
   "recoveringMuscles",
+  "goal",
 ] as const;
 
 /** The plan without the retired top-level keys a stored copy may carry. */

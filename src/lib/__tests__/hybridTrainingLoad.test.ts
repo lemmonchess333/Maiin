@@ -175,7 +175,6 @@ describe("computeHybridTrainingLoad", () => {
       runs,
       todayKey: TODAY,
       programState: {
-        goal: "recomp",
         currentPhase: "Taper",
         weekNumber: 8,
         splitType: "upper_lower",
@@ -260,7 +259,6 @@ describe("computeHybridTrainingLoad", () => {
         { day: 6, type: "rest" },
       ],
       programState: {
-        goal: "recomp",
         currentPhase: "Taper",
         weekNumber: 8,
         splitType: "full_body",

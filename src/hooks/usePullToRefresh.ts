@@ -132,6 +132,9 @@ export function usePullToRefresh({
   /** The touch began with the page at its top. */
   const startedAtTop = useRef(true);
   const mountedRef = useRef(true);
+  /** The refresh the indicator is up for. A tab left mid-refresh stops
+   *  waiting for it, and its late answer must not end the next one. */
+  const runRef = useRef(0);
   const minDisplayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const minDisplayResolveRef = useRef<(() => void) | null>(null);
   const pullAnimRef = useRef<ReturnType<typeof animate> | null>(null);
@@ -175,10 +178,20 @@ export function usePullToRefresh({
     }
   }, [threshold, isRefreshing, enabled, settlePull]);
 
+  /* Also runs when the tab is hidden: Layout keeps a left tab mounted and
+     only cleans its effects up. A refresh still under way then used to
+     finish unseen, with nothing left to say so, and the tab came back with
+     its spinner up for good and the pull dead (owner's recording, 31
+     December 2026). So leaving puts the indicator away; the refresh itself
+     goes on, and its data lands as it would have. */
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      runRef.current += 1;
+      refreshingRef.current = false;
+      setIsRefreshing(false);
+      pull.set(0);
       cleanupTouchMoveRef.current?.();
       cleanupTouchMoveRef.current = null;
       if (minDisplayTimerRef.current !== null) {
@@ -190,17 +203,18 @@ export function usePullToRefresh({
       pullAnimRef.current?.stop();
       pullAnimRef.current = null;
     };
-  }, []);
+  }, [pull]);
 
   const runRefresh = useCallback(async () => {
     if (isRefreshing || !mountedRef.current) return;
+    const run = (runRef.current += 1);
     setIsRefreshing(true);
     settlePull(PULL_HOLD);
     const start = Date.now();
     try {
       await onRefreshRef.current();
     } finally {
-      if (mountedRef.current) {
+      if (run === runRef.current) {
         const elapsed = Date.now() - start;
         const wait = Math.max(0, minDisplayMs - elapsed);
         if (wait > 0) {
@@ -213,7 +227,7 @@ export function usePullToRefresh({
             }, wait);
           });
         }
-        if (mountedRef.current) {
+        if (run === runRef.current) {
           setIsRefreshing(false);
           settlePull(0);
         }

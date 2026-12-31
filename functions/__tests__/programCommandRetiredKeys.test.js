@@ -62,7 +62,6 @@ const WEEK = "2026-11-09";
 
 function plan() {
   return {
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 5,
     splitType: "upper_lower",
@@ -111,6 +110,7 @@ function storedBefore() {
     plateauResponses: 1,
     templateId: "ppl_4day",
     recoveringMuscles: ["Chest"],
+    goal: "recomp",
     settings: { autoProgression: true, smallPlates: false, microloading: true },
     trainingBlock: {
       id: "2026-11-02-1",

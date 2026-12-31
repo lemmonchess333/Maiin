@@ -230,7 +230,8 @@ follows [Semantic Versioning](https://semver.org/).
   save it, and a very long run saves.
 - Trimming a run takes off only what you trim, also when it passes a place you
   keep private, and splits in miles are right.
-- Weights and distances take a comma or a point, whatever the phone's language.
+- Weights, distances and food figures take a comma or a point, whatever the
+  phone's language.
 - With Precise Location off, a run says which phone setting to change.
 - A workout finished long after its last set offers to end at that set.
 - VoiceOver reads the figures on a live run, says GPS lost and found once each,
@@ -239,8 +240,12 @@ follows [Semantic Versioning](https://semver.org/).
   longer cover each other.
 - Text boxes and the run's captions grow with the phone's text size, and the
   coral buttons are easier to read.
+- Resetting your programme keeps your calorie goal as it is, and correcting a
+  saved workout moves your next weights after a change of goal too.
 - Home and Train give the same weight in pounds, and a badge you opened on the
   finish screen does not come back.
+- Props you have given stay given: the finish screen's prompt no longer takes
+  them back, and nor does trying again on a Space post after a lost connection.
 
 - **Typed food portions log the right amount.** 36 built-in foods held
   per-100 g figures under a smaller serving, so a typed portion scaled

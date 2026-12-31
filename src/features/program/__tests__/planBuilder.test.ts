@@ -190,10 +190,10 @@ describe("buildPlan · output shape", () => {
     expect(out.profileUpdates.preferredSplit).toBe("ppl");
   });
 
-  // Pgm4 regression guard: nutrition phase must land on profile.program.goal
-  // (what macro/calorie consumers read) — not only programState.goal. Without
-  // this the unified editor's phase change wouldn't move calorie targets.
-  it("profileUpdates.program.goal mirrors the nutrition phase", () => {
+  // Pgm4 regression guard: nutrition phase must land on profile.program.goal,
+  // which macro/calorie consumers read. Without this the unified editor's
+  // phase change wouldn't move calorie targets.
+  it("profileUpdates.program.goal is the nutrition phase, and the plan holds no copy", () => {
     expect(
       buildPlan(makeInput({ nutritionPhase: "cut" })).profileUpdates.program
     ).toEqual({ goal: "cut" });
@@ -201,6 +201,9 @@ describe("buildPlan · output shape", () => {
       buildPlan(makeInput({ nutritionPhase: "lean bulk" })).profileUpdates
         .program
     ).toEqual({ goal: "lean bulk" });
+    expect(
+      buildPlan(makeInput({ nutritionPhase: "cut" })).programState
+    ).not.toHaveProperty("goal");
   });
 });
 

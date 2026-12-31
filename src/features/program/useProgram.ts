@@ -29,7 +29,6 @@ import {
 } from "./beforeRace";
 import { weekAsRaceSaid } from "./lateRace";
 import { raceRestSkips } from "./raceRest";
-import { racePlanStartedOn } from "./racePlanContinuation";
 import {
   completionLandsOn,
   markDayDone,
@@ -594,17 +593,7 @@ export function useProgram() {
             weekStart: thisWeek,
             // Run19: no run before today; the week's own days stay.
             plannedFrom: today,
-            carry: next.runPlan
-              ? {
-                  currentWeek: next.runPlan.currentWeek,
-                  totalWeeks: next.runPlan.totalWeeks,
-                  leadInWeek: next.runPlan.leadInWeek,
-                  blockInputs: next.runPlan.blockInputs,
-                  shortBase: next.runPlan.shortBase,
-                  startedOn: racePlanStartedOn(next.runPlan, today),
-                  completedRaces: next.runPlan.completedRaces,
-                }
-              : undefined,
+            week: "stays",
             prior: next.runDays
               ? {
                   runDays: next.runDays,
@@ -640,7 +629,6 @@ export function useProgram() {
         if (!cancelled && auth.currentUser?.uid === user.uid)
           setProgramState(next);
       } else {
-        const goal = profile.program?.goal ?? "recomp";
         const weeklyTarget = profile.weeklyWorkoutsTarget ?? 4;
         // Generate run schedule only for an active race plan or a starter
         // goal. PR-0b-ii: V2 writers. Free running gets no auto-assigned
@@ -675,6 +663,7 @@ export function useProgram() {
             weekStart,
             // Run19: a plan made mid-week plans no run before today.
             plannedFrom: today,
+            week: "stays",
           }));
         }
 
@@ -720,7 +709,6 @@ export function useProgram() {
         );
 
         const initial: ProgramState = {
-          goal,
           // Persist primaryGoal alongside the engine-derived workouts.
           // Loading already backfills via normalizeProgramState (see
           // line ~80) but the initial doc should write the field
@@ -2684,12 +2672,12 @@ export function useProgram() {
     void updateSettings({ loadUnit: want }, null);
   }, [programState, profile, mirrorReady, updateSettings]);
 
-  // Regenerate program (goal or split change).
+  // Regenerate program (Reset, or a change of lift days).
   //
   // `overrides` lets callers pass FRESH state directly instead of
   // relying on `profile` having already round-tripped through the
   // hook. Settings → Apply schedule changes used to call
-  // `regenerateProgram(undefined, pendingLiftDays)` and then
+  // `regenerateProgram(pendingLiftDays)` and then
   // `updateProfile({ weekSchedule: ... })` — so the regenerate ran
   // against the OLD schedule (liftIndices were computed from
   // `profile.weekSchedule` before the new schedule was saved). The
@@ -2698,7 +2686,6 @@ export function useProgram() {
   // the regenerate correct on the first call.
   const regenerateProgram = useCallback(
     async (
-      goalOverride?: string,
       weeklyTargetOverride?: number,
       overrides?: {
         weekSchedule?: ScheduleDay[];
@@ -2717,10 +2704,6 @@ export function useProgram() {
       if (!programState && !mirrorReady)
         throw new Error("Wait for your programme to load, then try again.");
 
-      const goal = (goalOverride ??
-        programState?.goal ??
-        profile.program?.goal ??
-        "recomp") as ProgramState["goal"];
       const weeklyTarget =
         weeklyTargetOverride ?? profile.weeklyWorkoutsTarget ?? 4;
       // Every plan with runs, as `refreshRunSchedule` reads them: a starter's
@@ -2801,7 +2784,6 @@ export function useProgram() {
         );
 
         const rebuilt: ProgramState = {
-          goal,
           // Persist primaryGoal across regenerate. Without this, the
           // engine USED primaryGoal to pick rep ranges when generating
           // the new workouts (line above), but the saved state lost
@@ -2849,19 +2831,16 @@ export function useProgram() {
         );
       };
 
-      const profilePatch = {
-        ...overrides?.profileUpdates,
-        program: {
-          goal,
-          currentPhase: "base",
-        },
-      };
-      // The goal, weekly layout and generated programme become visible
-      // together. Built against the live document when there is one — a
-      // regenerate moves `workouts`, the key the rollover moves too, so it
-      // is the write most likely to overlap one. A first-ever programme has
-      // nothing to read, and creates.
-      await saveProgram(programState ? build : build(null), profilePatch);
+      // The weekly layout and generated programme become visible together.
+      // The calorie goal is the profile's, and a rebuild leaves it alone.
+      // Built against the live document when there is one — a regenerate
+      // moves `workouts`, the key the rollover moves too, so it is the write
+      // most likely to overlap one. A first-ever programme has nothing to
+      // read, and creates.
+      await saveProgram(
+        programState ? build : build(null),
+        overrides?.profileUpdates
+      );
       setViewingHistoryIndex(null);
       // Each caller says what it did: "Programme reset", "Programme rebuilt".
     },

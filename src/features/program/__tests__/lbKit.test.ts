@@ -49,7 +49,6 @@ describe("the lb kit's grids", () => {
 const plan = (loadUnit?: "kg" | "lbs"): ProgramState =>
   normalizeProgramState({
     weekNumber: 2,
-    goal: "recomp",
     currentPhase: "progression",
     splitType: "full_body",
     workouts: [

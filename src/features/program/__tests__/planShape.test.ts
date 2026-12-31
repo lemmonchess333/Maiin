@@ -424,7 +424,7 @@ describe("planShape", () => {
   it("a plan rebuilt partway draws every week as the rebuilt plan lays it out", () => {
     const plan = liveOn(setUp(HYBRID_RACER, { runs: true }), 5);
     // Three run days from week 6 on, as a Settings save rebuilds the
-    // block for the same race (`regenerateRacePlan`, the plan carried).
+    // block for the same race (`regenerateRacePlan`, on the plan it has).
     const fewer = setUp({ ...HYBRID_RACER, weeklyRunDays: 3 }, { runs: true });
     const profile = {
       ...plan.profile,
@@ -433,9 +433,9 @@ describe("planShape", () => {
       weeklyRunsTarget: 3,
     } as UserProfile;
     atNoon(plan.today);
-    const runPlan = plan.state.runPlan!;
     const rebuilt = regenerateRacePlan({
-      record: null,
+      record: plan.state,
+      week: "stays",
       profile,
       raceGoal: profile.raceGoal as never,
       recentLayoff: "none",
@@ -444,13 +444,6 @@ describe("planShape", () => {
       weeklyRunDays: 3,
       currentDate: plan.today,
       weekStart: plan.today,
-      carry: {
-        currentWeek: runPlan.currentWeek,
-        totalWeeks: runPlan.totalWeeks,
-        blockInputs: runPlan.blockInputs,
-        shortBase: runPlan.shortBase,
-        startedOn: runPlan.startedOn,
-      },
     });
     const shape = shapeOf({
       ...plan,

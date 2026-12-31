@@ -55,7 +55,7 @@ import {
   type HeroEasyPace,
 } from "@/lib/runPaces";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
-import { firstHardBack } from "@/features/program/returnWeek";
+import { goesByFeel } from "@/features/program/returnWeek";
 import { easyWeekRestLine } from "@/lib/easyWeeksAfterRace";
 import { racePaceWorkFor, type RacePaceWork } from "@/lib/racePace";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
@@ -967,9 +967,10 @@ function isFirstHard(
   profile: Parameters<typeof runNameAndPace>[1],
   programState: Parameters<typeof runNameAndPace>[2]
 ): boolean {
-  return (
-    runNameAndPace(runDay, profile, programState).racePace?.kind !== "tempo" &&
-    firstHardBack(programState, runDay)
+  return goesByFeel(
+    programState,
+    runDay,
+    runNameAndPace(runDay, profile, programState).racePace
   );
 }
 

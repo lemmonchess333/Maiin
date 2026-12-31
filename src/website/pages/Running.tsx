@@ -35,7 +35,7 @@ export default function Running() {
         points={[
           "Easy runs, tempo runs, intervals and long runs",
           "Adjust a week when you’re unwell or busy, and keep the race date",
-          "Training paces from a recent race time, and race predictions",
+          "Training paces from a recent race time, and your predicted 5K",
         ]}
         picture={
           <AppScreen
@@ -73,7 +73,7 @@ export default function Running() {
         checkClass="text-running-strong"
         points={[
           "Spoken splits and pace alerts while you run",
-          "Plan a route and run it again against your last time",
+          "Run a route again and see how you did against your best",
           "Segments timed against the people you follow",
         ]}
         picture={

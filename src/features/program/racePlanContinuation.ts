@@ -3,7 +3,11 @@ import type {
   RunPlan,
   ScheduledRunDay,
 } from "./programTypes";
-import type { ComingBack, DatedRun } from "./layoffDetection";
+import type {
+  ComingBack,
+  DatedRun,
+  PlannedRunsRecord,
+} from "./layoffDetection";
 import {
   clearOfRace,
   easyInPlaceOf,
@@ -120,8 +124,8 @@ const inDateOrder = (runs: readonly ScheduledRunDay[]) =>
 /** What says which of the plan's runs are done. */
 export interface DoneRuns {
   manualCompletions?: Record<string, ManualCompletion>;
-  /** The saved runs: null, or left out, where they were not read. */
-  recentRuns?: readonly DatedRun[] | null;
+  /** The saved runs: null where they were not read. */
+  recentRuns: readonly DatedRun[] | null;
 }
 
 /** The days a week is laid on. */
@@ -455,6 +459,18 @@ export interface KeptWeek extends DoneRuns {
   isNewPlan?: boolean;
 }
 
+/** The programme as it stands, as the builders of the run week read it: its
+ *  planned runs, and the plan whose week they build. */
+export type RunWeekRecord = PlannedRunsRecord & {
+  runPlan?: RunPlan | null;
+};
+
+/** The week a builder of the run week builds over, as its caller has it. The
+ *  builder adds the days and the saved runs, which it takes for the whole
+ *  build: asked for here as well, and optional, they were left out by the
+ *  rebuild as the app loads, and a run already saved was planned again. */
+export type PriorWeek = Omit<KeptWeek, "days" | "recentRuns">;
+
 /**
  * The generated week from today on, with the sessions the runner has already
  * resolved or changed by hand kept in it. A moved session reserves its
@@ -574,7 +590,7 @@ export function keptInFirstWeek(
   return {
     runDays: existing?.runDays ?? [],
     manualCompletions: existing?.manualCompletions,
-    recentRuns,
+    recentRuns: recentRuns ?? null,
     days,
     ...(!continued && { isNewPlan: true }),
   };

@@ -42,7 +42,6 @@ const storedPlan = () => readDoc(programPath) as unknown as ProgramState;
 function programme() {
   return normalizeProgramState({
     weekNumber: 1,
-    goal: "recomp",
     currentPhase: "base",
     splitType: "full_body",
     settings: { autoProgression: true, smallPlates: false },

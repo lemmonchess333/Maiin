@@ -11,11 +11,7 @@ import { doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { updateDocGuarded } from "@/lib/firestoreWrite";
 import { settleWrite } from "@/lib/settleWrite";
-import {
-  flushQueue,
-  pendingDocumentWrites,
-  queueDurableWrite,
-} from "@/lib/offlineQueue";
+import { queueBehindWaitingSave } from "@/lib/offlineQueue";
 import { RUN_NAME_MAX } from "@/lib/runNameLimit";
 
 /** A typed name as a run is saved under it: trimmed and cut at
@@ -26,9 +22,8 @@ export function runRenameValue(typed: string): string | null {
 }
 
 /**
- * Saves a run's new name, returning the name saved. A run still waiting in
- * the offline queue has no document yet, so its name joins the queue
- * behind the save, as a post's link does (`sessionDelete.ts`).
+ * Saves a run's new name, returning the name saved. The name of a run still
+ * waiting in the offline queue waits behind it.
  */
 export async function renameRun(
   uid: string,
@@ -37,12 +32,8 @@ export async function renameRun(
 ): Promise<string> {
   const name = runRenameValue(typed);
   if (!name) throw new Error("A run needs a name");
-  const path = `users/${uid}/runs`;
-  if (pendingDocumentWrites(uid, path).some((entry) => entry.id === runId)) {
-    queueDurableWrite(uid, path, runId, { name }, true);
-    if (navigator.onLine) void flushQueue(db, uid).catch(() => {});
+  if (queueBehindWaitingSave(db, uid, `users/${uid}/runs`, runId, { name }))
     return name;
-  }
   await settleWrite(
     updateDocGuarded(doc(db, "users", uid, "runs", runId), { name }),
     { label: "runRename" }
