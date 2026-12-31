@@ -36,6 +36,12 @@ const { values } = parseArgs({ options: { review: { type: "string" } } });
  *  starts on the third, the held drawing the card shows. */
 const HOLD = [189, 231, 21, 63, 105, 147];
 
+/** A hold that is lifted into, once: the round starts and ends held, which is
+ *  the fourth step, and the breath the guide repeats comes after it. The
+ *  first step is a second before the lift, the second half way up, the third
+ *  at the top, the fifth half way down and the last at the bottom. */
+const LIFTED_HOLD = [99, 154, 189, 0, 29, 62];
+
 /** Beats read by eye, where laying the drawing over the frames cannot find
  *  them: the skipping rope is a line too thin to weigh against the body, the
  *  swimmer's arms pass the steps' places on a path of their own, and the
@@ -45,11 +51,13 @@ const BEATS_BY_EYE: Readonly<Record<string, readonly number[]>> = {
   "assault-bike": [0, 11, 27, 30, 42, 60],
   elliptical: [78, 84, 105, 0, 16, 23],
   "jump-rope": [0, 22, 35, 41, 53, 64],
-  "l-sit": HOLD,
-  plank: HOLD,
+  "l-sit": LIFTED_HOLD,
+  // As LIFTED_HOLD, held on the fifth step. The knees leave the floor under
+  // "Extend and lift" and return under "Lower knees".
+  plank: [72, 100, 168, 186, 0, 44],
   "side-plank": HOLD,
   "sled-push-pull": [0, 50, 106, 238, 283, 337],
-  "superman-hold": HOLD,
+  "superman-hold": LIFTED_HOLD,
   swimming: [31, 46, 0, 10, 17, 22],
   "weighted-plank": HOLD,
 };
@@ -73,12 +81,15 @@ interface Meta {
 interface Video {
   src: string;
   frames: number;
+  /** How many of the frames, at the end, are a hold's repeated breath. */
+  breath?: number;
   fps: number;
   width: number;
   height: number;
 }
 /** A lift's moving frames, whichever way they are kept. */
 interface Moving {
+  /** In one round: a hold's breath comes after it. */
   frames: number;
   frameWidth: number;
   frameHeight: number;
@@ -164,7 +175,7 @@ function video(meta: Video): Moving {
     return { data: frame, w, h };
   });
   return {
-    frames: meta.frames,
+    frames: meta.frames - (meta.breath ?? 0),
     frameWidth: w,
     frameHeight: h,
     grey,
@@ -409,8 +420,9 @@ for (const id of ids) {
     (moving.frameWidth * fit.scale) / SIDE,
     (moving.frameHeight * fit.scale) / SIDE,
   ].map((n) => Math.round(n * 1e4) / 1e4);
-  const clip = moving.video
-    ? `, video: { src: ${JSON.stringify(moving.video.src)}, frames: ${moving.frames}, fps: ${moving.video.fps} }`
+  const { src, fps, breath } = moving.video ?? {};
+  const clip = src
+    ? `, video: { src: ${JSON.stringify(src)}, frames: ${moving.frames}, ${breath ? `breath: ${breath}, ` : ""}fps: ${fps} }`
     : "";
   if (values.review)
     review.push(
@@ -440,8 +452,9 @@ export interface FormMotionFit {
   box: { left: number; top: number; width: number; height: number };
   /** The frame showing each of the guide's six positions. */
   beats: readonly number[];
-  /** The video it plays; without one, its flipbook in heroMotion.data.ts. */
-  video?: { src: string; frames: number; fps: number };
+  /** The video it plays; without one, its flipbook in heroMotion.data.ts.
+   *  A hold's has a breath after the round (\`FormMotion.breath\`). */
+  video?: { src: string; frames: number; breath?: number; fps: number };
 }
 
 export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {

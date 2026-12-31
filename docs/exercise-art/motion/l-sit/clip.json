@@ -1,8 +1,9 @@
 {
   "src": "form-art/clips/l-sit.mp4",
-  "frames": 252,
+  "frames": 329,
+  "breath": 126,
   "fps": 30,
   "width": 598,
   "height": 508,
-  "sha256": "2574ebe38f9c07867ea16ec9bb8e9aee88c5e0f93c0cff1be8db4aa25ba6e1ea"
+  "sha256": "e0857bae5cfda624f921af02f201e699f5a11cd5253eb6ed440b10e71e277703"
 }

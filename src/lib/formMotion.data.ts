@@ -7,8 +7,9 @@ export interface FormMotionFit {
   box: { left: number; top: number; width: number; height: number };
   /** The frame showing each of the guide's six positions. */
   beats: readonly number[];
-  /** The video it plays; without one, its flipbook in heroMotion.data.ts. */
-  video?: { src: string; frames: number; fps: number };
+  /** The video it plays; without one, its flipbook in heroMotion.data.ts.
+   *  A hold's has a breath after the round (`FormMotion.breath`). */
+  video?: { src: string; frames: number; breath?: number; fps: number };
 }
 
 export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
@@ -423,9 +424,14 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [18, 25, 31, 33, 8, 15],
   },
   "l-sit": {
-    box: { left: 0.1064, top: 0.1679, width: 0.7373, height: 0.6263 },
-    beats: [189, 231, 21, 63, 105, 147],
-    video: { src: "form-art/clips/l-sit.mp4", frames: 252, fps: 30 },
+    box: { left: 0.1072, top: 0.168, width: 0.7371, height: 0.6262 },
+    beats: [99, 154, 189, 0, 29, 62],
+    video: {
+      src: "form-art/clips/l-sit.mp4",
+      frames: 203,
+      breath: 126,
+      fps: 30,
+    },
   },
   "landmine-press": {
     box: { left: -0.0046, top: 0.1358, width: 0.9444, height: 0.6965 },
@@ -553,9 +559,14 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     video: { src: "form-art/clips/pistol-squat.mp4", frames: 71, fps: 20 },
   },
   plank: {
-    box: { left: 0.0251, top: 0.3007, width: 0.9369, height: 0.3304 },
-    beats: [189, 231, 21, 63, 105, 147],
-    video: { src: "form-art/clips/plank.mp4", frames: 252, fps: 30 },
+    box: { left: 0.0242, top: 0.299, width: 0.9402, height: 0.3331 },
+    beats: [72, 100, 168, 186, 0, 44],
+    video: {
+      src: "form-art/clips/plank.mp4",
+      frames: 202,
+      breath: 126,
+      fps: 30,
+    },
   },
   "preacher-curl": {
     box: { left: 0.1164, top: 0.0244, width: 0.7622, height: 0.9543 },
@@ -780,8 +791,13 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
   },
   "superman-hold": {
     box: { left: 0.0079, top: 0.2771, width: 0.9912, height: 0.4474 },
-    beats: [189, 231, 21, 63, 105, 147],
-    video: { src: "form-art/clips/superman-hold.mp4", frames: 252, fps: 30 },
+    beats: [99, 154, 189, 0, 29, 62],
+    video: {
+      src: "form-art/clips/superman-hold.mp4",
+      frames: 203,
+      breath: 126,
+      fps: 30,
+    },
   },
   swimming: {
     box: { left: 0.0002, top: 0.2467, width: 0.9999, height: 0.5062 },
