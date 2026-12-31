@@ -121,6 +121,14 @@ export default function WaterWave({ splash }: WaterWaveProps) {
   const backRef = useRef<HTMLDivElement>(null);
   const frontRef = useRef<HTMLDivElement>(null);
   const slides = useRef<Animation[]>([]);
+  /** The drawing the slides run on. */
+  const slidOn = useRef<Element | null>(null);
+  /** The splash last played, and the surface it played on. */
+  const splashed = useRef<{
+    on: Element;
+    splash: number;
+    animation: Animation | null;
+  } | null>(null);
   const [active, setActive] = useState(() =>
     typeof document === "undefined"
       ? true
@@ -153,25 +161,31 @@ export default function WaterWave({ splash }: WaterWaveProps) {
     };
   }, [reducedMotion]);
 
-  // The two slides, started once and kept for the component's life.
+  // The two slides, started once on each drawing of the waves. A tab that
+  // is left cleans its effects up but keeps the waves (Layout's <Activity>),
+  // so they are paused rather than cancelled there: started afresh, the
+  // water jumped back to where it began on every return to the tab.
   useEffect(() => {
     if (reducedMotion) return;
-    const started = [
-      play(backRef.current, SLIDE, {
-        duration: BACK_MS,
-        iterations: Infinity,
-        easing: "linear",
-      }),
-      play(frontRef.current, SLIDE, {
-        duration: FRONT_MS,
-        iterations: Infinity,
-        easing: "linear",
-      }),
-    ].filter((animation): animation is Animation => animation !== null);
-    slides.current = started;
+    const back = backRef.current;
+    if (back && slidOn.current !== back) {
+      slidOn.current = back;
+      slides.current = [
+        play(back, SLIDE, {
+          duration: BACK_MS,
+          iterations: Infinity,
+          easing: "linear",
+        }),
+        play(frontRef.current, SLIDE, {
+          duration: FRONT_MS,
+          iterations: Infinity,
+          easing: "linear",
+        }),
+      ].filter((animation): animation is Animation => animation !== null);
+    }
+    const running = slides.current;
     return () => {
-      for (const animation of started) animation.cancel();
-      slides.current = [];
+      for (const animation of running) animation.pause();
     };
   }, [reducedMotion]);
 
@@ -182,11 +196,19 @@ export default function WaterWave({ splash }: WaterWaveProps) {
     }
   }, [active, reducedMotion]);
 
-  // The surface stands up as the water arrives and on each new drink.
+  // The surface stands up as the water arrives and on each new drink, and
+  // not again for a drink it has already stood up for.
   useEffect(() => {
-    if (reducedMotion) return;
-    const animation = play(surfaceRef.current, SPLASH, SPLASH_OPTIONS);
-    return () => animation?.cancel();
+    const surface = surfaceRef.current;
+    if (reducedMotion || !surface) return;
+    const last = splashed.current;
+    if (last?.on === surface && last.splash === splash) return;
+    last?.animation?.cancel();
+    splashed.current = {
+      on: surface,
+      splash,
+      animation: play(surface, SPLASH, SPLASH_OPTIONS),
+    };
   }, [splash, reducedMotion]);
 
   if (reducedMotion) {

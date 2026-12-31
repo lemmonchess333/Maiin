@@ -53,6 +53,7 @@ const h = vi.hoisted(() => {
   return {
     profile: null as unknown,
     viewingHistoryIndex: null as number | null,
+    readiness: "ready" as "ready" | "pending",
     refreshProfile: vi.fn(async () => undefined),
     refreshPerformance: vi.fn(),
     refreshRunSchedule: vi.fn(async () => true),
@@ -104,7 +105,7 @@ vi.mock("@/features/program/useProgram", async () => {
           ? prescriptionFor(programState.weekNumber)
           : null,
         loading: false,
-        readiness: "ready",
+        readiness: h.readiness,
         recentLayoff: "none",
         recentRuns: null,
         viewingHistoryIndex: h.viewingHistoryIndex,
@@ -1071,6 +1072,25 @@ describe("Train — an easier week offered to a runner", () => {
     act(() => perf.set({ loading: false, failed: false, weeks: [] }));
     await waitFor(() => expect(nudge()).not.toBeNull());
   });
+});
+
+/* The plan is read again each time Train comes back, and "Time today" waited
+   for that answer: it dropped in after the page and pushed the exercises
+   down on every visit. */
+it("draws Time today with the plan, not after the server has answered", async () => {
+  const { profile, plan } = runnerWithLifting();
+  h.profile = profile;
+  h.readiness = "pending";
+  h.set(plan);
+  try {
+    renderTrain("/program?day=0");
+    await screen.findByRole("button", { name: WORKOUT.start });
+    expect(
+      screen.getByRole("region", { name: "Workout length" })
+    ).toBeInTheDocument();
+  } finally {
+    h.readiness = "ready";
+  }
 });
 
 /* "3 lift · 3 run" read as a mistake to someone meeting the page. */
