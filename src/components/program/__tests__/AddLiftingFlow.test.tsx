@@ -22,6 +22,7 @@ import type { ProgramReadiness } from "@/features/program/useProgram";
 import type { LastSet } from "@/features/program/lastSets";
 import { toast } from "@/lib/toast";
 import { SETUP, SPORT_CHANGE } from "@/test/journeyScreens";
+import { mondayOf } from "@/test/runReturns";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 
 const configureSpy = vi.fn(async (..._args: unknown[]) => ({ data: {} }));
@@ -123,6 +124,9 @@ beforeEach(() => configureSpy.mockClear());
 describe("AddLiftingFlow", () => {
   it("draws the week's long run in the reader's miles", () => {
     const { profile, programState } = runner({
+      // From this week's Monday: one begun from Thursday on opens with an
+      // easy week, which has no long run.
+      currentDate: mondayOf(localDateString(new Date())),
       runMode: "race_prep",
       raceGoal: {
         distance: "marathon",
