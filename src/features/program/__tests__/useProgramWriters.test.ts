@@ -2342,10 +2342,10 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
   // The week was laid on its Monday, and a session has been missed since.
   it("the week before race week is laid again on the day it is opened", async () => {
     const monday = addLocalDays(parseLocalDate(localWeekKey()), 7);
-    // The Wednesday of race week, so the light days start this Friday.
+    // The Wednesday of race week: a 10K's three light days start this Sunday.
     const targetDate = localDateString(addLocalDays(monday, 2));
     const light =
-      localDateString() >= localDateString(addLocalDays(monday, -3));
+      localDateString() >= localDateString(addLocalDays(monday, -1));
     mockProfile = raceProfile(targetDate);
     seedProgram({
       goal: "recomp",
@@ -2364,7 +2364,7 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
               name: "Deadlift",
               sets: 2,
               reps: 5,
-              // As laid for the other side of that Friday.
+              // As laid for the other side of that Sunday.
               ...(light
                 ? { weight: 100 }
                 : { weight: 50, preDeloadWeight: 100 }),

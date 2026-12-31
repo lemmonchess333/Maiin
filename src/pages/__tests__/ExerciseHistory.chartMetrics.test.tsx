@@ -241,9 +241,10 @@ describe("exercise chart metric records", () => {
     await open();
     select("Max weight");
     // 90 kg three days ago, 82.5 kg yesterday; the 120-day-old session
-    // is outside the 3-month range.
+    // is outside the 3-month range. In the first days of January the
+    // earlier one was last year, and says so.
     expect(screen.getByTestId("chart-reading").textContent).toMatch(
-      /^Down 7\.5\skg since \d{1,2}\s\w{3,4}$/
+      /^Down 7\.5\skg since \d{1,2}\s\w{3,4}(\s\d{4})?$/
     );
   });
 
