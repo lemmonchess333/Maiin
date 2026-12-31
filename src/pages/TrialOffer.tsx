@@ -22,8 +22,8 @@
  * (`canSellInThisBuild`).
  *
  * App Store Guideline 3.1.2 and DESIGN_GUIDE §14n (54): the price and its
- * period sit directly under the button (`RenewalDisclosure`), the trial
- * names the day it charges and the last day to cancel (`TrialTimeline`),
+ * period sit directly under the button (`RenewalDisclosure`), the key facts
+ * name the day the trial charges and the last day to cancel (`KeyFacts`),
  * Restore is on the iPhone, and the Terms and the Privacy Policy are
  * linked. The trial itself is the store's introductory offer; the launch
  * event `trial_started` is sent once the server has it (`launchEvents.ts`).
@@ -60,13 +60,17 @@ import { useFirstWeek } from "@/hooks/useFirstWeek";
 import { trialPlanCard } from "@/lib/trialPlanCard";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/Button";
+import KeyFacts from "@/components/paywall/KeyFacts";
+import {
+  FACTS_FIRST_LABEL,
+  useFactsFirst,
+} from "@/components/paywall/useFactsFirst";
 import PlanPicker from "@/components/paywall/PlanPicker";
 import ScanTile from "@/components/paywall/ScanTile";
 import RenewalDisclosure from "@/components/paywall/RenewalDisclosure";
 import PlanPricesPending from "@/components/paywall/PlanPricesPending";
 import ProNotOnSale from "@/components/paywall/ProNotOnSale";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
-import TrialTimeline from "@/components/TrialTimeline";
 import { SkeletonText } from "@/components/LoadingSkeleton";
 import { RaceLead } from "@/components/paywall/ProJobLead";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -107,6 +111,7 @@ export default function TrialOffer() {
   const { loading, error, notice, startCheckout, sayNotRestored } =
     useProCheckout();
   const short = useMediaQuery(SHORT_SCREEN);
+  const { cardRef, factsSeen, showFacts } = useFactsFirst();
   /* The plan just built, as Home will draw its week (`TrialPlanCard`). */
   const { read: weekRead, today } = useFirstWeek();
   const planWords =
@@ -356,7 +361,12 @@ export default function TrialOffer() {
                 <p className="text-xs text-muted-foreground leading-snug text-pretty">
                   {FREE_KEEPS}
                 </p>
-                {withTrial && <TrialTimeline plan={selected} />}
+                <KeyFacts
+                  ref={cardRef}
+                  plan={selected}
+                  platform={platform}
+                  withTrial={withTrial}
+                />
               </div>
             )}
 
@@ -392,14 +402,6 @@ export default function TrialOffer() {
                 </p>
               )}
               <PaywallLegalLinks />
-              {short && canBuy && (
-                <RenewalDisclosure
-                  plan={selected}
-                  platform={platform}
-                  withTrial={withTrial}
-                  part="terms"
-                />
-              )}
             </div>
           </div>
 
@@ -426,19 +428,13 @@ export default function TrialOffer() {
                   size="lg"
                   fullWidth
                   loading={loading}
-                  onClick={() => void startTrial()}
+                  onClick={() => (factsSeen ? void startTrial() : showFacts())}
                 >
-                  {getCheckoutCtaLabel(selected, withTrial)}
+                  {factsSeen
+                    ? getCheckoutCtaLabel(selected, withTrial)
+                    : FACTS_FIRST_LABEL}
                 </Button>
-                <RenewalDisclosure
-                  plan={selected}
-                  platform={platform}
-                  withTrial={withTrial}
-                  // The renewal terms scroll with the offer on a short
-                  // screen. The price stays under the button, and so does
-                  // the way out.
-                  part={short ? "price" : undefined}
-                />
+                <RenewalDisclosure plan={selected} withTrial={withTrial} />
               </>
             )}
             <Button

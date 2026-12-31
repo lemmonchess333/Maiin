@@ -9,6 +9,12 @@
 // Resend to the address the person signs in with, and marks the record
 // `reminderEmailedAt`. A later sync of the same trial keeps the mark.
 //
+// The same run then sends the two emails that follow a purchase, planned on
+// the profile as `subscriptionNotices` (lib/subscriptionNotices.js): the
+// UK's 14 days to cancel after a trial converts or a year renews, and the
+// confirmation of a cancellation, which is due within a day of it. They are
+// service messages, like the reminder, so no email switch turns them off.
+//
 // Once a day the same run also re-reads RevenueCat for accounts whose
 // renewal was never heard of (`repairRenewals`): it has the key, the read
 // and the deletion check already.
@@ -21,7 +27,12 @@ const { SCHEDULED_CAP } = require("./lib/runtimeCaps");
 const accountDeletionLocks = require("./lib/accountDeletionLocks");
 const trialReminder = require("./lib/trialReminder");
 const { buildTrialReminderEmail } = require("./lib/trialReminderEmail");
-const { sendViaResend } = require("./email/accountEmails");
+const subscriptionNotices = require("./lib/subscriptionNotices");
+const {
+  buildRenewalEmail,
+  buildCancellationEmail,
+} = require("./lib/subscriptionNoticeEmails");
+const { sendViaResend, sendFailure } = require("./email/accountEmails");
 const { syncUser } = require("./revenueCat");
 const jobRuns = require("./lib/jobRuns");
 const helpers = require("./helpers");
@@ -147,13 +158,201 @@ async function runSweep(deps) {
   return outcomes;
 }
 
+/** Both notices are given up well inside this (noticeStatus): the 14-day
+ *  email after its last day, a confirmation after three. */
+const NOTICE_LOOKBACK_MS = 17 * 24 * 3_600_000;
+const NOTICE_TIME_LIMIT_MS = 100_000;
+
+/**
+ * Change one stored notice, only while it is still the one about `at`: a
+ * sync can replace it with a newer one while this runs. `change` gets the
+ * profile and returns the notice's changed keys, or null for no change.
+ * Resolves to whether it wrote.
+ */
+async function changeNotice(db, uid, name, at, change) {
+  const userRef = db.collection("users").doc(uid);
+  return db.runTransaction(async (txn) => {
+    const snap = await txn.get(userRef);
+    const user = (snap.exists && snap.data()) || {};
+    const notice = user.subscriptionNotices && user.subscriptionNotices[name];
+    if (!notice || notice.at !== at) return false;
+    const changes = change(user);
+    if (!changes) return false;
+    txn.update(
+      userRef,
+      Object.fromEntries(
+        Object.entries(changes).map(([key, value]) => [
+          `subscriptionNotices.${name}.${key}`,
+          value,
+        ])
+      )
+    );
+    return true;
+  });
+}
+
+/**
+ * Send one notice if it is due. Returns a fixed code for the run's log:
+ * "emailed", or why not, with "error" for one that should have gone and
+ * hasn't, so the morning's check (lib/jobWatch.js) tells the owner.
+ *
+ * A notice is claimed in a transaction before it is sent, so two runs that
+ * overlap send one email. A run that dies after sending leaves the claim,
+ * and the next one sends again with the same idempotency key, which Resend
+ * answers without a second email.
+ */
+async function noticeOne(name, uid, deps) {
+  const { db, nowMs, logger } = deps;
+  const { noticeStatus } = subscriptionNotices;
+  const userRef = db.collection("users").doc(uid);
+  const read = async () => (await userRef.get()).data() || {};
+  const settle = (at, changes) =>
+    changeNotice(db, uid, name, at, () => ({
+      dueAt: null,
+      claimedAt: null,
+      ...changes,
+    }));
+
+  let user = await read();
+  let status = noticeStatus(name, user, nowMs);
+  if (status !== "due" && status !== "late" && status !== "over") return status;
+  if (!(await deps.shouldProceed(db, uid))) return "account-deleting";
+
+  if (status === "due") {
+    const planned = user.subscriptionNotices[name];
+    try {
+      await deps.refresh(uid);
+      user = await read();
+    } catch (err) {
+      const waitedMs = nowMs - Date.parse(planned.dueAt);
+      if (waitedMs < SEND_WITHOUT_REFRESH_MS) return "revenuecat-unavailable";
+      logger.warn("trialReminderSweep: notice sent without a fresh read", {
+        uid,
+        name,
+        error: redact(err && (err.code || err.message)),
+      });
+    }
+    status = noticeStatus(name, user, nowMs);
+  }
+  const notice = user.subscriptionNotices && user.subscriptionNotices[name];
+  if (status === "late" || status === "over") {
+    await settle(notice.at);
+    if (status === "over") return "over";
+    logger.error("trialReminderSweep: notice never sent", { uid, name });
+    return "error";
+  }
+  if (status !== "due") return status;
+
+  const to = await deps.getEmail(uid);
+  if (!to) {
+    await settle(notice.at);
+    return "no-email";
+  }
+  const claimed = await changeNotice(db, uid, name, notice.at, (current) =>
+    noticeStatus(name, current, nowMs) === "due"
+      ? { claimedAt: new Date(nowMs).toISOString() }
+      : null
+  );
+  if (!claimed) return "in-flight";
+
+  const message =
+    name === "renewal"
+      ? buildRenewalEmail({ notice })
+      : buildCancellationEmail({
+          notice,
+          timeZone: user.timezone,
+          nowMs,
+          manageUrl: deps.manageUrl,
+        });
+  try {
+    await deps.sendEmail({
+      to,
+      ...message,
+      idempotencyKey: `${name}Notice/${uid}/${notice.at}`,
+    });
+  } catch (err) {
+    const failure = sendFailure(err);
+    if (failure !== "sent") {
+      // A bad address is refused for good. A refused key or sending domain
+      // (401, 403) is ours to put right, so it is tried again.
+      const forGood = failure === "failed" && ![401, 403].includes(err.status);
+      if (forGood) await settle(notice.at);
+      else
+        await changeNotice(db, uid, name, notice.at, () => ({
+          claimedAt: null,
+        }));
+      logger.error("trialReminderSweep: notice not sent", {
+        uid,
+        name,
+        failure,
+        error: redact(err && err.message),
+      });
+      if (forGood) return "failed";
+      return failure === "stop" ? "stop" : "error";
+    }
+  }
+  await settle(notice.at, { emailedAt: new Date(nowMs).toISOString() });
+  return "emailed";
+}
+
+/** The hour's notices, of both kinds. A cancellation has a day, so those go
+ *  first. Counts are named by kind: "cancellation:emailed". */
+async function sendNotices(deps) {
+  const {
+    db,
+    nowMs,
+    logger,
+    clock = Date.now,
+    timeLimitMs = NOTICE_TIME_LIMIT_MS,
+  } = deps;
+  const started = clock();
+  const outcomes = {};
+  const count = (name, outcome) => {
+    const key = `${name}:${outcome}`;
+    outcomes[key] = (outcomes[key] || 0) + 1;
+  };
+  for (const name of ["cancellation", "renewal"]) {
+    const field = `subscriptionNotices.${name}.dueAt`;
+    const snapshot = await db
+      .collection("users")
+      .where(field, ">=", new Date(nowMs - NOTICE_LOOKBACK_MS).toISOString())
+      .where(field, "<=", new Date(nowMs).toISOString())
+      .get();
+    for (const doc of snapshot.docs) {
+      if (clock() - started > timeLimitMs) {
+        count(name, "stopped-at-time-limit");
+        return outcomes;
+      }
+      let outcome;
+      try {
+        outcome = await noticeOne(name, doc.id, deps);
+      } catch (err) {
+        outcome = "error";
+        logger.error("trialReminderSweep: notice failed", {
+          uid: doc.id,
+          name,
+          error: redact(err && err.message),
+        });
+      }
+      // Resend's limit is reached: the rest wait for the next hour, and are
+      // counted as an error, as a day of it would break the 24 hours.
+      if (outcome === "stop") {
+        count(name, "error");
+        return outcomes;
+      }
+      count(name, outcome);
+    }
+  }
+  return outcomes;
+}
+
 /** The hour, UTC, whose run also looks for renewals never heard of. */
 const RENEWAL_CHECK_HOUR_UTC = 4;
 /** How far back it looks: past an outage nobody noticed for weeks. A
  *  renewal heard of moves its date on, so what is left here is people whose
  *  Pro ended in the last month. */
 const RENEWAL_LOOKBACK_MS = 30 * 24 * 3_600_000;
-const RENEWAL_TIME_LIMIT_MS = 180_000;
+const RENEWAL_TIME_LIMIT_MS = 120_000;
 
 /**
  * RevenueCat tells the webhook of a renewal, and stops trying after about
@@ -204,10 +403,18 @@ async function repairRenewals(deps) {
   return counts;
 }
 
-/** The hour's reminders, then once a day the renewals. The renewals can't
- *  fail the run: its reminders have gone by then. */
+/** The hour's reminders, then the notices, then once a day the renewals.
+ *  The later two can't fail the run: its reminders have gone by then. */
 async function runHour(deps) {
   const outcomes = await runSweep(deps);
+  try {
+    Object.assign(outcomes, await sendNotices(deps));
+  } catch (err) {
+    deps.logger.error("trialReminderSweep: notices not checked", {
+      error: redact(err && err.message),
+    });
+    outcomes["notices:error"] = 1;
+  }
   if (new Date(deps.nowMs).getUTCHours() !== RENEWAL_CHECK_HOUR_UTC)
     return outcomes;
   try {
@@ -285,11 +492,14 @@ exports.trialReminderSweep = functions
 
 exports._internals = {
   LOOKBACK_MS,
+  NOTICE_LOOKBACK_MS,
   RENEWAL_CHECK_HOUR_UTC,
   RENEWAL_LOOKBACK_MS,
   SEND_WITHOUT_REFRESH_MS,
+  noticeOne,
   remindOne,
   runHour,
   runSweep,
+  sendNotices,
   redact,
 };

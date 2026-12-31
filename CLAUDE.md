@@ -66,7 +66,8 @@ it, and what it must never show. Its contracts, in its order:
   accept; shared cards; follow counts.
 - **Messages:** notification switches and the pushes that follow them;
   the push budget and reminders that stay on; one switch and time per
-  reminder; email updates and their consent.
+  reminder; the 14-day and cancellation emails; email updates and their
+  consent.
 - **Circles:** meet-ups, reminders and repeats, renaming, handing on.
 - **Identity and analytics:** copied names and photos; analytics only
   after its line; the first run's events; the five launch numbers.

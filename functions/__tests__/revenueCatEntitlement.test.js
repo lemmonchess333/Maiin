@@ -91,6 +91,25 @@ describe("readEntitlement", () => {
       periodType: "normal",
       ownershipType: "PURCHASED",
       willRenew: true,
+      unsubscribedAtMs: null,
+      refundedAtMs: null,
+      billingIssueAtMs: null,
+      currencyCode: null,
+    });
+  });
+
+  it("reads what the emails after a purchase turn on", () => {
+    const response = subscriberResponse({ unsubscribedAt: NOW - DAY });
+    Object.assign(response.subscriber.subscriptions[MONTHLY], {
+      refunded_at: iso(NOW - 1000),
+      billing_issues_detected_at: iso(NOW - 2000),
+      price: { amount: 6.99, currency: "GBP" },
+    });
+    expect(rc.readEntitlement(response)).toMatchObject({
+      unsubscribedAtMs: NOW - DAY,
+      refundedAtMs: NOW - 1000,
+      billingIssueAtMs: NOW - 2000,
+      currencyCode: "GBP",
     });
   });
 
@@ -238,6 +257,8 @@ describe("planEntitlementWrite", () => {
         period: "month",
         willRenew: true,
         periodType: "normal",
+        periodStartedAt: iso(NOW - DAY),
+        currencyCode: null,
       },
     });
   });
@@ -470,6 +491,8 @@ describe("planEntitlementWrite", () => {
               period: "month",
               willRenew: true,
               periodType: "normal",
+              periodStartedAt: iso(NOW - DAY),
+              currencyCode: null,
             },
           });
         }

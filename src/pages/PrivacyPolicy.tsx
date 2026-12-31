@@ -22,7 +22,7 @@ import LegalPage from "@/components/legal/LegalPage";
 const LEGAL_BASES: ReadonlyArray<{ purpose: string; basis: string }> = [
   {
     purpose:
-      "Your account, your plan and logs (with your sex, if you give it, and your year of birth, for the calorie calculation, your iron, calcium, magnesium and vitamin D goals and your first lifting weights), recording a run’s route, syncing your devices, showing what you share, segments, challenges and leagues you join, Pro, and emails about your account or a trial ending",
+      "Your account, your plan and logs (with your sex, if you give it, and your year of birth, for the calorie calculation, your iron, calcium, magnesium and vitamin D goals and your first lifting weights), recording a run’s route, syncing your devices, showing what you share, segments, challenges and leagues you join, Pro, and emails about your account or your subscription",
     basis: "Contract: it is the service you signed up for.",
   },
   {
@@ -319,10 +319,13 @@ export default function PrivacyPolicy() {
           </li>
           <li>
             <strong className="text-foreground">Subscription Records:</strong>{" "}
-            whether you have Pro, where you bought it, its product and dates,
-            and the store’s transaction identifiers. If you start a free trial,
-            its dates and the price you were shown, so we can remind you before
-            it turns into a paid subscription.
+            whether you have Pro, where you bought it, its product, dates and
+            currency, and the store’s transaction identifiers. If you start a
+            free trial, its dates and the price you were shown, so we can remind
+            you before it turns into a paid subscription. When a subscription
+            starts, renews or is cancelled, the date, and whether we have
+            emailed you about it. The currency, or your time zone if we don’t
+            have one, tells us whether the UK’s 14 days to cancel are yours.
           </li>
           <li>
             <strong className="text-foreground">
@@ -385,6 +388,12 @@ export default function PrivacyPolicy() {
             (section 7)
           </li>
           <li>Send account emails, such as a password reset</li>
+          <li>
+            Email you about your subscription: before a free trial ends, when it
+            becomes a paid subscription or a yearly one renews (in the UK, where
+            you then have 14 days to cancel), and when it is cancelled or
+            refunded
+          </li>
           <li>
             If you choose them, email you your weekly review on Mondays, and one
             email at 2 weeks and one at a month if you stop logging (we ask in
@@ -895,7 +904,8 @@ export default function PrivacyPolicy() {
             checkout on the web (RevenueCat Billing). It holds your Tropos
             account ID and your purchase history, and for a purchase on the web,
             the email address you pay with. We receive from it whether you have
-            Pro, its product and dates, and whether it is a trial.
+            Pro, its product and dates, whether it is a trial, whether it was
+            cancelled or refunded, and the currency you paid in.
           </li>
           <li>
             <strong className="text-foreground">Stripe:</strong> takes the
@@ -906,12 +916,12 @@ export default function PrivacyPolicy() {
           <li>
             <strong className="text-foreground">Resend:</strong> sends account
             emails, such as verifying your email address or resetting your
-            password, the reminder before a free trial turns into a paid
-            subscription, and, if you choose them, your weekly review and the
-            emails after a break. It receives your email address and the email.
-            It also carries the alert Tropos gets when someone makes a report:
-            the reason, what kind of thing was reported and any note the person
-            reporting wrote, which can quote what they reported.
+            password, the emails about your subscription (section 2), and, if
+            you choose them, your weekly review and the emails after a break. It
+            receives your email address and the email. It also carries the alert
+            Tropos gets when someone makes a report: the reason, what kind of
+            thing was reported and any note the person reporting wrote, which
+            can quote what they reported.
           </li>
           <li>
             <strong className="text-foreground">Open Food Facts:</strong>{" "}

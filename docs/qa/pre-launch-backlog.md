@@ -2719,8 +2719,10 @@ words; these need the operator, a device, or a real trial.
       screen, ask for a password reset for an account that signed in with
       Apple and Hide My Email: the email must arrive in that iCloud inbox.
       Same sender as the reminder; a bounce there is a bounce here.
-      Passing this unlocks the paywall's reminder step (Sub1, the PR after
-      this one).
+      Passing this was to unlock the paywall's reminder step. The step is
+      there since 31 December 2026, in the key facts, because UK law wants
+      the reminder's day named before someone pays, so this now also
+      proves a promise the paywall makes.
       STATUS 2026-11-07: half done. troposfit.com, send.troposfit.com and
       no-reply@troposfit.com registered, each passing Apple's SPF check.
       The Hide My Email reset itself is not yet tried.
@@ -2756,6 +2758,40 @@ words; these need the operator, a device, or a real trial.
       someone qualified confirms whether Tropos counts as the trader for
       App Store subscriptions sold through Apple as commissionaire. The
       build assumes it does.
+
+### The key facts, the 14-day email and the cancellation email (31 December 2026)
+
+Affects: `src/lib/proKeyFacts.ts`, `KeyFacts.tsx` and `useFactsFirst.ts` on
+the three screens with a Pro button, the Terms' section 4, `subscriptionNotices` on the
+profile (`functions/lib/subscriptionNotices.js`), its emails
+(`functions/lib/subscriptionNoticeEmails.js`) and `trialReminderSweep`,
+which sends them.
+
+- [ ] **The key facts on a phone.** On the Pro page, the Pro sheet and the
+      offer after setup, with and without a trial, at the largest text
+      size: all of it can be read without a tap inside it, and "Details in
+      the Terms" opens the Terms at section 4 with Back returning to the
+      offer. On the sheet and the offer the button first reads "Continue"
+      and scrolls to them (`useFactsFirst`); Apple's payment sheet never
+      opens from that tap, and VoiceOver lands on "Key facts".
+- [ ] **The first real cancellation.** Turn renewal off in the iPhone's
+      Subscriptions: within about an hour one email arrives, "Cancellation
+      confirmed: Tropos Pro ends on …", with the date Apple shows, and the
+      profile has `subscriptionNotices.cancellation.emailedAt`. Turn it on
+      and off again: one more. A sandbox account on
+      `REVENUECAT_SANDBOX_UIDS` can prove this before launch.
+- [ ] **The first real trial that becomes paid, for a UK buyer.** One email
+      within about an hour of the payment, naming 14 days whose first and
+      last day match the payment's date, and
+      `subscriptionNotices.renewal.emailedAt` on the profile. Someone who
+      pays in another currency gets none.
+- [ ] **Withdraw Transaction.** On a UK Apple Account within 14 days of a
+      payment, the path the email names (App Store, photo or initials, Apps
+      & Purchase History, Purchase History, Tropos) ends at Withdraw
+      Transaction. The words are Apple's, read on 31 December 2026.
+- [ ] **The currency in RevenueCat's answer.** The first real purchase's
+      `revenueCat.currencyCode`: when it is null the account's time zone
+      decides who is a UK buyer.
 - [x] _(No longer applies, 2026-10-17: Line 205 replaces it ('This replaces the trial reminder section's notes row'). docs/app-store/submission-pack.md now reads 'restricting the account…', not '…disabling the account'.)_ **App Review notes.** If the notes are already in App Store Connect,
       paste the corrected moderation sentence from
       `docs/app-store/submission-pack.md` ("…removing the content and, where
@@ -4111,8 +4147,8 @@ Left over from the same pass, none of it needed for launch:
 - [ ] **Mapbox in the Privacy Policy.** The "earlier builds" paragraph stays
       until the saved-route audit in `docs/road-aware-route-planning.md` is
       done, then it goes.
-- [ ] **The UK's 14 days beside the price.** The Terms and Support say it;
-      consider the same line under the paywall (`src/lib/proPlans.ts`).
+- [x] **The UK's 14 days beside the price.** In the key facts beside every
+      Pro button since 31 December 2026 (`src/lib/proKeyFacts.ts`).
 - [ ] **Five exercises have no drawing:** wall push-up, incline push-up, knee
       push-up, band-assisted pull-up and pull-up negative.
 - [ ] **Link buttons at very large text.** A label that wraps sits to the
@@ -4137,7 +4173,7 @@ The whole-app grill (Q77) moved web sales to RevenueCat Billing, on Tropos's own
 
 - [ ] RevenueCat: the Web Billing app on the Stripe account, the two products with the App Store's identifiers, the offering's `$rc_monthly` and `$rc_annual` packages, a Purchase Link redirecting to `https://troposfit.com/upgrade?checkout=success`, and the repository variable `REVENUECAT_WEB_PURCHASE_TOKEN` (production token). Then re-run Deploy production.
 - [ ] **Before the Purchase Link goes live (App1 Q52, 15 November 2026):** troposfit.com no longer serves the app, so nothing on it can start this checkout. The return also needs a signed parameter: `?checkout=success` is unsigned, so anyone can type it, and until the return carries something the website can verify, the page can only say what is true if they paid. The website first needs either a signed-in Pro corner (an existing account signs in, then the checkout as that account, its `?checkout=success` return and Manage subscription) or an anonymous purchase the iPhone app redeems into the account (RevenueCat's redemption links, native work). The owner is choosing; either is its own PR. Until then `/upgrade` shows the website's Pro page and `/settings/account` the App Store page, and the web trial email's "sign in to Tropos on the web" steps (`functions/lib/trialReminderEmail.js`) and iOS Upgrade's "Manage your subscription at troposfit.com" point at nothing that manages a subscription.
-- [ ] **Before `REVENUECAT_WEB_PURCHASE_TOKEN` is set (2026-11-21):** the Terms' section 4 says Pro is bought through Apple's In-App Purchase and charged to the Apple ID. Checked on Deploy production run 44919815737 (main at `79f567d`): the variable is empty in the Hosting build, so the website sells nothing today. Before it is set, the Terms' section 4 and the Privacy Policy's payment lines (RevenueCat, Stripe) must cover a website buyer: who charges them, how to cancel, and how to get a refund.
+- [ ] **Before `REVENUECAT_WEB_PURCHASE_TOKEN` is set (2026-11-21):** the Terms' section 4 says Pro is bought through Apple's In-App Purchase and charged to the Apple ID. Checked on Deploy production run 44919815737 (main at `79f567d`): the variable is empty in the Hosting build, so the website sells nothing today. Before it is set, the Terms' section 4 and the Privacy Policy's payment lines (RevenueCat, Stripe) must cover a website buyer: who charges them, how to cancel, and how to get a refund. Since 31 December 2026 the key facts beside the web's button link to that section for the 14 days, and the web is where Tropos itself owes the renewal reminders (every six months, and twice before a yearly renewal) that Apple sends for the App Store: nothing sends those for a web subscription yet.
 - [ ] With the sandbox link, signed in as a uid on `REVENUECAT_SANDBOX_UIDS`, a Stripe test card: back on Upgrade, "Payment received" and Pro on; Settings, Account, Manage subscription opens the portal; cancelling there turns the trial reminder off.
 - [ ] Whether RevenueCat fills `management_url` for a web purchase: if Manage subscription says there is nothing to manage for a web subscriber, the portal link has to come another way.
 - [ ] Once the above has worked: retire `createCheckoutSession`, `stripeWebhook` and the Stripe secrets they bind (Sub4's note lists what the removal touches).
@@ -4794,7 +4830,7 @@ shell, not the user agent), `ios/App/App.xcodeproj/project.pbxproj`
 (`TARGETED_DEVICE_FAMILY = 1`), `ios/App/App/Info.plist` (no iPad
 orientation list), `src/lib/proPlans.ts`, `src/hooks/useProPlanPrices.ts`,
 `src/pages/Upgrade.tsx`, `src/components/ProModal.tsx`,
-`src/components/TrialTimeline.tsx`, `src/components/paywall/`.
+`src/lib/proKeyFacts.ts`, `src/components/paywall/`.
 
 Unit tests pin the routing with an iPad's desktop user agent, every price
 line, and the currency arithmetic against a simulated storefront. What no
@@ -4807,9 +4843,9 @@ test reaches is a real iPad, a real storefront and App Store Connect.
       Subscription) opens Apple's subscriptions page.
 - [ ] **A storefront not in pounds** (a US sandbox account). The offer's
       lead line, the plan cards, what the year comes to a month, the "Save
-      N%" on the yearly card, the CTA, the line under it and the timeline's
-      Day 7 are all in dollars, and nothing on either beat or in ProModal
-      shows £. The monthly figure has the same symbol as Apple's price
+      N%" on the yearly card, the CTA, the line under it and every figure
+      in the key facts are in dollars, and nothing on either beat or in
+      ProModal shows £ or speaks of the UK's 14 days. The monthly figure has the same symbol as Apple's price
       ("$3.33" under "$39.99", not "US$3.33": the owner's phone, 31 December
       2026). The prices match Apple's purchase sheet. TestFlight can show
       dollars to a UK account too, which RevenueCat calls a known quirk of

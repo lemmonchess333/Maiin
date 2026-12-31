@@ -19,11 +19,11 @@
  * consent of its own (PECR regulation 6), and a rewritten link would stop
  * the button opening the app.
  *
- * The card is the trial reminder's (lib/trialReminderEmail.js), with inline
+ * The card is the billing emails' (lib/billingEmail.js), with inline
  * styles, as email clients strip <style>. Everything is escaped.
  */
 
-const { escapeHtml } = require("./trialReminderEmail");
+const { escapeHtml } = require("./billingEmail");
 
 /** Tropos's own address: the website, and where shared links land. */
 const PUBLIC_ORIGIN = "https://troposfit.com";

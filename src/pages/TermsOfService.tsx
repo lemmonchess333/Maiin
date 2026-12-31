@@ -42,7 +42,8 @@ export default function TermsOfService() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-h3 font-semibold text-foreground">
+        {/* The key facts beside every Pro button link here (TERMS_PRO_ID). */}
+        <h2 id="pro" className="text-h3 font-semibold text-foreground">
           4. Subscriptions &amp; Payments
         </h2>
         <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
@@ -52,7 +53,14 @@ export default function TermsOfService() {
           <li>
             Pro is offered as a monthly or a yearly auto-renewing subscription,
             bought through Apple’s In-App Purchase. The price and billing period
-            are shown before you confirm.
+            are shown before you confirm. In the UK the price includes any tax,
+            and there is nothing else to pay for Pro.
+          </li>
+          <li>
+            What Pro adds is listed on the screen where you buy it. It is
+            digital, and starts as soon as the purchase goes through. It works
+            in the Tropos app, which needs iOS 15.4 or later and an internet
+            connection.
           </li>
           <li>
             Payment is charged to your Apple ID account when you confirm the
@@ -69,7 +77,12 @@ export default function TermsOfService() {
           <li>
             You can manage or cancel your subscription at any time in your Apple
             ID account settings. Cancelling stops the next renewal; Pro stays
-            active until the end of the period you have paid for.
+            active until the end of the period you have paid for. There is no
+            minimum term beyond that period.
+          </li>
+          <li>
+            If the price of your subscription goes up, Apple tells you before
+            you pay it, so you can cancel first.
           </li>
           <li>
             Refunds are handled by Apple under its own policies. We cannot
@@ -80,6 +93,25 @@ export default function TermsOfService() {
             of a free trial ending or of a yearly renewal, from Purchase History
             in your Apple Account. After a trial or a renewal, Apple keeps the
             part of the price for the days you have had.
+          </li>
+          <li>
+            Those 14 days run to the end of the 14th day after the one they
+            start on: from 1 January, to the end of 15 January. A monthly
+            renewal does not start a new 14 days.
+          </li>
+          <li>
+            To use them, open the App Store on your iPhone and tap your photo or
+            initials, then Apps &amp; Purchase History, then Purchase History.
+            Choose your Tropos subscription, then Withdraw Transaction. You
+            don’t have to give a reason. Pro ends, and Apple pays you back
+            within 14 days, the way you paid. Turning off renewal isn’t the
+            same: it only stops the next payment.
+          </li>
+          <li>
+            By law, Pro must be as described, fit for purpose and of
+            satisfactory quality (Consumer Rights Act 2015). If it isn’t, you
+            can ask us to put it right, and you may be due some or all of your
+            money back. Section 14 says who we are and how to reach us.
           </li>
           <li>
             Pro bought in the App Store is also covered by Apple’s own terms for

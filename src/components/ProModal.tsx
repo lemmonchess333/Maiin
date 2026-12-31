@@ -42,7 +42,6 @@ import { getProFeature, type ProFeatureKey } from "@/lib/proFeatures";
 import { canSellInThisBuild, isNativeIOS } from "@/lib/purchaseProvider";
 import ProNotOnSale from "@/components/paywall/ProNotOnSale";
 import { useProCheckout } from "@/hooks/useProCheckout";
-import TrialTimeline from "@/components/TrialTimeline";
 import { useProPlanPrices } from "@/hooks/useProPlanPrices";
 import { toast } from "@/lib/toast";
 import {
@@ -57,6 +56,11 @@ import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import PlanPricesPending from "@/components/paywall/PlanPricesPending";
+import KeyFacts from "@/components/paywall/KeyFacts";
+import {
+  FACTS_FIRST_LABEL,
+  useFactsFirst,
+} from "@/components/paywall/useFactsFirst";
 import PlanPicker from "@/components/paywall/PlanPicker";
 import RenewalDisclosure from "@/components/paywall/RenewalDisclosure";
 import ProJobLead from "@/components/paywall/ProJobLead";
@@ -99,6 +103,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
     sayNotRestored,
     requiresSignIn,
   } = useProCheckout();
+  const { cardRef, factsSeen, showFacts } = useFactsFirst();
   const [restoring, setRestoring] = useState(false);
   const restoringRef = useRef(false);
   /** With the store: nothing else is bought, picked or closed meanwhile. */
@@ -237,11 +242,15 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
   // button disabled with no explanation. When the user is eligible
   // for the Sub1a P1 free trial, the trial CTA copy supersedes the
   // plan-priced default.
+  // Signing in pays for nothing, so it does not wait for the key facts.
+  const factsFirst = !requiresSignIn && !factsSeen;
   const ctaLabel = requiresSignIn
     ? "Sign in to start Pro"
-    : selected
-      ? getCheckoutCtaLabel(selected, withTrial)
-      : null;
+    : !selected
+      ? null
+      : factsFirst
+        ? FACTS_FIRST_LABEL
+        : getCheckoutCtaLabel(selected, withTrial);
 
   return (
     <BottomSheet
@@ -317,10 +326,15 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
                 <p className="text-xs text-muted-foreground leading-snug text-pretty">
                   {FREE_KEEPS}
                 </p>
-                {/* Sub1a trial transparency — lives in the scroll body so short
-                phones and 2x text keep room for the plans above the footer. */}
-                {selected && withTrial ? (
-                  <TrialTimeline plan={selected} />
+                {/* The last thing before the button, and in the scroll body so
+                short phones and 2x text keep room for the plans above it. */}
+                {selected ? (
+                  <KeyFacts
+                    ref={cardRef}
+                    plan={selected}
+                    platform={platform}
+                    withTrial={withTrial}
+                  />
                 ) : null}
               </div>
             ) : (
@@ -354,7 +368,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
                 <Button
                   size="lg"
                   fullWidth
-                  onClick={handleCheckout}
+                  onClick={factsFirst ? showFacts : handleCheckout}
                   disabled={busy}
                 >
                   {loading ? (
@@ -372,12 +386,8 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
                 </Button>
 
                 {/* Directly beneath the button: what it charges, after the trial
-                when there is one, and that it renews. */}
-                <RenewalDisclosure
-                  plan={selected}
-                  platform={platform}
-                  withTrial={withTrial}
-                />
+                when there is one. */}
+                <RenewalDisclosure plan={selected} withTrial={withTrial} />
               </>
             ) : onSale ? null : (
               <Button size="lg" variant="secondary" fullWidth onClick={onClose}>

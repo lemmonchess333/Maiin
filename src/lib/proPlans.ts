@@ -225,32 +225,17 @@ export function getBilledPriceLine(plan: ProPlan, withTrial: boolean): string {
 export type PaywallPlatform = "web" | "ios" | "android";
 
 /**
- * That the subscription renews, and where to stop it. On iOS cancelling
- * goes through the person's Apple Account (Apple's name for what was the
- * Apple ID), not an in-app billing portal.
+ * That the subscription renews, and where to stop it, for a page that names
+ * a price with no button to pay it: the Pro page's first screen and the
+ * website. Beside a button that pays, `proKeyFacts` says it with the rest.
+ * On iOS cancelling goes through the person's Apple Account (Apple's name
+ * for what was the Apple ID), not an in-app billing portal.
  */
 export function getRenewalTerms(platform: PaywallPlatform = "web"): string {
   if (platform === "ios") {
     return "Renews automatically until cancelled. Manage or cancel in your Apple Account subscriptions.";
   }
   return "Renews automatically until cancelled. Cancel any time.";
-}
-
-/**
- * The disclosure beside every purchase button (App Store Guideline
- * 3.1.2(c)): what is charged, after the trial when there is one, then
- * that it renews and where to cancel. E.g. "7 days free, then £39.99 a
- * year. Renews automatically until cancelled. Manage or cancel in your
- * Apple Account subscriptions."
- */
-export function getRenewalDisclosure(
-  plan: ProPlan,
-  {
-    platform = "web",
-    withTrial = false,
-  }: { platform?: PaywallPlatform; withTrial?: boolean } = {}
-): string {
-  return `${getBilledPriceLine(plan, withTrial)}. ${getRenewalTerms(platform)}`;
 }
 
 /**

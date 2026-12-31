@@ -10,6 +10,13 @@ import LegalBack from "@/components/legal/LegalBack";
 import DisclosureSummary from "@/components/ui/DisclosureSummary";
 import { cn } from "@/lib/utils";
 
+/** Scrolls to a section's heading and starts a screen reader there. */
+function showHeading(heading: HTMLElement) {
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({ block: "start" });
+}
+
 interface LegalPageProps {
   title: string;
   /** The line under the title: when it was last updated. */
@@ -40,15 +47,22 @@ export default function LegalPage({
   const bodyRef = useRef<HTMLDivElement>(null);
   const [titleGone, setTitleGone] = useState(false);
   const [headings, setHeadings] = useState<string[]>([]);
-  const { pathname } = useLocation();
+  const { pathname, hash, key } = useLocation();
   const openedBy = useNavigationType();
 
   // The pages link to each other, and the window keeps its scroll between
   // them: Support opened from far down the Terms showed its last lines. Back
-  // is left alone, so it returns to the place it was read from.
+  // is left alone, so it returns to the place it was read from. A link to
+  // one section (`/terms#pro`, from the key facts beside a Pro button) opens
+  // at its heading, also as the first page of a visit, when the browser
+  // looked for the heading before it was drawn.
   useLayoutEffect(() => {
-    if (openedBy !== "POP") window.scrollTo(0, 0);
-  }, [pathname, openedBy]);
+    const back = openedBy === "POP" && key !== "default";
+    if (back) return;
+    const heading = hash ? document.getElementById(hash.slice(1)) : null;
+    if (heading) showHeading(heading);
+    else if (openedBy !== "POP") window.scrollTo(0, 0);
+  }, [pathname, hash, key, openedBy]);
 
   useEffect(() => {
     const el = titleRef.current;
@@ -73,10 +87,7 @@ export default function LegalPage({
 
   const goTo = (index: number) => {
     const heading = sectionHeadings()[index];
-    if (!heading) return;
-    heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
-    heading.scrollIntoView({ block: "start" });
+    if (heading) showHeading(heading);
   };
 
   return (

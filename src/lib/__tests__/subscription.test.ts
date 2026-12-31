@@ -253,7 +253,7 @@ describe("getSubscriptionInfo", () => {
 // Display pricing moved to src/lib/proPlans.ts in the paywall
 // architecture unification; its shape is now pinned by
 // proPlans.test.ts (PRO_PLANS shape + getCheckoutCtaLabel +
-// getRenewalDisclosure + getInlinePriceSummary). subscription.ts no
+// getBilledPriceLine + getInlinePriceSummary). subscription.ts no
 // longer owns pricing — only tier / trial / access logic.
 //
 // The `featureAccess` flag map previously tested here was deleted

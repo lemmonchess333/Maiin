@@ -1441,7 +1441,10 @@ the website, which skips the store's consent, is **unconfirmed**.
   cancel, by email and on the phone, written with these rules in mind
   ([trialReminder.js](../../functions/lib/trialReminder.js)). The
   six-monthly reminder and the renewal cooling-off need a solicitor's
-  answer.
+  answer. STATUS 2026-12-31: Apple sends the six-monthly and yearly
+  reminders to UK App Store buyers; Tropos now emails the 14 days and
+  confirms a cancellation, and shows the key facts beside every Pro
+  button.
 - **EU, on the web:** 14 days to withdraw, and since 19 June 2026 a
   "withdraw from contract here" function
   ([Winston Taylor, 3 Jun 2026](https://www.winstontaylor.com/insights/eu-withdrawal-buttons-required-for-consumer-online-contracts-from-june-19-2026-are-you-ready)).

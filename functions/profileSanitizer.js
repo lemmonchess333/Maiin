@@ -43,6 +43,7 @@ const SERVER_MANAGED_PROFILE_FIELDS = Object.freeze([
   "appleOriginalTransactionId",
   "subscriptionExpiresAt",
   "subscriptionTrial",
+  "subscriptionNotices",
   "trialExpiresAt",
   "createdAt",
   "onboardingCompletedAt",

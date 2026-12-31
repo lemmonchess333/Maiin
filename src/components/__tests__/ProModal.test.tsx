@@ -27,18 +27,21 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { addDays } from "date-fns";
 import { MemoryRouter } from "react-router-dom";
 import { DAILY_AI_LIMITS } from "@/lib/subscription";
+import { formatWeekdayDayMonth } from "@/utils/formatters";
 
 // Sub1a P1 — tests below vary `profile.hasUsedTrial` to exercise the
 // trial vs no-trial CTA paths. The hoisted ref pattern (mirroring
 // purchaseMock below) lets each test override the profile shape via
 // authProfileMock.mockReturnValueOnce(...).
 const authProfileMock = vi.fn<() => Record<string, unknown> | null>(() => null);
+let signedIn = true;
 
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
-    user: { uid: "test-uid", email: "test@example.com" },
+    user: signedIn ? { uid: "test-uid", email: "test@example.com" } : null,
     profile: authProfileMock(),
     loading: false,
   }),
@@ -89,6 +92,7 @@ vi.mock("@/hooks/useProExamples", async () => {
 });
 
 import ProModal from "../ProModal";
+import { nothingScrolledTo } from "@/test/onScreen";
 import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
 import { toast } from "sonner";
 import { PENDING_MESSAGE } from "@/lib/checkoutFlow";
@@ -214,19 +218,14 @@ describe("ProModal — plan radiogroup", () => {
 
   it("disclosure copy updates to reflect the selected plan's price and period", () => {
     renderModal({ onClose: () => {} });
-    expect(
-      screen.getByText(
-        "£39.99 a year. Renews automatically until cancelled. Cancel any time."
-      )
-    ).toBeTruthy();
+    const keyFacts = screen.getByRole("region", { name: "Key facts" });
+    expect(screen.getByText("£39.99 a year.")).toBeTruthy();
+    expect(keyFacts).toHaveTextContent("Renews: £39.99 every year until");
     const radios = screen.getAllByRole("radio");
     const monthly = radios.find((r) => r.textContent?.includes("Monthly"))!;
     fireEvent.click(monthly);
-    expect(
-      screen.getByText(
-        "£6.99 a month. Renews automatically until cancelled. Cancel any time."
-      )
-    ).toBeTruthy();
+    expect(screen.getByText("£6.99 a month.")).toBeTruthy();
+    expect(keyFacts).toHaveTextContent("Renews: £6.99 every month until");
   });
 });
 
@@ -446,6 +445,40 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
     ).toBeTruthy();
   });
 
+  it("goes to the key facts before it buys, while they are below the fold", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    nothingScrolledTo();
+    try {
+      authProfileMock.mockReturnValue({ hasUsedTrial: false });
+      purchaseMock.mockResolvedValue({ kind: "cancelled" });
+      renderModal({ onClose: () => {} });
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(screen.getByRole("heading", { name: "Key facts" })).toHaveFocus();
+      expect(purchaseMock).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
+      await waitFor(() => expect(purchaseMock).toHaveBeenCalledTimes(1));
+    } finally {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
+  it("signing in buys nothing, so it does not wait for the key facts", () => {
+    nothingScrolledTo();
+    signedIn = false;
+    try {
+      renderModal({ onClose: () => {} });
+      expect(
+        screen.getByRole("button", { name: "Sign in to start Pro" })
+      ).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    } finally {
+      signedIn = true;
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("the trial CTA has its price directly beneath it, as a label, not small print", () => {
     // Guideline 3.1.2: the amount billed at least as prominent as the
     // trial. The button names no price, so the next thing under it does.
@@ -455,18 +488,13 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
       name: "Start free trial",
     });
     const beneath = cta.nextElementSibling as HTMLElement;
-    expect(beneath.textContent).toBe(
-      "7 days free, then £39.99 a year. Renews automatically until cancelled. Cancel any time."
-    );
-    const priceLine = within(beneath).getByText(
-      "7 days free, then £39.99 a year."
-    );
+    expect(beneath.textContent).toBe("7 days free, then £39.99 a year.");
     // The button label's own size and weight, in the text colour.
     for (const cls of ["text-base", "font-semibold"]) {
       expect(cta.className).toContain(cls);
-      expect(priceLine.className).toContain(cls);
+      expect(beneath.className).toContain(cls);
     }
-    expect(priceLine.className).toContain("text-foreground");
+    expect(beneath.className).toContain("text-foreground");
 
     fireEvent.click(
       screen
@@ -478,21 +506,22 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
         screen.getByRole("button", { name: "Start free trial" })
           .nextElementSibling as HTMLElement
       ).textContent
-    ).toMatch(/^7 days free, then £6\.99 a month\. /);
+    ).toBe("7 days free, then £6.99 a month.");
   });
 
-  it("the timeline's last step names what is then charged", () => {
+  it("the trial's last step names what is then charged, and when", () => {
     authProfileMock.mockReturnValue({ hasUsedTrial: false });
     renderModal({ onClose: () => {} });
     const timeline = screen.getByRole("list", {
       name: "How your free trial works",
     });
+    const day = formatWeekdayDayMonth(addDays(new Date(), 7));
     expect(timeline.textContent).toContain(
-      "Day 7: Your subscription starts at £39.99 a year unless you’ve cancelled."
+      `${day}: First payment, £39.99, unless you’ve cancelled.`
     );
   });
 
-  it("the timeline says the last day to cancel is the day before the trial ends", () => {
+  it("the last day to cancel is the day before the trial ends", () => {
     // The App Store needs a trial cancelled at least 24 hours before it
     // ends, so "any time before then" was untrue on iPhone (Sub1).
     authProfileMock.mockReturnValue({ hasUsedTrial: false });
@@ -504,8 +533,9 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
       .map((li) => li.textContent);
     expect(steps).toEqual([
       expect.stringMatching(/^Today: /),
-      "Day 6: Last day to cancel, by the time of day you started the trial.",
-      expect.stringMatching(/^Day 7: Your subscription starts at /),
+      expect.stringMatching(/: We email you a reminder\.$/),
+      `${formatWeekdayDayMonth(addDays(new Date(), 6))}: Last day to cancel and pay nothing, by the time of day you start.`,
+      expect.stringMatching(/: First payment, /),
     ]);
     expect(steps.join(" ")).not.toMatch(/any time before then/);
   });
@@ -613,14 +643,12 @@ describe("ProModal — restore purchases visibility", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("on iOS, says to manage or cancel in the Apple Account", () => {
+  it("on iOS, says to cancel in the iPhone's Subscriptions", () => {
     isNativeIOSMock.mockReturnValue(true);
     renderModal({ onClose: () => {} });
-    expect(
-      screen.getByText(
-        "£39.99 a year. Renews automatically until cancelled. Manage or cancel in your Apple Account subscriptions."
-      )
-    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Key facts" })).toHaveTextContent(
+      "To cancel: On your iPhone: Settings, your name, Subscriptions, Tropos."
+    );
     expect(screen.queryByText(/Apple ID/)).toBeNull();
   });
 });
