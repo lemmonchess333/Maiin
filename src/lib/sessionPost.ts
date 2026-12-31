@@ -95,6 +95,7 @@ export function createSessionShare({
   preview,
   payload,
   afterPost,
+  landing,
 }: {
   uid: string;
   type: ShareType;
@@ -106,6 +107,10 @@ export function createSessionShare({
    *  once, when this action posts it online, and never awaited: the post
    *  is done without it. A post queued offline does not run it. */
   afterPost?: (activityId: string) => void;
+  /** The session's own save, while the server's answer to it is on its way:
+   *  the post waits for it, so it can be linked to a session that is there,
+   *  and is not made for one that could not be saved. */
+  landing?: Promise<"synced" | "failed">;
 }): SessionShareAction {
   const key = keyOf(uid, source);
   const post: SessionShareAction["post"] = (decision, onChosen) => {
@@ -119,6 +124,8 @@ export function createSessionShare({
       onChosen?.(chosen.visibility);
       let outcome: LiveShareOutcome;
       try {
+        if ((await landing) === "failed")
+          throw new Error("The session is not saved yet.");
         outcome = await publish(
           uid,
           payload(chosen),

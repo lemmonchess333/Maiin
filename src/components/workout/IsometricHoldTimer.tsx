@@ -7,7 +7,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
-import { formatRestChipLabel } from "@/lib/exerciseRestOverrides";
+import { formatHoldLabel } from "@/lib/exerciseRestOverrides";
 import { holdCue } from "@/features/program/liftCues";
 
 interface IsometricHoldTimerProps {
@@ -186,7 +186,7 @@ export default function IsometricHoldTimer({
               <>
                 Target{" "}
                 <span className="font-mono tabular-nums">
-                  {formatRestChipLabel(safeTarget)}
+                  {formatHoldLabel(safeTarget)}
                 </span>
               </>
             )}
@@ -197,7 +197,7 @@ export default function IsometricHoldTimer({
             aria-label="Hold duration"
             className="ds-display-figure ds-display-ring whitespace-nowrap text-foreground"
           >
-            {formatRestChipLabel(elapsedSec)}
+            {formatHoldLabel(elapsedSec)}
           </p>
         </div>
       </div>
@@ -228,7 +228,7 @@ export default function IsometricHoldTimer({
               <span>
                 Use{" "}
                 <span className="font-mono tabular-nums">
-                  {formatRestChipLabel(elapsedSec)}
+                  {formatHoldLabel(elapsedSec)}
                 </span>
               </span>
             </Button>

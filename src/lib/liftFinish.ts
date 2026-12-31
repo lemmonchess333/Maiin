@@ -32,8 +32,10 @@ export type LiftFinish =
   /** The save is under way. `retry` when an earlier attempt needs
    *  attention, so the screen keeps offering Retry sync while it runs. */
   | { kind: "saving"; retry: boolean }
-  /** Saved on this phone, waiting for the server. */
-  | { kind: "queued"; workoutId: string }
+  /** Saved on this phone, waiting for the server: `sending` when it has
+   *  been asked and its answer is on the way, not when the phone is
+   *  offline. */
+  | { kind: "queued"; workoutId: string; sending: boolean }
   /** Saved, and the server has it. */
   | { kind: "synced"; workoutId: string }
   /** A save was begun and has not landed: the session and its recovery
@@ -49,7 +51,7 @@ export type LiftFinishEvent =
   /** Save workout, or Retry sync. */
   | { type: "save" }
   /** The save is on this phone and queued for the server. */
-  | { type: "savedLocally"; workoutId: string }
+  | { type: "savedLocally"; workoutId: string; sending?: boolean }
   /** The server has the workout: the save's own answer, the queue's, or a
    *  read on reopening. */
   | { type: "acknowledged"; workoutId: string }
@@ -85,7 +87,11 @@ export function liftFinishTransition(
       return state;
     case "savedLocally":
       return state.kind === "saving"
-        ? { kind: "queued", workoutId: event.workoutId }
+        ? {
+            kind: "queued",
+            workoutId: event.workoutId,
+            sending: event.sending === true,
+          }
         : state;
     case "acknowledged":
       return state.kind === "saving" ||
@@ -109,7 +115,7 @@ export interface LiftFinishView {
   /** The saved screen, with Done. */
   saved: boolean;
   /** The line under the save, as `SessionCompleteScreen` takes it. */
-  saveStatus: "queued" | "synced" | "needs-attention" | undefined;
+  saveStatus: "queued" | "sending" | "synced" | "needs-attention" | undefined;
   /** A save has begun: the sets, the start and the name are fixed, and no
    *  draft is written over the recovery copy. */
   locked: boolean;
@@ -139,7 +145,7 @@ export function liftFinishView(state: LiftFinish): LiftFinishView {
         finishScreen: true,
         saved: true,
         locked: true,
-        saveStatus: "queued",
+        saveStatus: state.sending ? "sending" : "queued",
         workoutId: state.workoutId,
       });
     case "synced":

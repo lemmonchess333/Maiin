@@ -270,7 +270,12 @@ export async function commitWorkoutCompletion(
   const workoutRef = doc(db, "users", uid, "workouts", workoutId);
   const programRef = doc(db, "users", uid, "programState", "current");
   return runTransaction(db, async (transaction) => {
-    const existing = await transaction.get(workoutRef);
+    // Read together: one after the other was a trip to the server each, on
+    // the tap that ends a workout.
+    const [existing, snapshot] = await Promise.all([
+      transaction.get(workoutRef),
+      completion ? transaction.get(programRef) : null,
+    ]);
     assertOwner();
     if (existing.exists()) {
       if (options.invalidateRecords) invalidateLiftRecords(transaction, uid);
@@ -278,9 +283,7 @@ export async function commitWorkoutCompletion(
     }
     let next: ProgramState | null = null;
     let programmeCompletion: SavedProgrammeCompletion | undefined;
-    if (completion) {
-      const snapshot = await transaction.get(programRef);
-      assertOwner();
+    if (completion && snapshot) {
       const state = snapshot.data() as ProgramState | undefined;
       if (completionLandsOn(state, completion, workoutId)) {
         const progressed = completion.progression

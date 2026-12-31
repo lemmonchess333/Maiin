@@ -39,6 +39,7 @@ vi.mock("@/lib/shareComposer", async (importOriginal) => ({
 
 import {
   completeLift,
+  SAVE_WAIT_MS,
   liftTotals,
   liftWorkoutExercises,
   type FinishedLift,
@@ -436,6 +437,87 @@ describe("completeLift", () => {
     releaseAllReads();
     await expect(saving).resolves.toMatchObject({ syncStatus: "synced" });
     expect(getQueueLength("lifter")).toBe(0);
+  });
+
+  it("finishes on this phone when the server is slow, and says when it lands", async () => {
+    // A gym's signal: the screen sat on "Saving workout…" until the server
+    // answered, with the workout already safe in the queue.
+    deferReads();
+    const receipt = await completeLift(routineLift());
+    expect(receipt).toMatchObject({ syncStatus: "queued", sending: true });
+    expect(receipt).not.toHaveProperty("committed");
+    expect(hasQueuedWorkoutCompletion("lifter", "routine-c1")).toBe(true);
+    expect(readDoc("users/lifter/workouts/routine-c1")).toBeUndefined();
+    resumeReads();
+    releaseAllReads();
+    await expect(receipt.sync).resolves.toBe("synced");
+    expect(readDoc("users/lifter/workouts/routine-c1")).toBeDefined();
+    expect(getQueueLength("lifter")).toBe(0);
+  });
+
+  it("says a slow save failed, and keeps it for the retry", async () => {
+    deferReads();
+    const receipt = await completeLift(routineLift());
+    failNextFirestore("commit", { code: "unavailable" });
+    resumeReads();
+    releaseAllReads();
+    await expect(receipt.sync).resolves.toBe("failed");
+    expect(unsyncedCounts("lifter").failed).toBe(1);
+  });
+
+  it("posts a workout still being sent once it has landed", async () => {
+    deferReads();
+    const receipt = await completeLift(
+      routineLift({ completionId: "slow-post" })
+    );
+    const posting = receipt.share.post({ visibility: "public", caption: "" });
+    const posts = () =>
+      allPaths().filter((path) => path.startsWith("activities/"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(posts()).toEqual([]);
+    resumeReads();
+    releaseAllReads();
+    await expect(posting).resolves.toMatchObject({ status: "posted" });
+    expect(posts()).toHaveLength(1);
+    // The workout holds the link its post is deleted by.
+    expect(readDoc("users/lifter/workouts/routine-slow-post")).toMatchObject({
+      sharedActivityId: posts()[0].slice("activities/".length),
+    });
+  });
+
+  it("posts nothing for a slow save that failed", async () => {
+    deferReads();
+    const receipt = await completeLift(
+      routineLift({ completionId: "slow-fail" })
+    );
+    const posting = receipt.share.post({ visibility: "public", caption: "" });
+    failNextFirestore("commit", { code: "unavailable" });
+    resumeReads();
+    releaseAllReads();
+    await expect(posting).rejects.toThrow(/not saved yet/);
+    expect(allPaths()).toEqual([]);
+  });
+
+  it("waits for the server when this phone could not keep the workout", async () => {
+    const storage = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("Storage is full", "QuotaExceededError");
+      });
+    try {
+      deferReads();
+      let answered = false;
+      const saving = completeLift(routineLift()).finally(() => {
+        answered = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, SAVE_WAIT_MS + 100));
+      expect(answered).toBe(false);
+      resumeReads();
+      releaseAllReads();
+      await expect(saving).resolves.toMatchObject({ syncStatus: "synced" });
+    } finally {
+      storage.mockRestore();
+    }
   });
 
   it("still saves online when the browser refuses recovery storage", async () => {
