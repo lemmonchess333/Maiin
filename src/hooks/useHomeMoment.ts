@@ -28,6 +28,7 @@ import { workoutTonnageKg, type Workout } from "@/lib/savedWorkouts";
 import { startDayKey } from "@/lib/startDay";
 import { recapsOffered } from "@/lib/trainingRecap";
 import { trainingWeek } from "@/lib/trainingWeek";
+import { reviewCovers } from "@/lib/reviewCovers";
 import { weekName } from "@/lib/weekName";
 
 /** How long the week card waits for what may head it. Past this it is drawn
@@ -101,15 +102,18 @@ function useReviewWaiting({
     // A week with no session has no figures to say here; its review keeps
     // to the link.
     if (week.lifts.done + week.runs.done === 0) return null;
+    const lifts = workouts.filter((w) => w.date >= weekKey && w.date <= until);
     return {
+      covers: reviewCovers(
+        lifts,
+        runs.filter((r) => r.day >= weekKey && r.day <= until)
+      ),
       week: weekName(weekKey, startKey, programState),
       weekKey,
       lifts: week.lifts.done,
       runs: week.runs.done,
       meters: week.runs.km * 1000,
-      tonnageKg: workouts
-        .filter((w) => w.date >= weekKey && w.date <= until)
-        .reduce((sum, w) => sum + workoutTonnageKg(w), 0),
+      tonnageKg: lifts.reduce((sum, w) => sum + workoutTonnageKg(w), 0),
     };
   }, [
     wanted,

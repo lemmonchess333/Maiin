@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="Tropos first lift medal">
+<defs>
+<linearGradient id="tpFirst1-alloy" x1="0" y1=".1" x2=".86" y2=".98">
+<stop offset="0%" stop-color="#4a397f" stop-opacity="1"/>
+<stop offset="8%" stop-color="#b0adff" stop-opacity="1"/>
+<stop offset="17%" stop-color="#fff5ff" stop-opacity="1"/>
+<stop offset="24%" stop-color="#c9abf7" stop-opacity="1"/>
+<stop offset="36%" stop-color="#7969d2" stop-opacity="1"/>
+<stop offset="48%" stop-color="#9dbeff" stop-opacity="1"/>
+<stop offset="57%" stop-color="#d3f5ff" stop-opacity="1"/>
+<stop offset="69%" stop-color="#8c75dd" stop-opacity="1"/>
+<stop offset="77%" stop-color="#aca0ff" stop-opacity="1"/>
+<stop offset="87%" stop-color="#d4abed" stop-opacity="1"/>
+<stop offset="97%" stop-color="#8795ff" stop-opacity="1"/>
+<stop offset="100%" stop-color="#5f4da8" stop-opacity="1"/></linearGradient>
+<linearGradient id="tpFirst1-edge" x1=".05" y1="0" x2=".91" y2=".8">
+<stop offset="0%" stop-color="#7861c2" stop-opacity="1"/>
+<stop offset="10%" stop-color="#a6afff" stop-opacity="1"/>
+<stop offset="14%" stop-color="#fffaff" stop-opacity="1"/>
+<stop offset="21%" stop-color="#9b80e9" stop-opacity="1"/>
+<stop offset="37%" stop-color="#362664" stop-opacity="1"/>
+<stop offset="52%" stop-color="#6355ac" stop-opacity="1"/>
+<stop offset="64%" stop-color="#c6c2ff" stop-opacity="1"/>
+<stop offset="74%" stop-color="#fafaff" stop-opacity="1"/>
+<stop offset="80%" stop-color="#7e61cc" stop-opacity="1"/>
+<stop offset="91%" stop-color="#37335f" stop-opacity="1"/>
+<stop offset="98%" stop-color="#d2b0ff" stop-opacity="1"/>
+<stop offset="100%" stop-color="#fffaff" stop-opacity="1"/></linearGradient>
+<linearGradient id="tpFirst1-wall" x1="0" y1="0" x2="1" y2=".02">
+<stop offset="0%" stop-color="#5f4196" stop-opacity="1"/>
+<stop offset="3%" stop-color="#c0bcff" stop-opacity="1"/>
+<stop offset="7%" stop-color="#3a285b" stop-opacity="1"/>
+<stop offset="14%" stop-color="#8b81cd" stop-opacity="1"/>
+<stop offset="19%" stop-color="#2a1b4b" stop-opacity="1"/>
+<stop offset="34%" stop-color="#7459c5" stop-opacity="1"/>
+<stop offset="39%" stop-color="#aca7ff" stop-opacity="1"/>
+<stop offset="42%" stop-color="#6551a5" stop-opacity="1"/>
+<stop offset="52%" stop-color="#281c47" stop-opacity="1"/>
+<stop offset="79%" stop-color="#453677" stop-opacity="1"/>
+<stop offset="86%" stop-color="#151229" stop-opacity="1"/>
+<stop offset="91%" stop-color="#9284e3" stop-opacity="1"/>
+<stop offset="98%" stop-color="#413362" stop-opacity="1"/>
+<stop offset="100%" stop-color="#bcb8fd" stop-opacity="1"/></linearGradient>
+<linearGradient id="tpFirst1-inset" x1="0" y1=".1" x2=".86" y2=".98">
+<stop offset="0%" stop-color="#141126" stop-opacity="1"/>
+<stop offset="17%" stop-color="#423257" stop-opacity="1"/>
+<stop offset="34%" stop-color="#211840" stop-opacity="1"/>
+<stop offset="50%" stop-color="#46357e" stop-opacity="1"/>
+<stop offset="65%" stop-color="#1e1545" stop-opacity="1"/>
+<stop offset="84%" stop-color="#140c2f" stop-opacity="1"/>
+<stop offset="100%" stop-color="#664c9e" stop-opacity="1"/></linearGradient>
+<linearGradient id="tpFirst1-digit" x1=".24" x2=".82" y1="0" y2="1">
+<stop offset="0%" stop-color="#fffef3" stop-opacity="1"/>
+<stop offset="16%" stop-color="#f2eeff" stop-opacity="1"/>
+<stop offset="28%" stop-color="#cfc9ff" stop-opacity="1"/>
+<stop offset="35%" stop-color="#fffafd" stop-opacity="1"/>
+<stop offset="51%" stop-color="#e0d9ff" stop-opacity="1"/>
+<stop offset="64%" stop-color="#a594ff" stop-opacity="1"/>
+<stop offset="78%" stop-color="#c4c9ff" stop-opacity="1"/>
+<stop offset="90%" stop-color="#dfbdff" stop-opacity="1"/>
+<stop offset="100%" stop-color="#b59ae7" stop-opacity="1"/></linearGradient>
+<radialGradient id="tpFirst1-enamel" cx=".44" cy=".4" r=".62">
+<stop offset="0%" stop-color="#8a7aff" stop-opacity="1"/>
+<stop offset="40%" stop-color="#6b59d1" stop-opacity="1"/>
+<stop offset="76%" stop-color="#443492" stop-opacity="1"/>
+<stop offset="100%" stop-color="#271d57" stop-opacity="1"/></radialGradient>
+<radialGradient id="tpFirst1-shade" >
+<stop offset="0%" stop-color="#251650" stop-opacity="0"/>
+<stop offset="80%" stop-color="#251650" stop-opacity="0"/>
+<stop offset="95%" stop-color="#241a48" stop-opacity=".24"/>
+<stop offset="100%" stop-color="#100e28" stop-opacity=".8"/></radialGradient>
+<radialGradient id="tpFirst1-air" >
+<stop offset="0%" stop-color="#121024" stop-opacity=".8"/>
+<stop offset="75%" stop-color="#110f2b" stop-opacity=".4"/>
+<stop offset="100%" stop-color="#110f2b" stop-opacity="0"/></radialGradient>
+<linearGradient id="tpFirst1-mirror" x1="0" x2="1" y1="0" y2="0">
+<stop offset="0%" stop-color="#fff" stop-opacity="0"/>
+<stop offset="16%" stop-color="#fff" stop-opacity=".05"/>
+<stop offset="32%" stop-color="#fff" stop-opacity=".34"/>
+<stop offset="37%" stop-color="#fff" stop-opacity=".08"/>
+<stop offset="48%" stop-color="#ffebfd" stop-opacity=".43"/>
+<stop offset="80%" stop-color="#c3e4ff" stop-opacity=".13"/>
+<stop offset="100%" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<clipPath id="tpFirst1-c">
+<circle r="99" cy="0" fill="#fff"/></clipPath>
+<clipPath id="tpFirst1-surface">
+<circle r="145" cy="0" fill="#fff"/></clipPath></defs>
+<g transform="translate(160 155)">
+<ellipse cy="142" rx="96" ry="17" fill="url(#tpFirst1-air)"/>
+<circle r="146" cy="7" fill="url(#tpFirst1-wall)"/>
+<g transform="translate(0 6)" opacity="1">
+<circle r="145.1" fill="none" stroke="url(#tpFirst1-edge)" stroke-width="1.4" opacity="0.78" /></g>
+<g transform="translate(0 3)" opacity="1">
+<circle r="145.1" fill="none" stroke="#160e2b" stroke-width="1" opacity="0.72" /></g>
+<circle r="146.5" cy="0" fill="url(#tpFirst1-edge)"/>
+<circle r="145.9" fill="none" stroke="#efe5ff" stroke-width="0.75" opacity="0.74" />
+<circle r="142.8" fill="none" stroke="#26194a" stroke-width="1.4" opacity="1" />
+<circle r="142" cy="0" fill="url(#tpFirst1-alloy)"/>
+<circle r="139.4" fill="none" stroke="url(#tpFirst1-inset)" stroke-width="4.2" opacity="1" />
+<circle r="139.3" fill="none" stroke="url(#tpFirst1-edge)" stroke-width="4" opacity="0.96" stroke-dasharray="1.8 2.34"/>
+<circle r="136.5" fill="none" stroke="#f4edff" stroke-width="1" opacity="0.88" />
+<circle r="135.2" fill="none" stroke="#332556" stroke-width="1" opacity="0.86" />
+<circle r="109" fill="none" stroke="#422f76" stroke-width="1" opacity="0.9" />
+<circle r="108" fill="none" stroke="#fffaff" stroke-width="1" opacity="0.78" />
+<circle r="106" cy="0" fill="url(#tpFirst1-inset)"/>
+<circle r="104.2" fill="none" stroke="url(#tpFirst1-edge)" stroke-width="1.2" opacity="0.87" />
+<circle r="101.5" cy="0" fill="url(#tpFirst1-enamel)"/>
+<circle r="101.5" fill="none" stroke="#171731" stroke-width="1.5" opacity="1" />
+<g font-family="Barlow, Arial, sans-serif" font-weight="800" font-size="18.8" text-anchor="middle">
+<g transform="translate(0 .95)" fill="#fff" opacity=".6">
+<g transform="rotate(-47.699999999999996)" opacity="1">
+<text y="-115.3">F</text></g>
+<g transform="rotate(-37.1)" opacity="1">
+<text y="-115.3">I</text></g>
+<g transform="rotate(-26.5)" opacity="1">
+<text y="-115.3">R</text></g>
+<g transform="rotate(-15.899999999999999)" opacity="1">
+<text y="-115.3">S</text></g>
+<g transform="rotate(-5.3)" opacity="1">
+<text y="-115.3">T</text></g>
+<g transform="rotate(5.3)" opacity="1">
+<text y="-115.3"> </text></g>
+<g transform="rotate(15.899999999999999)" opacity="1">
+<text y="-115.3">L</text></g>
+<g transform="rotate(26.5)" opacity="1">
+<text y="-115.3">I</text></g>
+<g transform="rotate(37.1)" opacity="1">
+<text y="-115.3">F</text></g>
+<g transform="rotate(47.699999999999996)" opacity="1">
+<text y="-115.3">T</text></g></g>
+<g fill="#241941">
+<g transform="rotate(-47.699999999999996)" opacity="1">
+<text y="-115.3">F</text></g>
+<g transform="rotate(-37.1)" opacity="1">
+<text y="-115.3">I</text></g>
+<g transform="rotate(-26.5)" opacity="1">
+<text y="-115.3">R</text></g>
+<g transform="rotate(-15.899999999999999)" opacity="1">
+<text y="-115.3">S</text></g>
+<g transform="rotate(-5.3)" opacity="1">
+<text y="-115.3">T</text></g>
+<g transform="rotate(5.3)" opacity="1">
+<text y="-115.3"> </text></g>
+<g transform="rotate(15.899999999999999)" opacity="1">
+<text y="-115.3">L</text></g>
+<g transform="rotate(26.5)" opacity="1">
+<text y="-115.3">I</text></g>
+<g transform="rotate(37.1)" opacity="1">
+<text y="-115.3">F</text></g>
+<g transform="rotate(47.699999999999996)" opacity="1">
+<text y="-115.3">T</text></g></g></g>
+<g font-family="Barlow, Arial, sans-serif" font-weight="800" font-size="18.8" text-anchor="middle">
+<g transform="translate(0 .95)" fill="#fff" opacity=".6">
+<g transform="rotate(25.5)" opacity="1">
+<text y="128.5">T</text></g>
+<g transform="rotate(15.299999999999999)" opacity="1">
+<text y="128.5">R</text></g>
+<g transform="rotate(5.1)" opacity="1">
+<text y="128.5">O</text></g>
+<g transform="rotate(-5.1)" opacity="1">
+<text y="128.5">P</text></g>
+<g transform="rotate(-15.299999999999999)" opacity="1">
+<text y="128.5">O</text></g>
+<g transform="rotate(-25.5)" opacity="1">
+<text y="128.5">S</text></g></g>
+<g fill="#241941">
+<g transform="rotate(25.5)" opacity="1">
+<text y="128.5">T</text></g>
+<g transform="rotate(15.299999999999999)" opacity="1">
+<text y="128.5">R</text></g>
+<g transform="rotate(5.1)" opacity="1">
+<text y="128.5">O</text></g>
+<g transform="rotate(-5.1)" opacity="1">
+<text y="128.5">P</text></g>
+<g transform="rotate(-15.299999999999999)" opacity="1">
+<text y="128.5">O</text></g>
+<g transform="rotate(-25.5)" opacity="1">
+<text y="128.5">S</text></g></g></g>
+<g transform="translate(-122 0)" opacity="1">
+<path d="M0-8L2-2L8 0L2 2L0 8L-2 2L-8 0L-2-2Z" fill="#231941" /></g>
+<g transform="rotate(64)" opacity="1">
+<circle cy="-122" r="2.4" fill="#302050"/></g>
+<g transform="rotate(77)" opacity="1">
+<path d="M-3 -126L2 -122L-3 -118H0L5 -122L0 -126Z" fill="#32255e" /></g>
+<g transform="rotate(103)" opacity="1">
+<path d="M-3 -126L2 -122L-3 -118H0L5 -122L0 -126Z" fill="#32255e" /></g>
+<g transform="rotate(116)" opacity="1">
+<path d="M-3 -126L2 -122L-3 -118H0L5 -122L0 -126Z" fill="#32255e" /></g>
+<g transform="rotate(129)" opacity="1">
+<path d="M-3 -126L2 -122L-3 -118H0L5 -122L0 -126Z" fill="#32255e" /></g>
+<g transform="rotate(142)" opacity="1">
+<circle cy="-122" r="2.4" fill="#302050"/></g>
+<g transform="translate(122 0)" opacity="1">
+<path d="M0-8L2-2L8 0L2 2L0 8L-2 2L-8 0L-2-2Z" fill="#231941" /></g>
+<g transform="rotate(-64)" opacity="1">
+<circle cy="-122" r="2.4" fill="#302050"/></g>
+<g transform="rotate(-77)" opacity="1">
+<path d="M-3 -126L2 -122L-3 -118H0L5 -122L0 -126Z" fill="#32255e" /></g>
+<g transform="rotate(-103)" opacity="1">
+<path d="M-3 -126L2 -122L-3 -118H0L5 -122L0 -126Z" fill="#32255e" /></g>
+<g transform="rotate(-116)" opacity="1">
+<path d="M-3 -126L2 -122L-3 -118H0L5 -122L0 -126Z" fill="#32255e" /></g>
+<g transform="rotate(-129)" opacity="1">
+<path d="M-3 -126L2 -122L-3 -118H0L5 -122L0 -126Z" fill="#32255e" /></g>
+<g transform="rotate(-142)" opacity="1">
+<circle cy="-122" r="2.4" fill="#302050"/></g>
+<g clip-path="url(#tpFirst1-c)">
+<g transform="rotate(-18)" opacity="1">
+<path d="M-105 -17.0q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 -11.8q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 -6.6q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 -1.4q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 3.8q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 9.0q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 14.2q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 19.4q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 24.6q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 29.8q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 35.0q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 40.2q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 45.4q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 50.6q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 55.8q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 61.0q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 66.2q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 71.4q26 -54 46 -14t49 -4t44 0t44 -18t35 -10M-105 76.6q26 -54 46 -14t49 -4t44 0t44 -18t35 -10" fill="none" stroke="#f7edff" stroke-width="1.1" opacity="0.28"/></g>
+<g transform="rotate(180)" opacity="1">
+<circle r="89" fill="none" stroke="#e8e4ff" stroke-width="4" opacity="0.56" stroke-dasharray="1.1 5.89"/></g>
+<circle r="100" cy="0" fill="url(#tpFirst1-shade)"/>
+<g transform="translate(0 2)" opacity="1">
+<path d="M-14 -85H14V-78H5L0 -82L-5 -78H-14Z M0 -79L4 -75V-70H-4V-75Z" fill="#f4eaff" /></g>
+<path d="M-17 81L0 74L17 81L0 78Z" fill="#f0e6ff" />
+<g transform="translate(0 7)" opacity="0.7">
+<path d="M-47-33L-8-64H38L13 64H-35L-17-22L-47-1Z" fill="#21174d" stroke="#221744" stroke-width="5"/></g>
+<g transform="translate(0 5)" opacity="1">
+<path d="M-47-33L-8-64H38L13 64H-35L-17-22L-47-1Z" fill="url(#tpFirst1-wall)" stroke="#211849" stroke-width="4" stroke-linejoin="round"/></g>
+<path d="M13 64L38 -64L38 -58L13 70L-35 70V64Z" fill="url(#tpFirst1-edge)" />
+<path d="M-47-33L-8-64H38L13 64H-35L-17-22L-47-1Z" fill="url(#tpFirst1-digit)" stroke="#4c3e92" stroke-width="1.6"/>
+<path d="M-47 -33L-8-64H38L33-59H-6L-42-31L-47 -1Z" fill="#fff" opacity=".93"/>
+<path d="M-35 64L-17-22L-12-30L-29 59Z" fill="#fff6ff" />
+<path d="M-47-1L-17-22L-12-30L-42-10Z M-35 64L-29 59H9L13 64Z" fill="#7663b9" />
+<path d="M13 64L9 59L33-59L38-64Z" fill="#8a75d0" />
+<path d="M-47-33L-8-64H38L13 64H-35L-17-22L-47-1Z" fill="none" stroke="url(#tpFirst1-edge)" stroke-width="1.2" opacity="1"/></g></g></svg>

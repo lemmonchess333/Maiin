@@ -218,13 +218,93 @@ it("requires London's assigned day and sends that day to the training editor", a
   expect(screen.getByText("24–25 April 2027")).toBeInTheDocument();
   expect(train).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Your assigned race day"), {
+    target: { value: "2027-04-25" },
+  });
+  expect(screen.getByTestId("race-days-to-go")).toHaveTextContent(
+    "214 days to go"
+  );
+  fireEvent.change(screen.getByLabelText("Your assigned race day"), {
     target: { value: "2027-04-24" },
   });
+  expect(screen.getByTestId("race-days-to-go")).toHaveTextContent(
+    "213 days to go"
+  );
   expect(train).toBeEnabled();
+  expect(document.querySelector(".race-ticket-stub")).toHaveTextContent(
+    /24–25 Apr.*2027/
+  );
+  fireEvent.click(screen.getByRole("radio", { name: "Discussion" }));
+  expect(await screen.findByRole("radio", { name: "Posts" })).toHaveAttribute(
+    "aria-checked",
+    "true"
+  );
+  expect(train).not.toBeVisible();
+  fireEvent.click(screen.getByRole("radio", { name: "Race day" }));
+  expect(screen.getByLabelText("Your assigned race day")).toHaveValue(
+    "2027-04-24"
+  );
   fireEvent.click(train);
   expect(await screen.findByTestId("training-query")).toHaveTextContent(
     "date=2027-04-24"
   );
+});
+
+describe("race circle hand-off for a two-day race", () => {
+  function CircleDestination() {
+    const query = new URLSearchParams(useLocation().search);
+    return <output>{query.get("circleDate")}</output>;
+  }
+
+  function renderLondon(savedDay?: string) {
+    if (savedDay) {
+      h.raceGoal = {
+        distance: "marathon",
+        targetDate: savedDay,
+        eventSpaceId: "london-marathon",
+      };
+    }
+    render(
+      <MemoryRouter initialEntries={["/space/london-marathon"]}>
+        <Routes>
+          <Route path="/space/:spaceId" element={<Space />} />
+          <Route path="/social" element={<CircleDestination />} />
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  const create = { name: "Start a race circle" };
+
+  it.each([
+    ["chosen", "2027-04-24"],
+    ["chosen", "2027-04-25"],
+    ["saved", "2027-04-24"],
+    ["saved", "2027-04-25"],
+  ])("sends the %s day %s to the circle", async (source, day) => {
+    renderLondon(source === "saved" ? day : undefined);
+    const button = await screen.findByRole("button", create);
+    if (source === "chosen") {
+      fireEvent.change(screen.getByLabelText("Your assigned race day"), {
+        target: { value: day },
+      });
+    }
+    fireEvent.click(button);
+    expect(await screen.findByRole("status")).toHaveTextContent(day);
+  });
+
+  it("uses the remaining day for an unassigned runner on Sunday", async () => {
+    vi.setSystemTime(new Date(2027, 3, 25, 7));
+    renderLondon();
+    fireEvent.click(await screen.findByRole("button", create));
+    expect(await screen.findByRole("status")).toHaveTextContent("2027-04-25");
+  });
+
+  it("does not move Saturday's runner to Sunday after their own race", async () => {
+    vi.setSystemTime(new Date(2027, 3, 25, 7));
+    renderLondon("2027-04-24");
+    expect(await screen.findByText("Your race day has passed")).toBeVisible();
+    expect(screen.queryByRole("button", create)).not.toBeInTheDocument();
+  });
 });
 
 describe("Space page", () => {
@@ -626,8 +706,11 @@ describe("race identity (SOC-P2f)", () => {
 
   it("offers the switch on your race's space and on no other race", async () => {
     renderRace("manchester-marathon");
-    // Once the page's own reads have answered, the switch would be up.
+    // Reading posts is now behind Discussion. Returning to race day
+    // must keep identity controls confined to the viewer's own race.
+    fireEvent.click(await screen.findByRole("radio", { name: "Discussion" }));
     await screen.findByText("No posts from members yet");
+    fireEvent.click(screen.getByRole("radio", { name: "Race day" }));
     expect(
       screen.getByRole("button", { name: "Train for this race" })
     ).toBeInTheDocument();
@@ -1008,6 +1091,7 @@ describe("Space page — switching spaces", () => {
 
     resumeReads();
     releaseAllReads();
+    fireEvent.click(await screen.findByRole("radio", { name: "Discussion" }));
     await screen.findByText(/Tapering for London\./);
     expect(screen.queryByText(/First 10K done this morning\./)).toBeNull();
   });

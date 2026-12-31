@@ -138,6 +138,8 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     const btn = screen.getByRole("button", { name: "2 props, give props" });
     expect(btn).toHaveAttribute("aria-pressed", "false");
     expect(btn.querySelector("[data-props-halo]")).toBeNull();
+    // As small as the comment icon beside it.
+    expect(btn.querySelector("svg")).toHaveClass("size-4");
     fireEvent.click(btn);
     expect(onToggleLike).toHaveBeenCalledTimes(1);
     expect(btn.querySelector("[data-props-halo]")).not.toBeNull();

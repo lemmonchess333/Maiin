@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { HeroTitle, PhotoHeroFrame } from "@/components/home/SessionHero";
 import { JOB_TEXT, type StatJob } from "@/components/review/statJob";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
+import Button from "@/components/ui/Button";
 import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -85,7 +86,15 @@ function Figure({
 /** A saved session is one readable row, with its actual training result: the
  *  weight a lift moved or how far a run went. A bodyweight or timed session
  *  and a circuit have no weight to add up, so they show none, never "0 kg". */
-function SessionRow({ session }: { session: ReviewSession }) {
+function SessionRow({
+  session,
+  onPreview,
+}: {
+  session: ReviewSession;
+  /** Stands in for the way to the session's page, for sample sessions that
+   *  have none. */
+  onPreview?: (session: ReviewSession) => void;
+}) {
   const lift = session.sport === "lift";
   const day = parseLocalDate(session.day);
   const unit = useDistanceUnit();
@@ -97,48 +106,67 @@ function SessionRow({ session }: { session: ReviewSession }) {
       : lift
         ? `${volume.toLocaleString()} ${liftUnitLabel(liftUnit)}`
         : storedKmLabel(session.total / 1000, unit, true, 1);
+  const className = cn(
+    "flex min-h-[44px] items-center gap-[8px] px-[12px] py-2",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+    PRESS_CARD
+  );
+  const content = (
+    <>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-[8px] shrink-0",
+          lift
+            ? "rotate-45 bg-lifting-strong"
+            : "rounded-full bg-running-strong"
+        )}
+      />
+      {/* On a phone's width at large text (the rem grows with it) the name
+          takes a line of its own, and the px margins leave it the room, so
+          "Conditioning" is not broken inside the word. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[8px]">
+        <span className="text-xs text-muted-foreground">
+          {formatShortWeekday(day)}
+        </span>{" "}
+        <span className="min-w-0 flex-[1_1_4.5em] break-words @max-[15rem]:basis-full text-sm font-semibold leading-tight text-foreground">
+          <InlineNumerals>{session.title}</InlineNumerals>
+        </span>{" "}
+        {metric && (
+          <span className="whitespace-nowrap text-xs font-semibold text-foreground">
+            <InlineNumerals>{metric}</InlineNumerals>
+          </span>
+        )}
+      </span>
+    </>
+  );
   return (
     <li className="@container">
-      <Link
-        to={session.to}
-        onClick={() => haptic("light")}
-        className={cn(
-          "flex min-h-[44px] items-center gap-[8px] px-[12px] py-2",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
-          PRESS_CARD
-        )}
-      >
-        <span
-          aria-hidden="true"
+      {onPreview ? (
+        <Button
+          variant="ghost"
+          onClick={() => onPreview(session)}
           className={cn(
-            "size-[8px] shrink-0",
-            lift
-              ? "rotate-45 bg-lifting-strong"
-              : "rounded-full bg-running-strong"
+            className,
+            "w-full justify-start rounded-none text-left font-normal"
           )}
-        />
-        {/* On a phone's width at large text (the rem grows with it) the name
-            takes a line of its own, and the px margins leave it the room, so
-            "Conditioning" is not broken inside the word. */}
-        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[8px]">
-          <span className="text-xs text-muted-foreground">
-            {formatShortWeekday(day)}
-          </span>{" "}
-          <span className="min-w-0 flex-[1_1_4.5em] break-words @max-[15rem]:basis-full text-sm font-semibold leading-tight text-foreground">
-            <InlineNumerals>{session.title}</InlineNumerals>
-          </span>{" "}
-          {metric && (
-            <span className="whitespace-nowrap text-xs font-semibold text-foreground">
-              <InlineNumerals>{metric}</InlineNumerals>
-            </span>
-          )}
-        </span>
-        <ChevronRight
-          size={14}
-          className="shrink-0 text-muted-foreground"
-          aria-hidden
-        />
-      </Link>
+        >
+          {content}
+        </Button>
+      ) : (
+        <Link
+          to={session.to}
+          onClick={() => haptic("light")}
+          className={className}
+        >
+          {content}
+          <ChevronRight
+            size={14}
+            className="shrink-0 text-muted-foreground"
+            aria-hidden
+          />
+        </Link>
+      )}
     </li>
   );
 }
@@ -155,12 +183,14 @@ export default function ReviewOpening({
   training,
   firstDays,
   sessions,
+  onPreviewSession,
 }: {
   title: string;
   photo: string;
   training: Training;
   firstDays: WeeklyReview["firstDays"];
   sessions: readonly ReviewSession[];
+  onPreviewSession?: (session: ReviewSession) => void;
 }) {
   const unit = useDistanceUnit();
   const liftUnit = useLiftUnit();
@@ -237,7 +267,11 @@ export default function ReviewOpening({
           className="mt-4 overflow-hidden rounded-xl bg-card divide-y divide-border/40 surface-flat"
         >
           {sessions.map((session) => (
-            <SessionRow key={session.key} session={session} />
+            <SessionRow
+              key={session.key}
+              session={session}
+              onPreview={onPreviewSession}
+            />
           ))}
         </ul>
       )}

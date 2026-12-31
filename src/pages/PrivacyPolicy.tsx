@@ -32,6 +32,11 @@ const LEGAL_BASES: ReadonlyArray<{ purpose: string; basis: string }> = [
       "Your explicit consent (UK GDPR Article 9(2)(a)), which you give in setup before the questions about your body, or, for an account made before that question was added, the first time you open Tropos after the update. If what you agree to changes, Tropos asks you again. You can withdraw it by deleting your account.",
   },
   {
+    purpose: "Your chest, waist and hip measurements, if you add them",
+    basis:
+      "Your explicit consent (UK GDPR Article 9(2)(a)), which you give on the screen each time you save them. You can withdraw it by deleting them there.",
+  },
+  {
     purpose: "Sending a meal photo or a typed meal to Google’s Gemini",
     basis:
       "Your consent, asked before the first one is sent. You can turn it off at any time.",
@@ -223,6 +228,13 @@ export default function PrivacyPolicy() {
             </strong>{" "}
             if you pair a Bluetooth chest strap or armband, Tropos reads your
             heart rate from it during a run. See section 8.
+          </li>
+          <li>
+            <strong className="text-foreground">
+              Chest, waist and hips (optional):
+            </strong>{" "}
+            if you choose to add them, your measurements are kept with the date,
+            and only you can see them.
           </li>
           <li>
             <strong className="text-foreground">
@@ -693,8 +705,10 @@ export default function PrivacyPolicy() {
             </strong>{" "}
             In Settings you can export your workouts, runs, meals and weight as
             CSV files, or as one Tropos backup that can be put back into an
-            account. Photos, goals, your plan and your posts are not in either;
-            ask us at support@troposfit.com for a copy of those.
+            account. Chest, waist and hip measurements go in the backup only
+            when you switch them on for it. Photos, goals, your plan and your
+            posts are not in either; ask us at support@troposfit.com for a copy
+            of those.
           </li>
           <li>
             <strong className="text-foreground">Right to object:</strong> You

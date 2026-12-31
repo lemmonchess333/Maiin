@@ -14,6 +14,8 @@ describe("FocusCheer", () => {
     fireEvent.click(button);
     fireEvent.click(button);
     expect(button).toBeDisabled();
+    expect(button.querySelectorAll(".reaction-rays > span")).toHaveLength(3);
+    expect(button.querySelector(".reaction-tick")).toBeNull();
     expect(onCheer).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole("alert")).toHaveTextContent("retry");
     expect(button).toBeEnabled();
@@ -22,6 +24,7 @@ describe("FocusCheer", () => {
       await screen.findByRole("button", { name: "Cheered Mia Ross" })
     ).toBeDisabled();
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(button.querySelector(".reaction-tick")).not.toBeNull();
     expect(onCheer).toHaveBeenCalledTimes(2);
   });
 
@@ -31,6 +34,7 @@ describe("FocusCheer", () => {
     const button = screen.getByRole("button", { name: "Cheered Mia Ross" });
     fireEvent.click(button);
     expect(button.textContent).toBe("Cheered");
+    expect(button.querySelector(".reaction-rays")).toBeNull();
     expect(onCheer).not.toHaveBeenCalled();
   });
 });

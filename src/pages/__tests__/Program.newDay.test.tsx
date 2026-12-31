@@ -408,7 +408,12 @@ describe("Train's photograph card", () => {
       first.weight > 0 ? FIRST_WEIGHT_NOTE : FIRST_LIFT_STEP
     );
     expect(card).not.toHaveTextContent(first.name);
-    expect(screen.getByText(first.name)).toBeInTheDocument();
+    // The duration preview also names each exercise, even at full length.
+    // The ordinary exercise list still has its own row outside that preview.
+    const listNames = screen
+      .getAllByText(first.name)
+      .filter((item) => !item.closest('[aria-label="Workout length"]'));
+    expect(listNames).toHaveLength(1);
   });
 
   it("is remembered as the card this weekday opens on, for the placeholder next time", async () => {
@@ -889,7 +894,8 @@ describe("Train — race-prep phase subtitle and post-race recovery banner", () 
       h.profile = profile;
       h.set(plan);
       renderTrain("/program?day=0");
-      await screen.findByText(plan.workouts[0].exercises[0].name);
+      // Named in the list and in the length preview over it.
+      await screen.findAllByText(plan.workouts[0].exercises[0].name);
       const shown = screen.queryByText("Level suggestion") !== null;
       cleanup();
       return shown;

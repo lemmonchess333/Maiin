@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { isCovered } from "@/lib/focusPlace";
 import { haptic } from "@/lib/haptic";
@@ -57,6 +57,7 @@ export default function RecapStory({
   slides,
   onClose,
   onSlideChange,
+  showPrevious = false,
   title = "Weekly Review",
   label = "Weekly recap",
 }: {
@@ -66,6 +67,8 @@ export default function RecapStory({
   onClose: () => void;
   /** Called whenever the active slide index changes (0-based). */
   onSlideChange?: (index: number) => void;
+  /** The weekly review keeps a way back beside the dates. */
+  showPrevious?: boolean;
   /** The page's heading, for screen readers. The year recap is "Your year". */
   title?: string;
   /** What the cards are called, for screen readers. */
@@ -77,6 +80,13 @@ export default function RecapStory({
      cannot rule out. */
   const [track, setTrack] = useState<HTMLDivElement | null>(null);
   const [index, setIndex] = useState(0);
+  // Programmatic glides pass through the old slide. Reporting that slide
+  // again reverses the progress bars and starts the cover movement twice.
+  // A finger or a wheel immediately hands control back to the user.
+  const [glidingTo, setGlidingTo] = useState<number | null>(null);
+  const takeOver = () => {
+    setGlidingTo(null);
+  };
   const root = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   /** What of each photograph slide has scrolled up to the header. */
@@ -134,6 +144,12 @@ export default function RecapStory({
       onSlideChange?.(i);
       if (!track) return;
       // Optional only because jsdom has no element scrolling.
+      // Already there, no scroll event follows to end the glide, and a
+      // screen reader's next scroll would be ignored.
+      const width = track.clientWidth;
+      setGlidingTo(
+        width && Math.round(track.scrollLeft / width) !== i ? i : null
+      );
       track.scrollTo?.({ left: i * track.clientWidth });
     },
     [track, slides.length, onSlideChange]
@@ -209,6 +225,17 @@ export default function RecapStory({
               ))}
           </nav>
           <div className="relative z-10 flex items-center justify-between gap-3">
+            {showPrevious && index > 0 && (
+              <IconButton
+                aria-label="Previous page"
+                variant="secondary"
+                icon={<ChevronLeft />}
+                onClick={() => {
+                  haptic("select");
+                  goTo(index - 1);
+                }}
+              />
+            )}
             <div
               className={cn(
                 "flex min-w-0 items-baseline gap-2",
@@ -247,10 +274,16 @@ export default function RecapStory({
         role="region"
         aria-roledescription="carousel"
         aria-label={label}
+        onPointerDownCapture={takeOver}
+        onWheelCapture={takeOver}
         onScroll={(event) => {
           const el = event.currentTarget;
           if (el.clientWidth > 0) {
             const nextIndex = Math.round(el.scrollLeft / el.clientWidth);
+            if (glidingTo !== null) {
+              if (glidingTo !== nextIndex) return;
+              setGlidingTo(null);
+            }
             if (nextIndex !== index) {
               setIndex(nextIndex);
               onSlideChange?.(nextIndex);

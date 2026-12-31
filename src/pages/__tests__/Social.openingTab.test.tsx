@@ -234,6 +234,27 @@ it("stays on Together when the first follow lands during the visit", async () =>
   expect(screen.queryByText("Feed showing")).toBeNull();
 });
 
+it("animates a switch for 425ms without keeping old posts in the panel", async () => {
+  open();
+  const first = await screen.findByText("Together showing");
+  const panel = first.parentElement!;
+  const cancel = vi.fn();
+  const animate = vi.fn(() => ({ cancel }));
+  Object.defineProperty(panel, "animate", {
+    value: animate,
+    configurable: true,
+  });
+  act(() => screen.getByRole("radio", { name: "Feed" }).click());
+  await screen.findByText("Feed showing");
+  expect(animate).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ duration: 425 })
+  );
+  expect(screen.queryByText("Together showing")).toBeNull();
+  act(() => screen.getByRole("radio", { name: "Together" }).click());
+  expect(cancel).toHaveBeenCalled();
+});
+
 it("choosing Feed says so in the address, and Together from Feed", async () => {
   seedFirestore(follow("friend"));
   open();

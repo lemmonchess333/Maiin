@@ -29,6 +29,7 @@ import { hasTrainingLoad, TRAINING_LOAD_DAYS } from "@/lib/trainingLoadWindow";
 import { focusLabel } from "@/features/program/trainingBlock";
 import type { PrimaryGoal } from "@/features/program/programTypes";
 import { useLifetimeRunStats } from "@/hooks/useLifetimeRunStats";
+import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { useAuth, useUid } from "@/lib/auth";
 import { noCountedSessionYet } from "@/lib/noCountedSession";
 import {
@@ -241,6 +242,9 @@ const TrendWeight = lazyRetry(() =>
 );
 const CalorieBalanceChart = lazyRetry(
   () => import("@/components/progress/CalorieBalanceChart")
+);
+const BodyMeasurements = lazyRetry(
+  () => import("@/components/progress/BodyMeasurements")
 );
 const ProgressPhotos = lazyRetry(
   () => import("@/components/progress/ProgressPhotos")
@@ -2058,6 +2062,20 @@ export default function History() {
                     />
                   </SectionErrorBoundary>
                 )}
+                {uid &&
+                  profile?.uid === uid &&
+                  hasCurrentHealthConsent(profile.healthDataConsent) && (
+                    <SectionErrorBoundary sectionName="measurements">
+                      <BodyMeasurements
+                        key={uid + profile.preferredHeightUnit}
+                        uid={uid}
+                        since={range.sinceKey}
+                        unit={
+                          profile.preferredHeightUnit === "ft" ? "in" : "cm"
+                        }
+                      />
+                    </SectionErrorBoundary>
+                  )}
                 <SectionErrorBoundary sectionName="weight-rate">
                   <WeightRateCard
                     points={bodyweight.points}

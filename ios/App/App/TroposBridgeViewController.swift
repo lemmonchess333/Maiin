@@ -1,5 +1,6 @@
 import Capacitor
 import UIKit
+import StoreKit
 
 /// Registers the app-owned native bridges before the web view starts loading
 /// and mirrors UIKit keyboard frame overlap into `--keyboard-inset` +
@@ -12,6 +13,7 @@ final class TroposBridgeViewController: CAPBridgeViewController {
     private var lastKeyboardInsetPx: Int = -1
 
     override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(DistributionPlugin())
         bridge?.registerPluginInstance(WatchRunPlugin())
         bridge?.registerPluginInstance(HeartRateSensorPlugin())
         bridge?.registerPluginInstance(MotionActivityPlugin())
@@ -65,6 +67,41 @@ final class TroposBridgeViewController: CAPBridgeViewController {
                 "document.documentElement.style.setProperty('--keyboard-inset','\(heightPx)px');" +
                 "window.dispatchEvent(new CustomEvent('tropos:keyboardinset',{detail:{height:\(heightPx)}}));"
             webView.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+}
+
+/// The same binary can graduate from TestFlight to the App Store. Check
+/// its distribution on the device, never a URL flag or an account field.
+/// Only a boolean and public version numbers cross the bridge.
+@objc(DistributionPlugin)
+final class DistributionPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "DistributionPlugin"
+    let jsName = "TroposDistribution"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "channel", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func channel(_ call: CAPPluginCall) {
+        Task {
+            let bundle = Bundle.main
+            var beta = false
+            #if !DEBUG && !targetEnvironment(simulator)
+            if #available(iOS 16.0, *) {
+                // Never call refresh(), which can prompt for sign in.
+                if let result = try? await AppTransaction.shared,
+                   case .verified(let transaction) = result {
+                    beta = transaction.environment == .sandbox
+                }
+            } else {
+                beta = bundle.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+            }
+            #endif
+            call.resolve([
+                "beta": beta,
+                "build": bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "",
+                "version": bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+            ])
         }
     }
 }

@@ -198,6 +198,11 @@ function telemetryMeterPlugin(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: isCapacitor || isFirebaseHosting ? "/" : "/Maiin/",
   define: {
+    // The browser bundle has no tour entry point. A signed app still has
+    // to identify itself as TestFlight at runtime before the tour loads.
+    "import.meta.env.TROPOS_NATIVE_REVISION": JSON.stringify(
+      isCapacitor ? process.env.GITHUB_SHA?.slice(0, 8) || "local" : ""
+    ),
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version || "1.1.0"),
     // The e2e build sells, as production does, so the specs see the paywall
     // with its prices and buttons: a build without the website's RevenueCat

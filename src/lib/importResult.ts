@@ -150,6 +150,9 @@ export interface RestoreCounts {
   restored: number;
   alreadyHere: number;
   unread: number;
+  /** Days of tape measurements in the file that the person did not agree to
+   *  save. */
+  notAgreed?: number;
 }
 
 /** The toast a restore ends with. */
@@ -157,9 +160,10 @@ export function restoreMessage({
   restored,
   alreadyHere,
   unread,
+  notAgreed = 0,
 }: RestoreCounts): { title: string; description?: string } {
   const lines: string[] = [];
-  const allHere = restored === 0 && unread === 0;
+  const allHere = restored === 0 && unread === 0 && notAgreed === 0;
   if (alreadyHere > 0 && !allHere) lines.push(wereHere(alreadyHere));
   if (unread > 0)
     lines.push(
@@ -167,11 +171,14 @@ export function restoreMessage({
         ? "1 record couldn’t be read, so it was left out."
         : `${unread.toLocaleString()} records couldn’t be read, so they were left out.`
     );
+  if (notAgreed > 0) lines.push("Your tape measurements were left out.");
   return {
     title: allHere
       ? "Everything in that backup is already here"
       : restored === 0
-        ? "Nothing new in that backup"
+        ? notAgreed > 0
+          ? "Nothing was added"
+          : "Nothing new in that backup"
         : `Restored ${restored.toLocaleString()} ${restored === 1 ? "record" : "records"} from your backup`,
     ...(lines.length > 0 ? { description: lines.join(" ") } : {}),
   };

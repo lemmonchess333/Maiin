@@ -82,6 +82,13 @@ describe("Fartlek 30 — listen and follow", () => {
     );
     const { rerender, container } = render(shell(at(5, 56.2)));
     expect(screen.getByRole("timer")).toHaveTextContent("0:04");
+    // It stands on the run's sheet, dark in both themes. `dark` alone
+    // leaves the light theme's near-black words on it.
+    expect(container.querySelector("[data-timed-interval]")).toHaveClass(
+      "dark",
+      "on-photo",
+      "on-stage"
+    );
     expect(container.querySelector("circle")?.getAttribute("cx")).not.toBe("0");
     rerender(shell(at(6, 0)));
     expect(screen.getByRole("timer")).toHaveTextContent("1:00");

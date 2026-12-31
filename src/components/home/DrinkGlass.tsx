@@ -1,7 +1,7 @@
 import { AnimatePresence, m } from "framer-motion";
 import Button from "@/components/ui/Button";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { DURATION_SLOW, DURATION_BASE, EASE_OUT } from "@/lib/motion";
+import { EASE_OUT } from "@/lib/motion";
 import type { WaterDrink } from "@/lib/waterActions";
 import { waterProgress } from "@/lib/waterUnits";
 import { cn } from "@/lib/utils";
@@ -34,7 +34,7 @@ export default function DrinkGlass({
     layers.push({ drink, index, height, bottom: Math.max(top, 0) });
   }
   const transition = {
-    duration: reduced ? 0 : DURATION_BASE + DURATION_SLOW,
+    duration: reduced ? 0 : 0.55,
     ease: EASE_OUT,
   };
   return (

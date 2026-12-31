@@ -14,7 +14,7 @@ import { haptic } from "@/lib/haptic";
 import { copySelectedMeals, type MealCopySelection } from "@/lib/mealCopy";
 import { notifyMealsLogged } from "@/lib/mealEntry";
 import { sumMealTotals } from "@/lib/mealTotals";
-import { DURATION_SLOW } from "@/lib/motion";
+import { useFoodPhotoUrls } from "@/hooks/useFoodPhotoUrls";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { MEAL_LABELS, type MealKey } from "./mealConstants";
@@ -70,6 +70,9 @@ export default function CopyMealSheet({
   budgetFor,
   onClose,
 }: Props) {
+  const sourceIds = useMemo(() => sources.map((meal) => meal.id), [sources]);
+  const local = useFoodPhotoUrls(sourceIds);
+  const photo = sourceIds.map((id) => local[id]).find(Boolean);
   const days = copyDestinations(today, minDate).filter(
     (day) => day.key !== sourceDate
   );
@@ -167,6 +170,13 @@ export default function CopyMealSheet({
       }}
     >
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 space-y-3">
+        {photo && (
+          <img
+            alt=""
+            src={photo}
+            className="w-full aspect-[3/1] rounded-2xl object-cover"
+          />
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <p className="grow text-sm text-muted-foreground">
             From{" "}
@@ -267,8 +277,7 @@ export default function CopyMealSheet({
                     style={{
                       transitionDelay:
                         stagger && !reduced
-                          ? (i * DURATION_SLOW) / Math.max(1, rows.length - 1) +
-                            "s"
+                          ? (i * 0.46) / Math.max(1, rows.length - 1) + "s"
                           : undefined,
                     }}
                   />
@@ -294,7 +303,7 @@ export default function CopyMealSheet({
               style={{ width: (100 * eaten) / scale + "%" }}
             />
             <span
-              className="bg-nutrition-fill/50 motion-safe:transition-[width] motion-safe:duration-300"
+              className="bg-nutrition-fill/50 motion-safe:transition-[width] motion-safe:duration-[320ms]"
               style={{ width: (100 * totals.calories) / scale + "%" }}
             />
           </div>

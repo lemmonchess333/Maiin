@@ -9,8 +9,10 @@ import { useNavigate } from "react-router-dom";
 import { FileJson } from "lucide-react";
 import type { User } from "firebase/auth";
 import { ChoiceSheet } from "@/components/ui/ChoiceSheet";
+import BackupRestoreSheet from "./BackupRestoreSheet";
 import RunImportSheet from "./RunImportSheet";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
+import { AccountChangedError } from "@/lib/accountCall";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { haptic } from "@/lib/haptic";
 import {
@@ -34,6 +36,7 @@ import {
   type DateOrder,
 } from "@/lib/importResult";
 import type { DistanceUnit } from "@/lib/distanceUnits";
+import type { ParsedBackup } from "@/lib/jsonArchiveImport";
 import type { BodyWeightUnit } from "@/lib/weightUnits";
 import { formatDayMonthYearLong } from "@/utils/formatters";
 
@@ -50,15 +53,20 @@ interface DateQuestion {
   answer: (order: DateOrder) => void;
 }
 
+interface ImportToast {
+  title: string;
+  description?: string;
+}
+
 /** One kind of file: how it is read, and the words around it. */
 interface FileImport {
-  verb: "Importing" | "Restoring";
+  verb: "Importing" | "Checking";
   maxBytes: number;
   tooLarge: string;
   failed: string;
   setStatus: (status: string | null) => void;
   /** Reads the file's text into the account, and answers with the toast to
-   *  end on. */
+   *  end on, or with none where there is a question to put first. */
   add: (
     uid: string,
     text: string,
@@ -66,7 +74,7 @@ interface FileImport {
       dateOrder?: DateOrder;
       onProgress: (progress: BulkImportProgress) => void;
     }
-  ) => Promise<{ title: string; description?: string }>;
+  ) => Promise<ImportToast | null>;
 }
 
 interface DataImportSectionProps {
@@ -93,6 +101,11 @@ export default function DataImportSection({
   const [weightStatus, setWeightStatus] = useState<string | null>(null);
   const [nutritionStatus, setNutritionStatus] = useState<string | null>(null);
   const [archiveStatus, setArchiveStatus] = useState<string | null>(null);
+  /** The backup that was picked, waiting to be restored by its account. */
+  const [preview, setPreview] = useState<{
+    uid: string;
+    backup: ParsedBackup;
+  } | null>(null);
   /** Each run file of the last import and what came of it. */
   const [runResults, setRunResults] = useState<RunFileResult[]>([]);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -221,6 +234,24 @@ export default function DataImportSection({
       );
   };
 
+  const sayDone = ({ title, description }: ImportToast) => {
+    // More to read than "Imported 42 meals", so longer to read it in.
+    if (description) toast.success(title, { description, duration: 10_000 });
+    else toast.success(title);
+  };
+
+  const sayFailed = (kind: FileImport, err: unknown) => {
+    // The next account did not ask for this one's file.
+    if (err instanceof AccountChangedError) return;
+    if (err instanceof ImportError) {
+      // Says why, a sentence a reason, so it is up as long as a result.
+      toast.error(err.message, { duration: 10_000 });
+    } else {
+      toast.error(kind.failed);
+      logger.error(err);
+    }
+  };
+
   const readFile = async (
     file: File,
     kind: FileImport,
@@ -236,15 +267,12 @@ export default function DataImportSection({
     try {
       const text = await file.text();
       try {
-        const { title, description } = await kind.add(user.uid, text, {
+        const done = await kind.add(user.uid, text, {
           ...(dateOrder ? { dateOrder } : {}),
           onProgress: ({ written, total }) =>
             kind.setStatus(formatProgress(kind.verb, written, total)),
         });
-        // More to read than "Imported 42 meals", so longer to read it in.
-        if (description)
-          toast.success(title, { description, duration: 10_000 });
-        else toast.success(title);
+        if (done) sayDone(done);
       } catch (err) {
         if (err instanceof UnclearDateOrderError) {
           setDateQuestion({
@@ -253,13 +281,7 @@ export default function DataImportSection({
             answer: (order) => void readFile(file, kind, order),
           });
           setAskingDate(true);
-        } else if (err instanceof ImportError) {
-          // Says why, a sentence a reason, so it is up as long as a result.
-          toast.error(err.message, { duration: 10_000 });
-        } else {
-          toast.error(kind.failed);
-          logger.error(err);
-        }
+        } else sayFailed(kind, err);
       }
     } catch (err) {
       toast.error("Couldn’t read this file. Try again.");
@@ -326,15 +348,38 @@ export default function DataImportSection({
   };
 
   const backup: FileImport = {
-    verb: "Restoring",
+    verb: "Checking",
     tooLarge: "This backup file is too large to import.",
     failed: "Couldn’t restore this backup file. Try again.",
     maxBytes: MAX_ARCHIVE_JSON_BYTES,
     setStatus: setArchiveStatus,
-    add: async (uid, text, { onProgress }) => {
-      const { importBackupJson } = await import("@/lib/jsonArchiveImport");
-      return restoreMessage(await importBackupJson(uid, text, { onProgress }));
+    add: async (uid, text) => {
+      const { parseBackupJson } = await import("@/lib/jsonArchiveImport");
+      setPreview({ uid, backup: parseBackupJson(text) });
+      return null;
     },
+  };
+
+  const restore = async (includeMeasurements: boolean) => {
+    if (!preview || preview.uid !== user?.uid) return;
+    setPreview(null);
+    setArchiveStatus("Restoring…");
+    try {
+      const { restoreBackup } = await import("@/lib/jsonArchiveImport");
+      sayDone(
+        restoreMessage(
+          await restoreBackup(preview.uid, preview.backup, {
+            includeMeasurements,
+            onProgress: ({ written, total }) =>
+              setArchiveStatus(formatProgress("Restoring", written, total)),
+          })
+        )
+      );
+    } catch (err) {
+      sayFailed(backup, err);
+    } finally {
+      setArchiveStatus(null);
+    }
   };
 
   return (
@@ -447,6 +492,13 @@ export default function DataImportSection({
           onClick={() => archiveInputRef.current?.click()}
         />
       </SettingsGroup>
+      {preview && preview.uid === user?.uid && (
+        <BackupRestoreSheet
+          backup={preview.backup}
+          onClose={() => setPreview(null)}
+          onRestore={(includeMeasurements) => void restore(includeMeasurements)}
+        />
+      )}
       <ChoiceSheet
         open={askingDate}
         onClose={() => setAskingDate(false)}

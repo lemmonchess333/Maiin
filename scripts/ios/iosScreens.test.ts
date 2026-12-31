@@ -155,7 +155,7 @@ const WORDS: Record<string, { file: string; drawn: string[] }> = {
   "Sign in": { file: "src/pages/Login.tsx", drawn: ["Sign in"] },
   "Welcome back": { file: "src/pages/Login.tsx", drawn: ["Welcome back"] },
   ".*Strength first.*": {
-    file: "src/pages/Onboarding.tsx",
+    file: "src/components/onboarding/setupChoices.ts",
     drawn: ['"Strength first"'],
   },
   ".*Build muscle.*": {

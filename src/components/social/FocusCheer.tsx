@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, Megaphone } from "lucide-react";
+import { CheerMark } from "./ReactionMark";
 import { Button } from "@/components/ui/Button";
 
 /** A weekly check-in owns its pending state. Other rows stay independent. */
@@ -39,31 +39,17 @@ export function FocusCheer({
       <Button
         variant={done ? "ghost" : "secondary"}
         size="sm"
-        className="min-h-[44px] min-w-[108px] gap-1.5 rounded-full px-2.5"
+        className="focus-cheer min-h-[44px] min-w-[min(100%,max(108px,7.8em))] gap-1.5 rounded-full px-2.5"
+        data-confirmed={done || undefined}
         disabled={done || status === "sending"}
         aria-busy={status === "sending"}
         aria-label={done ? `Cheered ${name}` : `Cheer on ${name}`}
         onClick={() => void send()}
       >
-        {done ? (
-          <Check
-            aria-hidden="true"
-            className={
-              status === "sent"
-                ? "size-[19px] ds-props-pop"
-                : "size-[19px] text-foreground"
-            }
-          />
-        ) : (
-          <Megaphone
-            aria-hidden="true"
-            className={
-              status === "sending"
-                ? "size-[19px] ds-props-pop"
-                : "size-[19px] text-foreground"
-            }
-          />
-        )}
+        <CheerMark
+          done={done}
+          active={status === "sending" || status === "sent"}
+        />
         <span aria-live="polite">{done ? "Cheered" : "Cheer on"}</span>
       </Button>
       {failed && (

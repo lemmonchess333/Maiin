@@ -66,7 +66,6 @@ import { haptic } from "../../lib/haptic";
 import { useMenuButton } from "../../hooks/useMenuButton";
 import { cn } from "@/lib/utils";
 import {
-  Check,
   MessageCircle,
   Trophy,
   Mountain,
@@ -82,12 +81,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
-import {
-  LiftIcon,
-  PropsIcon,
-  RunIcon,
-  StreakIcon,
-} from "@/components/icons/TroposIcons";
+import ReactionMark from "./ReactionMark";
+import { LiftIcon, RunIcon, StreakIcon } from "@/components/icons/TroposIcons";
 
 import MiniMuscleFigure, { hasMuscleFigure } from "./MiniMuscleFigure";
 import RouteScene from "./RouteScene";
@@ -312,7 +307,7 @@ function ActivityCard({
     // Animate
     setPropsCelebrating(true);
     if (propsTimer.current) clearTimeout(propsTimer.current);
-    propsTimer.current = setTimeout(() => setPropsCelebrating(false), 400);
+    propsTimer.current = setTimeout(() => setPropsCelebrating(false), 480);
     haptic("light");
 
     try {
@@ -325,12 +320,14 @@ function ActivityCard({
         fromName: profile?.displayName || "Someone",
       });
       if (serverLiked === false) {
+        setPropsCelebrating(false);
         setLiked(false);
         setKudosCount((c) => Math.max(0, c - 2));
       }
     } catch (err) {
       // Network / auth failure — revert the optimistic flip so the
       // UI reflects the server truth. Error haptic signals the bounce.
+      setPropsCelebrating(false);
       setLiked(false);
       setKudosCount((c) => Math.max(0, c - 1));
       haptic("error");
@@ -1442,30 +1439,11 @@ function ActivityCard({
                 PRESS_ROUND
               )}
             >
-              <span className="relative inline-flex items-center justify-center">
-                {propsCelebrating && (
-                  <span
-                    aria-hidden="true"
-                    data-props-halo=""
-                    className="pointer-events-none absolute inset-0 rounded-full border-2 border-foreground ds-props-halo"
-                  />
-                )}
-                <PropsIcon
-                  filled={liked}
-                  className={cn(
-                    "size-[22px]",
-                    liked ? "text-foreground" : "text-muted-foreground",
-                    propsCelebrating && "ds-props-pop"
-                  )}
-                />
-                {liked && !propsSending && (
-                  <Check
-                    aria-hidden="true"
-                    strokeWidth={3}
-                    className="absolute -bottom-1 -right-1 size-3.5 rounded-full bg-card text-foreground"
-                  />
-                )}
-              </span>
+              <ReactionMark
+                filled={liked}
+                active={propsCelebrating}
+                confirmed={liked && !propsSending}
+              />
               {compactLift && (
                 <span className="ml-1.5 text-sm font-semibold text-foreground">
                   {liked && !propsSending ? "Props given" : "Props"}
@@ -1612,7 +1590,10 @@ function ActivityCard({
                   photoURL={g.photoURL}
                   displayName={g.name === "You" ? profile?.displayName : g.name}
                   size="xs"
-                  className="ring-2 ring-card"
+                  className={cn(
+                    "ring-2 ring-card",
+                    propsCelebrating && g.uid === user?.uid && "props-joining"
+                  )}
                 />
               ))}
             </span>

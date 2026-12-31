@@ -144,4 +144,13 @@ describe("what a restore says when it ends", () => {
   ])("%j", (counted, said) => {
     expect(restoreMessage(counted)).toEqual(said);
   });
+
+  it("never says all of a backup is here when its measurements were left out", () => {
+    expect(
+      restoreMessage({ restored: 0, alreadyHere: 3, unread: 0, notAgreed: 2 })
+    ).toEqual({
+      title: "Nothing was added",
+      description: "3 were already here. Your tape measurements were left out.",
+    });
+  });
 });

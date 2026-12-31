@@ -281,6 +281,7 @@ import ResumeWorkoutSheet, {
 } from "@/components/workout/ResumeWorkoutSheet";
 import { otherUnfinished, unfinishedWorkout } from "@/lib/unfinishedWorkout";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { returningToLift } from "@/lib/liftActivityLink";
 import { useLiftLiveActivity } from "@/hooks/useLiftLiveActivity";
 import { useWatchLiftCompanion } from "@/hooks/useWatchLiftCompanion";
 import { liftArtFor } from "@/lib/liveActivityArt";
@@ -1146,15 +1147,22 @@ export default function WorkoutSession({
       restTarget: target,
       restPausedAt: pausedAt,
     } = initialDraft;
+    const returning =
+      resumeDraft && returningToLift(user?.uid, initialDraft.completionId);
     if (
       typeof pausedAt === "number" &&
       pausedAt >= startedAt &&
       pausedAt < startedAt + target * 1000
     ) {
-      return { id: 1, startedAt, target, pausedAt };
+      return { id: 1, startedAt, target, pausedAt, expandOnStart: returning };
     }
     if (Date.now() - startedAt < target * 1000 + 60_000)
-      return { id: 1, startedAt, target };
+      return {
+        id: 1,
+        startedAt,
+        target,
+        expandOnStart: returning && Date.now() < startedAt + target * 1000,
+      };
     return null;
   });
   const isResting = rest !== null;
@@ -1692,6 +1700,9 @@ export default function WorkoutSession({
       : {
           name: dayLabel ?? liftDayLine(sessionName),
           art: leadArt,
+          nextArt: cursorSet
+            ? liftArtFor(sessionLeadArt([cursorSet.exercise])?.cutout.src)
+            : null,
           set:
             cursorSet && restNext
               ? {
@@ -1704,7 +1715,9 @@ export default function WorkoutSession({
                 }
               : null,
           setsDone: totalSetsCompleted,
-        }
+        },
+    user?.uid,
+    initialCompletionId
   );
 
   /* The exercise after this one that still has sets left (DS3 "Up next"):

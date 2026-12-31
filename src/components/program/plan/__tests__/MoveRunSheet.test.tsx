@@ -8,6 +8,8 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import MoveRunSheet from "../MoveRunSheet";
+import { canUndoMove } from "@/lib/runMoveUndo";
+import { runDaysAfterMove } from "@/lib/runReschedule";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 
@@ -101,7 +103,7 @@ describe("run move review", () => {
       templateId: "easy_30",
       type: "easy",
     } as ScheduledRunDay;
-    const { onMove } = setup({ allRuns: [run, easy] });
+    const { onMove, onResult } = setup({ allRuns: [run, easy], days: [] });
     expect(
       screen.getByText("Swap with Saturday’s easy run")
     ).toBeInTheDocument();
@@ -113,6 +115,15 @@ describe("run move review", () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirm change" }));
     });
     expect(onMove).toHaveBeenCalledWith("tempo", 6, expect.anything());
+    const receipt = onResult.mock.calls[0][2];
+    expect(
+      canUndoMove(receipt, {
+        todayKey: "2026-10-28",
+        runs: runDaysAfterMove([run, easy], run, 6, layout, easy)!,
+        layout,
+        logged: [],
+      })
+    ).toBe(true);
   });
 
   it("does not swap with a run already done", () => {
@@ -132,6 +143,7 @@ describe("run move review", () => {
       type: "long",
     } as ScheduledRunDay;
     const { onMove, onCarry, onResult } = setup({
+      days: [],
       runs: [long],
       allRuns: [long],
       todayKey: "2026-11-01",

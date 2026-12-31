@@ -1,3 +1,4 @@
+import type { ReviewCover } from "@/lib/reviewCovers";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { DISTANCE_NAMES } from "@/lib/finishMoment";
 import {
@@ -42,6 +43,7 @@ export type HomeMoment =
   | {
       kind: "review";
       week: WeekName;
+      covers?: readonly ReviewCover[];
       /** The week's Monday. */
       weekKey: string;
       lifts: number;

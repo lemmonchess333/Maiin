@@ -169,6 +169,9 @@ describe("a rest", () => {
     expect(plugin.startActivity).toHaveBeenCalledTimes(2);
     const { layout, dynamicIslandLayout, data } = started();
     expect(data.kicker).toBe("Rest");
+    expect(JSON.stringify(layout)).toContain("rest-dial");
+    expect(data.nextName).toBe("Deadlift");
+    expect(data.nextLoad).toBe("100 kg × 5");
     expect(data.pose).toBe("deadlift-pose-3");
     expect(data.line).toBe("Next: Deadlift · set 2 of 4 · 100 kg × 5");
     const timers = [layout, ...Object.values(dynamicIslandLayout)].flatMap(

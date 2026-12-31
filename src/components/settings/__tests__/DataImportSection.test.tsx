@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   importWorkoutsCsv: vi.fn(),
   importBodyweightCsv: vi.fn(),
   importNutritionCsv: vi.fn(),
-  importBackupJson: vi.fn(),
+  restoreBackup: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   navigate: vi.fn(),
@@ -58,7 +58,7 @@ vi.mock("@/lib/jsonArchiveImport", async (importOriginal) => {
     await importOriginal<typeof import("@/lib/jsonArchiveImport")>();
   return {
     ...actual,
-    importBackupJson: (...args: unknown[]) => mocks.importBackupJson(...args),
+    restoreBackup: (...args: unknown[]) => mocks.restoreBackup(...args),
   };
 });
 
@@ -74,8 +74,12 @@ import { GpxImportError } from "@/lib/gpxImport";
 import { WorkoutCsvImportError } from "@/lib/workoutCsvImport";
 import { BodyweightCsvImportError } from "@/lib/bodyweightCsvImport";
 import { NutritionCsvImportError } from "@/lib/nutritionCsvImport";
-import { JsonArchiveImportError } from "@/lib/jsonArchiveImport";
-import { MAX_BACKUP_BYTES } from "@/lib/backupFormat";
+import {
+  JsonArchiveImportError,
+  type ParsedBackup,
+} from "@/lib/jsonArchiveImport";
+import { AccountChangedError } from "@/lib/accountCall";
+import { BACKUP_VERSION, MAX_BACKUP_BYTES } from "@/lib/backupFormat";
 import { UnclearDateOrderError } from "@/lib/importResult";
 import { ImportConnectionError } from "@/lib/importExisting";
 import DataImportSection from "../DataImportSection";
@@ -518,47 +522,124 @@ describe("DataImportSection", () => {
     );
   });
 
-  it("restores a selected backup JSON file and reports total record count", async () => {
-    mocks.importBackupJson.mockResolvedValue({
+  function pickBackup(body: object) {
+    const { container } = render(<DataImportSection user={USER} />);
+    const file = new File(
+      [JSON.stringify({ schemaVersion: BACKUP_VERSION, ...body })],
+      "backup.json",
+      { type: "application/json" }
+    );
+    fireEvent.change(
+      container.querySelector('input[data-import-kind="archive-json"]')!,
+      { target: { files: [file] } }
+    );
+  }
+  const waterLog = [
+    { id: "2024-02-01", ml: 2100 },
+    { id: "2024-02-02", ml: 1900 },
+  ];
+  const measurements = [{ date: "2024-02-01", cm: { Waist: 88.5 } }];
+  const restoreButton = () => screen.findByRole("button", { name: "Restore" });
+
+  it("shows what a backup holds, and restores it only once told to", async () => {
+    mocks.restoreBackup.mockResolvedValue({
       restored: 26,
       alreadyHere: 140,
       unread: 0,
     });
+    pickBackup({ waterLog });
 
-    const { container } = render(
-      <DataImportSection user={USER} weightKg={78} />
-    );
-    const input = container.querySelector(
-      'input[data-import-kind="archive-json"]'
-    ) as HTMLInputElement;
-    const file = new File(['{"schemaVersion":2}'], "backup.json", {
-      type: "application/json",
-    });
-    fireEvent.change(input, { target: { files: [file] } });
+    const button = await restoreButton();
+    expect(screen.getByText("Days of water")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(mocks.restoreBackup).not.toHaveBeenCalled();
+    fireEvent.click(button);
 
-    await waitFor(() =>
-      expect(mocks.importBackupJson).toHaveBeenCalledWith(
-        "u-1",
-        '{"schemaVersion":2}',
-        expect.objectContaining({ onProgress: expect.any(Function) })
-      )
-    );
     await waitFor(() =>
       expect(mocks.toastSuccess).toHaveBeenCalledWith(
         "Restored 26 records from your backup",
         { description: "140 were already here.", duration: 10_000 }
       )
     );
+    const [uid, backup, options] = mocks.restoreBackup.mock.calls[0];
+    expect(uid).toBe("u-1");
+    expect(
+      (backup as ParsedBackup).kinds.find(
+        ({ kind }) => kind.collection === "waterLog"
+      )?.records.size
+    ).toBe(2);
+    expect(options).toMatchObject({ includeMeasurements: false });
   });
 
-  it("surfaces JsonArchiveImportError messages directly to the user", async () => {
-    mocks.importBackupJson.mockRejectedValue(
-      new JsonArchiveImportError(
-        "ARCHIVE_INVALID_JSON",
-        "This file isn’t a valid JSON backup."
+  it("leaves tape measurements out unless the person agrees, and never shows one", async () => {
+    mocks.restoreBackup.mockResolvedValue({
+      restored: 2,
+      alreadyHere: 0,
+      unread: 0,
+      notAgreed: 1,
+    });
+    pickBackup({ waterLog, measurements, includeMeasurements: true });
+    const button = await restoreButton();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.queryByText(/88\.5/)).not.toBeInTheDocument();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(mocks.toastSuccess).toHaveBeenCalledWith(
+        "Restored 2 records from your backup",
+        {
+          description: "Your tape measurements were left out.",
+          duration: 10_000,
+        }
       )
     );
+    expect(mocks.restoreBackup.mock.calls[0][2]).toMatchObject({
+      includeMeasurements: false,
+    });
+  });
 
+  it("waits for the agreement when measurements are all a backup holds", async () => {
+    mocks.restoreBackup.mockResolvedValue({
+      restored: 1,
+      alreadyHere: 0,
+      unread: 0,
+    });
+    pickBackup({ measurements });
+    expect(await restoreButton()).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(await restoreButton());
+    await waitFor(() => expect(mocks.restoreBackup).toHaveBeenCalledOnce());
+    expect(mocks.restoreBackup.mock.calls[0][2]).toMatchObject({
+      includeMeasurements: true,
+    });
+  });
+
+  it("says nothing when another account signed in during the restore", async () => {
+    mocks.restoreBackup.mockRejectedValue(new AccountChangedError());
+    pickBackup({ waterLog });
+    fireEvent.click(await restoreButton());
+    await waitFor(() => expect(mocks.restoreBackup).toHaveBeenCalled());
+    // The row has its own words back once the restore has settled.
+    expect(
+      await screen.findByText(/JSON exported from Tropos/)
+    ).toBeInTheDocument();
+    expect(mocks.toastError).not.toHaveBeenCalled();
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("says why a restore stopped", async () => {
+    mocks.restoreBackup.mockRejectedValue(
+      new JsonArchiveImportError("MEASUREMENTS_FAILED", "Couldn’t finish.")
+    );
+    pickBackup({ waterLog });
+    fireEvent.click(await restoreButton());
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith("Couldn’t finish.", {
+        duration: 10_000,
+      })
+    );
+  });
+
+  it("says why a file is not a backup", async () => {
     const { container } = render(<DataImportSection user={USER} />);
     const input = container.querySelector(
       'input[data-import-kind="archive-json"]'
@@ -572,6 +653,7 @@ describe("DataImportSection", () => {
         { duration: 10_000 }
       )
     );
+    expect(mocks.restoreBackup).not.toHaveBeenCalled();
   });
 
   it("imports a selected nutrition CSV file and reports meal count", async () => {
@@ -749,14 +831,13 @@ describe("DataImportSection", () => {
     expect(mocks.toastError).toHaveBeenCalledWith(
       "This backup file is too large to import."
     );
-    expect(mocks.importBackupJson).not.toHaveBeenCalled();
-
-    mocks.importBackupJson.mockResolvedValue({
-      restored: 1,
-      alreadyHere: 0,
-      unread: 0,
-    });
+    // At the size itself it is read, and found to hold nothing.
     fireEvent.change(input, { target: { files: [file(MAX_BACKUP_BYTES)] } });
-    await waitFor(() => expect(mocks.importBackupJson).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenLastCalledWith(
+        "This file isn’t a Tropos backup.",
+        { duration: 10_000 }
+      )
+    );
   });
 });

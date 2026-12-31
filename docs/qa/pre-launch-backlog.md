@@ -9710,6 +9710,30 @@ Checked in Chromium in both themes, at 393 and 320 px and to double text.
 - [ ] **Save and rebuild** on an account that can be thrown away: the button
       shows it is saving, the sheet closes, and Train has the new lift plan.
 
+## Build 40's changes on main (#3988, 30 December 2026)
+
+The browser walks cover the screens. These need a phone.
+
+- [ ] **The rest clock on the Lock Screen.** Start a rest and lock the phone.
+      Passing: it counts down, shows paused and over, and a tap returns to the
+      workout. Close the app during a rest: its end sounds once, not twice.
+- [ ] **The rest's end sound**, with the phone locked, and with the side switch
+      on silent.
+- [ ] **Take a minute** with Auto-Lock at 30 seconds. Passing: the screen stays
+      on for the whole minute, and locks as usual afterwards.
+- [ ] **Measurements.** Add a chest, waist and hip figure, hide the weight with
+      the eye button and reopen the app. Passing: the choice holds, and another
+      account on the same phone sees neither.
+- [ ] **The design tour** shows in Settings in TestFlight and not in the build
+      App Review gets.
+
+Known and left:
+
+- `functions/scripts/countOldDataShapes.js` counts a day of tape measurements as an old
+  photo check-in.
+- `functions/accountDeletionInventory.json` does not describe
+  `progressCheckins`. The data is deleted with the account.
+
 ## The faults fixed before launch (30 December 2026)
 
 Reports and Circles, setup and money, race weeks and Home, the website and

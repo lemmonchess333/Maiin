@@ -66,7 +66,7 @@ export default function UnitsAppearanceSection({
         />
         <SettingsGroup
           title="Units"
-          footer="Only how figures read. Your sessions stay the same, and spoken cues follow Distance & pace."
+          footer="Running changes distance, pace and spoken cues. Your saved sessions stay the same."
         >
           <SettingsRow
             icon={BodyWeightIcon}
@@ -133,7 +133,7 @@ export default function UnitsAppearanceSection({
           <SettingsRow
             icon={RunIcon}
             tone="running"
-            label="Distance & pace"
+            label="Running"
             trailing={
               <SegmentedControl
                 className={CONTROL}

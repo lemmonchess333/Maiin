@@ -22,6 +22,12 @@ follows [Semantic Versioning](https://semver.org/).
 - **Setup asks for kilometres or miles**, starting with the one your region
   uses, and keeps to it in your plan.
 - **A retired pair of shoes can be used again.**
+- **A rest clock you can open.** Tap the rest bar for the time left, large,
+  with Skip and Undo.
+- **A medal for your first saved lift**, and exercise drawings in your history.
+- **Chest, waist and hip measurements** on Progress, seen only by you, and an eye
+  button that hides your weight figures.
+- **Take a minute** on a rest day: one minute of guided breathing.
 
 - **Lifting and running share a plan.** Tropos looks for room between a heavy
   leg session and a demanding run. Train offers a lighter option when space is

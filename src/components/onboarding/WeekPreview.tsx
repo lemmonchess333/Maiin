@@ -138,6 +138,29 @@ export default function WeekPreview({
   // A free-running-only week has open days, not seven prescribed rest days.
   const openWeek =
     freeRunning && lifts === 0 && runs === 0 && workouts.length === 0;
+  // Only announce days that actually changed. A regenerated plan can
+  // move several days, even when the chosen count changes by one.
+  const signature = Array.from(
+    { length: 7 },
+    (_, day) => schedule.find((d) => d.day === day)?.type ?? "rest"
+  ).join(",");
+  const [prior, setPrior] = useState({ last: signature, change: "" });
+  if (signature !== prior.last) {
+    const previous = prior.last.split(",");
+    const describe = (value: string) =>
+      value === "both" ? "lift and run" : value;
+    const change = signature
+      .split(",")
+      .flatMap((type, day) =>
+        previous[day] === type
+          ? []
+          : [
+              `${DAY_LABELS[day]} changed from ${describe(previous[day])} to ${describe(type)}.`,
+            ]
+      )
+      .join(" ");
+    setPrior({ last: signature, change });
+  }
   const active = schedule.filter((day) => day.type !== "rest").length;
   const rests = schedule.length - active;
   const liveWeek = compact || !!onEdit;
@@ -367,6 +390,7 @@ export default function WeekPreview({
           aria-live="polite"
           aria-atomic="true"
         >
+          <span className="sr-only">{prior.change}</span>
           {lifts > 0 && (
             <span className="inline-flex items-center gap-1">
               <LiftIcon

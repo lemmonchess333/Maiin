@@ -1,3 +1,4 @@
+import { readMeasurements } from "@/lib/bodyMeasurements";
 import {
   collection,
   query,
@@ -168,9 +169,17 @@ export async function exportBodyweightCSV(uid: string): Promise<string> {
  * The Tropos backup: every record of `BACKUP_KINDS`, whole, with the id it
  * is saved under, for `importBackupJson` to put back. Read from the server,
  * so it is all of them or nothing, never the ones this phone happens to
- * hold.
+ * hold. Tape measurements are in it only when the person asks for them,
+ * and as days and figures alone: the agreement to keep them is given again
+ * by whoever restores the file.
  */
-export async function exportBackupJson(uid: string): Promise<string> {
+export async function exportBackupJson(
+  uid: string,
+  { includeMeasurements = false }: { includeMeasurements?: boolean } = {}
+): Promise<string> {
+  const measurements = includeMeasurements
+    ? (await readMeasurements(uid)).map(({ date, cm }) => ({ date, cm }))
+    : undefined;
   const kinds = await Promise.all(
     BACKUP_KINDS.map(async (kind) => {
       const docs = await accountDocs(uid, kind.collection);
@@ -191,6 +200,7 @@ export async function exportBackupJson(uid: string): Promise<string> {
     schemaVersion: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     ...Object.fromEntries(kinds),
+    ...(measurements && { measurements }),
   });
 }
 

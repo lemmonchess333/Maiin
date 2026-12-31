@@ -50,9 +50,12 @@ import RacePlanProNote from "@/components/program/RacePlanProNote";
 import { IconButton } from "@/components/ui/IconButton";
 import BackButton from "@/components/ui/BackButton";
 import DisclosureSummary from "@/components/ui/DisclosureSummary";
-import ChoiceRadioGroup, {
-  type ChoiceRadioOption,
-} from "@/components/onboarding/ChoiceRadioGroup";
+import ChoiceRadioGroup from "@/components/onboarding/ChoiceRadioGroup";
+import {
+  ACTIVITIES,
+  GOALS,
+  STEP_META,
+} from "@/components/onboarding/setupChoices";
 import { resolvePlanRevealCover } from "@/lib/planPhotos";
 import SetupCover from "@/components/onboarding/SetupCover";
 import SetupTheme from "@/components/onboarding/SetupTheme";
@@ -183,10 +186,6 @@ import LiftWeekQuestion from "@/components/onboarding/LiftWeekQuestion";
 import LiftKitQuestion from "@/components/onboarding/LiftKitQuestion";
 import LiftLimitsQuestion from "@/components/onboarding/LiftLimitsQuestion";
 import RunLevelQuestion from "@/components/onboarding/RunLevelQuestion";
-import {
-  LIFT_KIT_QUESTION,
-  LIFT_LIMITS_QUESTION,
-} from "@/lib/liftingQuestions";
 import { toast } from "@/lib/toast";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { DISPLAY_NAME_MAX, validateDisplayName } from "@/lib/displayName";
@@ -346,82 +345,6 @@ const andList = (words: readonly string[]) =>
 /* The age the calorie estimate shows before a year of birth is given; the
    plan is never made with it, since the step waits for the year. */
 const AGE_BEFORE_ANSWER = 30;
-const STEP_META = [
-  [
-    "What would you like to work towards?",
-    "Choose the focus for your training plan.",
-  ],
-  ["How often?", "Choose how often you lift, and for how long."],
-  [LIFT_KIT_QUESTION.title, LIFT_KIT_QUESTION.hint],
-  [
-    "How does running fit in?",
-    "Follow a plan, train for a race, or just log runs.",
-  ],
-  [LIFT_LIMITS_QUESTION.title, LIFT_LIMITS_QUESTION.hint],
-  [
-    "Start with your numbers",
-    "Your name, then what sets your food targets and starting weights.",
-  ],
-  ["Review your plan", "Check your answers before creating your plan."],
-  ["Your plan", "Your first week, built from your answers."],
-  [HEALTH_CONSENT_COPY.title, HEALTH_CONSENT_COPY.stored],
-  // DS12 call 2: the sport, setup's first question.
-  ["How do you train?", "You can change this any time."],
-  // The plan chosen on the running step; a race says its own (`Your race`).
-  ["Your running plan", "What you want from it, and where you start from."],
-];
-/* The goal pills retain descriptions for assistive technology. */
-const GOALS: ChoiceRadioOption<PrimaryGoal>[] = [
-  {
-    value: "hypertrophy",
-    label: goalLabel("hypertrophy"),
-    desc: "Higher reps, more volume",
-  },
-  {
-    value: "strength",
-    label: goalLabel("strength"),
-    desc: "Heavier lifts, lower reps",
-  },
-  {
-    value: "fat_loss",
-    label: goalLabel("fat_loss"),
-    desc: "Keeps muscle as you lose fat",
-  },
-  {
-    value: "general",
-    label: goalLabel("general"),
-    desc: "Balanced training",
-  },
-  {
-    value: "running",
-    label: goalLabel("running"),
-    desc: "Lifting that suits your runs",
-  },
-];
-
-/* Setup's first question, both sports first as the flow leads with hybrid.
-   "First" means the other can be added any time, which each line says, so
-   Strength first promises no runs it does not plan. */
-const ACTIVITIES: ChoiceRadioOption<OnboardingActivity>[] = [
-  {
-    value: "both",
-    label: "Run + strength",
-    desc: "Lifts and runs in one week",
-    art: { kind: "hybrid" },
-  },
-  {
-    value: "running",
-    label: "Running first",
-    desc: "Runs only. Add lifting any time",
-    art: { kind: "run", pose: "run-easy" },
-  },
-  {
-    value: "lifting",
-    label: "Strength first",
-    desc: "Lifts only. Add runs any time",
-    art: { kind: "exercise", id: "bench-press" },
-  },
-];
 
 export default function Onboarding() {
   const { user, profile, refreshProfile, signOut } = useAuth();
@@ -2527,7 +2450,16 @@ export default function Onboarding() {
         {/* Not over the photograph, where it stood on the lifter's face and
             the heading says where this is. */}
         <span className="text-center text-muted-foreground">
-          {!revealCover && chapters[chapter]}
+          {!revealCover && (
+            <>
+              {chapters[chapter]}
+              {flow.includes(step) && (
+                <span className="block text-xs font-mono tabular-nums">
+                  Step {flow.indexOf(step) + 1} of {flow.length}
+                </span>
+              )}
+            </>
+          )}
         </span>
         <div className="-mr-[12px] flex justify-self-end">
           {!user && <SetupTheme photo={!!revealCover} />}

@@ -323,6 +323,24 @@ describe("WeeklyReview — the recap as cards", () => {
     mockReview = normal();
     mockWeek = WEEK_HELD;
     renderRecap();
+    const covers = [
+      ...card("Your week").querySelectorAll(".review-covers img"),
+    ];
+    expect(covers.map((img) => img.parentElement?.dataset.coverSport)).toEqual([
+      "lift",
+      "run",
+      "lift",
+    ]);
+    const strip = [...card("What you worked").querySelectorAll("a img")];
+    expect(strip.map((img) => img.getAttribute("src"))).toEqual(
+      covers.map((img) => img.getAttribute("src"))
+    );
+    expect(strip.map((img) => img.closest("a")?.getAttribute("href"))).toEqual([
+      "/workout/w1",
+      "/run/r1",
+      "/workout/w2",
+    ]);
+    expect(strip[1].closest("a")).toHaveTextContent("4.8 km");
     const tiles = within(
       screen.getByRole("list", { name: "Your sessions" })
     ).getAllByRole("link");

@@ -182,7 +182,11 @@ describe("DataExportSection", () => {
       screen.getByRole("button", { name: /export a tropos backup/i })
     );
 
-    await waitFor(() => expect(exportBackupJson).toHaveBeenCalledWith("u1"));
+    await waitFor(() =>
+      expect(exportBackupJson).toHaveBeenCalledWith("u1", {
+        includeMeasurements: false,
+      })
+    );
     await waitFor(() => expect(shareFile).toHaveBeenCalledOnce());
     const file = sharedFile();
     expect(file.name).toMatch(/^tropos-backup-\d{4}-\d{2}-\d{2}\.json$/);
@@ -191,6 +195,24 @@ describe("DataExportSection", () => {
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith("Backup exported")
     );
+  });
+
+  it("puts tape measurements in one backup only, when asked", async () => {
+    render(<DataExportSection user={USER} />);
+    const toggle = screen.getByRole("switch", {
+      name: "Include tape measurements",
+    });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(toggle);
+    fireEvent.click(
+      screen.getByRole("button", { name: /export a tropos backup/i })
+    );
+    await waitFor(() =>
+      expect(exportBackupJson).toHaveBeenCalledWith("u1", {
+        includeMeasurements: true,
+      })
+    );
+    expect(toggle).toHaveAttribute("aria-checked", "false");
   });
 
   it("says what the backup holds and what it leaves out, and never calls it all of your data", () => {

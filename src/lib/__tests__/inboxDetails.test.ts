@@ -112,6 +112,43 @@ describe("inboxDetail", () => {
     );
   });
 
+  it("does not hold old comment text across visits or guess between two possible replies", async () => {
+    seedFirestore({ ...RUN, "comments/p1/items/c1": comment("First") });
+    expect((await inboxDetail("me", item())).comment).toBe("First");
+    seedFirestore({
+      ...RUN,
+      "comments/p1/items/c1": comment("First"),
+      "comments/p1/items/c2": comment("Next"),
+    });
+    expect((await inboxDetail("me", item())).comment).toBeUndefined();
+    resetFirestore();
+    seedFirestore(RUN);
+    expect((await inboxDetail("me", item())).comment).toBeUndefined();
+  });
+
+  it("reads the exact space comment when available and removes its preview after deletion", async () => {
+    const notice = item({
+      type: "space_post_comment",
+      spaceId: "london-marathon",
+      postId: "s1",
+      commentId: "c1",
+    });
+    seedFirestore({
+      "spaces/london-marathon/posts/s1/comments/c1": comment(
+        "First",
+        "alex",
+        90000
+      ),
+      "spaces/london-marathon/posts/s1/comments/c2": comment("New"),
+    });
+    expect((await inboxDetail("me", notice)).comment).toBe("First");
+    resetFirestore();
+    seedFirestore({
+      "spaces/london-marathon/posts/s1/comments/c2": comment("New"),
+    });
+    expect((await inboxDetail("me", notice)).comment).toBeUndefined();
+  });
+
   it("a deleted comment is not there, nor is another in its place", async () => {
     seedFirestore({
       ...RUN,
