@@ -2,12 +2,14 @@
  * Directory data for the Community Spaces carousel (Spc1 PR2; races
  * plan PR2 adds the race-kind rows).
  *
- * Static reads: interest Spaces request an aggregate count plus the
- * caller's membership; race cards only need membership. Apply country
- * and distance filtering before querying. The read promises are shared by
- * every mounted copy of the hook, keyed by user and Space, so the Feed,
- * the Together directory and People open at once read each Space once,
- * and changing a filter does not reload interest counts. The share empties
+ * Static reads: an aggregate count for each interest Space, and one query
+ * for every Space the caller is in. That was a read per Space, forty-nine
+ * of them on Together's first draw, and Firestore answers in the order it
+ * is asked: the circles and challenges under the row waited behind them
+ * for up to two seconds, and People's suggestions, which need the joined
+ * ids, waited for them all. The read promises are shared by every mounted
+ * copy of the hook, so the Feed, the Together directory and People open at
+ * once ask once, and changing a filter asks nothing. The share empties
  * when the last copy unmounts; a join or leave (`invalidateSpacesDirectory`)
  * and `refresh()` clear it too. Social itself stays mounted behind the other
  * tabs, so a copy coming back keeps the answers it is showing for a few
@@ -27,9 +29,11 @@ import {
 } from "react";
 import {
   collection,
-  doc,
+  collectionGroup,
   getCountFromServer,
-  getDoc,
+  getDocs,
+  query,
+  where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
@@ -57,11 +61,15 @@ const INTEREST_DEFS = SPACE_DEFS.filter((d) => d.kind === "interest");
 
 type Membership = Pick<SpaceDirectoryEntry, "memberCount" | "joined">;
 
-/** Membership reads shared by mounted copies, keyed `${uid}:${spaceId}`.
- *  Split from member counts so membership-only callers (`skipCounts: true`,
- *  like FeedView and PeopleView) and full callers (`SpacesDirectory`) share
- *  the same `getDoc` promises instead of firing duplicate membership reads. */
-const sharedMemberships = new Map<string, Promise<boolean>>();
+/** The ids of the Spaces each account is in, shared by mounted copies:
+ *  null for a read that failed. Split from member counts so membership-only
+ *  callers (`skipCounts: true`, like FeedView and PeopleView) and full
+ *  callers (`SpacesDirectory`) share the one answer. */
+const sharedMemberships = new Map<
+  string,
+  Promise<ReadonlySet<string> | null>
+>();
+/** Member counts, keyed `${uid}:${spaceId}`. */
 const sharedCounts = new Map<string, Promise<number | null>>();
 let mountedCopies = 0;
 /** Bumped when the share is cleared, so mounted copies read again. */
@@ -79,9 +87,7 @@ const currentGeneration = () => generation;
 export function invalidateSpacesDirectory(uid: string, spaceId?: string): void {
   const matches = (key: string) =>
     spaceId ? key === `${uid}:${spaceId}` : key.startsWith(`${uid}:`);
-  for (const key of [...sharedMemberships.keys()]) {
-    if (matches(key)) sharedMemberships.delete(key);
-  }
+  sharedMemberships.delete(uid);
   for (const key of [...sharedCounts.keys()]) {
     if (matches(key)) sharedCounts.delete(key);
   }
@@ -89,17 +95,29 @@ export function invalidateSpacesDirectory(uid: string, spaceId?: string): void {
   for (const listener of generationListeners) listener();
 }
 
-function readJoined(uid: string, spaceId: string): Promise<boolean> {
-  const key = `${uid}:${spaceId}`;
-  const existing = sharedMemberships.get(key);
+/** Every Space this account is in, from its own member rows, which the
+ *  rules let it list wherever they are. Circles keep their members in a
+ *  collection of the same name, so only a Space's rows count here. */
+function readJoined(uid: string): Promise<ReadonlySet<string> | null> {
+  const existing = sharedMemberships.get(uid);
   if (existing) return existing;
-  const read = getDoc(doc(db, "spaces", spaceId, "members", uid))
-    .then((snap) => snap.exists())
+  const read = getDocs(
+    query(collectionGroup(db, "members"), where("uid", "==", uid))
+  )
+    .then(
+      (snap) =>
+        new Set(
+          snap.docs
+            .map((d) => d.ref.path.split("/"))
+            .filter(([top]) => top === "spaces")
+            .map(([, spaceId]) => spaceId)
+        )
+    )
     .catch(() => {
-      if (sharedMemberships.get(key) === read) sharedMemberships.delete(key);
-      return false;
+      if (sharedMemberships.get(uid) === read) sharedMemberships.delete(uid);
+      return null;
     });
-  sharedMemberships.set(key, read);
+  sharedMemberships.set(uid, read);
   return read;
 }
 
@@ -117,18 +135,9 @@ function readMemberCount(uid: string, spaceId: string): Promise<number | null> {
   return read;
 }
 
-async function readMembership(
-  uid: string,
-  def: SpaceDef,
-  skipCounts = false
-): Promise<Membership> {
-  const needCount = !skipCounts && def.kind !== "race";
-  const [memberCount, joined] = await Promise.all([
-    needCount ? readMemberCount(uid, def.id) : Promise.resolve(null),
-    readJoined(uid, def.id),
-  ]);
-  return { memberCount, joined };
-}
+/** Whether a card for this Space says how many people are in it. */
+const showsCount = (def: SpaceDef, skipCounts: boolean) =>
+  !skipCounts && def.kind !== "race";
 
 export function useSpacesDirectory(
   includeRaces = false,
@@ -186,22 +195,27 @@ export function useSpacesDirectory(
     if (keptRead(answered.current, asked)) return;
     let cancelled = false;
     (async () => {
-      const values = await Promise.all(
-        defs.map(
-          async (def) =>
-            [def.id, await readMembership(uid, def, skipCounts)] as const
-        )
-      );
+      const [joined, counts] = await Promise.all([
+        readJoined(uid),
+        Promise.all(
+          defs.map((def) =>
+            showsCount(def, skipCounts) ? readMemberCount(uid, def.id) : null
+          )
+        ),
+      ]);
       if (cancelled) return;
+      const values = defs.map((def, i): [string, Membership] => [
+        def.id,
+        { memberCount: counts[i], joined: joined?.has(def.id) ?? false },
+      ]);
       // A read that failed has left the share, and shows as not joined:
       // that one is asked again at the next look.
-      const whole = defs.every((def) => {
-        const key = `${uid}:${def.id}`;
-        return (
-          sharedMemberships.has(key) &&
-          (skipCounts || def.kind === "race" || sharedCounts.has(key))
+      const whole =
+        sharedMemberships.has(uid) &&
+        defs.every(
+          (def) =>
+            !showsCount(def, skipCounts) || sharedCounts.has(`${uid}:${def.id}`)
         );
-      });
       answered.current = whole ? { asked, at: Date.now() } : null;
       setLoaded({
         uid,

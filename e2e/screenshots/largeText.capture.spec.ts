@@ -605,11 +605,36 @@ test.describe("large text", () => {
       });
       await ready(page, start);
       await start.click();
-      await page
-        .getByRole("button", { name: /^Log (set|warm-up)\b/ })
-        .waitFor({ timeout: 20_000 });
+      const log = page.getByRole("button", { name: /^Log (set|warm-up)\b/ });
+      await log.waitFor({ timeout: 20_000 });
       await page.waitForTimeout(1500);
       await measure(page, "workout", width, found);
+
+      // The rest it starts, and the sheet that sets how long one is.
+      await log.click();
+      await page.getByRole("button", { name: "Skip rest" }).waitFor();
+      await page.waitForTimeout(600);
+      await measure(
+        page,
+        "workout-rest",
+        width,
+        found,
+        undefined,
+        '[aria-label="Rest timer"]'
+      );
+      await page
+        .getByRole("button", { name: /^Rest timer for / })
+        .first()
+        .click();
+      await page.waitForTimeout(600);
+      await measure(
+        page,
+        "workout-rest-sheet",
+        width,
+        found,
+        undefined,
+        "[role=dialog]"
+      );
 
       await page.goto("run");
       await page.waitForTimeout(2500);

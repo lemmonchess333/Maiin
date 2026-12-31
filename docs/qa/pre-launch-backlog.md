@@ -4806,10 +4806,15 @@ test reaches is a real iPad, a real storefront and App Store Connect.
       sheet, never Stripe; once subscribed, Manage subscription (Settings →
       Subscription) opens Apple's subscriptions page.
 - [ ] **A storefront not in pounds** (a US sandbox account). The offer's
-      lead line, the plan cards, the per-week figures, the "Save N%" on the
-      yearly card, the CTA, the line under it and the timeline's Day 7 are
-      all in dollars, and nothing on either beat or in ProModal shows £.
-      The prices match Apple's purchase sheet.
+      lead line, the plan cards, what the year comes to a month, the "Save
+      N%" on the yearly card, the CTA, the line under it and the timeline's
+      Day 7 are all in dollars, and nothing on either beat or in ProModal
+      shows £. The monthly figure has the same symbol as Apple's price
+      ("$3.33" under "$39.99", not "US$3.33": the owner's phone, 31 December
+      2026). The prices match Apple's purchase sheet. TestFlight can show
+      dollars to a UK account too, which RevenueCat calls a known quirk of
+      Apple's test environments, so read the pounds with a UK sandbox
+      account (launch list, 17).
 - [ ] **The trial copy against Apple's sheet.** Apple grants the
       introductory offer per Apple Account, so the paywall now also asks
       RevenueCat's intro-eligibility check (`useStoreTrialEligibility`,

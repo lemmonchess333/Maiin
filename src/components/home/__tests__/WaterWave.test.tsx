@@ -10,6 +10,7 @@
  * record what was asked of it.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { Activity } from "react";
 import { render, cleanup, act } from "@testing-library/react";
 import WaterWave from "../WaterWave";
 import WaterBubbles from "../WaterBubbles";
@@ -159,10 +160,30 @@ describe("WaterWave", () => {
     expect(slides().every((a) => a.state === "paused")).toBe(true);
   });
 
-  it("stops everything on unmount", () => {
+  it("leaves nothing running on unmount", () => {
     const { unmount } = render(<WaterWave splash={0} />);
     unmount();
-    expect(live(animations)).toHaveLength(0);
+    expect(slides().every((a) => a.state === "paused")).toBe(true);
+  });
+
+  /* Layout hides a left tab and keeps its page, so coming back is not a
+     new arrival: the water stands where it stood. */
+  it("goes on from where it was when its tab comes back", () => {
+    const tab = (shown: boolean, splash: number) => (
+      <Activity mode={shown ? "visible" : "hidden"}>
+        <WaterWave splash={splash} />
+      </Activity>
+    );
+    const { rerender } = render(tab(true, 0));
+    const started = animations.length;
+    rerender(tab(false, 0));
+    expect(slides().every((a) => a.state === "paused")).toBe(true);
+    rerender(tab(true, 0));
+    expect(animations).toHaveLength(started);
+    expect(slides().every((a) => a.state === "running")).toBe(true);
+    // A drink is still a splash.
+    rerender(tab(true, 1));
+    expect(animations).toHaveLength(started + 1);
   });
 
   it("under Reduce Motion is one still path, with nothing animated", () => {

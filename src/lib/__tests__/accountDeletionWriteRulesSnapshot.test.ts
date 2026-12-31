@@ -203,6 +203,11 @@ const INFRASTRUCTURE_AND_READ_ONLY = [
   // tree (USER_SUBCOLLECTIONS, userMedals).
   "match /users/{uid}/medals/{challengeId}",
   "match /{path=**}/public/{doc}",
+  // A person's own member rows across the Spaces and circles, asked once
+  // (`useSpacesDirectory`): `allow list` alone, so it grants no write. A
+  // Space's own members block holds the freeze, and a circle's member rows
+  // are server-written.
+  "match /{path=**}/members/{memberUid}",
   "match /scanUsage/{uid}",
   // How many follow an account and how many it follows. Read-only for
   // clients; the two follow-edge triggers write it, reading the deletion

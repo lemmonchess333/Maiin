@@ -25,6 +25,9 @@ vi.mock("../raceEventOverrides", async (original) => ({
   useRaceEventOverrides: () => session.overrides,
 }));
 
+/** Every Space an account is in is one query over the `members` rows. */
+const MEMBERSHIPS = "members";
+
 describe("directory membership reads", () => {
   beforeEach(() => {
     resetFirestore();
@@ -48,7 +51,7 @@ describe("directory membership reads", () => {
         result.current.entries.find((e) => e.def.id === "runners")?.joined
       ).toBe(true)
     );
-    expect(readsAt("spaces/chicago-marathon/members/a")).toHaveLength(0);
+    expect(readsAt(MEMBERSHIPS)).toHaveLength(1);
     const interestReads = readsAt("spaces/runners/members").length;
     expect(interestReads).toBe(1);
     rerender({ filters: { country: "US", distance: "marathon" } });
@@ -64,6 +67,7 @@ describe("directory membership reads", () => {
       ).toBe(true)
     );
     expect(readsAt("spaces/runners/members")).toHaveLength(interestReads);
+    expect(readsAt(MEMBERSHIPS)).toHaveLength(1);
     expect(
       readLog().filter((r) => r.op === "getDocs" && r.path.includes("marathon"))
     ).toHaveLength(0);
@@ -134,7 +138,24 @@ describe("directory membership reads", () => {
       releaseAllReads();
     });
     expect(result.current.entries.every((e) => !e.joined)).toBe(true);
-    expect(readsAt("spaces/boston-marathon/members/b")).toHaveLength(1);
+    expect(readsAt(MEMBERSHIPS)).toHaveLength(2);
+  });
+  /* A read per Space was forty-nine on Together's first draw, and the
+     circles and challenges under the row waited behind them. */
+  it("asks once for every Space, and does not take a circle for one", async () => {
+    seedFirestore({
+      "spaces/runners/members/a": { uid: "a" },
+      "goalSpaces/hyrox/members/a": { uid: "a" },
+      "spaces/hyrox/members/b": { uid: "b" },
+    });
+    const { result, unmount } = renderHook(() => useSpacesDirectory(true));
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(
+      result.current.entries.filter((e) => e.joined).map((e) => e.def.id)
+    ).toEqual(["runners"]);
+    expect(readLog().filter((r) => r.op === "getDoc")).toHaveLength(0);
+    expect(readsAt(MEMBERSHIPS)).toHaveLength(1);
+    unmount();
   });
 });
 
@@ -159,7 +180,7 @@ describe("copies mounted together", () => {
       expect(people.result.current.ready).toBe(true);
     });
     expect(runners(together.result)?.joined).toBe(true);
-    expect(readsAt("spaces/runners/members/a")).toHaveLength(1);
+    expect(readsAt(MEMBERSHIPS)).toHaveLength(1);
     expect(readsAt("spaces/runners/members")).toHaveLength(1);
 
     feed.unmount();
@@ -167,7 +188,7 @@ describe("copies mounted together", () => {
     people.unmount();
     const again = renderHook(() => useSpacesDirectory(true));
     await waitFor(() => expect(again.result.current.ready).toBe(true));
-    expect(readsAt("spaces/runners/members/a")).toHaveLength(2);
+    expect(readsAt(MEMBERSHIPS)).toHaveLength(2);
     again.unmount();
   });
 
@@ -186,7 +207,7 @@ describe("copies mounted together", () => {
       expect(runners(feed.result)?.joined).toBe(true);
       expect(runners(together.result)?.joined).toBe(true);
     });
-    expect(readsAt("spaces/runners/members/a")).toHaveLength(2);
+    expect(readsAt(MEMBERSHIPS)).toHaveLength(2);
     feed.unmount();
     together.unmount();
   });
@@ -204,8 +225,8 @@ describe("copies mounted together", () => {
     expect(runners(feed.result)?.joined).toBe(true);
     expect(runners(together.result)?.joined).toBe(true);
     expect(runners(together.result)?.memberCount).toBe(1);
-    // Membership doc read ONCE across both copies (not twice under :m and :c).
-    expect(readsAt("spaces/runners/members/a")).toHaveLength(1);
+    // Memberships read ONCE across both copies.
+    expect(readsAt(MEMBERSHIPS)).toHaveLength(1);
     // Member count read ONCE (only by the full directory copy).
     expect(readsAt("spaces/runners/members")).toHaveLength(1);
     feed.unmount();
@@ -225,7 +246,7 @@ describe("copies mounted together", () => {
     rerender({ enabled: true });
     await waitFor(() => expect(result.current.ready).toBe(true));
     expect(runners(result)?.joined).toBe(true);
-    expect(readsAt("spaces/runners/members/a")).toHaveLength(1);
+    expect(readsAt(MEMBERSHIPS)).toHaveLength(1);
     unmount();
   });
 });

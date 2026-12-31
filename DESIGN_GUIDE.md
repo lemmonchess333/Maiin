@@ -486,6 +486,11 @@ reference at `/dev/ui`):
 - **Between sets** uses the large lilac dial and the paired `--ds-dial-*`
   colours. The marker follows the countdown. Keep the 15-second controls and
   pause under the clock, and the editable logged set below those controls.
+- **The rest bar and its sheet** are the workout's own parts (§14af): "Rest"
+  in the small grey over its clock, Skip rest and Undo set in the one button
+  shape, and the line along the card's foot, cut to its corners. A rest is
+  written as a clock whatever its length ("0:45"), on the bar, its button and
+  its sheet; a hold keeps "45 s". One control has one text size.
 - **Rest day** keeps its photograph. Take a minute guides six breaths on the
   selected landscape. Changing scenery pauses the exercise. Keep the prompts,
   time and controls available with reduced motion.

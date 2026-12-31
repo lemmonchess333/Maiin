@@ -493,7 +493,7 @@ export default function Circuit() {
       haptic("success");
       dispatch({ type: "saved", workoutId: receipt.workoutId });
       toast.success(
-        receipt.syncStatus === "queued"
+        receipt.syncStatus === "queued" && !receipt.sending
           ? "Circuit saved. It syncs when you’re back online."
           : "Circuit saved"
       );

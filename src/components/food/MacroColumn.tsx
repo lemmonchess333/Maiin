@@ -54,8 +54,8 @@ interface MacroColumnProps {
    * one row under the calorie wheel.
    *
    * "compact" is the row a size down, for Home's food card, beside the
-   * calorie ring (§14bd): the same line, so the two pages' macros read
-   * alike. It was centred, with "left" on a line of its own.
+   * calorie ring (§14bd), read from the left like Food's, with the word
+   * under its figure (`lineClass`).
    *
    * "tile" is the centred form on a card.
    */
@@ -108,7 +108,15 @@ const nameClass = (size: MacroSize) =>
     "flex min-w-0 items-center font-semibold text-foreground",
     size === "compact" ? "gap-1 text-xs" : "gap-1.5 text-sm"
   );
-const LINE_CLASS = "flex flex-wrap items-baseline gap-x-1";
+/** The figure and its word. On one line in Food's row, where both views of
+ *  the switch fit; one under the other on Home, whose columns are about
+ *  70 px. Side by side there, "125g left" held its line and "125g of 140g"
+ *  did not, so each tap on the wheel lifted some of the three columns and
+ *  let them drop again (owner's recording, 31 December 2026). */
+const lineClass = (size: MacroSize) =>
+  size === "compact"
+    ? "flex flex-col items-start gap-y-0.5"
+    : "flex flex-wrap items-baseline gap-x-1";
 const lineWordClass = (size: MacroSize) =>
   cn(
     "text-muted-foreground lowercase whitespace-nowrap",
@@ -146,7 +154,7 @@ export function MacroColumnPlaceholder({
             />
             <SkeletonText>{label}</SkeletonText>
           </span>
-          <span className={cn(LINE_CLASS, "mt-0.5 pb-1.5")}>
+          <span className={cn(lineClass(size), "mt-0.5 pb-1.5")}>
             <span className={figureClass(size)}>
               <SkeletonText>00</SkeletonText>
               <span className={cn(unitClass(size), "invisible")}>g</span>
@@ -564,9 +572,9 @@ export default function MacroColumn({
           {/* The spaces between the words are in the text, so it reads as
               words, as the name does ("Protein 15g left"), not run
               together; a flex box draws nothing for them. */}{" "}
-          {/* The figure and its word on one line ("15g left"), wrapping
-              the word under the figure when the column is too narrow
-              for both ("logged" at larger text). The left and logged
+          {/* The figure and its word ("15g left"), laid out by `lineClass`:
+              on one line the word goes under the figure when the column is
+              too narrow for both, at larger text. The left and logged
               switch snaps them directionally in step with the wheel, never
               counting from one meaning to the other (`SwapFade`). */}
           <SwapFade
@@ -578,7 +586,7 @@ export default function MacroColumn({
             className="mt-0.5 pb-1.5"
           >
             {(swapped) => (
-              <span className={LINE_CLASS}>
+              <span className={lineClass(size)}>
                 {figure(swapped)}{" "}
                 <span className={lineWordClass(size)}>
                   <InlineNumerals>{displayLabel}</InlineNumerals>

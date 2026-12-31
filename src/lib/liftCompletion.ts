@@ -65,6 +65,8 @@ export interface LiftCompletionReceipt {
   syncStatus: "synced" | "queued";
   /** Settles once the workout is saved, or cannot be. */
   sync: Promise<"synced" | "failed">;
+  /** Queued, with the server's answer on its way (`WorkoutSave`). */
+  sending?: boolean;
   /** What the post says happened (`liftPostMoments`), most significant
    *  first: the finish screen picks its register from them (DS4 call 3). */
   moments?: PostMoment[];
@@ -316,6 +318,7 @@ export async function completeLift(
     preview: () => liftPostPreview(lift, finished.liftUnit),
     payload: (decision) =>
       liftPost({ uid, ...finished.author }, lift, decision),
+    ...(saved.sending ? { landing: saved.sync } : {}),
   });
   return {
     workoutId,
@@ -330,6 +333,9 @@ export interface WorkoutSave {
   syncStatus: "synced" | "queued";
   /** Settles once the workout is saved, or cannot be. */
   sync: Promise<"synced" | "failed">;
+  /** Queued because the server had not answered in time, not because the
+   *  phone is offline: its answer is on the way, and `sync` is it. */
+  sending?: boolean;
   /**
    * The plan as a save made now left it: null when the transaction changed
    * no plan. Absent while the workout waits in the offline queue.
@@ -338,10 +344,23 @@ export interface WorkoutSave {
 }
 
 /**
+ * How long Save waits for the server once the workout is safe on the
+ * phone. On a gym's signal the answer took seconds, with a spinner where
+ * the finished session should be (owner, 31 December 2026); on a good one
+ * it is here before this, and the screen goes straight to Saved.
+ */
+export const SAVE_WAIT_MS = 400;
+
+/**
  * Saves a finished workout document, now or through the offline queue:
  * the one path every session written as a workout takes (a lift's, and a
  * circuit's, `completeCircuit`). Throws when the signed-in account is not
  * the one the workout is for, or when a save made now fails.
+ *
+ * A save the server is slow to answer comes back `sending`: the workout is
+ * in the offline queue before anything is sent, so it is as safe as one
+ * finished offline, and `sync` settles with the answer. A phone that could
+ * not keep it waits for the server however long that takes.
  */
 export async function saveFinishedWorkout(
   uid: string,
@@ -358,12 +377,34 @@ export async function saveFinishedWorkout(
       syncStatus: "queued",
       sync: queueWorkoutCompletion(db, uid, workoutId, data, completion),
     };
-  const committed = await commitRecoverableWorkoutCompletion(
+  // Keeps the workout on this phone, then sends it.
+  const landing = commitRecoverableWorkoutCompletion(
     db,
     uid,
     workoutId,
     data,
     completion
   );
-  return { syncStatus: "synced", sync: Promise.resolve("synced"), committed };
+  const landed = landing.then((committed): WorkoutSave => ({
+    syncStatus: "synced",
+    sync: Promise.resolve("synced"),
+    committed,
+  }));
+  if (!hasQueuedWorkoutCompletion(uid, workoutId)) return landed;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<WorkoutSave>((resolve) => {
+    timer = setTimeout(
+      () =>
+        resolve({
+          syncStatus: "queued",
+          sending: true,
+          sync: landing.then(
+            () => "synced" as const,
+            () => "failed" as const
+          ),
+        }),
+      SAVE_WAIT_MS
+    );
+  });
+  return Promise.race([landed, slow]).finally(() => clearTimeout(timer));
 }
