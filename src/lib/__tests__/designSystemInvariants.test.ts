@@ -725,6 +725,10 @@ describe("DS ratchets — surface-level drift", () => {
   function raisedCardUses(src: string, rel: string): number {
     // The primitive itself passes its caller's tone on.
     if (rel.startsWith("src/website/") || rel === CARD_PRIMITIVE_TSX) return 0;
+    // Everything counted below names one of these. Parsing the hundreds of
+    // files that name none took the scan past its time limit on a busy
+    // machine.
+    if (!/card-shadow|cardClasses|\/ui\/Card"/.test(src)) return 0;
     const file = ts.createSourceFile(
       rel,
       src,

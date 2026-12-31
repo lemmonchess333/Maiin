@@ -52,7 +52,7 @@ describe("PlanPicker — the chosen plan", () => {
 
   it("renders the saving's pill inline without negative top overlap", () => {
     renderPicker(PRO_PLANS);
-    const badge = screen.getByText("Save 63%");
+    const badge = screen.getByText("Save 52%");
     expect(badge.className).not.toContain("-top-");
     expect(badge.className).not.toContain("absolute");
   });
@@ -61,12 +61,12 @@ describe("PlanPicker — the chosen plan", () => {
 describe("PlanPicker — prices and what the year comes to a month", () => {
   it("the pound plans: the year first, its monthly figure and its saving", () => {
     const [yearly, monthly] = renderPicker(PRO_PLANS);
-    expect(monthly.textContent).toContain("£8.99/month");
+    expect(monthly.textContent).toContain("£6.99/month");
     // Its price is already a month's, so it says it once.
     expect(monthly.textContent).not.toContain("a month");
     expect(yearly.textContent).toContain("£39.99/year");
     expect(yearly.textContent).toContain("£3.33 a month");
-    expect(yearly.textContent).toContain("Save 63%");
+    expect(yearly.textContent).toContain("Save 52%");
   });
 
   it("a store's plans: the monthly figure in the store's currency", () => {
