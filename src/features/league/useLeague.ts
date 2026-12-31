@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { logger } from "@/lib/logger";
+import { registerSharedStreamReset } from "@/lib/sharedStreamRegistry";
 import {
   parseMembership,
   parseStanding,
@@ -24,10 +25,24 @@ export interface LeagueData {
   reload: () => void;
 }
 
+type Answer = Pick<LeagueData, "status" | "member" | "standings">;
+
+/** The last answer, for the account it is about. Together's row reads the
+ *  league a moment before a tap opens its page, which read it all again
+ *  behind grey rows (owner, 31 December 2026). */
+let lastAnswer: { uid: string; answer: Answer } | null = null;
+registerSharedStreamReset(() => {
+  lastAnswer = null;
+});
+
+const NO_ANSWER: Answer = { status: null, member: null, standings: [] };
+
 /**
  * The signed-in person's league (Soc15 call 3): the figure, their
  * membership and, when they are in a group this week, its standings. Read
- * once when it mounts and again on `reload` (after joining or leaving).
+ * once when it mounts and again on `reload` (after joining or leaving). A
+ * screen that opens on an answer another one already has draws it at once
+ * and takes the new one when it comes.
  *
  * A group that cannot be read (settled and cleared by Monday's turn a
  * moment ago, or the person taken out of it) reads as no group, so the card
@@ -35,12 +50,9 @@ export interface LeagueData {
  */
 export function useLeague(uid: string | null | undefined): LeagueData {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<Omit<LeagueData, "reload">>({
-    loading: true,
-    failed: false,
-    status: null,
-    member: null,
-    standings: [],
+  const [state, setState] = useState<Omit<LeagueData, "reload">>(() => {
+    const kept = lastAnswer?.uid === uid ? lastAnswer?.answer : undefined;
+    return { loading: !kept, failed: false, ...(kept ?? NO_ANSWER) };
   });
 
   useEffect(() => {
@@ -69,7 +81,9 @@ export function useLeague(uid: string | null | undefined): LeagueData {
         }
       }
       if (!live) return;
-      setState({ loading: false, failed: false, status, member, standings });
+      const answer = { status, member, standings };
+      lastAnswer = { uid, answer };
+      setState({ loading: false, failed: false, ...answer });
     })().catch((err) => {
       logger.error("[league] read failed", err);
       if (live) setState((s) => ({ ...s, loading: false, failed: true }));
