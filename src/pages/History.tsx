@@ -49,6 +49,7 @@ import {
   isRangeOpen,
   lockedRanges,
 } from "@/lib/historyAccess";
+import { overviewPrediction } from "@/lib/racePredictionAccess";
 import { useEffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useTrainingFuelData } from "@/hooks/useTrainingFuelData";
 import { adherenceTone } from "@/lib/adherenceTone";
@@ -1078,8 +1079,10 @@ export default function History() {
     );
     const fitness = profile?.runFitness ?? null;
     const times = predictedRaceTimesFromFitness(fitness);
+    const distance = overviewPrediction(isPro);
     const prediction = predictionRow({
-      tenKSeconds: times ? times["10k"] : null,
+      distance,
+      seconds: times ? times[distance] : null,
       source: fitness?.source,
     });
     if (prediction) rows.push(prediction);
@@ -1094,6 +1097,7 @@ export default function History() {
     nutrition,
     targetCalories,
     targetProtein,
+    isPro,
   ]);
 
   /* The overview's four rows (`goDeeperRows`): each page once, with its

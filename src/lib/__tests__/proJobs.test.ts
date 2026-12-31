@@ -37,14 +37,19 @@ describe("orderProJobs", () => {
     expect(orderProJobs(looker()).at(-1)).toBe("race_plan");
   });
 
-  it("a runner meets racing their best before meals and macros, a lifter after", () => {
-    const place = (runs: boolean, job: "ai_meals" | "live_ghost") =>
-      orderProJobs(looker({ runs })).indexOf(job);
+  it("a runner meets their race times, then racing their best, before meals and macros; a lifter after", () => {
+    const place = (
+      runs: boolean,
+      job: "ai_meals" | "race_times" | "live_ghost"
+    ) => orderProJobs(looker({ runs })).indexOf(job);
+    for (const runs of [true, false])
+      expect(place(runs, "race_times")).toBe(place(runs, "live_ghost") - 1);
     expect(place(true, "live_ghost")).toBeLessThan(place(true, "ai_meals"));
     expect(place(false, "live_ghost")).toBeGreaterThan(
       place(false, "ai_meals")
     );
     expect(orderProJobs(looker({ asked: "live_ghost" }))[0]).toBe("live_ghost");
+    expect(orderProJobs(looker({ asked: "race_times" }))[0]).toBe("race_times");
   });
 
   it("someone whose meals AI already reads: the meals", () => {
@@ -105,6 +110,7 @@ describe("orderProJobs", () => {
               "live_ghost",
               "long_charts",
               "race_plan",
+              "race_times",
               "readiness",
               "training_macros",
             ]);

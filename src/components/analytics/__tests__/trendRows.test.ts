@@ -184,14 +184,27 @@ describe("nutritionRows", () => {
 });
 
 describe("predictionRow", () => {
-  it("gives the 10K time and where its benchmark came from", () => {
-    const row = predictionRow({ tenKSeconds: 3341, source: "derived" })!;
-    expect(row.value).toBe("55:41");
+  it("gives the time, its distance and where its benchmark came from", () => {
+    const row = predictionRow({
+      distance: "10k",
+      seconds: 3341,
+      source: "derived",
+    })!;
+    expect(row).toMatchObject({
+      label: "10K prediction",
+      value: "55:41",
+      unit: "10K",
+    });
+    expect(
+      predictionRow({ distance: "5k", seconds: 1602, source: "derived" })
+    ).toMatchObject({ label: "5K prediction", value: "26:42", unit: "5K" });
     expect(row.detail).toBe("From a race, time trial or tempo you ran");
     expect(row.page).toBe("running");
   });
 
   it("is absent without a benchmark", () => {
-    expect(predictionRow({ tenKSeconds: null, source: null })).toBeNull();
+    expect(
+      predictionRow({ distance: "10k", seconds: null, source: null })
+    ).toBeNull();
   });
 });

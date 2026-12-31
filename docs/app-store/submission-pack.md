@@ -76,9 +76,9 @@ Tell it your goal, the days you can train, your equipment and your experience. I
 
 Lifting
 • 2 to 6 sessions a week, split to suit your days: full body, upper and lower, or push, pull and legs.
-• Starting weights from your bodyweight and experience, in kg or lb. Each session starts from what you lifted last time, and the plan adds weight or reps when you hit your targets.
+• Starting weights from your bodyweight and experience, in kg or lb. Each session starts from your last one, and the plan adds weight or reps when you hit your targets.
 • Warm-up sets, a rest timer and a plate calculator.
-• Shorter versions when time is tight: 45 or 30 minutes with the main lifts kept, or an easier day, without changing the plan.
+• Shorter versions when time is tight: 45 or 30 minutes with the main lifts kept, or an easier day.
 • Exercise choices that work around a limitation in your lower back, shoulders, knees, elbows or wrists.
 • Over 150 drawn exercises.
 • A suggested deload week when your training calls for one, and new personal bests marked as you lift.
@@ -89,8 +89,8 @@ Running
 • Race plans built back from race day through base, build and taper. 5K and 10K plans are free. The first week of your first longer plan is free too, and the rest is Pro. Choose a race from the directory or enter your own date.
 • Adjust a week when you're unwell or busy, and keep the race date.
 • Plan routes, compare runs with your best, and hide the start and end of the runs you share.
-• Make a segment from a stretch of your run, and see your times on it and those of the people you follow.
-• Training paces from a recent race time, race predictions and shoe mileage.
+• Make a segment from a stretch of a run, and compare times on it with the people you follow.
+• Training paces from a recent race time, your predicted 5K and shoe mileage.
 • A drawn guide to running form.
 
 Food
@@ -105,7 +105,7 @@ Progress
 • Progress photos, streaks and badges.
 
 With other people
-• Share sessions with the people who follow you, give props and comment.
+• Share sessions with your followers, give props and comment.
 • Start a Circle of up to 8 people and plan runs and lifts together.
 • Spaces for races and interests, and weekly, monthly and seasonal challenges.
 • A weekly league scored against your own plan, which starts once 10 people have joined.
@@ -116,6 +116,7 @@ Tropos Pro
 • A calorie target that adapts to what you log and how your weight moves.
 • Race plans for a half marathon or longer. The first week of your first one is free.
 • Protein, carbs and fat that shift with each day's training.
+• Predicted times for a 10K, half marathon and marathon.
 • Racing your best live when you repeat a route or race.
 • Charts beyond 3 months, plus your score's 12-week trend and breakdown.
 • Readiness from your sleep and heart rate in Apple Health.

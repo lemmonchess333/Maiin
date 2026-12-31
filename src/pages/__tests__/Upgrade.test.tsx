@@ -464,6 +464,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       "ai_meals",
       "long_charts",
       "readiness",
+      "race_times",
       "live_ghost",
       "race_plan",
     ]);
@@ -565,6 +566,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       // Run27 (18): the ultras are Pro after week 1 too.
       "Half marathon, marathon and ultra plans beyond week 1",
       "Macros that shift with your training",
+      "Predicted times for a 10K, half marathon and marathon",
       "Racing your best live when you repeat a route or race",
       // The owner, 18 November: the score's number is free; its 12-week
       // chart, average and details are Pro. Q16 took the minutes-based
@@ -765,6 +767,20 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     expect(screen.getAllByRole("img")[0].getAttribute("aria-label")).toMatch(
       /^Sample: a meal photo/
     );
+  });
+
+  it("from Progress's locked times, the race times lead, as an example", () => {
+    renderPage("/upgrade?from=race_times");
+    expect(
+      screen.getByRole("heading", { name: "See your time for every race" })
+    ).toBeInTheDocument();
+    const lead = screen.getByRole("region", {
+      name: "Sample: From a 5K in 25:00",
+    });
+    expect(lead).toHaveTextContent(
+      "5K25:0010K52:07Half marathon1:55:00Marathon3:59:47"
+    );
+    expect(lead).toHaveTextContent("The 5K is free.");
   });
 
   it("from the Run page's line, racing your best leads, as an example", () => {

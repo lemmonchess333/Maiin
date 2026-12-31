@@ -71,6 +71,8 @@ export type PaywallSource =
   /** The Run page's line on a route or in a race run before (owner, 31
    *  December 2026). */
   | "live_ghost"
+  /** Progress's race predictions past the 5K (owner, 31 December 2026). */
+  | "race_times"
   | "unknown";
 
 export interface PaywallEventMetadata {
