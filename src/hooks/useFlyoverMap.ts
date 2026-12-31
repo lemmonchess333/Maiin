@@ -5,7 +5,8 @@ import {
   useState,
   type RefObject,
 } from "react";
-import * as maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
+import { createMap, removeMap } from "@/lib/createMap";
 import "@/lib/maplibreWorker";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
@@ -143,7 +144,7 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
     const scene = { light, lat, hills, cityFrom };
     let map: maplibregl.Map;
     try {
-      map = new maplibregl.Map({
+      map = createMap({
         container,
         style: flyoverStyle(scene),
         ...view,
@@ -299,7 +300,7 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
       ahead?.stop();
       stopWatching();
       removeCredit();
-      map.remove();
+      removeMap(map);
       mapRef.current = null;
       ribbonRef.current = null;
     };

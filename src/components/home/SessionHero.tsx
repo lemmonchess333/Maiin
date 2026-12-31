@@ -453,6 +453,7 @@ export default function SessionHero({
   action,
   preview,
   repeats = null,
+  kicker = "Also today",
 }: {
   sport: HeroSport;
   /** `compact`: the second session of a day with two. */
@@ -481,6 +482,9 @@ export default function SessionHero({
   } | null;
   /** An interval run's repeats, drawn at the end of a short name's line. */
   repeats?: number | null;
+  /** The compact card's first line: that it is the day's second session, or
+   *  where one under way stands. */
+  kicker?: string;
 }) {
   const previewButton = preview && (
     <button
@@ -489,13 +493,7 @@ export default function SessionHero({
       aria-label={preview.label}
       aria-hidden={preview.hasButton || undefined}
       tabIndex={preview.hasButton ? -1 : undefined}
-      className={cn(
-        "absolute inset-0 z-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
-        variant === "compact" &&
-          (sport === "run"
-            ? "motion-safe:active:bg-running/5"
-            : "motion-safe:active:bg-lifting/5")
-      )}
+      className="absolute inset-0 z-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
     />
   );
 
@@ -525,7 +523,7 @@ export default function SessionHero({
           )}
           <div className="min-w-[min(5.5em,100%)] flex-1">
             <p className={cn("text-xs font-semibold", STRONG[sport])}>
-              Also today
+              {kicker}
             </p>
             <p className="text-base font-bold leading-snug text-foreground text-balance">
               <InlineNumerals>{title}</InlineNumerals>

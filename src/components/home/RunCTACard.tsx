@@ -6,7 +6,7 @@ import { Check, ChevronRight, Lock, Play } from "lucide-react";
 import EasierLink from "@/components/home/EasierLink";
 import HeroActions from "@/components/home/HeroActions";
 import HeroInProgress from "@/components/home/HeroInProgress";
-import { inProgressMeta } from "@/lib/sessionStanding";
+import { inProgressMeta, standingWords } from "@/lib/sessionStanding";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { track as trackPaywall } from "@/lib/paywallAnalytics";
@@ -34,7 +34,7 @@ import {
   isScheduledRunStartable,
   skippedRunLabel,
 } from "@/lib/scheduledRunStatus";
-import InProgressStrip from "@/components/session/InProgressStrip";
+import ResumeButton from "@/components/session/ResumeButton";
 import ReadinessStrip from "@/components/home/ReadinessStrip";
 import SessionHero from "@/components/home/SessionHero";
 import type { TodayReadiness } from "@/hooks/useTodayReadiness";
@@ -297,6 +297,13 @@ export default function RunCTACard({
     navigate(inProgress.resumeTarget);
   };
   const underWay = startable && variant === "hero" ? inProgress : null;
+  /* The compact card says it in its own three lines, with Resume where
+     Start was: a panel of its own inside the card made it twice the height
+     and showed as a second tone when pressed (owner, 30 December 2026). */
+  const secondUnderWay =
+    startable && variant === "compact" && inProgress
+      ? standingWords(inProgress)
+      : null;
 
   // Padding in px: at the largest text the word needs the room on a small
   // phone, and the chip ran to the screen's edge.
@@ -322,12 +329,7 @@ export default function RunCTACard({
   const action = underWay ? (
     <HeroInProgress session={underWay} onResume={resume} />
   ) : startable && inProgress ? (
-    <InProgressStrip
-      session={inProgress}
-      onCard
-      raised={false}
-      onResume={resume}
-    />
+    <ResumeButton session={inProgress} tinted onResume={resume} />
   ) : startable && locked ? (
     <div
       className={
@@ -422,10 +424,17 @@ export default function RunCTACard({
       variant={variant}
       title={other ?? (saysRepeats ? runHeroTitle(tmpl, runLabel) : runLabel)}
       repeats={saysRepeats ? runHeroRepeats(tmpl) : null}
-      meta={underWay ? inProgressMeta(underWay) : meta}
+      meta={
+        underWay
+          ? inProgressMeta(underWay)
+          : secondUnderWay
+            ? secondUnderWay.facts
+            : meta
+      }
+      kicker={secondUnderWay?.state}
       /* The compact card draws no line, so a locked run says why here. */
       description={
-        locked && !other && variant === "compact"
+        locked && !other && !inProgress && variant === "compact"
           ? LOCKED_LINE.title
           : undefined
       }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom — needs DOM/storage APIs; the rest of this directory runs in the fast node environment (audit batch 2).
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { traceBoot } from "../bootTrace";
 import {
   captureError,
   __getRecentErrors,
@@ -74,6 +75,17 @@ describe("errorReporting", () => {
     // previously be dropped by persistToFirestore's null-uid guard.
     captureError(new Error("boom"), "component");
     expect(__getPendingPreAuthCount()).toBe(1);
+  });
+
+  /* No screen shows a person the app's steps any more, so the report is
+     where a failure on a phone is read. */
+  it("sends what the app had just done with a critical error only", () => {
+    traceBoot("Firebase: signing in");
+    captureError(new Error("dropped"), "network");
+    captureError(new Error("just a warning"));
+    const [critical, other] = __getRecentErrors();
+    expect(critical.steps?.at(-1)).toMatch(/^\d+\.\d s Firebase: signing in$/);
+    expect(other.steps).toBeUndefined();
   });
 
   it("does NOT queue a non-critical pre-auth error", () => {

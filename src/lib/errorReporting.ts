@@ -6,6 +6,7 @@
 
 import { recordNonFatal, setCrashReportingUser } from "./crashReporting";
 import { redactPageUrl } from "./analyticsRedaction";
+import { bootSteps } from "./bootTrace";
 
 /* Firestore is loaded on first WRITE, not at import.
    This module is reached from App.tsx and RouteErrorBoundary, so a static
@@ -43,9 +44,14 @@ export interface ErrorReport {
    *  triage (a single crash usually emits a cascade of follow-on
    *  errors — without this they read as unrelated rows). */
   sessionId: string;
+  /** On a critical report, the last things the app did before it
+   *  (bootTrace.ts), as "29.0 s Firebase: signing in". */
+  steps?: string[];
 }
 
 const MAX_STORED_ERRORS = 50;
+/** How many of the steps before an error go with a critical report. */
+const REPORTED_STEPS = 12;
 const errorBuffer: ErrorReport[] = [];
 
 /** Error types that warrant Firestore persistence */
@@ -168,6 +174,9 @@ export function captureError(
   }
   // Persist critical errors to Firestore
   if (isCritical(report)) {
+    report.steps = bootSteps()
+      .slice(-REPORTED_STEPS)
+      .map(({ at, step }) => `${(at / 1000).toFixed(1)} s ${step}`);
     persistToFirestore(report);
   }
   // On the phone every error also reaches Crashlytics, as a non-fatal

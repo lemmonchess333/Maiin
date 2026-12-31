@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { captureError } from "@/lib/errorReporting";
+import { restartApp } from "@/lib/restartApp";
 import { Button } from "@/components/ui/Button";
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -103,7 +104,7 @@ export class ErrorBoundary extends Component<
                 }
                 const url = new URL(window.location.href);
                 url.searchParams.set("_cb", String(Date.now()));
-                window.location.replace(url.toString());
+                restartApp(url.toString());
               }}
               className="w-full px-6 py-3 rounded-xl bg-primary-strong text-primary-foreground font-medium text-sm"
             >
@@ -118,7 +119,7 @@ export class ErrorBoundary extends Component<
                   error: null,
                   componentStack: null,
                 });
-                window.location.assign(import.meta.env.BASE_URL);
+                restartApp();
               }}
               className="w-full px-6 py-3 rounded-xl border border-border/50 text-foreground font-medium text-sm"
             >

@@ -6,7 +6,8 @@
  * list. Loaded only by `import()`, so the map library stays out of
  * Settings.
  */
-import * as maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
+import { createMap, removeMap } from "@/lib/createMap";
 import "@/lib/maplibreWorker";
 import { basemapStyle, dressBasemap } from "@/lib/basemap";
 import { zoomForCircle } from "@/lib/mapCircle";
@@ -39,7 +40,7 @@ async function render(
   document.body.appendChild(box);
   let map: maplibregl.Map | null = null;
   try {
-    const drawn = new maplibregl.Map({
+    const drawn = createMap({
       container: box,
       style: basemapStyle(dark),
       center: [zone.lon, zone.lat],
@@ -69,7 +70,7 @@ async function render(
   } catch {
     return null;
   } finally {
-    map?.remove();
+    if (map) removeMap(map);
     box.remove();
   }
 }

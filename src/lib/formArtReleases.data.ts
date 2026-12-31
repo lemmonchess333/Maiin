@@ -126,8 +126,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "bicycle-crunch": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
+    folder: "2026-12-30-crunch-arms",
+    version: "anatomy-v3-2026-12-30-crunch-arms-v1",
     width: 1536,
     height: 1024,
     reference: 3,
@@ -422,8 +422,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "donkey-calf-raise": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24-hands-and-machine",
-    version: "anatomy-v3-2026-12-24-hands-and-machine-v1",
+    folder: "2026-12-30-last-three",
+    version: "anatomy-v3-2026-12-30-last-three-v1",
     width: 861,
     height: 654,
     reference: 3,
@@ -886,8 +886,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "reverse-grip-cable-pushdown": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
+    folder: "2026-12-30-pushdown-stack",
+    version: "anatomy-v3-2026-12-30-pushdown-stack-v1",
     width: 1024,
     height: 1536,
     reference: 3,
@@ -1102,10 +1102,10 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "straight-arm-pulldown": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
-    width: 1000,
-    height: 1200,
+    folder: "2026-12-30-last-three",
+    version: "anatomy-v3-2026-12-30-last-three-v1",
+    width: 928,
+    height: 1152,
     reference: 1,
   },
   "sumo-deadlift": {
@@ -1134,10 +1134,10 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "t-bar-row": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24-reverse-grip",
-    version: "anatomy-v3-2026-12-24-reverse-grip-v1",
-    width: 944,
-    height: 852,
+    folder: "2026-12-30-last-three",
+    version: "anatomy-v3-2026-12-30-last-three-v1",
+    width: 1152,
+    height: 928,
     reference: 1,
   },
   thrusters: {

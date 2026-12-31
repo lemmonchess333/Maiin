@@ -55,7 +55,6 @@ import { X } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
-import StepDetails from "@/components/StepDetails";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import PlanPricesPending from "@/components/paywall/PlanPricesPending";
 import PlanPicker from "@/components/paywall/PlanPicker";
@@ -365,7 +364,6 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
                   platform={platform}
                   withTrial={withTrial}
                 />
-                <StepDetails failed={!!error} waiting={loading} />
               </>
             ) : onSale ? null : (
               <Button size="lg" variant="secondary" fullWidth onClick={onClose}>

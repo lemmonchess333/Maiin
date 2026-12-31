@@ -46,6 +46,7 @@ import ProfileUnavailable from "@/components/ProfileUnavailable";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
+import RouteFocusWait from "@/components/RouteFocusWait";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
 import { pageCode, preloadPressedLinks, settingsCode } from "@/lib/preloadTab";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
@@ -141,7 +142,7 @@ const DailyLogsProvider = lazyRetry(loadDailyLogs);
 
 // Lazy-loaded pages & layout for code splitting
 /* Focus moves at the first change of page, so it stays out of the code the
-   first screen waits for. */
+   first screen waits for. RouteFocusWait keeps what it misses until then. */
 const RouteFocus = lazyRetry(() => import("@/components/RouteFocus"));
 const ShareComposerSheet = lazyRetry(
   () => import("@/components/social/ShareComposerSheet")
@@ -1352,7 +1353,7 @@ function App() {
               <SignedInRootOverlays />
               <RevenueCatIdentity />
               <AppRoutes />
-              <Suspense fallback={null}>
+              <Suspense fallback={<RouteFocusWait />}>
                 <RouteFocus />
               </Suspense>
             </BackDismissProvider>

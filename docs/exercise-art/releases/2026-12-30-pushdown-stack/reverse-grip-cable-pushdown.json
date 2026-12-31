@@ -1,0 +1,141 @@
+{
+  "exerciseId": "reverse-grip-cable-pushdown",
+  "version": "anatomy-v3-2026-12-30-pushdown-stack-v1",
+  "width": 1024,
+  "height": 1536,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-30T21:00:00+00:00",
+  "reference": {
+    "path": "form-frames/reverse-grip-cable-pushdown/3.webp",
+    "sha256": "d7541f0c96836e527021679dcbc1db54070477a5fb88ce84fe5cbccaf40a3244"
+  },
+  "cueSha256": "e44d191297e6314fc7f604e7e400b13b5eb8ce87840e9746d95e66a870f77889",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/reverse-grip-cable-pushdown/1.webp",
+      "sha256": "33f4b7aa53d4098656ec9c45526aad55077955215ac1e2bd94774bf4e4afe13b",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/reverse-grip-cable-pushdown/2026-12-30-stack/1.webp",
+        "sha256": "8fbe81c6ef60a141d967797fc3725102085a66a9663764234c3bcebfca8b6dc4"
+      }
+    },
+    {
+      "path": "form-frames/reverse-grip-cable-pushdown/2.webp",
+      "sha256": "d2a90cbf34cebda1f238efccbf330a39456611e65d0e723f5d9ef444016004e9",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/reverse-grip-cable-pushdown/2026-12-30-stack/2.webp",
+        "sha256": "2cd10fd789ed605956819e356758f643394dd5c1056efcaa0e4bee942c20d1c2"
+      }
+    },
+    {
+      "path": "form-frames/reverse-grip-cable-pushdown/3.webp",
+      "sha256": "d7541f0c96836e527021679dcbc1db54070477a5fb88ce84fe5cbccaf40a3244",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/reverse-grip-cable-pushdown/2026-12-30-stack/3.webp",
+        "sha256": "10d8cf8202b8531fe4b6d3b06f44ae41c55b6462740dd7d446f38d9edd23aa77"
+      }
+    },
+    {
+      "path": "form-frames/reverse-grip-cable-pushdown/4.webp",
+      "sha256": "c95b33f842ac3e6a200a3714edb2eb87686b4858c74a3f14033e64d4d8ab6878",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/reverse-grip-cable-pushdown/2026-12-30-stack/4.webp",
+        "sha256": "5eb4f2f2a43df8f86081f646b213031e0cdda18cbd4e49ef71b1dcce803d0730"
+      }
+    },
+    {
+      "path": "form-frames/reverse-grip-cable-pushdown/5.webp",
+      "sha256": "d7541f0c96836e527021679dcbc1db54070477a5fb88ce84fe5cbccaf40a3244",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/reverse-grip-cable-pushdown/2026-12-30-stack/3.webp",
+        "sha256": "10d8cf8202b8531fe4b6d3b06f44ae41c55b6462740dd7d446f38d9edd23aa77"
+      }
+    },
+    {
+      "path": "form-frames/reverse-grip-cable-pushdown/6.webp",
+      "sha256": "d2a90cbf34cebda1f238efccbf330a39456611e65d0e723f5d9ef444016004e9",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/reverse-grip-cable-pushdown/2026-12-30-stack/2.webp",
+        "sha256": "2cd10fd789ed605956819e356758f643394dd5c1056efcaa0e4bee942c20d1c2"
+      }
+    }
+  ],
+  "changes": [
+    "The machine's weights are in the open, as on the single-arm cable pushdown. The lifted plates rise by as much as the bar comes down.",
+    "The cover that hid them is gone. The figure, the bar and the hands are the earlier drawing's."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The figure is the earlier release's; the machine is new.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Yeah but we need the rejected ones done, call them different names and generate them",
+    "context": "Said on 30 December 2026. The \"Yeah\" answers: \"Are you happy for me to put all seven videos in the app, along with the new pushdown drawings and the two corrected bicycle crunch drawings?\" The owner had seen the videos."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-09/reverse-grip-cable-pushdown.json",
+  "provenance": {
+    "method": "The machine drawn by an image model from the same drawing and laid back under the figure; the plates and the cable set in code at each position",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24/reverse-grip-cable-pushdown.json"
+  }
+}

@@ -482,14 +482,11 @@ describe("ExerciseRigDemo", () => {
       t: i / 5,
       label: `Position ${i + 1}`,
       cue: `Cue ${i + 1}`,
-      image: `form-frames/straight-arm-pulldown/${i + 1}.webp`,
+      image: `form-frames/plank/${i + 1}.webp`,
     }));
     const view = await render(
-      // A lift with no video: one that has it mounts a single drawing.
-      <ExerciseRigDemo
-        exerciseId="straight-arm-pulldown"
-        name="Straight-Arm Pulldown"
-      />
+      // A hold has no video: a lift that has one mounts a single drawing.
+      <ExerciseRigDemo exerciseId="plank" name="Plank" />
     );
     expect(view.container.querySelectorAll("img")).toHaveLength(2);
     expect(drawLog).toHaveLength(0);

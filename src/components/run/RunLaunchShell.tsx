@@ -81,6 +81,7 @@ export default function RunLaunchShell({
               interactive
               darkMode={darkTheme}
               height="h-full"
+              withoutMap="Your run still records its route and distance."
             />
           </div>
         )}

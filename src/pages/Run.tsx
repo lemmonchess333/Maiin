@@ -97,7 +97,7 @@ import type { ManualDistanceDraft } from "@/lib/manualDistanceDraft";
 import { useAudioCues } from "../hooks/useAudioCues";
 import { useSessionPlayer } from "../hooks/useSessionPlayer";
 import {
-  validateSessionPlayerCheckpoint,
+  resumePlace,
   type SessionDistanceMode,
 } from "@/lib/sessionPlayerCheckpoint";
 import {
@@ -568,25 +568,12 @@ export default function Run() {
   // Legacy/unverifiable work history must never become measured work pace.
   const resumedRef = useRef(false);
   const [snapshotWriteFailed, setSnapshotWriteFailed] = useState(false);
-  const [continuedWithoutCoaching, setContinuedWithoutCoaching] =
-    useState(false);
-  const recoveryNotice = (
-    <>
-      {snapshotWriteFailed && (
-        <Banner
-          variant="neutral"
-          description="Latest progress couldn’t be saved for recovery. Recording continues; keep this run open."
-          className="w-full bg-stage-raised border-stage-muted/20 [&_.text-muted-foreground]:text-stage-muted"
-        />
-      )}
-      {continuedWithoutCoaching && (
-        <Banner
-          variant="neutral"
-          description="Continuing without coaching. Your recorded progress is kept."
-          className="w-full bg-stage-raised border-stage-muted/20 [&_.text-muted-foreground]:text-stage-muted"
-        />
-      )}
-    </>
+  const recoveryNotice = snapshotWriteFailed && (
+    <Banner
+      variant="neutral"
+      description="Latest progress couldn’t be saved for recovery. Recording continues; keep this run open."
+      className="w-full bg-stage-raised border-stage-muted/20 [&_.text-muted-foreground]:text-stage-muted"
+    />
   );
   // Fast-launch arc: `forceModal` is the "Customize" / "More options" escape
   // hatch that drops from the launch card / tile picker into the full config
@@ -902,21 +889,19 @@ export default function Run() {
       ? "manual"
       : "gps";
     const distance = mode === "manual" ? 0 : totalDistance(resumePrompt.points);
-    const checkpoint = segments
-      ? validateSessionPlayerCheckpoint(
-          resumePrompt.playerCheckpoint,
-          segments,
-          resumePrompt.accumulatedSeconds,
-          distance,
-          mode
-        )
-      : null;
     return {
       segments,
       mode,
       distance,
-      checkpoint,
-      fallback: !!segments?.length && !checkpoint,
+      place: segments?.length
+        ? resumePlace(
+            resumePrompt.playerCheckpoint,
+            segments,
+            resumePrompt.accumulatedSeconds,
+            distance,
+            mode
+          )
+        : null,
     };
   }, [resumePrompt, unit, cueSeed]);
   const { start: startSessionPlayer, tick: tickSessionPlayer } = player;
@@ -2012,52 +1997,21 @@ export default function Run() {
           : null
       );
       setManualLapAnchors(resumePrompt.manualLapAnchors ?? []);
-      const coachingRestored = !!(
-        resumeCoaching?.checkpoint &&
-        resumeCoaching.segments &&
+      const place = resumeCoaching?.place;
+      resumedRef.current = !place?.exact;
+      if (place && resumeCoaching.segments) {
         player.restore(
-          resumeCoaching.checkpoint,
+          place.checkpoint,
           resumeCoaching.segments,
           resumePrompt.accumulatedSeconds,
           resumeCoaching.distance,
           resumeCoaching.mode
-        )
-      );
-      resumedRef.current = !coachingRestored;
-      const fallback = !!resumeCoaching?.segments?.length && !coachingRestored;
-      setContinuedWithoutCoaching(fallback);
-      if (coachingRestored) {
+        );
         // Restored state arrives on mount; it must not replay its step cue or
         // completion announcement. A subsequent real transition still speaks.
-        segmentIndexRef.current = resumeCoaching!.checkpoint!.index;
+        segmentIndexRef.current = place.checkpoint.index;
       }
-      if (fallback) {
-        const activityType =
-          requiresManualDistance(resumePrompt.config) &&
-          !isTreadmillRun(resumePrompt.config)
-            ? "manual"
-            : "freerun";
-        setRunConfig({
-          ...resumePrompt.config,
-          activityType,
-          ...(isTreadmillRun(resumePrompt.config)
-            ? { place: "treadmill" as const }
-            : {}),
-          segments: undefined,
-          intervals: undefined,
-          guidedWorkout: undefined,
-          target: { type: "none" },
-          paceAlerts: false,
-          // Preserve the planned slot; the existing boundary records an
-          // uncoached continuation as modified rather than an exact session.
-          planMetadata: finalisePlanMetadata(
-            resumePrompt.config.planMetadata,
-            activityType
-          ),
-        });
-      } else {
-        setRunConfig(resumePrompt.config);
-      }
+      setRunConfig(resumePrompt.config);
       startedAtRef.current = resumePrompt.startedAt;
       recordingStartedAtRef.current = resumePrompt.recordingStartedAt ?? null;
       // Nothing before the app closed was kept: the restored trace's hold
@@ -2160,9 +2114,8 @@ export default function Run() {
 
   /* Resume on Home's or Train's In progress strip (`?resume=1`) carries on
      with the stored run as soon as it is read, rather than asking again
-     here. A run whose coaching could not be restored keeps the chooser,
-     which says what is lost. The flag comes off the address once read, so
-     Back to this page never resumes twice. */
+     here. The flag comes off the address once read, so Back to this page
+     never resumes twice. */
   const resumeRequested = searchParams.get(RESUME_PARAM) === "1";
   const resumeFromStrip = useEffectEvent(() => {
     handleResumeFromPrompt().catch((err) =>
@@ -2184,13 +2137,12 @@ export default function Run() {
     );
     // A one-shot reaction to the address, consumed above so it cannot
     // repeat; the stored run is read outside React.
-    if (resumePrompt && !resumeCoaching?.fallback) resumeFromStrip();
+    if (resumePrompt) resumeFromStrip();
   }, [
     resumeRequested,
     phase,
     profileUid,
     resumePrompt,
-    resumeCoaching,
     resumeState,
     setSearchParams,
   ]);
@@ -3150,7 +3102,7 @@ export default function Run() {
         onClick={handleLockSurfaceClick}
         onDoubleClick={unlockScreen}
       >
-        {(snapshotWriteFailed || continuedWithoutCoaching) && (
+        {recoveryNotice && (
           <div className="absolute left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] space-y-2 px-4">
             {recoveryNotice}
           </div>
@@ -3513,7 +3465,7 @@ export default function Run() {
               className="flex-1 min-h-0 overflow-y-auto text-white"
               style={{ backgroundColor: THEME.bg }}
             >
-              {(snapshotWriteFailed || continuedWithoutCoaching) && (
+              {recoveryNotice && (
                 <div className="px-4 pt-3 space-y-2">{recoveryNotice}</div>
               )}
               <TreadmillMode
@@ -3869,14 +3821,6 @@ export default function Run() {
             distanceMeters={totalDistance(resumePrompt.points)}
             startedAt={resumePrompt.startedAt}
             onResume={handleResumeFromPrompt}
-            recoveryNote={
-              resumeCoaching?.fallback
-                ? "Your recorded progress is kept. Session guidance couldn’t be restored. Continue without coaching."
-                : undefined
-            }
-            resumeLabel={
-              resumeCoaching?.fallback ? "Continue without coaching" : undefined
-            }
             onStartNew={handleStartNewFromPrompt}
             onDiscard={handleDiscardFromPrompt}
             onBack={leaveSetup}

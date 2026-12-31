@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   parseSessionPlayerCheckpoint,
+  resumePlace,
   sessionPlayerSignature,
   validateSessionPlayerCheckpoint,
   type SessionPlayerCheckpoint,
@@ -143,5 +144,59 @@ describe("optional session checkpoints", () => {
         50
       )
     ).toBeNull();
+  });
+});
+
+describe("where a resumed run's session stands", () => {
+  const start = {
+    version: 1,
+    signature: sessionPlayerSignature(segments),
+    index: 0,
+    segmentStarts: [{ elapsed: 0, distance: 0 }],
+  };
+
+  it("is the place saved with it", () => {
+    expect(resumePlace(checkpoint, segments, 135, 450)).toEqual({
+      checkpoint,
+      exact: true,
+    });
+  });
+
+  /* The owner's phone, 30 December 2026: the run closed before its first
+     step was saved, and could only be carried on without coaching. */
+  it("is the first step for a run closed as it began", () => {
+    expect(resumePlace(undefined, segments, 0, 0)).toEqual({
+      checkpoint: start,
+      exact: true,
+    });
+  });
+
+  it("holds a place a little past the totals to them", () => {
+    const { checkpoint: held, exact } = resumePlace(
+      checkpoint,
+      segments,
+      120,
+      399.2
+    );
+    expect(exact).toBe(true);
+    expect(held.index).toBe(1);
+    expect(held.segmentStarts[1]).toEqual({ elapsed: 120, distance: 399.2 });
+  });
+
+  it("is worked out at an even pace when none can be read, and says so", () => {
+    // 400 m of 500 m in 125 s: the rep took 100 s, then 25 s of the rest.
+    const { checkpoint: worked, exact } = resumePlace(
+      { ...checkpoint, signature: "another session" },
+      segments,
+      125,
+      500
+    );
+    expect(exact).toBe(false);
+    expect(worked.index).toBe(1);
+    expect(worked.segmentStarts[1]).toEqual({ elapsed: 100, distance: 400 });
+  });
+
+  it("is over once every step's time and distance is behind it", () => {
+    expect(resumePlace(null, segments, 600, 2000).checkpoint.index).toBe(2);
   });
 });

@@ -16,6 +16,7 @@ import { crashReportingStatus, sendTestCrash } from "@/lib/crashReporting";
 import { formatPerfReport, getPerfSnapshot } from "@/lib/perfReport";
 import { subscribePerfSnapshot } from "@/lib/perfTelemetry";
 import { toast } from "@/lib/toast";
+import BootSteps from "@/components/BootSteps";
 import Button from "@/components/ui/Button";
 import { useUid } from "@/lib/auth";
 import { collection, query, orderBy, limit, getDocs } from "firebase/firestore";
@@ -64,6 +65,8 @@ interface CrashRow {
   section?: string;
   type?: string;
   timestamp?: number;
+  /** The last things the app did before it (bootTrace.ts). */
+  steps?: string[];
 }
 
 async function readRecentCrashes(uid: string): Promise<CrashRow[]> {
@@ -81,6 +84,7 @@ async function readRecentCrashes(uid: string): Promise<CrashRow[]> {
         stack?: string;
         type?: string;
         timestamp?: number;
+        steps?: string[];
         context?: { componentStack?: string; section?: string };
       };
       return {
@@ -91,6 +95,7 @@ async function readRecentCrashes(uid: string): Promise<CrashRow[]> {
         section: data.context?.section,
         type: data.type,
         timestamp: data.timestamp,
+        steps: data.steps,
       };
     });
   } catch {
@@ -372,6 +377,13 @@ export default function Diagnostics() {
 
         <section className="bg-card rounded-2xl p-4 space-y-1">
           <p className="text-xs font-semibold text-muted-foreground mb-1">
+            Steps since start
+          </p>
+          <BootSteps />
+        </section>
+
+        <section className="bg-card rounded-2xl p-4 space-y-1">
+          <p className="text-xs font-semibold text-muted-foreground mb-1">
             Service worker
           </p>
           <Row label="State" value={swSummary} />
@@ -495,6 +507,11 @@ export default function Diagnostics() {
                         .split("\n")
                         .slice(0, 4)
                         .join("\n")}
+                    </p>
+                  )}
+                  {c.steps && (
+                    <p className="text-muted-foreground break-all whitespace-pre-wrap">
+                      {c.steps.join("\n")}
                     </p>
                   )}
                 </div>

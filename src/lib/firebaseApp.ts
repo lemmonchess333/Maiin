@@ -21,6 +21,7 @@ import { initializeApp } from "firebase/app";
 import {
   connectAuthEmulator,
   getAuth,
+  browserLocalPersistence,
   indexedDBLocalPersistence,
   initializeAuth,
 } from "firebase/auth";
@@ -82,11 +83,15 @@ initAnalytics(app);
 // that never loads in the app's web view, so the first sign-in state never
 // arrives and the app sits on its startup spinner (first TestFlight build,
 // 2026-11-08). The app signs in natively (nativeAuth.ts →
-// signInWithCredential) and needs no popup. The persistence is the same
-// IndexedDB store `getAuth` would have picked, so a session still survives a
-// restart. `getAuth` elsewhere returns this same instance.
+// signInWithCredential) and needs no popup. The session is kept in the two
+// stores `getAuth` would have tried, in its order. On an iPhone in Lockdown
+// Mode there is no IndexedDB, and with that store alone the session was held
+// in memory: every reload and every launch signed the person out (owner's
+// phone, 30 December 2026). `getAuth` elsewhere returns this same instance.
 export const auth = isNativePlatform()
-  ? initializeAuth(app, { persistence: indexedDBLocalPersistence })
+  ? initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+    })
   : getAuth(app);
 // Who is signed in is what the phone has stored; the server is asked straight
 // after, not before the app may open (authLaunch.ts).
