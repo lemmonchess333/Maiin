@@ -31,6 +31,7 @@ import type { ProgramState } from "@/features/program/programTypes";
 import { sportChange } from "@/lib/sportChange";
 import type { UserProfile } from "@/lib/auth";
 import {
+  delayListeners,
   flushSnapshots,
   resetFirestore,
   seedFirestore,
@@ -305,6 +306,41 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe("Train while it opens", () => {
+  const placeholder = () => screen.queryByRole("status", { name: "Loading" });
+
+  /* The plan is on the phone and answers first. Drawn from it alone, a
+     session already done was offered with a Start for a moment. */
+  it("offers no session until it knows what has been done", async () => {
+    const { profile, plan } = runnerWithLifting();
+    h.profile = profile;
+    h.set(plan);
+    delayListeners(50);
+    renderTrain("/program?day=0");
+    expect(placeholder()).toBeInTheDocument();
+    expect(start()).toBeNull();
+    expect(
+      await screen.findByRole("button", { name: WORKOUT.start })
+    ).toBeInTheDocument();
+    expect(placeholder()).toBeNull();
+  });
+
+  it("draws the plan anyway when no answer comes", async () => {
+    const { profile, plan } = runnerWithLifting();
+    h.profile = profile;
+    h.set(plan);
+    delayListeners(60_000);
+    renderTrain("/program?day=0");
+    expect(
+      await screen.findByRole(
+        "button",
+        { name: WORKOUT.start },
+        { timeout: 4000 }
+      )
+    ).toBeInTheDocument();
+  });
 });
 
 describe("Train on a new day", () => {
