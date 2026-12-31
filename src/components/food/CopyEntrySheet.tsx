@@ -141,7 +141,6 @@ export default function CopyEntrySheet({
         </Select>
         <FigureField
           id={`${id}-portion`}
-          type="text"
           large
           label="Portion"
           unit="×"

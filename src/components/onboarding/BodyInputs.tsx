@@ -3,6 +3,7 @@ import { advanceAnswer } from "./advanceAnswer";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import WeightScaleDial from "@/components/home/WeightScaleDial";
 import { HEIGHT_CM, WEIGHT_KG, heightRangeInFeet } from "@/lib/bodyMetrics";
+import { decimalPoint } from "@/lib/decimalText";
 import { cn } from "@/lib/utils";
 import {
   kgToLb,
@@ -68,7 +69,7 @@ function FigureBox({
   );
 }
 const numeric = (text: string) =>
-  /^\d+(?:[.,]\d+)?$/.test(text) ? Number(text.replace(",", ".")) : NaN;
+  /^\d+(?:[.,]\d+)?$/.test(text) ? Number(decimalPoint(text)) : NaN;
 
 /** Canonical kg/cm change only through input, never unit presentation. No log writes. */
 export default function BodyInputs({

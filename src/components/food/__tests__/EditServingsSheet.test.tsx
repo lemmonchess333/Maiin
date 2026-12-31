@@ -595,6 +595,31 @@ describe("EditServingsSheet", function () {
       targetItems: null,
     });
   });
+
+  it.each(["12,4", "12.4"])(
+    "reads %s as twelve and a bit, and saves it whole",
+    function (typed) {
+      const onSave = vi.fn();
+      renderSheet({ onSave });
+      fireEvent.change(screen.getByLabelText("Per-serving carbs"), {
+        target: { value: typed },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ targetMacros: { totalCarbs: 12 } })
+      );
+    }
+  );
+
+  it("treats a comma with nothing round it as untouched, not as an error", function () {
+    renderSheet();
+    const carbs = screen.getByLabelText("Per-serving carbs");
+    fireEvent.change(carbs, { target: { value: "," } });
+    expect(carbs).toHaveValue(",");
+    expect(screen.queryByText("Enter 0 or more.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
   /* Calories lead. A food the local parser does not know is logged at
      0 kcal, and this sheet is where its calories get set, so the field
      has to be found and has to take a number cleanly. */
@@ -796,10 +821,10 @@ describe("EditServingsSheet — fixing one entry's portion", function () {
     fireEvent.change(screen.getByLabelText("Grams"), {
       target: { value: "150" },
     });
-    expect(screen.getByLabelText("Calories")).toHaveValue(450);
-    expect(screen.getByLabelText("Protein")).toHaveValue(30);
-    expect(screen.getByLabelText("Carbs")).toHaveValue(45);
-    expect(screen.getByLabelText("Fat")).toHaveValue(15);
+    expect(screen.getByLabelText("Calories")).toHaveValue("450");
+    expect(screen.getByLabelText("Protein")).toHaveValue("30");
+    expect(screen.getByLabelText("Carbs")).toHaveValue("45");
+    expect(screen.getByLabelText("Fat")).toHaveValue("15");
     expect(
       screen.getByText(new RegExp(`Now 450 ${CALORIE_UNIT}`))
     ).toBeInTheDocument();
@@ -828,7 +853,7 @@ describe("EditServingsSheet — fixing one entry's portion", function () {
       target: { value: "0.5" },
     });
     // 600 kcal at 1.5 servings is 200 at 0.5.
-    expect(screen.getByLabelText("Calories")).toHaveValue(200);
+    expect(screen.getByLabelText("Calories")).toHaveValue("200");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ targetCount: 1, targetPortion: 0.5 })

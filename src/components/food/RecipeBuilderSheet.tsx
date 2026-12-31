@@ -10,6 +10,7 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import PortionFigures from "@/components/nutrition/PortionFigures";
 import FigureField, { FigureTrio } from "./FigureField";
 import FoodNameField from "./FoodNameField";
+import { readDecimal } from "@/lib/decimalText";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { validateFoodEntry } from "@/lib/foodValidation";
@@ -75,17 +76,12 @@ const MIN_QTY = 0.5;
 const MAX_QTY = 20;
 
 function parsePositive(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const n = Number(trimmed.replace(",", "."));
-  return Number.isFinite(n) && n > 0 ? n : null;
+  const n = readDecimal(raw);
+  return n !== null && n > 0 ? n : null;
 }
 
 function parseNonNegativeOrZero(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return 0;
-  const n = Number(trimmed.replace(",", "."));
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  return raw.trim() ? readDecimal(raw) : 0;
 }
 
 export default function RecipeBuilderSheet({
@@ -381,7 +377,6 @@ export default function RecipeBuilderSheet({
     <FigureField
       key={key}
       id={`recipe-manual-${key}`}
-      type="text"
       large={key === "calories"}
       label={label}
       ariaLabel={`${label} (${unit})`}
@@ -497,7 +492,6 @@ export default function RecipeBuilderSheet({
             <div className="grid grid-cols-2 items-end gap-3">
               <FigureField
                 id="recipe-servings"
-                type="text"
                 label="Servings"
                 placeholder=""
                 value={servingsRaw}
@@ -513,7 +507,6 @@ export default function RecipeBuilderSheet({
               />
               <FigureField
                 id="recipe-cooked-weight"
-                type="text"
                 label="Cooked weight"
                 ariaLabel="Cooked weight (g)"
                 unit="g"

@@ -8,6 +8,7 @@ import {
   where,
 } from "firebase/firestore";
 import { assertAccount } from "@/lib/accountCall";
+import { decimalPoint } from "@/lib/decimalText";
 import { db } from "@/lib/firebase";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
@@ -60,7 +61,7 @@ export function parseTape(
 ): TapeValues | null {
   const cm: TapeValues = {};
   for (const site of sites) {
-    const field = fields[site].trim().replace(",", ".");
+    const field = decimalPoint(fields[site]);
     if (!field) continue;
     if (!/^\d{1,3}(\.\d)?$/.test(field)) return null;
     // Editing the waist in inches must not round someone’s recorded chest.

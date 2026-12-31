@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from "react";
+import { isDecimalTyping } from "@/lib/decimalText";
 import { cn } from "@/lib/utils";
 
 /**
@@ -6,6 +7,8 @@ import { cn } from "@/lib/utils";
  * the sheets that type them (Quick add, a product, an entry's servings).
  * The unit stands inside the field at its right and the number runs up to
  * it, so the two read as one figure and four fields line up on their units.
+ * What is typed goes to the sheet as text, a comma or a point its decimal
+ * mark, and is read with `decimalText.ts`.
  */
 export default function FigureField({
   id,
@@ -21,7 +24,6 @@ export default function FigureField({
   describedBy,
   disabled,
   inputRef,
-  type = "number",
 }: {
   id: string;
   label: string;
@@ -42,8 +44,6 @@ export default function FigureField({
   describedBy?: string;
   disabled?: boolean;
   inputRef?: Ref<HTMLInputElement>;
-  /** `text` where the caller reads a comma as the decimal point. */
-  type?: "number" | "text";
 }) {
   return (
     <div className="min-w-0 space-y-1">
@@ -54,19 +54,22 @@ export default function FigureField({
         <input
           id={id}
           ref={inputRef}
-          type={type}
+          type="text"
           inputMode="decimal"
-          min={type === "number" ? 0 : undefined}
           aria-label={ariaLabel}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
           value={value}
           placeholder={placeholder}
           disabled={disabled}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value.trim();
+            // A minus gets in, for the sheet to say what it takes instead.
+            if (isDecimalTyping(next.replace(/^-/, ""))) onChange(next);
+          }}
           onBlur={onBlur}
           className={cn(
-            "ds-input text-right placeholder:font-normal [appearance:textfield] disabled:opacity-60 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+            "ds-input text-right placeholder:font-normal disabled:opacity-60",
             large
               ? cn(
                   "h-16 py-0 text-2xl font-bold",

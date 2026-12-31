@@ -128,7 +128,7 @@ test.describe("food delight", () => {
       // entering calories alone enables it, proving no name is required.
       await expect(save).toBeDisabled();
       await sheet
-        .getByRole("spinbutton", { name: "Calories (kcal)", exact: true })
+        .getByRole("textbox", { name: "Calories (kcal)", exact: true })
         .fill("450");
       await expect(save).toBeEnabled();
       await sheet
@@ -140,13 +140,13 @@ test.describe("food delight", () => {
         ["Fat (g)", "12"],
       ]) {
         await sheet
-          .getByRole("spinbutton", { name: label, exact: true })
+          .getByRole("textbox", { name: label, exact: true })
           .fill(value);
       }
       // A title click starts Vaul's drag press/release cycle; blur the
       // last field directly so a capture does not trigger drawer movement.
       await sheet
-        .getByRole("spinbutton", { name: "Fat (g)", exact: true })
+        .getByRole("textbox", { name: "Fat (g)", exact: true })
         .evaluate((input: HTMLInputElement) => input.blur());
       await expect(save).toBeEnabled();
       const footerBounds = () =>
@@ -191,7 +191,9 @@ test.describe("food delight", () => {
       const saveBox = (await save.boundingBox())!;
       expect(saveBox.height).toBeGreaterThanOrEqual(44);
       expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(852);
-      for (const input of await sheet.getByRole("spinbutton").all()) {
+      for (const input of await sheet
+        .locator('input[inputmode="decimal"]')
+        .all()) {
         const box = (await input.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);
         expect(box.x).toBeGreaterThanOrEqual(0);

@@ -16,6 +16,7 @@
  */
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { BookOpen, Plus, Refrigerator, Search } from "lucide-react";
+import { readDecimal } from "@/lib/decimalText";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { lazyRetry } from "@/lib/lazyRetry";
@@ -115,8 +116,7 @@ function PantryFoodSheet({
   const parsed = Object.fromEntries(
     MACRO_FIELDS.map(({ key }) => {
       const raw = figures[key].trim();
-      const n = raw === "" ? 0 : Number(raw.replace(",", "."));
-      return [key, Number.isFinite(n) && n >= 0 ? n : null];
+      return [key, raw === "" ? 0 : readDecimal(raw)];
     })
   ) as Record<MacroKey, number | null>;
   const invalid = MACRO_FIELDS.some(({ key }) => parsed[key] === null);
@@ -163,7 +163,6 @@ function PantryFoodSheet({
     <FigureField
       key={key}
       id={`pantry-${key}`}
-      type="text"
       large={key === "calories"}
       label={label}
       unit={unit}

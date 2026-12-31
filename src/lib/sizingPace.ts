@@ -5,6 +5,7 @@
  * run is asked to be run at keeps the confirmed benchmark (RUN-EV-08).
  */
 import type { RunPlan } from "@/features/program/programTypes";
+import { readDecimal } from "./decimalText";
 import { distanceIn, KM_PER_MILE, type DistanceUnit } from "./distanceUnits";
 import { planningEasyPaceSPerKm, type RunFitnessInput } from "./runPaces";
 
@@ -72,10 +73,9 @@ export function longestRunKmFromText(
   text: string,
   unit: DistanceUnit
 ): number | undefined {
-  const typed = text.trim().replace(",", ".");
-  if (typed === "") return undefined;
-  if (!/^\d*\.?\d*$/.test(typed) || !(Number(typed) > 0)) return 0;
-  const km = Number(typed) * (unit === "mi" ? KM_PER_MILE : 1);
+  if (text.trim() === "") return undefined;
+  const typed = readDecimal(text) ?? 0;
+  const km = typed * (unit === "mi" ? KM_PER_MILE : 1);
   return Math.round(km * 10) / 10;
 }
 

@@ -9958,8 +9958,10 @@ Known and left:
 - [ ] **A run cut off.** Force quit during a run and open the app more than 6
       hours later. Passing: Home says "Ready to review" and the run saves.
 - [ ] **A comma for the decimal.** iPhone in English (UK) with region Germany:
-      type 72,5 in a workout, Correct workout and Profile, and 5,2 on a treadmill
-      run. Passing: each saves as typed.
+      type 72,5 in a workout, Correct workout and Profile, 5,2 on a treadmill
+      run, and 3,5 g of fat in Quick add, a scanned product and a meal you edit.
+      Passing: each saves as typed. An edited meal's figures are whole, so its
+      fat is 4 g, never 35.
 - [ ] **Precise Location off** for Tropos. Start an outdoor run and wait 15
       seconds. Passing: it names the setting, and Open Settings opens it.
 - [ ] **A run over 90 km** saves and opens in History.

@@ -78,6 +78,16 @@ describe("ManualFoodLogger — a product the scan did not find", () => {
     );
   });
 
+  it("keeps the pack’s 3,5 g as three and a half, for the next scan too", async () => {
+    render(<ManualFoodLogger open onClose={vi.fn()} barcode="5012345678900" />);
+    fillProduct();
+    type("Fat (g)", "3,5");
+    fireEvent.click(screen.getByRole("button", { name: /log meal/i }));
+    await waitFor(() => expect(addFavourite).toHaveBeenCalledTimes(1));
+    expect(addFavourite.mock.calls[0][0]).toMatchObject({ fat: 3.5 });
+    expect(createMealEntry.mock.calls[0][1]).toMatchObject({ totalFat: 3.5 });
+  });
+
   it("logs a one-off without filing it when the switch is off", async () => {
     const onSaved = vi.fn();
     render(
@@ -129,6 +139,9 @@ describe("ManualFoodLogger — a product the scan did not find", () => {
       />
     );
     const log = screen.getByRole("button", { name: /log meal/i });
+    expect(log).toBeDisabled();
+    // On the way to ",5": not a figure yet.
+    type("Fat (g)", ",");
     expect(log).toBeDisabled();
     type("Calories (kcal)", "0");
     expect(log).toBeEnabled();

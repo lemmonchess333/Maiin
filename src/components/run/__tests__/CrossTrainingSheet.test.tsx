@@ -15,6 +15,7 @@ vi.mock("@/hooks/useDistanceUnit", () => ({
 }));
 
 import CrossTrainingSheet from "../CrossTrainingSheet";
+import { readCrossTrainingSessions } from "@/lib/crossTraining";
 import { resetFirestore } from "@/test/firestoreHarness";
 
 describe("CrossTrainingSheet", () => {
@@ -64,5 +65,30 @@ describe("CrossTrainingSheet", () => {
     fireEvent.change(time, { target: { value: "900" } });
     fireEvent.blur(time);
     expect(time).toHaveValue("600");
+  });
+
+  // Two boxes with the decimal keypad, whose mark is a comma in Germany.
+  it.each([
+    ["12,5", "138,4"],
+    ["12.5", "138.4"],
+  ])("reads %s km and %s bpm by either mark", (distance, heartRate) => {
+    render(
+      <CrossTrainingSheet
+        open
+        onClose={vi.fn()}
+        uid="u1"
+        defaultDateKey="2026-12-08"
+      />
+    );
+    fireEvent.change(screen.getByLabelText("Distance, optional"), {
+      target: { value: distance },
+    });
+    fireEvent.change(screen.getByLabelText("Average heart rate, optional"), {
+      target: { value: heartRate },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Log / }));
+    expect(readCrossTrainingSessions("u1")).toMatchObject([
+      { distanceM: 12500, avgHr: 138 },
+    ]);
   });
 });

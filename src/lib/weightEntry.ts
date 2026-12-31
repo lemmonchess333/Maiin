@@ -12,6 +12,7 @@ import {
   type Transaction,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { decimalPoint } from "@/lib/decimalText";
 import { lbToKg } from "@/lib/weightUnits";
 import {
   addLocalDays,
@@ -36,7 +37,7 @@ export function parseWeightEntry(
   unit: "kg" | "lbs"
 ): number | null {
   if (!/^\d+(?:[.,]\d+)?$/.test(value.trim())) return null;
-  const amount = Number(value.trim().replace(",", "."));
+  const amount = Number(decimalPoint(value));
   const kg = unit === "lbs" ? lbToKg(amount) : amount;
   return Number.isFinite(kg) && kg >= 20 && kg <= 350 ? kg : null;
 }
