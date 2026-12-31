@@ -179,6 +179,81 @@ describe("Weekly Review photos", () => {
   const wednesday = "2027-01-06";
   const friday = "2027-01-08";
 
+  it.each([3, 4, 5, 8, 9])(
+    "rotates %i unnamed lifts by week and keeps session photos stable on reopen",
+    (count) => {
+      const inventory = new Set([
+        ...HOME_PHOTOS.full,
+        ...HOME_PHOTOS.push,
+        ...HOME_PHOTOS.pull,
+        ...HOME_PHOTOS.legs,
+        ...HOME_PHOTOS.lower,
+      ]);
+      expect(inventory.size).toBe(8);
+      let previous: string[] = [];
+      // Cross a year boundary. The day and session key decide ties, not
+      // query order, the current date, or the time the review was opened.
+      for (let week = -3; week <= 6; week++) {
+        const start = addLocalDays(parseLocalDate(monday), 7 * week);
+        const lifts = Array.from({ length: count }, (_, n) =>
+          lift("id-" + n, localDateString(addLocalDays(start, Math.min(n, 6))))
+        );
+        const sessions = reviewSessions(lifts, []);
+        const photos = sessions.map((s) => s.photo);
+        expect(photos).toHaveLength(count);
+        expect(new Set(photos.slice(0, 8)).size).toBe(
+          Math.min(inventory.size, count)
+        );
+        for (const photo of photos) expect(inventory.has(photo)).toBe(true);
+        expect(photos.slice(0, 3).filter((p) => previous.includes(p))).toEqual(
+          []
+        );
+        previous = photos.slice(0, 3);
+        expect(reviewSessions([...lifts].reverse(), [])).toEqual(sessions);
+        expect(
+          reviewCovers([...lifts].reverse(), []).map((c) => [c.key, c.photo])
+        ).toEqual(sessions.slice(0, 3).map((c) => [c.key, c.photo]));
+      }
+    }
+  );
+
+  it("protects later named and lettered sessions beyond the visible three", () => {
+    const lifts = [
+      lift("a", monday),
+      lift("b", monday),
+      lift("c", wednesday),
+      lift("d", friday, "Full Body A"),
+      lift("e", friday, "Legs A"),
+      lift("f", friday, "Push B"),
+      lift("g", friday, "Pull A"),
+    ];
+    const sessions = reviewSessions(lifts, []);
+    expect(sessions.slice(3).map((s) => s.photo)).toEqual([
+      HOME_PHOTOS.full[0],
+      HOME_PHOTOS.legs[0],
+      HOME_PHOTOS.push[1],
+      HOME_PHOTOS.pull[0],
+    ]);
+    expect(new Set(sessions.map((s) => s.photo)).size).toBe(lifts.length);
+    expect(reviewCovers(lifts, []).map((c) => c.photo)).toEqual(
+      sessions.slice(0, 3).map((s) => s.photo)
+    );
+  });
+
+  it("holds a later race photo for that race, and uses only lifting art for lift gaps", () => {
+    const lifts = [
+      lift("a", monday),
+      lift("b", monday),
+      lift("c", wednesday),
+      lift("d", friday),
+    ];
+    const runs = [run("race", friday, { activityType: "race" })];
+    const sessions = reviewSessions(lifts, runs);
+    expect(sessions[4].photo).toBe(HOME_PHOTOS.race[0]);
+    expect(new Set(sessions.map((s) => s.photo)).size).toBe(5);
+    expect(sessions.slice(0, 4).every((s) => s.sport === "lift")).toBe(true);
+  });
+
   it("distinguishes three unnamed lifts and keeps the same session links", () => {
     const lifts = [lift("c", friday), lift("a", monday), lift("b", wednesday)];
     const sessions = reviewSessions(lifts, []);

@@ -1,25 +1,32 @@
 import { HOME_PHOTOS, liftPhoto, finishedRunPhoto } from "@/lib/homePhotos";
+import { wholeWeeksBetween } from "@/lib/dateHelpers";
 import type { SavedRun } from "@/lib/savedRuns";
 import type { Workout } from "@/lib/savedWorkouts";
 import { workoutTitle } from "@/lib/workoutLabels";
 import { countedSessions } from "@/lib/trainingWeek";
+
+type LiftSplit = "push" | "pull" | "legs" | "lower" | "upper" | "full";
 
 export interface ReviewCover {
   key: string;
   sport: "lift" | "run";
   day: string;
   photo: string;
+  /** Named sessions have a first choice. Unnamed workouts can rotate freely. */
+  split?: LiftSplit;
 }
 
 export function liftCover(workout: Workout): ReviewCover {
   const title = workoutTitle(workout);
-  const dayType =
-    /^(push|pull|legs|upper|lower)\b/i.exec(title)?.[1].toLowerCase() ?? "full";
+  const split = /^(push|pull|legs|upper|lower|full)\b/i
+    .exec(title)?.[1]
+    .toLowerCase() as LiftSplit | undefined;
   return {
     key: "lift:" + workout.id,
     day: workout.date,
     sport: "lift",
-    photo: liftPhoto({ dayType, title }),
+    photo: liftPhoto({ dayType: split ?? "full", title }),
+    ...(split ? { split } : {}),
   };
 }
 
@@ -32,36 +39,58 @@ export function runCover(run: SavedRun): ReviewCover {
   };
 }
 
-/** Give the three visible cards distinct photographs without changing which
- * sessions count. Reserve each original choice first, so a repeated Workout
- * cannot borrow a later Legs A squat. Within a day lifts precede runs, and
- * the saved key breaks ties consistently across reads. */
+// Eight existing lifting photographs. The split sets share pictures with one
+// another and with the four full-body choices, so include each asset once.
+const liftPhotos = [
+  HOME_PHOTOS.lower[0],
+  HOME_PHOTOS.push[0],
+  HOME_PHOTOS.legs[1],
+  HOME_PHOTOS.pull[1],
+  ...HOME_PHOTOS.full,
+];
+
+/** The fan shows three. Advance by a full fan each Monday, from the same
+ * reference Monday as reviewPhoto, so adjacent unnamed weeks share no
+ * opening photo. Only the reviewed dates and stable session keys matter. */
+function weeklyLiftPhotos(day: string): string[] {
+  const turn = wholeWeeksBetween("2026-01-05", day);
+  const start = (3 * turn) % liftPhotos.length;
+  return [...liftPhotos.slice(start), ...liftPhotos.slice(0, start)];
+}
+
+/** Assign the whole week before slicing the fan. Reserve named choices
+ * first, so an earlier Workout cannot borrow a later Legs A squat. */
 export function orderedReviewCovers<T extends ReviewCover>(
   covers: readonly T[]
 ): T[] {
   const ordered = [...covers].sort(
     (a, b) => a.day.localeCompare(b.day) || a.key.localeCompare(b.key)
   );
-  const fan = ordered.slice(0, 3);
-  const reserved = new Set(fan.map((cover) => cover.photo));
-  const seen = new Set<string>();
-  for (const [index, cover] of fan.entries()) {
-    if (!seen.has(cover.photo)) {
-      seen.add(cover.photo);
-      continue;
+  if (!ordered.length) return [];
+  const rotation = weeklyLiftPhotos(ordered[0].day);
+  const fixed = (c: ReviewCover) => c.sport === "run" || !!c.split;
+  const reserved = new Set(ordered.filter(fixed).map((c) => c.photo));
+  const uses = new Map<string, number>();
+  const count = (photo: string) => uses.get(photo) ?? 0;
+  return ordered.map((cover) => {
+    let photo = cover.photo;
+    if (!fixed(cover) || uses.has(photo)) {
+      const choices =
+        cover.sport === "run"
+          ? HOME_PHOTOS.easy
+          : cover.split
+            ? [...HOME_PHOTOS[cover.split], ...HOME_PHOTOS.full]
+            : rotation;
+      // Prefer the first unused choice. Once exhausted, cycle fairly without
+      // taking a still-unseen photograph from a named session.
+      photo =
+        choices
+          .filter((p) => !reserved.has(p) || uses.has(p))
+          .sort((a, b) => count(a) - count(b))[0] ?? photo;
     }
-    const { push, pull, legs, lower, full, easy } = HOME_PHOTOS;
-    const split = [push, pull, legs, lower].find((set) =>
-      set.some((photo) => photo === cover.photo)
-    );
-    const choices = cover.sport === "run" ? easy : [...(split ?? []), ...full];
-    const photo = choices.find((candidate) => !reserved.has(candidate));
-    if (photo) {
-      reserved.add(photo);
-      ordered[index] = { ...cover, photo };
-    }
-  }
-  return ordered;
+    uses.set(photo, count(photo) + 1);
+    return photo === cover.photo ? cover : { ...cover, photo };
+  });
 }
 
 /** Use only saved, counted sessions in chronological order, as on the
