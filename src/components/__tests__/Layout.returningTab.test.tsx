@@ -28,6 +28,7 @@ vi.mock("@/lib/offlineQueue", () => ({
 vi.mock("@/lib/auth", () => ({
   useUid: () => "u-test",
   useAuth: () => ({ profile: null }),
+  useProfileSelector: <T,>(select: (profile: null) => T) => select(null),
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/preloadTab", () => ({ preloadTab: vi.fn(), warmTabs: vi.fn() }));

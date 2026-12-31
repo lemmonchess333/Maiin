@@ -76,13 +76,11 @@ import {
   isScheduledRunStartable,
 } from "@/lib/scheduledRunStatus";
 import {
-  liftInProgress,
   resumableWorkout,
-  routineInProgress,
-  emptyWorkoutInProgress,
   runInProgress,
   storedRunName,
   storedRunTemplate,
+  workoutInProgress,
   type RoutinesInFlight,
   type SessionInProgress,
 } from "@/lib/sessionsInFlight";
@@ -674,21 +672,18 @@ function placeInProgress(
     sessionDayContext(programState, profile),
     inFlight.routines ?? NO_ROUTINES
   );
-  if (workout?.kind === "routine") elsewhere.push(routineInProgress(workout));
-  if (workout?.kind === "empty")
-    elsewhere.push(emptyWorkoutInProgress(workout));
-  const resumable = workout?.kind === "programme" ? workout : null;
-  if (resumable) {
-    const day = programState?.workouts?.[resumable.dayIndex];
-    const strip = liftInProgress(
-      resumable,
-      day ? weekDayName(programState, resumable.dayIndex, day) : "Workout"
-    );
-    if (lift?.workout && lift.index === resumable.dayIndex)
+  if (workout) {
+    const strip = workoutInProgress(workout, (dayIndex) => {
+      const day = programState?.workouts?.[dayIndex];
+      return day ? weekDayName(programState, dayIndex, day) : "Workout";
+    });
+    const dayIndex = workout.kind === "programme" ? workout.dayIndex : null;
+    if (dayIndex !== null && lift?.workout && lift.index === dayIndex)
       lift = { ...lift, inProgress: strip };
     else if (
+      dayIndex !== null &&
       rest?.kind === "first-workout" &&
-      rest.index === resumable.dayIndex
+      rest.index === dayIndex
     )
       rest = { ...rest, inProgress: strip };
     else elsewhere.push(strip);
