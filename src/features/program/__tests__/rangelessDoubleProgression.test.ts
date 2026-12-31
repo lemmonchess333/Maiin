@@ -81,7 +81,6 @@ function docMissingCoverage(): ProgramState {
     lastPerformance: null,
   });
   return {
-    goal: "recomp",
     currentPhase: "accumulation",
     weekNumber: 11,
     splitType: "upper_lower",

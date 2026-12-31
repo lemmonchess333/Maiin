@@ -49,7 +49,6 @@ const day = (exercises: ProgramExercise[]): WorkoutDay => ({
 
 function state(over: Partial<ProgramState> = {}): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 3,
     splitType: "full_body",

@@ -394,7 +394,7 @@ export function TrendWeight({
     haptic("medium");
     setSwitching(true);
     try {
-      await switchToMaintenance({ uid: user.uid, profile, updateProfile });
+      await switchToMaintenance({ profile, updateProfile });
     } catch {
       // It has said so; the button stays to try again.
     } finally {

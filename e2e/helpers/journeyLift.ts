@@ -326,7 +326,6 @@ export async function fastForwardLift(
             progression: storeSessionProgression(progression),
           },
           policy: {
-            goal: state.goal,
             settings: state.settings,
             trainingBlock: state.trainingBlock,
           },

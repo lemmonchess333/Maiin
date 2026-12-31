@@ -5,23 +5,19 @@ import {
   buildMaintenancePayload,
   type GoalWeightProfileInputs,
 } from "@/lib/goalWeightPlan";
-import { mirrorProgramGoal } from "@/lib/resolveProgramGoalMirror";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 
 /**
  * The one "Switch to maintenance", for Home's goal-reached sheet and the
- * weight page. It saves what Settings would (`buildMaintenancePayload`), then
- * the programState copy of the goal, which the lift rep scheme and header
- * read. A target the person typed is left alone, so it says that instead of
- * calling it maintenance. Throws when it did not save, once it has said so, so a sheet can stay
- * open to try again.
+ * weight page. It saves what Settings would (`buildMaintenancePayload`). A
+ * target the person typed is left alone, so it says that instead of calling
+ * it maintenance. Throws when it did not save, once it has said so, so a
+ * sheet can stay open to try again.
  */
 export async function switchToMaintenance({
-  uid,
   profile,
   updateProfile,
 }: {
-  uid: string;
   profile: GoalWeightProfileInputs;
   updateProfile: (
     patch: Partial<UserProfile>,
@@ -38,7 +34,6 @@ export async function switchToMaintenance({
     toast.error("Couldn’t switch to maintenance. Try again.");
     throw err;
   }
-  await mirrorProgramGoal(uid, payload.program.goal);
   const own = profile.customCalorieTarget;
   if (own)
     toast.success(

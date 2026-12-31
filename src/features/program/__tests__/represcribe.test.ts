@@ -450,7 +450,6 @@ describe("advanceWeek — a block's first weeks", () => {
   // sets, with a block or without, and the misses stay recorded for the
   // lowering rule.
   const stalledState = (trainingBlock?: ActiveTrainingBlock): ProgramState => ({
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 1,
     splitType: "upper_lower",

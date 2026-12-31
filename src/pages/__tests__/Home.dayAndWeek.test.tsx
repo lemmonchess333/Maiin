@@ -384,7 +384,6 @@ function profileWith(types: Partial<Record<number, DayType>>) {
 
 function programStateWith(overrides: Record<string, unknown> = {}) {
   return {
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 3,
     splitType: "ppl",

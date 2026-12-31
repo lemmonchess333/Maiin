@@ -127,7 +127,6 @@ describe("lighter-week recipe parity (client engine ↔ CF mirror)", () => {
     // Next week's rollover restores the stashed progressed weight automatically.
     const rolled = advanceWeek(
       {
-        goal: "recomp",
         currentPhase: "deload",
         weekNumber: 2,
         splitType: "upper_lower",
@@ -195,7 +194,6 @@ describe("no lighter week in the first week back (client ↔ server)", () => {
   it("agrees week by week through a return", () => {
     for (const weeksLeft of [undefined, 1, 2]) {
       const state: ProgramState = {
-        goal: "recomp",
         currentPhase: "progression",
         weekNumber: 3,
         splitType: "full_body",
@@ -232,7 +230,6 @@ describe("applyDeloadWeek command → week rollover (D4)", () => {
   };
 
   const stateAtWeek1 = (): ProgramState => ({
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 1,
     splitType: "upper_lower",
@@ -321,7 +318,6 @@ describe("deload run half — client planner → server reducer", () => {
 
   const raceWeekState = () =>
     ({
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 1,
       splitType: "upper_lower",

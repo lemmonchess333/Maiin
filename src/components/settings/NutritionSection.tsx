@@ -72,7 +72,6 @@ import {
 } from "@/lib/paceAtFloor";
 import { appliedLearnedTarget, type CapState } from "@/lib/adaptiveTarget";
 import { getNutritionPhase } from "@/lib/nutritionPhase";
-import { mirrorProgramGoal } from "@/lib/resolveProgramGoalMirror";
 import DeficitBmiNotice from "@/components/nutrition/DeficitBmiNotice";
 
 interface NutritionSectionProps {
@@ -977,8 +976,6 @@ export default function NutritionSection({
                   payload.program.goal !== getNutritionPhase(profile)
                     ? payload
                     : null;
-                if (plan)
-                  void mirrorProgramGoal(profile.uid, plan.program.goal);
                 return updateProfile({
                   customCalorieTarget: customCalorieTarget ?? 0,
                   targetCalories: payload.targetCalories,

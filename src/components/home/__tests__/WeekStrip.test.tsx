@@ -98,7 +98,6 @@ function makeProgramState(
   workouts: WorkoutDay[] = []
 ): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 1,
     splitType: "ppl",

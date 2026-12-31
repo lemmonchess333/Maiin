@@ -362,6 +362,7 @@ describe("weight correction", () => {
 });
 describe("a weigh-in that ends a loss", () => {
   const PROGRAM = "users/u1/programState/current";
+  const plan = { workouts: [] };
   const cutter = {
     weightKg: 54.4,
     heightCm: 170,
@@ -379,14 +380,11 @@ describe("a weigh-in that ends a loss", () => {
   beforeEach(() => {
     moved.mockClear();
     window.addEventListener(PLAN_MOVED_EVENT, moved);
-    seedFirestore({
-      "users/u1": cutter,
-      [PROGRAM]: { goal: "cut", workouts: [] },
-    });
+    seedFirestore({ "users/u1": cutter, [PROGRAM]: plan });
   });
   afterEach(() => window.removeEventListener(PLAN_MOVED_EVENT, moved));
 
-  it("saves the plan on the profile and the lifting plan, and marks it unsaid", async () => {
+  it("saves the plan on the profile, not the lifting plan, and marks it unsaid", async () => {
     expect(isDeficitStopUnsaid("u1")).toBe(false);
     await saveWeightEntry("u1", today, 53);
     expect(readDoc("users/u1")).toMatchObject({
@@ -397,7 +395,7 @@ describe("a weigh-in that ends a loss", () => {
       theme: "dark",
     });
     expect(readDoc("users/u1")?.targetCalories).toBeGreaterThan(1850);
-    expect(readDoc(PROGRAM)).toEqual({ goal: "recomp", workouts: [] });
+    expect(readDoc(PROGRAM)).toEqual(plan);
     expect(isDeficitStopUnsaid("u1")).toBe(true);
     expect(moved).toHaveBeenCalledTimes(1);
   });
@@ -406,7 +404,7 @@ describe("a weigh-in that ends a loss", () => {
     const undo = await saveWeightEntry("u1", today, 53);
     await undo();
     expect(readDoc("users/u1")).toEqual(cutter);
-    expect(readDoc(PROGRAM)).toEqual({ goal: "cut", workouts: [] });
+    expect(readDoc(PROGRAM)).toEqual(plan);
     expect(isDeficitStopUnsaid("u1")).toBe(false);
     expect(moved).toHaveBeenCalledTimes(2);
   });
@@ -437,7 +435,6 @@ describe("a weigh-in that ends a loss", () => {
       targetCalories: 1276,
       program: { goal: "cut", currentPhase: "build" },
     });
-    expect(readDoc(PROGRAM)?.goal).toBe("cut");
     expect(isDeficitStopUnsaid("u1")).toBe(false);
     // And a third weigh-in that day is an ordinary one.
     await saveWeightEntry("u1", today, 64.9);
@@ -490,18 +487,15 @@ describe("a weigh-in that ends a loss", () => {
       onDay(2);
       const undo = await saveWeightEntry("u1", dayKey(2), 64.9);
       expect(profile()).toMatchObject({ ...lossBack, weightKg: 64.9 });
-      expect(readDoc(PROGRAM)?.goal).toBe("cut");
       expect(isDeficitStopUnsaid("u1")).toBe(false);
       await undo();
       expect(profile()).toMatchObject({ ...stopped, weightKg: 45 });
-      expect(readDoc(PROGRAM)?.goal).toBe("recomp");
     });
 
     it("gives it back when the slip is put right the day after", async () => {
       onDay(2);
       await saveWeightEntry("u1", dayKey(1), 64.8);
       expect(profile()).toMatchObject({ ...lossBack, weightKg: 64.8 });
-      expect(readDoc(PROGRAM)?.goal).toBe("cut");
     });
 
     it("gives it back at the weight since, once there is one", async () => {
@@ -521,7 +515,6 @@ describe("a weigh-in that ends a loss", () => {
       const { kg, editId } = (await readWeightCorrection("u1", dayKey(1)))!;
       await restoreWeightEntry("u1", dayKey(1), kg, editId!);
       expect(profile()).toMatchObject({ ...lossBack, weightKg: 57 });
-      expect(readDoc(PROGRAM)?.goal).toBe("cut");
       expect(isDeficitStopUnsaid("u1")).toBe(false);
     });
 

@@ -14,7 +14,6 @@ const profile = {
 const date = "2026-09-15";
 const clean = homeProgramSnapshot(
   {
-    goal: "recomp",
     weekNumber: 3,
     currentPhase: "base",
     splitType: "full_body",

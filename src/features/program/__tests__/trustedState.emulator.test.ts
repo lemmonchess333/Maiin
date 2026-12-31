@@ -128,7 +128,6 @@ describe.skipIf(!enabled)("trusted state with the Firestore emulator", () => {
       type: "race",
     };
     seed = normalizeProgramState({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 6,
       splitType: "ppl",

@@ -23,7 +23,6 @@ const {
 // a type. That pin lives in `programStateKeyParity.test.js`, which derives the
 // expected key set from the ProgramState interface itself.
 const realProgramState = {
-  goal: "lean bulk",
   currentPhase: "Hypertrophy",
   weekNumber: 1,
   splitType: "upper_lower",
@@ -56,7 +55,7 @@ describe("sanitizeProgramState", () => {
     expect(dropped.sort()).toEqual(["__proto_inject", "bloat", "note"]);
     expect(value.note).toBeUndefined();
     expect(value.bloat).toBeUndefined();
-    expect(value.goal).toBe("lean bulk"); // legit field preserved
+    expect(value.primaryGoal).toBe("hypertrophy"); // legit field preserved
   });
 
   it("keeps all canonical optional/server-set keys", () => {

@@ -55,7 +55,6 @@ function runDayOn(date: Date, overrides: Partial<ScheduledRunDay> = {}) {
 
 function programWith(runDays: ScheduledRunDay[]): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 1,
     splitType: "ppl",

@@ -134,7 +134,6 @@ describe("advanceWeek with a race plan", () => {
   const week5 = (over: Partial<ProgramState> = {}): ProgramState => {
     const { workouts } = generateProgram(3, undefined, "general");
     return {
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 5,
       splitType: "full_body",

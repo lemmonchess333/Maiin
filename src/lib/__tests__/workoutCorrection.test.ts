@@ -67,7 +67,6 @@ const edits = (reps = 6): WorkoutEdits => ({
 const plan = () =>
   normalizeProgramState({
     weekNumber: 2,
-    goal: "recomp",
     currentPhase: "base",
     splitType: "ppl",
     workouts: [
@@ -233,6 +232,23 @@ describe("saved workout corrections", () => {
       expect(readDoc(path)?.totalVolume).toBe(2100);
     }
   );
+  it("corrects the plan's weights whatever the calorie goal was then", async () => {
+    // Saved while the plan still held a copy of the goal, which moved after.
+    await saveProgrammeWorkout();
+    const saved = readDoc(path) as {
+      programmeCompletion: { policy: Record<string, unknown> };
+    };
+    saved.programmeCompletion.policy.goal = "cut";
+    seedFirestore({
+      [path]: saved,
+      [programPath]: { ...storedPlan(), goal: "lean bulk" },
+    });
+    await correctSavedWorkout(db, "u1", "saved", 0, "correction1", edits(6));
+    expect(storedPlan().workouts[0].exercises[0]).toMatchObject({
+      weight: 100,
+      consecutiveFailures: 1,
+    });
+  });
   it("keeps correction independent of a server-owned feed summary", async () => {
     seedFirestore({
       [path]: { ...workout(), sharedActivityId: "shared" },

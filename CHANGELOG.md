@@ -239,6 +239,8 @@ follows [Semantic Versioning](https://semver.org/).
   longer cover each other.
 - Text boxes and the run's captions grow with the phone's text size, and the
   coral buttons are easier to read.
+- Resetting your programme keeps your calorie goal as it is, and correcting a
+  saved workout moves your next weights after a change of goal too.
 - Home and Train give the same weight in pounds, and a badge you opened on the
   finish screen does not come back.
 

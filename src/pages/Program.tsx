@@ -1,3 +1,4 @@
+import { getNutritionPhase } from "@/lib/nutritionPhase";
 import { returnWeekOf } from "@/features/program/returnWeek";
 import { useSessionsInFlight } from "@/hooks/useSessionsInFlight";
 import {
@@ -1417,7 +1418,7 @@ function ProgramInner() {
                   workouts={programState?.workouts}
                   context={{
                     weekNumber: programState?.weekNumber,
-                    nutritionGoal: programState?.goal,
+                    nutritionGoal: getNutritionPhase(profile),
                   }}
                 />
               </>

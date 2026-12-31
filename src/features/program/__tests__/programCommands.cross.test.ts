@@ -76,7 +76,6 @@ describe("CF reducer ↔ client parity", () => {
 
   it("remembers a calf raise taken out, and forgets once one is back", () => {
     let state = {
-      goal: "maintenance",
       primaryGoal: "general",
       currentPhase: "progression",
       splitType: "full_body",

@@ -437,10 +437,10 @@ export interface PlanBuilderOutput {
     pullUps?: PullUps;
     /** The race-setup answer on the leg trim (Lift4 (10)). */
     raceLegTrim?: boolean;
-    // Pgm4: nutrition phase lives on profile.program.goal — that's what
-    // every macro/calorie consumer reads (phaseNutrition, useEffectiveTargets,
-    // calorieBalance, …), NOT programState.goal. Emit it so a phase change in
-    // the unified editor actually moves the user's targets. The CF write is
+    // Pgm4: the nutrition phase is profile.program.goal, which every
+    // macro/calorie consumer reads (phaseNutrition, useEffectiveTargets,
+    // calorieBalance, …). Emit it so a phase change in the unified editor
+    // actually moves the user's targets. The CF write is
     // merge:true on a nested map, so this updates goal while preserving the
     // existing currentPhase. (The deleted ProgramSettingsPanel
     // synced this via regenerateProgram → updateProfile; the new path must
@@ -2329,7 +2329,6 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
   });
 
   const programState: ProgramState = {
-    goal: input.nutritionPhase,
     /* LIFT-EV-02 (owner decision 2026-08-09): a fresh plan opens in
        "progression" — the engine's own lifecycle vocabulary (rollover
        writes "progression"/"deload", programEngine ~line 2695) — instead

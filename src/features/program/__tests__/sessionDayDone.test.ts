@@ -49,7 +49,6 @@ const bench: ProgramExercise = {
 const plan = (override?: number): ProgramState =>
   normalizeProgramState({
     weekNumber: 2,
-    goal: "recomp",
     currentPhase: "progression",
     splitType: "full_body",
     workouts: [

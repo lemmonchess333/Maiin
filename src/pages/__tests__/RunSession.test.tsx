@@ -74,7 +74,6 @@ function runDay(): ScheduledRunDay {
 function engine(runDays: ScheduledRunDay[]) {
   return {
     programState: {
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",

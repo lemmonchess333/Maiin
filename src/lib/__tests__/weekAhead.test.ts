@@ -55,7 +55,6 @@ const profile = (overrides: Partial<UserProfile> = {}): UserProfile =>
 
 const programme = (overrides: Partial<ProgramState> = {}): ProgramState =>
   ({
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 2,
     splitType: "ppl",

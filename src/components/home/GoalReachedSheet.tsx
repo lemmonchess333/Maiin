@@ -32,7 +32,6 @@ interface GoalReachedSheetProps {
   open: boolean;
   offer: GoalReachedOffer;
   profile: UserProfile;
-  uid: string;
   updateProfile: (
     patch: Partial<UserProfile>,
     options?: { throwOnError?: boolean }
@@ -46,7 +45,6 @@ export default function GoalReachedSheet({
   open,
   offer,
   profile,
-  uid,
   updateProfile,
   onResolved,
 }: GoalReachedSheetProps) {
@@ -66,7 +64,7 @@ export default function GoalReachedSheet({
     });
 
   const maintain = async () => {
-    await switchToMaintenance({ uid, profile, updateProfile });
+    await switchToMaintenance({ profile, updateProfile });
     onResolved();
   };
 

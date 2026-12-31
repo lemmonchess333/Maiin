@@ -108,7 +108,6 @@ describe("the usual week, changed from the weekly review's reset", () => {
     press("Save and rebuild");
     await waitFor(() => expect(callbacks.onSaved).toHaveBeenCalledOnce());
     expect(callbacks.regenerateProgram).toHaveBeenCalledWith(
-      undefined,
       5,
       expect.objectContaining({
         weekSchedule: expect.arrayContaining([{ day: 2, type: "lift" }]),

@@ -477,7 +477,6 @@ describe("the complexity gate survives composition", () => {
           splitType: "upper_lower",
           workouts: technicalSeed,
           weekNumber: 1,
-          goal: "recomp",
         },
       }) as Parameters<typeof buildPlan>[0]
     );

@@ -76,7 +76,6 @@ const day = (dayName: string, completed = true): WorkoutDay => ({
 /** A beginner's two-day week: no calendar lighter weeks of its own. */
 function week(over: Partial<ProgramState> = {}): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 6,
     splitType: "full_body",

@@ -82,7 +82,6 @@ const profile = {
 /** A plan at `stage` in the week starting `weekKey`, no lifts to move. */
 function starterState(stage: number, weekKey: string): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 1,
     splitType: "full_body",

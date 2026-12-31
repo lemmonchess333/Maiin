@@ -103,7 +103,6 @@ function plan(
   extra: Partial<ProgramState> = {}
 ): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 3,
     splitType: "full_body",

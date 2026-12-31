@@ -351,7 +351,6 @@ function accountFrom(signedUpDaysAgo: number, setUpDaysAgo: number | null) {
     athleteType: "Lifter",
   };
   h.programState = {
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 1,
     splitType: "full_body",

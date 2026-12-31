@@ -240,7 +240,7 @@ describe("the starter goal through useProgram", () => {
     const { result } = renderHook(() => useProgram());
     await waitFor(() => expect(result.current.programState).toBeTruthy());
     await act(async () => {
-      await result.current.regenerateProgram(undefined, liftDays, {
+      await result.current.regenerateProgram(liftDays, {
         weekSchedule: SCHEDULE.map(({ day, type }) => ({
           day,
           type: days[day] ?? type,

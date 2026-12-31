@@ -185,7 +185,6 @@ describe("the session a target first climbs past its range records it", () => {
 
 function stateWith(ex: ProgramExercise): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 3,
     splitType: "upper_lower",

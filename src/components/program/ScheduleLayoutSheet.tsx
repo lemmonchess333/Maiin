@@ -70,7 +70,6 @@ export interface ScheduleLayoutSheetProps {
     overrides?: RefreshRunScheduleOverrides
   ) => Promise<void>;
   regenerateProgram: (
-    goalOverride?: string,
     weeklyTargetOverride?: number,
     overrides?: { weekSchedule?: ScheduleDay[]; weeklyRunDaysTarget?: number }
   ) => Promise<void>;

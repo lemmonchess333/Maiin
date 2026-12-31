@@ -122,7 +122,6 @@ function makeProfile(weekSchedule: ScheduleDay[]): UserProfile {
 
 function makeProgramState(runDays: ScheduledRunDay[]): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 1,
     splitType: "ppl",

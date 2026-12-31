@@ -134,7 +134,6 @@ describe("two misses in a row", () => {
 
 function state(exercises: ProgramExercise[]): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 3,
     splitType: "full_body",

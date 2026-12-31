@@ -30,7 +30,6 @@
 // pendingFellBehindPrompt) are server/migration-set and included so a
 // round-tripped state isn't stripped of legitimate fields.
 const PROGRAM_STATE_KEYS = new Set([
-  "goal",
   "currentPhase",
   "weekNumber",
   "splitType",
@@ -163,6 +162,10 @@ const RETIRED_PROGRAM_STATE_KEYS = new Set([
   "templateId",
   // The retired per-muscle recovery session's muscles (Lift4 (13)).
   "recoveringMuscles",
+  // The plan's copy of the calorie goal (cut, recomp, lean bulk), retired on
+  // 31 December 2026: the profile's `program.goal` is the goal. Two copies
+  // came apart, and a reset wrote the plan's over the profile's.
+  "goal",
 ]);
 
 /**

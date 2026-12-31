@@ -27,7 +27,6 @@ const PROGRAM = "users/u1/programState/current";
 const WORKOUT = "users/u1/workouts/programme-final";
 function plan(): ProgramState {
   return normalizeProgramState({
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 2,
     splitType: "ppl",

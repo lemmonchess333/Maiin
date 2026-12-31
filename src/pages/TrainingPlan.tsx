@@ -1255,9 +1255,9 @@ export default function TrainingPlan() {
             assertLayoutIdle();
             return refreshRunSchedule(options);
           }}
-          regenerateProgram={async (goal, target, options) => {
+          regenerateProgram={async (target, options) => {
             assertLayoutIdle();
-            return regenerateProgram(goal, target, options);
+            return regenerateProgram(target, options);
           }}
         />
       )}

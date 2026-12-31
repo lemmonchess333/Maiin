@@ -482,7 +482,6 @@ function stateWith(
   extra: Partial<ProgramState> = {}
 ): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 3,
     splitType: "upper_lower",
