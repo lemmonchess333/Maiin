@@ -1211,7 +1211,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // and stable action callbacks (`updateShareDefaults`) without forcing
   // AuthActionsContext or non-matching slice subscribers to re-render.
   const profileRef = useRef<UserProfile | null>(null);
-  const shownAtOnce = useRef(createShownAtOnce());
+  const shownAtOnce = useRef(createShownAtOnce<Partial<UserProfile>>());
   const profileListenersRef = useRef<Set<() => void>>(new Set());
   const profileStore = useMemo<AuthProfileStore>(
     () => ({

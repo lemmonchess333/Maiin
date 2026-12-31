@@ -9,9 +9,6 @@
  * and to that value rather than to what an older tap showed: on, off, both
  * refused, ends where the account is.
  */
-import type { UserProfile } from "@/lib/auth";
-
-type Fields = Partial<UserProfile>;
 
 interface Field {
   newest: number;
@@ -19,10 +16,12 @@ interface Field {
   saved: unknown;
 }
 
-export function createShownAtOnce() {
+/** `Fields` is a partial profile. The caller names it: `auth.tsx` imports
+ *  this file, so this file cannot import the profile's type from there. */
+export function createShownAtOnce<Fields extends object>() {
   let account: string | null = null;
   let taps = 0;
-  const fields = new Map<string, Field>();
+  const fields = new Map<keyof Fields, Field>();
 
   return {
     show(uid: string, profile: Fields | null, data: Fields) {
@@ -31,7 +30,7 @@ export function createShownAtOnce() {
         fields.clear();
       }
       const tap = ++taps;
-      const keys = Object.keys(data) as (keyof UserProfile)[];
+      const keys = Object.keys(data) as (keyof Fields)[];
       for (const key of keys) {
         const held = fields.get(key);
         if (held && held.waiting > 0) {
@@ -41,9 +40,7 @@ export function createShownAtOnce() {
           fields.set(key, { newest: tap, waiting: 1, saved: profile?.[key] });
         }
       }
-      const answered = (
-        each: (key: keyof UserProfile, field: Field) => void
-      ) => {
+      const answered = (each: (key: keyof Fields, field: Field) => void) => {
         if (account !== uid) return;
         for (const key of keys) {
           const field = fields.get(key);
@@ -60,7 +57,7 @@ export function createShownAtOnce() {
         },
         /** The fields to put back, as they were last saved. */
         failed(): Fields {
-          const back: Record<string, unknown> = {};
+          const back: { [K in keyof Fields]?: unknown } = {};
           answered((key, field) => {
             if (field.newest === tap) back[key] = field.saved;
           });
