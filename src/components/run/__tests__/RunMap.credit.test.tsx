@@ -19,6 +19,7 @@ vi.mock("maplibre-gl", () => ({
   setWorkerUrl: vi.fn(),
   AttributionControl: class {},
   Map: class {
+    painter = {};
     constructor(options: { style?: string; attributionControl?: unknown }) {
       state.options.push(options);
     }

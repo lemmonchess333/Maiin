@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
-import * as maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
+import { createMap, removeMap } from "@/lib/createMap";
 import "@/lib/maplibreWorker";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
@@ -82,7 +83,7 @@ export default function ZoneMap({
     let map: maplibregl.Map;
     try {
       const { lat, lon } = middleRef.current;
-      map = new maplibregl.Map({
+      map = createMap({
         container: box,
         style: basemapStyle(dark),
         center: [lon, lat],
@@ -149,7 +150,7 @@ export default function ZoneMap({
     return () => {
       sized?.disconnect();
       removeCredit();
-      map.remove();
+      removeMap(map);
       mapRef.current = null;
     };
   }, [dark]);

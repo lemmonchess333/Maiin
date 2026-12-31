@@ -67,7 +67,6 @@ import PlanPricesPending from "@/components/paywall/PlanPricesPending";
 import ProNotOnSale from "@/components/paywall/ProNotOnSale";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import TrialTimeline from "@/components/TrialTimeline";
-import StepDetails from "@/components/StepDetails";
 import { SkeletonText } from "@/components/LoadingSkeleton";
 import { RaceLead } from "@/components/paywall/ProJobLead";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -440,7 +439,6 @@ export default function TrialOffer() {
                   // the way out.
                   part={short ? "price" : undefined}
                 />
-                <StepDetails failed={!!error} waiting={loading} />
               </>
             )}
             <Button

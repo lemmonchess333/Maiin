@@ -57,6 +57,7 @@ const mapClick = vi.hoisted(() => ({
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
 vi.mock("maplibre-gl", () => {
   class FakeMap {
+    painter = {};
     constructor(opts: { center: [number, number]; zoom: number }) {
       if (mapFailure.enabled) throw new Error("WebGL2 unavailable");
       mapOpts.push(opts);

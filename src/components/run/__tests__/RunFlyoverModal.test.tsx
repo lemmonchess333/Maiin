@@ -128,6 +128,7 @@ vi.mock("maplibre-gl", () => {
     remove = vi.fn();
   }
   class MockMap {
+    painter = {};
     constructor(options: Record<string, unknown>) {
       mapMock.made(options);
     }

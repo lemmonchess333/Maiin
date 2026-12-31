@@ -17,7 +17,8 @@
  * a tile that fails, ten seconds without the map settling) gives null,
  * and the card keeps its drawn route.
  */
-import * as maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
+import { createMap, removeMap } from "@/lib/createMap";
 import "@/lib/maplibreWorker";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
@@ -197,7 +198,7 @@ export async function renderRouteMapImage(
   document.body.appendChild(box);
   let map: maplibregl.Map | null = null;
   try {
-    map = new maplibregl.Map({
+    map = createMap({
       container: box,
       style: basemapStyle(theme === "dark"),
       bounds,
@@ -221,7 +222,7 @@ export async function renderRouteMapImage(
   } catch {
     return null;
   } finally {
-    map?.remove();
+    if (map) removeMap(map);
     box.remove();
   }
 }

@@ -8,16 +8,24 @@ const RunMap = lazyRetry(() => import("./RunMap"), {
   reloadOnChunkError: false,
 });
 
-type RunMapProps = ComponentProps<typeof RunMap>;
+type RunMapProps = ComponentProps<typeof RunMap> & {
+  /** What still works when there is no map, on a screen that is neither a
+   *  live run nor a saved one. */
+  withoutMap?: string;
+};
 
-// Maps are optional presentation. A failed WebGL constructor (including in a
-// passive effect) or lazy import must not unmount the parent run recorder.
+// Maps are optional presentation. A map that cannot start (createMap throws,
+// in a passive effect) or a failed lazy import must not unmount the parent run
+// recorder. What a map throws as it closes would pass this boundary, which is
+// closing with it: removeMap is what keeps that in.
 class MapBoundary extends Component<
   {
     children: ReactNode;
     height?: string;
     className?: string;
     liveControls?: boolean;
+    withoutMap?: string;
+    onTilesUnavailable?: RunMapProps["onTilesUnavailable"];
   },
   { failed: boolean }
 > {
@@ -25,6 +33,20 @@ class MapBoundary extends Component<
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  /* The live run's panel covers these words, so it is told as it is when
+     the tiles do not load, and says so above the panel. */
+  componentDidUpdate(
+    before: { onTilesUnavailable?: RunMapProps["onTilesUnavailable"] },
+    was: { failed: boolean }
+  ) {
+    const tell = this.props.onTilesUnavailable;
+    if (
+      this.state.failed &&
+      (!was.failed || tell !== before.onTilesUnavailable)
+    )
+      tell?.(true);
   }
 
   render() {
@@ -39,7 +61,8 @@ class MapBoundary extends Component<
           <p className="text-sm text-muted-foreground">
             {this.props.liveControls
               ? "Run controls are still available. Location tracking depends on GPS permission and signal."
-              : "Your saved run details are still available."}
+              : (this.props.withoutMap ??
+                "Your saved run details are still available.")}
           </p>
         </div>
       </div>
@@ -63,12 +86,14 @@ function RunMapFallback({
   );
 }
 
-export default function RunMapLazy(props: RunMapProps) {
+export default function RunMapLazy({ withoutMap, ...props }: RunMapProps) {
   return (
     <MapBoundary
       height={props.height}
       className={props.className}
       liveControls={props.liveControls}
+      withoutMap={withoutMap}
+      onTilesUnavailable={props.onTilesUnavailable}
     >
       <Suspense
         fallback={

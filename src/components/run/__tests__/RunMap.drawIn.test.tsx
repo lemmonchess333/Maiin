@@ -26,6 +26,7 @@ vi.mock("maplibre-gl", () => ({
   setWorkerUrl: vi.fn(),
   AttributionControl: class {},
   Map: class {
+    painter = {};
     container: HTMLElement;
     constructor(options: { container: HTMLElement }) {
       this.container = options.container;
