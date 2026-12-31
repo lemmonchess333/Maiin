@@ -37,9 +37,12 @@ import {
  *  numbers (see src/test/localeGrouping.ts), so the expected string is
  *  built from the runtime rather than spelled for one locale. */
 const money = (amount: number, currency: string) =>
-  new Intl.NumberFormat(undefined, { style: "currency", currency }).format(
-    amount
-  );
+  new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency,
+    // The symbol the store's own "$39.99" has.
+    currencyDisplay: "narrowSymbol",
+  }).format(amount);
 
 /** A pound plan by id, as the web shows it. */
 const getPlan = (id: PlanId) => findPlan(PRO_PLANS, id);
@@ -225,6 +228,28 @@ describe("perMonthLabel", () => {
     expect(
       perMonthLabel({ ...getPlan("yearly"), priceValue: Number.NaN })
     ).toBeNull();
+  });
+
+  describe("wears the App Store's own symbol, whatever the phone would write", () => {
+    /** The year on a phone set to British English, which writes a US price
+     *  "US$3.33" and a Canadian one "CA$3.33". */
+    const onBritishPhone = (priceString: string, currencyCode: string) =>
+      perMonthLabel({
+        ...findPlan(PRO_PLANS, "yearly"),
+        price: priceString,
+        currencyCode,
+      });
+
+    it.each([
+      ["$39.99", "USD", "$3.33 a month"],
+      ["$39.99", "CAD", "$3.33 a month"],
+      ["US$39.99", "USD", "US$3.33 a month"],
+      ["€39.99", "EUR", "€3.33 a month"],
+      ["£39.99", "GBP", "£3.33 a month"],
+      ["USD 39.99", "USD", "US$3.33 a month"],
+    ])("%s in %s: %s", (price, currency, line) => {
+      expect(onBritishPhone(price, currency)).toBe(line);
+    });
   });
 });
 

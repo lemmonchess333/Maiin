@@ -264,15 +264,27 @@ export function getInlinePriceSummary(plans: readonly ProPlan[]): string {
   return `${monthly.price} ${monthly.periodPhrase} or ${yearly.price} ${yearly.periodPhrase}`;
 }
 
-/** An amount in the plan's currency, written the way its price is. Null
- *  when the runtime cannot format that currency. */
+/** An amount in the plan's currency, with the symbol its price has: a phone
+ *  set to British English writes a US price "US$3.33", and it stood under
+ *  Apple's "$39.99". Null when the runtime cannot format that currency. */
 function formatInPlanCurrency(plan: ProPlan, amount: number): string | null {
   if (!Number.isFinite(amount) || amount <= 0) return null;
   try {
-    return new Intl.NumberFormat(plan.priceLocale, {
-      style: "currency",
-      currency: plan.currencyCode,
-    }).format(amount);
+    const [full, short] = (["symbol", "narrowSymbol"] as const).map(
+      (currencyDisplay) =>
+        new Intl.NumberFormat(plan.priceLocale, {
+          style: "currency",
+          currency: plan.currencyCode,
+          currencyDisplay,
+        })
+    );
+    const inPrice = (format: Intl.NumberFormat) =>
+      format
+        .formatToParts(amount)
+        .some(
+          (part) => part.type === "currency" && plan.price.includes(part.value)
+        );
+    return (!inPrice(full) && inPrice(short) ? short : full).format(amount);
   } catch {
     return null;
   }
