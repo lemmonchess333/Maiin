@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { haptic } from "@/lib/haptic";
@@ -89,26 +89,38 @@ export default function StepActivityOfferCard({
  * for an account whose target is the formula's, with no number of its own,
  * and not in a race taper, whose target is its own for those days.
  */
-export function StepActivityOffer({ targets }: { targets: EffectiveTargets }) {
-  if (!isNativePlatform()) return null;
-  return <PhoneStepActivityOffer targets={targets} />;
+type StepOfferProps = { targets: EffectiveTargets; children?: ReactNode };
+
+export function StepActivityOffer(props: StepOfferProps) {
+  if (!isNativePlatform()) return props.children ?? null;
+  return <PhoneStepActivityOffer {...props} />;
 }
 
-function PhoneStepActivityOffer({ targets }: { targets: EffectiveTargets }) {
+function PhoneStepActivityOffer({ targets, children }: StepOfferProps) {
   const { profile } = useAuth();
   const applies =
     stepsFeedTheTarget({
       adaptiveSource: targets.adaptiveSource,
       manualTarget: !!profile?.customCalorieTarget,
     }) && !targets.taperActive;
-  if (!applies) return null;
-  return <StepActivityOfferReader currentTarget={targets.everydayTarget} />;
+  if (!applies) return children ?? null;
+  return (
+    <StepActivityOfferReader currentTarget={targets.everydayTarget}>
+      {children}
+    </StepActivityOfferReader>
+  );
 }
 
-function StepActivityOfferReader({ currentTarget }: { currentTarget: number }) {
+function StepActivityOfferReader({
+  currentTarget,
+  children,
+}: {
+  currentTarget: number;
+  children?: ReactNode;
+}) {
   const { offer, nextTarget, accept, keep } =
     useStepActivityOffer(currentTarget);
-  if (!offer || nextTarget == null) return null;
+  if (!offer || nextTarget == null) return children ?? null;
   const words = stepActivityOfferWords(
     offer,
     { now: currentTarget, next: nextTarget },

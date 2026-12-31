@@ -23,6 +23,7 @@ import { finishTimeLabel, paceMinSec } from "./runLabels";
 import { formatLoad, liftUnitLabel, loadIn, type LiftUnit } from "./liftLoad";
 import { formatBodyWeightDelta, type BodyWeightUnit } from "./weightUnits";
 import {
+  formatDayMonth,
   formatDayMonthLong,
   formatDayMonthYearLong,
   formatWeekdayDayMonth,
@@ -69,6 +70,26 @@ export interface StoryUnits {
   distance: DistanceUnit;
   bodyWeight: BodyWeightUnit;
   todayKey: string;
+}
+
+/** A complete lifting comparison gets figures in the overview. A partial
+ * read still needs its own wording, as do the first weeks and a return. */
+export function showsLiftCount(story: ProgressStory | null): boolean {
+  return (
+    !!story &&
+    !story.missing &&
+    (story.kind === "both" || story.kind === "stronger")
+  );
+}
+
+/** The figure uses the same value and unit as its comparison further down. */
+export function runHighlight(run: RunChange, units: StoryUnits) {
+  const { to, unit, name } = runRow(run, units);
+  const label =
+    run.kind === "easyPace"
+      ? "Average easy pace"
+      : `${run.kind === "fastest" ? "Fastest " : ""}${name} · ${keepTogether(formatDayMonth(parseLocalDate(run.date)))}`;
+  return { value: to, unit, label };
 }
 
 /** The rows a story shows. */

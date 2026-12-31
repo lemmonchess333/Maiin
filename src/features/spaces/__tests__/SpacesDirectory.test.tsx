@@ -137,7 +137,9 @@ describe("SpacesDirectory — Races & Events", () => {
         screen.getByRole("link", { name: /^Great North Run\b/ })
       ).getByText("Half marathon")
     ).toBeInTheDocument();
-    expect(screen.getByText(/13 Sept? 2099/)).toBeInTheDocument();
+    const date = screen.getByText(/13 Sept? 2099/);
+    expect(date.closest("[data-photo-caption]")).not.toBeNull();
+    expect(document.querySelector(".race-ticket-stub")).toBeNull();
     expect(screen.getByText(/Newcastle/)).toBeInTheDocument();
     // Density gate stays interest-only territory: the race card never
     // renders a count line, whatever its membership.

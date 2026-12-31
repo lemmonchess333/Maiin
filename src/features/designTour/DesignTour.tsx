@@ -52,12 +52,7 @@ const scenes = [
     "Move the scale and tape",
     HOME_PHOTOS.upper[1],
   ],
-  [
-    "ticket",
-    "Race ticket",
-    "London Marathon",
-    racePhoto ?? HOME_PHOTOS.long[0],
-  ],
+  ["ticket", "Race day", "London Marathon", racePhoto ?? HOME_PHOTOS.long[0]],
   ["medal", "Medal upgrade", "Tap the seal to open it", HOME_PHOTOS.tempo[0]],
   [
     "gps",
@@ -184,7 +179,7 @@ function Ticket() {
   if (!london?.event) return <p>Race details unavailable.</p>;
   return (
     <>
-      <RaceTicket event={london.event} photo={racePhoto}>
+      <RaceTicket event={london.event} photo={racePhoto} sample>
         <HeroTitle title={london.name} />
       </RaceTicket>
       <p className="mb-2 mt-6 font-semibold">Your race day</p>

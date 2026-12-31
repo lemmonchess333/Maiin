@@ -9,7 +9,12 @@ import {
   StoryTimes,
   StoryWeeks,
 } from "@/components/analytics/StoryPictures";
-import { LineBar, Skeleton } from "@/components/LoadingSkeleton";
+import StoryLayout from "./StoryLayout";
+import {
+  LineBar,
+  ProgressStorySkeleton,
+  Skeleton,
+} from "@/components/LoadingSkeleton";
 import SectionHeading from "@/components/ui/SectionHeading";
 import type { FirstWeekRead } from "@/hooks/useFirstWeek";
 import { haptic } from "@/lib/haptic";
@@ -17,6 +22,8 @@ import type { ProgressStory as Story } from "@/lib/progressStory";
 import {
   NO_STORY_HEADLINE,
   storyWords,
+  runHighlight,
+  showsLiftCount,
   type StoryRow,
   type StoryUnits,
 } from "@/lib/progressStoryWords";
@@ -24,17 +31,61 @@ import { cn } from "@/lib/utils";
 
 /** What the lit body shows, for a reader who cannot see it. */
 const BODY_LABEL: Partial<Record<Story["kind"], string>> = {
-  stronger: "The muscles the lifts that went up work",
-  both: "The muscles the lifts that went up work",
-  liftUp: "The muscles the lifts that went up work",
+  stronger: "Muscles used by the lifts that improved",
+  both: "Muscles used by the lifts that improved",
+  liftUp: "Muscles used by the lifts that improved",
   started: "The muscles you have trained so far",
   away: "The muscles you trained last time",
 };
 
-/** The headline's own type: a size under the figure a hero is set in, so
- *  the body and the four rows under it are on the first screen. */
-const HEADLINE =
-  "text-h1 font-extrabold leading-[1.08] text-balance break-words text-foreground";
+const HEADLINE = "text-h2 font-bold text-pretty break-words text-foreground";
+
+function TrainingFigures({
+  story,
+  units,
+}: {
+  story: Story;
+  units: StoryUnits;
+}) {
+  const run = story.run && runHighlight(story.run, units);
+  return (
+    <div className="space-y-4">
+      <SectionHeading id="progress-story">
+        {story.sinceFirst ? "Highlights" : "Last 4 weeks"}
+      </SectionHeading>
+      <p>
+        <span className="block font-figure text-h1 font-bold tabular-nums">
+          {story.liftsUp}{" "}
+          <span className="font-sans text-h3 font-semibold text-muted-foreground">
+            of
+          </span>{" "}
+          {story.liftsCompared}
+        </span>{" "}
+        <span className="block text-sm text-muted-foreground">
+          {story.sinceFirst
+            ? "Lifts improved since starting"
+            : "Lifts improved"}
+        </span>
+      </p>
+      {run && (
+        <p>
+          <span className="block font-figure text-h1 font-bold tabular-nums">
+            {run.value}
+            {run.unit && (
+              <span className="font-sans text-h3 font-semibold text-muted-foreground">
+                {" "}
+                {run.unit}
+              </span>
+            )}
+          </span>{" "}
+          <span className="block text-sm text-muted-foreground">
+            {run.label}
+          </span>
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** One comparison: the lift or run, what it was, what it is now. The whole
  *  row opens it. At larger text the figures drop under the name. */
@@ -111,18 +162,8 @@ export function StoryRows({
   );
 }
 
-/**
- * What Progress opens with: one true sentence about the person's training
- * and a picture made of their own sessions (`progressStory.ts` picks it,
- * `progressStoryWords.ts` words it). It is the screen's hero, so it stands
- * on the page with the largest text (DESIGN_GUIDE §14m), and everything
- * under it is quieter.
- *
- * It waits for the lifts and the runs and nothing else, because it speaks
- * for both: "stronger" never turns into "stronger and faster" a second
- * later. Until then its lines are grey and the body stands unlit where the
- * lit one will be (owner, 26 December 2026, §14bb).
- */
+/** Wait for both sports before showing a comparison. A muscle map and
+ * its reading share a row. Charts need the full width below their title. */
 export default function ProgressStory({
   story,
   waiting = false,
@@ -153,6 +194,9 @@ export default function ProgressStory({
     [story, units]
   );
 
+  if (waiting && waitsAsBody)
+    return <ProgressStorySkeleton picture={<StoryBodyWaiting />} />;
+
   if (waiting)
     return (
       <div role="status" aria-label="Loading" data-story-waiting="">
@@ -160,11 +204,7 @@ export default function ProgressStory({
         <LineBar thin text={HEADLINE} className="w-1/2" />
         <LineBar thin text="mt-1.5 min-h-[2lh] text-sm" className="w-11/12" />
         <div className="mt-4">
-          {waitsAsBody ? (
-            <StoryBodyWaiting />
-          ) : (
-            <Skeleton className="h-[208px] w-full rounded-2xl" />
-          )}
+          <Skeleton className="h-[208px] w-full rounded-2xl" />
         </div>
       </div>
     );
@@ -179,40 +219,43 @@ export default function ProgressStory({
     );
 
   const { picture } = story;
+  const summary = (
+    <div className={cn(arrived && "part-in")}>
+      {showsLiftCount(story) ? (
+        <TrainingFigures story={story} units={units} />
+      ) : (
+        <>
+          <h2 id="progress-story" className={HEADLINE}>
+            {words.headline.map((part) => part.text).join("")}
+          </h2>
+          <p
+            className="mt-1.5 text-sm text-muted-foreground text-pretty"
+            data-story-evidence=""
+          >
+            {words.evidence}
+          </p>
+        </>
+      )}
+    </div>
+  );
   return (
     <section aria-labelledby="progress-story" data-story={story.kind}>
-      <div className={cn(arrived && "part-in")}>
-        <h2 id="progress-story" className={HEADLINE}>
-          {words.headline.map((part, i) => (
-            <span
-              key={i}
-              className={cn(
-                part.sport === "lifting" && "text-lifting-strong",
-                part.sport === "running" && "text-running-strong"
-              )}
-            >
-              {part.text}
-            </span>
-          ))}
-        </h2>
-        <p
-          /* Two lines' room whether it takes one or two, as it waits: the
-             body under it never moves as the words arrive. */
-          className="mt-1.5 min-h-[2lh] text-sm text-muted-foreground text-pretty"
-          data-story-evidence=""
+      {picture.kind === "body" ? (
+        <StoryLayout
+          picture={
+            <StoryBody
+              picture={picture}
+              label={BODY_LABEL[story.kind] ?? "Muscles used by these lifts"}
+              arrived={arrived}
+            />
+          }
         >
-          {words.evidence}
-        </p>
-      </div>
-      <div className="mt-4">
-        {picture.kind === "body" ? (
-          <StoryBody
-            picture={picture}
-            label={BODY_LABEL[story.kind] ?? "The muscles these lifts work"}
-            arrived={arrived}
-          />
-        ) : (
-          <div className={cn(arrived && "part-in")}>
+          {summary}
+        </StoryLayout>
+      ) : (
+        <>
+          {summary}
+          <div className={cn("mt-4", arrived && "part-in")}>
             {picture.kind === "weeks" && (
               <Link
                 to={sessionsLink.to}
@@ -234,8 +277,8 @@ export default function ProgressStory({
               <DayOneWeek read={week} today={units.todayKey} />
             )}
           </div>
-        )}
-      </div>
+        </>
+      )}
     </section>
   );
 }

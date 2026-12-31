@@ -65,9 +65,18 @@ vi.mock("@/hooks/useRunningStats", async () => {
       const since = dates.localDateString(
         dates.rollingWindowStart(days, new Date())
       );
+      const runs = h.runs.filter((run) => run.day >= since);
       return {
-        weeklyData: [],
-        runs: h.runs.filter((run) => run.day >= since),
+        weeklyData: [
+          {
+            runCount: runs.length,
+            totalDistance: runs.reduce(
+              (total, run) => total + run.distance / 1000,
+              0
+            ),
+          },
+        ],
+        runs,
         loading: false,
         failed: false,
         refresh: vi.fn(),
@@ -347,6 +356,60 @@ describe("the Progress overview reads in sections", () => {
       name: "Lifting, running, body and food",
     });
     expect(story.nextElementSibling).toBe(rows);
+  });
+
+  it("counts eight improvements once and keeps a different range’s longest run", async () => {
+    const names = [
+      "Bench Press",
+      "Barbell Row",
+      "Back Squat",
+      "Overhead Press",
+      "Deadlift",
+      "Lat Pulldown",
+      "Leg Extension",
+      "Barbell Curl",
+      "Calf Raise",
+    ];
+    h.workouts = Array.from({ length: 12 }, (_, i) => {
+      const ago = 7 * i + 1;
+      return {
+        id: `w-${ago}`,
+        date: dayKey(ago),
+        exercises: names.map((exerciseName, index) => ({
+          exerciseName,
+          exerciseId: "",
+          sets: [{ reps: 8, weightKg: ago < 28 && index < 8 ? 65 : 60 }],
+        })),
+      };
+    });
+    h.runs = [1, 18, 34, 44, 56, 67, 74].map((ago) => {
+      const day = dayKey(ago);
+      const distance = ago === 18 ? 5000 : ago === 1 ? 3000 : 4200;
+      return parseSavedRun(`run-${ago}`, {
+        date: day,
+        completedAt: new Date(`${day}T08:00:00`),
+        distance,
+        duration: distance * 0.36,
+        avgPace: 360,
+        activityType: "freerun",
+      })!;
+    });
+    for (const [range, expected] of [
+      ["1M", "2 runs in 30 days"],
+      ["1W", "Longest run 3.0 km"],
+    ]) {
+      open(`/history?range=${range}`);
+      await settle();
+      const story = document.querySelector("[data-story]")!;
+      expect(story).toHaveTextContent("8 of 9 Lifts improved");
+      expect(story).toHaveTextContent("5.0 km Longest run");
+      const rows = screen.getByRole("region", {
+        name: "Lifting, running, body and food",
+      });
+      expect(rows).not.toHaveTextContent(/lifts up|Longest run 5.0/);
+      expect(rows).toHaveTextContent(expected);
+      cleanup();
+    }
   });
 
   it("holds the range pill and the range's summary under This period", async () => {

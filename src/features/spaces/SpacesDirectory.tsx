@@ -28,7 +28,6 @@ import { useMemo, useState } from "react";
 import EmptyState from "@/components/ui/EmptyState";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import PhotoCaption from "@/components/ui/PhotoCaption";
-import { RaceTicketStub } from "./RaceTicket";
 import { rememberRaceCover } from "./raceCover";
 import RaceFilterChips from "./RaceFilterChips";
 import {
@@ -142,7 +141,7 @@ function SpaceCard({
         className={cn(
           "relative overflow-hidden",
           CARD_SIZE[size].box,
-          event && "min-h-[9.5em]"
+          event && "min-h-[10em]"
         )}
         style={photo ? undefined : { backgroundColor: accent(0.08) }}
       >
@@ -193,8 +192,15 @@ function SpaceCard({
               }`}
             >
               {event ? (
-                <span className="truncate">
-                  {event.city} {event.countryFlag}
+                <span className="flex flex-wrap items-baseline gap-x-1.5">
+                  <span className="font-mono tabular-nums">
+                    {event.dateKey < localDateString()
+                      ? "Next date TBA"
+                      : formatRaceEventDate(event)}
+                  </span>
+                  <span>
+                    {event.city} {event.countryFlag}
+                  </span>
                 </span>
               ) : (
                 <>
@@ -253,7 +259,6 @@ function SpaceCard({
           </span>
         )}
       </div>
-      {event && <RaceTicketStub event={event} compact />}
     </Link>
   );
 }

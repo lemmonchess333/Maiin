@@ -1180,26 +1180,6 @@ select.ds-input:focus {
   );
 }
 
-/* The soft lilac behind the body Progress opens with, there only once its
-   muscles are lit: it says the body is showing something (§14bb). Round,
-   and gone before it reaches the words over it or the rows under it. */
-.story-light {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 330px;
-  max-width: 100%;
-  height: 290px;
-  translate: -50% -50%;
-  background-image: radial-gradient(
-    closest-side,
-    hsl(var(--lifting) / 0.26),
-    hsl(var(--lifting) / 0.1) 55%,
-    transparent
-  );
-  pointer-events: none;
-}
-
 /* The light behind a profile's photo: the ring's own colour, very soft,
    lilac to the left and coral to the right for someone who trains both
    (§14bb). It fades out before the words beside it. */

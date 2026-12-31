@@ -1,6 +1,6 @@
 import { Suspense, useState } from "react";
 import { Link } from "react-router-dom";
-import { Lock, Timer } from "lucide-react";
+import { ChevronRight, Lock, Timer } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useSubscription } from "@/lib/subscription";
 import {
@@ -11,8 +11,6 @@ import {
 import { paceMinSec, finishTimeLabel, distanceLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { paceUnitLabel } from "@/lib/distanceUnits";
-import { dataColour } from "@/lib/theme";
-import EmptyState from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { useProCtaLabel } from "@/hooks/useProCtaLabel";
@@ -95,21 +93,27 @@ export default function RacePredictionsCard({
   const times = predictedRaceTimesFromFitness(fitness);
   const durability = marathonDurabilityRange(fitness, recentWeeklyKm);
 
+  const heading = (
+    <div className="flex items-center gap-2 min-w-0">
+      <Timer className="size-4 shrink-0 text-running" aria-hidden="true" />
+      <h3 className="text-base font-bold text-foreground">Race predictions</h3>
+    </div>
+  );
+
   if (!times) {
     return (
       <div className="p-4 rounded-2xl bg-card surface-flat mt-2">
-        <EmptyState
-          compact
-          icon={Timer}
-          accent={dataColour("running")}
-          headline="Race predictions appear after a race or tempo"
-          sub="Run a race, time trial or tempo outdoors and Tropos estimates your fitness from it, or set a recent race time yourself."
-          action={{
-            label: "Set a race time",
-            href: "/settings/run-plan",
-            variant: "sport-tinted",
-          }}
-        />
+        {heading}
+        <p className="mt-2 text-sm text-muted-foreground">
+          Record a race, time trial or tempo run outdoors.
+        </p>
+        <Link
+          to="/settings/run-plan"
+          className="mt-1 -mb-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-running-strong"
+        >
+          Enter a recent race time
+          <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+        </Link>
       </div>
     );
   }
@@ -132,12 +136,7 @@ export default function RacePredictionsCard({
   return (
     <div className="p-4 rounded-2xl bg-card surface-flat mt-2">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <Timer className="size-4 shrink-0 text-running" aria-hidden="true" />
-          <h3 className="text-base font-bold text-foreground">
-            Race predictions
-          </h3>
-        </div>
+        {heading}
         <Button
           variant="ghost"
           size="sm"
