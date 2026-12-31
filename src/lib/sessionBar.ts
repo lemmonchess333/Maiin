@@ -1,8 +1,6 @@
 import type { SessionsInFlight } from "@/hooks/useSessionsInFlight";
-import { emptyWorkoutDraftSession } from "@/features/program/emptyWorkout";
-import { draftRoutineId } from "@/features/program/routineSession";
-import { liftDayTitle } from "@/lib/liftDayLabel";
 import { RESUME_PARAM } from "@/lib/resumeParam";
+import type { SessionInProgress } from "@/lib/sessionsInFlight";
 import { formatClock } from "@/utils/formatters";
 
 /** What the bar over the tabs says of the session that waits. */
@@ -21,7 +19,6 @@ export interface SessionBar {
 }
 
 type Run = NonNullable<SessionsInFlight["run"]>;
-type Draft = SessionsInFlight["drafts"][number];
 
 /** Whether the run's clock is moving now, from its own last word. */
 export function runTicks(run: Run | null): boolean {
@@ -67,60 +64,27 @@ function runBar(run: Run, now: number): SessionBar {
   };
 }
 
-function draftBar(
-  draft: Draft,
-  routines: SessionsInFlight["routines"]
-): SessionBar | null {
-  const sets = (draft.setLogs ?? []).flat().filter((s) => s.type !== "warmup");
-  const done = sets.filter((s) => s.completed).length;
-  const clock = formatClock(draft.elapsedSeconds);
-  const bar = (title: string, to: string): SessionBar => ({
+function workoutBar(workout: SessionInProgress): SessionBar {
+  const done = workout.sets ?? 0;
+  const total = workout.totalSets ?? 0;
+  const clock = formatClock(workout.elapsedSeconds);
+  return {
     sport: "lift",
-    title,
-    detail:
-      done > 0 ? `${done}/${sets.length}\u00a0sets\u00a0· ${clock}` : clock,
+    title: workout.name,
+    detail: done > 0 ? `${done}/${total}\u00a0sets\u00a0· ${clock}` : clock,
     action: "Resume",
-    to,
+    to: workout.resumeTarget,
     live: false,
-    progress: sets.length > 0 ? done / sets.length : null,
-  });
-  const name =
-    draft.dayLabel ||
-    liftDayTitle(draft.prescription?.dayName ?? "").title ||
-    "Workout in progress";
-  const empty = emptyWorkoutDraftSession(draft);
-  if (empty)
-    return bar(
-      name,
-      `/empty-workout?session=${encodeURIComponent(empty)}&${RESUME_PARAM}=1`
-    );
-  const routineId = draftRoutineId(draft);
-  if (routineId) {
-    const routine = routines.get(routineId);
-    return routine
-      ? bar(
-          routine.name,
-          `/routine/${encodeURIComponent(routineId)}?${RESUME_PARAM}=1`
-        )
-      : null;
-  }
-  return typeof draft.dayIndex === "number" && draft.dayIndex >= 0
-    ? bar(name, `/program?day=${draft.dayIndex}&${RESUME_PARAM}=1`)
-    : null;
+    progress: total > 0 ? done / total : null,
+  };
 }
 
-/** The session that waits, a run before a workout, or nothing. */
+/** The session that waits, a run before a workout, or nothing. The workout
+ *  is one Resume can open (`useWorkoutToResume`). */
 export function sessionBar(
-  {
-    run,
-    drafts,
-    routines,
-  }: Pick<SessionsInFlight, "run" | "drafts" | "routines">,
+  { run, workout }: { run: Run | null; workout: SessionInProgress | null },
   now: number
 ): SessionBar | null {
   if (run) return runBar(run, now);
-  const newest = drafts
-    .filter((d) => !d.completionPending)
-    .sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))[0];
-  return newest ? draftBar(newest, routines) : null;
+  return workout && workoutBar(workout);
 }

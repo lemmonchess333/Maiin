@@ -85,12 +85,10 @@ import {
   subscribeQueuedWrites,
 } from "@/lib/offlineQueue";
 import {
-  emptyWorkoutInProgress,
-  liftInProgress,
   resumableWorkout,
-  routineInProgress,
   runInProgress,
   storedRunName,
+  workoutInProgress,
 } from "@/lib/sessionsInFlight";
 import { isRunDayComplete } from "@/lib/scheduledRunCompletion";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
@@ -241,16 +239,11 @@ export default function TrainingPlan() {
     inFlight.routines
   );
   const workoutStrip =
-    unfinished?.kind === "programme"
-      ? liftInProgress(
-          unfinished,
-          programState?.workouts[unfinished.dayIndex]?.dayName ?? "Workout"
-        )
-      : unfinished?.kind === "routine"
-        ? routineInProgress(unfinished)
-        : unfinished?.kind === "empty"
-          ? emptyWorkoutInProgress(unfinished)
-          : null;
+    unfinished &&
+    workoutInProgress(
+      unfinished,
+      (dayIndex) => programState?.workouts[dayIndex]?.dayName ?? "Workout"
+    );
   const runStrip = inFlight.run
     ? runInProgress(
         inFlight.run,

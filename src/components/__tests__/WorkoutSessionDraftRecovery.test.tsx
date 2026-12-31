@@ -107,7 +107,7 @@ import { workoutCompletionDayIdentity } from "@/lib/workoutCompletion";
 import { addLocalDays, localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { openLiftActivity } from "@/lib/liftActivityLink";
 import { listWorkoutDrafts } from "@/hooks/useWorkoutDraft";
-import { resumableWorkout, routineInProgress } from "@/lib/sessionsInFlight";
+import { resumableWorkout, workoutInProgress } from "@/lib/sessionsInFlight";
 import { sessionDayContext } from "@/features/program/sessionDay";
 import { flushQueue, getQueueLength, unsyncedCounts } from "@/lib/offlineQueue";
 import {
@@ -1105,7 +1105,9 @@ describe("a routine's workout, resumed from the In progress strip", () => {
       sessionDayContext(null, null),
       new Map([["r1", { id: "r1", ...ROUTINE }]])
     );
-    return workout?.kind === "routine" ? routineInProgress(workout) : null;
+    return workout?.kind === "routine"
+      ? workoutInProgress(workout, () => "")
+      : null;
   }
 
   beforeEach(() => {

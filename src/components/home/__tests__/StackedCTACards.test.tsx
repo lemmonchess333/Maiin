@@ -73,7 +73,7 @@ vi.mock("@/hooks/useCountUp", function () {
 });
 
 import StackedCTACards from "../StackedCTACards";
-import { routineInProgress } from "@/lib/sessionsInFlight";
+import { workoutInProgress } from "@/lib/sessionsInFlight";
 import type {
   RestDayOffer,
   TodayLift,
@@ -937,12 +937,16 @@ describe("StackedCTACards — a session under way", function () {
       {
         ...liftDay(),
         inProgressElsewhere: [
-          routineInProgress({
-            routineId: "r1",
-            name: "Arms",
-            sets: 1,
-            elapsedSeconds: 640,
-          }),
+          workoutInProgress(
+            {
+              kind: "routine",
+              routineId: "r1",
+              name: "Arms",
+              sets: 1,
+              elapsedSeconds: 640,
+            },
+            () => ""
+          ),
         ],
       },
       navigate

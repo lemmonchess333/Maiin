@@ -4,6 +4,7 @@ import {
   programmeDraftIdentity,
   type SessionDayContext,
 } from "@/features/program/sessionDay";
+import { programmeDraftPlace } from "@/features/program/programmeDraft";
 import {
   draftRoutineId,
   routineDraftIdentity,
@@ -116,6 +117,37 @@ export type ResumableWorkout =
   | ({ kind: "routine" } & ResumableRoutine)
   | ({ kind: "empty" } & ResumableEmptyWorkout);
 
+/** The workout a draft was kept from, by the page that carries it on. */
+export type KeptWorkout =
+  | { kind: "programme"; dayIndex: number }
+  | { kind: "routine"; routineId: string }
+  | { kind: "empty"; sessionId: string };
+
+/** Which workout a draft was kept from. Whether Resume would still open it
+ *  as it was left is `resumableWorkout`'s question. */
+export function keptWorkout(
+  draft: Pick<WorkoutDraft, "identity" | "dayIndex">
+): KeptWorkout {
+  const sessionId = emptyWorkoutDraftSession(draft);
+  if (sessionId) return { kind: "empty", sessionId };
+  const routineId = draftRoutineId(draft);
+  if (routineId) return { kind: "routine", routineId };
+  return { kind: "programme", dayIndex: draft.dayIndex };
+}
+
+/** Where Resume goes: the workout's own page, which carries on with it
+ *  without asking again. */
+export function workoutResumeTarget(workout: KeptWorkout): string {
+  switch (workout.kind) {
+    case "programme":
+      return `/program?day=${workout.dayIndex}&${RESUME_PARAM}=1`;
+    case "routine":
+      return `/routine/${encodeURIComponent(workout.routineId)}?${RESUME_PARAM}=1`;
+    case "empty":
+      return emptyWorkoutResumeTarget(workout.sessionId);
+  }
+}
+
 /** The saved routines the drafts were kept from, as they are now, by id
  *  (`useSessionsInFlight`). A routine deleted since is absent. */
 export type RoutinesInFlight = ReadonlyMap<string, RoutineLayout>;
@@ -200,26 +232,22 @@ function programmeDraftResumable(
   const day = programState.workouts?.[draft.dayIndex];
   if (!day || day.completed || day.skipped) return null;
 
-  if (draft.identity.startsWith("v1|gym:")) {
-    const [, scope, epoch, dayPart, dayName] = draft.identity.split("|");
-    const gymProfileId = scope?.slice("gym:".length);
-    if (
-      gymProfileId &&
-      epoch === `e${programState.weekNumber}` &&
-      dayPart === `d${draft.dayIndex}` &&
-      dayName === day.dayName
-    ) {
-      return {
-        dayIndex: draft.dayIndex,
-        variant: "full",
-        gymProfileId,
-        ...draftProgress(draft),
-      };
-    }
-    return null;
-  }
+  const place = programmeDraftPlace(draft.identity);
+  if (!place) return null;
+  if (place.gymProfileId)
+    // Named by the gym's own lifts, which only its session builds, so the
+    // week and the day are what there is to match.
+    return place.weekNumber === programState.weekNumber &&
+      place.dayIndex === draft.dayIndex &&
+      place.dayName === day.dayName
+      ? {
+          dayIndex: draft.dayIndex,
+          variant: "full",
+          gymProfileId: place.gymProfileId,
+          ...draftProgress(draft),
+        }
+      : null;
 
-  if (!draft.identity.startsWith("v1|programme")) return null;
   const variant = VARIANTS.find(
     (v) =>
       programmeDraftIdentity(
@@ -274,15 +302,22 @@ export function resumableLift(
  * The workout under way, or null: the newest draft Resume can open, a
  * programme day's or a saved routine's. One workout is offered at a time,
  * as one is done at a time.
+ *
+ * `programState` is null with no plan, whose days are passed over, and
+ * undefined for a plan that has not been read: a programme day's draft then
+ * stands unanswered, and nothing older is offered in its place.
  */
 export function resumableWorkout(
   drafts: readonly WorkoutDraft[],
-  programState: Pick<ProgramState, "workouts" | "weekNumber"> | null,
+  programState:
+    Pick<ProgramState, "workouts" | "weekNumber"> | null | undefined,
   context: SessionDayContext,
   routines: RoutinesInFlight
 ): ResumableWorkout | null {
   for (const draft of newestFirst(drafts)) {
     if (draft.completionPending) continue;
+    if (programState === undefined && programmeDraftPlace(draft.identity))
+      return null;
     const lift = programState
       ? programmeDraftResumable(draft, programState, context)
       : null;
@@ -300,41 +335,22 @@ export function resumableWorkout(
   return null;
 }
 
-export function liftInProgress(
-  lift: ResumableLift,
-  name: string
+/** The workout under way, as the strip and the bar show it. `dayName` is
+ *  what the plan's week calls a day ("Pull B"). */
+export function workoutInProgress(
+  workout: ResumableWorkout,
+  dayName: (dayIndex: number) => string
 ): SessionInProgress {
   return {
     sport: "lift",
-    name,
-    ...progressOf(lift),
-    resumeTarget: `/program?day=${lift.dayIndex}&${RESUME_PARAM}=1`,
-  };
-}
-
-/** A routine's workout under way: Resume opens the routine's page, which
- *  carries on without asking again. */
-export function routineInProgress(
-  routine: ResumableRoutine
-): SessionInProgress {
-  return {
-    sport: "lift",
-    name: routine.name,
-    ...progressOf(routine),
-    resumeTarget: `/routine/${encodeURIComponent(routine.routineId)}?${RESUME_PARAM}=1`,
-  };
-}
-
-/** An empty workout under way: Resume opens its page, which carries on
- *  without asking again. */
-export function emptyWorkoutInProgress(
-  workout: ResumableEmptyWorkout
-): SessionInProgress {
-  return {
-    sport: "lift",
-    name: EMPTY_WORKOUT_NAME,
+    name:
+      workout.kind === "programme"
+        ? dayName(workout.dayIndex)
+        : workout.kind === "routine"
+          ? workout.name
+          : EMPTY_WORKOUT_NAME,
     ...progressOf(workout),
-    resumeTarget: emptyWorkoutResumeTarget(workout.sessionId),
+    resumeTarget: workoutResumeTarget(workout),
   };
 }
 

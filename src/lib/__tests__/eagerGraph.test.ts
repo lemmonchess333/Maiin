@@ -392,10 +392,18 @@ describe("on-demand exercise guides", () => {
 });
 
 describe("signed-in app chrome (Layout)", () => {
-  it("watches in-flight sessions without pulling the exercise catalogue or form-art cutouts", () => {
+  it("watches in-flight sessions without pulling the exercise catalogue, form-art cutouts or the resume rule", () => {
     const graph = eagerGraph(resolve(SRC, "components/Layout.tsx"));
     expect(graph.has(resolve(SRC, "hooks/useSessionsInFlight.ts"))).toBe(true);
-    for (const path of ["lib/exercises.ts", "lib/formArtCutouts.ts"]) {
+    expect(graph.has(resolve(SRC, "hooks/useWorkoutToResume.ts"))).toBe(true);
+    for (const path of [
+      "lib/exercises.ts",
+      "lib/formArtCutouts.ts",
+      // What the bar over the tabs asks once a workout waits: the run
+      // templates and the plan's repairs come with it.
+      "lib/workoutToResume.ts",
+      "lib/workoutTemplates.ts",
+    ]) {
       const chain = graph.get(resolve(SRC, path));
       expect(
         chain ? chain.join("\n    → ") : null,

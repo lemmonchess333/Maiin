@@ -3074,6 +3074,21 @@ export default function Run() {
     dispatch({ type: "CANCEL_ACQUIRING" });
   }, [gps, profile]);
 
+  /* Throws the run on screen away: the one path every Discard here takes.
+     The page can draw again before the move to Home takes it down (the
+     clock stopping is enough), and the backup is written on that draw. So
+     the writer is retired first (`writeSnapshot` keeps nothing without a
+     start), or it would keep the run just thrown away. */
+  const discardRun = () => {
+    startedAtRef.current = null;
+    timer.pause();
+    gps.stop();
+    wakeLock.release();
+    if (profile?.uid) discardStoredSession(profile.uid, identityRef.current);
+    replaceManualDistanceDraft(null);
+    navigate("/");
+  };
+
   if (locked && (phase === "active" || phase === "paused")) {
     const unlockScreen = () => {
       lastLockTapRef.current = 0;
@@ -3497,15 +3512,7 @@ export default function Run() {
                   haptic("finish");
                   finishRun(distance);
                 }}
-                onDiscard={() => {
-                  // A draft reset can render before navigation unmounts Run.
-                  // Retire the writer before clearing the discarded checkpoint.
-                  startedAtRef.current = null;
-                  if (profile?.uid)
-                    discardStoredSession(profile.uid, identityRef.current);
-                  replaceManualDistanceDraft(null);
-                  navigate("/");
-                }}
+                onDiscard={discardRun}
               />
             </div>
           )}
@@ -3763,18 +3770,7 @@ export default function Run() {
                     onDiscard={() => {
                       if (invalidReasonNow() !== null) {
                         haptic("medium");
-                        timer.pause();
-                        gps.stop();
-                        wakeLock.release();
-                        // Phase B3: clear the persisted snapshot so a
-                        // discarded sub-threshold run doesn't reappear in
-                        // the chooser on next /run open.
-                        if (profile?.uid)
-                          discardStoredSession(
-                            profile.uid,
-                            identityRef.current
-                          );
-                        navigate("/");
+                        discardRun();
                       } else {
                         haptic("warning");
                         setShowDiscardConfirm(true);
@@ -3843,14 +3839,7 @@ export default function Run() {
           onConfirm={() => {
             haptic("heavy");
             setShowDiscardConfirm(false);
-            timer.pause();
-            gps.stop();
-            wakeLock.release();
-            // Phase B3: clear so the discarded run doesn't get
-            // resurrected by the chooser on next mount.
-            if (profile?.uid)
-              discardStoredSession(profile.uid, identityRef.current);
-            navigate("/");
+            discardRun();
           }}
           onCancel={() => setShowDiscardConfirm(false)}
         />

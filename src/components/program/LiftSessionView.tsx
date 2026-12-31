@@ -4,7 +4,7 @@ import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { DURATION_FAST, DURATION_INSTANT, EASE_OUT } from "@/lib/motion";
 import { menuAtPoint } from "@/lib/menuPlacement";
 import { buildTimeBudgetSession } from "@/features/program/liftTimeBudget";
-import { liftInProgress } from "@/lib/sessionsInFlight";
+import { workoutInProgress } from "@/lib/sessionsInFlight";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import {
@@ -538,12 +538,11 @@ export default function LiftSessionView({
   const liftStripOnCard =
     resumable !== null && !isViewingHistory && resumable.dayIndex === idx;
   const liftStrip = resumable
-    ? liftInProgress(
-        resumable,
+    ? workoutInProgress({ kind: "programme", ...resumable }, (dayIndex) =>
         liftDayNameIn(
           programState.workouts.map((w) => w.dayName),
-          resumable.dayIndex,
-          programState.workouts[resumable.dayIndex].dayName
+          dayIndex,
+          programState.workouts[dayIndex].dayName
         )
       )
     : null;
