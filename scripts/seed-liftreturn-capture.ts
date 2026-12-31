@@ -22,7 +22,7 @@
  * suppress the very sheet this seed exists to photograph, since the lift
  * surface stands down when the run side is speaking about the same lapse.
  *
- * It also stages the runner's twin, `RunReturnSheet`: a free runner (no
+ * It also stages the runner's twin, `RunReturnHero`: a free runner (no
  * race, so the fell-behind sheet has nothing to say) whose last run is
  * RUN_DAYS_AWAY back, which the large-text and axe captures open on Home.
  *

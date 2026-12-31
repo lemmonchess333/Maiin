@@ -1,9 +1,6 @@
-import StageReturnSheet, { type StageReturnProps } from "./StageReturnSheet";
+import StageReturnHero, { type StageReturnProps } from "./StageReturnHero";
 import { ladderPlace } from "@/features/program/ladderChoice";
-import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
-/** The free runner's first day back. The assessment belongs to Home.
- * Selection and preview stay here. Only Start can enter the GPS flow. */
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { Check } from "lucide-react";
 import RunReturnFrame from "./RunReturnFrame";
@@ -16,15 +13,18 @@ import { haptic } from "@/lib/haptic";
 import { isRunWalkTemplateId, RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { runSessionAbout } from "@/lib/runSessionAbout";
 import { HOME_PHOTOS, runPhoto } from "@/lib/homePhotos";
-import { localDateString } from "@/lib/dateHelpers";
+import {
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
 import { RETURN_RUN_TEMPLATE_ID } from "@/features/program/runReturn";
 import {
   track as trackLifecycleEvent,
   type ReturnChoice,
 } from "@/lib/lifecycleAnalytics";
 
-interface RunReturnSheetProps {
-  open: boolean;
+interface RunReturnHeroProps {
   onClose: () => void;
   onEasyRun: (templateId: string) => void;
   daysAway: number;
@@ -38,11 +38,13 @@ interface RunReturnSheetProps {
 const template = (id?: string) => RUN_TEMPLATES.find((run) => run.id === id);
 const short = template(RETURN_RUN_TEMPLATE_ID)!;
 
-export default function RunReturnSheet(
+/** The free runner's first day back. The assessment belongs to Home.
+ * Selection and preview stay here. Only Start can enter the GPS flow. */
+export default function RunReturnHero(
   props:
-    | RunReturnSheetProps
+    | RunReturnHeroProps
     | StageReturnProps
-    | (RunReturnSheetProps & StageReturnProps)
+    | (RunReturnHeroProps & StageReturnProps)
 ) {
   if (
     "onStart" in props &&
@@ -53,7 +55,7 @@ export default function RunReturnSheet(
         localWeekKey(parseLocalDate(props.todayKey))
       ))
   ) {
-    return <StageReturnSheet {...props} />;
+    return <StageReturnHero {...props} />;
   }
   // A changed day or prescription voids the preview, including after a sync.
   return (
@@ -65,7 +67,6 @@ export default function RunReturnSheet(
 }
 
 function ReturnOffer({
-  open,
   onClose,
   onEasyRun,
   daysAway,
@@ -74,13 +75,10 @@ function ReturnOffer({
   firstName,
   todayKey = localDateString(),
   lastRunTemplateId,
-}: RunReturnSheetProps) {
+}: RunReturnHeroProps) {
   const [shortSelected, setShortSelected] = useState(false);
   const [preview, setPreview] = useState(false);
   const settled = useRef(false);
-  useEffect(() => {
-    if (open) settled.current = false;
-  }, [open]);
   const reduce = useReducedMotion();
   const scope = useId();
   const scheduled = template(planned?.id);
@@ -118,12 +116,9 @@ function ReturnOffer({
   };
   const photoMotion = { duration: reduce ? 0 : 0.578, ease: EASE_OUT };
   const back = () => setPreview(false);
-  const closeSheet = () => close("dismissed");
   return (
     <RunReturnFrame
-      open={open}
-      onClose={closeSheet}
-      description="Choose your first run back"
+      duration={!compare && !walks ? defaultRun.estimatedDuration : undefined}
       firstName={firstName}
       daysAway={daysAway}
       lastRunTemplateId={lastRunTemplateId}
@@ -135,44 +130,29 @@ function ReturnOffer({
               photo: selected.photo,
               layoutId: reduce ? undefined : scope + selected.id,
               transition: photoMotion,
-              back,
+              onClose: () => close("dismissed"),
             }
           : undefined
       }
-      footer={
-        <>
-          <Button
-            fullWidth
-            variant="neutral"
-            size="lg"
-            onClick={() => {
-              if (compare && !preview) {
-                setPreview(true);
-                return;
-              }
-              close(
-                selected.id === short.id || !compare
-                  ? "easy_run"
-                  : "acknowledge",
-                true
-              );
-            }}
-          >
-            {compare
-              ? `${preview ? "Start" : "Preview"} ${selected.name}`
-              : walks
-                ? `Start ${selected.name}`
-                : "Start with an easy run"}
-          </Button>
-          <Button
-            fullWidth
-            variant="ghost"
-            onClick={preview ? back : () => close("skip")}
-          >
-            {preview ? "Back to choices" : "Not now"}
-          </Button>
-        </>
-      }
+      action={{
+        label: compare
+          ? `${preview ? "Start" : "Preview"} ${selected.name}`
+          : walks
+            ? `Start ${selected.name}`
+            : "Start easy run",
+        isPreview: compare && !preview,
+        onPress: () => {
+          if (compare && !preview) {
+            setPreview(true);
+            return;
+          }
+          close(
+            selected.id === short.id || !compare ? "easy_run" : "acknowledge",
+            true
+          );
+        },
+        onSecondary: preview ? back : () => close("skip"),
+      }}
     >
       {preview ? (
         <p className="text-base text-pretty">
@@ -239,17 +219,13 @@ function ReturnOffer({
             );
           })}
         </div>
-      ) : (
-        <p className="text-sm text-muted-foreground text-pretty">
+      ) : walks ? (
+        <p className="text-sm text-foreground text-pretty">
           <InlineNumerals>
-            {walks
-              ? `Pick up with ${selected.name}. ${runSessionAbout(defaultRun).what}`
-              : defaultRun.id === short.id
-                ? `A short, easy run is a good way back in: ${defaultRun.estimatedDuration} minutes at a pace you could talk at.`
-                : `Your plan starts you back easy: ${defaultRun.estimatedDuration} minutes at a pace you could talk at.`}
+            {`Pick up with ${selected.name}. ${runSessionAbout(defaultRun).what}`}
           </InlineNumerals>
         </p>
-      )}
+      ) : null}
     </RunReturnFrame>
   );
 }

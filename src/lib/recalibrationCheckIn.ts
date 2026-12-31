@@ -2,7 +2,7 @@
  * Proactive recalibration moments (D7).
  *
  * Goal/days/injuries DRIFT over a season, while return-from-gap prompts are
- * owned by `LiftReturnSheet` and `RunReturnSheet`. This invites a gentle,
+ * owned by `LiftReturnSheet` and `RunReturnHero`. This invites a gentle,
  * per-block check-in every 4 weeks (a mesocycle boundary) with a per-seam
  * `tipKey` so each boundary can surface once even after an earlier one was
  * dismissed.

@@ -2088,6 +2088,27 @@ html.launching [data-launch-home] [data-brand-mark] {
     );
   }
 }
+/* The trail spans both themes. Leave some of the path above the words
+   when the header wraps and the run choices grow at large text sizes.
+   The dark header needs the same clearance as daylight over a bright sky. */
+@media (max-width: 767px) {
+  [data-run-return] .photo-hero {
+    --header-extra: max(0px, var(--cover-top, 0px) - 88px - var(--safe-top));
+    padding-top: clamp(108px, 22svh, 168px);
+  }
+  [data-run-return] .photo-hero > .photo-hero__photo > img {
+    top: var(--header-extra);
+    height: calc(
+      100% - var(--header-extra) - max(0px, var(--cover-words, 0px) - 240px)
+    );
+    mask-image: linear-gradient(
+      transparent,
+      black min(64px, var(--header-extra)),
+      black calc(100% - 72px),
+      transparent
+    );
+  }
+}
 /* The hero is white, so a round button on it is the page's grey. */
 .photo-hero[data-daylight] .hero-look {
   background: hsl(var(--muted));
