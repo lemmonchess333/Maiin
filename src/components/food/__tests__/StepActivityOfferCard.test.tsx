@@ -149,6 +149,21 @@ describe("where it reads steps at all", () => {
     }
   });
 
+  it("shows a fallback only when the phone has no step target to offer", () => {
+    const view = () => (
+      <StepActivityOffer targets={FORMULA}>Other suggestion</StepActivityOffer>
+    );
+    const { rerender } = render(view());
+    expect(screen.getByText("Your steps say Active")).toBeVisible();
+    expect(screen.queryByText("Other suggestion")).toBeNull();
+    h.offer = null;
+    rerender(view());
+    expect(screen.getByText("Other suggestion")).toBeVisible();
+    h.native = false;
+    rerender(view());
+    expect(screen.getByText("Other suggestion")).toBeVisible();
+  });
+
   /* Under the day's card on Food, and only today's: it speaks of now.
      Food.dayHero.test.tsx draws the page and finds the offer there; this
      holds the order the three stand in, and that each is mounted once. */
@@ -159,7 +174,10 @@ describe("where it reads steps at all", () => {
     );
     /* Under the plan's offer and the race build's: one question at a time. */
     expect(page.replace(/\s+/g, " ")).toContain(
-      "{isToday && ( <PlanLevelOffer targets={dailyTargets}> <RaceCutOffer targets={dailyTargets}> <StepActivityOffer targets={dailyTargets} />"
+      "if (!isToday) return children; return ( <PlanLevelOffer targets={targets}> <RaceCutOffer targets={targets}> <StepActivityOffer targets={targets}>{children}</StepActivityOffer>"
+    );
+    expect(page.replace(/\s+/g, " ")).toContain(
+      "<DiaryPrompt isToday={isToday} targets={dailyTargets}> <FoodProOffer"
     );
     expect(page.match(/<StepActivityOffer\b/g)).toHaveLength(1);
   });

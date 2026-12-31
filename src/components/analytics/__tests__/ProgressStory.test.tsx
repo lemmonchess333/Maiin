@@ -1,7 +1,6 @@
 /**
- * The story Progress opens with, drawn: its claim is the screen's largest
- * text, every number opens where it came from, and the picture says in
- * words what it shows.
+ * The overview shows the comparison, links to the underlying sessions
+ * and names what the muscle map represents.
  */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -56,7 +55,7 @@ function draw(
 }
 
 describe("ProgressStory", () => {
-  it("leads with the claim, its word in the sport's colour", () => {
+  it("leads with the actual lift count and labels the map", () => {
     draw({
       workouts: lifts([
         ["Bench Press", 65, 8],
@@ -65,19 +64,57 @@ describe("ProgressStory", () => {
     });
     const [claim, rows] = screen.getAllByRole("heading", { level: 2 });
     expect(rows).toHaveTextContent("What went up");
-    expect(claim).toHaveTextContent("You’re stronger than a month ago");
-    // As large as the page's own title, and the largest text under it.
-    expect(claim.className).toMatch(/\btext-h1\b/);
-    expect(within(claim).getByText("stronger").className).toMatch(/lifting/);
+    expect(claim).toHaveTextContent("Last 4 weeks");
+    const summary = screen.getByRole("region", { name: "Last 4 weeks" });
+    expect(summary).toHaveTextContent("2 of 2 Lifts improved");
+    expect(summary).not.toHaveTextContent(/stronger|further/i);
+    expect(summary.querySelector(".text-h1")).toHaveTextContent("2 of 2");
+    expect(summary.querySelector(".text-lifting-strong")).toBeNull();
     expect(
       screen.getByRole("img", {
-        name: /^The muscles the lifts that went up work/,
+        name: /^Muscles used by the lifts that improved/,
       })
     ).toBeInTheDocument();
     const [bench] = within(screen.getByRole("list")).getAllByRole("link");
     expect(bench).toHaveAttribute("href", "/history/exercise/Bench%20Press");
     // Read aloud, the arrow is a word.
     expect(bench).toHaveTextContent(/60 to 65 kg$/);
+  });
+
+  it("keeps the record distance and date beside the lift count, including its comparison link", () => {
+    draw({
+      workouts: lifts([
+        ["Bench Press", 65, 8],
+        ["Barbell Row", 55, 8],
+      ]),
+      runs: [
+        ...daysOn(83, 9, [2]).map((n) => ran(n, 4.2, 370)),
+        ran(3, 5, 375, { activityType: "long" }),
+      ],
+    });
+    const summary = screen.getByRole("region", { name: "Last 4 weeks" });
+    expect(summary).toHaveTextContent("2 of 2 Lifts improved");
+    expect(summary).toHaveTextContent("5.0 km Longest run · 20 Dec");
+    expect(screen.getByRole("link", { name: /Longest run/ })).toHaveAttribute(
+      "href",
+      "/run/run-3"
+    );
+  });
+
+  it("keeps a first-session comparison distinct from a four-week result", () => {
+    draw({
+      workouts: [
+        lifted(19, BASE),
+        lifted(12, BASE),
+        lifted(2, [
+          ["Bench Press", 65, 8],
+          ["Barbell Row", 55, 8],
+        ]),
+      ],
+    });
+    const summary = screen.getByRole("region", { name: "Highlights" });
+    expect(summary).toHaveTextContent("2 of 2 Lifts improved since starting");
+    expect(summary).not.toHaveTextContent("Last 4 weeks");
   });
 
   it("opens every session from the picture of weeks", () => {
@@ -119,7 +156,7 @@ describe("ProgressStory", () => {
     expect(screen.queryByRole("heading")).toBeNull();
     const front = screen.getByTestId("story-body-waiting-front");
     expect(front.querySelector('[data-tier]:not([data-tier=""])')).toBeNull();
-    // The light comes with the lit muscles, never before.
+    // The resting map uses the same layout as the result.
     expect(container.querySelector(".story-light")).toBeNull();
   });
 
@@ -137,7 +174,10 @@ describe("ProgressStory", () => {
     };
     const { container, unmount } = draw(up, { arrived: true });
     expect(screen.getByTestId("story-body-waiting-front")).toBeInTheDocument();
-    expect(container.querySelector(".story-light.part-in")).not.toBeNull();
+    expect(
+      screen.getByTestId("story-body-front").closest(".part-in")
+    ).not.toBeNull();
+    expect(container.querySelector(".story-light")).toBeNull();
     // A return to the page, already read, stands as it is.
     unmount();
     const back = draw(up);

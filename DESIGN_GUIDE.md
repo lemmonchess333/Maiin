@@ -178,7 +178,7 @@ takes it.
 | -------------- | --------- | ----------- | ----------------------------------------------------------- |
 | `text-display` | 48 px     | 1.00        | Hero KPI figures                                            |
 | `text-hero`    | 36 px     | 1.08        | Train's session card, a race's hero                         |
-| `text-h1`      | 32 px     | 1.125       | Page titles (`PageShell`, setup), Progress's headline       |
+| `text-h1`      | 32 px     | 1.125       | Page titles (`PageShell`, setup), Progress's figures        |
 | `text-h2`      | 25 px     | 1.20        | Secondary hero titles (Train Up next)                       |
 | `text-h3`      | 20 px     | 1.25        | Page section headings (`SectionHeading` `page`)             |
 | `text-body`    | 17 px     | 1.40        | Body copy, card/sheet headings (`SectionHeading` `compact`) |
@@ -298,12 +298,16 @@ Three pages, checking the inbox, the health agreement and Your streak,
 have the purple behind their top (`page-light`). Never on a card of the
 person's data.
 
-**Three things have a light behind them** (§14bb), all soft: the body Progress
-opens with (`story-light`), only while its muscles are lit; the one point chosen
-on a lift's line; and the photo on a profile (`profile-light`), in the colours
-of the ring round it. Each says "this is what is being shown", so there is never
-one on something that waits, and never two on a screen. No other hero or figure
-takes one (DS6 stands).
+**Two details have a light behind them** (§14bb). The selected point on a
+lift’s line and the profile photo (`profile-light`) can each have a soft light,
+with at most one per screen. Keep muscle maps on a plain background so the
+colour reads as the muscles worked.
+
+**Progress opens with the comparison itself.** When both lists are available
+and most lifts improved, show the count and any running result beside the
+muscle map. Use neutral type, label the time window, and give each result
+once before the detailed comparisons. Stack the map below at larger text
+sizes. The loading state reserves the same space.
 
 **A run is a circle and a lift is a diamond** wherever small marks stand for
 sessions (`SportMark`), the diamond inside a circle for a day with both. The
@@ -399,7 +403,7 @@ is visible. Keep the original full-page timing for comparisons.
 - **Shorter lift** keeps the drawings in place while the set bars and selector travel for 335 ms. The solid pill clips a second copy of its labels so they stay legible as it moves. Only the original labels enter the accessibility tree. Wrapped controls keep their usual layout.
 - **Progress → Body** keeps dated chest, waist and hip entries private to the account. Only draw bands for readings the person entered. A chart selection sticks to a date until changed. Latest returns to the most recent reading. Respect the hidden weight preference throughout.
 - **First week** uses the first lift medal after a successful save. Its 540 ms reveal and 850 ms reflection play once per appearance. Weekly review fans out the actual session covers over 610 ms with 55 ms between starts, then settles them into the row in 550 ms.
-- **Social** uses event photography on the ticket. Keep member photos on their own posts. Open the ticket in 450 ms and change its tab in 300 ms. Use the hand for Props and keep Cheer anonymous. With reduced motion, show the result immediately.
+- **Social** keeps dates on the race photographs in Together. A race opens on its full photograph, with the date under the countdown. Keep member photos on their own posts. Open the photograph in 450 ms and change its tab in 300 ms. Use the hand for Props and keep Cheer anonymous. With reduced motion, show the result immediately.
 
 ### Training, diary and sharing interactions
 

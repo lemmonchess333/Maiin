@@ -145,6 +145,8 @@ describe("Preview a shorter lift", () => {
       />
     );
     expect(screen.getByRole("radio", { name: "Usual" })).toBeChecked();
+    // A saved shorter session still needs its differences on first open.
+    expect(screen.getByRole("list")).toBeVisible();
     expect(
       screen.queryByRole("radio", { name: "Full" })
     ).not.toBeInTheDocument();
@@ -166,8 +168,10 @@ describe("Preview a shorter lift", () => {
     );
     const full = screen.getByRole("radio", { name: "Full" });
     expect(full).toBeChecked();
-    const originalRows = screen.getAllByRole("listitem");
+    expect(screen.queryByRole("list")).toBeNull();
+    const originalRows = screen.getAllByRole("listitem", { hidden: true });
     expect(originalRows).toHaveLength(day.exercises.length);
+    expect(originalRows[0]).not.toBeVisible();
     expect(within(originalRows[4]).getByText("4 sets")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
       "About 43 min · 20 working sets"
@@ -178,9 +182,11 @@ describe("Preview a shorter lift", () => {
     );
     const rows = screen.getAllByRole("listitem");
     expect(rows[4]).toBe(originalRows[4]);
+    expect(rows[0]).toBeVisible();
     expect(within(rows[0]).getByText("4 sets")).toBeInTheDocument();
     expect(within(rows[4]).getByText("Skipped")).toBeInTheDocument();
     fireEvent.click(full);
+    expect(screen.queryByRole("list")).toBeNull();
     expect(screen.queryByText("Use 17 min today")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "17 min" }));
     expect(start).not.toHaveBeenCalled();

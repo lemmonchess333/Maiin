@@ -52,7 +52,7 @@ it("keeps sample review sessions and race dates in the tour", () => {
   click(/Full Body A/);
   expect(screen.getByText(/1,620 kg lifted/)).toBeInTheDocument();
   click(/Back to tour/);
-  click(/Race ticket/);
+  click(/Race day/);
   fireEvent.click(screen.getByText("Sun 25 Apr"));
   expect(screen.getByRole("status")).toHaveTextContent("25 April 2027");
 });

@@ -33,6 +33,12 @@ export default function SessionLengthPreview({
   if (choices.length < 2) return null;
   const plan = choices.find((p) => p.variant === pick) ?? choices[0];
   const changed = plan !== choices[0];
+  // The full programme is already just below, with weights and reps.
+  // Keep the preview when a shorter session changes what will be done.
+  const preview =
+    changed ||
+    plan.trim.droppedExercises.length > 0 ||
+    plan.trim.reducedSets.length > 0;
   const minutes = plan.estimatedMinutes;
   // Match by slot, falling back to exercise id in order for old plans.
   const remaining = [...plan.exercises];
@@ -72,7 +78,7 @@ export default function SessionLengthPreview({
       />
       {/* Keep names full width when enlarged type leaves too little space
           between the picture and the set count. The same bars stay mounted. */}
-      <ul className="@container space-y-2">
+      <ul hidden={!preview} className="@container space-y-2">
         {rows.map(({ ex, sets }, i) => (
           <li
             key={ex.instanceId ?? i}
