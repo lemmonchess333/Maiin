@@ -77,7 +77,6 @@ describe("HybridLoadCard", () => {
         runs={runs}
         todayKey={TODAY}
         programState={{
-          goal: "recomp",
           currentPhase: "Taper",
           weekNumber: 8,
           splitType: "upper_lower",

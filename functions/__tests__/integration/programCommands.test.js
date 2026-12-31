@@ -51,7 +51,6 @@ function programRef() {
 
 function seedState() {
   return {
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 5,
     splitType: "upper_lower",

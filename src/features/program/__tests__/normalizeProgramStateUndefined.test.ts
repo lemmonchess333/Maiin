@@ -32,7 +32,6 @@ import { normalizeProgramState } from "../programTypes";
 import type { ProgramState } from "../programTypes";
 
 const baseState: ProgramState = {
-  goal: "recomp",
   currentPhase: "base",
   weekNumber: 1,
   splitType: "full_body",
@@ -88,7 +87,6 @@ describe("normalizeProgramState — undefined-field hygiene (issue #845)", () =>
     // two (legitimate defaults) but NOT introduce undefined
     // primaryGoal.
     const partial = {
-      goal: "cut",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "full_body",

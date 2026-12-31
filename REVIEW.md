@@ -76,7 +76,7 @@ Any of those is important, however small the diff.
 ### R03. A write to a field that has copies or derived fields
 
 - **Trigger:** paths `src/**/*.{ts,tsx}`; not `**/__tests__/**` `src/test/**`; added `/(Guarded|\.set|\.update|setDoc|updateDoc|batch\.\w+|(tx|transaction)\.\w+)\s*\(.*\b(programState|raceGoal|runMode|nutritionPhase|goalWeight|weeklyRate)\b/` `/["'](program(State)?|raceGoal|runMode|nutritionPhase|goalWeight|weeklyRate)(\.[\w.]+)?["']\s*:/` `/^\s*(raceGoal|runMode|nutritionPhase|goalWeight|weeklyRate)\s*:\s*[^,;]+,?\s*$/`
-- **Check:** List the readers of the field that read it from somewhere else, then write every copy in the same write: `programState` into `profile.program.*`, `raceGoal` with its `runMode`, a goal or rate change with the nutrition phase. Nothing is left stale for something else to reconcile later.
+- **Check:** List the readers of the field that read it from somewhere else, then write every copy in the same write: a plan save with the profile fields it sets, `raceGoal` with its `runMode`, a goal or rate change with the nutrition phase. Nothing is left stale for something else to reconcile later.
 - **Behind:** `5caad0636`, `e1b029604` (the editor wrote `programState.goal`, macros read `profile.program.goal`), `3087ac5dc` (`raceGoal` without `runMode`), #925 (`4db6cb7cd`).
 
 ### R04. A rule that lives on both the client and the server

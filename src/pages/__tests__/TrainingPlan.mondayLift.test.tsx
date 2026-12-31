@@ -118,7 +118,6 @@ function plan(liftDays: number) {
     })),
   } as unknown as UserProfile;
   h.programState = {
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 3,
     liftWeekKey: weekKey,

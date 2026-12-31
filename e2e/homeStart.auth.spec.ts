@@ -105,7 +105,6 @@ async function lifterOnWednesday(
       .collection("programState")
       .doc("current")
       .set({
-        goal: "recomp",
         currentPhase: "base",
         weekNumber: 1,
         splitType: "upper_lower",

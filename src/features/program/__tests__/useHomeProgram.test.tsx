@@ -130,7 +130,6 @@ beforeEach(() => {
   };
   h.state = homeProgramSnapshot(
     {
-      goal: "recomp",
       weekNumber: 3,
       currentPhase: "base",
       splitType: "full_body",

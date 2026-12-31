@@ -219,7 +219,6 @@ function build(d: Drawn): LayOutWeekInput {
     } as unknown as SavedRun;
   });
   const programState = {
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 3,
     splitType: "full_body",

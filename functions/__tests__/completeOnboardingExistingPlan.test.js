@@ -29,7 +29,7 @@ const userPath = `users/${uid}`;
 const programPath = `users/${uid}/programState/current`;
 const publicPath = `users/${uid}/public/profile`;
 
-function request(name, programState = { goal: "strength" }) {
+function request(name, programState = { splitType: "full_body" }) {
   const plan = setupPlan();
   return {
     weekSchedule: plan.weekSchedule,
@@ -87,7 +87,7 @@ describe("completeOnboarding on an account that already has a plan", () => {
       onboardingComplete: true,
       displayName: "Robin",
     });
-    expect(db.data.get(programPath)).toMatchObject({ goal: "strength" });
+    expect(db.data.get(programPath)).toMatchObject({ splitType: "full_body" });
   });
 
   it("refuses one whose setup is finished, and writes nothing", async () => {
@@ -97,7 +97,7 @@ describe("completeOnboarding on an account that already has a plan", () => {
       displayName: "Sam",
       primaryGoal: "hypertrophy",
     });
-    db.data.set(programPath, { goal: "hypertrophy" });
+    db.data.set(programPath, { splitType: "upper_lower" });
     db.data.set(publicPath, { uid, displayName: "Sam" });
     const before = stored();
     await expect(
@@ -114,7 +114,7 @@ describe("completeOnboarding on an account that already has a plan", () => {
     // hand-written data): setup builds it again and finishes, so the
     // account reaches Home instead of being sent back to setup.
     db.data.set(userPath, { uid, onboardingComplete: false });
-    db.data.set(programPath, { goal: "hypertrophy" });
+    db.data.set(programPath, { splitType: "upper_lower" });
     await expect(
       completeOnboarding.run(request("Robin"), actor)
     ).resolves.toMatchObject({ success: true });
@@ -124,17 +124,23 @@ describe("completeOnboarding on an account that already has a plan", () => {
     });
     expect(db.data.get(programPath)).toEqual({
       ...setupPlan().programState,
-      goal: "strength",
+      splitType: "full_body",
     });
   });
 
   it("of two phones finishing setup, keeps the plan of the first", async () => {
-    await completeOnboarding.run(request("Robin", { goal: "strength" }), actor);
+    await completeOnboarding.run(
+      request("Robin", { splitType: "full_body" }),
+      actor
+    );
     const first = stored();
     await expect(
-      completeOnboarding.run(request("Robin", { goal: "hypertrophy" }), actor)
+      completeOnboarding.run(
+        request("Robin", { splitType: "upper_lower" }),
+        actor
+      )
     ).rejects.toMatchObject({ code: "already-exists" });
     expect(stored()).toEqual(first);
-    expect(db.data.get(programPath)).toMatchObject({ goal: "strength" });
+    expect(db.data.get(programPath)).toMatchObject({ splitType: "full_body" });
   });
 });

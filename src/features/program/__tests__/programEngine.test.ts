@@ -449,7 +449,6 @@ describe("dedupeDayExercises", () => {
 describe("advanceWeek — a new cycle keeps every lift", () => {
   it("keeps an untrained accessory and a main into week 5", () => {
     const state: ProgramState = {
-      goal: "recomp",
       currentPhase: "deload",
       weekNumber: 4,
       splitType: "upper_lower",
@@ -486,7 +485,6 @@ describe("advanceWeek — a new cycle keeps every lift", () => {
 
 describe("advanceWeek", () => {
   const baseProgramState: ProgramState = {
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 3,
     splitType: "upper_lower",
@@ -603,7 +601,6 @@ describe("advanceWeek — the week opens with the session not reached", () => {
     extra: Partial<ProgramState> = {}
   ): ProgramState {
     return {
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 1,
       splitType: "full_body",
@@ -1305,7 +1302,6 @@ describe("the weekly reset to base sets (deload-decay fix)", () => {
       })),
     }));
     return {
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 1,
       splitType: "full_body",
@@ -1603,7 +1599,6 @@ describe("lighter weeks (Lift4 (9))", () => {
   const atWeek3 = (days: number, over: Partial<ProgramState> = {}) => {
     const { workouts } = generateProgram(days, undefined, "hypertrophy");
     return {
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 3,
       splitType: "full_body",
@@ -1766,7 +1761,6 @@ describe("advanceWeek — stalls and absences", () => {
   const makeState = (week = 1): ProgramState => {
     const { workouts } = generateProgram(4, undefined, "hypertrophy");
     return {
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: week,
       splitType: "upper_lower",

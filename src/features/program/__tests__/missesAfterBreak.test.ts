@@ -19,7 +19,6 @@ import {
 const plan = (): ProgramState =>
   normalizeProgramState({
     weekNumber: 2,
-    goal: "recomp",
     currentPhase: "progression",
     splitType: "full_body",
     workouts: [

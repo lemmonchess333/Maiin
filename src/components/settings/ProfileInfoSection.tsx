@@ -30,8 +30,6 @@ import { localDateString } from "@/lib/dateHelpers";
 import { readDecimal } from "@/lib/decimalText";
 import { toast } from "@/lib/toast";
 import { buildKeptGoalPayload } from "@/lib/goalWeightPlan";
-import { getNutritionPhase } from "@/lib/nutritionPhase";
-import { mirrorProgramGoal } from "@/lib/resolveProgramGoalMirror";
 import {
   BIRTH_YEAR_MESSAGES,
   birthYearProblem,
@@ -196,13 +194,6 @@ export default function ProfileInfoSection({
     return buildKeptGoalPayload({ ...profile, ...change }).payload;
   }
 
-  /** The lifting plan's copy of the goal, where a save above moved it. */
-  function mirrorGoal(patch: Partial<UserProfile>) {
-    const goal = patch.program?.goal;
-    if (goal && goal !== getNutritionPhase(profile))
-      void mirrorProgramGoal(profile.uid, goal);
-  }
-
   async function saveSex(next: SexChoice) {
     if (next === sexShown) return;
     const sex = next === "unset" ? undefined : next;
@@ -216,9 +207,7 @@ export default function ProfileInfoSection({
               remove: ["sex"],
             }
           );
-    const targets = targetsWith({ sex });
-    const result = await save(targets);
-    if (result.ok) mirrorGoal(targets);
+    await save(targetsWith({ sex }));
   }
 
   /* The year of birth replaces the age range (App1, grill Q57; the owner
@@ -257,8 +246,8 @@ export default function ProfileInfoSection({
     setYearText(String(year));
     const targets = targetsWith({ birthYear: year });
     const result = await saveField("year", { ...targets, birthYear: year });
-    if (result.ok) mirrorGoal(targets);
-    else if (yearRevision.current === submitted) setYearText(savedYear);
+    if (!result.ok && yearRevision.current === submitted)
+      setYearText(savedYear);
   }
 
   async function commitWeight() {
@@ -357,8 +346,7 @@ export default function ProfileInfoSection({
       ...targets,
       heightCm: roundedCm,
     });
-    if (result.ok) mirrorGoal(targets);
-    else if (heightRevision.current === submitted) restore();
+    if (!result.ok && heightRevision.current === submitted) restore();
   }
 
   function commitFeetInches(e: FocusEvent<HTMLDivElement>) {

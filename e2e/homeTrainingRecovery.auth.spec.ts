@@ -63,7 +63,6 @@ test.describe("Home training recovery", () => {
         // progress as Firestore; no out-of-band edits race a live client.
         const programmeRef = userRef.collection("programState").doc("current");
         await programmeRef.set({
-          goal: "recomp",
           currentPhase: "base",
           weekNumber: 1,
           splitType: "ppl",

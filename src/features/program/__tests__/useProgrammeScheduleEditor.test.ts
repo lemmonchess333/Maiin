@@ -50,7 +50,6 @@ function makeArgs(profileOverrides: Partial<UserProfile> = {}) {
   >(async () => {});
   const regenerateProgram = vi.fn<
     (
-      goalOverride?: string,
       weeklyTargetOverride?: number,
       overrides?: {
         weekSchedule?: ScheduleDay[];
@@ -387,11 +386,10 @@ describe("useProgrammeScheduleEditor — restructure flow", () => {
     expect(args.updateProfile).not.toHaveBeenCalled();
     expect(args.regenerateProgram).toHaveBeenCalledOnce();
     expect(
-      args.regenerateProgram.mock.calls[0][2]?.profileUpdates?.weekSchedule
+      args.regenerateProgram.mock.calls[0][1]?.profileUpdates?.weekSchedule
     ).toEqual(result.current.schedule);
-    const [goalOverride, weeklyTargetOverride, overrides] =
+    const [weeklyTargetOverride, overrides] =
       args.regenerateProgram.mock.calls[0];
-    expect(goalOverride).toBeUndefined();
     expect(weeklyTargetOverride).toBe(4);
     expect(overrides).toMatchObject({ weeklyRunDaysTarget: 2 });
     expect(result.current.showRestructureModal).toBe(false);

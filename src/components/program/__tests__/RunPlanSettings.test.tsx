@@ -876,7 +876,6 @@ describe("RunPlanSettings", () => {
   /** A week whose one leg lift has `sets` sets, and an upper lift. */
   const legWeek = (sets: number) =>
     ({
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 2,
       splitType: "full_body",
@@ -1514,7 +1513,6 @@ describe("RunPlanSettings", () => {
        settings…"). A capture spec that tapped Save as the page opened
        found it. */
     const LOADED = {
-      goal: "recomp",
       currentPhase: "build",
       weekNumber: 5,
       splitType: "upper_lower",

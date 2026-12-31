@@ -130,7 +130,6 @@ function seed(loadUnit?: "kg" | "lbs", benchKg?: number): void {
       : {}),
     weekNumber: 1,
     splitType: "upper_lower",
-    goal: "recomp",
     workouts: [
       {
         dayName: "Push",

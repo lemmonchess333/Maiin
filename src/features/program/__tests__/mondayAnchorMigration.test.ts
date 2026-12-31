@@ -32,7 +32,6 @@ const MONDAY_KEY = "2026-09-07";
 
 function legacyState(overrides: Partial<ProgramState> = {}): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "Hypertrophy",
     weekNumber: 5,
     splitType: "upper_lower",

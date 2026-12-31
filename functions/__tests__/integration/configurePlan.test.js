@@ -55,7 +55,6 @@ function validWeekSchedule() {
 function validProgramState(overrides = {}) {
   return {
     programSchemaVersion: 2,
-    goal: "recomp",
     currentPhase: "Hypertrophy",
     weekNumber: 1,
     splitType: "full_body",

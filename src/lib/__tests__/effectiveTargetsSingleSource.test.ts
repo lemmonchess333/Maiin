@@ -3,7 +3,7 @@
  *
  * The goal → phase → macros chain is the highest-stakes display in the app, and
  * the #1 documented nutrition drift (`e1b0296`: an editor wrote
- * `programState.goal` while macros read `profile.program.goal`). The defence is
+ * the plan's own copy of the goal while macros read `profile.program.goal`). The defence is
  * structural: ONE hook (`useEffectiveTargets`) owns "what is today's calorie +
  * macro target", and every surface reads from it. The deleted `useHomeData`
  * re-derivation (a Home-local macro recompute with a "should match Food's

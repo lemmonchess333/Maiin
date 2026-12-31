@@ -50,7 +50,6 @@ function onTheServer(
 ): ProgramExercise {
   return applyProgramCommand({
     state: {
-      goal: "recomp",
       primaryGoal: "hypertrophy",
       currentPhase: "progression",
       weekNumber: 3,

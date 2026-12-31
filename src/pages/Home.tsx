@@ -2165,7 +2165,6 @@ export default function Home() {
             open={goalReachedSurface.active}
             offer={goalOffer}
             profile={profile}
-            uid={user.uid}
             updateProfile={updateProfile}
             onResolved={() => {
               dismissGoalReached();

@@ -420,7 +420,6 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
       );
       mockProfile = raceProfile(targetDate);
       seedProgram({
-        goal: "recomp",
         currentPhase: "base",
         weekNumber: 1,
         splitType: "ppl",
@@ -471,7 +470,6 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
     const targetDate = raceDateThreeWeeksOut();
     mockProfile = raceProfile(targetDate);
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -520,7 +518,6 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
       },
     });
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -566,7 +563,6 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
     // authRetiredRunMode.test.tsx), and this load writes no run mode.
     mockProfile = hybridProfile();
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -633,7 +629,6 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
     const raceDate = raceHalfAYearOut();
     mockProfile = raceProfile(raceDate, { weekSchedule: staleSchedule });
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -690,7 +685,6 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
         runMode: "next_kind" as MockProfile["runMode"],
       });
       seedProgram({
-        goal: "recomp",
         currentPhase: "base",
         weekNumber: 2,
         splitType: "ppl",
@@ -754,7 +748,6 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
     // replace-vs-merge the wipe lands, and the assertion had no subject.
     mockProfile = raceProfile(raceHalfAYearOut());
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 5,
       splitType: "ppl",
@@ -812,7 +805,6 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
     };
     mockProfile = raceProfile(raceHalfAYearOut());
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 5,
       splitType: "ppl",
@@ -847,7 +839,6 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
       restedRunDays: ["2026-04-28"],
     };
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 5,
       splitType: "ppl",
@@ -879,7 +870,6 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
   it("regenerateProgram writes no block when there was none", async () => {
     mockProfile = raceProfile(raceHalfAYearOut());
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 5,
       splitType: "ppl",
@@ -944,7 +934,6 @@ describe("PR-0b-iii — legacy completed:true is not treated as planned", () => 
   it("skipRunDay refuses to skip a legacy completed:true doc", async () => {
     mockProfile = hybridProfile();
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -1000,7 +989,6 @@ describe("Run9 phase-3 — realign keeps completions across regen", () => {
     const staleRunId = `runday_${staleWeekKey}_2_tempo_40`;
     const completion = { completedAt: 1_700_000_000_000 };
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -1103,7 +1091,6 @@ describe("Run19 — a race week built partway through plans no run before today 
   });
   const programDoc = (extra: Partial<ProgramState>) =>
     ({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -1267,7 +1254,7 @@ describe("Run19 — a race week built partway through plans no run before today 
     await waitFor(() => expect(result.current.loading).toBe(false));
     markWrites();
     await act(async () => {
-      await result.current.regenerateProgram(undefined, 3, {
+      await result.current.regenerateProgram(3, {
         weekSchedule: newLayout,
         weeklyRunDaysTarget: 4,
       });
@@ -1360,7 +1347,6 @@ describe("H9 — a change of lift days keeps the run plan where it is", () => {
   const completedRaces = ["runday_2026-09-13_race"];
   const programDoc = (extra: Partial<ProgramState>) =>
     ({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 3,
       splitType: "upper_lower",
@@ -1383,7 +1369,7 @@ describe("H9 — a change of lift days keeps the run plan where it is", () => {
     }));
   const liftDayChange = (result: { current: ReturnType<typeof useProgram> }) =>
     act(async () => {
-      await result.current.regenerateProgram(undefined, 3, {
+      await result.current.regenerateProgram(3, {
         weekSchedule: threeLifts,
         weeklyRunDaysTarget: 3,
         profileUpdates: { weekSchedule: threeLifts, weeklyWorkoutsTarget: 3 },
@@ -1690,7 +1676,6 @@ describe("PR-1 — overrideRunDay accepts string id and number dayIndex", () => 
     // retired + wiped on load). The override matching logic is mode-agnostic.
     mockProfile = raceProfile("2099-09-15");
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -1727,7 +1712,6 @@ describe("PR-1 — overrideRunDay accepts string id and number dayIndex", () => 
   it("called with a number dayIndex updates the matching runDay (legacy fallback)", async () => {
     mockProfile = raceProfile("2099-09-15");
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -1762,7 +1746,6 @@ describe("PR-1 — overrideRunDay accepts string id and number dayIndex", () => 
   it("refuses to override a non-editable runDay (terminal status)", async () => {
     mockProfile = raceProfile("2099-09-15");
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -1855,7 +1838,6 @@ describe("PR-B — refreshRunSchedule replaces runDays, never merges", () => {
     ];
 
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -1921,7 +1903,6 @@ describe("PR-L L5 — useProgram does NOT write race_no_show client-side", () =>
     const raceDate = pastDateOffset(5); // 5 days ago — pre-L5 this would have triggered the client effect
     mockProfile = raceProfile(raceDate);
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -1979,7 +1960,6 @@ describe("current-week running prescription compatibility on open", () => {
       status: "planned",
     }));
   const stored = (runPlan: object) => ({
-    goal: "recomp",
     currentPhase: "base",
     weekNumber: 1,
     splitType: "ppl",
@@ -2066,7 +2046,6 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     })();
     mockProfile = raceProfile("2099-09-15");
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -2126,7 +2105,6 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
         },
       });
       seedProgram({
-        goal: "recomp",
         currentPhase: "base",
         weekNumber: 1,
         splitType: "ppl",
@@ -2223,7 +2201,6 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     const targetDate = raceDateThreeWeeksOut();
     mockProfile = raceProfile(targetDate);
     seedProgram({
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 6,
       splitType: "ppl",
@@ -2270,7 +2247,6 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     const targetDate = localDateString(addLocalDays(new Date(), daysOut));
     mockProfile = raceProfile(targetDate);
     seedProgram({
-      goal: "recomp",
       currentPhase: "deload",
       raceWeek: "race",
       weekNumber: 7,
@@ -2348,7 +2324,6 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
       localDateString() >= localDateString(addLocalDays(monday, -1));
     mockProfile = raceProfile(targetDate);
     seedProgram({
-      goal: "recomp",
       currentPhase: "deload",
       raceWeek: "taper",
       weekNumber: 6,
@@ -2424,7 +2399,6 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
       weight: 80,
     };
     seedProgram({
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 6,
       splitType: "full_body",
@@ -2499,7 +2473,6 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     })();
     mockProfile = raceProfile("2099-09-15");
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -2570,7 +2543,6 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     })();
     mockProfile = raceProfile("2099-09-15");
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -2627,7 +2599,6 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     // → resolveRecoveryExit clears it.
     mockProfile = raceProfile("2099-09-15");
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -2698,7 +2669,6 @@ describe("PR-G — auto-rollover on calendar-week change", () => {
     const raceDate = raceHalfAYearOut();
     mockProfile = raceProfile(raceDate, { weeklyRunDaysTarget: 2 });
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -2766,7 +2736,6 @@ describe("PR-G — auto-rollover on calendar-week change", () => {
       progressionType: "linear",
     };
     seedProgram({
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 6,
       splitType: "full_body",
@@ -2828,7 +2797,6 @@ describe("PR-G — auto-rollover on calendar-week change", () => {
       const raceDate = raceHalfAYearOut();
       mockProfile = raceProfile(raceDate, { weeklyRunDaysTarget: 2 });
       seedProgram({
-        goal: "recomp",
         currentPhase: "progression",
         weekNumber: 1,
         splitType: "full_body",
@@ -2904,7 +2872,6 @@ describe("PR-G — auto-rollover on calendar-week change", () => {
     })();
     mockProfile = hybridProfile({ weeklyRunDaysTarget: 2 });
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -2940,7 +2907,6 @@ describe("PR-G — auto-rollover on calendar-week change", () => {
   it("skips freeform users (no runDays to rotate)", async () => {
     mockProfile = hybridProfile({ runMode: "freeform" });
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -2967,7 +2933,6 @@ describe("cache-first paint (cold-open latency)", () => {
     // Returning user: a valid doc is already in IndexedDB. Make the server
     // read hang so the only way the UI can unblock is the cache-first paint.
     const cached: ProgramState = {
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 3,
       splitType: "full_body",
@@ -3017,7 +2982,6 @@ describe("packet 15 — completeWorkoutDay atomic batch", () => {
   function seedProgramWithDay(includeUnperformed = false) {
     mockProfile = { uid: "test-user-1", runMode: "freeform" };
     seedProgram({
-      goal: "recomp",
       weekNumber: 1,
       currentPhase: "base",
       splitType: "ppl",
@@ -3373,7 +3337,6 @@ describe("PROGRAM-SESSION-ORDER-01 — setNextWorkout writer contract", () => {
   function seedLiftState(extra: Partial<ProgramState> = {}) {
     mockProfile = hybridProfile();
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -3467,7 +3430,6 @@ describe("RUN-RACE-GUARD-01 — race identity is immutable in the writers", () =
     const targetDate = raceDateThreeWeeksOut();
     mockProfile = raceProfile(targetDate);
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -3557,7 +3519,6 @@ describe("RUN-RACE-GUARD-01 — race identity is immutable in the writers", () =
 describe("realignRacePlan reports a refusal instead of a 0-week plan", () => {
   function seedRacePlan(targetDate: string) {
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -3626,7 +3587,6 @@ describe("SESSION-RESTORE-01 — restore writers reverse a skip", () => {
     workouts: any[] = []
   ): ProgramState {
     return {
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -3809,7 +3769,6 @@ describe("SESSION-RESTORE-01 — restore writers reverse a skip", () => {
 describe("RUN-RESCHEDULE-01 — moveRunDay", () => {
   function stateWith(runDays: ScheduledRunDay[]): ProgramState {
     return {
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -4068,7 +4027,6 @@ describe("auto week-rollover for a freeform lifter (D1)", () => {
    *  used to freeze forever. */
   function frozenLifter(liftWeekKey: string | undefined): ProgramState {
     return {
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 3,
       splitType: "upper_lower",
@@ -4242,7 +4200,6 @@ describe("the week rollover waits for a finish (Lift4)", () => {
    *  exercise with an instance id, so a finish can name the day. */
   function lastWeeksPlan(): ProgramState {
     return {
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 3,
       splitType: "upper_lower",
@@ -4396,7 +4353,6 @@ describe("the week rollover waits for a finish (Lift4)", () => {
     mockProfile = raceProfile(raceDate, { weeklyRunDaysTarget: 2 });
     resetFirestore();
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -4558,7 +4514,6 @@ describe("the week rollover waits for a finish (Lift4)", () => {
     mockProfile = raceProfile(raceDate, { weeklyRunDaysTarget: 2 });
     resetFirestore();
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -4701,7 +4656,6 @@ describe("#2422 — programState mirrors server writes this client did not make"
     mockProfile = raceProfile(targetDate);
     const thisWeek = localWeekKey();
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -4869,7 +4823,6 @@ describe("refetchProgramState keeps programState byte-equal to the store", () =>
   it("a workouts-changing write after a refetch is not refused", async () => {
     mockProfile = hybridProfile();
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -4940,7 +4893,6 @@ describe("#2422 — an action computed before another write landed still commits
     mockProfile = raceProfile(targetDate);
     const thisWeek = localWeekKey();
     seedProgram({
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 1,
       splitType: "ppl",
@@ -5048,7 +5000,6 @@ describe("the rollover waits for the loader's migration", () => {
    *  move the week. */
   function lifter(liftWeekKey: string, version: number): ProgramState {
     return {
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 3,
       splitType: "upper_lower",
@@ -5170,7 +5121,6 @@ describe("the rollover waits for the loader's server read", () => {
    *  stored plan and the loader's copy differ on `workouts` until it has. */
   function serverPlan(liftWeekKey: string): ProgramState {
     return {
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 1,
       splitType: "full_body",

@@ -25,7 +25,6 @@ function makeLegacyProgramState(
   overrides: Partial<ProgramState> = {}
 ): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "Hypertrophy",
     weekNumber: 3,
     splitType: "upper_lower",

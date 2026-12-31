@@ -86,7 +86,6 @@ const day = (dayName: string, completed = true): WorkoutDay => ({
  *  cycle alone brings no lighter week next. */
 function week(over: Partial<ProgramState> = {}): ProgramState {
   return {
-    goal: "recomp",
     currentPhase: "progression",
     weekNumber: 5,
     splitType: "full_body",

@@ -8,7 +8,9 @@ export interface SavedProgrammeCompletion {
   context: Omit<ProgrammeCompletionContext, "progression"> & {
     progression?: StoredSessionProgression;
   };
-  policy: Pick<ProgramState, "goal" | "settings" | "trainingBlock">;
+  /** A session saved before 31 December 2026 has the calorie goal here too.
+   *  It is not compared: nothing the goal decides is in the plan's lifts. */
+  policy: Pick<ProgramState, "settings" | "trainingBlock">;
   committedExercises: ProgramState["workouts"][number]["exercises"];
 }
 
@@ -137,11 +139,8 @@ export function sessionStillInPlan(
   if (!context.progression) return null;
   const day = state.workouts[context.dayIndex];
   if (
-    !sameStoredValue(saved.policy, {
-      goal: state.goal,
-      settings: state.settings,
-      trainingBlock: state.trainingBlock,
-    }) ||
+    !sameStoredValue(saved.policy.settings, state.settings) ||
+    !sameStoredValue(saved.policy.trainingBlock, state.trainingBlock) ||
     state.weekNumber !== context.weekNumber ||
     state.trainingBlock?.id !== context.trainingBlockId ||
     workoutCompletionDayIdentity(day) !== context.dayIdentity ||
@@ -302,7 +301,6 @@ export async function commitWorkoutCompletion(
               progression: storeSessionProgression(completion.progression),
             },
             policy: {
-              goal: state.goal,
               settings: state.settings,
               trainingBlock: state.trainingBlock,
             },

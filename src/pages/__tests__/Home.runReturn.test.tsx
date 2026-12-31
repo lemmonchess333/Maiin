@@ -419,7 +419,6 @@ const racePlan = () => ({
   weekSchedule: [],
 });
 const programState = (overrides: Record<string, unknown> = {}) => ({
-  goal: "recomp",
   currentPhase: "base",
   weekNumber: 3,
   splitType: "ppl",

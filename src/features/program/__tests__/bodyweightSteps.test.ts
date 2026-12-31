@@ -148,7 +148,6 @@ describe("an offer of the next step that isn't taken", () => {
     did = (reps: number, _session: number) => reps
   ) => {
     let state = {
-      goal: "recomp",
       currentPhase: "progression",
       weekNumber: 1,
       splitType: "full_body",

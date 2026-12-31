@@ -109,7 +109,6 @@ function week(): { profile: UserProfile; programState: ProgramState } {
       })),
     } as unknown as UserProfile,
     programState: {
-      goal: "recomp",
       currentPhase: "base",
       weekNumber: 3,
       splitType: "upper_lower",

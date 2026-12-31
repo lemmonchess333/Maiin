@@ -4,17 +4,16 @@
  * Server mirror of `src/lib/nutritionPhase.ts:getNutritionPhase` — the SINGLE
  * sanctioned reader of the user's nutrition phase.
  *
- * The phase lives on `profile.program.goal`, NOT at the top level and NOT on
- * `programState.goal`. The client accessor exists because ~10 sites used to
- * inline `profile?.program?.goal` with inconsistent fallbacks, and because an
- * earlier bug (`e1b0296`) shipped from an editor writing `programState.goal`
- * while every macro/calorie consumer read the profile copy.
+ * The phase lives on `profile.program.goal`, NOT at the top level. (The
+ * lifting plan held a second copy until 31 December 2026; the two came apart
+ * more than once, `e1b0296` the first time.) The client accessor exists
+ * because ~10 sites used to inline `profile?.program?.goal` with inconsistent
+ * fallbacks.
  *
  * WHY THE SERVER NEEDED ONE TOO. `functions/performanceEngine.js` read
  * `profile.goal` — a top-level field on the user document that NOTHING has
  * ever written. Onboarding writes `program: { goal }`;
- * `buildGoalWeightPersistPayload` writes `program: { goal }`;
- * `GoalReachedSheet` writes the program mirror. So the scorer's `goal`
+ * `buildGoalWeightPersistPayload` writes `program: { goal }`. So the scorer's `goal`
  * argument was `undefined` for every user, always, and all five goal-aware
  * behaviours in `perfScoring.scorePerformance` fell to their unknown branch —
  * on the ONLY copy that runs in production (`computePerformanceIndex` has no

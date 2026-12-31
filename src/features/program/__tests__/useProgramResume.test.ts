@@ -330,7 +330,6 @@ describe("a resumed app brings the plan up to today", () => {
     };
     seedFirestore({
       [PLAN]: {
-        goal: "recomp",
         currentPhase: "deload",
         raceWeek: "race",
         weekNumber: 7,

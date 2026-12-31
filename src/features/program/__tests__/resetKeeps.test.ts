@@ -101,7 +101,7 @@ const setUp = (daysPerWeek = 4, weeklyRunDays = 2) => {
 };
 type LiftDays = Parameters<
   ReturnType<typeof useProgram>["regenerateProgram"]
->[1];
+>[0];
 
 /** The plan as stored after a reset, or a change to `liftDays`, on `day`. */
 async function reset(
@@ -118,7 +118,7 @@ async function reset(
   const { result } = renderHook(() => useProgram());
   await waitFor(() => expect(result.current.readiness).toBe("ready"));
   await act(async () => {
-    await result.current.regenerateProgram(undefined, liftDays);
+    await result.current.regenerateProgram(liftDays);
   });
   return readDoc(PATH) as unknown as ProgramState;
 }
@@ -135,7 +135,6 @@ afterEach(() => {
 
 /** What a reset makes of each field of a programme. */
 const FIELDS: Record<keyof ProgramState, "built again" | "kept" | string> = {
-  goal: "built again",
   currentPhase: "built again",
   weekNumber: "built again",
   splitType: "built again",
@@ -359,4 +358,35 @@ it("lays the new lifts around Sunday's long run on its Monday", async () => {
   const saved = await reset(monday(waiting), MONDAY);
   expect(saved.runDays!.some((run) => run.carried)).toBe(true);
   expect(isLowerBodyDay(saved.workouts[0])).toBe(false);
+});
+
+/* The plan held a copy of the calorie goal until 31 December 2026, and a
+   reset wrote it over the profile's: somebody who had moved from a cut to
+   maintenance in a way that missed the copy was put back on the cut by
+   "Reset programme", calories and all. */
+describe("a reset and the calorie goal", () => {
+  it.each([
+    { what: "Reset programme", liftDays: undefined },
+    { what: "one lift day fewer", liftDays: 3 },
+  ])(
+    "leaves the profile's goal and targets alone: $what",
+    async ({ liftDays }) => {
+      const made = setUp();
+      const calories = {
+        program: { goal: "recomp" as const, currentPhase: "build" },
+        targetCalories: 2510,
+        targetProtein: 150,
+      };
+      const saved = await reset(
+        {
+          state: { ...made.state, goal: "cut" } as ProgramState,
+          profile: { ...made.profile, ...calories },
+        },
+        MONDAY,
+        liftDays
+      );
+      expect(readDoc("users/u1")).toMatchObject(calories);
+      expect(saved).not.toHaveProperty("goal");
+    }
+  );
 });

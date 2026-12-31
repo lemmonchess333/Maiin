@@ -29,10 +29,6 @@ vi.mock("recharts", function () {
 
 const profileRef: { current: any } = { current: null };
 const updateProfile = vi.hoisted(() => vi.fn());
-const mirrorProgramGoal = vi.fn();
-vi.mock("@/lib/resolveProgramGoalMirror", () => ({
-  mirrorProgramGoal: (...args: unknown[]) => mirrorProgramGoal(...args),
-}));
 vi.mock("@/lib/auth", function () {
   return {
     useAuth: function () {
@@ -241,7 +237,6 @@ describe("TrendWeight — a goal already met", () => {
 
   beforeEach(() => {
     updateProfile.mockReset().mockResolvedValue({});
-    mirrorProgramGoal.mockReset().mockResolvedValue(undefined);
   });
 
   it.each([
@@ -289,16 +284,18 @@ describe("TrendWeight — a goal already met", () => {
     expect(screen.getByText("Trending up")).toBeInTheDocument();
   });
 
-  it("switches to maintenance at today's weight, the lift plan's copy too", async () => {
+  it("switches to maintenance at today's weight", async () => {
     profileRef.current = plan(62, -0.4);
     render(<TrendWeight points={ending(60, -0.2)} />);
     fireEvent.click(
       screen.getByRole("button", { name: "Switch to maintenance" })
     );
-    await waitFor(() => expect(mirrorProgramGoal).toHaveBeenCalled());
-    const saved = updateProfile.mock.calls[0][0];
-    expect(saved).toMatchObject({ goalWeightKg: 60, weeklyRateKg: 0 });
-    expect(mirrorProgramGoal).toHaveBeenCalledWith("u1", saved.program.goal);
+    await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
+    expect(updateProfile.mock.calls[0][0]).toMatchObject({
+      goalWeightKg: 60,
+      weeklyRateKg: 0,
+      program: { goal: "recomp" },
+    });
   });
 
   it("says when the switch did not save, and stays to try again", async () => {
@@ -311,7 +308,6 @@ describe("TrendWeight — a goal already met", () => {
     fireEvent.click(button);
     await waitFor(() => expect(button).toBeEnabled());
     expect(updateProfile).toHaveBeenCalledTimes(1);
-    expect(mirrorProgramGoal).not.toHaveBeenCalled();
   });
 });
 

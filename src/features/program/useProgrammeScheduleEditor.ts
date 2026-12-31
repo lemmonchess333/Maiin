@@ -99,7 +99,6 @@ export interface UseProgrammeScheduleEditorArgs {
    *  rebuild uses the user's confirmed layout rather than the pre-
    *  edit profile snapshot (see Settings comment block). */
   regenerateProgram: (
-    goalOverride?: string,
     weeklyTargetOverride?: number,
     overrides?: {
       weekSchedule?: ScheduleDay[];
@@ -288,7 +287,7 @@ export function useProgrammeScheduleEditor(
     pendingRef.current = true;
     setPending("rebuild");
     try {
-      await regenerateProgram(undefined, pendingLiftDays, {
+      await regenerateProgram(pendingLiftDays, {
         weekSchedule: schedule,
         weeklyRunDaysTarget: runsTarget,
         profileUpdates: {

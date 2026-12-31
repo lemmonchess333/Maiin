@@ -12,11 +12,11 @@ interface ProfileWithProgram {
 /**
  * The SINGLE sanctioned reader of the user's nutrition phase.
  *
- * The phase lives on `profile.program.goal` — **not** `programState.goal`. Both
- * exist (`resolveProgramGoalMirror` keeps them in sync), and a prior bug
- * (`e1b0296`) shipped precisely because an editor wrote `programState.goal`
- * while every macro/calorie consumer reads `profile.program.goal`. Before this
- * accessor, ~10 sites inlined `profile?.program?.goal` with *inconsistent*
+ * The phase lives on `profile.program.goal` and nowhere else. The lifting
+ * plan held a copy until 31 December 2026, and the two kept coming apart: an
+ * editor wrote the plan's while every macro/calorie consumer read the
+ * profile's (`e1b0296`), three savers never copied it, and a reset wrote the
+ * plan's old one back over the profile. Before this accessor, ~10 sites inlined `profile?.program?.goal` with *inconsistent*
  * fallbacks (`?? "recomp"`, `?? ""`, `as Goal`, `as FitnessGoal`) — so the
  * canonical field, the default, and the enum-narrowing lived in 10 places that
  * could each drift.

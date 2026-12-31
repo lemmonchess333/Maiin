@@ -768,7 +768,6 @@ describe("ProgrammeSettings — waits for the programme it is built on", () => {
      which the server refuses as a conflict while a programme exists; the
      reset rebuilt from null the same way. */
   const LOADED = {
-    goal: "recomp",
     currentPhase: "build",
     weekNumber: 5,
     splitType: "upper_lower",
@@ -1046,7 +1045,6 @@ describe("ProgrammeSettings — keep-or-represcribe on a same-frequency goal cha
     splitType: "upper_lower",
     weekNumber: 5,
     currentPhase: "progression",
-    goal: "recomp",
     workouts: [
       {
         dayName: "Upper A",
