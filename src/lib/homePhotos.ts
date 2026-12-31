@@ -193,6 +193,23 @@ export function runPhoto(
   return at(set, dayNumber(todayKey));
 }
 
+/** A saved run and its finish use the same session day and activity. A
+ * free run or an older treadmill record takes an easy-run photograph. */
+export function finishedRunPhoto(
+  kind: string | undefined,
+  day: string
+): string {
+  return runPhoto(
+    kind === "race" ||
+      kind === "tempo" ||
+      kind === "intervals" ||
+      kind === "long"
+      ? kind
+      : "easy",
+    day
+  );
+}
+
 export function restPhoto(todayKey: string): string {
   return at(HOME_PHOTOS.rest, dayNumber(todayKey));
 }

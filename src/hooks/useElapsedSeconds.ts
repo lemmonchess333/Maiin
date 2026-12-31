@@ -12,15 +12,24 @@ export function elapsedSecondsSince(
 export function useElapsedSeconds(startedAt: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    // Align the pulse with the saved start, including after pause or resume.
     let interval: ReturnType<typeof setInterval> | undefined;
-    const refresh = () => setNow(Date.now());
     const onVisibility = () => {
       clearInterval(interval);
-      interval = undefined;
-      if (!document.hidden) {
-        refresh();
-        interval = setInterval(refresh, 1000);
-      }
+      if (document.hidden) return;
+      const now = Date.now();
+      setNow(now);
+      const offset = Math.max(0, now - startedAt) % 1000;
+      // When resumed partway through a second, wait just for its remainder.
+      // Then keep one ordinary interval until the next visibility change.
+      const tick = () => setNow(Date.now());
+      interval = offset
+        ? setInterval(() => {
+            clearInterval(interval);
+            tick();
+            interval = setInterval(tick, 1000);
+          }, 1000 - offset)
+        : setInterval(tick, 1000);
     };
     onVisibility();
     document.addEventListener("visibilitychange", onVisibility);
@@ -28,6 +37,6 @@ export function useElapsedSeconds(startedAt: number): number {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [startedAt]);
   return elapsedSecondsSince(startedAt, now);
 }

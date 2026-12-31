@@ -259,7 +259,7 @@ describe("RunSummary — the run that reaches the starter goal", () => {
     };
   });
 
-  it("opens on the full reward in coral: the runner, the sentence, every stage filled", async () => {
+  it("opens on the full reward in coral: the photo, the sentence, every stage filled", async () => {
     renderLastSession("Yes");
     expect(document.querySelector("[data-finish-band]")).not.toBeNull();
     await save();
@@ -270,7 +270,11 @@ describe("RunSummary — the run that reaches the starter goal", () => {
     expect(line.querySelector(".text-running-strong")).toHaveTextContent(
       "the last week"
     );
-    // The object is the drawn runner; the route goes under the first screen.
+    // On the last session the reward leads and the route stays below.
+    expect(
+      reward!.querySelector('[data-finish-photo="run"] img')
+    ).toHaveAttribute("alt", "");
+    expect(reward!.querySelector("[data-finish-photo] h1")).toBeInTheDocument();
     expect(document.querySelector("[data-finish-band]")).toBeNull();
     expect(reward!.querySelector("[data-finish-object]")).not.toBeNull();
     const weeks = (await waitFor(() => {

@@ -881,6 +881,41 @@ it("asks before Discard deletes anything, and keeps the workout unless told twic
   expect(screen.queryByRole("dialog", { name: /^Resume .+\?$/ })).toBeNull();
 });
 
+it.each(["closing", "reopened"])(
+  "protects kept sets from a second tap when the question is %s",
+  async (state) => {
+    const session = await open();
+    await doFirstSet();
+    session.unmount();
+    await open();
+    const ask = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Discard workout…" }));
+    const remove = () =>
+      screen.getByRole("button", { name: "Delete and start fresh" });
+    const start = performance.now();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(start);
+    try {
+      ask();
+      const oldButton = remove();
+      // Read the first question, choose Keep, then tap during its exit.
+      clock.mockReturnValue(start + 1000);
+      fireEvent.click(screen.getByRole("button", { name: "Keep workout" }));
+      clock.mockReturnValue(start + 1040);
+      if (state === "reopened") ask();
+      clock.mockReturnValue(start + 1160);
+      fireEvent.click(state === "closing" ? oldButton : remove());
+      expect(draft()?.setLogs[0][0].completed).toBe(true);
+      if (state === "reopened") {
+        clock.mockReturnValue(start + 2040);
+        fireEvent.click(remove());
+        expect(draft()).toBeNull();
+      }
+    } finally {
+      clock.mockRestore();
+    }
+  }
+);
+
 /* Another workout left half done, as this one is opened over it: two can be
    under way at once, so none of the answers loses one but Discard. */
 describe("a workout opened over another left unfinished", () => {

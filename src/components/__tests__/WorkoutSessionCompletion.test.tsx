@@ -42,6 +42,7 @@ import {
 import type { ProgramExercise } from "@/features/program/programTypes";
 import type { ComponentProps } from "react";
 import type { LiftCompletionReceipt } from "@/lib/liftCompletion";
+import { restoreRealTimers } from "@/test/fakeTimers";
 
 const h = vi.hoisted(() => ({
   load: vi.fn(() => null),
@@ -747,6 +748,31 @@ describe("the new-best moment (non-blocking header pill)", () => {
     await vi.waitFor(() =>
       expect(screen.queryByTestId("new-best-moment")).toBeNull()
     );
+  });
+
+  it("keeps Undo and the saved row on the clock after the rest reaches zero", async () => {
+    await act(async () => {
+      openSession();
+    });
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "Date",
+      ],
+    });
+    liftFirstSet("62.5");
+    // Past any rest the plan gives.
+    await act(async () => vi.advanceTimersByTime(400_000));
+    expect(
+      screen.getByRole("button", { name: "Reset rest" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: WORKOUT.undoSet })
+    ).toBeInTheDocument();
+    await restoreRealTimers();
   });
 
   it("finishes with the best from before the workout, however many steps it took", async () => {
@@ -2212,8 +2238,17 @@ describe("WorkoutSession — timers survive a locked phone", () => {
     expect(region).toHaveTextContent(/^Rest, 1:30$/);
     await background(90_000);
     expect(region).toHaveTextContent(/^Rest over$/);
-    // A rest that is put away takes its words with it.
-    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
+    // At zero the compact action resets rest. Leaving through the dial
+    // takes its words away without logging or undoing a set.
+    expect(
+      screen.getByRole("button", { name: "Reset rest" })
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Open between sets timer/ })
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "View next set" })
+    );
     await vi.waitFor(() =>
       expect(screen.queryByRole("group", { name: "Rest timer" })).toBeNull()
     );

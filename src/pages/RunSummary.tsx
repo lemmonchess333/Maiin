@@ -54,7 +54,7 @@ import { postedActivityId, type SessionShareAction } from "../lib/sessionPost";
 import type { GPSPoint, Split } from "../lib/gps";
 import type { RunConfig } from "../components/run/RunSetupModal";
 import RunMap from "../components/run/RunMapLazy";
-import FinishFigure from "@/components/workout/FinishFigure";
+import { finishedRunPhoto } from "@/lib/homePhotos";
 import FinishHero from "@/components/workout/FinishHero";
 import {
   finishKicker,
@@ -63,7 +63,6 @@ import {
   rewardSentence,
   type RewardLineContext,
 } from "@/lib/finishMoment";
-import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
 import { formatClock, joinFacts } from "@/utils/formatters";
 import { haptic } from "@/lib/haptic";
 import { goBackOr } from "@/lib/backNavigation";
@@ -173,7 +172,11 @@ import { goalRaceRecord, isGoalRaceRun } from "@/lib/racePrediction";
 import { elapsedSecondsOf, raceSeconds, runTimeStat } from "@/lib/runElapsed";
 import { useRacePredictionLog } from "@/hooks/useRacePredictionLog";
 import RacePredictionResult from "@/components/run/RacePredictionResult";
-import { clearStoredRun, readStoredRun } from "../lib/runResumeStorage";
+import {
+  clearStoredRun,
+  readStoredRun,
+  storedRunSignature,
+} from "../lib/runResumeStorage";
 import { finishOfCutOffRun } from "@/lib/cutOffRun";
 import type { RunSessionIdentity } from "@/lib/runSessionIdentity";
 import { useConnectedTrainingPrefs } from "@/hooks/useConnectedTrainingPrefs";
@@ -530,6 +533,21 @@ export default function RunSummary() {
     routeState?.identity && user?.uid && routeState.identity.uid !== user.uid
       ? null
       : (routeState ?? recoveredState);
+  // A legacy draft may have no ID and, after an interruption, only an
+  // inferred finish time. Match the actual record we opened in that case.
+  const [legacySignature] = useState(() =>
+    recoveryUid &&
+    state &&
+    !state.identity &&
+    (state.finishedAt === undefined || state.cutOff)
+      ? storedRunSignature(recoveryUid)
+      : undefined
+  );
+  const reviewedRun = {
+    identity: state?.identity,
+    finishedAt: state?.finishedAt,
+    legacySignature,
+  };
   const [heartRatePreview, setHeartRatePreview] =
     useState<ReturnType<typeof summarizeHeartRate>>(null);
   // The max the zones are drawn on: measured, else the age estimate
@@ -1575,7 +1593,7 @@ export default function RunSummary() {
       // snapshot so the discarded run can't be resurrected by the
       // chooser on next /run open.
       if (user?.uid) {
-        clearStoredRun(user.uid);
+        clearStoredRun(user.uid, reviewedRun);
         if (state.identity) {
           clearHeartRateSession(user.uid, state.identity.sessionId);
           void clearWatchRunSession(state.identity.sessionId);
@@ -1979,7 +1997,7 @@ export default function RunSummary() {
       // The complete run is now durable in the retry queue. The active-run
       // snapshot can be cleared without losing the recovery copy.
       if (user?.uid) {
-        clearStoredRun(user.uid);
+        clearStoredRun(user.uid, reviewedRun);
         if (state.identity) {
           clearHeartRateSession(user.uid, state.identity.sessionId);
         }
@@ -2273,7 +2291,7 @@ export default function RunSummary() {
       ) : (
         <>
           {/* DS4 (§14m rules 23 and 29-31): the finish opens on the run's
-              map as a full-bleed band, or on the runner without one; then
+              map as a full-bleed band, or on the session photo without one; then
               the date and time, the run done, the distance as the one
               display figure, and one line. A first, a new best or a streak
               milestone is the reward, in its own colour; any other run is
@@ -2320,23 +2338,10 @@ export default function RunSummary() {
                     </div>
                   ) : undefined
                 }
-                picture={
-                  routeBand ? undefined : (
-                    <FinishFigure
-                      src={runPoseUrl(
-                        runPoseFor(
-                          activityType === "tempo" ||
-                            activityType === "intervals" ||
-                            activityType === "race"
-                            ? activityType
-                            : undefined
-                        )
-                      )}
-                      // The plan's reward draws its runner at the mockup's
-                      // 220 px, so its weeks and next goals fit under it.
-                      className={finishPlan ? "max-h-[13.75rem]" : undefined}
-                    />
-                  )
+                photo={
+                  routeBand
+                    ? undefined
+                    : finishedRunPhoto(activityType, summaryDay)
                 }
                 title={heroCopy}
                 titleLevel={1}
@@ -2421,7 +2426,7 @@ export default function RunSummary() {
             </div>
           </div>
 
-          {/* The plan's reward stands on the runner, as a lift's reward on
+          {/* The plan's reward stands on the photo, as a lift's reward on
               its lift: the run's route comes under it. */}
           {finishPlan && points.length > 1 && (
             <div
@@ -3119,7 +3124,7 @@ export default function RunSummary() {
           haptic("heavy");
           setShowDiscardConfirm(false);
           if (user?.uid) {
-            clearStoredRun(user.uid);
+            clearStoredRun(user.uid, reviewedRun);
             if (state.identity) {
               clearHeartRateSession(user.uid, state.identity.sessionId);
               void clearWatchRunSession(state.identity.sessionId);

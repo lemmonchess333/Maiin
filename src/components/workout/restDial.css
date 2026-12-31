@@ -1,0 +1,123 @@
+/* 26 v2. Size the dial from the shorter dimension. Text can grow the
+   sheet vertically without cropping the controls or exercise details. */
+.rest-panel {
+  background: var(--ds-dial-surface);
+}
+.rest-screen {
+  --rest-space: clamp(8px, 2.13dvh, 18px);
+  min-height: min(100dvh, 900px);
+  width: min(100%, 440px);
+  margin-inline: auto;
+  padding: max(var(--safe-top, 0px), min(6.16dvh, 52px)) 17px
+    max(var(--safe-bottom, 0px), min(4.4dvh, 37px));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: radial-gradient(
+    70% 36% at 50% 35%,
+    var(--ds-dial-halo),
+    transparent
+  );
+}
+.rest-screen > * {
+  flex-shrink: 0;
+}
+.rest-face {
+  position: relative;
+  width: min(100%, 336px, max(196px, 11rem, 100dvh - 508px));
+  aspect-ratio: 1;
+  display: flex;
+  margin: var(--rest-space) auto 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1.24;
+  container-type: inline-size;
+}
+.rest-face > span {
+  font-size: min(1rem, 6.8cqi);
+}
+.rest-kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-weight: 700;
+  color: var(--ds-dial-accent);
+}
+.rest-time {
+  font-size: min(24.405cqi, 5.125rem);
+  letter-spacing: -0.065em;
+  line-height: 1;
+  font-weight: 600;
+  padding-right: 4px;
+}
+.rest-transport {
+  display: flex;
+  margin: clamp(10px, 2.84dvh, 24px) auto 0;
+  width: min(100%, max(240px, 15rem));
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+}
+.rest-screen .rest-step {
+  background: var(--ds-dial-step);
+  box-shadow: none;
+  font-weight: 600;
+}
+.rest-transport .rest-step {
+  width: max(74px, 4.625rem);
+  min-height: 48px;
+  padding-inline: 3px;
+  font-size: 1.0625rem;
+}
+.rest-transport .rest-play {
+  width: 60px;
+  height: 60px;
+  background: var(--ds-dial-accent);
+  color: var(--ds-dial-surface);
+}
+.rest-info {
+  margin-top: clamp(12px, 3.67dvh, 31px);
+  padding: 14px 17px 0;
+  background: hsl(var(--card));
+  box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 0.1);
+  border-radius: 22px;
+}
+.rest-info .rest-next {
+  min-height: 91px;
+}
+.rest-info .rest-log {
+  min-height: 44px;
+}
+.rest-screen .rest-skip {
+  margin-top: clamp(10px, 2.01dvh, 17px);
+  min-height: 54px;
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+}
+@media (max-height: 740px) {
+  .rest-screen {
+    padding-top: max(var(--safe-top, 0px), 12px);
+    padding-bottom: max(var(--safe-bottom, 0px), 12px);
+    --rest-space: 8px;
+  }
+  .rest-face {
+    width: min(100%, max(190px, 11rem, 100dvh - 418px), 310px);
+  }
+  .rest-info,
+  .rest-transport,
+  .rest-screen .rest-skip {
+    margin-top: 10px;
+  }
+  .rest-info .rest-next {
+    min-height: 64px;
+  }
+  .rest-next [data-thumb] {
+    height: 56px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .rest-screen {
+    background: var(--ds-dial-surface);
+  }
+}

@@ -14,6 +14,8 @@ import {
   clearStoredRun,
   runResumeKey,
   runResumeChunkKey,
+  storedRunSignature,
+  saveWithoutStoredCopy,
   RUN_RESUME_KEY_PREFIX,
   RUN_RESUME_MAX_AGE_MS,
   RUN_FINISHED_MAX_AGE_MS,
@@ -442,6 +444,111 @@ function makePoints(n: number): StoredRun["points"] {
     rawLon: at(-0.12, i),
   }));
 }
+
+describe("cleanup from an open run review", () => {
+  const identity = (id: string) => ({
+    sessionId: id,
+    runId: id,
+    uid: UID,
+    scheduledRunId: null,
+    startedAt: 1_000_000,
+    startLocalDate: "1970-01-01",
+    originTimeZone: "UTC",
+  });
+  const finish = {
+    finishedAt: 2_000_000,
+    distance: 2100,
+    elapsed: 733,
+    splits: [],
+    mileSplits: [],
+    elevationGain: 0,
+    routeQuality: null,
+    workPortion: null,
+  };
+
+  it.each(["active", "paused", "finished"] as const)(
+    "an older review leaves another %s run and its trail intact",
+    (phase) => {
+      const newer = makeSnapshot({
+        identity: identity("newer"),
+        points: makePoints(301),
+        phase,
+        isRunning: phase === "active",
+        ...(phase === "finished" ? { finish } : {}),
+      });
+      expect(writeStoredRun(UID, newer)).toBe(true);
+      // Two tabs, one account. Even a matching finish time is not an ID.
+      clearStoredRun(UID, {
+        identity: identity("older"),
+        finishedAt: finish.finishedAt,
+      });
+      clearStoredRun(UID, { identity: null, finishedAt: finish.finishedAt });
+      expect(readStoredRun(UID, newer.lastWriteAt)).toEqual(newer);
+      clearStoredRun(UID, { identity: newer.identity });
+      expect(localStorage.getItem(RUN_RESUME_KEY)).toBeNull();
+      expect(localStorage.getItem(runResumeChunkKey(UID, 1))).toBeNull();
+    }
+  );
+
+  it("can retire a legacy paused draft only if it is unchanged since opening", () => {
+    const paused = makeSnapshot({ phase: "paused", isRunning: false });
+    expect(writeStoredRun(UID, paused)).toBe(true);
+    const old = { legacySignature: storedRunSignature(UID) };
+    const later = { ...paused, startedAt: paused.startedAt + 1 };
+    expect(writeStoredRun(UID, later)).toBe(true);
+    clearStoredRun(UID, old);
+    expect(readStoredRun(UID, later.lastWriteAt)).toEqual(later);
+    clearStoredRun(UID, { legacySignature: storedRunSignature(UID) });
+    expect(localStorage.getItem(RUN_RESUME_KEY)).toBeNull();
+  });
+
+  it("cannot borrow space from a different or unidentified run on a full phone", () => {
+    const tryAgain = vi.fn();
+    for (const id of [identity("newer"), undefined]) {
+      const run = makeSnapshot({ identity: id, points: makePoints(301) });
+      expect(writeStoredRun(UID, run)).toBe(true);
+      expect(saveWithoutStoredCopy(UID, "older", tryAgain)).toBe(false);
+      expect(readStoredRun(UID, run.lastWriteAt)).toEqual(run);
+    }
+    expect(tryAgain).not.toHaveBeenCalled();
+  });
+
+  it("still frees its own space and restores the whole run when the retry fails", () => {
+    const run = makeSnapshot({
+      identity: identity("ours"),
+      points: makePoints(301),
+    });
+    expect(writeStoredRun(UID, run)).toBe(true);
+    expect(
+      saveWithoutStoredCopy(UID, "ours", () => {
+        throw new DOMException("quota", "QuotaExceededError");
+      })
+    ).toBe(false);
+    expect(readStoredRun(UID, run.lastWriteAt)).toEqual(run);
+    const save = vi.fn();
+    expect(saveWithoutStoredCopy(UID, "ours", save)).toBe(true);
+    expect(save).toHaveBeenCalledOnce();
+    expect(readStoredRun(UID, run.lastWriteAt)).toBeNull();
+  });
+
+  it("only clears an older unnumbered review with its own finish time", () => {
+    const legacy = makeSnapshot({
+      phase: "finished",
+      isRunning: false,
+      finish,
+    });
+    expect(writeStoredRun(UID, legacy)).toBe(true);
+    clearStoredRun(UID, {
+      identity: identity("other"),
+      finishedAt: finish.finishedAt,
+    });
+    clearStoredRun(UID, {});
+    clearStoredRun(UID, { finishedAt: finish.finishedAt - 1 });
+    expect(readStoredRun(UID, legacy.lastWriteAt)).toEqual(legacy);
+    clearStoredRun(UID, { finishedAt: finish.finishedAt });
+    expect(localStorage.getItem(RUN_RESUME_KEY)).toBeNull();
+  });
+});
 
 describe("RUN-06 chunked persistence", () => {
   it("round-trips a trail spanning multiple chunks", () => {

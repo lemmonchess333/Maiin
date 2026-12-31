@@ -199,6 +199,7 @@ vi.mock("@/components/social/SavedSessionKudos", () => ({
 }));
 
 import RunSummary from "../RunSummary";
+import { runPhoto } from "@/lib/homePhotos";
 import { benchmarkEffortOf, type EffortRun } from "@/lib/benchmarkEfforts";
 import { pendingDocumentWrites, queueDurableWrite } from "@/lib/offlineQueue";
 import {
@@ -698,6 +699,39 @@ describe("RunSummary — Save", () => {
   });
   afterEach(() => online.mockRestore());
 
+  it("keeps a route-free run’s photograph, title and result through Save", async () => {
+    renderUnsaved({
+      runConfig: {
+        ...DEFAULT_CONFIG,
+        activityType: "tempo",
+        place: "treadmill",
+      },
+    });
+    const save = await screen.findByRole("button", { name: RUN.save });
+    const expectCard = () => {
+      const card = document.querySelector('[data-finish-photo="run"]')!;
+      expect(card.querySelector("img")).toHaveAttribute(
+        "src",
+        runPhoto("tempo", localDateString())
+      );
+      expect(card.querySelector("img")).toHaveAttribute("alt", "");
+      expect(card.querySelector("h1")).toHaveTextContent(/.+/);
+      expect(document.querySelectorAll("h1")).toHaveLength(1);
+      expect(document.querySelector("[data-finish-figure]")).toHaveTextContent(
+        "5.00"
+      );
+      expect(document.querySelector("[data-finish-caption]")).toHaveTextContent(
+        "km in 25:00"
+      );
+      expect(document.querySelector("[data-finish-band]")).toBeNull();
+    };
+    await waitFor(expectCard);
+    fireEvent.click(save);
+    await screen.findByRole("button", { name: RUN.done });
+    await waitFor(expectCard);
+    expect(queued()).toHaveLength(1);
+  });
+
   it("queues the run, then shows it saved", async () => {
     renderUnsaved();
     expect(
@@ -758,6 +792,55 @@ describe("RunSummary — Save", () => {
       heartRateCoverage: "none",
     });
   });
+
+  it.each(["save", "discard"])(
+    "an older review cannot clear the next run on %s",
+    async (action) => {
+      const now = Date.now();
+      const identity = (id: string, startedAt: number) => ({
+        uid: "runner",
+        sessionId: id,
+        runId: id,
+        scheduledRunId: null,
+        startedAt,
+        startLocalDate: localDateString(new Date(startedAt)),
+        originTimeZone: "UTC",
+      });
+      renderUnsaved({
+        identity: identity("older-run", now - 1_800_000),
+        finishedAt: now - 300_000,
+      });
+      const save = await screen.findByRole("button", { name: RUN.save });
+      // Another tab starts a run on this account while review stays open.
+      const newer = identity("next-run", now - 20_000);
+      expect(
+        writeStoredRun("runner", {
+          v: RUN_RESUME_SCHEMA_VERSION,
+          identity: newer,
+          config: DEFAULT_CONFIG,
+          startedAt: newer.startedAt,
+          accumulatedSeconds: 20,
+          isRunning: true,
+          phase: "active",
+          points: [],
+          lastWriteAt: now,
+        })
+      ).toBe(true);
+      if (action === "save") {
+        fireEvent.click(save);
+        await screen.findByRole("button", { name: RUN.done });
+        expect(queued().map((entry) => entry.id)).toEqual(["older-run"]);
+      } else {
+        fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+        const dialog = await screen.findByRole("alertdialog");
+        fireEvent.click(
+          within(dialog).getByRole("button", { name: "Discard" })
+        );
+        expect(queued()).toHaveLength(0);
+      }
+      expect(readStoredRun("runner")?.identity).toEqual(newer);
+    }
+  );
 
   it("recovers a finished review after reload and saves under the start-time ID", async () => {
     const now = Date.now();
@@ -1183,6 +1266,7 @@ describe("RunSummary — splits, best efforts and the route key", () => {
     });
     expect(screen.getByRole("img", { name: /^Route pace/ })).toBeVisible();
     expect(document.querySelector("[data-finish-band]")).not.toBeNull();
+    expect(document.querySelector("[data-finish-photo]")).toBeNull();
   });
 });
 

@@ -49,7 +49,12 @@ import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { isCovered } from "@/lib/focusPlace";
-import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
+import {
+  DURATION_FAST,
+  EASE_OUT,
+  EASE_DRAWER,
+  SPRING_SNAP,
+} from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type DialogSize = "sm" | "md" | "lg";
@@ -85,6 +90,8 @@ interface DialogProps {
    *  sheet/drawer that already occupies the default z-50 layer. Pair
    *  with a matching z override on `className` for the panel. */
   overlayClassName?: string;
+  /** A full-screen panel can reveal from the measured bounds of its trigger. */
+  revealFrom?: string;
   /** Surface tone. "dark" forces a dark panel + light title/description text
    *  regardless of app theme — for always-dark surfaces like the run flow.
    *  Default "light" (bg-card, themed text). */
@@ -128,6 +135,7 @@ export function Dialog({
   role = "dialog",
   className,
   overlayClassName,
+  revealFrom,
   tone = "light",
   position = "center",
   children,
@@ -224,16 +232,37 @@ export function Dialog({
                   }
                 : undefined
             }
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96 }}
+            initial={
+              reducedMotion
+                ? false
+                : revealFrom
+                  ? { clipPath: revealFrom }
+                  : { opacity: 0, scale: 0.94 }
+            }
+            animate={
+              revealFrom && !reducedMotion
+                ? { clipPath: "inset(0px 0px 0px 0px round 0px)" }
+                : { opacity: 1, scale: 1 }
+            }
+            exit={
+              reducedMotion
+                ? undefined
+                : revealFrom
+                  ? {
+                      clipPath: revealFrom,
+                      transition: { duration: 0.38, ease: EASE_OUT },
+                    }
+                  : { opacity: 0, scale: 0.96 }
+            }
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : {
-                    ...SPRING_SNAP,
-                    opacity: { duration: DURATION_FAST, ease: EASE_OUT },
-                  }
+                : revealFrom
+                  ? { duration: 0.46, ease: EASE_DRAWER }
+                  : {
+                      ...SPRING_SNAP,
+                      opacity: { duration: DURATION_FAST, ease: EASE_OUT },
+                    }
             }
           >
             {closeButton ? (
