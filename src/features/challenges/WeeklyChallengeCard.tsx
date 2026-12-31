@@ -274,29 +274,37 @@ export default function WeeklyChallengeCard({
                 {sub}
               </p>
               {medal && tiers.length > 0 && (
-                <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Medal goals">
-                  {tiers.map(({ tier, goal }, index) => {
-                    const previous = tiers[index - 1]?.goal ?? 0;
-                    const fraction =
-                      confirmedCount === undefined
-                        ? 0
-                        : Math.max(
-                            0,
-                            Math.min(
-                              1,
-                              (confirmedCount - previous) / Math.max(1, goal - previous)
-                            )
-                          );
-                    const label = tier.charAt(0).toUpperCase() + tier.slice(1);
-                    return (
-                      <div key={tier} className="min-w-0 space-y-1">
-                        <div className="h-1.5 rounded-full bg-muted overflow-hidden" aria-hidden="true">
-                          <div className="h-full rounded-full bg-lifting-fill" style={{ width: `${fraction * 100}%` }} />
+                /* One under another once three columns would break
+                   "Bronze" in two, at 320 px and double text. */
+                <div className="@container mt-3">
+                  <div
+                    className="grid grid-cols-3 gap-2 @max-[11.5em]:grid-cols-1"
+                    role="group"
+                    aria-label="Medal goals"
+                  >
+                    {tiers.map(({ tier, goal }, index) => {
+                      const previous = tiers[index - 1]?.goal ?? 0;
+                      const fraction =
+                        confirmedCount === undefined
+                          ? 0
+                          : Math.max(
+                              0,
+                              Math.min(
+                                1,
+                                (confirmedCount - previous) / Math.max(1, goal - previous)
+                              )
+                            );
+                      const label = tier.charAt(0).toUpperCase() + tier.slice(1);
+                      return (
+                        <div key={tier} className="min-w-0 space-y-1">
+                          <div className="h-1.5 rounded-full bg-muted overflow-hidden" aria-hidden="true">
+                            <div className="h-full rounded-full bg-lifting-fill" style={{ width: `${fraction * 100}%` }} />
+                          </div>
+                          <span className="block text-xs text-muted-foreground break-words">{label} · {goal}</span>
                         </div>
-                        <span className="block text-xs text-muted-foreground break-words">{label} · {goal}</span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               )}
               {/* Without a medal band, who is in it sits under the line. */}
