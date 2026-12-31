@@ -1,8 +1,7 @@
 /**
  * The pictures Progress's story is told in (`progressStory.ts` says
  * which): each is the person's own sessions and nothing else. They
- * stand on the flat page, with no card. The body alone has a light behind
- * it, soft and lilac, and only while its muscles are lit (§14bb).
+ * stand on the flat page. Colour on the body identifies the muscles used.
  *
  * Bars and blocks rise once with day one's motion (`dayone-rise`:
  * transform and opacity, still under Reduce Motion).
@@ -106,16 +105,11 @@ export function StoryBody({
 }: {
   picture: PictureOf<"body">;
   label: string;
-  /** Taking the unlit body's place: the light comes up over it, so the
-   *  body itself never blinks. */
+  /** Fade in the trained muscles over the unlit map. */
   arrived?: boolean;
 }) {
   return (
     <div className="relative">
-      <span
-        aria-hidden="true"
-        className={cn("story-light", arrived && "part-in")}
-      />
       {arrived && (
         <div className="absolute inset-0">
           <StoryBodyWaiting />

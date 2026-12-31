@@ -1,5 +1,6 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import StoryLayout from "@/components/analytics/StoryLayout";
 import TwoPanes, { Pane } from "@/components/ui/TwoPanes";
 
 interface SkeletonProps {
@@ -537,22 +538,31 @@ function PillRowSkeleton({ count }: { count: number }) {
   );
 }
 
-/**
- * The story Progress opens with, while the page itself is on its way: two
- * lines of headline, its evidence, and the pair of figures as two plain
- * shapes. Once the page is here it stands the unlit body in the same
- * place (`ProgressStory`); the body's drawing is not in the first load.
- */
-export function ProgressStorySkeleton() {
+/** Keep the same space from the route placeholder through the unlit
+ * muscle map to the real figures. The route need not import the artwork. */
+export function ProgressStorySkeleton({ picture }: { picture?: ReactNode }) {
   return (
     <div role="status" aria-label="Loading" data-skeleton="progress-story">
-      <LineBar thin text="text-h1 leading-[1.08]" className="w-4/5" />
-      <LineBar thin text="text-h1 leading-[1.08]" className="w-1/2" />
-      <LineBar thin text="mt-1.5 min-h-[2lh] text-sm" className="w-11/12" />
-      <div className="mt-4 flex justify-center gap-[72px]">
-        <Bar className="h-[206px] w-[36px] rounded-full opacity-60" />
-        <Bar className="h-[206px] w-[36px] rounded-full opacity-60" />
-      </div>
+      <StoryLayout
+        picture={
+          picture ?? (
+            <div className="flex justify-center gap-8">
+              <Bar className="h-[184px] w-8 rounded-full opacity-60" />
+              <Bar className="h-[184px] w-8 rounded-full opacity-60" />
+            </div>
+          )
+        }
+      >
+        <div className="space-y-4">
+          <LineBar thin text="text-h3" className="w-28" />
+          {[0, 1].map((i) => (
+            <div key={i}>
+              <LineBar thin text="text-h1" className="w-20" />
+              <LineBar thin text="text-sm" className={i ? "w-32" : "w-24"} />
+            </div>
+          ))}
+        </div>
+      </StoryLayout>
     </div>
   );
 }
@@ -661,15 +671,26 @@ export function ProgressDayOneSkeleton() {
 export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
-      {/* 44 px tall, as a title beside an action is. */}
+      {/* Match PageShell's wrapping at large text. The action can take
+          a second line, so its width matters as much as its height. */}
       <div
         data-skeleton-for="title"
-        className="box-content flex min-h-[44px] items-center pt-1 pb-1"
+        aria-hidden="true"
+        className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 py-1"
       >
-        <LineBar text="text-h1 font-extrabold" className="w-40" />
+        <div className="flex min-h-[44px] min-w-min flex-1 items-center text-h1 font-extrabold">
+          <Held on>Progress</Held>
+        </div>
+        <div className="ml-auto flex max-w-full justify-end">
+          <div className="-mr-[16px] flex min-h-[44px] items-center px-[16px] text-sm font-semibold">
+            <Held on>All sessions</Held>
+          </div>
+        </div>
       </div>
+      {/* FilterPills uses the slim control. Its inset is inside the 44px
+          target, unlike This period's full-size track below. */}
       <div data-skeleton-for="tabs">
-        <TrackBar />
+        <Bar className="h-[max(44px,calc(1.4em+8px))] w-full rounded-full text-sm" />
       </div>
       {dayOne ? (
         <>

@@ -70,6 +70,20 @@ describe("HistorySkeleton", () => {
     expect(skeletonOrder).toEqual(pageOrder);
   });
 
+  it("reserves the wrapping title action and the slim tab track before the summary", () => {
+    const { container } = render(<HistorySkeleton />);
+    const title = container.querySelector('[data-skeleton-for="title"]')!;
+    expect(title).toHaveAttribute("aria-hidden", "true");
+    expect(title).toHaveClass("flex-wrap");
+    expect(title).toHaveTextContent("Progress");
+    expect(title).toHaveTextContent("All sessions");
+    const track = container.querySelector(
+      '[data-skeleton-for="tabs"]'
+    )!.firstElementChild!;
+    expect(track.className).toContain("44px");
+    expect(track.className).not.toContain("0.5rem");
+  });
+
   it("draws This period's heading, range and card together, as the page does", () => {
     const { container } = render(<HistorySkeleton />);
     const period = container.querySelector('[data-skeleton-for="range"]')!;

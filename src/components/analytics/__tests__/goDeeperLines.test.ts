@@ -50,6 +50,7 @@ describe("liftingRow", () => {
       ...over
     }: {
       up?: number;
+      countInSummary?: boolean;
       musclesOnTarget?: string | null;
       weeklySets?: number[];
     } = {}
@@ -99,6 +100,28 @@ describe("liftingRow", () => {
       detail: null,
       value: "1",
       unit: "lift up",
+    });
+  });
+
+  it("shows the improvement count once and preserves separate personal bests", () => {
+    const opts = {
+      up: 8,
+      countInSummary: true,
+      musclesOnTarget: "7 of 14 muscles on target",
+      weeklySets: [8, 10, 9],
+    };
+    const plain = row([], opts);
+    expect(plain).toMatchObject({
+      detail: opts.musclesOnTarget,
+      series: opts.weeklySets,
+    });
+    expect(plain?.value).toBeUndefined();
+    expect(
+      row([lift({ newBest: set })], { ...opts, musclesOnTarget: null })
+    ).toMatchObject({ detail: null, value: "1", unit: "best" });
+    expect(row([], { ...opts, countInSummary: false })).toMatchObject({
+      value: "8",
+      unit: "lifts up",
     });
   });
 
@@ -281,6 +304,46 @@ describe("goDeeperRows", () => {
       value: "2,248",
       said: "2,248 kcal a day",
     });
+  });
+
+  it("shows time for a run already featured, without replacing pace or predictions", () => {
+    const running = {
+      line: null,
+      activity: { count: 1, days: 30, seconds: 1800 },
+    };
+    const row = goDeeperRows({ ...NOTHING, running }).running;
+    expect(row).toEqual({
+      detail: `1 run in 30${NB}days`,
+      value: "30",
+      unit: "min",
+    });
+    expect(
+      goDeeperRows({
+        ...NOTHING,
+        running: { ...running, activity: { count: 2, days: 7, seconds: 3750 } },
+      }).running
+    ).toMatchObject({ detail: `2 runs in 7${NB}days`, value: "1 h 3 min" });
+    expect(
+      goDeeperRows({
+        ...NOTHING,
+        running: { ...running, line: "Easy pace 5 s/km faster" },
+      }).running?.detail
+    ).toBe("Easy pace 5 s/km faster");
+    expect(
+      goDeeperRows({
+        ...NOTHING,
+        running,
+        trends: [
+          trend({
+            key: "prediction",
+            label: "10K prediction",
+            value: "48:35",
+            unit: "10K",
+            page: "running",
+          }),
+        ],
+      }).running?.detail
+    ).toBe("10K prediction");
   });
 
   it("calls a prediction one on the row when it is all there is", () => {

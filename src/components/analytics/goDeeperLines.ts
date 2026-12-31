@@ -22,7 +22,7 @@ import { dataColour } from "@/lib/theme";
 import { paceIn, paceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import { distanceLabel } from "@/lib/runLabels";
 import { kgToLb, type BodyWeightUnit } from "@/lib/weightUnits";
-import { keepTogether } from "@/utils/formatters";
+import { formatDuration, keepTogether } from "@/utils/formatters";
 import {
   RATE_WINDOW_DAYS,
   STEADY_RATE_KG,
@@ -38,18 +38,23 @@ const plural = (n: number, one: string, many: string) =>
 export function liftingRow({
   progress,
   moved: { changes },
+  countInSummary = false,
   musclesOnTarget,
   weeklySets,
 }: {
   progress: readonly LiftProgressRow[];
   /** How the lifts moved, as the headline above the tile counts them. */
   moved: LiftsMoved;
+  /** Do not list the same improvement count twice on the overview. */
+  countInSummary?: boolean;
   /** "9 of 13 muscles on target", when there are weeks to judge. */
   musclesOnTarget: string | null;
   weeklySets: readonly number[];
 }): GoDeeperRow | null {
   const bests = progress.filter((r) => r.newBest).length;
-  const up = changes.filter((l) => l.direction === "up").length;
+  const up = countInSummary
+    ? 0
+    : changes.filter((l) => l.direction === "up").length;
   const holding = progress.filter((r) => r.holding).length;
   const moved = [
     up > 0 && bests > 0 ? `${plural(up, "lift", "lifts")} up` : null,
@@ -170,7 +175,12 @@ export function goDeeperRows({
   trends,
 }: {
   lifting: GoDeeperRow | null;
-  running: { line: string | null; series?: readonly number[] };
+  running: {
+    line: string | null;
+    series?: readonly number[];
+    /** When the longest run is featured above, the range's own totals. */
+    activity?: { count: number; seconds: number; days: number };
+  };
   bodyLine: string | null;
   foodLine: string | null;
   trends: readonly TrendRow[];
@@ -190,6 +200,20 @@ export function goDeeperRows({
       series: running.series,
       color: dataColour("running"),
     };
+  else if (running.activity && running.activity.count > 0) {
+    const { count, days, seconds } = running.activity;
+    const duration =
+      Number.isFinite(seconds) && seconds > 0 ? formatDuration(seconds) : null;
+    const parts = duration?.split(" ");
+    rows.running = {
+      detail: `${plural(count, "run", "runs")} in ${keepTogether(`${days} days`)}`,
+      ...(parts?.length === 2
+        ? { value: parts[0], unit: parts[1] }
+        : duration
+          ? { value: duration }
+          : {}),
+    };
+  }
   const weight = trend("weight");
   if (weight)
     rows.body = {

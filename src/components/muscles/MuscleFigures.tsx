@@ -39,10 +39,9 @@ export default function MuscleFigures({
             testId={`${testIdPrefix}-${side}`}
             className={cn(
               "w-auto",
-              // Progress's pair leaves the four rows under it on the
-              // first screen (owner, 26 December 2026, §14bb).
+              // Progress fits the pair beside its figures.
               size === "hero"
-                ? "h-[206px]"
+                ? "h-[184px]"
                 : size === "page"
                   ? "h-[min(46svh,400px,104vw)]"
                   : "h-[320px] @max-[240px]:h-[224px]"
