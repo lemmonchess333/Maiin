@@ -18,7 +18,8 @@ export const pendingWeights = (uid: string) =>
   readJson<WeightAction[]>(key(uid), []);
 const errors = new Set<string>();
 export const weightSyncFailed = (uid: string) => errors.has(uid);
-const notify = () => window.dispatchEvent(new Event("tropos:weight-changed"));
+export const WEIGHT_CHANGED = "tropos:weight-changed";
+const notify = () => window.dispatchEvent(new Event(WEIGHT_CHANGED));
 const running = new Map<string, Promise<void>>();
 function persist(uid: string, actions: WeightAction[]) {
   if (!writeJson(key(uid), actions))

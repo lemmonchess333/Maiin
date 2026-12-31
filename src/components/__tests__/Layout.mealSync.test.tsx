@@ -19,7 +19,10 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: state.db, auth: state.auth }));
-vi.mock("@/lib/auth", () => ({ useUid: () => state.uid }));
+vi.mock("@/lib/auth", () => ({
+  useUid: () => state.uid,
+  useProfileSelector: <T,>(select: (profile: null) => T) => select(null),
+}));
 vi.mock("@/lib/errorReporting", () => ({ captureError: state.errors }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

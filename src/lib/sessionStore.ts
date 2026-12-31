@@ -62,3 +62,25 @@ export function writeSessionJson(key: string, value: unknown): boolean {
     return false;
   }
 }
+
+/** Whether `part` stands in a stored key between separators or at an end:
+ *  `ab` is in `draft.ab` and `x:ab:1`, never in `x:abc`. */
+export function keyHasPart(key: string, part: string): boolean {
+  const edge = (char: string | undefined) =>
+    char === undefined || char === ":" || char === ".";
+  for (let at = key.indexOf(part); at >= 0; at = key.indexOf(part, at + 1))
+    if (edge(key[at - 1]) && edge(key[at + part.length])) return true;
+  return false;
+}
+
+/** Everything the session keeps under this account's id. */
+export function removeSessionKeysFor(uid: string): void {
+  try {
+    const s = store();
+    if (!s) return;
+    const keys = Array.from({ length: s.length }, (_, i) => s.key(i) ?? "");
+    for (const key of keys) if (keyHasPart(key, uid)) removeSessionKey(key);
+  } catch {
+    // Best effort: the session's store goes when the app closes.
+  }
+}
