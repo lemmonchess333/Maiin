@@ -31,6 +31,11 @@ import { formatGenerated } from "./format-generated";
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const { values } = parseArgs({ options: { review: { type: "string" } } });
 
+/** A hold: the figure breathes while the guide's six steps pass, a sixth of
+ *  the clip each, and each step's frame is the middle of its sixth. The clip
+ *  starts on the third, the held drawing the card shows. */
+const HOLD = [189, 231, 21, 63, 105, 147];
+
 /** Beats read by eye, where laying the drawing over the frames cannot find
  *  them: the skipping rope is a line too thin to weigh against the body, the
  *  swimmer's arms pass the steps' places on a path of their own, and the
@@ -40,8 +45,13 @@ const BEATS_BY_EYE: Readonly<Record<string, readonly number[]>> = {
   "assault-bike": [0, 11, 27, 30, 42, 60],
   elliptical: [78, 84, 105, 0, 16, 23],
   "jump-rope": [0, 22, 35, 41, 53, 64],
+  "l-sit": HOLD,
+  plank: HOLD,
+  "side-plank": HOLD,
   "sled-push-pull": [0, 50, 106, 238, 283, 337],
+  "superman-hold": HOLD,
   swimming: [31, 46, 0, 10, 17, 22],
+  "weighted-plank": HOLD,
 };
 
 /** Fitted on all six of those steps. Half way round, the sled is in the middle

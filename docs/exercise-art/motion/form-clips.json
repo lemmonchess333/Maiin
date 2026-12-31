@@ -1335,22 +1335,22 @@
     {
       "id": "plank",
       "tier": "still",
-      "note": "A hold. A clip would make it look like reps."
+      "note": "Moves, but not from a video: a clip would make a hold look like reps. The figure breathes while it holds and rests on the knees, drawn in code from its own drawings."
     },
     {
       "id": "side-plank",
       "tier": "still",
-      "note": "A hold. A clip would make it look like reps."
+      "note": "Moves, but not from a video: a clip would make a hold look like reps. The figure breathes while it holds, drawn in code from its own drawings."
     },
     {
       "id": "l-sit",
       "tier": "still",
-      "note": "A hold. The drawings lift the legs into it, so a loop would look like leg raises."
+      "note": "Moves, but not from a video: a clip would make a hold look like reps. The figure breathes while it holds, and the legs step up into it, drawn in code from its own drawings."
     },
     {
       "id": "superman-hold",
       "tier": "still",
-      "note": "A hold. The drawings lift into it, so a loop would look like reps."
+      "note": "Moves, but not from a video: a clip would make a hold look like reps. The figure breathes while it holds, and steps up into it, drawn in code from its own drawings."
     },
     {
       "id": "sled-push-pull",
@@ -1369,7 +1369,7 @@
     {
       "id": "weighted-plank",
       "tier": "still",
-      "note": "A hold. A clip would make it look like reps."
+      "note": "Moves, but not from a video: a clip would make a hold look like reps. The figure breathes while it holds, drawn in code from its own drawings."
     },
     {
       "id": "straight-arm-pulldown",

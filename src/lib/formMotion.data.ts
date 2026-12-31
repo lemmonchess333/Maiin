@@ -422,6 +422,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.1555, top: -0.0361, width: 0.684, height: 1.0765 },
     beats: [18, 25, 31, 33, 8, 15],
   },
+  "l-sit": {
+    box: { left: 0.1064, top: 0.1679, width: 0.7373, height: 0.6263 },
+    beats: [189, 231, 21, 63, 105, 147],
+    video: { src: "form-art/clips/l-sit.mp4", frames: 252, fps: 30 },
+  },
   "landmine-press": {
     box: { left: -0.0046, top: 0.1358, width: 0.9444, height: 0.6965 },
     beats: [18, 25, 30, 0, 7, 15],
@@ -547,6 +552,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [42, 57, 70, 1, 14, 29],
     video: { src: "form-art/clips/pistol-squat.mp4", frames: 71, fps: 20 },
   },
+  plank: {
+    box: { left: 0.0251, top: 0.3007, width: 0.9369, height: 0.3304 },
+    beats: [189, 231, 21, 63, 105, 147],
+    video: { src: "form-art/clips/plank.mp4", frames: 252, fps: 30 },
+  },
   "preacher-curl": {
     box: { left: 0.1164, top: 0.0244, width: 0.7622, height: 0.9543 },
     beats: [35, 55, 65, 70, 6, 26],
@@ -650,6 +660,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.3115, top: 0.0006, width: 0.3604, height: 0.9702 },
     beats: [42, 58, 69, 2, 13, 27],
     video: { src: "form-art/clips/shrugs.mp4", frames: 71, fps: 20 },
+  },
+  "side-plank": {
+    box: { left: 0.0371, top: 0.2786, width: 0.95, height: 0.4269 },
+    beats: [189, 231, 21, 63, 105, 147],
+    video: { src: "form-art/clips/side-plank.mp4", frames: 252, fps: 30 },
   },
   "single-arm-cable-pushdown": {
     box: { left: 0.0549, top: 0.02, width: 0.8835, height: 0.9588 },
@@ -763,6 +778,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [70, 12, 23, 35, 49, 65],
     video: { src: "form-art/clips/sumo-deadlift.mp4", frames: 71, fps: 20 },
   },
+  "superman-hold": {
+    box: { left: 0.0079, top: 0.2771, width: 0.9912, height: 0.4474 },
+    beats: [189, 231, 21, 63, 105, 147],
+    video: { src: "form-art/clips/superman-hold.mp4", frames: 252, fps: 30 },
+  },
   swimming: {
     box: { left: 0.0002, top: 0.2467, width: 0.9999, height: 0.5062 },
     beats: [31, 46, 0, 10, 17, 22],
@@ -825,6 +845,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
       frames: 71,
       fps: 20,
     },
+  },
+  "weighted-plank": {
+    box: { left: 0.0265, top: 0.3281, width: 0.9535, height: 0.3557 },
+    beats: [189, 231, 21, 63, 105, 147],
+    video: { src: "form-art/clips/weighted-plank.mp4", frames: 252, fps: 30 },
   },
   "weighted-push-ups": {
     box: { left: 0.0256, top: 0.175, width: 0.9518, height: 0.651 },

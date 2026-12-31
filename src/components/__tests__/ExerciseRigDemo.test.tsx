@@ -485,8 +485,8 @@ describe("ExerciseRigDemo", () => {
       image: `form-frames/plank/${i + 1}.webp`,
     }));
     const view = await render(
-      // A hold has no video: a lift that has one mounts a single drawing.
-      <ExerciseRigDemo exerciseId="plank" name="Plank" />
+      // Every exercise of ours has a video, and mounts a single drawing.
+      <ExerciseRigDemo exerciseId="no-video-yet" name="Plank" />
     );
     expect(view.container.querySelectorAll("img")).toHaveLength(2);
     expect(drawLog).toHaveLength(0);
