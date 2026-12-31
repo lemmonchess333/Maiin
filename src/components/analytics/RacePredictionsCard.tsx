@@ -1,7 +1,8 @@
 import { Suspense, useState } from "react";
 import { Link } from "react-router-dom";
-import { Timer } from "lucide-react";
+import { Lock, Timer } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { useSubscription } from "@/lib/subscription";
 import {
   marathonDurabilityRange,
   predictedRaceTimesFromFitness,
@@ -13,8 +14,18 @@ import { paceUnitLabel } from "@/lib/distanceUnits";
 import { dataColour } from "@/lib/theme";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
+import { buttonClasses } from "@/components/ui/buttonClasses";
+import { useProCtaLabel } from "@/hooks/useProCtaLabel";
 import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
 import { lazyRetry } from "@/lib/lazyRetry";
+import { track } from "@/lib/paywallAnalytics";
+import { canSellInThisBuild } from "@/lib/purchaseProvider";
+import {
+  FREE_PREDICTION,
+  RACE_TIMES_UPGRADE_PATH,
+  isPredictionOpen,
+} from "@/lib/racePredictionAccess";
 
 const RaceStrategySheet = lazyRetry(
   () => import("@/components/run/RaceStrategySheet")
@@ -30,9 +41,9 @@ const ROAD_KEYS: ReadonlySet<string> = new Set([
 /**
  * Race predictions — "Your predicted 5K / 10K / Half / Marathon" from the
  * Adaptive Paces engine (Riegel off the user's `runFitness` benchmark).
- * Strava sells this as a headline paid feature; Runna hero-places it in the
- * Plan tab. Tropos has computed it since the paces engine landed — this card
- * is the surface.
+ * The 5K is free; the other three are Pro (owner, 31 December 2026;
+ * `racePredictionAccess.ts`), as Strava keeps its predictions for members.
+ * A free account sees their names under a lock and never their times.
  *
  * Lives in the Analytics Running section. Like the heat map's recovery chips
  * (Hist5c carve-out pattern), predictions are a TODAY snapshot — the footnote
@@ -77,6 +88,7 @@ export default function RacePredictionsCard({
   recentWeeklyKm?: number | null;
 } = {}) {
   const { profile } = useAuth();
+  const { isPro } = useSubscription();
   const unit = useDistanceUnit();
   const [strategyOpen, setStrategyOpen] = useState(false);
   const fitness = profile?.runFitness ?? null;
@@ -105,10 +117,17 @@ export default function RacePredictionsCard({
   const benchmark = fitness?.benchmark ?? null;
   const sourceLabel = fitness?.source ? SOURCE_LABEL[fitness.source] : null;
   const goalDist = profile?.raceGoal?.distance;
-  const strategyDistance: RaceDistanceKey =
+  const goalDistance: RaceDistanceKey =
     goalDist && ROAD_KEYS.has(goalDist)
       ? (goalDist as RaceDistanceKey)
       : "half";
+  // The pacing sheet opens on a predicted time, so a free account's opens on
+  // the one it can see.
+  const strategyDistance = isPredictionOpen(goalDistance, isPro)
+    ? goalDistance
+    : FREE_PREDICTION;
+  const openRows = ROWS.filter(({ key }) => isPredictionOpen(key, isPro));
+  const lockedRows = ROWS.filter(({ key }) => !isPredictionOpen(key, isPro));
 
   return (
     <div className="p-4 rounded-2xl bg-card surface-flat mt-2">
@@ -136,8 +155,13 @@ export default function RacePredictionsCard({
           as Pace by run type has them: four grey boxes in a white card were
           the heaviest thing on the page, and the Half's stood half empty
           beside the Marathon's. */}
-      <dl>
-        {ROWS.map(({ key, label, km }) => (
+      <dl
+        className={cn(
+          lockedRows.length > 0 &&
+            "row-divider [--row-start:0px] [--row-end:0px]"
+        )}
+      >
+        {openRows.map(({ key, label, km }) => (
           <div
             key={key}
             className="row-divider flex flex-wrap items-baseline justify-between gap-x-3 py-2.5 first:pt-0 [--row-start:0px] [--row-end:0px]"
@@ -163,6 +187,9 @@ export default function RacePredictionsCard({
           </div>
         ))}
       </dl>
+      {lockedRows.length > 0 && (
+        <LockedTimes labels={lockedRows.map(({ label }) => label)} />
+      )}
 
       <p className="text-xs text-muted-foreground mt-3">
         {benchmark ? (
@@ -205,5 +232,48 @@ export default function RacePredictionsCard({
         </Suspense>
       )}
     </div>
+  );
+}
+
+/** The distances Pro predicts, named and locked: one way to the offer, so the
+ *  whole block answers a tap wherever it lands. It holds no time, blurred or
+ *  otherwise. */
+function LockedTimes({ labels }: { labels: readonly string[] }) {
+  const proLabel = useProCtaLabel();
+  return (
+    <Link
+      to={RACE_TIMES_UPGRADE_PATH}
+      onClick={() => {
+        haptic("light");
+        track("paywall_cta_clicked", { source: "race_times" });
+      }}
+      className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      <span className="block">
+        {labels.map((label) => (
+          <span
+            key={label}
+            className="row-divider flex flex-wrap items-center justify-between gap-x-3 py-2.5 [--row-start:0px] [--row-end:0px]"
+          >
+            <span className="text-sm font-semibold text-foreground">
+              {label}
+            </span>{" "}
+            <span className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+              <Lock aria-hidden="true" className="size-3.5" />
+              Pro
+            </span>{" "}
+          </span>
+        ))}
+      </span>
+      <span
+        className={buttonClasses({
+          variant: "secondary",
+          fullWidth: true,
+          className: "mt-1",
+        })}
+      >
+        {canSellInThisBuild() ? proLabel : "See Pro"}
+      </span>
+    </Link>
   );
 }

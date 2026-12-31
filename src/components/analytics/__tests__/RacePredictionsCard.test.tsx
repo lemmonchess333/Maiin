@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import RacePredictionsCard from "../RacePredictionsCard";
 import { finishTimeLabel } from "@/lib/runLabels";
 import { predictRaceTimeS } from "@/lib/runPaces";
 
-/* Pins the Analytics race-predictions surface: with a benchmark the four
- * distances render finish times from the SAME Riegel engine the planner
+/* Pins the Analytics race-predictions surface: with a benchmark Pro's four
+ * distances, and a free account's 5K, render finish times from the SAME Riegel engine the planner
  * uses; without one the card is the designed cold-start state (how-to
  * paths + settings deep-link), never a blank. */
 
@@ -14,10 +14,25 @@ const mockUseAuth = vi.fn();
 vi.mock("@/lib/auth", () => ({
   useAuth: () => mockUseAuth(),
   useUid: () => mockUseAuth().user?.uid ?? null,
+  useUidForStorageKey: () => "u1",
 }));
 
-function renderCard(runFitness: unknown) {
-  mockUseAuth.mockReturnValue({ profile: { runFitness } });
+const track = vi.fn();
+vi.mock("@/lib/paywallAnalytics", () => ({
+  track: (...args: unknown[]) => track(...args),
+}));
+
+const canSell = vi.fn(() => true);
+vi.mock("@/lib/purchaseProvider", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/purchaseProvider")>()),
+  canSellInThisBuild: () => canSell(),
+}));
+
+function renderCard(
+  runFitness: unknown,
+  profile: Record<string, unknown> = { subscriptionTier: "pro" }
+) {
+  mockUseAuth.mockReturnValue({ profile: { runFitness, ...profile } });
   return render(
     <MemoryRouter>
       <RacePredictionsCard />
@@ -27,6 +42,7 @@ function renderCard(runFitness: unknown) {
 
 afterEach(() => {
   mockUseAuth.mockReset();
+  track.mockReset();
 });
 
 describe("finishTimeLabel", () => {
@@ -40,7 +56,7 @@ describe("finishTimeLabel", () => {
 describe("RacePredictionsCard", () => {
   const benchmark = { distanceM: 5000, timeS: 1500 }; // 25:00 5K
 
-  it("renders all four predicted distances from the shared engine", () => {
+  it("renders all four of Pro's distances from the shared engine", () => {
     renderCard({
       benchmark,
       vdot: null,
@@ -117,5 +133,76 @@ describe("RacePredictionsCard", () => {
     expect(
       screen.getByRole("button", { name: /Splits & fuelling/i })
     ).toBeInTheDocument();
+  });
+
+  describe("for a free account", () => {
+    const fitness = {
+      benchmark,
+      vdot: null,
+      source: "derived",
+      updatedAt: "2026-07-04T00:00:00Z",
+    };
+    const free = { subscriptionTier: "free" };
+
+    it("gives the 5K, and names the other three without their times", () => {
+      const { container } = renderCard(fitness, free);
+      const list = container.querySelector("dl")!;
+      expect(within(list).getByText("5K")).toBeInTheDocument();
+      expect(within(list).getByText("25:00")).toBeInTheDocument();
+      expect(within(list).getAllByRole("term")).toHaveLength(1);
+      const lock = screen.getByRole("link", { name: /Pro/ });
+      expect(lock).toHaveTextContent(/10K Pro Half Pro Marathon Pro/);
+      // Nowhere in the markup, so nothing to uncover.
+      for (const metres of [10000, 21097.5, 42195])
+        expect(container.innerHTML).not.toContain(
+          finishTimeLabel(predictRaceTimeS(benchmark, metres))
+        );
+      expect(container.innerHTML).not.toMatch(/Durability/);
+    });
+
+    it("opens the offer on the times, and counts the tap", () => {
+      renderCard(fitness, free);
+      const lock = screen.getByRole("link", { name: /Pro/ });
+      expect(lock).toHaveAttribute("href", "/upgrade?from=race_times");
+      expect(lock).toHaveTextContent("Try Pro free");
+      fireEvent.click(lock);
+      expect(track).toHaveBeenCalledWith("paywall_cta_clicked", {
+        source: "race_times",
+      });
+    });
+
+    it("says See Pro to someone who has had the trial", () => {
+      renderCard(fitness, { ...free, hasUsedTrial: true });
+      expect(screen.getByRole("link", { name: /Pro/ })).toHaveTextContent(
+        /See Pro$/
+      );
+    });
+
+    it("promises no trial in a build that cannot sell one", () => {
+      canSell.mockReturnValueOnce(false);
+      renderCard(fitness, free);
+      expect(screen.getByRole("link", { name: /Pro/ })).toHaveTextContent(
+        /See Pro$/
+      );
+    });
+
+    it("opens the pacing sheet on the 5K, whatever race they train for", async () => {
+      renderCard(fitness, { ...free, raceGoal: { distance: "half" } });
+      fireEvent.click(
+        screen.getByRole("button", { name: /Splits & fuelling/i })
+      );
+      const target = await screen.findByRole("region", {
+        name: "Target finish time",
+      });
+      expect(target).toHaveTextContent("25:00");
+      expect(document.body.innerHTML).not.toContain(
+        finishTimeLabel(predictRaceTimeS(benchmark, 21097.5))
+      );
+    });
+
+    it("locks nothing before there is a prediction to lock", () => {
+      renderCard(null, free);
+      expect(screen.queryByRole("link", { name: /Pro/ })).toBeNull();
+    });
   });
 });

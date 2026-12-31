@@ -2,7 +2,8 @@
  *  promise a week Pro would not. */
 import { expect, it } from "vitest";
 import { applyWeeklyCap } from "@/lib/adaptiveTarget";
-import { SAMPLE_TARGET } from "../proSamples";
+import { predictedRaceTimesFromFitness } from "@/lib/runPaces";
+import { SAMPLE_RACE_TIMES, SAMPLE_TARGET } from "../proSamples";
 
 it("the sample target's first week is the engine's own step", () => {
   const { now, personal, weeks } = SAMPLE_TARGET;
@@ -16,4 +17,17 @@ it("the sample target's first week is the engine's own step", () => {
       now: new Date(),
     }).applied
   ).toBe(weeks[0]);
+});
+
+it("the sample race times are the engine's own, from the 5K beside them", () => {
+  const times = predictedRaceTimesFromFitness({
+    benchmark: { distanceM: 5000, timeS: SAMPLE_RACE_TIMES[0].seconds },
+    vdot: null,
+  })!;
+  expect(SAMPLE_RACE_TIMES.map((row) => row.seconds)).toEqual([
+    times["5k"],
+    times["10k"],
+    times.half,
+    times.marathon,
+  ]);
 });

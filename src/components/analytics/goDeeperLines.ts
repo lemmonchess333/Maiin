@@ -178,14 +178,14 @@ export function goDeeperRows({
   const trend = (key: string) => trends.find((row) => row.key === key);
   const rows: Partial<Record<AnalyticsPage, GoDeeperRow>> = {};
   if (lifting) rows.lifting = lifting;
-  const tenK = trend("10k");
-  if (tenK || running.line)
+  const prediction = trend("prediction");
+  if (prediction || running.line)
     rows.running = {
-      detail: running.line ?? "10K prediction",
-      ...(tenK && {
-        value: tenK.value,
-        unit: "10K",
-        said: `10K prediction ${tenK.value}`,
+      detail: running.line ?? prediction?.label ?? "",
+      ...(prediction && {
+        value: prediction.value,
+        unit: prediction.unit,
+        said: `${prediction.label} ${prediction.value}`,
       }),
       series: running.series,
       color: dataColour("running"),

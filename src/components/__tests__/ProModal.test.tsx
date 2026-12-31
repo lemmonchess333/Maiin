@@ -145,6 +145,7 @@ describe("ProModal — visible copy (no white-on-white regression)", () => {
       "Log a meal from a photo",
       "Charts beyond 3 months",
       "Readiness from your sleep",
+      "Predicted race times",
       "Race your best run, live",
       "Long race plans",
     ]);

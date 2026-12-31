@@ -138,7 +138,7 @@ words rather than promise a busy league to the first hundred people.
 
 ### Pro
 
-"What Pro adds", with the Pro page's own list (`PRO_INCLUDES`, seven lines),
+"What Pro adds", with the Pro page's own list (`PRO_INCLUDES`, eight lines),
 the free line (`FREE_KEEPS`) and the price card: "7 days free, then £39.99 a
 year", "Or £6.99 a month. The App Store shows the price in your own
 currency.", and the renewal terms the iPhone paywall shows. Every figure is

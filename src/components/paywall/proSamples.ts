@@ -21,6 +21,15 @@ export const SAMPLE_SCORE = {
   parts: { lift: 74, run: 66, recovery: 72, adherence: 80 },
 };
 
+/** A 25-minute 5K, and what the engine makes of it over the other three
+ *  distances (`proSamples.test.ts` works them out). */
+export const SAMPLE_RACE_TIMES: readonly { race: string; seconds: number }[] = [
+  { race: "5K", seconds: 1500 },
+  { race: "10K", seconds: 3127 },
+  { race: "Half marathon", seconds: 6900 },
+  { race: "Marathon", seconds: 14387 },
+];
+
 export const SAMPLE_RACE_WEEKS = { week: 1, totalWeeks: 12 };
 
 export const SAMPLE_MACROS = {

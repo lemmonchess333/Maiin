@@ -8,19 +8,20 @@ export type ProJob =
   | "adaptive_target"
   | "race_plan"
   | "training_macros"
+  | "race_times"
   | "live_ghost"
   | "long_charts"
   | "readiness";
 
 /** What Pro includes, one line a job, strongest first. Six at most
- *  (owner, 24 December 2026) until racing a past run live made it seven
- *  (owner, 31 December 2026): a Pro member's card on the Pro page, the
+ *  (owner, 24 December 2026) until racing a past run live and the longer
+ *  predicted race times made it eight (owner, 31 December 2026): a Pro member's card on the Pro page, the
  *  website and the store's text all say these. Each line is a runtime Pro
  *  gate: the AI reads, the target and the macros are in `proFeatures.ts`;
  *  race plans are `racePlanAccess.ts`, the live race is
  *  `useLiveGhostOffer` (the ghost in Replay and the flyover after a run is
- *  free), charts and the score's details
- *  `historyAccess.ts`, and sleep and heart `useBodySignals`. Faster running
+ *  free), the predicted times `racePredictionAccess.ts` (the 5K is free),
+ *  charts and the score's details `historyAccess.ts`, and sleep and heart `useBodySignals`. Faster running
  *  paces and the activity level offer from a week of steps are free, so
  *  neither is here. The server caps Pro's AI reads (`DAILY_AI_LIMITS`), so
  *  the first line names the cap, not "unlimited", and names every kind of
@@ -30,6 +31,7 @@ export const PRO_JOB_LINES: Record<ProJob, string> = {
   adaptive_target: "A calorie target that adapts to you",
   race_plan: "Half marathon, marathon and ultra plans beyond week 1",
   training_macros: "Macros that shift with your training",
+  race_times: "Predicted times for a 10K, half marathon and marathon",
   live_ghost: "Racing your best live when you repeat a route or race",
   long_charts:
     "Charts beyond 3 months, plus your score’s 12-week trend and breakdown",

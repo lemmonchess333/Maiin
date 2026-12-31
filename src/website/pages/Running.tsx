@@ -35,7 +35,7 @@ export default function Running() {
         points={[
           "Easy runs, tempo runs, intervals and long runs",
           "Adjust a week when you’re unwell or busy, and keep the race date",
-          "Training paces from a recent race time, and race predictions",
+          "Training paces from a recent race time, and your predicted 5K",
         ]}
         picture={
           <AppScreen

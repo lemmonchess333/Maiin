@@ -71,6 +71,8 @@ function Drawing({ job, examples }: { job: ProJob; examples: ProExamples }) {
       return <RaceWeeks {...(examples.race ?? SAMPLE_RACE_WEEKS)} />;
     case "training_macros":
       return <MacroBars macros={examples.macros ?? SAMPLE_MACROS} />;
+    case "race_times":
+      return <RaceTimes />;
     case "live_ghost":
       return <GhostRoute square className="mx-[8px]" />;
     case "long_charts":
@@ -111,6 +113,25 @@ function Nights() {
 
 function Columns({ children }: { children: ReactNode }) {
   return <span className="flex h-[38px] items-end gap-[3px]">{children}</span>;
+}
+
+/** The four distances as lines, each longer than the last: the free 5K in the
+ *  running coral, the three Pro adds a shade under it. */
+function RaceTimes() {
+  return (
+    <span className="flex w-[40px] flex-col gap-[5px]">
+      {[25, 45, 70, 100].map((width, i) => (
+        <span
+          key={width}
+          className={cn(
+            "h-[5px] rounded-full",
+            i === 0 ? "bg-running" : "bg-running/45"
+          )}
+          style={{ width: `${width}%` }}
+        />
+      ))}
+    </span>
+  );
 }
 
 /** Every week of the plan as a dot, the ones reached in the running coral. */
