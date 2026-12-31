@@ -1,37 +1,15 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import {
-  commandOutboxVersion,
-  outboxLength,
-  subscribeCommandOutbox,
-} from "@/features/program/commandOutbox";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import {
-  queuedWritesVersion,
-  subscribeQueuedWrites,
-  unsyncedCounts,
-} from "@/lib/offlineQueue";
+  phoneHoldCounts,
+  phoneHoldsVersion,
+  subscribePhoneHolds,
+} from "@/lib/phoneHolds";
 
-/** Everything that can hold a change back: the queue of saves and the plan's
- *  own outbox, from this tab and any other. */
-function subscribe(listener: () => void): () => void {
-  const stops = [
-    subscribeQueuedWrites(listener),
-    subscribeCommandOutbox(listener),
-  ];
-  window.addEventListener("storage", listener);
-  return () => {
-    stops.forEach((stop) => stop());
-    window.removeEventListener("storage", listener);
-  };
-}
-
-/** Moves on whenever either queue does, so a list read from them is read
- *  again then and only then. */
+/** Moves on whenever what the phone holds does, so a list read from it is
+ *  read again then and only then. */
 export function useUnsyncedVersion(): string {
-  return useSyncExternalStore(
-    subscribe,
-    () => `${queuedWritesVersion()}:${commandOutboxVersion()}`
-  );
+  return useSyncExternalStore(subscribePhoneHolds, phoneHoldsVersion);
 }
 
 /** How long an online change waits on this phone before the line says so. A
@@ -81,10 +59,13 @@ export function useSyncState(uid: string | null): SyncState | null {
   const getSnapshot = useCallback(() => {
     // One string, so an unrelated write to the store draws nothing again.
     if (!uid) return "0:0";
-    const { waiting, failed, refused } = unsyncedCounts(uid);
-    return `${waiting + outboxLength(uid)}:${failed + refused}`;
+    const { waiting, stuck } = phoneHoldCounts(uid);
+    return `${waiting}:${stuck}`;
   }, [uid]);
-  const [waiting, stuck] = useSyncExternalStore(subscribe, getSnapshot)
+  const [waiting, stuck] = useSyncExternalStore(
+    subscribePhoneHolds,
+    getSnapshot
+  )
     .split(":")
     .map(Number);
   const count = waiting + stuck;

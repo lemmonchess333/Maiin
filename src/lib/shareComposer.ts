@@ -16,11 +16,17 @@
  *
  * Offline: when a share is attempted while offline, the postActivity
  * payload is queued in localStorage and replayed by `drainQueue()` once
- * the app is back online. Drain is wired up in ShareComposerSheet which
- * is mounted once at app root.
+ * the app is back online. `phoneHolds.ts` sends them with everything else
+ * the phone still holds.
  */
 
-import { readStoredArray, remove, writeJson } from "@/lib/localStore";
+import {
+  readStoredArray,
+  readString,
+  remove,
+  subscribeLocalStore,
+  writeJson,
+} from "@/lib/localStore";
 import type { RouteCoordinate } from "@/lib/routeSegments";
 import type { ShareSource } from "@/lib/sessionDelete";
 
@@ -268,6 +274,29 @@ export function cancelQueuedShare(uid: string, source: ShareSource): boolean {
 export function getQueueLength(uid?: string): number {
   const items = readQueue();
   return uid ? items.filter((q) => q.uid === uid).length : items.length;
+}
+
+/** This account's posts still waiting, oldest first: none while the store
+ *  cannot be read, as with the other queues' lists. Only a write must know
+ *  the difference. */
+export function queuedShares(uid: string): PendingShare[] {
+  try {
+    return readQueue().filter((item) => item.uid === uid);
+  } catch {
+    return [];
+  }
+}
+
+/** Hears of a post queued, sent or taken back. The phone's store tells of
+ *  every write to it, so only a change to this one is passed on. */
+export function subscribeQueuedShares(listener: () => void): () => void {
+  let was = readString(QUEUE_KEY);
+  return subscribeLocalStore(() => {
+    const now = readString(QUEUE_KEY);
+    if (now === was) return;
+    was = now;
+    listener();
+  });
 }
 
 export type QueuedShareWithdrawal =

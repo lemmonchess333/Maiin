@@ -11,6 +11,7 @@ vi.mock("@/lib/unsynced", () => ({ unsyncedChanges: () => world.changes }));
 vi.mock("@/hooks/useOnlineStatus", () => ({
   useOnlineStatus: () => ({ isOnline: world.isOnline }),
 }));
+vi.mock("@/lib/auth", () => ({ useProfileSelector: () => "kg" }));
 vi.mock("@/hooks/useDistanceUnit", () => ({ useDistanceUnit: () => "km" }));
 
 import UnsyncedSheet from "../UnsyncedSheet";

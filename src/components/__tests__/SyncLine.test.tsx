@@ -14,25 +14,19 @@ import type { PropsWithChildren } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const queue = vi.hoisted(() => ({
-  counts: {} as Record<string, [number, number, number]>,
-  plan: {} as Record<string, number>,
+  counts: {} as Record<string, [number, number]>,
   listeners: new Set<() => void>(),
 }));
-vi.mock("@/lib/offlineQueue", () => ({
-  unsyncedCounts: (uid: string) => {
-    const [waiting, failed, refused] = queue.counts[uid] ?? [0, 0, 0];
-    return { waiting, failed, refused };
+vi.mock("@/lib/phoneHolds", () => ({
+  phoneHoldCounts: (uid: string) => {
+    const [waiting, stuck] = queue.counts[uid] ?? [0, 0];
+    return { waiting, stuck };
   },
-  queuedWritesVersion: () => 0,
-  subscribeQueuedWrites: (listener: () => void) => {
+  phoneHoldsVersion: () => "0",
+  subscribePhoneHolds: (listener: () => void) => {
     queue.listeners.add(listener);
     return () => queue.listeners.delete(listener);
   },
-}));
-vi.mock("@/features/program/commandOutbox", () => ({
-  outboxLength: (uid: string) => queue.plan[uid] ?? 0,
-  commandOutboxVersion: () => 0,
-  subscribeCommandOutbox: () => () => {},
 }));
 vi.mock("@/components/UnsyncedSheet", () => ({
   default: ({ uid }: { uid: string }) => <div role="dialog">{uid}</div>,
@@ -49,8 +43,8 @@ import { restoreRealTimers } from "@/test/fakeTimers";
 import SyncLine from "../SyncLine";
 
 const line = () => document.querySelector(".sync-line-host")!;
-function set(waiting: number, failed = 0, refused = 0, uid = "a") {
-  queue.counts[uid] = [waiting, failed, refused];
+function set(waiting: number, stuck = 0, uid = "a") {
+  queue.counts[uid] = [waiting, stuck];
   act(() => queue.listeners.forEach((listener) => listener()));
 }
 function setNetwork(online: boolean) {
@@ -61,13 +55,11 @@ function setNetwork(online: boolean) {
   act(() => window.dispatchEvent(new Event(online ? "online" : "offline")));
 }
 const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
-const draw = (uid: string | null = "a") =>
-  render(<SyncLine uid={uid} />);
+const draw = (uid: string | null = "a") => render(<SyncLine uid={uid} />);
 
 beforeEach(() => {
   vi.useFakeTimers();
   queue.counts = {};
-  queue.plan = {};
   setNetwork(true);
 });
 afterEach(async () => {
@@ -124,22 +116,14 @@ describe("SyncLine", () => {
     expect(line()).toBeEmptyDOMElement();
   });
 
-  it("says a save that failed at once, before what is only waiting, refused ones with it", () => {
+  it("says what needs the person at once, before what is only waiting", () => {
     draw();
-    set(3, 1, 1);
+    set(3, 2);
     expect(line()).toHaveTextContent("2 couldn’t sync · saved on this phone");
   });
 
-  it("counts the plan's own changes with the rest", () => {
-    queue.plan.a = 1;
-    draw();
-    set(1);
-    pass(2000);
-    expect(line()).toHaveTextContent("Syncing 2 changes");
-  });
-
   it("is only ever this account's, and so is what it opens", async () => {
-    queue.counts = { a: [0, 1, 0], b: [0, 0, 0] };
+    queue.counts = { a: [0, 1], b: [0, 0] };
     const view = draw();
     fireEvent.click(screen.getByRole("button", { name: /1 couldn’t sync/ }));
     vi.useRealTimers();

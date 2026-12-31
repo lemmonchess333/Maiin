@@ -130,6 +130,8 @@ code can hold that it should not, and what would make it explicit.
   for the next write, the next sign-in or a tap on the banner. The line at
   the top and its sheet (`SyncLine`, `UnsyncedSheet`) read the states as
   three groups through `unsyncedChanges`: waiting, failed and refused.
+  `phoneHolds.ts` reads and sends them with the other four queues (the plan's
+  changes, weigh-ins, drinks and posts), so the line counts all five.
 - **Explicit form.** A union of entry kinds (best-effort, durable document,
   workout completion) in place of five optional flags.
 
