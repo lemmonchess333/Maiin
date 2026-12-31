@@ -19,7 +19,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { Activity } from "react";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addLocalDays, localDateString } from "@/lib/dateHelpers";
 import { parseSavedRun, type SavedRun } from "@/lib/savedRuns";
@@ -240,6 +241,89 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+describe("returning to Progress", () => {
+  function RouteProbe() {
+    const { pathname, search } = useLocation();
+    const navigate = useNavigate();
+    return (
+      <>
+        <output data-testid="address">{pathname + search}</output>
+        <button onClick={() => navigate(-1)}>System back</button>
+        {pathname === "/history" && <History />}
+      </>
+    );
+  }
+
+  it("leaves the tab's restored position alone when Activity reveals it", async () => {
+    const page = (mode: "visible" | "hidden") => (
+      <MemoryRouter initialEntries={["/history"]}>
+        <Activity mode={mode}>
+          <History />
+        </Activity>
+      </MemoryRouter>
+    );
+    const { rerender } = render(page("visible"));
+    await settle();
+    rerender(page("hidden"));
+    vi.mocked(window.scrollTo).mockClear();
+    rerender(page("visible"));
+    await settle();
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("returns to the original overview once, including after a range change", async () => {
+    render(
+      <MemoryRouter initialEntries={["/social", "/history"]}>
+        <RouteProbe />
+      </MemoryRouter>
+    );
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: /^Body/ }));
+    await screen.findByRole(
+      "button",
+      { name: "Back to Progress" },
+      { timeout: 5000 }
+    );
+    expect(screen.getByTestId("address")).toHaveTextContent(
+      "/history?view=body"
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "1W" }));
+    await settle();
+    await waitFor(() =>
+      expect(screen.getByTestId("address")).toHaveTextContent("range=1W")
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Back to Progress" }));
+    await settle();
+    await waitFor(() =>
+      expect(screen.getByTestId("address").textContent).toBe("/history")
+    );
+    fireEvent.click(screen.getByText("System back"));
+    await waitFor(() =>
+      expect(screen.getByTestId("address").textContent).toBe("/social")
+    );
+  });
+
+  it("replaces a standalone detail with its overview, retaining the period", async () => {
+    render(
+      <MemoryRouter initialEntries={["/", "/history?view=body&range=1W"]}>
+        <RouteProbe />
+      </MemoryRouter>
+    );
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Back to Progress" }));
+    await settle();
+    await waitFor(() =>
+      expect(screen.getByTestId("address").textContent).toBe(
+        "/history?range=1W"
+      )
+    );
+    fireEvent.click(screen.getByText("System back"));
+    await waitFor(() =>
+      expect(screen.getByTestId("address").textContent).toBe("/")
+    );
+  });
 });
 
 describe("the Progress overview reads in sections", () => {

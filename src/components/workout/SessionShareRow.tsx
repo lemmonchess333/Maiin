@@ -72,7 +72,12 @@ type Note = "verify" | "failed" | "removed" | "cancelled";
 type RowState =
   | { kind: "ask" }
   | { kind: "posting"; visibility: ShareVisibility }
-  | { kind: "live"; outcome: LiveShareOutcome; undoing?: boolean }
+  | {
+      kind: "live";
+      outcome: LiveShareOutcome;
+      undoing?: boolean;
+      undoFailed?: boolean;
+    }
   | { kind: "held"; note?: Note }
   /** The one-off sheet is open. */
   | { kind: "sheet" }
@@ -127,6 +132,8 @@ function statusText(state: RowState): string {
     case "sending":
       return `Sharing ${AUDIENCE[state.visibility]}`;
     case "live":
+      if (state.undoFailed)
+        return "Couldn’t undo sharing. Try again before leaving.";
       return state.outcome.status === "posted"
         ? `Shared ${AUDIENCE[state.outcome.visibility]}`
         : `Will share ${AUDIENCE[state.outcome.visibility]} when you’re back online`;
@@ -256,8 +263,15 @@ function ShareRow({
       setState({ kind: "held", note });
     } catch (err) {
       logger.warn("[SessionShareRow] undo failed:", err);
-      toast.error("Couldn’t remove the post. Try again.");
-      setState({ kind: "live", outcome });
+      // A queued Undo needs an actionable warning next to the retry, not a
+      // toast that vanishes while the post is still pending.
+      if (outcome.status === "posted")
+        toast.error("Couldn’t remove the post. Try again.");
+      setState({
+        kind: "live",
+        outcome,
+        undoFailed: outcome.status === "queued",
+      });
     } finally {
       actionRef.current = false;
     }

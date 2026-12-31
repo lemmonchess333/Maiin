@@ -12,6 +12,10 @@ import { isCovered } from "@/lib/focusPlace";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
+// One pending trip to a session. Keep only the position in memory, never
+// the session, and only for the account, week and history entry that left.
+let returnToCard: { visit: string; card: string; top: number } | null = null;
+
 export interface RecapSlide {
   key: string;
   /** What a screen reader hears for the slide: "Your week". */
@@ -55,6 +59,7 @@ const SOFT_FOOT = 28;
 export default function RecapStory({
   eyebrow,
   slides,
+  visit,
   onClose,
   onSlideChange,
   showPrevious = false,
@@ -64,6 +69,8 @@ export default function RecapStory({
   /** The reviewed week's dates, above the cards. */
   eyebrow: string;
   slides: readonly RecapSlide[];
+  /** Available once the week's actual cards are ready. */
+  visit?: string;
   onClose: () => void;
   /** Called whenever the active slide index changes (0-based). */
   onSlideChange?: (index: number) => void;
@@ -107,7 +114,26 @@ export default function RecapStory({
     // The bar's padding is the phone's safe area, which changes as it turns.
     observer.observe(bar, { box: "border-box" });
     return () => observer.disconnect();
-  }, []);
+  }, [visit]);
+
+  // Each card scrolls inside the story. Restoring window.scrollY alone
+  // would put the chosen session back below the fold.
+  useLayoutEffect(() => {
+    if (!track || !visit || returnToCard?.visit !== visit) return;
+    const { card, top } = returnToCard;
+    returnToCard = null;
+    const index = slides.findIndex((slide) => slide.key === card);
+    const panel = root.current?.querySelectorAll<HTMLElement>(
+      '[aria-roledescription="carousel"] > [aria-roledescription="slide"]'
+    )[index];
+    if (!panel) return;
+    if (index > 0)
+      track.scrollTo?.({
+        left: index * track.clientWidth,
+        behavior: "instant",
+      });
+    panel.scrollTop = top;
+  }, [track, visit, slides]);
 
   /* The phone's clock is on the photograph too (`systemChrome.ts`). */
   useLayoutEffect(() => {
@@ -195,7 +221,7 @@ export default function RecapStory({
           onPhoto && "dark on-photo"
         )}
       >
-        <div className="mx-auto w-full max-w-lg space-y-2 px-4 pt-3 pb-1">
+        <div className="mx-auto w-full max-w-lg space-y-[8px] px-[16px] pt-[12px] pb-[4px]">
           {/* The bars' row is there with one card too, empty, so the header
             and the card stay where they are when the review's cards arrive
             after its one loading card. Drawn only from two, the row came in
@@ -224,7 +250,7 @@ export default function RecapStory({
                 />
               ))}
           </nav>
-          <div className="relative z-10 flex items-center justify-between gap-3">
+          <div className="relative z-10 flex items-center justify-between gap-[12px]">
             {showPrevious && index > 0 && (
               <IconButton
                 aria-label="Previous page"
@@ -238,8 +264,9 @@ export default function RecapStory({
             )}
             <div
               className={cn(
-                "flex min-w-0 items-baseline gap-2",
-                onPhoto && "-mx-2 -my-1 rounded-lg bg-black/65 px-2 py-1"
+                "flex min-w-0 items-baseline gap-[8px]",
+                onPhoto &&
+                  "-mx-[8px] -my-1 rounded-lg bg-black/65 px-[8px] py-1"
               )}
             >
               <p className="min-w-0 text-sm font-medium text-muted-foreground">
@@ -298,6 +325,15 @@ export default function RecapStory({
             role="group"
             aria-roledescription="slide"
             aria-label={`${slide.label}, ${i + 1} of ${slides.length}`}
+            onClickCapture={(event) => {
+              if (!visit || !(event.target instanceof Element)) return;
+              if (!event.target.closest("a[href]")) return;
+              returnToCard = {
+                visit,
+                card: slide.key,
+                top: event.currentTarget.scrollTop,
+              };
+            }}
             onScroll={
               slide.photo
                 ? (event) => markUnder(slide.key, event.currentTarget)

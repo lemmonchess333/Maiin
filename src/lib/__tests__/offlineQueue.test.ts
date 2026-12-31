@@ -3,7 +3,9 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Timestamp } from "firebase/firestore";
 import {
   queueWrite,
+  queueBehindWaitingSave,
   queueDurableWrite,
+  queueDurableWritesBatch,
   queueWorkoutCompletion,
   discardRefusedSaves,
   unsyncedCounts,
@@ -234,6 +236,65 @@ describe("offlineQueue", () => {
   it("handles corrupted localStorage gracefully", () => {
     localStorage.setItem("tropos_offline_queue", "not-json{{{");
     expect(getQueueLength()).toBe(0);
+    expect(() =>
+      queueDurableWrite(UID_A, `users/${UID_A}/runs`, "new", {})
+    ).toThrow();
+    expect(localStorage.getItem("tropos_offline_queue")).toBe("not-json{{{");
+  });
+
+  it.each(["run", "import", "workout", "daily log"])(
+    "does not replace a saved meal on a failed read while adding a %s",
+    async (kind) => {
+      const meals = `users/${UID_A}/meals`;
+      const runs = `users/${UID_A}/runs`;
+      const db = {} as Parameters<typeof flushQueue>[0];
+      queueDurableWrite(UID_A, meals, "mine", { foodName: "Oats" });
+      queueDurableWrite(UID_B, `users/${UID_B}/meals`, "theirs", {});
+      const before = localStorage.getItem("tropos_offline_queue");
+      const read = vi
+        .spyOn(Storage.prototype, "getItem")
+        .mockImplementation(() => {
+          throw new DOMException("read blocked", "SecurityError");
+        });
+      try {
+        // Render-only consumers still have a safe fallback.
+        expect(getQueueLength(UID_A)).toBe(0);
+        expect(() => {
+          if (kind === "run") return queueDurableWrite(UID_A, runs, "r", {});
+          if (kind === "import")
+            return queueDurableWritesBatch(UID_A, [
+              { collectionPath: runs, docId: "r", data: {} },
+            ]);
+          if (kind === "workout")
+            return queueWorkoutCompletion(db, UID_A, "w", {
+              completionId: "new",
+            });
+          queueWrite(UID_A, `users/${UID_A}/logs`, {}, "today");
+        }).toThrow();
+      } finally {
+        read.mockRestore();
+      }
+      expect(localStorage.getItem("tropos_offline_queue")).toBe(before);
+      queueDurableWrite(UID_A, runs, "r", { distance: 5000 });
+      expect(await flushQueue(db, UID_A)).toBe(2);
+      expect(readDoc(`${meals}/mine`)?.foodName).toBe("Oats");
+      expect(readDoc(`${runs}/r`)?.distance).toBe(5000);
+      expect(getQueueLength(UID_B)).toBe(1);
+    }
+  );
+
+  it("retiring a write cannot also retire another account's equal id", async () => {
+    const key = "tropos_offline_queue";
+    queueDurableWrite(UID_A, `users/${UID_A}/meals`, "meal-a", {});
+    queueDurableWrite(UID_B, `users/${UID_B}/runs`, "run-b", {});
+    const entries = JSON.parse(localStorage.getItem(key)!);
+    entries[1].id = entries[0].id;
+    localStorage.setItem(key, JSON.stringify(entries));
+    expect(
+      await flushQueue({} as Parameters<typeof flushQueue>[0], UID_A)
+    ).toBe(1);
+    expect(getQueueLength(UID_A)).toBe(0);
+    expect(getQueueLength(UID_B)).toBe(1);
   });
 
   it("only flushes items belonging to the given uid", async () => {
@@ -396,6 +457,55 @@ describe("offlineQueue", () => {
       // Same item, no failure armed this time.
       expect(await flushQueue(mockDb, UID_A)).toBe(1);
       expect(getQueueLength(UID_A)).toBe(0);
+    });
+  });
+
+  describe("queueBehindWaitingSave", () => {
+    const db = {} as Parameters<typeof flushQueue>[0];
+    const RUNS = `users/${UID_A}/runs`;
+    const saysOffline = () =>
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+
+    it("queues the change behind the save, and both land in order", async () => {
+      const offline = saysOffline();
+      queueDurableWrite(UID_A, RUNS, "r-1", { distance: 5000, name: "Run" });
+      expect(
+        queueBehindWaitingSave(db, UID_A, RUNS, "r-1", { name: "Hills" })
+      ).toBe(true);
+      expect(readDoc(`${RUNS}/r-1`)).toBeUndefined();
+      offline.mockRestore();
+      await flushQueue(db, UID_A);
+      expect(readDoc(`${RUNS}/r-1`)).toMatchObject({
+        distance: 5000,
+        name: "Hills",
+      });
+      expect(pendingDocumentWrites(UID_A, RUNS)).toEqual([]);
+    });
+
+    it("starts the send itself when there is a connection", async () => {
+      queueDurableWrite(UID_A, RUNS, "r-1", { distance: 5000 });
+      queueBehindWaitingSave(db, UID_A, RUNS, "r-1", { name: "Hills" });
+      await vi.waitFor(() =>
+        expect(readDoc(`${RUNS}/r-1`)).toMatchObject({
+          distance: 5000,
+          name: "Hills",
+        })
+      );
+    });
+
+    it.each([
+      ["the document is in the account already", RUNS, "r-2", UID_A],
+      ["another document waits", RUNS, "r-3", UID_A],
+      ["another account's document waits", RUNS, "r-1", UID_B],
+      ["another collection's waits", `users/${UID_A}/workouts`, "r-1", UID_A],
+    ])("queues nothing and says so when %s", (_why, path, id, uid) => {
+      const offline = saysOffline();
+      queueDurableWrite(UID_A, RUNS, "r-1", { distance: 5000 });
+      expect(queueBehindWaitingSave(db, uid, path, id, { name: "x" })).toBe(
+        false
+      );
+      expect(getQueueLength(UID_A) + getQueueLength(UID_B)).toBe(1);
+      offline.mockRestore();
     });
   });
 

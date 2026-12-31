@@ -562,6 +562,95 @@ function submitDeletion() {
   );
 }
 
+describe("AccountSection shared queues on this phone", () => {
+  const queues = [
+    "tropos_offline_queue",
+    "tropos.share.queue",
+    "tropos.program.commandOutbox",
+  ];
+  const mine = { uid: "user-abc", id: "same", data: { note: "mine" } };
+  const other = { uid: "user-abc-2", id: "same", data: { note: "keep" } };
+  const both = JSON.stringify([mine, other, { ...mine, id: "later" }]);
+  beforeEach(() => {
+    for (const key of queues) localStorage.setItem(key, both);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it.each(queues)("removes only the deleted account from %s", async (key) => {
+    const { signOut } = openConfirm();
+    submitDeletion();
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+    expect(localStorage.getItem(key)).toBe(JSON.stringify([other]));
+  });
+
+  it("removes a last item, leaves other owners alone and warns about unreadable data", async () => {
+    localStorage.setItem(queues[0], JSON.stringify([mine]));
+    localStorage.setItem(queues[1], "{incomplete");
+    const another = JSON.stringify([other], null, 2);
+    localStorage.setItem(queues[2], another);
+    const { signOut } = openConfirm();
+    submitDeletion();
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+    expect(localStorage.getItem(queues[0])).toBeNull();
+    expect(localStorage.getItem(queues[1])).toBe("{incomplete");
+    expect(localStorage.getItem(queues[2])).toBe(another);
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining("couldn’t be cleared"),
+      expect.anything()
+    );
+    expect(deleteAccount).toHaveBeenCalledOnce();
+  });
+
+  it("a refused queue rewrite still clears the others and never repeats the deletion", async () => {
+    const original = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key,
+      value
+    ) {
+      if (key === queues[0])
+        throw new DOMException("Read only", "SecurityError");
+      original.call(this, key, value);
+    });
+    const { signOut } = openConfirm();
+    submitDeletion();
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+    expect(localStorage.getItem(queues[0])).toBe(both);
+    expect(localStorage.getItem(queues[1])).toBe(JSON.stringify([other]));
+    expect(localStorage.getItem(queues[2])).toBe(JSON.stringify([other]));
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining("couldn’t be cleared"),
+      expect.anything()
+    );
+    expect(deleteAccount).toHaveBeenCalledOnce();
+  });
+
+  it("retains the queues on ordinary sign-out", async () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    render(<AccountSection inline user={makeUser()} signOut={signOut} />);
+    fireEvent.click(screen.getByText("Sign out"));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Sign out",
+      })
+    );
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+    for (const key of queues) expect(localStorage.getItem(key)).toBe(both);
+    expect(deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("does not purge queues for an unconfirmed deletion", async () => {
+    vi.mocked(deleteAccount).mockRejectedValueOnce(new Error("unavailable"));
+    openConfirm();
+    submitDeletion();
+    await screen.findByRole("alert");
+    for (const key of queues) expect(localStorage.getItem(key)).toBe(both);
+  });
+});
+
 describe("AccountSection deletion recovery", () => {
   it("reopens with an enabled confirmation after a cleanup failure and cancel", async () => {
     vi.mocked(deleteAccount).mockRejectedValueOnce(

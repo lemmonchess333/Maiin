@@ -34,12 +34,32 @@ export function isAvailable(): boolean {
   return store() !== null;
 }
 
+/** A missing key is null. An unavailable store or failed read is undefined:
+ *  a read-modify-write must not replace unread data with an empty list. */
+export function readStringChecked(key: string): string | null | undefined {
+  try {
+    return store()?.getItem(key);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The stored string, or null when absent, unreachable or unreadable. */
 export function readString(key: string): string | null {
+  return readStringChecked(key) ?? null;
+}
+
+/** A missing queue starts empty. A read failure, malformed JSON or a
+ *  different shape must not give a writer permission to start over. */
+export function readStoredArray(key: string): unknown[] | undefined {
+  const raw = readStringChecked(key);
+  if (raw === null) return [];
+  if (raw === undefined) return undefined;
   try {
-    return store()?.getItem(key) ?? null;
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : undefined;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
@@ -134,13 +154,18 @@ export function scopedKey(base: string, uid: string): string {
 /**
  * Remove every localStorage entry scoped to `uid` (whether suffix `:<uid>`,
  * middle segment `:<uid>:`, URI-encoded `:<encodeURIComponent(uid)}:`, or
- * prefix `<uid>:`). Used on account deletion so deleted users leave zero
- * personal drafts, queues, or dismissals behind on a shared device.
+ * prefix `<uid>:`). On confirmed deletion also remove this owner's rows
+ * from the specified shared queues. Never clear a whole queue on error.
+ * A false result lets the caller report incomplete device cleanup.
  */
-export function removeKeysForUid(uid: string): void {
-  if (!uid) return;
+export function removeKeysForUid(
+  uid: string,
+  sharedQueues: readonly string[] = []
+): boolean {
+  if (!uid) return false;
   const s = store();
-  if (!s) return;
+  if (!s) return false;
+  let cleared = true;
   const encoded = encodeURIComponent(uid);
   const toRemove: string[] = [];
   try {
@@ -158,10 +183,29 @@ export function removeKeysForUid(uid: string): void {
       }
     }
     for (const key of toRemove) {
-      s.removeItem(key);
+      try {
+        s.removeItem(key);
+      } catch {
+        cleared = false;
+      }
     }
     if (toRemove.length > 0) notifyStoreChanged();
   } catch {
-    // Best-effort device cleanup — never throw during account deletion.
+    cleared = false;
   }
+  for (const key of sharedQueues) {
+    const rows = readStoredArray(key);
+    if (!rows) {
+      cleared = false;
+      continue;
+    }
+    const kept = rows.filter(
+      (row) =>
+        !row || typeof row !== "object" || !("uid" in row) || row.uid !== uid
+    );
+    if (kept.length === rows.length) continue;
+    const saved = kept.length ? writeJson(key, kept) : remove(key);
+    if (!saved) cleared = false;
+  }
+  return cleared;
 }

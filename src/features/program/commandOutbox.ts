@@ -64,7 +64,7 @@
  */
 
 import { logger } from "@/lib/logger";
-import { readJson, remove, writeJson } from "@/lib/localStore";
+import { readStringChecked, remove, writeJson } from "@/lib/localStore";
 
 const OUTBOX_KEY = "tropos.program.commandOutbox";
 const outboxListeners = new Set<() => void>();
@@ -168,8 +168,18 @@ export function isTransportFailure(err: unknown): boolean {
   return TRANSPORT_CODES.has(code);
 }
 
-function read(): OutboxEntry[] {
-  const parsed = readJson<unknown>(OUTBOX_KEY, null);
+function read(): OutboxEntry[] | undefined {
+  const raw = readStringChecked(OUTBOX_KEY);
+  // A refused read may hide valid commands for several people. Only a
+  // successful read may use the existing corrupt-data recovery below.
+  if (raw === undefined) return undefined;
+  if (raw === null) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
   if (!Array.isArray(parsed)) return [];
   // Shape-guard every entry: a malformed one would either throw at send time
   // or, worse, post a command with no id and defeat the idempotency the whole
@@ -209,6 +219,7 @@ export function enqueueCommand(
   command: OutboxEntry["command"]
 ): boolean {
   const queue = read();
+  if (!queue) return false;
   // A retry may replace its own entry without growing or reordering the
   // queue. Matching ids from another account are distinct operations.
   const index = queue.findIndex(
@@ -230,14 +241,14 @@ export function enqueueCommand(
 
 /** When each command waiting for this uid was made, oldest first. */
 export function queuedCommands(uid: string): { queuedAt: number }[] {
-  return read()
+  return (read() ?? [])
     .filter((e) => e.uid === uid)
     .map(({ queuedAt }) => ({ queuedAt }));
 }
 
 /** How many commands are waiting, for this uid or across all of them. */
 export function outboxLength(uid?: string): number {
-  const queue = read();
+  const queue = read() ?? [];
   return uid ? queue.filter((e) => e.uid === uid).length : queue.length;
 }
 
@@ -258,6 +269,7 @@ export async function flushCommandOutbox(
   send: (command: OutboxEntry["command"]) => Promise<unknown>
 ): Promise<number> {
   const queue = read();
+  if (!queue) return 0;
   const mine = queue.filter((e) => e.uid === uid);
   if (mine.length === 0) return 0;
 
@@ -307,7 +319,7 @@ export async function flushCommandOutbox(
   // the pre-flush snapshot back erased it. Removing what this pass finished
   // from the LIVE queue keeps everything else, any uid, in storage order.
   const live = read();
-  if (done.size === 0) return 0;
+  if (!live || done.size === 0) return 0;
   if (
     !write(
       live.filter((e) => e.uid !== uid || !done.has(e.command.commandId)),

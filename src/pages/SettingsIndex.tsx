@@ -354,6 +354,7 @@ export default function SettingsIndex() {
         {profile ? <SettingsAvatar profile={profile} /> : null}
         <Link
           to="/settings/profile"
+          state={{ fromSettings: true }}
           onClick={() => haptic()}
           className="flex-1 min-w-[min(100%,9em)] min-h-[80px] pr-4 py-3 flex items-center gap-3 text-left rounded-r-xl hover:bg-muted/30 motion-safe:transition-colors"
         >
@@ -392,6 +393,7 @@ export default function SettingsIndex() {
                 tone={row.tone}
                 value={rowValues[row.slug]}
                 to={`/settings/${row.slug}`}
+                fromSettings
               />
             ))}
           </SettingsGroup>

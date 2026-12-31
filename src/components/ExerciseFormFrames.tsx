@@ -28,6 +28,7 @@ interface Props {
   active?: boolean;
   compact?: boolean;
   initialIndex?: number;
+  stageRef?: (node: HTMLDivElement | null) => void;
   autoPlay?: boolean;
   loop?: boolean;
   onStep?: (index: number) => void;
@@ -54,6 +55,7 @@ export default function ExerciseFormFrames({
   active = true,
   compact = false,
   initialIndex = 0,
+  stageRef,
   autoPlay = true,
   loop = true,
   onStep,
@@ -275,6 +277,7 @@ export default function ExerciseFormFrames({
     >
       <div className="bg-stage rounded-2xl p-3">
         <div
+          ref={stageRef}
           data-testid="form-frames-stage"
           className={cn(
             "relative mx-auto aspect-square w-full max-w-[360px] overflow-hidden touch-pan-y select-none cursor-grab active:cursor-grabbing",

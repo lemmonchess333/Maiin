@@ -1,0 +1,33 @@
+{
+  "updatedOn": "2026-12-31",
+  "notes": "The welcome sheet for a returning runner. The stage preview keeps its own session photo.",
+  "images": [
+    {
+      "asset": "return-mottolone.webp",
+      "card": "Welcome back",
+      "sourceUrl": "https://unsplash.com/photos/a-winding-path-leads-to-misty-mountains-at-sunrise-QmfwLDVgcps",
+      "unsplashId": "QmfwLDVgcps",
+      "photographer": "Edoardo Bortoli",
+      "license": "Unsplash License",
+      "licenseUrl": "https://unsplash.com/license",
+      "download": "2026-12-31, from Unsplash's public image CDN. No runtime network request.",
+      "location": "Pianoro del Mottolone, Arquà Petrarca, Province of Padua, Italy",
+      "locationEvidence": "The location tag and photographer's caption both name Pianoro del Mottolone. The caption describes winter fog at sunset, despite the title referring to sunrise.",
+      "sport": "run",
+      "content": "A path into misty hills at sunset in the Euganean Hills.",
+      "markCheck": "No identifiable people or prominent logos visible.",
+      "sourceImage": "https://images.unsplash.com/photo-1767039985168-2c038923d5ae?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000",
+      "sourceSize": [3000, 2000],
+      "sourceSha256": "57d3f83ba18f3d1850d742e965ed07289444717e8c55d22469248bcfb5c17837",
+      "outputUrl": "https://images.unsplash.com/photo-1767039985168-2c038923d5ae?w=1320&fit=max&fm=webp&q=79",
+      "output": {
+        "size": [1320, 880],
+        "format": "WebP",
+        "quality": 79,
+        "bytes": 195498
+      },
+      "outputSha256": "33dc7f57e3ed41c089839a061a9911fefe70e0033852c94ca497f94546efe5b2",
+      "retouching": "None. The sheet retains its original cover crop and text overlay."
+    }
+  ]
+}

@@ -130,6 +130,34 @@ afterEach(() => {
 });
 
 describe("Food — one day at a time", () => {
+  it.each([
+    ["2026-11-31", "2027-01-01"],
+    ["2026-12-00", "2027-01-01"],
+    ["2026-12-01", "2026-12-01"],
+    ["2026-10-03", "2026-10-03"],
+    ["2026-10-02", "2027-01-01"],
+    ["2027-01-02", "2027-01-01"],
+  ])(
+    "opens the diary at %s only for a real, in-range day",
+    (date, expected) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date(2027, 0, 1, 12));
+        render(
+          <MemoryRouter initialEntries={[`/food?date=${date}`]}>
+            <Food />
+          </MemoryRouter>
+        );
+        expect(screen.getByTestId("day-hero")).toHaveTextContent(expected);
+        expect(document.querySelector('input[type="date"]')).toHaveValue(
+          expected
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
+
   it("keeps one wheel on the page as the person steps back through days", () => {
     render(
       <MemoryRouter>

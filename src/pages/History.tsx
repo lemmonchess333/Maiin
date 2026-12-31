@@ -8,7 +8,12 @@ import {
 } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { haptic } from "@/lib/haptic";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { m } from "framer-motion";
 import PageShell from "@/components/ui/PageShell";
 import { pageItemVariant } from "@/components/ui/pageMotion";
@@ -326,6 +331,7 @@ function FilterPills({
 
 export default function History() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { state } = useLocation();
 
   // Hist4: URL `?tab=` is the source of truth. Filter is derived from
   // the URL on every render; setFilter writes back via
@@ -390,29 +396,28 @@ export default function History() {
     },
     [setSearchParams, isPro, navigate]
   );
-  /* A push, not a replace: the back gesture on a page returns to the
-     overview, the way a pushed screen would. */
+  /* Layout restores the position of each Progress page. A tab reveal
+     re-runs effects, so a second scroll here would undo that restoration. */
   const setView = useCallback(
     (next: AnalyticsView) => {
-      setSearchParams((params) => {
-        const updated = new URLSearchParams(params);
-        if (next === "overview") updated.delete("view");
-        else updated.set("view", next);
-        return updated;
-      });
+      if (next === "overview" && state?.fromProgress === true) {
+        navigate(-1);
+        return;
+      }
+      setSearchParams(
+        (params) => {
+          const updated = new URLSearchParams(params);
+          if (next === "overview") updated.delete("view");
+          else updated.set("view", next);
+          return updated;
+        },
+        next === "overview"
+          ? { replace: true }
+          : { state: { fromProgress: true } }
+      );
     },
-    [setSearchParams]
+    [navigate, setSearchParams, state]
   );
-  // A page opens at its top. Skipped on mount, where the browser owns
-  // the scroll position.
-  const viewMountedRef = useRef(false);
-  useEffect(() => {
-    if (!viewMountedRef.current) {
-      viewMountedRef.current = true;
-      return;
-    }
-    window.scrollTo({ top: 0 });
-  }, [view]);
 
   // Hist4: range persisted via URL `?range=` per the lock's "Tab +
   // range persistence via URL search params" pin. Default '1M'
@@ -444,14 +449,14 @@ export default function History() {
           else updated.set("range", next);
           return updated;
         },
-        { replace: true }
+        { replace: true, state }
       );
       trackHistoryEvent("history_range_changed", {
         range: next as HistoryRange,
         rangeType: "pill",
       });
     },
-    [setSearchParams, isPro, openHistoryPro]
+    [setSearchParams, isPro, openHistoryPro, state]
   );
   const rangeDays =
     timeRange === "1W"

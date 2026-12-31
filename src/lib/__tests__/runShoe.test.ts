@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("firebase/firestore");
@@ -9,20 +10,8 @@ import {
   readDoc,
 } from "@/test/firestoreHarness";
 import { assignRunShoe } from "../runShoe";
+import { pendingDocumentWrites, queueDurableWrite } from "@/lib/offlineQueue";
 import type { Shoe } from "@/hooks/useShoes";
-
-const queueMocks = vi.hoisted(() => ({
-  pending: [] as { id: string }[],
-  queueDurableWrite: vi.fn(),
-  flushQueue: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock("@/lib/offlineQueue", () => ({
-  pendingDocumentWrites: () => queueMocks.pending,
-  queueDurableWrite: (...args: unknown[]) =>
-    queueMocks.queueDurableWrite(...args),
-  flushQueue: (...args: unknown[]) => queueMocks.flushQueue(...args),
-}));
 
 function makeShoe(overrides: Partial<Shoe> & { id: string }): Shoe {
   return {
@@ -42,8 +31,7 @@ function makeShoe(overrides: Partial<Shoe> & { id: string }): Shoe {
 
 beforeEach(() => {
   resetFirestore();
-  queueMocks.pending = [];
-  vi.clearAllMocks();
+  localStorage.clear();
 });
 
 describe("assignRunShoe", () => {
@@ -164,23 +152,36 @@ describe("assignRunShoe", () => {
   });
 
   it("queues the shoe update when the run is still pending in the offline queue", async () => {
-    queueMocks.pending = [{ id: "r-offline" }];
-
-    const alert = await assignRunShoe("u1", "r-offline", {
-      previousShoeId: null,
-      nextShoeId: "s1",
-      distanceMeters: 5_000,
-      volumeEligible: true,
-      shoes: [makeShoe({ id: "s1" })],
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
     });
+    try {
+      seedFirestore({ "users/u1/shoes/s1": { totalKm: 100, maxKm: 600 } });
+      queueDurableWrite("u1", "users/u1/runs", "r-offline", {
+        distance: 5_000,
+      });
 
-    expect(alert).toBeNull();
-    expect(queueMocks.queueDurableWrite).toHaveBeenCalledWith(
-      "u1",
-      "users/u1/runs",
-      "r-offline",
-      { shoeId: "s1" },
-      true
-    );
+      const alert = await assignRunShoe("u1", "r-offline", {
+        previousShoeId: null,
+        nextShoeId: "s1",
+        distanceMeters: 5_000,
+        volumeEligible: true,
+        shoes: [makeShoe({ id: "s1" })],
+      });
+
+      expect(alert).toBeNull();
+      expect(pendingDocumentWrites("u1", "users/u1/runs").at(-1)).toMatchObject(
+        { id: "r-offline", merge: true, data: { shoeId: "s1" } }
+      );
+      // The mileage follows when the run does, not before.
+      expect(readDoc("users/u1/shoes/s1")?.totalKm).toBe(100);
+      expect(readDoc("users/u1/runs/r-offline")).toBeUndefined();
+    } finally {
+      Object.defineProperty(navigator, "onLine", {
+        configurable: true,
+        value: true,
+      });
+    }
   });
 });

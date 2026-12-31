@@ -383,6 +383,88 @@ async function logMealViaComposer(
   }
 }
 
+/** Deliver a finished run through the same route as the tracker, staying offline. */
+async function openFinishedRun(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const runData = {
+      points: [],
+      distance: 5000,
+      elapsed: 1800,
+      splits: [],
+      elevationGain: 0,
+    };
+    history.pushState(
+      { usr: runData, key: "e2e-run", idx: (history.state?.idx ?? 0) + 1 },
+      "",
+      "/Maiin/run-summary"
+    );
+    window.dispatchEvent(
+      new PopStateEvent("popstate", { state: history.state })
+    );
+  });
+  await page
+    .getByRole("button", { name: "Save run" })
+    .waitFor({ timeout: 20_000 });
+}
+
+async function shareRunOffline(page: Page): Promise<void> {
+  await openFinishedRun(page);
+  await page
+    .getByRole("button", { name: "Save run" })
+    .click({ timeout: 20_000 });
+  // Pre-#1887 this await parked forever offline; now the save
+  // confirms on the durable local commit. Sharing is an explicit action.
+  await expect(
+    page.getByRole("button", { name: "Done", exact: true })
+  ).toBeVisible({
+    timeout: 15_000,
+  });
+  // A's first finish asks once; answering shares this run straight away,
+  // which offline means queueing it, and the finish screen says so.
+  await page
+    .getByRole("button", { name: "Followers", exact: true })
+    .click({ timeout: 15_000 });
+  await expect(
+    page.getByText("Will share with your followers when you’re back online", {
+      exact: true,
+    })
+  ).toBeVisible({ timeout: 10_000 });
+}
+
+/** Refuse one queue read while leaving its existing records and all other storage intact. */
+async function blockQueueRead(page: Page, queueKey: string) {
+  await page.evaluate((key) => {
+    const original = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (k) {
+      if (k === key) throw new DOMException("Storage blocked", "SecurityError");
+      return original.call(this, k);
+    };
+    window.addEventListener(
+      "restore-queue-read",
+      () => {
+        Storage.prototype.getItem = original;
+      },
+      { once: true }
+    );
+  }, queueKey);
+}
+
+async function restoreQueueRead(page: Page) {
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("restore-queue-read"));
+  });
+}
+
+async function reconnect(page: Page) {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      get: () => true,
+    });
+    window.dispatchEvent(new Event("online"));
+  });
+}
+
 test.describe("offline-queue uid isolation across an account switch", () => {
   test.skip(
     !emulatorActive,
@@ -502,6 +584,92 @@ test.describe("offline-queue uid isolation across an account switch", () => {
     ).toEqual([queued[0].docId]);
   });
 
+  test("an unreadable offline queue preserves a logged meal through a run save and retry", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const email = `offline-retry-${Date.now()}-${Math.floor(Math.random() * 1e6)}@tropos.test`;
+    const uid = await mintOnboardedAccount(page, email, "Meal and Run");
+    await page.goto("/");
+    await signInFromLoginScreen(page, email);
+    await page.goto("food");
+    await page.getByLabel("What did you eat").waitFor({ timeout: 20_000 });
+    await expect
+      .poll(() => listLogDocs(uid), { timeout: 20_000 })
+      .toHaveLength(1);
+    await goOffline(page);
+    await logMealViaComposer(page, { expectAck: false });
+    const meal = (await readQueue(page)).find(
+      (e) => e.collectionPath === `users/${uid}/meals`
+    );
+    expect(meal?.docId).toBeTruthy();
+    await dismissBadgeCelebration(page, 4_000);
+    await openFinishedRun(page);
+    await blockQueueRead(page, QUEUE_KEY);
+    await page.getByRole("button", { name: "Save run" }).click();
+    await expect(
+      page.getByText("Couldn’t save your run", { exact: true })
+    ).toBeVisible();
+    await restoreQueueRead(page);
+    expect(await readQueue(page)).toContainEqual(meal);
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Done", exact: true })
+    ).toBeVisible();
+    expect(await readQueue(page)).toContainEqual(meal);
+    expect(await listLogDocs(uid, "runs")).toHaveLength(0);
+    await reconnect(page);
+    await expect
+      .poll(() => readQueue(page), { timeout: 20_000 })
+      .toHaveLength(0);
+    const meals = await listLogDocs(uid, "meals");
+    expect(meals).toHaveLength(1);
+    expect(meals[0].name.endsWith(`/meals/${meal!.docId}`)).toBe(true);
+    expect(await listLogDocs(uid, "runs")).toHaveLength(1);
+    expect(await activitiesByAuthor(uid)).toBe(0);
+  });
+
+  test("failed offline Undo never confirms or posts on reconnect, and the run still syncs", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const email = `offline-undo-${Date.now()}-${Math.floor(Math.random() * 1e6)}@tropos.test`;
+    const uid = await mintOnboardedAccount(page, email, "Offline Undo");
+    await page.goto("/");
+    await signInFromLoginScreen(page, email);
+    await goOffline(page);
+    await shareRunOffline(page);
+    const queued = await readShareQueue(page);
+    expect(queued).toHaveLength(1);
+    expect(queued[0].uid).toBe(uid);
+
+    await blockQueueRead(page, SHARE_QUEUE_KEY);
+    const undo = page.getByRole("button", { name: "Undo sharing" });
+    const cancelled = page.getByText("It won’t be shared.", { exact: true });
+    await clickPastCelebration(page, undo);
+    await expect(
+      page.getByText("Couldn’t undo sharing. Try again before leaving.")
+    ).toBeVisible();
+    await expect(cancelled).toHaveCount(0);
+    await expect(undo).toBeEnabled();
+    await restoreQueueRead(page);
+    await reconnect(page);
+    // Observe the independent session write reach Firestore before the retry.
+    await expect
+      .poll(() => listLogDocs(uid, "runs"), { timeout: 20_000 })
+      .toHaveLength(1);
+    expect(await readShareQueue(page)).toEqual(queued);
+    expect(await activitiesByAuthor(uid)).toBe(0);
+    await clickPastCelebration(page, undo);
+    await expect(cancelled).toBeVisible();
+    await expect(
+      page.getByText("Couldn’t undo sharing. Try again before leaving.")
+    ).toHaveCount(0);
+    expect(await readShareQueue(page)).toHaveLength(0);
+    expect(await activitiesByAuthor(uid)).toBe(0);
+    expect(await listLogDocs(uid, "runs")).toHaveLength(1);
+  });
+
   test("A's offline write survives B's session untouched and flushes only under A", async ({
     page,
   }) => {
@@ -579,43 +747,7 @@ test.describe("offline-queue uid isolation across an account switch", () => {
     // push a synthetic finished run client-side (5km / 30min — well
     // above the invalid-run thresholds; no GPS points needed) — the
     // page session, and with it the navigator override, survives.
-    await page.evaluate(() => {
-      const runData = {
-        points: [],
-        distance: 5000,
-        elapsed: 1800,
-        splits: [],
-        elevationGain: 0,
-      };
-      history.pushState(
-        { usr: runData, key: "e2e-run", idx: (history.state?.idx ?? 0) + 1 },
-        "",
-        "/Maiin/run-summary"
-      );
-      window.dispatchEvent(
-        new PopStateEvent("popstate", { state: history.state })
-      );
-    });
-    await page
-      .getByRole("button", { name: "Save run" })
-      .click({ timeout: 20_000 });
-    // Pre-#1887 this await parked forever offline; now the save
-    // confirms on the durable local commit. Sharing is an explicit action.
-    await expect(
-      page.getByRole("button", { name: "Done", exact: true })
-    ).toBeVisible({
-      timeout: 15_000,
-    });
-    // A's first finish asks once; answering shares this run straight away,
-    // which offline means queueing it, and the finish screen says so.
-    await page
-      .getByRole("button", { name: "Followers", exact: true })
-      .click({ timeout: 15_000 });
-    await expect(
-      page.getByText("Will share with your followers when you’re back online", {
-        exact: true,
-      })
-    ).toBeVisible({ timeout: 10_000 });
+    await shareRunOffline(page);
     const queuedRuns = (await readQueue(page)).filter(
       (entry) => entry.collectionPath === `users/${uidA}/runs`
     );

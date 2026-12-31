@@ -15,7 +15,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import type { UserProfile } from "@/lib/auth";
 import { DistanceUnitContext } from "@/hooks/useDistanceUnit";
 
@@ -251,6 +251,39 @@ const heroes = () =>
 const row = (name: string) => screen.getByText(name).closest("li")!;
 
 describe("WeeklyReview — the recap as cards", () => {
+  it("restores the scrolled session list after a delayed return, only for that visit", async () => {
+    mockReview = normal();
+    mockWeek = WEEK_HELD;
+    function Detail() {
+      const navigate = useNavigate();
+      return <button onClick={() => navigate(-1)}>Back to my week</button>;
+    }
+    const trip = () => (
+      <MemoryRouter initialEntries={["/", "/review"]}>
+        <Routes>
+          <Route path="/review" element={<WeeklyReview />} />
+          <Route path="/run/r2" element={<Detail />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender, unmount } = render(trip());
+    card("Your week").scrollTop = 399;
+    const list = screen.getByRole("list", { name: "Your sessions" });
+    fireEvent.click(within(list).getAllByRole("link").at(-1)!);
+    mockLoading = true;
+    fireEvent.click(await screen.findByText("Back to my week"));
+    await waitFor(() =>
+      expect(screen.queryByText("Back to my week")).toBeNull()
+    );
+    mockLoading = false;
+    rerender(trip());
+    expect(card("Your week").scrollTop).toBe(399);
+    expect(mockDismiss).not.toHaveBeenCalled();
+    unmount();
+    renderRecap();
+    expect(card("Your week").scrollTop).toBe(0);
+  });
+
   it("tells the week in three cards when a new best was set", () => {
     mockReview = normal();
     renderRecap();

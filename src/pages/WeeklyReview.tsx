@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Share, Trophy } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import {
@@ -368,6 +368,7 @@ function BestMoment({
  */
 export default function WeeklyReview() {
   const navigate = useNavigate();
+  const { key } = useLocation();
   const { user, profile } = useAuth();
   const weekly = useWeeklyReview();
   const { review, week, weekKey, failed, retry } = weekly;
@@ -667,6 +668,11 @@ export default function WeeklyReview() {
         showPrevious
         eyebrow={eyebrow}
         slides={slides}
+        visit={
+          user && !loading && !failed
+            ? `${user.uid}:${weekKey}:${key}`
+            : undefined
+        }
         onClose={close}
         onSlideChange={setActiveSlide}
       />
