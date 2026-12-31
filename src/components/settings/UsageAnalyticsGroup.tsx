@@ -23,14 +23,21 @@ import {
   accountSharesUsageAnalytics,
 } from "@/lib/usageAnalytics";
 import { haptic } from "@/lib/haptic";
-import type { UpdateProfileResult, UserProfile } from "@/lib/auth";
+import type {
+  UpdateProfileOptions,
+  UpdateProfileResult,
+  UserProfile,
+} from "@/lib/auth";
 
 export default function UsageAnalyticsGroup({
   profile,
   updateProfile,
 }: {
   profile: Pick<UserProfile, "usageAnalytics">;
-  updateProfile: (data: Partial<UserProfile>) => Promise<UpdateProfileResult>;
+  updateProfile: (
+    data: Partial<UserProfile>,
+    options?: UpdateProfileOptions
+  ) => Promise<UpdateProfileResult>;
 }) {
   const on = accountSharesUsageAnalytics(profile);
   const latestRef = useRef(0);
@@ -40,7 +47,10 @@ export default function UsageAnalyticsGroup({
     const next = !on;
     haptic("light");
     setUsageAnalytics(next);
-    const saved = await updateProfile({ usageAnalytics: next });
+    const saved = await updateProfile(
+      { usageAnalytics: next },
+      { atOnce: true }
+    );
     if (!saved.ok && latestRef.current === mine) setUsageAnalytics(on);
   }
 

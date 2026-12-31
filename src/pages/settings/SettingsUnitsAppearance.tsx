@@ -36,9 +36,7 @@ export default function SettingsUnitsAppearance() {
           : current === "kg"
             ? "lbs"
             : "kg";
-      await updateProfile({
-        preferredWeightUnit: target,
-      });
+      await updateProfile({ preferredWeightUnit: target }, { atOnce: true });
     } else if (key === "liftingWeightUnit") {
       /* Display, like its siblings: every load stays stored in kg. What
          changes besides is the kit the plan rounds to from here on. The
@@ -46,20 +44,23 @@ export default function SettingsUnitsAppearance() {
          useProgram, which writes it whenever it differs from this field,
          on Home, Train and the programme pages: before any session can
          start. Mounting the programme here for it cost the page 1.8 kB. */
-      await updateProfile({
-        liftingWeightUnit: current === "lbs" ? "kg" : "lbs",
-      });
+      await updateProfile(
+        { liftingWeightUnit: current === "lbs" ? "kg" : "lbs" },
+        { atOnce: true }
+      );
     } else if (key === "preferredHeightUnit") {
-      await updateProfile({
-        preferredHeightUnit: current === "cm" ? "ft" : "cm",
-      });
+      await updateProfile(
+        { preferredHeightUnit: current === "cm" ? "ft" : "cm" },
+        { atOnce: true }
+      );
     } else {
       /* Display-only, like its two siblings: every run stays stored in
          metres and seconds per kilometre, so this flips back and forth
          with no migration and no stored document rewritten. */
-      await updateProfile({
-        preferredDistanceUnit: current === "km" ? "mi" : "km",
-      });
+      await updateProfile(
+        { preferredDistanceUnit: current === "km" ? "mi" : "km" },
+        { atOnce: true }
+      );
     }
   }
 
@@ -83,7 +84,10 @@ export default function SettingsUnitsAppearance() {
   // #984 "Hide the number" anti-anxiety mode. Saved through
   // updateProfile, as the theme is (no raw setDoc).
   async function toggleHideWeightNumber(): Promise<void> {
-    await updateProfile({ hideWeightNumber: !profile?.hideWeightNumber });
+    await updateProfile(
+      { hideWeightNumber: !profile?.hideWeightNumber },
+      { atOnce: true }
+    );
   }
 
   if (!profile) return <SettingsSection title="Units & appearance" />;
