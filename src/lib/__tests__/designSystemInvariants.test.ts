@@ -1027,9 +1027,9 @@ describe("DS ratchets — surface-level drift", () => {
   it("words on the selected grey take its own ink, never the page's", () => {
     expect(
       offenders((src) =>
-        [...src.matchAll(/"([^"\n]*\bbg-segment-selected\b[^"\n]*)"/g)].filter(
-          (m) => m[1].split(/\s+/).includes("text-foreground")
-        )
+        [...src.matchAll(/"([^"\n]*\bbg-segment-selected\b[^"\n]*)"/g)]
+          .map((m) => m[1])
+          .filter((words) => words.split(/\s+/).includes("text-foreground"))
       )
     ).toEqual([]);
   });
