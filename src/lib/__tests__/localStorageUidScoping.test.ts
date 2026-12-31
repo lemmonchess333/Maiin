@@ -144,7 +144,7 @@ const IMPORTS_DOOR = /from\s+["'][^"']*\/localStore["']/;
  * type-argument group keeps `readJson<unknown>(key, …)` in.
  */
 const DOOR_CALL =
-  /(?<![.\w])(readString|writeString|readJson|writeJson|remove)(?:<[^>]*>)?\(\s*([^,)]+)/g;
+  /(?<![.\w])(readStoredArray|readStringChecked|readString|writeString|readJson|writeJson|remove)(?:<[^>]*>)?\(\s*([^,)]+)/g;
 
 interface Site {
   site: string;
@@ -202,7 +202,7 @@ describe("localStorage keys are uid-scoped", () => {
   });
 
   it("the door is imported under its own names — an alias would blind the scan", () => {
-    /* `DOOR_CALL` matches the five function names literally. `import { remove
+    /* `DOOR_CALL` matches the function names literally. `import { remove
        as rm }` would call storage under a name the scan never sees, and every
        key passed that way would go unjudged. */
     const aliased: string[] = [];

@@ -16,8 +16,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   isAvailable,
   keysWithPrefix,
+  readStoredArray,
   readJson,
   readString,
+  readStringChecked,
   remove,
   scopedKey,
   writeJson,
@@ -34,6 +36,29 @@ afterEach(() => {
 });
 
 describe("round trips", () => {
+  it("only treats an absent or genuinely empty list as empty", () => {
+    expect(readStoredArray("k")).toEqual([]);
+    writeJson("k", [1]);
+    expect(readStoredArray("k")).toEqual([1]);
+    for (const value of ["{", "null", "{}"]) {
+      writeString("k", value);
+      expect(readStoredArray("k")).toBeUndefined();
+    }
+    vi.stubGlobal("localStorage", undefined);
+    expect(readStoredArray("k")).toBeUndefined();
+  });
+
+  it("distinguishes a failed read from a missing key for read-modify-write callers", () => {
+    expect(readStringChecked("k")).toBeNull();
+    writeString("k", "value");
+    expect(readStringChecked("k")).toBe("value");
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    expect(readStringChecked("k")).toBeUndefined();
+    expect(readString("k")).toBeNull();
+  });
+
   it("writes, reads and removes a string", () => {
     expect(readString("k")).toBeNull();
     expect(writeString("k", "v")).toBe(true);

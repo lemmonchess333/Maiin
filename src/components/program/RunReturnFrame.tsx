@@ -6,7 +6,7 @@ import BottomSheet, { SheetDisc } from "@/components/ui/BottomSheet";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { returnGap } from "@/features/program/runReturn";
-import daybreak from "@/assets/plan/return-daybreak.svg";
+import returnTrail from "@/assets/plan/return-mottolone.webp";
 
 /** The same welcome for a runner picking a session or resuming a stage.
  * Long choices scroll with their question. Only short actions sit below it. */
@@ -68,7 +68,7 @@ export default function RunReturnFrame({
               />
             ) : (
               <img
-                src={daybreak}
+                src={returnTrail}
                 className="absolute inset-0 size-full object-cover object-[50%_38%]"
                 alt=""
               />

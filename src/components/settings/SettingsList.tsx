@@ -133,6 +133,8 @@ interface SettingsRowProps {
   onClick?: () => void;
   /** Opens a page by its address, so the row is a link. */
   to?: string;
+  /** The index marks its own links so Back can reuse the original list. */
+  fromSettings?: boolean;
   /** Leaves the app (a `mailto:`). It draws no chevron: a chevron is a
    *  page of ours. */
   href?: string;
@@ -163,6 +165,7 @@ export function SettingsRow({
   trailing,
   onClick,
   to,
+  fromSettings,
   href,
   "aria-label": ariaLabel,
   children,
@@ -283,6 +286,7 @@ export function SettingsRow({
         {to ? (
           <Link
             to={to}
+            state={fromSettings ? { fromSettings: true } : undefined}
             onClick={() => haptic()}
             aria-label={ariaLabel}
             className={pressClass}

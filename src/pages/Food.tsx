@@ -157,7 +157,7 @@ import { useIncompleteFoodDays } from "@/hooks/useIncompleteFoodDays";
 import { setFoodDayIncomplete } from "@/lib/incompleteFoodDays";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { foodWeek, foodWeekStart } from "@/lib/foodWeek";
-import { parseLocalDate } from "@/lib/dateHelpers";
+import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { useLocalHour } from "@/hooks/useLocalHour";
@@ -274,7 +274,10 @@ export default function Food() {
       fromUrl &&
       /^\d{4}-\d{2}-\d{2}$/.test(fromUrl) &&
       fromUrl >= minDateStr &&
-      fromUrl <= todayStr
+      fromUrl <= todayStr &&
+      // A date such as 31 November rolls into December in JS, but the
+      // diary would still read and write the original, impossible key.
+      localDateString(parseLocalDate(fromUrl)) === fromUrl
     ) {
       return fromUrl;
     }

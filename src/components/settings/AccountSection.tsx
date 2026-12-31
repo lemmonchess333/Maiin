@@ -232,7 +232,14 @@ function AccountSectionContent({
       ),
       purgeFoodPhotos(user.uid),
       Promise.resolve().then(() => {
-        removeKeysForUid(user.uid);
+        // These three queues store the account ID on each row, not in
+        // the key. Other accounts may still have unsynced work here.
+        const cleared = removeKeysForUid(user.uid, [
+          "tropos_offline_queue",
+          "tropos.share.queue",
+          "tropos.program.commandOutbox",
+        ]);
+        if (!cleared) throw new Error("Incomplete local account cleanup");
       }),
     ]);
     cleanup.forEach((result) => {

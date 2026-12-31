@@ -20,6 +20,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { useOnScreenKeyboard } from "@/hooks/useOnScreenKeyboard";
 import { useNativeTabBar } from "@/hooks/useNativeTabBar";
 import { layoutKey } from "@/lib/sessionPages";
+import { ANALYTICS_PAGES } from "@/components/analytics/analyticsPages";
 import { useUid } from "@/lib/auth";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
 import { useEdgeSwipeBack } from "@/hooks/useEdgeSwipeBack";
@@ -206,7 +207,17 @@ export default function Layout() {
     useEdgeSwipeBack({ pathname: location.pathname, rootRoutes: tabRoutes });
   useDesktopNavShortcuts(tabRoutes, location.pathname, !hideNav);
   const navigationType = useNavigationType();
-  useTabScrollRestore(uid, location.pathname, tabRoutes, navigationType);
+  // Progress opens its four pages under the same pathname. Each needs its
+  // own offset, while changing just the period stays on the current page.
+  const view =
+    location.pathname === "/history"
+      ? new URLSearchParams(location.search).get("view")
+      : null;
+  const scrollKey =
+    view && Object.hasOwn(ANALYTICS_PAGES, view)
+      ? `/history?view=${view}`
+      : location.pathname;
+  useTabScrollRestore(uid, scrollKey, tabRoutes, navigationType);
 
   // PWA Safeguard 2: Fix iOS 17+ position:fixed drift after backgrounding
   useEffect(() => {

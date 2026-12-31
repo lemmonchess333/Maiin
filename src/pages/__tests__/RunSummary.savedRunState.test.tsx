@@ -996,6 +996,52 @@ describe("RunSummary — Save", () => {
     expect(screen.queryByRole("button", { name: RUN.save })).toBeNull();
   });
 
+  it.each(["[", "[]"])(
+    "keeps the last run copy if the phone refuses all writes with queue %s",
+    async (queue) => {
+      const now = Date.now();
+      const startedAt = now - 1_500_000;
+      const identity = {
+        uid: "runner",
+        sessionId: "still-here",
+        runId: "still-here",
+        scheduledRunId: null,
+        startedAt,
+        startLocalDate: localDateString(new Date(startedAt)),
+        originTimeZone: "UTC",
+      };
+      expect(
+        writeStoredRun("runner", {
+          v: RUN_RESUME_SCHEMA_VERSION,
+          identity,
+          config: DEFAULT_CONFIG,
+          startedAt,
+          accumulatedSeconds: 1500,
+          isRunning: false,
+          phase: "paused",
+          points: [],
+          lastWriteAt: now,
+        })
+      ).toBe(true);
+      localStorage.setItem("tropos_offline_queue", queue);
+      renderUnsaved({ identity, finishedAt: now });
+      const save = await screen.findByRole("button", { name: RUN.save });
+      const full = vi
+        .spyOn(Storage.prototype, "setItem")
+        .mockImplementation(() => {
+          throw new DOMException("full", "QuotaExceededError");
+        });
+      try {
+        fireEvent.click(save);
+        await screen.findByRole("button", { name: "Retry" });
+      } finally {
+        full.mockRestore();
+      }
+      expect(readStoredRun("runner")?.identity).toEqual(identity);
+      expect(localStorage.getItem("tropos_offline_queue")).toBe(queue);
+    }
+  );
+
   it("retains the distance draft until durable acceptance, including a refused queue write", async () => {
     const now = Date.now();
     expect(

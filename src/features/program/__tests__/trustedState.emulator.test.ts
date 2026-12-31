@@ -11,6 +11,7 @@ import {
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { Firestore } from "firebase/firestore";
 import type { UserProfile } from "@/lib/auth";
+import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type { ProgramState } from "../programTypes";
 
 const h = vi.hoisted(() => ({
@@ -70,11 +71,20 @@ describe.skipIf(!enabled)("trusted state with the Firestore emulator", () => {
     useProgram = (await import("../useProgram")).useProgram;
     const { localDateString, localWeekKey, addLocalDays } =
       await import("@/lib/dateHelpers");
-    const { generateSchedule } = await import("@/lib/scheduleUtils");
     const { generateRacePlanV2 } = await import("../runScheduler");
     const { normalizeProgramState, CURRENT_PROGRAM_SCHEMA_VERSION } =
       await import("../programTypes");
-    const schedule = generateSchedule(3, 3);
+    // A continuing week has a completed Monday and a separate stale race
+    // still due on Sunday, whichever day the emulator runs this test.
+    const schedule: ScheduleDay[] = [
+      { day: 0, type: "run" },
+      { day: 1, type: "run" },
+      { day: 2, type: "lift" },
+      { day: 3, type: "run" },
+      { day: 4, type: "lift" },
+      { day: 5, type: "lift" },
+      { day: 6, type: "rest" },
+    ];
     const today = localDateString();
     const week = localWeekKey();
     const raceGoal = {
@@ -99,8 +109,13 @@ describe.skipIf(!enabled)("trusted state with the Firestore emulator", () => {
       recentLayoff: "none",
       currentDate: today,
       weekStart: week,
+      // A new plan's partial first week can have only one run, or none.
+      planTotalWeeks: 16,
     });
     const runDays = fresh.weeks[0];
+    expect(runDays[0]?.date).toBe(week);
+    expect(runDays.at(-1)?.dayIndex).toBe(0);
+    expect(runDays.at(-1)?.date).not.toBe(week);
     completedDate = runDays[0].date!;
     runDays[0] = {
       ...runDays[0],
@@ -288,6 +303,11 @@ describe.skipIf(!enabled)("trusted state with the Firestore emulator", () => {
       await result.current.refreshRunSchedule();
     });
     expect(result.current.programState?.runPlan?.currentWeek).toBe(5);
+    expect(
+      result.current.programState?.runDays?.find(
+        (day) => day.date === completedDate
+      )?.status
+    ).toBe("completed_modified");
   }, 30_000);
 
   it("corrects a saved workout under the real owner rules without touching a server-owned feed post", async () => {

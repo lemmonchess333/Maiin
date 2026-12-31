@@ -992,6 +992,9 @@ export default function Home() {
     eligible:
       runReturn.offer !== null &&
       !runReturnDismissed &&
+      // The stored run can be on a free day or in the separate Resume row.
+      // Let the person finish it before suggesting a new start.
+      !runInFlight &&
       !heroRun?.inProgress &&
       !heroRun?.locked &&
       !heroRun?.completed &&

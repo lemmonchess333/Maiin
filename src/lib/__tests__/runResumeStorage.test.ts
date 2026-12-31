@@ -513,6 +513,58 @@ describe("cleanup from an open run review", () => {
     expect(tryAgain).not.toHaveBeenCalled();
   });
 
+  it.each(["resume", "make room"] as const)(
+    "preserves the entire route when a chunk read fails during %s",
+    (action) => {
+      const run = makeSnapshot({
+        identity: identity("ours"),
+        points: makePoints(301),
+      });
+      expect(writeStoredRun(UID, run)).toBe(true);
+      const original = Storage.prototype.getItem;
+      const read = vi
+        .spyOn(Storage.prototype, "getItem")
+        .mockImplementation(function (this: Storage, key: string) {
+          if (key === runResumeChunkKey(UID, 1))
+            throw new DOMException("unavailable", "SecurityError");
+          return original.call(this, key);
+        });
+      const save = vi.fn(() => {
+        throw new Error("full");
+      });
+      try {
+        if (action === "resume")
+          expect(readStoredRun(UID, run.lastWriteAt)).toBeNull();
+        else expect(saveWithoutStoredCopy(UID, "ours", save)).toBe(false);
+      } finally {
+        read.mockRestore();
+      }
+      expect(readStoredRun(UID, run.lastWriteAt)).toEqual(run);
+      expect(save).not.toHaveBeenCalled();
+    }
+  );
+
+  it("declines to replace a run whose identity could not be read", () => {
+    const run = makeSnapshot({
+      identity: identity("ours"),
+      points: makePoints(301),
+    });
+    expect(writeStoredRun(UID, run)).toBe(true);
+    const read = vi
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementationOnce(() => {
+        throw new DOMException("unavailable", "SecurityError");
+      });
+    try {
+      expect(
+        writeStoredRun(UID, makeSnapshot({ identity: identity("other") }))
+      ).toBe(false);
+    } finally {
+      read.mockRestore();
+    }
+    expect(readStoredRun(UID, run.lastWriteAt)).toEqual(run);
+  });
+
   it("still frees its own space and restores the whole run when the retry fails", () => {
     const run = makeSnapshot({
       identity: identity("ours"),

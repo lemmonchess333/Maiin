@@ -20,6 +20,18 @@ interface ExerciseRigDemoProps {
   stepRequest?: { index: number; serial: number };
 }
 
+// A numbered instruction remounts the guide on the chosen drawing. Reveal
+// that drawing once if it is off screen. Playback never moves the page.
+function revealRequestedStep(stage: HTMLDivElement | null) {
+  if (!stage) return;
+  const { top, bottom } = stage.getBoundingClientRect();
+  if (top >= 0 && bottom <= window.innerHeight) return;
+  stage.scrollIntoView({ block: "center", behavior: "instant" });
+  stage.parentElement
+    ?.querySelector<HTMLElement>('[role="slider"]')
+    ?.focus({ preventScroll: true });
+}
+
 /** A supplied sequence owns its playback, including loading and errors. */
 export default function ExerciseRigDemo(props: ExerciseRigDemoProps) {
   const beats = getFormBeats(props.exerciseId);
@@ -35,6 +47,11 @@ export default function ExerciseRigDemo(props: ExerciseRigDemoProps) {
         compact={props.compact}
         onStep={props.onStep}
         initialIndex={props.stepRequest?.index}
+        stageRef={
+          props.stepRequest && props.active !== false
+            ? revealRequestedStep
+            : undefined
+        }
         autoPlay={!props.stepRequest}
         loop={getFormPlayback(props.exerciseId) === "cycle"}
       />
