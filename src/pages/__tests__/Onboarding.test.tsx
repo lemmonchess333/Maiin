@@ -41,6 +41,7 @@ import { BIRTH_YEAR_MESSAGES } from "@/lib/age";
 import { SETUP, SETUP_OPTIONS, STARTER } from "@/test/journeyScreens";
 import { setDeviceLanguage } from "@/test/deviceLanguage";
 import { restoreRealTimers } from "@/test/fakeTimers";
+import { groupText } from "@/test/localeGrouping";
 import { mondayOf } from "@/test/runReturns";
 import {
   NO_EQUIPMENT_EXERCISE_IDS,
@@ -3008,7 +3009,7 @@ describe("goal weight and weekly pace", () => {
     fireEvent.click(screen.getByRole("radio", { name: "0.75 kg" }));
     expect(
       screen.getByText(
-        `${(1200).toLocaleString()} kcal is the lowest target Tropos sets, so expect about 0.3 kg a week.`
+        `${groupText(1200)} kcal is the lowest target Tropos sets, so expect about 0.3 kg a week.`
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/Lose about/)).toBeNull();

@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import DeficitStoppedSheet from "../DeficitStoppedSheet";
-import { formatCalories } from "@/utils/formatNutrition";
+import { groupText } from "@/test/localeGrouping";
 
 const show = (manual: boolean) => {
   const onClose = vi.fn();
@@ -27,7 +27,7 @@ describe("DeficitStoppedSheet", () => {
     expect(screen.getByText("Your plan is now at maintenance")).toBeTruthy();
     expect(
       screen.getByText(
-        `Tropos does not set a calorie deficit below a BMI of 18.5. Your daily target is now ${formatCalories(1960)} kcal. If you typed the wrong weight, correct it and your old plan comes back.`
+        `Tropos does not set a calorie deficit below a BMI of 18.5. Your daily target is now ${groupText(1960)} kcal. If you typed the wrong weight, correct it and your old plan comes back.`
       )
     ).toBeTruthy();
     expect(
@@ -44,7 +44,7 @@ describe("DeficitStoppedSheet", () => {
     expect(
       screen.getByText(
         new RegExp(
-          `The ${formatCalories(1500)} kcal target you set yourself stays until you change it in Settings`
+          `The ${groupText(1500)} kcal target you set yourself stays until you change it in Settings`
         )
       )
     ).toBeTruthy();

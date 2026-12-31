@@ -25,6 +25,7 @@ import {
   resetFirestore,
   seedFirestore,
 } from "@/test/firestoreHarness";
+import { groupText } from "@/test/localeGrouping";
 import { formatCalories } from "@/utils/formatNutrition";
 
 const h = vi.hoisted(() => ({
@@ -173,7 +174,7 @@ describe.each([
   it("gives maintenance when the target they set themselves is cleared", async () => {
     open({ ...profile, customCalorieTarget: 2000, targetCalories: 2000 });
     expect(
-      screen.getByText(formatCalories(maintenance.targetCalories))
+      screen.getByText(groupText(maintenance.targetCalories))
     ).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Reset to calculated" })
