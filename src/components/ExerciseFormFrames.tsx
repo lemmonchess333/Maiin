@@ -469,6 +469,12 @@ export default function ExerciseFormFrames({
                 clip.restOn(0);
                 setPlaying(true);
               } else {
+                // After blocked autoplay, cue the video behind the paused
+                // drawing so the next Play tap can start it without a seek.
+                if (playing && videoSrc && clip.failed) {
+                  if (currentReady) setDrawn(drawing);
+                  clip.restOn(index);
+                }
                 setPlaying((value) => !value);
               }
             }}
