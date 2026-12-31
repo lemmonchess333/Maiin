@@ -6,7 +6,7 @@ import {
   useState,
   Suspense,
 } from "react";
-import { lazyRetry } from "@/lib/lazyRetry";
+import { lazyRetry, loadAhead } from "@/lib/lazyRetry";
 import { haptic } from "@/lib/haptic";
 import {
   Link,
@@ -78,34 +78,32 @@ import { keepStoryPicture, storyBodyExpected } from "@/lib/progressStoryMemory";
 import { useReadAnswer } from "@/hooks/useReadAnswer";
 import { sessionWeek } from "@/lib/sessionWeek";
 import type { FirstWeekRead } from "@/hooks/useFirstWeek";
-const TrainingWeeksCard = lazyRetry(
-  () => import("@/components/analytics/TrainingWeeksCard")
-);
+const loadTrainingWeeksCard = () =>
+  import("@/components/analytics/TrainingWeeksCard");
+const TrainingWeeksCard = lazyRetry(loadTrainingWeeksCard);
 import {
   liftingBins,
   liftingFigures,
   runningBins,
   runningFigures,
 } from "@/lib/trainingWeeks";
-const LiftProgressCard = lazyRetry(
-  () => import("@/components/analytics/LiftProgressCard")
-);
-const MuscleWeekCard = lazyRetry(
-  () => import("@/components/analytics/MuscleWeekCard")
-);
+const loadLiftProgressCard = () =>
+  import("@/components/analytics/LiftProgressCard");
+const LiftProgressCard = lazyRetry(loadLiftProgressCard);
+const loadMuscleWeekCard = () =>
+  import("@/components/analytics/MuscleWeekCard");
+const MuscleWeekCard = lazyRetry(loadMuscleWeekCard);
 import { volumeTargetsFor } from "@/features/program/volumeTargets";
-const RunPaceCard = lazyRetry(
-  () => import("@/components/analytics/RunPaceCard")
-);
-const FastestKilometresCard = lazyRetry(
-  () => import("@/components/analytics/FastestKilometresCard")
-);
-const WeightRateCard = lazyRetry(
-  () => import("@/components/analytics/WeightRateCard")
-);
-const FoodDaysCard = lazyRetry(
-  () => import("@/components/analytics/FoodDaysCard")
-);
+const loadRunPaceCard = () => import("@/components/analytics/RunPaceCard");
+const RunPaceCard = lazyRetry(loadRunPaceCard);
+const loadFastestKilometresCard = () =>
+  import("@/components/analytics/FastestKilometresCard");
+const FastestKilometresCard = lazyRetry(loadFastestKilometresCard);
+const loadWeightRateCard = () =>
+  import("@/components/analytics/WeightRateCard");
+const WeightRateCard = lazyRetry(loadWeightRateCard);
+const loadFoodDaysCard = () => import("@/components/analytics/FoodDaysCard");
+const FoodDaysCard = lazyRetry(loadFoodDaysCard);
 import { foodDaysReading } from "@/lib/foodDays";
 import { useDailyTargetsInRange } from "@/hooks/useDailyTargetsInRange";
 import {
@@ -139,12 +137,11 @@ import {
   paceTableFromFitness,
   predictedRaceTimesFromFitness,
 } from "@/lib/runPaces";
-const FoodAverages = lazyRetry(
-  () => import("@/components/analytics/FoodAverages")
-);
-const WorkoutHistoryList = lazyRetry(
-  () => import("@/components/workout/WorkoutHistoryList")
-);
+const loadFoodAverages = () => import("@/components/analytics/FoodAverages");
+const FoodAverages = lazyRetry(loadFoodAverages);
+const loadWorkoutHistoryList = () =>
+  import("@/components/workout/WorkoutHistoryList");
+const WorkoutHistoryList = lazyRetry(loadWorkoutHistoryList);
 import SectionEmptyCTA from "@/components/analytics/SectionEmptyCTA";
 import ProgressDayOne from "@/components/analytics/ProgressDayOne";
 import AnalyticsGoDeeper, {
@@ -154,12 +151,12 @@ import {
   ANALYTICS_PAGES,
   type AnalyticsPage,
 } from "@/components/analytics/analyticsPages";
-const RacePredictionsCard = lazyRetry(
-  () => import("@/components/analytics/RacePredictionsCard")
-);
-const RunIntensitySplitCard = lazyRetry(
-  () => import("@/components/analytics/RunIntensitySplitCard")
-);
+const loadRacePredictionsCard = () =>
+  import("@/components/analytics/RacePredictionsCard");
+const RacePredictionsCard = lazyRetry(loadRacePredictionsCard);
+const loadRunIntensitySplitCard = () =>
+  import("@/components/analytics/RunIntensitySplitCard");
+const RunIntensitySplitCard = lazyRetry(loadRunIntensitySplitCard);
 import { distanceLabel } from "@/lib/runLabels";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -217,6 +214,8 @@ import {
   rollingWindowStart,
 } from "@/lib/dateHelpers";
 import { useDayMoment } from "@/hooks/useDayMoment";
+import { useLoadAhead } from "@/hooks/useLoadAhead";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import {
   computeMuscleRecovery,
   hitsFromWorkoutDocs,
@@ -233,29 +232,56 @@ const HybridLoadCard = lazyRetry(
 const ConsistencyCalendarCard = lazyRetry(
   () => import("@/components/analytics/ConsistencyCalendarCard")
 );
-const ShoeMileageSection = lazyRetry(
-  () => import("@/components/run/ShoeMileageSection")
-);
+const loadShoeMileageSection = () =>
+  import("@/components/run/ShoeMileageSection");
+const ShoeMileageSection = lazyRetry(loadShoeMileageSection);
 const WeightLogSheet = lazyRetry(
   () => import("@/components/home/WeightLogSheet")
 );
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 
-const PRsTab = lazyRetry(() => import("@/components/analytics/PRsTab"));
-const TrendWeight = lazyRetry(() =>
+const loadPRsTab = () => import("@/components/analytics/PRsTab");
+const PRsTab = lazyRetry(loadPRsTab);
+const loadTrendWeight = () =>
   import("@/components/progress/TrendWeight").then((m) => ({
     default: m.TrendWeight,
-  }))
-);
-const CalorieBalanceChart = lazyRetry(
-  () => import("@/components/progress/CalorieBalanceChart")
-);
-const BodyMeasurements = lazyRetry(
-  () => import("@/components/progress/BodyMeasurements")
-);
-const ProgressPhotos = lazyRetry(
-  () => import("@/components/progress/ProgressPhotos")
-);
+  }));
+const TrendWeight = lazyRetry(loadTrendWeight);
+const loadCalorieBalanceChart = () =>
+  import("@/components/progress/CalorieBalanceChart");
+const CalorieBalanceChart = lazyRetry(loadCalorieBalanceChart);
+const loadBodyMeasurements = () =>
+  import("@/components/progress/BodyMeasurements");
+const BodyMeasurements = lazyRetry(loadBodyMeasurements);
+const loadProgressPhotos = () => import("@/components/progress/ProgressPhotos");
+const ProgressPhotos = lazyRetry(loadProgressPhotos);
+
+/* What the pages behind the overview, and Bests, draw first. Opened before
+   its code is here, a page leaves the overview standing until it comes. */
+const PAGES_AHEAD = [
+  // Running
+  loadRacePredictionsCard,
+  loadTrainingWeeksCard,
+  loadRunIntensitySplitCard,
+  loadFastestKilometresCard,
+  loadRunPaceCard,
+  loadShoeMileageSection,
+  // Lifting
+  loadLiftProgressCard,
+  loadMuscleWeekCard,
+  loadWorkoutHistoryList,
+  // Body
+  loadTrendWeight,
+  loadWeightRateCard,
+  loadBodyMeasurements,
+  loadProgressPhotos,
+  // Food
+  loadFoodAverages,
+  loadFoodDaysCard,
+  loadCalorieBalanceChart,
+  // Bests
+  loadPRsTab,
+].map((load) => () => loadAhead(load));
 
 /* Two tabs: Analytics and Bests (Trim1 calls 3(c) and 6, 11 November
    2026). The page is Progress since App1 Q4 (13 November 2026), so the
@@ -548,7 +574,7 @@ export default function History() {
   /* This week as Home and the finish screens count it, read once: the
      lifts and runs the plan holds now (`trainingWeek`; grill Q14, one
      module for every weekly count). */
-  const weekPulse = useWeekPulse();
+  const weekPulse = useWeekPulse(0, null, useLocalDateKey());
   const plannedThisWeek =
     (weekPulse?.lifts?.planned ?? 0) + (weekPulse?.runs?.planned ?? 0);
   /* The range the pill names, read once for every figure below: its
@@ -610,6 +636,7 @@ export default function History() {
   const [readsAnswered, setReadsAnswered] = useState(!trainingLoading);
   if (!trainingLoading && !readsAnswered) setReadsAnswered(true);
   const trainingArrival = useArrivedAfterLoading(!readsAnswered);
+  useLoadAhead(PAGES_AHEAD, readsAnswered);
   /* "This period" counts lifts and runs together, across its own range. */
   const periodLoading = runsLoading || workoutsLoading;
   const periodArrival = useArrivedAfterLoading(periodLoading);

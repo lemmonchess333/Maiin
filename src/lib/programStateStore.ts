@@ -101,3 +101,28 @@ export function subscribeProgramState(
     }
   };
 }
+
+/**
+ * Hands over the plan the open listener holds, once: straight away when it
+ * has answered, or when it does. Returns how to stop waiting, or null when
+ * nothing is listening and the caller has to ask for itself.
+ */
+export function onceProgramState(
+  uid: string,
+  onPlan: (plan: ProgramState) => void
+): (() => void) | null {
+  if (!entries.has(uid)) return null;
+  let done = false;
+  let leave: (() => void) | null = null;
+  const finish = () => {
+    done = true;
+    leave?.();
+  };
+  leave = subscribeProgramState(uid, ({ data }) => {
+    if (!data) return;
+    finish();
+    onPlan(data);
+  });
+  if (done) leave();
+  return finish;
+}

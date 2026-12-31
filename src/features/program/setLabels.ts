@@ -59,6 +59,12 @@ export function asSetType(type: string): SetType {
     : "working";
 }
 
+/** Whether the rest timer runs before this set: a drop set follows straight
+ *  on from the set above it, as its line in the menu says. */
+export function restsBefore(set: TypedSet): boolean {
+  return set.type !== "dropset";
+}
+
 const isWarmup = (set: TypedSet) => set.type === "warmup";
 
 /** 1-based place among the sets of the same kind: warm-ups among

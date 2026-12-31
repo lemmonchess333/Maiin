@@ -72,6 +72,7 @@ import {
   getFollowCounts,
   giveHighFive,
   setSpacePostLike,
+  toggleCommentReaction,
   fetchActivitiesByIds,
   batchGetKudos,
   blockUser,
@@ -560,6 +561,24 @@ describe("setSpacePostLike", () => {
       fromName: "Mia",
     });
     expect(writeLog()).toEqual([]);
+  });
+});
+
+describe("toggleCommentReaction", () => {
+  it.each([true, false])("asks for the state it is given: %s", async (want) => {
+    mockCallableInvoke.mockResolvedValue({ data: { reacted: want, count: 1 } });
+    await expect(
+      toggleCommentReaction("a1", "c1", "fire", want)
+    ).resolves.toEqual({ reacted: want, count: 1 });
+    expect(mockHttpsCallable.mock.calls[0][1]).toBe(
+      "toggleCommentReactionCallable"
+    );
+    expect(mockCallableInvoke).toHaveBeenCalledWith({
+      activityId: "a1",
+      commentId: "c1",
+      reaction: "fire",
+      reacted: want,
+    });
   });
 });
 

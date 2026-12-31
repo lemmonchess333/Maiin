@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  delayListeners,
   failNextFirestore,
   flushSnapshots,
   readLog,
@@ -12,6 +13,7 @@ vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
 
 import {
+  onceProgramState,
   subscribeProgramState,
   type ProgramStateSnapshot,
 } from "../programStateStore";
@@ -114,5 +116,44 @@ describe("programStateStore", () => {
     expect(programSubscriptions()).toHaveLength(2);
     expect(recovered.at(-1)?.data?.weekNumber).toBe(2);
     unsub2();
+  });
+
+  it("hands the open listener's plan over once, and asks nothing itself", async () => {
+    seedFirestore({ [PROGRAM_PATH("u1")]: { weekNumber: 4 } });
+    const early: number[] = [];
+    expect(onceProgramState("u1", () => {})).toBeNull();
+    expect(programSubscriptions()).toHaveLength(0);
+
+    delayListeners();
+    const leave = subscribeProgramState("u1", () => {});
+    onceProgramState("u1", (plan) => early.push(plan.weekNumber));
+    expect(early).toEqual([]);
+    await vi.waitFor(() => expect(early).toEqual([4]));
+
+    // Once it has answered, straight away.
+    const late: number[] = [];
+    onceProgramState("u1", (plan) => late.push(plan.weekNumber));
+    expect(late).toEqual([4]);
+
+    seedFirestore({ [PROGRAM_PATH("u1")]: { weekNumber: 5 } });
+    await flushSnapshots();
+    expect(early).toEqual([4]);
+    expect(late).toEqual([4]);
+    expect(programSubscriptions()).toHaveLength(1);
+    leave();
+  });
+
+  it("hands nothing over once the caller has stopped waiting", async () => {
+    seedFirestore({ [PROGRAM_PATH("u1")]: { weekNumber: 4 } });
+    delayListeners();
+    let answered = false;
+    const leave = subscribeProgramState("u1", () => {
+      answered = true;
+    });
+    const plans: number[] = [];
+    onceProgramState("u1", (plan) => plans.push(plan.weekNumber))?.();
+    await vi.waitFor(() => expect(answered).toBe(true));
+    expect(plans).toEqual([]);
+    leave();
   });
 });

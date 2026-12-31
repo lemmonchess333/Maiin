@@ -51,6 +51,7 @@ import {
   getQueueLength,
   hasQueuedWorkoutCompletion,
 } from "../offlineQueue";
+import { queuedShares } from "../shareComposer";
 
 const exercise = (extra: Partial<ProgramExercise>): ProgramExercise =>
   ({
@@ -485,7 +486,7 @@ describe("completeLift", () => {
     });
   });
 
-  it("posts nothing for a slow save that failed", async () => {
+  it("keeps the post of a slow save that failed, to go when it is sent again", async () => {
     deferReads();
     const receipt = await completeLift(
       routineLift({ completionId: "slow-fail" })
@@ -494,8 +495,16 @@ describe("completeLift", () => {
     failNextFirestore("commit", { code: "unavailable" });
     resumeReads();
     releaseAllReads();
-    await expect(posting).rejects.toThrow(/not saved yet/);
+    // As a workout finished offline: both wait on the phone.
+    await expect(posting).resolves.toEqual({
+      status: "queued",
+      visibility: "public",
+    });
     expect(allPaths()).toEqual([]);
+    expect(queuedShares("lifter")).toHaveLength(1);
+    expect(hasQueuedWorkoutCompletion("lifter", "routine-slow-fail")).toBe(
+      true
+    );
   });
 
   it("waits for the server when this phone could not keep the workout", async () => {

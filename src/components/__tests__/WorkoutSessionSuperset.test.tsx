@@ -359,6 +359,27 @@ describe("Supersets", () => {
     expect(counter()).toMatch(/^Set 1 of 2/);
   });
 
+  it("a drop set follows its own set, and the round goes on from there", async () => {
+    openSession(benchAndPushUps());
+    await menu("Bench Press");
+    await choose("Superset with Push-Ups");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Set 2. Change set type" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^D?Drop set/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    tick(); // A1: its drop set comes straight on, before the partner.
+    expect(heading()).toBe("Bench Press");
+    expect(counter()).toBe("Set 2 of 2");
+    expect(resting()).toBeNull();
+    tick(); // The drop: now the partner, still without a rest.
+    expect(heading()).toBe("Push-Ups");
+    expect(resting()).toBeNull();
+    tick(); // B1 ends the round.
+    expect(counter()).toBe("Set 2 of 2");
+    expect(resting()).not.toBeNull();
+  });
+
   it("an exercise added today can join one", async () => {
     openSession(benchAndPushUps());
     await addLateralRaise();

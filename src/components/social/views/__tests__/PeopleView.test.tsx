@@ -42,6 +42,8 @@ const H = vi.hoisted(() => ({
   loading: false,
   activeArgs: [] as boolean[],
   spacesReady: true,
+  spacesFailed: false,
+  refreshSpaces: vi.fn(),
   entries: [] as { def: { id: string }; joined: boolean }[],
 }));
 vi.mock("@/hooks/useSuggestedPeople", () => ({
@@ -59,8 +61,9 @@ vi.mock("@/features/spaces/useSpacesDirectory", () => ({
   useSpacesDirectory: () => ({
     entries: H.entries,
     upcomingRaces: [],
-    refresh: vi.fn(),
+    refresh: H.refreshSpaces,
     ready: H.spacesReady,
+    failed: H.spacesFailed,
   }),
 }));
 vi.mock("@/hooks/useRestrictedStatus", () => ({
@@ -86,6 +89,8 @@ beforeEach(() => {
   H.loading = false;
   H.activeArgs = [];
   H.spacesReady = true;
+  H.spacesFailed = false;
+  H.refreshSpaces.mockClear();
   H.entries = [];
   toasts.success.mockClear();
   toasts.error.mockClear();
@@ -173,6 +178,15 @@ it("lists suggestions with their reason once they arrive, and no line where ther
   expect(
     screen.getByRole("button", { name: "Refresh suggestions" })
   ).toBeInTheDocument();
+});
+
+it("with the joined spaces unread, doesn't tell someone in one to join one", () => {
+  H.spacesFailed = true;
+  renderPeople(true);
+  expect(screen.queryByText("No suggestions yet")).toBeNull();
+  expect(screen.getByText("Couldn’t load suggestions")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(H.refreshSpaces).toHaveBeenCalledTimes(1);
 });
 
 it("waits for the joined spaces too, so the list is asked for once", () => {

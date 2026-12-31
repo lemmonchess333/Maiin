@@ -156,21 +156,23 @@ export default function NotificationsSection({
     latest.current = { streakReminder, reviewReminder };
   }, [streakReminder, reviewReminder]);
 
+  /** "refused" is the phone's own answer, put right in its settings; with
+   *  no signal the phone's settings have nothing to put right. */
   const setUpPush = async (
     asked: Partial<Record<PushOnlyType, boolean>> = {}
-  ): Promise<boolean> => {
-    if (!uid || !pushOffered || pushLoading) return false;
-    if (pushConsent.enabled) {
-      if (Object.keys(asked).length === 0) return true;
-      return await updatePushConsent(asked);
-    }
+  ): Promise<"saved" | "refused" | "failed"> => {
+    if (!uid || !pushOffered || pushLoading) return "failed";
     try {
-      if (!(await isPushSupported())) return false;
-      if (!(await requestRemotePushPermission())) return false;
+      if (pushConsent.enabled) {
+        if (Object.keys(asked).length === 0) return "saved";
+        return (await updatePushConsent(asked)) ? "saved" : "failed";
+      }
+      if (!(await isPushSupported())) return "failed";
+      if (!(await requestRemotePushPermission())) return "refused";
       const registered = await registerDeviceToken(uid);
       if (!registered.ok) {
         logger.warn("[Notifications] push could not be set up", registered);
-        return false;
+        return registered.reason === "no-permission" ? "refused" : "failed";
       }
       await updateStreakReminder({
         enabled: latest.current.streakReminder.enabled,
@@ -180,10 +182,12 @@ export default function NotificationsSection({
         await updateReviewReminder({
           enabled: latest.current.reviewReminder.enabled,
         });
-      return await updatePushConsent(pushTurnedOn(asked));
+      return (await updatePushConsent(pushTurnedOn(asked)))
+        ? "saved"
+        : "failed";
     } catch (err) {
       logger.warn("[Notifications] push could not be set up", err);
-      return false;
+      return "failed";
     }
   };
 
@@ -534,23 +538,19 @@ export default function NotificationsSection({
                     setPushBusy(true);
                     const next = !(pushConsent.enabled && pushConsent[type]);
                     try {
-                      const saved = pushConsent.enabled
-                        ? await updatePushConsent({ [type]: next })
-                        : await setUpPush({ [type]: true });
-                      if (saved) {
+                      const outcome = await setUpPush({ [type]: next });
+                      if (outcome === "saved") {
                         trackSettingsEvent("settings_toggle_changed", {
                           toggle: `push_${type}`,
                           value: next,
                         });
-                      } else if (!pushConsent.enabled) {
-                        refreshPermission();
-                        toast.error(
-                          "Allow notifications for Tropos in your device settings, then try again."
-                        );
+                        return;
                       }
-                    } catch {
+                      refreshPermission();
                       toast.error(
-                        "Couldn’t save notification settings. Try again when you’re online."
+                        outcome === "refused"
+                          ? "Allow notifications for Tropos in your device settings, then try again."
+                          : "Couldn’t save notification settings. Try again when you’re online."
                       );
                     } finally {
                       pushBusyRef.current = false;

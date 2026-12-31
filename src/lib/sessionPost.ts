@@ -15,7 +15,9 @@
  *
  * - A post is remembered per session for the life of the app, so a finish
  *   screen that mounts again for the same session (a retried save, a
- *   remount) shows the existing post instead of posting it twice.
+ *   remount) shows the existing post instead of posting it twice. One an
+ *   earlier finish left in the phone's queue is taken out before another is
+ *   made.
  * - Every post can be taken back from the screen that made it
  *   (`withdrawSessionPost`).
  */
@@ -23,6 +25,7 @@ import { doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { deleteDocGuarded } from "@/lib/firestoreWrite";
 import { logger } from "@/lib/logger";
+import { hasQueuedWorkoutCompletion } from "@/lib/offlineQueue";
 import { postActivity } from "@/lib/socialApi";
 import type { ActivityPost } from "@/lib/activityPost";
 import {
@@ -44,7 +47,8 @@ import {
 
 export type ShareOutcome =
   | { status: "posted"; visibility: ShareVisibility; activityId: string }
-  /** Offline: waiting in the share queue, posted on reconnect. */
+  /** Offline, or the session's own save has not landed: waiting in the
+   *  share queue, posted when the app next sends what the phone holds. */
   | { status: "queued"; visibility: ShareVisibility }
   | { status: "declined" };
 
@@ -67,6 +71,9 @@ const live = new Map<string, LiveShareOutcome>();
 /** Posts under way, by session, so a second action for the same session
  *  (a resumed save chain builds a new one) waits on the first post. */
 const inflight = new Map<string, Promise<ShareOutcome>>();
+/** The post Undo last deleted, by session. The queue still answers with the
+ *  id of one it sent, and a session shared again needs a new post. */
+const takenBack = new Map<string, string>();
 
 function keyOf(uid: string, source: ShareSource): string {
   return `${uid}:${source.kind}:${source.id}`;
@@ -107,9 +114,10 @@ export function createSessionShare({
    *  once, when this action posts it online, and never awaited: the post
    *  is done without it. A post queued offline does not run it. */
   afterPost?: (activityId: string) => void;
-  /** The session's own save, while the server's answer to it is on its way:
-   *  the post waits for it, so it can be linked to a session that is there,
-   *  and is not made for one that could not be saved. */
+  /** A workout's own save, while the server's answer to it is on its way.
+   *  The post waits for it, so it can be linked to a workout that is there,
+   *  and waits in the share queue, so closing the app meanwhile loses
+   *  neither. */
   landing?: Promise<"synced" | "failed">;
 }): SessionShareAction {
   const key = keyOf(uid, source);
@@ -124,14 +132,16 @@ export function createSessionShare({
       onChosen?.(chosen.visibility);
       let outcome: LiveShareOutcome;
       try {
-        if ((await landing) === "failed")
-          throw new Error("The session is not saved yet.");
-        outcome = await publish(
-          uid,
-          payload(chosen),
-          source,
-          chosen.visibility
-        );
+        const activity = payload(chosen);
+        /* The save's answer says how that try went, and a later one can land
+           it, so whether the workout is saved is asked of the phone. */
+        const unsaved =
+          landing !== undefined && hasQueuedWorkoutCompletion(uid, source.id);
+        if (unsaved) enqueueShare(uid, activity, source);
+        outcome =
+          unsaved && (await landing) === "failed"
+            ? { status: "queued", visibility: chosen.visibility }
+            : await publish(uid, activity, source, chosen.visibility);
       } catch (err) {
         if (!decision) composeSettled(false);
         throw err;
@@ -171,6 +181,15 @@ async function publish(
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return queue();
   }
+  // A copy waiting in the queue is this post. Where the app's own send has
+  // reached it first, it is made already. A phone whose store cannot be read
+  // has no copy it could send.
+  const waiting = await withdrawQueuedShare(uid, source).catch(() => null);
+  if (
+    waiting?.status === "posted" &&
+    takenBack.get(keyOf(uid, source)) !== waiting.activityId
+  )
+    return { status: "posted", visibility, activityId: waiting.activityId };
   try {
     const activityId = await postActivity(payload);
     // The link that lets deleting the session delete its post, and lets
@@ -225,6 +244,7 @@ export async function withdrawSessionPost(
     } else {
       await writes;
     }
+    takenBack.set(keyOf(uid, source), activityId);
   }
   live.delete(keyOf(uid, source));
   return activityId ? "removed" : "cancelled";

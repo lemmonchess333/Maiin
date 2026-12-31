@@ -1,4 +1,11 @@
-import { doc, getDoc, runTransaction } from "firebase/firestore";
+import {
+  doc,
+  getDoc,
+  runTransaction,
+  writeBatch,
+  type DocumentReference,
+  type WriteBatch,
+} from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { updateDocGuarded, deleteDocGuarded } from "@/lib/firestoreWrite";
 import { stripUndefined } from "@/lib/firestoreGuards";
@@ -16,6 +23,7 @@ import {
   queueBehindWaitingSave,
 } from "@/lib/offlineQueue";
 import { logger } from "@/lib/logger";
+import { countedMetres, shoeMovedBy } from "@/lib/shoeMileage";
 import { removeHealthRun } from "@/lib/healthRunMemory";
 import { healthWorkoutIdOf } from "@/lib/healthRunRecord";
 import {
@@ -61,6 +69,35 @@ import {
  */
 
 export type SessionKind = "workout" | "run";
+
+/**
+ * A deleted run's distance comes off its shoe, in the delete's own commit:
+ * the finish put it there, and only Settings' recount would otherwise take
+ * it off again, so a mistaken run brought the pair's replacement forward.
+ * Read before the delete, while the run still says which pair it was in.
+ * A read that fails leaves the shoe as it is and never holds the delete.
+ */
+async function shoeLessRun(
+  uid: string,
+  run: DocumentReference
+): Promise<((batch: WriteBatch) => void) | undefined> {
+  try {
+    const saved = (await getDoc(run)).data() as
+      Record<string, unknown> | undefined;
+    const shoeId = saved?.shoeId;
+    if (!saved || typeof shoeId !== "string" || !shoeId) return undefined;
+    const metres = countedMetres(saved);
+    if (metres === 0) return undefined;
+    const ref = doc(db, "users", uid, "shoes", shoeId);
+    const shoe = (await getDoc(ref)).data() as
+      Record<string, unknown> | undefined;
+    const lighter = shoe && shoeMovedBy(shoe, -metres / 1000);
+    return lighter ? (batch) => batch.update(ref, lighter) : undefined;
+  } catch (err) {
+    logger.warn("[sessionDelete] the run's shoe was not read:", err);
+    return undefined;
+  }
+}
 
 const COLLECTION: Record<SessionKind, string> = {
   workout: "workouts",
@@ -130,8 +167,14 @@ export async function deleteLoggedSession({
     // deleted here. That it was removed goes with the delete, or the next
     // open adds it back.
     const workoutId = healthWorkoutIdOf(id);
-    if (workoutId) await removeHealthRun(uid, workoutId, session);
-    else await deleteDocGuarded(session);
+    const alongside = await shoeLessRun(uid, session);
+    if (workoutId) await removeHealthRun(uid, workoutId, session, alongside);
+    else {
+      const batch = writeBatch(db);
+      batch.delete(session);
+      alongside?.(batch);
+      await batch.commit();
+    }
     // The run no longer ranks the runs after it on their pages.
     dropPlacedRun(uid, id);
     // The pre-delete attempt may have seen the still-existing server run.

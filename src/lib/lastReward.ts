@@ -135,6 +135,7 @@ export function keepReward(
  * A fast Save can beat both history reads. Use the same whole-history
  * answer the finish already requested, even if Done closed it. Never
  * delay the receipt or change a post after the person has shared it.
+ * Answers whether it was the first, for a finish still on the screen.
  */
 export async function keepFirstRunWhenKnown(
   uid: string,
@@ -142,18 +143,15 @@ export async function keepFirstRunWhenKnown(
   facts: { day: string; meters: number; seconds: number },
   history: Promise<{ known: boolean; runs: readonly { id: string }[] }>,
   stillSignedIn: () => boolean
-): Promise<void> {
+): Promise<boolean> {
   const key = lastRewardKey(uid);
   const before = readString(key);
   const { known, runs } = await history;
-  if (
-    !known ||
-    runs.some((run) => run.id !== id) ||
-    !stillSignedIn() ||
-    readString(key) !== before
-  )
-    return;
-  keepReward(uid, id, { sport: "run", first: true, best: null, ...facts });
+  if (!known || runs.some((run) => run.id !== id) || !stillSignedIn())
+    return false;
+  if (readString(key) === before)
+    keepReward(uid, id, { sport: "run", first: true, best: null, ...facts });
+  return true;
 }
 
 /** Whether a workout still holds what the note says: it is there, and a

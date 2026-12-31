@@ -2,12 +2,14 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deferReads,
+  failNextFirestore,
   readLog,
   readsAt,
   releaseAllReads,
   resetFirestore,
   resumeReads,
   seedFirestore,
+  setSnapshotMetadata,
 } from "@/test/firestoreHarness";
 import {
   invalidateSpacesDirectory,
@@ -156,6 +158,55 @@ describe("directory membership reads", () => {
     expect(readLog().filter((r) => r.op === "getDoc")).toHaveLength(0);
     expect(readsAt(MEMBERSHIPS)).toHaveLength(1);
     unmount();
+  });
+});
+
+describe("memberships the phone could not read", () => {
+  beforeEach(() => {
+    resetFirestore();
+    session.uid = "a";
+  });
+  const joined = (r: { current: ReturnType<typeof useSpacesDirectory> }) =>
+    r.current.entries.filter((e) => e.joined).map((e) => e.def.id);
+
+  /* With no signal, a phone just signed in answers from an empty copy of its
+     own, which said the account was in no Space. */
+  it("are not an account in no Space, and are read again when asked", async () => {
+    seedFirestore({ "goalSpaces/hyrox/members/a": { uid: "a" } });
+    setSnapshotMetadata(MEMBERSHIPS, { fromCache: true });
+    const { result, unmount } = renderHook(() => useSpacesDirectory(true));
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(result.current.failed).toBe(true);
+
+    setSnapshotMetadata(MEMBERSHIPS, { fromCache: false });
+    seedFirestore({ "spaces/runners/members/a": { uid: "a" } });
+    act(() => result.current.refresh());
+    await waitFor(() => expect(joined(result)).toEqual(["runners"]));
+    expect(result.current.failed).toBe(false);
+    unmount();
+  });
+
+  it("say so too when the read fails", async () => {
+    failNextFirestore("getDocs", { path: MEMBERSHIPS, code: "unavailable" });
+    const { result, unmount } = renderHook(() => useSpacesDirectory(true));
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(result.current.failed).toBe(true);
+    unmount();
+  });
+
+  it("are none when the server says none, and the phone's own when it holds some", async () => {
+    const none = renderHook(() => useSpacesDirectory(true));
+    await waitFor(() => expect(none.result.current.ready).toBe(true));
+    expect(none.result.current.failed).toBe(false);
+    none.unmount();
+
+    seedFirestore({ "spaces/runners/members/a": { uid: "a" } });
+    setSnapshotMetadata(MEMBERSHIPS, { fromCache: true });
+    const held = renderHook(() => useSpacesDirectory(true));
+    await waitFor(() => expect(held.result.current.ready).toBe(true));
+    expect(joined(held.result)).toEqual(["runners"]);
+    expect(held.result.current.failed).toBe(false);
+    held.unmount();
   });
 });
 

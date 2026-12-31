@@ -1,18 +1,25 @@
-import { useEffect } from "react";
-import { openSheetClearance, SHEET_CLEARANCE_VAR } from "@/lib/toastClearance";
+import { useEffect, type RefObject } from "react";
+import {
+  OPEN_SHEET_SELECTOR,
+  openSheetClearance,
+  SHEET_CLEARANCE_VAR,
+} from "@/lib/toastClearance";
 
 /**
- * Keeps `--toast-sheet-clearance` on the root at the open sheets'
- * clearance, and clears it when none is open. A sheet is a portal on
- * `body`, so the body's children are watched; an open sheet's own size,
- * state and style (the keyboard lifts it) are watched while it is there.
+ * Keeps `--toast-sheet-clearance` on the toasts' own element (`toasts`) at
+ * the open sheets' clearance, and clears it when none is open. A sheet is a
+ * portal on `body`, so the body's children are watched; an open sheet's own
+ * size, state and style (the keyboard lifts it) are watched while it is
+ * there.
+ *
+ * On the toasts' element and never on the root: a variable on the root is
+ * inherited by everything, so writing it made the phone work out the style
+ * of the whole page again, once as each sheet opened and once as it closed.
  */
-export function useSheetClearance(): void {
+export function useSheetClearance(toasts: RefObject<HTMLElement | null>): void {
   useEffect(() => {
-    if (typeof window === "undefined" || typeof document === "undefined") {
-      return;
-    }
-    const root = document.documentElement;
+    const host = toasts.current;
+    if (!host) return;
     let watched: HTMLElement[] = [];
     const sheetChanges = new MutationObserver(() => update());
     const resize =
@@ -20,11 +27,14 @@ export function useSheetClearance(): void {
         ? null
         : new ResizeObserver(() => update());
 
-    function update() {
-      const px = openSheetClearance(document, window.innerHeight);
-      if (px > 0) root.style.setProperty(SHEET_CLEARANCE_VAR, `${px}px`);
-      else root.style.removeProperty(SHEET_CLEARANCE_VAR);
-    }
+    const update = () => {
+      // Asked first: reading the window's height lays the page out.
+      const px = document.querySelector(OPEN_SHEET_SELECTOR)
+        ? openSheetClearance(document, window.innerHeight)
+        : 0;
+      if (px > 0) host.style.setProperty(SHEET_CLEARANCE_VAR, `${px}px`);
+      else host.style.removeProperty(SHEET_CLEARANCE_VAR);
+    };
 
     function watch() {
       const sheets = [
@@ -57,7 +67,7 @@ export function useSheetClearance(): void {
       sheetChanges.disconnect();
       resize?.disconnect();
       window.removeEventListener("resize", update);
-      root.style.removeProperty(SHEET_CLEARANCE_VAR);
+      host.style.removeProperty(SHEET_CLEARANCE_VAR);
     };
-  }, []);
+  }, [toasts]);
 }

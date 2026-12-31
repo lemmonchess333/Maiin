@@ -85,6 +85,7 @@ import {
   PROFILE_REFRESH_ATTEMPTS,
   PROFILE_REFRESH_WAIT_MS,
 } from "./profileRefresh";
+import { createShownAtOnce } from "./profileAtOnce";
 
 /** Set once any account signs in on this device, to tell a returning
  *  person from a new one. Device-level, not per account, and never cleared
@@ -1049,6 +1050,11 @@ export interface UpdateProfileOptions {
    *  sentinel offline; a write routed through `offlineQueue.ts` stores to
    *  localStorage, where a `deleteField()` sentinel does not survive. */
   remove?: readonly (keyof UserProfile)[];
+  /** A setting shown as its switch leaves it, before the server answers, and
+   *  put back if the save fails (`profileAtOnce.ts`). For a preference the
+   *  person sees change where they tapped, never for a field the app routes
+   *  on or works the plan out from: those wait for the save. */
+  atOnce?: boolean;
 }
 
 /**
@@ -1205,6 +1211,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // and stable action callbacks (`updateShareDefaults`) without forcing
   // AuthActionsContext or non-matching slice subscribers to re-render.
   const profileRef = useRef<UserProfile | null>(null);
+  const shownAtOnce = useRef(createShownAtOnce<Partial<UserProfile>>());
   const profileListenersRef = useRef<Set<() => void>>(new Set());
   const profileStore = useMemo<AuthProfileStore>(
     () => ({
@@ -1898,6 +1905,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      const shown = options?.atOnce
+        ? shownAtOnce.current.show(writeUid, profileRef.current, data)
+        : null;
+      if (shown) {
+        setProfile((prev) =>
+          prev?.uid === writeUid ? { ...prev, ...data } : prev
+        );
+      }
+
       // PR G (audit P1 #7): returns `{ ok }` so callers can revert
       // optimistic UI on failure. The toast is still surfaced by
       // default (most callers want it) — opt-in `throwOnError` for
@@ -1951,6 +1967,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           },
         });
 
+        shown?.saved();
         // The remote write for A is committed and NOT rolled back — only stale
         // LOCAL hydration + theme mutation are suppressed if B is now current.
         if (
@@ -1959,15 +1976,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ) {
           return { ok: true };
         }
-        setProfile((prev) => {
-          if (!prev || prev.uid !== writeUid) return prev;
-          const updated = { ...prev, ...data };
-          for (const key of remove) delete updated[key];
-          return updated;
-        });
+        // Already on the screen, and a newer tap may be on it since.
+        if (!shown)
+          setProfile((prev) => {
+            if (!prev || prev.uid !== writeUid) return prev;
+            const updated = { ...prev, ...data };
+            for (const key of remove) delete updated[key];
+            return updated;
+          });
 
         return { ok: true };
       } catch (err) {
+        const back = shown?.failed();
+        if (back)
+          setProfile((prev) =>
+            prev?.uid === writeUid ? { ...prev, ...back } : prev
+          );
         // Preserve throwOnError semantics. Otherwise, don't route A's failed
         // op through B's error identity / toast once B is current.
         if (options?.throwOnError) throw err;

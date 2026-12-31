@@ -78,7 +78,10 @@ describe("PrivacySection — the AI food analysis switch", () => {
     const { toggle, updateProfile } = renderWith(stored);
     fireEvent.click(toggle);
     await vi.waitFor(() =>
-      expect(updateProfile).toHaveBeenCalledWith({ aiAnalysisEnabled: next })
+      expect(updateProfile).toHaveBeenCalledWith(
+        { aiAnalysisEnabled: next },
+        { atOnce: true }
+      )
     );
   });
 });

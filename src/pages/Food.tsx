@@ -2137,6 +2137,9 @@ export default function Food() {
   const finishLeft = finishFoods.length > 0 ? finishGap(finishDay) : null;
   const [finishOpen, setFinishOpen] = useState(false);
   const [portionMeal, setPortionMeal] = useState<QuickAddItem | null>(null);
+  /** The portion on show was found by the words in the box, which go once it
+   *  is logged. */
+  const [portionWasTyped, setPortionWasTyped] = useState(false);
   const handleQuickMealAdd = async (
     meal: QuickAddItem,
     slot = targetMeal
@@ -2264,8 +2267,8 @@ export default function Food() {
      (full macros + servingSize known, no portion drawer needed),
      but routed through its own analytic so dashboards can split
      "Quick Add chip" vs "typed and picked from pantry" funnels.
-     Clears the NL input + dismisses the dropdown so the user sees
-     the meal land in the diary rather than the dropdown lingering. */
+     The words it was found by go, as an online match's do, and the
+     dropdown closes so the user sees the meal land in the diary. */
   const handlePantrySelect = async (
     fav: (typeof pantrySuggestions)[number]
   ) => {
@@ -2275,7 +2278,7 @@ export default function Food() {
     const saved = await handleQuickMealAdd(pantryToQuickAdd(fav));
     if (saved) {
       void touchFavourite?.(fav.id);
-      setNlInput("");
+      setNlInput(earlierFoods);
       setSuggestionsActive(false);
     }
   };
@@ -2291,14 +2294,34 @@ export default function Food() {
     return saved;
   };
 
+  /** Save & log has closed its sheet by the time the server answers, and the
+   *  meal is in the diary, so a refusal offers the saved food again alone. */
+  const sayIfNotSaved = async (
+    input: CustomFoodInput,
+    saving: Promise<"saved" | "taken" | "failed">
+  ): Promise<void> => {
+    if ((await saving) !== "failed") return;
+    toast.error(`Couldn’t save ${input.name} to My foods`, {
+      id: "food-custom-save-error",
+      action: {
+        label: "Try again",
+        onClick: () => sayIfNotSaved(input, saveCustomFood(input)),
+      },
+    });
+  };
+
   const handleCreateCustomFood = async (
     input: CustomFoodInput,
     andLog: boolean
   ): Promise<"saved" | "taken" | "failed"> => {
     if (!saveCustomFood) return "failed";
-    const result = await saveCustomFood(input);
-    if (result !== "saved") return result;
+    const saving = saveCustomFood(input);
     if (andLog) {
+      /* A name My foods already has is refused on the phone, before
+         anything is sent. Past that the meal doesn't wait for the server. */
+      const refused = await Promise.race([saving, Promise.resolve(null)]);
+      if (refused === "taken" || refused === "failed") return refused;
+      void sayIfNotSaved(input, saving);
       await handleQuickMealAdd(
         {
           key: input.name.toLowerCase().trim(),
@@ -2313,10 +2336,12 @@ export default function Food() {
         },
         targetMeal
       );
-    } else {
-      toast.success(`Saved ${input.name}`, { id: "food-custom-saved" });
+      return "saved";
     }
-    return "saved";
+    const result = await saving;
+    if (result === "saved")
+      toast.success(`Saved ${input.name}`, { id: "food-custom-saved" });
+    return result;
   };
 
   const handleUpdateCustomFood = async (
@@ -2757,6 +2782,7 @@ export default function Food() {
             setSuggestionsActive(false);
             setInputFocused(false);
             setPortionMeal(pantryToQuickAdd(fav));
+            setPortionWasTyped(true);
           }}
           onOpenMyFoods={() => {
             setSuggestionsActive(false);
@@ -3159,13 +3185,17 @@ export default function Food() {
           <QuickMealPortionSheet
             key={portionMeal.key}
             meal={portionMeal}
-            onClose={() => setPortionMeal(null)}
+            onClose={() => {
+              setPortionMeal(null);
+              setPortionWasTyped(false);
+            }}
             slot={usualSlot}
             onLog={async (scaled, slot) => {
               const ok = await handleQuickMealAdd(scaled, slot);
               if (ok && scaled.favouriteId) {
                 void touchFavourite?.(scaled.favouriteId);
               }
+              if (ok && portionWasTyped) setNlInput(earlierFoods);
               return ok;
             }}
             day={dayBudget}

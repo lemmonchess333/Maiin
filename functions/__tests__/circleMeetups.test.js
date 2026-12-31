@@ -8,7 +8,8 @@
  * next is planned, saying you're in is refused across a block and after
  * the meet-up is over, only the organiser or the owner calls one off and
  * only those who said they were in hear of it, and a member who leaves
- * takes their part with them.
+ * takes their part with them. A plan sent again under the id the phone gave
+ * it is the meet-up already there, told to nobody a second time.
  */
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
@@ -85,7 +86,8 @@ function makeFirestore(initial = {}) {
     runTransaction: async (fn) => {
       const writes = [];
       const tx = {
-        get: async (ref) => snapshotOf(ref.path),
+        get: async (ref) => (ref.__isDoc ? snapshotOf(ref.path) : ref.get()),
+        set: (ref, data) => writes.push(() => docs.set(ref.path, { ...data })),
         update: (ref, data) =>
           writes.push(() =>
             docs.set(ref.path, { ...docs.get(ref.path), ...data })
@@ -270,6 +272,81 @@ describe("planMeetup", () => {
     });
     expect(db.__docs.has("goalSpaces/c1/meetups/old")).toBe(false);
     expect(db.__docs.has("goalSpaces/c1/meetups/recent")).toBe(true);
+  });
+
+  describe("sent again under the phone's id", () => {
+    const again = (db, over = {}) =>
+      planMeetup({
+        firestore: db,
+        uid: "maya",
+        spaceId: "c1",
+        meetupId: "draft-1",
+        input: PLAN,
+        now: NOW,
+        makeId,
+        ...over,
+      });
+    const path = "goalSpaces/c1/meetups/draft-1";
+
+    it("leaves the meet-up as it stands, and names nobody to tell", async () => {
+      const db = makeFirestore(circle());
+      expect((await again(db)).recipients.sort()).toEqual(["owner", "sam"]);
+      await setMeetupGoing({
+        firestore: db,
+        uid: "sam",
+        spaceId: "c1",
+        meetupId: "draft-1",
+        going: true,
+        now: NOW,
+      });
+      const stored = db.__docs.get(path);
+      expect(await again(db, { now: NOW + 5 * 60_000 })).toEqual({
+        meetupId: "draft-1",
+        recipients: [],
+        sport: "run",
+      });
+      expect(db.__docs.get(path)).toEqual(stored);
+      expect(stored.going).toEqual(["maya", "sam"]);
+    });
+
+    it("answers though the Circle is full of plans, has ended or the start has gone", async () => {
+      // Each would refuse a new one, and this one is already planned.
+      const seed = circle();
+      for (let i = 1; i < MEETUPS_AHEAD_MAX; i++) {
+        seed[`goalSpaces/c1/meetups/a${i}`] = {
+          organiserUid: "sam",
+          startsAt: NOW + (i + 1) * HOUR,
+          going: ["sam"],
+        };
+      }
+      const db = makeFirestore(seed);
+      await again(db);
+      await expect(again(db)).resolves.toMatchObject({ recipients: [] });
+      await expect(
+        again(db, { now: PLAN.startsAt + HOUR })
+      ).resolves.toMatchObject({ meetupId: "draft-1" });
+      db.__docs.set("goalSpaces/c1", { ownerId: "owner", active: false });
+      await expect(again(db)).resolves.toMatchObject({ recipients: [] });
+    });
+
+    it("never answers for, or writes over, someone else's", async () => {
+      const db = makeFirestore(circle());
+      await again(db);
+      const stored = db.__docs.get(path);
+      await rejects(again(db, { uid: "sam" }), "invalid-argument");
+      await rejects(again(db, { uid: "stranger" }), "permission-denied");
+      expect(db.__docs.get(path)).toEqual(stored);
+    });
+
+    it("refuses an id that cannot name one", async () => {
+      const db = makeFirestore(circle());
+      for (const meetupId of ["", "a/b/c", "..", " x", "x".repeat(129), 7]) {
+        await rejects(again(db, { meetupId }), "invalid-argument");
+      }
+      expect(
+        [...db.__docs.keys()].filter((p) => p.includes("/meetups/"))
+      ).toEqual([]);
+    });
   });
 });
 

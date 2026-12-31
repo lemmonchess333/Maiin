@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { Workout } from "@/hooks/useWorkouts";
+import type { WorkoutEdits } from "@/lib/workoutCorrection";
 import CorrectWorkoutSheet from "../CorrectWorkoutSheet";
 const h = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock("@/lib/workoutCorrection", async (importOriginal) => ({
@@ -57,6 +58,80 @@ it.each([1 / 3, 61.25])(
     expect(h.save.mock.calls[0][5].durationMinutes).toBe(durationMinutes);
   }
 );
+
+/** A pull-up session with one set tried and not done (H5). */
+const pullUps = {
+  id: "pull-ups",
+  durationMinutes: 20,
+  exercises: [
+    {
+      exerciseId: "pull-ups",
+      exerciseName: "Pull-Ups",
+      sets: [
+        { reps: 3, weightKg: 0 },
+        { reps: 0, weightKg: 0 },
+      ],
+    },
+  ],
+} as unknown as Workout;
+
+it("saves a workout holding a set of no reps", async () => {
+  // The browser's own check stopped the form at the 0, whichever set was
+  // being corrected.
+  h.save.mockResolvedValue(undefined);
+  const onSaved = vi.fn();
+  render(
+    <CorrectWorkoutSheet
+      uid="u1"
+      workout={pullUps}
+      unit="kg"
+      onClose={vi.fn()}
+      onSaved={onSaved}
+    />
+  );
+  fireEvent.change(screen.getByLabelText("Set 1 reps"), {
+    target: { value: "4" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save corrections" }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  expect(h.save.mock.calls[0][5].exercises[0].sets).toEqual([
+    { weightKg: 0, reps: 4 },
+    { weightKg: 0, reps: 0 },
+  ]);
+});
+
+it("says what is wrong with a value in the app's own words", async () => {
+  // The real checks, as the save runs them on the stored workout.
+  const { correctedWorkout } = await import("@/lib/workoutCorrection");
+  h.save.mockImplementation(async (...args: unknown[]) => {
+    correctedWorkout(pullUps, args[5] as WorkoutEdits);
+  });
+  const onSaved = vi.fn();
+  render(
+    <CorrectWorkoutSheet
+      uid="u1"
+      workout={pullUps}
+      unit="kg"
+      onClose={vi.fn()}
+      onSaved={onSaved}
+    />
+  );
+  const say = async (label: string, value: string, words: string) => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "Save corrections" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(words)
+    );
+  };
+  await say("Set 1 reps", "-1", "Reps can’t be negative.");
+  await say("Set 1 reps", "2.5", "Reps must be a whole number.");
+  await say("Set 1 reps", "", "Enter a rep count.");
+  fireEvent.change(screen.getByLabelText("Set 1 reps"), {
+    target: { value: "4" },
+  });
+  await say("Duration (minutes)", "2000", "Duration must be between");
+  expect(onSaved).not.toHaveBeenCalled();
+});
 
 it("retains corrections after failure, retries the same revision and accepts only one pending save", async () => {
   const onClose = vi.fn(),

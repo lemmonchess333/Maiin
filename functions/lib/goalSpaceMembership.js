@@ -42,6 +42,8 @@ const { transactionAccountsLive } = require("./deletionTransactionGuard");
 
 const GOAL_SPACE_MAX_MEMBERS = 8;
 const GOAL_SPACE_TEXT_MAX = 200;
+/** The longest id a phone may give a Circle it starts, as a Space post's. */
+const GOAL_SPACE_ID_MAX = 128;
 /** How long an invite code works after it is made. Mirrored by
  *  src/features/goalSpace/inviteCode.ts (inviteCode.cross.test.ts). */
 const INVITE_CODE_TTL_DAYS = 7;
@@ -94,29 +96,14 @@ function normalizeInviteCode(value) {
   return value.toUpperCase().replace(/[^0-9A-Z]/g, "");
 }
 
-// Reserve a unique short code by racing a create-if-absent on the
-// server-only goalSpaceInvites/{code} lookup doc, retrying on the (rare)
-// collision. Reading-then-writing the same path inside a transaction is
-// contention-guarded, so two concurrent creates can't both win the code.
-async function reserveInviteCode({
-  firestore,
-  spaceId,
-  now,
-  expiresAt,
-  makeCode,
-  attempts = CODE_ATTEMPTS,
-}) {
-  for (let i = 0; i < attempts; i++) {
+/** A code no Circle has, read in the transaction that will take it, so two
+ *  Circles started at once cannot both get it. */
+async function freeInviteCode({ tx, firestore, makeCode }) {
+  for (let i = 0; i < CODE_ATTEMPTS; i++) {
     const code = normalizeInviteCode(makeCode());
     if (!code) continue;
-    const ref = firestore.doc(`goalSpaceInvites/${code}`);
-    const claimed = await firestore.runTransaction(async (tx) => {
-      const snap = await tx.get(ref);
-      if (snap.exists) return false;
-      tx.set(ref, { spaceId, createdAt: now, expiresAt });
-      return true;
-    });
-    if (claimed) return code;
+    const taken = await tx.get(firestore.doc(`goalSpaceInvites/${code}`));
+    if (!taken.exists) return code;
   }
   throw new GoalSpaceError("internal", "could not allocate invite code");
 }
@@ -189,8 +176,13 @@ function circleName(value) {
 }
 
 /**
- * Create a Circle: space doc + owner membership + 'joined' event, one
- * batch. `makeId` injected for testability.
+ * Create a Circle, once: space doc + owner membership + 'joined' event +
+ * its invite code, in one transaction. `makeId` injected for testability.
+ *
+ * `input.spaceId` is the phone's own, made once per draft, so a Circle
+ * started again because the answer was lost is the one already there,
+ * answered with the code it has now. Only to its owner while it is live:
+ * the code lets a person in. Without an id, `makeId` names the Circle.
  */
 async function createGoalSpace({
   firestore,
@@ -215,62 +207,80 @@ async function createGoalSpace({
     ? input.targetDate
     : null;
 
-  const spaceId = makeId();
-  const inviteCodeExpiresAt = now + INVITE_CODE_TTL_MS;
-  // Short, human-shareable invite code (e.g. "K7P4-9M2H") — reserved via a
-  // server-only goalSpaceInvites/{code} lookup so the shared string is just
-  // the code, not spaceId.token. Falls back to makeId() if no makeCode is
-  // injected (keeps older callers/tests working — legacy UUID codes still
-  // join via the explicit spaceId+inviteCode path).
-  const inviteCode = makeCode
-    ? await reserveInviteCode({
-        firestore,
+  const spaceId = input.spaceId ?? makeId();
+  if (!isDocumentId(spaceId) || spaceId.length > GOAL_SPACE_ID_MAX) {
+    throw new GoalSpaceError("invalid-argument", "bad spaceId");
+  }
+  const spaceRef = firestore.doc(`goalSpaces/${spaceId}`);
+  return firestore.runTransaction(async (tx) => {
+    const existing = await tx.get(spaceRef);
+    if (existing.exists) {
+      const space = existing.data();
+      if (space.ownerId !== uid || space.active !== true) {
+        throw new GoalSpaceError("invalid-argument", "bad spaceId");
+      }
+      return {
         spaceId,
-        now,
-        expiresAt: inviteCodeExpiresAt,
-        makeCode,
-      })
-    : makeId();
-  const batch = firestore.batch();
-  batch.set(firestore.doc(`goalSpaces/${spaceId}`), {
-    id: spaceId,
-    type: input.type,
-    title,
-    visibility: "invite_only",
-    ownerId: uid,
-    memberCount: 1,
-    maxMembers: GOAL_SPACE_MAX_MEMBERS,
-    targetDate,
-    active: true,
-    inviteCode,
-    inviteCodeExpiresAt,
-    createdAt: now,
+        inviteCode: space.inviteCode,
+        inviteCodeExpiresAt: inviteCodeExpiresAt(space),
+      };
+    }
+    const expiresAt = now + INVITE_CODE_TTL_MS;
+    // Short, human-shareable invite code (e.g. "K7P4-9M2H") — reserved via a
+    // server-only goalSpaceInvites/{code} lookup so the shared string is just
+    // the code, not spaceId.token. Falls back to makeId() if no makeCode is
+    // injected (keeps older callers/tests working — legacy UUID codes still
+    // join via the explicit spaceId+inviteCode path).
+    let inviteCode;
+    if (makeCode) {
+      inviteCode = await freeInviteCode({ tx, firestore, makeCode });
+      tx.set(firestore.doc(`goalSpaceInvites/${inviteCode}`), {
+        spaceId,
+        createdAt: now,
+        expiresAt,
+      });
+    } else {
+      inviteCode = makeId();
+    }
+    tx.set(spaceRef, {
+      id: spaceId,
+      type: input.type,
+      title,
+      visibility: "invite_only",
+      ownerId: uid,
+      memberCount: 1,
+      maxMembers: GOAL_SPACE_MAX_MEMBERS,
+      targetDate,
+      active: true,
+      inviteCode,
+      inviteCodeExpiresAt: expiresAt,
+      createdAt: now,
+    });
+    tx.set(
+      firestore.doc(`goalSpaces/${spaceId}/members/${uid}`),
+      memberDoc({ uid, displayName, photoURL, role: "owner", now })
+    );
+    tx.set(firestore.doc(`goalSpaces/${spaceId}/events/${makeId()}`), {
+      uid,
+      kind: "joined",
+      text: null,
+      weekKey: null,
+      createdAt: now,
+    });
+    // Journey link (users/{uid}/journeys/{spaceId}) — the member's
+    // owner-only index of their Circles. Server-maintained here so the
+    // client can list its circles via the existing journeys rules with
+    // no collection-group read surface.
+    tx.set(firestore.doc(`users/${uid}/journeys/${spaceId}`), {
+      id: spaceId,
+      type: input.type,
+      title,
+      goalSpaceId: spaceId,
+      targetDate,
+      createdAt: now,
+    });
+    return { spaceId, inviteCode, inviteCodeExpiresAt: expiresAt };
   });
-  batch.set(
-    firestore.doc(`goalSpaces/${spaceId}/members/${uid}`),
-    memberDoc({ uid, displayName, photoURL, role: "owner", now })
-  );
-  batch.set(firestore.doc(`goalSpaces/${spaceId}/events/${makeId()}`), {
-    uid,
-    kind: "joined",
-    text: null,
-    weekKey: null,
-    createdAt: now,
-  });
-  // Journey link (users/{uid}/journeys/{spaceId}) — the member's
-  // owner-only index of their Circles. Server-maintained here so the
-  // client can list its circles via the existing journeys rules with
-  // no collection-group read surface.
-  batch.set(firestore.doc(`users/${uid}/journeys/${spaceId}`), {
-    id: spaceId,
-    type: input.type,
-    title,
-    goalSpaceId: spaceId,
-    targetDate,
-    createdAt: now,
-  });
-  await batch.commit();
-  return { spaceId, inviteCode, inviteCodeExpiresAt };
 }
 
 /** Join via invite code — expiry + capacity + blocked-pair + idempotency. */

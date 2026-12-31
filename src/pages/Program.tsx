@@ -35,6 +35,7 @@ import {
   weeksToNextRace,
 } from "@/features/program/afterRace";
 import { useAuth, type UserProfile, useUidForStorageKey } from "@/lib/auth";
+import { useHeldBack } from "@/hooks/useHeldBack";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
@@ -146,6 +147,11 @@ export default function Program() {
   return <ProgramInner />;
 }
 
+/** How long Train keeps its placeholder for the sessions once it has the
+ *  plan. They are on the phone too and usually a moment behind it; a week
+ *  whose runs this phone has never read has to ask the server. */
+const SESSIONS_PATIENCE_MS = 1000;
+
 function ProgramInner() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = usePageSearchParams();
@@ -204,6 +210,14 @@ function ProgramInner() {
   } = useWorkouts();
 
   const claims = useClaimMapForProgram(programState, todayKey);
+
+  /* The plan can be here before what has been done of it, and a finished
+     day drawn from the plan alone says it is still to do. */
+  const sessionsUnread = useHeldBack({
+    waiting: !loading,
+    ready: !workoutsLoading && !claims.loading,
+    patienceMs: SESSIONS_PATIENCE_MS,
+  });
 
   const handleApplyDeload = useCallback(async (): Promise<boolean> => {
     const ok = await applyDeloadWeek();
@@ -455,7 +469,7 @@ function ProgramInner() {
     enabled: !reorderMode,
   });
 
-  if (loading) {
+  if (loading || sessionsUnread) {
     return <TrainLoading profile={profile} todayKey={todayKey} />;
   }
 

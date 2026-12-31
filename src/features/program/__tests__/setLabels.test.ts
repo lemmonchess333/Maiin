@@ -9,6 +9,7 @@ import {
   SET_TYPE_ORDER,
   asSetType,
   countedSets,
+  restsBefore,
   setBadge,
   setCounts,
   setName,
@@ -92,6 +93,9 @@ describe("the menu says what each type does", () => {
     expect(SET_TYPE_COPY.working.detail).toContain("next weights");
     expect(isSetEligibleForProgression("working")).toBe(true);
 
+    expect(SET_TYPE_COPY.dropset.detail).toContain("no rest");
+    expect(restsBefore(set("dropset"))).toBe(false);
+    expect(restsBefore(set("working"))).toBe(true);
     expect(SET_TYPE_COPY.dropset.detail).toContain("not your next weights");
     expect(isSetEligibleForProgression("dropset")).toBe(false);
 

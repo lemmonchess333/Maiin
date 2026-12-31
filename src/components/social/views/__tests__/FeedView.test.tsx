@@ -87,12 +87,17 @@ const JOINED_RUNNERS = [
   { def: { id: "runners" }, joined: true, memberCount: 3 },
   { def: { id: "lifters" }, joined: false, memberCount: 2 },
 ];
-const directory = vi.hoisted(() => ({ entries: [] as unknown[] }));
+const directory = vi.hoisted(() => ({
+  entries: [] as unknown[],
+  failed: false,
+  refresh: vi.fn(),
+}));
 vi.mock("@/features/spaces/useSpacesDirectory", () => ({
   useSpacesDirectory: () => ({
     entries: directory.entries,
-    refresh: vi.fn(),
+    refresh: directory.refresh,
     ready: true,
+    failed: directory.failed,
   }),
 }));
 vi.mock("@/features/spaces/useCommunitiesFeed", () => ({
@@ -210,6 +215,8 @@ beforeEach(() => {
   reads.explore = [];
   reads.spaces = [];
   directory.entries = JOINED_RUNNERS;
+  directory.failed = false;
+  directory.refresh.mockClear();
   social.restricted = false;
   social.people = [];
   social.suggestionsActive = [];
@@ -868,6 +875,23 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
     expect(screen.queryByText(/your spaces are quiet right now/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Browse spaces" }));
     expect(openTogether).toHaveBeenCalled();
+  });
+
+  it("with the joined Spaces unread, says so and reads them again", () => {
+    // On a phone just signed in with poor signal this asked a member of
+    // Runners to join a Space.
+    directory.entries = [{ def: { id: "runners" }, joined: false }];
+    directory.failed = true;
+    const { refreshRef } = setup({ feedSubTab: "communities" });
+    expect(screen.queryByText("Join a space to fill this feed")).toBeNull();
+    expect(
+      screen.getByText("Couldn’t load posts from your Spaces")
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(directory.refresh).toHaveBeenCalledTimes(1);
+    // Pulling to refresh asks for them too.
+    void refreshRef.current?.();
+    expect(directory.refresh).toHaveBeenCalledTimes(2);
   });
 
   it("discloses the bounded stream when someone joined more than six Spaces", () => {

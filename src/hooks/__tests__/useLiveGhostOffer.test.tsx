@@ -85,6 +85,34 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+describe("the read of recent runs", () => {
+  it("is made again when the page moved on before it answered", async () => {
+    let answer!: (read: { runs: TracedRun[]; known: boolean }) => void;
+    reads.recent.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    const { result, rerender } = offerFor({ warmPoint: START });
+    // To the treadmill and back, on a slow connection.
+    rerender(args({ warmPoint: START, enabled: false }));
+    await act(async () => answer({ runs: [], known: true }));
+    rerender(args({ warmPoint: START }));
+    await waitFor(() => expect(result.current.activeRoute?.times).toBe(2));
+    expect(reads.recent).toHaveBeenCalledTimes(2);
+  });
+
+  it("is made again after one that failed", async () => {
+    reads.recent.mockResolvedValueOnce({ runs: [], known: false });
+    const { result, rerender } = offerFor({ warmPoint: START });
+    await act(async () => {});
+    expect(result.current.activeRoute).toBeNull();
+    rerender(args({ warmPoint: START, enabled: false }));
+    rerender(args({ warmPoint: START }));
+    await waitFor(() => expect(result.current.activeRoute?.times).toBe(2));
+  });
+});
+
 describe("Run this route again", () => {
   it("races for Pro, from every run on the route", async () => {
     reads.band.mockResolvedValue({ runs: [BEST, LAST], known: true });

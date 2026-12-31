@@ -81,6 +81,9 @@ describe("PrivacySection — the Approve followers switch", () => {
     await act(async () => {
       fireEvent.click(toggle);
     });
-    expect(updateProfile).toHaveBeenCalledWith({ approveFollowers: next });
+    expect(updateProfile).toHaveBeenCalledWith(
+      { approveFollowers: next },
+      { atOnce: true }
+    );
   });
 });

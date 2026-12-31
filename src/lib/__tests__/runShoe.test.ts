@@ -151,6 +151,32 @@ describe("assignRunShoe", () => {
     expect(readDoc("users/u1/shoes/new")?.totalKm).toBe(10);
   });
 
+  /* The finish put a waiting run on its first pair already, so changing the
+     pair before it syncs has to take the distance off that one: it stayed on
+     the first, and the second never got it. */
+  it("moves the distance between two pairs while the run waits to sync", async () => {
+    seedFirestore({
+      "users/u1/shoes/s1": { totalKm: 105, maxKm: 600 },
+      "users/u1/shoes/s2": { totalKm: 40, maxKm: 600 },
+    });
+    queueDurableWrite("u1", "users/u1/runs", "r-wait", {
+      distance: 5_000,
+      shoeId: "s1",
+    });
+    await assignRunShoe("u1", "r-wait", {
+      previousShoeId: "s1",
+      nextShoeId: "s2",
+      distanceMeters: 5_000,
+      volumeEligible: true,
+      shoes: [
+        makeShoe({ id: "s1", totalKm: 105 }),
+        makeShoe({ id: "s2", totalKm: 40 }),
+      ],
+    });
+    expect(readDoc("users/u1/shoes/s1")?.totalKm).toBe(100);
+    expect(readDoc("users/u1/shoes/s2")?.totalKm).toBe(45);
+  });
+
   it("queues the shoe update when the run is still pending in the offline queue", async () => {
     Object.defineProperty(navigator, "onLine", {
       configurable: true,
@@ -174,8 +200,8 @@ describe("assignRunShoe", () => {
       expect(pendingDocumentWrites("u1", "users/u1/runs").at(-1)).toMatchObject(
         { id: "r-offline", merge: true, data: { shoeId: "s1" } }
       );
-      // The mileage follows when the run does, not before.
-      expect(readDoc("users/u1/shoes/s1")?.totalKm).toBe(100);
+      // The distance moves now: nothing moves it when the run syncs.
+      expect(readDoc("users/u1/shoes/s1")?.totalKm).toBe(105);
       expect(readDoc("users/u1/runs/r-offline")).toBeUndefined();
     } finally {
       Object.defineProperty(navigator, "onLine", {

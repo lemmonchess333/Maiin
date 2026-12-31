@@ -6,6 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -17,6 +18,8 @@ import type { ComponentProps } from "react";
 import type WorkoutSessionType from "@/components/WorkoutSession";
 import { generateProgram } from "@/features/program/programEngine";
 import type { ProgramState } from "@/features/program/programTypes";
+import { APPLIED, declined } from "@/features/program/programOutcome";
+import { ToastProvider } from "@/components/ToastProvider";
 import { liftWeekDayNames } from "@/lib/liftDayLabel";
 import { WORKOUT } from "@/test/journeyScreens";
 
@@ -110,8 +113,9 @@ function engine(programState: ProgramState) {
   };
 }
 
-function open(path: string) {
-  return render(
+const page = (path: string) => (
+  <>
+    <ToastProvider />
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route
@@ -126,7 +130,10 @@ function open(path: string) {
         <Route path="/program" element={<Address />} />
       </Routes>
     </MemoryRouter>
-  );
+  </>
+);
+function open(path: string) {
+  return render(page(path));
 }
 
 let state: ProgramState;
@@ -247,6 +254,150 @@ describe("a lift's own page", () => {
       { timeout: 20_000 }
     );
     expect(h.engine?.skipWorkoutDay).toHaveBeenCalledWith(0);
+  });
+
+  /** A plan change whose answer the test gives. */
+  function answered<T>() {
+    let answer!: (value: T) => void;
+    const promise = new Promise<T>((resolve) => {
+      answer = resolve;
+    });
+    return { change: vi.fn(() => promise), answer };
+  }
+  const address = () => screen.getByTestId("address").textContent;
+
+  async function skipFirstSession() {
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
+    fireEvent.click(screen.getByRole("button", { name: /Skip session/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+  }
+
+  it("moves on from a skip before the server has answered", async () => {
+    const skip = answered<unknown>();
+    h.engine = { ...engine(state), skipWorkoutDay: skip.change };
+    open("/program/lift/0");
+    await skipFirstSession();
+    expect(address()).toBe("/program/lift/1");
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Skip" })).toBeNull()
+    );
+    await act(async () => skip.answer(APPLIED));
+    expect(address()).toBe("/program/lift/1");
+  });
+
+  it("comes back to the session when the server refuses the skip", async () => {
+    // The writer has said so in a toast of its own.
+    const skip = answered<unknown>();
+    h.engine = { ...engine(state), skipWorkoutDay: skip.change };
+    open("/program/lift/0");
+    await skipFirstSession();
+    await act(async () => skip.answer(declined(null)));
+    expect(address()).toBe("/program/lift/0");
+  });
+
+  it("leaves someone who has gone elsewhere where they are", async () => {
+    const skip = answered<unknown>();
+    h.engine = { ...engine(state), skipWorkoutDay: skip.change };
+    open("/program/lift/0");
+    await skipFirstSession();
+    fireEvent.click(screen.getByRole("link", { name: "Back to Train" }));
+    const left = address();
+    expect(left).not.toMatch(/lift\/\d/);
+    await act(async () => skip.answer(declined(null)));
+    expect(address()).toBe(left);
+  });
+
+  it("closes an exercise's menu as it is moved, so a second tap moves nothing", async () => {
+    const reorder = answered<boolean>();
+    h.engine = { ...engine(state), reorderDayExercises: reorder.change };
+    open("/program/lift/0");
+    const [first, second, ...rest] = state.workouts[0].exercises;
+    fireEvent.click(
+      screen.getByRole("button", { name: `More options for ${first.name}` })
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
+    expect(reorder.change).toHaveBeenCalledExactlyOnceWith(
+      0,
+      [second, first, ...rest].map((ex) => ex.instanceId)
+    );
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await act(async () => reorder.answer(true));
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  /** Removals as the plan makes them: each leaves a plan of its own, the
+   *  server takes an Undo from the newest alone, and it keeps the last
+   *  exercise removed. */
+  function removable() {
+    let current = state;
+    let last: { index: number; exercise: unknown } | null = null;
+    const view = open("/program/lift/0");
+    const show = (next: ProgramState) => {
+      current = next;
+      h.engine = withRemovals(next);
+      view.rerender(page("/program/lift/0"));
+    };
+    const withExercises = (
+      from: ProgramState,
+      exercises: ProgramState["workouts"][number]["exercises"]
+    ): ProgramState => ({
+      ...from,
+      workouts: from.workouts.map((day, i) =>
+        i === 0 ? { ...day, exercises } : day
+      ),
+    });
+    const withRemovals = (of: ProgramState) => ({
+      ...engine(of),
+      removeExerciseFromDay: async (_day: number, instanceId: string) => {
+        const exercises = of.workouts[0].exercises;
+        const index = exercises.findIndex((e) => e.instanceId === instanceId);
+        last = { index, exercise: exercises[index] };
+        show(
+          withExercises(
+            of,
+            exercises.filter((_, i) => i !== index)
+          )
+        );
+        return true;
+      },
+      restoreRemovedExercise: async () => {
+        if (of !== current || !last) return false;
+        const exercises = [...of.workouts[0].exercises];
+        exercises.splice(last.index, 0, last.exercise as (typeof exercises)[0]);
+        show(withExercises(of, exercises));
+        return true;
+      },
+    });
+    show(state);
+  }
+  const row = (name: string) =>
+    screen.queryByRole("button", { name: `More options for ${name}` });
+  const remove = async (name: string) => {
+    fireEvent.click(row(name)!);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove exercise" }));
+    await screen.findByText(`Removed ${name}`);
+    expect(row(name)).toBeNull();
+  };
+
+  it("brings a removed exercise back from the toast's Undo", async () => {
+    const { name } = state.workouts[0].exercises[0];
+    removable();
+    await remove(name);
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(row(name)).toBeInTheDocument());
+  });
+
+  it("offers Undo for the last exercise removed alone", async () => {
+    const [first, second] = state.workouts[0].exercises;
+    removable();
+    await remove(first.name);
+    await remove(second.name);
+    await waitFor(() =>
+      expect(screen.queryByText(`Removed ${first.name}`)).toBeNull()
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(row(second.name)).toBeInTheDocument());
+    expect(row(first.name)).toBeNull();
   });
 
   it("reorders the exercises from its header, and Done ends it", () => {

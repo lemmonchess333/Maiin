@@ -56,6 +56,7 @@ import {
 } from "react";
 import { captureError } from "@/lib/errorReporting";
 import { doc, getDoc, getDocFromCache, onSnapshot } from "firebase/firestore";
+import { onceProgramState } from "@/lib/programStateStore";
 import {
   queuedWritesVersion,
   subscribeQueuedWrites,
@@ -479,6 +480,7 @@ export function useProgram() {
   // Load program from Firestore (with backward-compat normalize)
   useEffect(() => {
     let cancelled = false;
+    let stopWaiting: (() => void) | null = null;
     const loadProgram = async () => {
       setMirrorReady(false);
       setLoadFailed(false);
@@ -526,29 +528,40 @@ export function useProgram() {
       // cached locally. Read that cached copy first and paint it immediately
       // while the authoritative server read below runs and reconciles.
       //
-      // Safe by construction: normalize/migrate are pure (no writes), the
-      // whole block is wrapped so a cache miss (first-ever load, eviction,
-      // or persistence unavailable) just falls through to the server read
-      // exactly as before, and the server path below remains the sole writer
-      // and source of truth — it overwrites this paint within the same load.
-      // `cancelled` guards against a superseded run (e.g. account switch)
-      // flashing stale cached state after the effect re-ran.
-      try {
-        const cachedSnap = await getDocFromCache(ref);
-        if (!cancelled && cachedSnap.exists()) {
-          const cachedNorm = normalizeProgramState(
-            cachedSnap.data() as ProgramState,
-            { primaryGoal: profile.primaryGoal }
-          );
-          setProgramState(migrateProgramState(cachedNorm, localWeekKey()));
-          setLoading(false);
+      // The app has usually asked for the plan already, ahead of everything
+      // else (`warmHomeData`). Firestore answers from the phone in the order
+      // it is asked, so a question of our own here waits behind every other
+      // read the page makes: on a slow phone Train sat on its placeholder for
+      // up to a second and a half with the plan already in memory.
+      //
+      // Safe by construction: normalize/migrate are pure (no writes), a miss
+      // (first-ever load, eviction, or persistence unavailable) just falls
+      // through to the server read, and the server path below remains the
+      // sole writer and source of truth: it overwrites this paint within the
+      // same load, and stops one that has not come yet. `cancelled` guards
+      // against a superseded run (e.g. account switch) flashing stale cached
+      // state after the effect re-ran.
+      const paintCopy = (copy: ProgramState) => {
+        if (cancelled) return;
+        const cachedNorm = normalizeProgramState(copy, {
+          primaryGoal: profile.primaryGoal,
+        });
+        setProgramState(migrateProgramState(cachedNorm, localWeekKey()));
+        setLoading(false);
+      };
+      stopWaiting = onceProgramState(user.uid, paintCopy);
+      if (!stopWaiting) {
+        try {
+          const cachedSnap = await getDocFromCache(ref);
+          if (cachedSnap.exists()) paintCopy(cachedSnap.data() as ProgramState);
+        } catch {
+          // Cache miss / persistence unavailable — fall through to the
+          // server read. No regression: this is the pre-cache-first path.
         }
-      } catch {
-        // Cache miss / persistence unavailable — fall through to the
-        // server read. No regression: this is the pre-cache-first path.
       }
 
       const snap = await getDoc(ref);
+      stopWaiting?.();
 
       if (snap.exists()) {
         const raw = snap.data() as ProgramState;
@@ -763,6 +776,7 @@ export function useProgram() {
     };
 
     loadProgram().catch((err) => {
+      stopWaiting?.();
       logger.error("Failed to load program:", err);
       if (!cancelled) setLoadFailed(true);
       setLoading(false);
@@ -770,6 +784,7 @@ export function useProgram() {
 
     return () => {
       cancelled = true;
+      stopWaiting?.();
     };
     // updateProfile is intentionally omitted: it's a stable
     // function reference from useAuth's context and including it

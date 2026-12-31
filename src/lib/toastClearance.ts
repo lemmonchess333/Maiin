@@ -13,7 +13,8 @@
 /** An open bottom sheet (BottomSheet, through vaul). */
 export const OPEN_SHEET_SELECTOR = '[data-vaul-drawer][data-state="open"]';
 
-/** The CSS variable the toaster's bottom offset reads (ToastProvider). */
+/** The CSS variable the toaster's bottom offset reads, on the element round
+ *  the toaster (ToastProvider, `useSheetClearance`). */
 export const SHEET_CLEARANCE_VAR = "--toast-sheet-clearance";
 
 /** The room a live run's buttons take at the foot of the screen, set by the
