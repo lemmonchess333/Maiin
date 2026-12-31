@@ -1,0 +1,141 @@
+{
+  "exerciseId": "glute-bridge",
+  "version": "anatomy-v3-2026-12-31-glute-bridge-hip-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-31T17:00:00+00:00",
+  "reference": {
+    "path": "form-frames/glute-bridge/1.webp",
+    "sha256": "aad820e2ebc766075f4a8cf9aa042f5650be776c5fc63a57fdec7e7ff3b13082"
+  },
+  "cueSha256": "90e864a5555d6e29ec993a3b96e6ad299f515714a14892a5a2bc2bdd71b56ca6",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/glute-bridge/1.webp",
+      "sha256": "aad820e2ebc766075f4a8cf9aa042f5650be776c5fc63a57fdec7e7ff3b13082",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/glute-bridge/2026-12-31-hip/1.webp",
+        "sha256": "9cccce7eb5e61bd9eda0d5490e329f4429f66d01b3e948884ff0d73bae0bd92d"
+      }
+    },
+    {
+      "path": "form-frames/glute-bridge/2.webp",
+      "sha256": "67ea1093e59d7878f9c299a2b3dad21f6b6d917d28d5fb72153869710eca482b",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/glute-bridge/2026-12-31-hip/2.webp",
+        "sha256": "0e7f50162cd693e728e1a73fd191423f91f58cfa977ac5d43e5bfd22123476f8"
+      }
+    },
+    {
+      "path": "form-frames/glute-bridge/3.webp",
+      "sha256": "d35cdd3893b6400a737ccaceb756046de992ea203c2c14c64868c70593abc374",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/glute-bridge/2026-12-31-hip/3.webp",
+        "sha256": "d4f658694952174cf7f7679a279d92cf054cf1c814b497c78e9ff1cbd4430bf3"
+      }
+    },
+    {
+      "path": "form-frames/glute-bridge/4.webp",
+      "sha256": "d35cdd3893b6400a737ccaceb756046de992ea203c2c14c64868c70593abc374",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/glute-bridge/2026-12-31-hip/3.webp",
+        "sha256": "d4f658694952174cf7f7679a279d92cf054cf1c814b497c78e9ff1cbd4430bf3"
+      }
+    },
+    {
+      "path": "form-frames/glute-bridge/5.webp",
+      "sha256": "67ea1093e59d7878f9c299a2b3dad21f6b6d917d28d5fb72153869710eca482b",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/glute-bridge/2026-12-31-hip/2.webp",
+        "sha256": "0e7f50162cd693e728e1a73fd191423f91f58cfa977ac5d43e5bfd22123476f8"
+      }
+    },
+    {
+      "path": "form-frames/glute-bridge/6.webp",
+      "sha256": "aad820e2ebc766075f4a8cf9aa042f5650be776c5fc63a57fdec7e7ff3b13082",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/glute-bridge/2026-12-31-hip/1.webp",
+        "sha256": "9cccce7eb5e61bd9eda0d5490e329f4429f66d01b3e948884ff0d73bae0bd92d"
+      }
+    }
+  ],
+  "changes": [
+    "The glute is one purple. A pale patch in the helping colour stood in the middle of it on the floor and at the top, and not half way up, so it came and went as the figure moved.",
+    "A pink stain on the far thigh is the helping purple. Every line and shape is the earlier drawing's."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Do it I mean",
+    "context": "Said on 31 December 2026, asked whether to take the pale spot off the glute bridge's hip. The owner is shown the video, and the drawings go live only when the owner has this change merged."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-29/glute-bridge.json",
+  "provenance": {
+    "method": "The patch and the stain recoloured in code, each keeping its own shading",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24/glute-bridge.json"
+  }
+}

@@ -136,7 +136,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 480,
     frameHeight: 244,
     cols: 6,
-    sha256: "40840dfd9b6bc6922f85d16a2f178a321905bf79e23e5677666d801ef99133ad",
+    sha256: "12844a8e2e5da02b216d916aa353af72dd5795b30662d6bdc7dbfc75f9b6b4cd",
   },
   "form-art/goblet-squat.webp": {
     src: "form-art/motion/goblet-squat.webp",

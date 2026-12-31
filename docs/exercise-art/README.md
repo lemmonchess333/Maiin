@@ -55,6 +55,9 @@ pulldown and the T-bar row were [redrawn](releases/2026-12-30-last-three/README.
 the same day, so that they could move. The sled's mat got
 [lines across it](releases/2026-12-30-sled/README.md), so its push can be seen to
 travel.
+On 31 December the skull crusher's second half of a head was
+[taken out](releases/2026-12-31-skull-crusher-head/README.md), and the glute bridge's
+hip made [one purple](releases/2026-12-31-glute-bridge-hip/README.md).
 
 All **153 sets** are owner releases with findings
 ([records](releases/2026-12-24/README.md)): the owner agreed the drawings, and
