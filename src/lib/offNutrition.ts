@@ -16,8 +16,13 @@
  * are per 100 g and `servingSize` says "100g" (`unitConfidence: "low"`,
  * which the ServingSizeDrawer turns into its confirm-serving banner).
  * Calories scale the per-100 g energy when present, else come from the
- * per-portion macros via Atwater so calories and macros always agree —
- * the bare `energy-kcal` field is often per SERVING and is never read.
+ * per-portion macros via Atwater so calories and macros always agree, else
+ * from the energy in kJ, where that is all the entry holds. The bare
+ * `energy-kcal` field is often per SERVING and is never read.
+ *
+ * A missing figure is not a zero: many entries are a name and a barcode with
+ * no nutrition typed in. `offHasNutrition` says which, and both callers ask
+ * it before they offer the food to be logged.
  */
 import { parseServingGrams, round1, safeNum } from "@/lib/foodParseHelpers";
 import type { AthleteMicroKey } from "@/lib/microTargets";
@@ -29,6 +34,8 @@ import type { AthleteMicroKey } from "@/lib/microTargets";
  * open (ServingSizeDrawer).
  */
 export const OFF_CREDIT = "Food data from Open Food Facts";
+
+const KJ_PER_KCAL = 4.184;
 
 /** The subset of an OFF product this app reads. */
 export interface OffProductLike {
@@ -103,6 +110,42 @@ function offMicroPer100g(
   return raw;
 }
 
+/** Whether an entry states this figure at all. Zero is a figure: a diet
+ *  drink's label says 0. */
+function stated(nutr: Record<string, unknown>, key: string): boolean {
+  const raw = nutr[key];
+  if (raw === null || raw === undefined || raw === "") return false;
+  return Number.isFinite(Number(raw));
+}
+
+function hasAllMacros(nutr: Record<string, unknown>): boolean {
+  return ["proteins_100g", "carbohydrates_100g", "fat_100g"].every((key) =>
+    stated(nutr, key)
+  );
+}
+
+/** Calories per 100 g from the energy in kJ, which `energy_100g` is
+ *  whatever unit was typed in. */
+function offKcalFromKj(nutr: Record<string, unknown>): number {
+  const kj = safeNum(nutr["energy-kj_100g"]) || safeNum(nutr["energy_100g"]);
+  return kj > 0 ? kj / KJ_PER_KCAL : 0;
+}
+
+/**
+ * Whether an entry holds enough to give calories: its energy, or all three
+ * of protein, carbs and fat. Without either, every figure would read 0, and
+ * a snack logged from its barcode counted for nothing that day.
+ */
+export function offHasNutrition(p: OffProductLike): boolean {
+  const nutr = p.nutriments;
+  if (!nutr) return false;
+  return (
+    ["energy-kcal_100g", "energy-kj_100g", "energy_100g"].some((key) =>
+      stated(nutr, key)
+    ) || hasAllMacros(nutr)
+  );
+}
+
 export function offProductToPortion(
   p: OffProductLike,
   fallbackName = "Unknown",
@@ -126,8 +169,15 @@ export function offProductToPortion(
   const carbs = macro(carb100 * factor);
   const fat = macro(fat100 * factor);
   const kcal100 = safeNum(nutr["energy-kcal_100g"]);
+  const fromMacros = 4 * protein + 4 * carbs + 9 * fat;
+  const fromKj = offKcalFromKj(nutr) * factor;
+  // The kilojoules know of a macro the entry leaves out; its sum does not.
   const calories = whole(
-    kcal100 > 0 ? kcal100 * factor : 4 * protein + 4 * carbs + 9 * fat
+    kcal100 > 0
+      ? kcal100 * factor
+      : hasAllMacros(nutr)
+        ? fromMacros || fromKj
+        : fromKj || fromMacros
   );
 
   const fiber100 = safeNum(nutr["fiber_100g"]);

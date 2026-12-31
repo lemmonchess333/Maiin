@@ -78,6 +78,29 @@ describe("FoodCameraModal — a barcode with no match", () => {
     expect(onScanRetry).toHaveBeenCalledTimes(1);
   });
 
+  /* The product was read from the database with its missing figures as
+     zeros, and offered to be logged as 0 kcal. */
+  it("says when a product is known without its nutrition, and Type details leads", () => {
+    render(
+      <FoodCameraModal
+        {...props}
+        failure="barcode-no-nutrition"
+        failureDetail="Corner shop flapjack"
+        onDescribeProduct={vi.fn()}
+        onTypeProductDetails={vi.fn()}
+      />
+    );
+    const failure = screen.getByTestId("scan-failure");
+    expect(failure).toHaveTextContent("No nutrition for this product");
+    expect(failure).toHaveTextContent(
+      "Corner shop flapjack is in the food database without its figures. Type them from the pack."
+    );
+    expect(
+      Array.from(failure.querySelectorAll("button")).map((b) => b.textContent)
+    ).toEqual(["Type details", "Describe it", "Scan again"]);
+    expect(failure.querySelector("button")).toHaveClass("bg-nutrition-fill");
+  });
+
   it("announces the verdict to a screen reader", () => {
     render(<FoodCameraModal {...props} />);
     expect(screen.getByTestId("scan-live-alert").textContent).toContain(

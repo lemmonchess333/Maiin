@@ -3,6 +3,13 @@ import {
   proteinMultiplierForGoal,
   type FitnessGoal,
 } from "./tdee";
+import {
+  buildMaintenancePayload,
+  isBelowDeficitBmi,
+  losesBelowDeficitBmi,
+  type GoalWeightPersistPayload,
+  type GoalWeightProfileInputs,
+} from "./goalWeightPlan";
 
 export interface BodyweightLog {
   date: string;
@@ -165,15 +172,38 @@ export function weighInProfileMirror(
 
 /** The profile slice the weigh-in patch reads. Structural, so tests and
  *  callers pass plain objects. */
-export interface WeighInProfileInputs {
-  weightKg?: number | null;
+export interface WeighInProfileInputs extends GoalWeightProfileInputs {
   targetCalories?: number | null;
-  program?: { goal?: string };
 }
 
-export interface WeighInProfilePatch {
+/** The weight, its protein, and the whole plan when the weigh-in moved it
+ *  to maintenance. */
+export type WeighInProfilePatch = {
   weightKg: number;
-  targetProtein: number;
+} & Partial<GoalWeightPersistPayload>;
+
+/**
+ * A plan ended under a BMI of 18.5 is maintenance at that weight. Once the
+ * weight is back up, that goal read in Settings as a loss down to it, a
+ * figure the person never set, so it goes up with them.
+ */
+function goalRisenWith(
+  profile: WeighInProfileInputs | null | undefined,
+  loggedKg: number
+): { goalWeightKg: number } | null {
+  const goalKg = profile?.goalWeightKg;
+  const maintaining =
+    profile?.weeklyRateKg === 0 && profile.program?.goal === "recomp";
+  return maintaining &&
+    typeof goalKg === "number" &&
+    loggedKg > goalKg &&
+    isBelowDeficitBmi({
+      currentKg: goalKg,
+      targetKg: goalKg,
+      heightCm: profile.heightCm,
+    })
+    ? { goalWeightKg: Math.round(loggedKg * 10) / 10 }
+    : null;
 }
 
 /**
@@ -207,6 +237,15 @@ export interface WeighInProfilePatch {
  * by a mirror function. The split is therefore recomputed AT the existing
  * target, which is exactly what `getAdjustedTargets` renders.
  *
+ * The one exception: a weigh-in that takes someone on a loss under a BMI of
+ * 18.5. Setup and Settings give no deficit there, and that limit was only
+ * read while a goal was being set, so a 170 cm person who passed a 54 kg
+ * goal was still told 1,276 kcal at 48 kg, about 650 under what they use.
+ * The patch is then the maintenance plan itself (`buildMaintenancePayload`),
+ * which moves the formula's target and the learned one together; a target
+ * the person set themselves stays theirs. Home says so once
+ * (`DeficitStoppedSheet`).
+ *
  * Only protein is stored from the split. The patch also wrote its carbs and
  * fat, which nothing read: every screen works them out from the calorie
  * target. Both are retired (App1 Q21, Q24).
@@ -217,9 +256,19 @@ export interface WeighInProfilePatch {
 export function weighInProfilePatch(
   profile: WeighInProfileInputs | null | undefined,
   loggedKg: number
-): WeighInProfilePatch | { weightKg: number } | null {
-  const mirror = weighInProfileMirror(profile?.weightKg, loggedKg);
-  if (!mirror) return null;
+): WeighInProfilePatch | null {
+  // Asked before the weight is compared: the same weight again still ends it.
+  if (Number.isFinite(loggedKg) && loggedKg > 0) {
+    const weighed = { ...profile, weightKg: loggedKg };
+    const maintenance = losesBelowDeficitBmi(weighed)
+      ? buildMaintenancePayload(weighed)
+      : null;
+    if (maintenance) return { weightKg: loggedKg, ...maintenance };
+  }
+
+  const weighed = weighInProfileMirror(profile?.weightKg, loggedKg);
+  if (!weighed) return null;
+  const mirror = { ...weighed, ...goalRisenWith(profile, loggedKg) };
 
   const targetCalories = profile?.targetCalories;
   if (typeof targetCalories !== "number" || !Number.isFinite(targetCalories)) {

@@ -455,6 +455,18 @@ describe("TodayEnergy — loading is not the same as having logged nothing", fun
     ).toBeInTheDocument();
   });
 
+  it("gives the macros room beside the wheel on a narrow phone, loading or not", function () {
+    // At 375 px "168g left" broke onto two lines beside a 112 px wheel.
+    const { unmount } = renderAt({ calories: 0, mealsLoading: true });
+    expect(
+      screen.getByRole("status", { name: /calories still loading/i })
+        .firstElementChild
+    ).toHaveClass("w-[112px]", "max-[389px]:w-24");
+    unmount();
+    renderAt(A_DAY);
+    expect(ring()).toHaveClass("w-[112px]", "max-[389px]:w-24");
+  });
+
   it("shows the real figures once meals have loaded", function () {
     renderAt({
       ...A_DAY,

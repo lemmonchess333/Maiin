@@ -174,6 +174,9 @@ Support & legal.
 | `exercises.ts`          | Exercise database                                              |
 | `workoutTemplates.ts`   | Workout template library                                       |
 | `nlFoodParser.ts`       | Natural language food parsing                                  |
+| `everydayFoods.ts`      | UK foods, piece weights and packs, with where values come from |
+| `typedMealCheck.ts`     | A typed meal: when to ask before it saves, and what to ask     |
+| `offSearch.ts`          | Open Food Facts search: asked for, spaced out, both platforms  |
 | `socialApi.ts`          | Firestore social operations (feed, kudos, follow)              |
 | `fillingUp.ts`          | Social at small numbers: a small room says it is filling up    |
 | `shareCardGenerator.ts` | Share card image generation (html-to-image)                    |

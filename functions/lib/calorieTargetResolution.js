@@ -48,6 +48,10 @@ const EPOCH = "1970-01-01T00:00:00.000Z";
  */
 const ESSENTIAL_FAT_FLOOR_PER_KG = 0.6;
 
+/** Mirror of src/lib/macroConstants.ts MIN_TARGET_CALORIES, which no learned
+ *  target goes under (`floorLearnedTarget` there). */
+const MIN_TARGET_CALORIES = 1200;
+
 /** True when `targetCalories` cannot fund the essential fat floor at
  *  `weightKg`. Unknown weight → false (nothing to judge against). */
 function isBelowEssentialFatCost(targetCalories, weightKg) {
@@ -102,6 +106,15 @@ function hasAppliedLearnedTarget(capState) {
   return Number.isFinite(Date.parse(at));
 }
 
+/** The learned target a profile holds, never under the floor one stored
+ *  before it could be; null before one has been applied. The app's
+ *  `appliedLearnedTarget`, pinned to it by the cross test. */
+function appliedLearnedTarget(capState) {
+  return hasAppliedLearnedTarget(capState)
+    ? Math.max(MIN_TARGET_CALORIES, Math.round(capState.lastApplied))
+    : null;
+}
+
 /**
  * The calorie target to score this user's adherence against.
  *
@@ -127,13 +140,14 @@ function resolveScoringCalorieTarget(userData, effectiveTier) {
       : null);
   if (formulaTarget == null) return null;
 
-  const capState = userData ? userData.adaptiveCapState : null;
-  const applied = hasAppliedLearnedTarget(capState);
+  const learned = appliedLearnedTarget(
+    userData ? userData.adaptiveCapState : null
+  );
   const resolved = resolveTargetSource({
     isPro: effectiveTier === "pro",
-    ready: applied,
+    ready: learned !== null,
     formulaTarget,
-    learnedApplied: applied ? capState.lastApplied : null,
+    learnedApplied: learned,
     isManualOverride: customTarget !== null,
   });
   // Nutr3: an infeasible target is no target.
@@ -176,8 +190,10 @@ function taperedScoringTarget(resolved, userData, foodDayKeys) {
 module.exports = {
   resolveTargetSource,
   hasAppliedLearnedTarget,
+  appliedLearnedTarget,
   isBelowEssentialFatCost,
   ESSENTIAL_FAT_FLOOR_PER_KG,
+  MIN_TARGET_CALORIES,
   resolveScoringCalorieTarget,
   taperedScoringTarget,
   EPOCH,

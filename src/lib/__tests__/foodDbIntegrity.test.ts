@@ -1,8 +1,8 @@
 /**
  * Data-integrity guards on the built-in food table.
  *
- * `nlFoodParser`'s `FOOD_DB` is 234 hand-authored rows of calories, protein,
- * carbs, fat and a serving string. `nlFoodParser.test.ts` covers the PARSER
+ * `nlFoodParser`'s `FOOD_DB` is its own hand-authored rows and those of
+ * `everydayFoods`: calories, protein, carbs, fat and a serving string. `nlFoodParser.test.ts` covers the PARSER
  * thoroughly — quantities, units, compound "X with Y", fuzzy matching — and
  * nothing at all checks the TABLE. A mistyped macro there is silent: the parse
  * succeeds, the diary row looks ordinary, and the number is simply wrong every
@@ -26,13 +26,7 @@
  * row joins it, a percentage band silently absorbs the next typo.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
-import { parseFoodText } from "@/lib/nlFoodParser";
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const SOURCE = readFileSync(resolve(HERE, "../nlFoodParser.ts"), "utf8");
+import { FOOD_DB, parseFoodText } from "@/lib/nlFoodParser";
 
 interface Row {
   name: string;
@@ -43,57 +37,35 @@ interface Row {
   serving: string;
 }
 
-/**
- * Read the table out of the source.
- *
- * `FOOD_DB` is module-private and exporting it purely for a test would widen
- * the module's surface for no runtime reason, so this parses the literal. The
- * count assertion below is what keeps that honest: if the shape ever changes
- * enough that rows stop matching, the row count collapses and the suite fails
- * loudly rather than silently checking nothing — which is the failure mode a
- * regex-based fixture is actually prone to.
- */
-function readFoodDb(): Row[] {
-  const start = SOURCE.indexOf("const FOOD_DB");
-  // A plain throw, not `expect` — this runs at module scope, where a failed
-  // matcher aborts collection and vitest reports "no tests" instead of naming
-  // the problem. Renaming or moving the table should say so.
-  if (start < 0) {
-    throw new Error(
-      "FOOD_DB literal not found in nlFoodParser.ts — was it renamed or moved? " +
-        "This fixture reads the table out of the source; update it alongside."
-    );
-  }
-  const body = SOURCE.slice(start, SOURCE.indexOf("\n};", start));
-
-  const re =
-    /"?([a-z0-9 '&+-]+)"?:\s*\{\s*calories:\s*([\d.]+),\s*protein:\s*([\d.]+),\s*carbs:\s*([\d.]+),\s*fat:\s*([\d.]+),\s*serving:\s*"([^"]+)"/g;
-  const rows: Row[] = [];
-  for (let m = re.exec(body); m !== null; m = re.exec(body)) {
-    rows.push({
-      // Unquoted keys (`beer:`) let the character class swallow the source
-      // indentation, while quoted ones (`"chicken breast":`) do not — so the
-      // names arrive inconsistently padded and must be trimmed before any
-      // set comparison. Found by this file's own name-based assertions.
-      name: m[1].trim(),
-      calories: Number(m[2]),
-      protein: Number(m[3]),
-      carbs: Number(m[4]),
-      fat: Number(m[5]),
-      serving: m[6],
-    });
-  }
-  return rows;
-}
-
-const ROWS = readFoodDb();
+/** One row per food: names that mean the same food share a row, and the
+ *  first of them stands for it. */
+const ROWS: Row[] = Object.entries(FOOD_DB).flatMap(([name, row], i, all) =>
+  all.findIndex(([, other]) => other === row) === i ? [{ name, ...row }] : []
+);
 
 /**
  * Rows where the macro triple legitimately under-counts the calories, because
  * ethanol carries ~7 kcal/g and is not protein, carbohydrate or fat. Nothing
  * else in the table may miss its calories this way.
  */
-const ALCOHOL = new Set(["wine", "beer", "lager"]);
+const ALCOHOL = new Set([
+  "wine",
+  "beer",
+  "lager",
+  "cider",
+  "bitter",
+  "guinness",
+  "shandy",
+  "prosecco",
+  "port",
+  "sherry",
+  "vodka",
+  "gin and tonic",
+  "double gin and tonic",
+  "vodka and soda",
+  "baileys",
+  "margarita",
+]);
 
 /**
  * Rows served as a composite item, where a gram weight would be a fiction —
@@ -122,15 +94,18 @@ const COMPOSITE_SERVINGS = new Set([
   "ramen",
   "pho",
   "pie",
-  "fish and chips",
+  // No weight is published for these two.
+  "sausage and egg mcmuffin",
+  "bacon and egg mcmuffin",
 ]);
 
 describe("FOOD_DB — the fixture reads the real table", () => {
   it("finds every row", () => {
-    /* Guards the regex, not the data. A silently-empty scan would make every
-       assertion below vacuously true — the exact shape of tautology this
-       codebase keeps finding in its own tests. */
-    expect(ROWS.length).toBe(235);
+    /* A silently-empty table would make every assertion below vacuously
+       true. Both halves of it are here: the parser's own rows and the
+       everyday ones. */
+    expect(ROWS.length).toBeGreaterThan(450);
+    expect(ROWS.map((r) => r.name)).toContain("chicken nuggets");
     expect(ROWS.map((r) => r.name)).toContain("chicken breast");
     expect(ROWS.find((r) => r.name === "chicken breast")).toMatchObject({
       calories: 248,
@@ -244,8 +219,8 @@ describe("FOOD_DB — portions are scalable where a portion means anything", () 
         COMPOSITE_SERVINGS.has(r.name) && !hasMassOrVolume(r.serving, r.name)
     );
     expect(stillComposite).toHaveLength(COMPOSITE_SERVINGS.size);
-    // 92% of the table is mass- or volume-scalable.
-    expect(ROWS.length - COMPOSITE_SERVINGS.size).toBe(215);
+    // More than 95% of the table is mass- or volume-scalable.
+    expect(COMPOSITE_SERVINGS.size / ROWS.length).toBeLessThan(0.05);
   });
 });
 
@@ -293,7 +268,7 @@ describe("FOOD_DB — a row's numbers are for the serving it names", () => {
     "jacket potato": 93, // baked, with skin
     "sweet potato": 86, // raw
     fries: 312, // fast food
-    chips: 312, // UK chips: the fries row
+    chips: 214, // chip-shop chips, CoFID 2021
     crisps: 536, // potato crisps, salted
     "potato chips": 536, // US for crisps
     mash: 113, // home-prepared, whole milk and butter

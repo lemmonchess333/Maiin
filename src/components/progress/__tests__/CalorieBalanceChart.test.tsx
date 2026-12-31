@@ -5,6 +5,10 @@ import { format, subDays } from "date-fns";
 import type { Meal } from "@/hooks/useMeals";
 import { T5_BARS_MIN_COUNT } from "@/lib/dataConfidence";
 
+/** What the chart hands Recharts to draw for a bar that is tapped. */
+const tooltip = vi.hoisted(() => ({
+  content: null as ((props: unknown) => ReactNode) | null,
+}));
 const auth = vi.hoisted(() => ({
   profile: { program: { goal: "recomp" } } as Record<string, unknown>,
 }));
@@ -25,9 +29,14 @@ vi.mock("recharts", () => {
     Bar: Pass,
     Cell: Noop,
     XAxis: Noop,
-    YAxis: Noop,
+    YAxis: ({ domain }: { domain: unknown }) => (
+      <output data-testid="y-domain">{JSON.stringify(domain)}</output>
+    ),
     ReferenceLine: Noop,
-    Tooltip: Noop,
+    Tooltip: ({ content }: { content: (props: unknown) => ReactNode }) => {
+      tooltip.content = content;
+      return null;
+    },
   };
 });
 import CalorieBalanceChart from "../CalorieBalanceChart";
@@ -146,11 +155,21 @@ describe("the chart draws only once there are bars to compare", () => {
        and the gate is about the decoration, not about the numbers. */
     render(<CalorieBalanceChart meals={loggedPast(2)} />);
     expect(screen.getByText("2 / 13")).toBeInTheDocument();
-    expect(screen.getByText("Average logged-day gap")).toBeInTheDocument();
+    expect(screen.getByText("Average on logged days")).toBeInTheDocument();
     expect(screen.getByText("Past days logged")).toBeInTheDocument();
     expect(
       screen.getByText(/does not predict weight change/)
     ).toBeInTheDocument();
+  });
+
+  it("counts past days once there is one", () => {
+    render(<CalorieBalanceChart meals={[meal(0, 1200)]} days={1} />);
+    expect(screen.queryByText("Past days logged")).toBeNull();
+    expect(screen.queryByText("0 / 0")).toBeNull();
+    cleanup();
+    render(<CalorieBalanceChart meals={loggedPast(1)} days={2} />);
+    expect(screen.getByText("Past days logged")).toBeInTheDocument();
+    expect(screen.getByText("1 / 1")).toBeInTheDocument();
   });
 
   it("keeps the heading and its \u24d8 while the chart is withheld", () => {
@@ -159,7 +178,20 @@ describe("the chart draws only once there are bars to compare", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "How calorie balance is measured" })
     );
-    expect(screen.getByText(/Estimated maintenance/)).toBeInTheDocument();
+    expect(screen.getByText(/your estimated maintenance/)).toBeInTheDocument();
+  });
+});
+
+describe("the axis", () => {
+  const ends = () => JSON.parse(screen.getByTestId("y-domain").textContent!);
+
+  it.each([
+    ["under maintenance", [1200, 1300, 1400], ["auto", 0]],
+    ["over it", [4200, 4300, 4400], [0, "auto"]],
+    ["both", [1200, 4300, 1400], ["auto", "auto"]],
+  ])("always holds maintenance: every day %s", (_, days, expected) => {
+    render(<CalorieBalanceChart meals={days.map((k, i) => meal(i + 1, k))} />);
+    expect(ends()).toEqual(expected);
   });
 });
 
@@ -173,13 +205,13 @@ describe("whose maintenance the balance is measured against", () => {
     );
     const logged = points().filter((point) => point.balance !== null);
     expect(logged).toHaveLength(ENOUGH);
-    expect(logged.every((point) => point.balance === 300)).toBe(true);
+    expect(logged.every((point) => point.balance === -300)).toBe(true);
   });
 
   it("the formula's otherwise", () => {
     render(<CalorieBalanceChart meals={loggedPast(ENOUGH, 2100)} />);
     const logged = points().filter((point) => point.balance !== null);
-    expect(logged.every((point) => point.balance === 300)).toBe(false);
+    expect(logged.every((point) => point.balance === -300)).toBe(false);
   });
 });
 
@@ -226,19 +258,19 @@ describe("nutrition evidence limits", () => {
     ).not.toBeInTheDocument();
   });
   /* The card's closing paragraph carried two different kinds of sentence.
-     "Estimated maintenance − logged food" and "a gap is a day with no
+     "Logged food against your estimated maintenance" and "a gap is a day with no
      food logged" are a legend, and legends now live behind the ⓘ the
      Performance Index established. "This chart does not predict weight
      change" is not a legend — it is what stops a reader taking a run of
-     green bars for weight lost, and a caveat behind a tap is concealment
+     bars for weight lost, and a caveat behind a tap is concealment
      dressed as tidying. So only the legend half moved. */
   it("puts the legend behind the ⓘ rather than on the card", () => {
     render(<CalorieBalanceChart meals={[]} />);
-    expect(screen.queryByText(/Estimated maintenance/)).toBeNull();
+    expect(screen.queryByText(/your estimated maintenance/)).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: "How calorie balance is measured" })
     );
-    expect(screen.getByText(/Estimated maintenance/)).toBeInTheDocument();
+    expect(screen.getByText(/your estimated maintenance/)).toBeInTheDocument();
     expect(
       screen.getByText(/day with less than 800 kcal logged/)
     ).toBeInTheDocument();
@@ -284,10 +316,10 @@ describe("nutrition evidence limits", () => {
  * The footer's two numbers, which are the ones a reader compares against
  * the rest of the page.
  *
- * The average gap printed raw — "+1888 kcal" — while the tooltip thirty
- * lines above it in the same component, and every calorie figure in the
- * Nutrition section beside it ("target 2,200 kcal"), group their
- * thousands. One page, one unit, two conventions.
+ * The average printed raw — "+1888 kcal" — while every calorie figure in
+ * the Nutrition section beside it ("target 2,200 kcal") groups its
+ * thousands, and its sign did not say which way it ran: under maintenance
+ * was the plus.
  *
  * The denominator was the literal 13 sitting beside a literal 14-day
  * window and a literal "14 days" label: one number decided in one place
@@ -296,21 +328,71 @@ describe("nutrition evidence limits", () => {
  * literal — the two cannot drift apart without this failing.
  */
 describe("calorie balance footer", () => {
-  const gap = () =>
-    screen.getByText(/kcal$/, { selector: "p.font-mono" }).textContent!;
+  const average = () =>
+    screen.getByText("Average on logged days").nextElementSibling!.textContent!;
 
-  it("groups the thousands in the average gap", () => {
+  it("says eating under maintenance is under, thousands grouped", () => {
     // Default profile → maintenance ≈ 2,556, so one 1,000 kcal day is a
-    // four-digit gap. The regex pins the SEPARATOR, not the value: it
+    // four-digit figure. The regex pins the SEPARATOR, not the value: it
     // does not re-derive the number through the code under test.
     render(<CalorieBalanceChart meals={[meal(1, 1000)]} />);
-    expect(gap()).toMatch(new RegExp(`^\\+\\d{1,3}${SEP_RE}\\d{3} kcal$`));
+    expect(average()).toMatch(
+      new RegExp(`^\\d{1,3}${SEP_RE}\\d{3} kcal a day under maintenance$`)
+    );
   });
 
-  it("groups them in the other direction too", () => {
+  it("says eating over maintenance is over", () => {
     render(<CalorieBalanceChart meals={[meal(1, 9000)]} />);
-    // The true minus, U+2212, not the hyphen toLocaleString prints.
-    expect(gap()).toMatch(new RegExp(`^\u2212\\d{1,3}${SEP_RE}\\d{3} kcal$`));
+    expect(average()).toMatch(
+      new RegExp(`^\\d{1,3}${SEP_RE}\\d{3} kcal a day over maintenance$`)
+    );
+  });
+
+  it("says the same way round for a bar that is tapped", () => {
+    // 2,100 against 2,400: a day at 1M, a week's average at 3M.
+    const tapped = (timeRange: string) => {
+      const { container, unmount } = render(
+        <CalorieBalanceChart
+          meals={loggedPast(28, 2100)}
+          learnedMaintenance={2400}
+          timeRange={timeRange}
+        />
+      );
+      const bar = points().find((p) => p.balance !== null)!;
+      const tip = render(
+        <>
+          {tooltip.content!({
+            active: true,
+            payload: [{ value: bar.balance, payload: bar }],
+          })}
+        </>
+      );
+      const text = tip.container.textContent;
+      expect(container.textContent).toContain(
+        "300 kcal a day under maintenance"
+      );
+      tip.unmount();
+      unmount();
+      return text;
+    };
+    expect(tapped("1M")).toContain("300 kcal under maintenance");
+    expect(tapped("3M")).toContain("300 kcal a day under maintenance");
+  });
+
+  it("counts out of the days the page counts, less today", () => {
+    // Joined 20 days ago, logged each of them, on the year: "Logged 20 of
+    // 20 days" at the top of the page read "19 / 363" here.
+    const meals = [...loggedPast(19), meal(0, 1200)];
+    render(<CalorieBalanceChart meals={meals} timeRange="1Y" days={20} />);
+    expect(screen.getByText("19 / 19")).toBeInTheDocument();
+  });
+
+  it("counts a year's every day out of a year", () => {
+    // The bars are cut in whole weeks, 364 days; the page counts 365.
+    render(
+      <CalorieBalanceChart meals={loggedPast(364)} timeRange="1Y" days={365} />
+    );
+    expect(screen.getByText("364 / 364")).toBeInTheDocument();
   });
 
   it("counts against the window it actually charts", () => {
@@ -349,10 +431,10 @@ describe("the maintenance with no sex stored", () => {
   };
 
   it("takes the midpoint BMR, never a man's", () => {
-    // BMR 10*80 + 6.25*180 - 5*25 - 78 = 1722; × 1.55 = 2669; less 2000 eaten.
-    expect(balance()).toBe(669);
+    // BMR 10*80 + 6.25*180 - 5*25 - 78 = 1722; × 1.55 = 2669, against 2000 eaten.
+    expect(balance()).toBe(-669);
     // A man's 1805 × 1.55 = 2798 and a woman's 1639 × 1.55 = 2540.
-    expect(balance("male")).toBe(798);
-    expect(balance("female")).toBe(540);
+    expect(balance("male")).toBe(-798);
+    expect(balance("female")).toBe(-540);
   });
 });

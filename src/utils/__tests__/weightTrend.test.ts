@@ -1,8 +1,11 @@
 import { describe, it, expect } from "vitest";
 import {
-  calcWeightTrend,
+  tileTrend,
+  trendDirection,
   calculateEMA,
   userGoalWeightKg,
+  goalWeightMet,
+  rateToGoal,
   projectGoalDate,
   currentWeightRate,
   recentWeeklyRate,
@@ -14,108 +17,139 @@ import {
   localDateString,
   startOfLocalWeek,
 } from "@/lib/dateHelpers";
+import fc from "fast-check";
+import { assertProperty } from "@/test/property";
 
-describe("calcWeightTrend", () => {
-  it("returns null for empty entries", () => {
-    expect(calcWeightTrend([])).toBeNull();
+/** Weigh-ins from 1 March 2026, one every `everyDays`, oldest first. */
+const weighed = (kg: readonly number[], everyDays = 1) =>
+  kg.map((weight, i) => ({
+    date: localDateString(addLocalDays(new Date(2026, 2, 1), i * everyDays)),
+    weight,
+  }));
+
+describe("tileTrend", () => {
+  it("has nothing to say of fewer than two weigh-ins", () => {
+    expect(tileTrend([])).toBeNull();
+    expect(tileTrend(weighed([80]))).toBeNull();
   });
 
-  it("works with a single entry", () => {
-    const result = calcWeightTrend([{ date: "2026-03-15", weight: 80 }]);
-    expect(result).not.toBeNull();
-    expect(result!.current).toBe(80);
-    expect(result!.avg7d).toBe(80);
-    expect(result!.delta).toBe(0);
-    expect(result!.direction).toBe("stable");
-    expect(result!.sparkline).toEqual([80]);
+  it("is the trend Progress draws, over the last seven weigh-ins", () => {
+    const month = weighed(Array.from({ length: 28 }, (_, i) => 84 - i * 0.1));
+    const drawn = calculateEMA(month).slice(-7);
+    const trend = tileTrend(month)!;
+    expect(trend.line).toEqual(drawn.map((p) => p.trend));
+    expect(trend.changeKg).toBeCloseTo(drawn[6].trend - drawn[0].trend, 10);
+    expect([trend.from, trend.to]).toEqual([drawn[0].date, drawn[6].date]);
   });
 
-  it("computes 7-day average from the last 7 calendar days (daily logger)", () => {
-    const entries = [
-      { date: "2026-03-09", weight: 80 },
-      { date: "2026-03-10", weight: 80.5 },
-      { date: "2026-03-11", weight: 79.5 },
-      { date: "2026-03-12", weight: 80 },
-      { date: "2026-03-13", weight: 80.2 },
-      { date: "2026-03-14", weight: 80.1 },
-      { date: "2026-03-15", weight: 80.3 },
-    ];
-    const result = calcWeightTrend(entries)!;
-    expect(result.current).toBe(80.3);
-    expect(result.avg7d).toBe(80.1);
-    expect(result.delta).toBe(0.2);
-    expect(result.direction).toBe("up");
+  it("does not read one high morning on a falling trend as up", () => {
+    // Two weeks down 0.4 kg a week, then a salty dinner.
+    const falling = Array.from({ length: 14 }, (_, i) => 82.6 - i * 0.057);
+    expect(tileTrend(weighed(falling))!.direction).toBe("down");
+    const trend = tileTrend(weighed([...falling, 82.6]))!;
+    expect(trend.direction).toBe("flat");
+    expect(trend.changeKg).toBeLessThan(-0.05);
   });
 
-  it("classifies direction as stable when delta < 0.2", () => {
-    const entries = [
-      { date: "2026-03-14", weight: 80 },
-      { date: "2026-03-15", weight: 80.1 },
-    ];
-    const result = calcWeightTrend(entries)!;
-    expect(result.direction).toBe("stable");
+  it("reads four falling weekly weigh-ins as down, not steady", () => {
+    // 1.8 kg in three weeks, which read "−0.3 kg".
+    const trend = tileTrend(weighed([82.0, 81.4, 80.9, 80.2], 7))!;
+    expect(trend.direction).toBe("down");
+    expect(trend.changeKg).toBeCloseTo(-1.3, 10);
   });
 
-  it("classifies direction as down when delta < -0.2", () => {
-    const entries = [
-      { date: "2026-03-09", weight: 82 },
-      { date: "2026-03-10", weight: 81.5 },
-      { date: "2026-03-11", weight: 81 },
-      { date: "2026-03-12", weight: 80.5 },
-      { date: "2026-03-13", weight: 80 },
-      { date: "2026-03-14", weight: 80 },
-      { date: "2026-03-15", weight: 79.5 },
-    ];
-    const result = calcWeightTrend(entries)!;
-    expect(result.direction).toBe("down");
+  it.each([1, 2, 3, 7])(
+    "seldom sends a steady weight up or down, weighed every %i days",
+    (everyDays) => {
+      // Half a kilo of swing from one morning to the next, and no change.
+      let seed = 7;
+      const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const swing = () =>
+        0.5 * Math.sqrt(-2 * Math.log(next())) * Math.cos(2 * Math.PI * next());
+      let steady = 0;
+      for (let person = 0; person < 1000; person++) {
+        const kg = Array.from({ length: 21 }, () => 74 + swing());
+        if (tileTrend(weighed(kg, everyDays))!.direction === "flat") steady++;
+      }
+      expect(steady).toBeGreaterThan(700);
+    }
+  );
+
+  it("reads a rising trend as up, and scale noise as flat", () => {
+    expect(tileTrend(weighed([80, 80.6, 81.2, 81.8]))!.direction).toBe("up");
+    expect(tileTrend(weighed([80, 80.2, 79.9, 80.1]))!.direction).toBe("flat");
   });
 
-  it("caps sparkline to the last 30 calendar days (daily logger)", () => {
-    // 40 consecutive real dates ending 2026-03-11.
-    const entries = Array.from({ length: 40 }, (_, i) => {
-      const d = new Date("2026-01-31T12:00:00");
-      d.setDate(d.getDate() + i);
-      return {
-        date: d.toISOString().slice(0, 10),
-        weight: 80 + i * 0.1,
-      };
-    });
-    const result = calcWeightTrend(entries)!;
-    expect(result.sparkline.length).toBe(30);
+  it("sorts the weigh-ins it is given", () => {
+    const month = weighed([82, 81.4, 80.9, 80.2], 7);
+    expect(tileTrend([...month].reverse())).toEqual(tileTrend(month));
   });
 
-  it("windows by CALENDAR days, not entry count — a sparse logger's 7-day avg only spans 7 days", () => {
-    // Weekly logger: 8 entries across 8 weeks. slice(-7) would have
-    // averaged ~7 WEEKS of history and called it a "7-day avg"; the
-    // calendar window includes only entries within 7 days of the latest.
-    const entries = Array.from({ length: 8 }, (_, i) => ({
-      date: `2026-0${Math.floor(i / 4) + 1}-${String((i % 4) * 7 + 1).padStart(2, "0")}`,
-      weight: 84 - i * 0.5,
-    }));
-    // Entries land on 01-01, 01-08, 01-15, 01-22, 02-01, 02-08, 02-15,
-    // 02-22. Latest is 2026-02-22 @ 80.5; the 7-day cutoff (2026-02-16)
-    // excludes 02-15, so only the latest entry qualifies.
-    const result = calcWeightTrend(entries)!;
-    expect(result.current).toBe(80.5);
-    expect(result.avg7d).toBe(80.5);
-    expect(result.delta).toBe(0);
-    // 30-day cutoff is 2026-01-24 → exactly the four February entries.
-    expect(result.sparkline).toEqual([82, 81.5, 81, 80.5]);
+  it("never says up to anyone losing 0.3 kg a week or more, however high today reads", () => {
+    assertProperty(
+      fc.property(
+        fc.double({ min: 45, max: 180, noNaN: true }),
+        fc.double({ min: 0.3, max: 1.5, noNaN: true }),
+        // Daily, every other day, twice a week, weekly.
+        fc.constantFrom(1, 2, 3, 7),
+        fc.integer({ min: 14, max: 30 }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        (startKg, perWeek, everyDays, count, high) => {
+          const kg = Array.from(
+            { length: count },
+            (_, i) => startKg - (perWeek / 7) * everyDays * i
+          );
+          kg[count - 1] += high;
+          expect(tileTrend(weighed(kg, everyDays))!.direction).not.toBe("up");
+        }
+      )
+    );
   });
+});
 
-  it("sorts entries by date regardless of input order", () => {
-    const entries = [
-      { date: "2026-03-15", weight: 81 },
-      { date: "2026-03-13", weight: 79 },
-      { date: "2026-03-14", weight: 80 },
-    ];
-    const result = calcWeightTrend(entries)!;
-    expect(result.current).toBe(81);
-    expect(result.sparkline).toEqual([79, 80, 81]);
+describe("trendDirection", () => {
+  it("asks for more change the further apart the points are, to a limit", () => {
+    expect(trendDirection(-0.1, 6)).toBe("flat");
+    // To the tenth, whatever the subtraction left: 80.1 − 80.3.
+    expect(trendDirection(80.1 - 80.3, 6)).toBe("down");
+    expect(trendDirection(0.4, 28)).toBe("flat");
+    expect(trendDirection(0.6, 28)).toBe("up");
+    expect(trendDirection(0.6, 365)).toBe("up");
   });
 });
 
 describe("calculateEMA", () => {
+  it("moves as far over a gap as over the days in it", () => {
+    // The same line, weighed daily and weekly, comes to the same trend.
+    const line = (everyDays: number) =>
+      weighed(
+        Array.from({ length: 84 / everyDays + 1 }, (_, i) => {
+          return 90 - (0.5 / 7) * everyDays * i;
+        }),
+        everyDays
+      );
+    const last = (everyDays: number) =>
+      calculateEMA(line(everyDays)).at(-1)!.trend;
+    expect(Math.abs(last(1) - 84)).toBeLessThan(0.8);
+    expect(Math.abs(last(7) - 84)).toBeLessThan(0.8);
+    // Two on one day are a day's step, as before.
+    const [day] = weighed([80]);
+    expect(calculateEMA([day, { ...day, weight: 85 }]).at(-1)!.trend).toBe(
+      80.5
+    );
+  });
+
+  it("gives a weekly weigher the rate they are losing at", () => {
+    const points = calculateEMA(
+      weighed(
+        Array.from({ length: 13 }, (_, i) => 90 - 0.5 * i),
+        7
+      )
+    );
+    // It read −0.3 at three months, "Slower than your target".
+    expect(currentWeightRate(points)!.kgPerWeek).toBeCloseTo(-0.5, 1);
+  });
+
   it("returns [] for empty input", () => {
     expect(calculateEMA([])).toEqual([]);
   });
@@ -273,6 +307,58 @@ describe("userGoalWeightKg — the goal the user set, never one derived", () => 
     }
     expect(userGoalWeightKg(null)).toBeUndefined();
     expect(userGoalWeightKg(undefined)).toBeUndefined();
+  });
+});
+
+describe("goalWeightMet and rateToGoal", () => {
+  const losing = {
+    goalWeightKg: 54,
+    weeklyRateKg: -0.4,
+    program: { goal: "cut" },
+  };
+  const gaining = {
+    goalWeightKg: 80,
+    weeklyRateKg: 0.25,
+    program: { goal: "lean bulk" },
+  };
+
+  it.each([
+    [losing, 54.1, false],
+    [losing, 54, true],
+    [losing, 51, true],
+    [gaining, 79.9, false],
+    [gaining, 80, true],
+    [gaining, 82.5, true],
+  ])("reads the way they were going: %o at %s kg", (profile, trend, met) => {
+    expect(goalWeightMet(profile, trend)).toBe(met);
+    expect(rateToGoal(profile, [{ trend: 60 }, { trend }])).toBe(
+      met ? null : profile.weeklyRateKg
+    );
+  });
+
+  it("is met by a weekly weigher within weeks of passing it", () => {
+    // 58 kg losing 0.5 a week: 54 on the ninth weigh-in. The trend moved a
+    // tenth of the way each week, and said "to go" until they were at 50.
+    const met = (weighIns: number) =>
+      goalWeightMet(
+        losing,
+        calculateEMA(
+          weighed(
+            Array.from({ length: weighIns }, (_, i) => 58 - 0.5 * i),
+            7
+          )
+        ).at(-1)!.trend
+      );
+    expect(met(9)).toBe(false);
+    expect(met(10)).toBe(true);
+  });
+
+  it("has no goal to meet for a maintainer, or with no weigh-in", () => {
+    const still = { ...losing, weeklyRateKg: 0, program: { goal: "recomp" } };
+    expect(goalWeightMet(still, 51)).toBe(false);
+    expect(rateToGoal(still, [{ trend: 51 }])).toBeNull();
+    expect(goalWeightMet(losing, NaN)).toBe(false);
+    expect(rateToGoal(losing, [])).toBe(-0.4);
   });
 });
 

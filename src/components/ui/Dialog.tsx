@@ -17,7 +17,9 @@
  *   - aria-describedby wired to the description (when description
  *     is provided)
  *   - Focus trap via useFocusTrap (Tab + Shift+Tab wrap, focus
- *     restored to the previously-focused element on close)
+ *     restored to the previously-focused element on close). Words
+ *     taller than the screen open at their first line, not at the
+ *     buttons under them
  *   - Escape key dismisses (closeOnEscape, default true)
  *   - Backdrop click dismisses (closeOnBackdrop, default true)
  *   - Body scroll locked while open (set body overflow=hidden,
@@ -152,7 +154,7 @@ export function Dialog({
     if (closeOnEscape) onClose();
   });
 
-  const ref = useFocusTrap<HTMLDivElement>(open);
+  const ref = useFocusTrap<HTMLDivElement>(open, "read");
 
   // Escape handler. `onClose` wrapped in useEffectEvent so the
   // effect doesn't resubscribe on every parent render that gives us
@@ -210,8 +212,10 @@ export function Dialog({
             aria-modal="true"
             aria-labelledby={titleId}
             aria-describedby={descId}
+            tabIndex={-1}
             className={cn(
-              "fixed z-50 pointer-events-auto",
+              // Focused only to be read from the top, which needs no ring.
+              "fixed z-50 pointer-events-auto outline-none!",
               POSITION_CLASSES[position],
               "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl p-5 dialog-surface",
               TONE_PANEL[tone],

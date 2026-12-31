@@ -26,8 +26,18 @@ import {
   isBelowDeficitBmi,
   resolveGoalWeightPlan,
 } from "@/lib/goalWeightPlan";
+import {
+  flooredPaceLabel,
+  flooredPaceLine,
+  paceAtFloor,
+} from "@/lib/paceAtFloor";
 import DeficitBmiNotice from "@/components/nutrition/DeficitBmiNotice";
-import { HEIGHT_CM, WEIGHT_KG, formatHeight } from "@/lib/bodyMetrics";
+import {
+  HEIGHT_CM,
+  WEIGHT_KG,
+  formatHeight,
+  weightRange,
+} from "@/lib/bodyMetrics";
 import { logger } from "@/lib/logger";
 import {
   readSessionJson,
@@ -1425,6 +1435,13 @@ export default function Onboarding() {
     newRunnerUntil: newRunnerUntil(runFrequency, currentDate),
   });
   const runsAWeek = runsAWeekLine(runsInWeeks, effectiveRunDays);
+  // What the target gives, which is less than the pace picked where the
+  // lowest target decides it.
+  const flooredPaceKg = paceAtFloor(goalPlan, tdee);
+  const pace =
+    flooredPaceKg === null
+      ? paceLabel(paceKgPerWeek)
+      : flooredPaceLabel(flooredPaceKg, weightUnit);
   const dailyTarget = {
     calories: tdee.targetCalories,
     protein: tdee.protein,
@@ -1439,7 +1456,9 @@ export default function Onboarding() {
     note:
       goalPlan.direction === "maintain"
         ? "Enough to hold your weight while you start. Set a goal weight any time in Settings → Nutrition."
-        : `To ${goalPlan.direction === "lose" ? "lose" : "gain"} about ${paceLabel(paceKgPerWeek)} a week.`,
+        : pace
+          ? `To ${goalPlan.direction === "lose" ? "lose" : "gain"} about ${pace} a week.`
+          : "Enough to hold your weight.",
   };
   const firstTrialWeek =
     planWeeks.findIndex((week) =>
@@ -3461,7 +3480,7 @@ export default function Onboarding() {
                     className="text-sm text-destructive-strong"
                   >
                     <InlineNumerals>
-                      {`Enter a goal weight between ${weightUnit === "lbs" ? kgToLb(WEIGHT_KG.min) : WEIGHT_KG.min} and ${weightUnit === "lbs" ? kgToLb(WEIGHT_KG.max) : WEIGHT_KG.max} ${weightUnit === "lbs" ? "lb" : "kg"}.`}
+                      {`Enter a goal weight between ${weightRange(weightUnit)}.`}
                     </InlineNumerals>
                   </p>
                 )}
@@ -3501,15 +3520,21 @@ export default function Onboarding() {
                     onChange={setPaceKgPerWeek}
                   />
                 )}
-                {goalPlan.direction !== "maintain" && !goalWeightNotBelow && (
-                  <p className="text-sm text-muted-foreground">
-                    {goalPlan.direction === "lose" ? "Lose" : "Gain"} about{" "}
-                    {paceLabel(paceKgPerWeek)} a week.
-                    {goalPlan.direction === "lose" &&
-                      paceKgPerWeek === 0.5 &&
-                      " Most people manage this pace."}
-                  </p>
-                )}
+                {goalPlan.direction !== "maintain" &&
+                  !goalWeightNotBelow &&
+                  (flooredPaceKg === null ? (
+                    <p className="text-sm text-muted-foreground">
+                      {goalPlan.direction === "lose" ? "Lose" : "Gain"} about{" "}
+                      {pace} a week.
+                      {goalPlan.direction === "lose" &&
+                        paceKgPerWeek === 0.5 &&
+                        " Most people manage this pace."}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {flooredPaceLine(flooredPaceKg, weightUnit)}
+                    </p>
+                  ))}
               </div>
               {/* What these numbers set (FV3), moving with goal weight and
                   pace as they change. */}

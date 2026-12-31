@@ -68,8 +68,16 @@ describe("targetExample", () => {
     const near = targetExample({ profile: profile(), ...steady(2500) })!;
     expect(near.weeks.length).toBeLessThan(3);
     expect(near.weeks.at(-1)).toBe(Math.round(near.personal!));
-    const far = targetExample({ profile: profile(), ...steady(1600) })!;
+    const far = targetExample({ profile: profile(), ...steady(1900) })!;
     expect(far.weeks).toHaveLength(4);
+  });
+
+  it("offers no target read off days that were only part logged", () => {
+    // 82 kg, 180 cm and 32 uses about 1,790 kcal lying still.
+    const example = targetExample({ profile: profile(), ...steady(1200) })!;
+    expect(example.personal).toBeNull();
+    expect(example.weeks).toEqual([]);
+    expect(example.gathered).toBeLessThan(1);
   });
 
   it("carries on from where Pro left the target, for someone who had it", () => {
@@ -96,6 +104,20 @@ describe("targetExample", () => {
     expect(example.weeks[0]).toBeLessThan(2100);
     // The formula is still what they follow now.
     expect(example.now).toBe(2500);
+  });
+
+  it("starts again from the formula where Pro left one read off part-logged days", () => {
+    // 82 kg, 180 cm and 32 uses about 1,790 kcal lying still, not 1,000.
+    const back = profile({
+      adaptiveCapState: {
+        lastApplied: 1450,
+        lastAppliedAt: addLocalDays(NOW, -40).toISOString(),
+        maintenance: 1000,
+      },
+    });
+    expect(targetExample({ profile: back, ...steady(2200) })!.weeks[0]).toBe(
+      2600 - MAX_WEEKLY_STEP_KCAL
+    );
   });
 
   it("before there is enough to go on, gives the target now and no other", () => {

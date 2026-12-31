@@ -46,6 +46,14 @@ describe("the rate", () => {
     expect(screen.getByText("kg a week, your target")).toBeInTheDocument();
   });
 
+  it("puts the two one under the other when large text needs the width", () => {
+    renderCard();
+    const pair = screen.getByText("−0.40").closest(".grid")!;
+    expect(pair).toContainElement(screen.getByText("−0.35"));
+    // As many columns as have room for the text at the size it is, not two.
+    expect(pair.className).toMatch(/grid-cols-\[repeat\(auto-fit,.*rem/);
+  });
+
   it("says how the two compare, in plain words", () => {
     const cases: [number, number | null, string | null][] = [
       [-0.03, -0.4, "Slower than your target."],
@@ -67,6 +75,23 @@ describe("the rate", () => {
         ).not.toBeInTheDocument();
       unmount();
     }
+  });
+
+  it("has no rate to hold a weight to where the lowest target holds it", () => {
+    renderCard({ targetKgPerWeek: -0.5, flooredPaceKg: 0 });
+    expect(screen.queryByText(/your target/i)).toBeNull();
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" &&
+          /holds your weight steady/.test(el.textContent!)
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing of the lowest target with no pace to a goal", () => {
+    renderCard({ targetKgPerWeek: null, flooredPaceKg: 0.33 });
+    expect(screen.queryByText(/target/i)).toBeNull();
   });
 
   it("shows no target to a user without one", () => {

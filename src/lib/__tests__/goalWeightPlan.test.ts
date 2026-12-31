@@ -7,6 +7,7 @@ import {
   buildGoalWeightPersistPayload,
   buildMaintenancePayload,
   buildActivityLevelPersistPayload,
+  buildKeptGoalPayload,
   goalReachedOffer,
   learnedTargetForGoal,
   MAINTAIN_DEADBAND_KG,
@@ -350,6 +351,65 @@ describe("buildActivityLevelPersistPayload — the activity level offer's save",
       "plan"
     );
     expect(arrived.keepsPhase).toBe(false);
+  });
+});
+
+describe("buildKeptGoalPayload — a save that is not a change of goal", () => {
+  /** 178 cm, 30, moderately active; set out for 70 kg from above. */
+  const cutter = {
+    weightKg: 68.8,
+    heightCm: 178,
+    age: 30,
+    activityLevel: "moderate" as const,
+    sex: "male" as const,
+    goalWeightKg: 70,
+    weeklyRateKg: -0.5,
+    program: { goal: "cut", currentPhase: "build" },
+  };
+
+  it("is maintenance, not a surplus, 1.2 kg past a loss", () => {
+    const { payload, plan } = buildKeptGoalPayload(cutter);
+    // 550 kcal more, on a lean bulk, before.
+    expect(payload).toMatchObject({
+      targetCalories: 2567,
+      weeklyRateKg: 0,
+      goalWeightKg: 68.8,
+      program: { goal: "recomp", currentPhase: "build" },
+    });
+    expect(plan.direction).toBe("maintain");
+    expect(payload).toEqual(buildMaintenancePayload(cutter));
+  });
+
+  it("is maintenance, not a deficit, 1.3 kg past a gain", () => {
+    const gainer = {
+      ...cutter,
+      weightKg: 81.3,
+      goalWeightKg: 80,
+      weeklyRateKg: 0.5,
+      program: { goal: "lean bulk" },
+    };
+    expect(buildKeptGoalPayload(gainer).payload).toEqual(
+      buildMaintenancePayload(gainer)
+    );
+  });
+
+  it("is the same plan at today's weight on the way there", () => {
+    const { payload } = buildKeptGoalPayload({ ...cutter, weightKg: 75 });
+    expect(payload).toMatchObject({
+      goalWeightKg: 70,
+      weeklyRateKg: -0.5,
+      program: { goal: "cut" },
+    });
+  });
+
+  it("carries the activity level offer's save too", () => {
+    const { payload, keepsPhase } = buildActivityLevelPersistPayload(
+      cutter,
+      "light",
+      "plan"
+    );
+    expect(payload.program.goal).toBe("recomp");
+    expect(keepsPhase).toBe(false);
   });
 });
 

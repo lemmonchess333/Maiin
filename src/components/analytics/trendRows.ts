@@ -16,6 +16,7 @@ import {
 } from "@/lib/weightUnits";
 import { THEME, dataColour } from "@/lib/theme";
 import { formatDayMonth, keepTogether } from "@/utils/formatters";
+import { daysBetween, STEADY_KG, trendDirection } from "@/utils/weightTrend";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 
 export interface TrendRow {
@@ -41,9 +42,6 @@ const PREDICTION_SOURCE: Record<string, string> = {
   race: "From a race result",
   estimate: "Estimated",
 };
-
-/** Movement under this is scale noise, and reads as steady. */
-const STEADY_KG = 0.05;
 
 export function weightRow({
   points,
@@ -74,9 +72,10 @@ export function weightRow({
     const change = last.trend - base.trend;
     // The detail wraps under the label: each figure keeps its unit.
     const since = keepTogether(formatDayMonth(parseLocalDate(base.date)));
-    if (Math.abs(change) < STEADY_KG) detail = `Steady since ${since}`;
-    else if (hideNumber)
-      detail = `Trending ${change < 0 ? "down" : "up"} since ${since}`;
+    const way = trendDirection(change, daysBetween(base.date, last.date));
+    if (hideNumber ? way === "flat" : Math.abs(change) < STEADY_KG)
+      detail = `Steady since ${since}`;
+    else if (hideNumber) detail = `Trending ${way} since ${since}`;
     else if (unit === "st")
       detail = `${change < 0 ? "Down" : "Up"} ${keepTogether(
         formatBodyWeightDelta(change, "st", 1)

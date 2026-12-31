@@ -138,7 +138,7 @@ describe("RecipeBuilderSheet", () => {
     fireEvent.change(screen.getByLabelText("Search ingredients"), {
       target: { value: "banana" },
     });
-    const addBanana = screen.getByRole("button", { name: /^Add Banana/i });
+    const addBanana = screen.getByRole("button", { name: "Add Banana" });
     fireEvent.click(addBanana);
     expect(screen.getByText("Ingredients (1)")).toBeInTheDocument();
   });

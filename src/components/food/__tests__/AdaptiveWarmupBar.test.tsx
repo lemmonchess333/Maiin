@@ -36,6 +36,8 @@ describe("AdaptiveWarmupBar", () => {
       firstWeighIn: "It starts with a weigh-in.",
       weighIns: "It needs more weigh-ins, a few a week.",
       food: "It needs food logged on more days.",
+      wholeDays:
+        "Some days may be only part logged. Open a day’s Details to mark it as partial.",
       time: "Keep logging. It takes about two weeks.",
     } as const;
     for (const [need, line] of Object.entries(lines)) {
