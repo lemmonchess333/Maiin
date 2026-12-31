@@ -10,13 +10,11 @@
  *   /settings              → SettingsIndex (top-level list with chevrons)
  *   /settings/<slug>       → SettingsSection wrapping the section UI
  *
- * The way back always routes to /settings rather than browser back
- * so the user lands at the index regardless of how they navigated in
- * (e.g. deeplinks from Train → /settings/run-plan shouldn't pop
- * back to Train, they should pop to Settings).
+ * Reuse a Settings index that opened this section. Direct links still
+ * have an explicit parent, even when another page preceded them.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { BackButton } from "@/components/ui/BackButton";
@@ -68,6 +66,7 @@ export default function SettingsSection({
   children,
 }: SettingsSectionProps) {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const barRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [compactTitle, setCompactTitle] = useState(false);
@@ -117,7 +116,9 @@ export default function SettingsSection({
           aria-label={`Back to ${backLabel.toLowerCase()}`}
           onClick={() => {
             haptic();
-            navigate(backTo);
+            if (backTo === "/settings" && state?.fromSettings === true)
+              navigate(-1);
+            else navigate(backTo, { replace: true });
           }}
         />
         <span

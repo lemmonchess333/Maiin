@@ -70,13 +70,38 @@ describe("SettingsSection — back-arrow behaviour", () => {
     ).toBeInTheDocument();
   });
 
-  it("navigates to /settings (not browser back) when the arrow is tapped", () => {
+  it("replaces a deep link with the index, keeping Back out of the detail", () => {
     navigateMock.mockClear();
     renderWith(<SettingsSection title="Training">child</SettingsSection>);
     fireEvent.click(screen.getByRole("button", { name: /Back to settings/i }));
     // Always /settings — deeplinks from Programme should pop to the
     // index, not back to Programme.
-    expect(navigateMock).toHaveBeenCalledWith("/settings");
+    expect(navigateMock).toHaveBeenCalledWith("/settings", { replace: true });
+  });
+
+  it("reuses the index that opened the section and its scroll position", () => {
+    navigateMock.mockClear();
+    render(
+      <MemoryRouter
+        initialEntries={[
+          "/settings",
+          { pathname: "/settings/privacy", state: { fromSettings: true } },
+        ]}
+      >
+        <SettingsSection title="Social & privacy" />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Back to settings/i }));
+    expect(navigateMock).toHaveBeenCalledWith(-1);
+  });
+
+  it("keeps a section's explicit destination ahead of the index", () => {
+    navigateMock.mockClear();
+    renderWith(
+      <SettingsSection title="Nutrition" backTo="/food" backLabel="Food" />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Back to food/i }));
+    expect(navigateMock).toHaveBeenCalledWith("/food", { replace: true });
   });
 
   it("back button meets the 44px touch-target floor", () => {
