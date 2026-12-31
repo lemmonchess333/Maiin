@@ -40,6 +40,8 @@ import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 import { BIRTH_YEAR_MESSAGES } from "@/lib/age";
 import { SETUP, SETUP_OPTIONS, STARTER } from "@/test/journeyScreens";
 import { setDeviceLanguage } from "@/test/deviceLanguage";
+import { restoreRealTimers } from "@/test/fakeTimers";
+import { mondayOf } from "@/test/runReturns";
 import {
   NO_EQUIPMENT_EXERCISE_IDS,
   NO_EQUIPMENT_PULL_NOTE,
@@ -153,7 +155,8 @@ beforeEach(() => {
 });
 // A spy left on `buildOnboardingPlan` would be the real builder the next
 // test's own spy calls through, so that spy would call itself.
-afterEach(() => {
+afterEach(async () => {
+  await restoreRealTimers();
   cleanup();
   vi.restoreAllMocks();
 });
@@ -1207,6 +1210,12 @@ describe("kilometres or miles", () => {
     "draws the week in miles on every step that shows it: %s",
     (_, plan) => {
       setDeviceLanguage("en-US");
+      // On the week's Monday: a race plan begun from Thursday on opens with
+      // an easy week, which has no long run.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(
+        parseLocalDate(mondayOf(localDateString(new Date()))).setHours(12)
+      );
       // The lifting days, the kit and the review.
       for (const step of [1, 2, 7]) {
         localStorage.clear();
