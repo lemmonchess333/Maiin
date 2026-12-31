@@ -1020,6 +1020,20 @@ describe("DS ratchets — surface-level drift", () => {
     ).toEqual([]);
   });
 
+  /* The selected grey is the same in both themes, so its words are too. In
+     the page's own ink a race route and a run's presets read 4.2:1 in light
+     mode, under the 4.5 floor (31 December 2026). Each string is read by
+     itself: a `cn()` call holds the unselected state's ink as well. */
+  it("words on the selected grey take its own ink, never the page's", () => {
+    expect(
+      offenders((src) =>
+        [...src.matchAll(/"([^"\n]*\bbg-segment-selected\b[^"\n]*)"/g)].filter(
+          (m) => m[1].split(/\s+/).includes("text-foreground")
+        )
+      )
+    ).toEqual([]);
+  });
+
   /* No screen sets capitals with letter-spacing. A table's column headers
      were the one place (the workout's "SET  PREVIOUS  KG  REPS"), until the
      owner read that table as another app's (DESIGN_DECISIONS §14af). The
