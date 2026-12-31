@@ -23,6 +23,7 @@ import { activeMealDocs, sumMealTotals } from "@/lib/mealTotals";
 import { validateFoodEntry } from "@/lib/foodValidation";
 import {
   flushQueue,
+  isSaveWaiting,
   pendingDocumentWrites,
   queueDurableWrite,
   queuedWritesVersion,
@@ -709,9 +710,7 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
       };
 
       const collectionPath = `users/${uid}/meals`;
-      const isPendingInQueue = pendingDocumentWrites(uid, collectionPath).some(
-        (entry) => entry.id === mealId
-      );
+      const isPendingInQueue = isSaveWaiting(uid, collectionPath, mealId);
       const isOffline =
         typeof navigator !== "undefined" && navigator.onLine === false;
 
