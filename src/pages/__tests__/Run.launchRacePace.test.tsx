@@ -213,6 +213,30 @@ describe("Run launch card — the first hard session back from three weeks off (
     expect(first.purpose).toMatch(/^Your first harder run since your break/);
   });
 
+  // Train and Home said by feel here, and the run set the pace of repeats
+  // that name their own.
+  it("sets no pace on repeats at 5K pace either", () => {
+    const plain = launchLong(
+      undefined,
+      "5k_pace_4x800",
+      "intervals",
+      "pro",
+      paced
+    );
+    expect(plain.prefill).toMatch(/"pacePinned":true/);
+    cleanup();
+    const first = launchLong(
+      undefined,
+      "5k_pace_4x800",
+      "intervals",
+      "pro",
+      back
+    );
+    expect(first.prefill).toContain('"byFeel":true');
+    expect(first.prefill).not.toMatch(/"paceTarget"|"pacePinned"|"workPace"/);
+    expect(first.purpose).toMatch(/^Your first harder run since your break/);
+  });
+
   it("keeps the runner's own goal pace on a tempo at it", () => {
     // 1:55:00, near what a 25:00 5K gives for a half.
     const goal = launchLong(6900, "tempo_20", "tempo", "pro", back);

@@ -1,13 +1,6 @@
-import { nameWithOffer } from "@/lib/offeredTrial";
+import { plannedRunFacts } from "@/lib/plannedRunFacts";
 import OfferedTrialButton from "@/components/run/OfferedTrialButton";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
-import { firstHardBack } from "@/features/program/returnWeek";
-import {
-  isTimedLongRun,
-  returnRunWhy,
-  returnSpokenOf,
-} from "@/lib/returnRunWhy";
-import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunPlanPurpose from "@/components/run/RunPlanPurpose";
 import LiftPurpose from "@/components/program/LiftPurpose";
 /**
@@ -51,32 +44,9 @@ import {
 } from "lucide-react";
 import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { cn } from "@/lib/utils";
-import {
-  RUN_TEMPLATES,
-  isRunWalkTemplateId,
-  isScheduledRaceRunDay,
-  isTimeTrialTemplateId,
-} from "@/lib/workoutTemplates";
-import {
-  isRecoveryRunDay,
-  runSessionPresentation,
-  weekHoldsQuality,
-} from "@/lib/runSessionExplainer";
-import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
-import { racePaceWorkFor } from "@/lib/racePace";
-import { sessionFuelingLine } from "@/lib/fueling";
-import { runTemplateName, sessionPaceDisplay } from "@/lib/runLabels";
+import { RUN_TEMPLATES, isScheduledRaceRunDay } from "@/lib/workoutTemplates";
+import { runTemplateName } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
-import {
-  prescriptivePaceTableFromFitness,
-  easyRunAdvice,
-  resolveSessionPaces,
-  raceDistanceKeyFromKm,
-} from "@/lib/runPaces";
-import { plannedMinutesAt, runDoseLine } from "@/lib/runDose";
-import { longRunPaceSPerKm } from "@/lib/sizingPace";
-import { targetHeartRateItems } from "@/lib/hrZones";
-import { profileMaxHr } from "@/lib/maxHeartRate";
 import {
   formatShortWeekday,
   formatShortWeekdayDayMonth,
@@ -345,11 +315,24 @@ export default function DayActionContent({
   // Run-scoped invocations (Programme Run tab) never surface the lift block —
   // see the `scope` prop doc. Home keeps the full whole-day view.
   const showLift = scope === "day" && hasLift;
-  const selectedRunTemplate = run.runDay
-    ? RUN_TEMPLATES.find(
-        (t) => t.id === (run.runDay?.userOverride || run.runDay?.templateId)
-      )
-    : null;
+  const planned = plannedRunFacts({
+    runDay: run.runDay,
+    done: run.isCompleted,
+    profile,
+    programState,
+    unit,
+    rollingContexts,
+  });
+  const selectedRunTemplate = planned?.template ?? null;
+  // Its distance, minutes, pace and heart rate, each its own fact, so the
+  // line breaks between them.
+  const meta = planned
+    ? [
+        ...planned.dose,
+        ...(planned.pace ? [planned.pace] : []),
+        ...planned.heartRate,
+      ]
+    : [];
   // E2: on a ladder of stages, the session before the plan's own, one tap
   // away, and the ladder's sessions first in the list under it.
   const ladder = ladderPlace(
@@ -378,121 +361,6 @@ export default function DayActionContent({
       (t) => t.type !== "race" && !ladder?.sessions.includes(t.id)
     ),
   ];
-  // Run21 (2): a long run that finishes at race pace says so, by the
-  // launch's own gate.
-  const selectedRacePace = racePaceWorkFor(
-    selectedRunTemplate,
-    profile,
-    programState?.runPlan
-  );
-  // Adaptive Paces: the user's personalised pace for this session, appended to
-  // the meta pill (e.g. "10km · 5:25–5:45 /km"). Band-first via the shared
-  // sessionPaceDisplay rule (the range is the honest coaching target; singles
-  // only for race pace). Null when there's no benchmark, for run-walk,
-  // which is run by feel (Run20 (5)), and for a time trial, whose run is how
-  // its pace is found (Run24 (4)).
-  const easyAdvice = easyRunAdvice(
-    prescriptivePaceTableFromFitness(profile?.runFitness)
-  );
-  // F3: the first hard session back from three weeks off is run by feel. A
-  // tempo at the goal pace keeps the goal's.
-  const byFeel =
-    selectedRacePace?.kind !== "tempo" &&
-    firstHardBack(programState, run.runDay);
-  const selectedRunPace: string | null = (() => {
-    if (
-      !selectedRunTemplate ||
-      byFeel ||
-      isRunWalkTemplateId(selectedRunTemplate.id) ||
-      isTimeTrialTemplateId(selectedRunTemplate.id)
-    )
-      return null;
-    // A2: a tempo at the goal pace shows that pace, the one the run will
-    // set, with or without a benchmark.
-    if (selectedRacePace?.kind === "tempo") {
-      return sessionPaceDisplay(
-        { targetPace: Math.round(selectedRacePace.goalPaceS) },
-        unit
-      );
-    }
-    const table = prescriptivePaceTableFromFitness(profile?.runFitness ?? null);
-    if (!table) return null;
-    return sessionPaceDisplay(
-      resolveSessionPaces(selectedRunTemplate.type, table, {
-        raceDistanceKey: raceDistanceKeyFromKm(
-          selectedRunTemplate.config.targetDistanceKm
-        ),
-      }),
-      unit
-    );
-  })();
-  // Its distance, minutes and pace, each its own fact, so the line breaks
-  // between them.
-  const selectedRunMeta: string[] = selectedRunTemplate
-    ? [
-        // Run21 (5): a long run's minutes at the runner's own pace.
-        ...runDoseLine(
-          selectedRunTemplate,
-          longRunPaceSPerKm(profile, programState?.runPlan),
-          plannedIntervalPaceSPerKm(profile?.runFitness),
-          unit
-        )
-          .split(" · ")
-          .filter(Boolean),
-        ...(selectedRunPace ? [selectedRunPace] : []),
-      ]
-    : [];
-  // Its fuelling, from the minutes that line gives it.
-  const selectedRunFueling = selectedRunTemplate
-    ? sessionFuelingLine(
-        plannedMinutesAt(
-          selectedRunTemplate,
-          longRunPaceSPerKm(profile, programState?.runPlan)
-        )
-      )
-    : null;
-  // Target heart rate, the companion to the pace target.
-  // Uses the measured max HR, else the age estimate; null when neither exists
-  // (then we just don't show the pill — the pace pill still stands alone).
-  const selectedRunHr: string[] = (() => {
-    // The first hard run back is by feel: no pace, and no heart rate.
-    if (!selectedRunTemplate || byFeel) return [];
-    const { maxHr } = profileMaxHr(profile);
-    return targetHeartRateItems(selectedRunTemplate.type, maxHr, {
-      raceDistanceKm: selectedRunTemplate.config.targetDistanceKm,
-    });
-  })();
-  // WAVE1-EXPLAIN (roadmap A5): one honest "why this session" sentence,
-  // derived from the plan's REAL phase — null for freeform/extras, and the
-  // line simply doesn't render.
-  const selectedRunWhy: string | null = (() => {
-    if (!selectedRunTemplate || !run.runDay) return null;
-    const rp = programState?.runPlan;
-    return runSessionPresentation({
-      type: selectedRunTemplate.type,
-      templateId: selectedRunTemplate.id,
-      currentWeek: rp?.currentWeek,
-      totalWeeks: rp?.totalWeeks,
-      shortBase: rp?.shortBase,
-      distance: rp?.raceGoal?.distance ?? profile?.raceGoal?.distance,
-      weekHasQuality: weekHoldsQuality(
-        programState?.runDays,
-        run.runDay.weekKey
-      ),
-      racePace: selectedRacePace?.kind,
-      inRecovery: isRecoveryRunDay(rp, run.runDay.date),
-      rolling: run.runDay.weekKey
-        ? rollingContexts?.get(run.runDay.weekKey)
-        : null,
-      returning: returnRunWhy(
-        run.runDay,
-        programState?.runDays,
-        returnSpokenOf(rp),
-        unit,
-        byFeel
-      ),
-    }).purpose;
-  })();
   // Race-day detection by TEMPLATE TYPE, not by `templateId === "race"`.
   // Race templates have ids like `5k_race` / `marathon_race` (never the
   // literal "race"), so the old string-equality check was always false —
@@ -600,54 +468,33 @@ export default function DayActionContent({
                 <SectionLabel>Run</SectionLabel>
               </div>
               <p className="text-h3 font-bold text-foreground text-balance mt-0.5">
-                {nameWithOffer(
-                  runSessionName(selectedRunTemplate, selectedRacePace, unit),
-                  run.runDay
-                )}
+                {planned?.name ?? "Run"}
               </p>
               {/* Run21 (2): the session's one feel line. Its shape is
                   "What it is", in "Why this run" below. */}
-              {selectedRunTemplate && (
+              {planned && (
                 <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                  {
-                    runSessionAbout(selectedRunTemplate, {
-                      racePace: selectedRacePace,
-                      timedForNow: isTimedLongRun(run.runDay),
-                      easyAdvice,
-                    }).feel
-                  }
+                  {planned.feel}
                 </p>
               )}
               <RunPlanPurpose
-                purpose={selectedRunWhy}
-                template={
-                  selectedRunTemplate &&
-                  withPlannedRest(
-                    selectedRunTemplate,
-                    plannedIntervalPaceSPerKm(profile?.runFitness)
-                  )
-                }
-                racePace={selectedRacePace}
-                easyAdvice={easyAdvice}
+                purpose={planned?.why}
+                about={planned?.about}
                 run={run.runDay}
                 runDays={programState?.runDays ?? []}
               />
               {/* A8: consensus fueling guidance for 75-min+ sessions —
                   one line, same register as the explainer above. */}
-              {selectedRunFueling && (
+              {planned?.fueling && (
                 <p className="text-xs text-muted-foreground mt-1.5 leading-snug">
-                  {selectedRunFueling}
+                  {planned.fueling}
                 </p>
               )}
-              {selectedRunMeta.length + selectedRunHr.length > 0 && (
+              {meta.length > 0 && (
                 /* Distance/duration and the HR zone are facts about the
                    session, so they read as one line — the same MetaLine
                    the command card uses — not as two pills. */
-                <MetaLine
-                  size="xs"
-                  className="mt-2"
-                  items={[...selectedRunMeta, ...selectedRunHr]}
-                />
+                <MetaLine size="xs" className="mt-2" items={meta} />
               )}
             </div>
             <div className="shrink-0 pt-1">

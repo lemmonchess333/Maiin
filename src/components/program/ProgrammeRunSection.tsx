@@ -1,21 +1,14 @@
+import { plannedRunFacts } from "@/lib/plannedRunFacts";
 import { easyWeeksIn } from "@/features/program/recoveryRace";
-import { nameWithOffer } from "@/lib/offeredTrial";
 import OfferedTrialButton from "@/components/run/OfferedTrialButton";
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
-import { firstHardBack, returnWeekOf } from "@/features/program/returnWeek";
+import { returnWeekOf } from "@/features/program/returnWeek";
 import {
   easingWeekName,
   easyWeekRestLine,
   easyWeeksBanner,
 } from "@/lib/easyWeeksAfterRace";
-import {
-  FIRST_HARD_BACK_LINE,
-  isTimedLongRun,
-  returnRunWhy,
-  returnSpokenOf,
-} from "@/lib/returnRunWhy";
 import { weekDone } from "@/lib/trainingWeek";
-import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import {
   isRunCoachingEligible,
   runEvidenceDate,
@@ -135,7 +128,6 @@ const RaceStrategySheet = lazyRetry(
 import { differenceInCalendarDays, format } from "date-fns";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
-import { sessionPaceDisplay } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   getScheduledRunStatus,
@@ -158,17 +150,7 @@ import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
 import { haptic } from "@/lib/haptic";
 import { unlockSpeech } from "@/lib/speechUnlock";
 import { resolveDayPagerDelta } from "@/lib/dayPagerSwipe";
-import {
-  prescriptivePaceTableFromFitness,
-  easyRunAdvice,
-  resolveSessionPaces,
-  raceDistanceKeyFromKm,
-} from "@/lib/runPaces";
 import { planRunDaysLine } from "@/lib/planRunDaysLine";
-import { runDoseLine } from "@/lib/runDose";
-import { longRunPaceSPerKm } from "@/lib/sizingPace";
-import { targetHeartRateItems } from "@/lib/hrZones";
-import { profileMaxHr } from "@/lib/maxHeartRate";
 import { keepsEasyFirst } from "@/features/program/crowdedRunWeeks";
 import {
   takenBack,
@@ -225,17 +207,6 @@ import {
   isRoadDistance,
   sizesLongRunsInTime,
 } from "@/features/program/runPlanTiming";
-import {
-  isRecoveryRunDay,
-  runSessionPresentation,
-  weekHoldsQuality,
-} from "@/lib/runSessionExplainer";
-import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
-import { racePaceWorkFor } from "@/lib/racePace";
-import {
-  isRunWalkTemplateId,
-  isTimeTrialTemplateId,
-} from "@/lib/workoutTemplates";
 import SessionCommandCard from "./SessionCommandCard";
 import FollowHeight from "@/components/ui/FollowHeight";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
@@ -1346,56 +1317,19 @@ export default function ProgrammeRunSection({
       selectRunDay(runWindow[selectedRunIdx + delta].dateKey);
     }
   };
-  const selectedTemplate = selectedRun.template;
+  const planned = plannedRunFacts({
+    runDay: selectedRun.runDay,
+    done: selectedRun.isCompleted,
+    profile,
+    programState,
+    unit,
+    rollingContexts,
+  });
+  const selectedTemplate = planned?.template ?? null;
   const selectedIsRace = selectedTemplate?.type === "race";
   // Once the race is recorded its day is for rest: the card opens the race
   // and starts nothing.
   const raceDone = selectedIsRace && selectedRun.isCompleted;
-  // Run21 (2): a long run that finishes at race pace says so, by the
-  // launch's own gate.
-  const selectedRacePace = racePaceWorkFor(
-    selectedTemplate,
-    profile,
-    programState?.runPlan
-  );
-  // F3: the first hard session back from three weeks off is run by feel. A
-  // tempo at the goal pace keeps the goal's.
-  const selectedByFeel =
-    selectedRacePace?.kind !== "tempo" &&
-    firstHardBack(programState, selectedRun.runDay);
-  const selectedName = nameWithOffer(
-    runSessionName(selectedTemplate, selectedRacePace, unit),
-    selectedRun.runDay
-  );
-  const selectedPurpose =
-    selectedTemplate && selectedRun.runDay
-      ? runSessionPresentation({
-          type: selectedTemplate.type,
-          templateId: selectedTemplate.id,
-          currentWeek: programState?.runPlan?.currentWeek,
-          totalWeeks: programState?.runPlan?.totalWeeks,
-          shortBase: programState?.runPlan?.shortBase,
-          distance:
-            programState?.runPlan?.raceGoal?.distance ??
-            profile.raceGoal?.distance,
-          weekHasQuality: weekHoldsQuality(runDays, selectedRun.runDay.weekKey),
-          racePace: selectedRacePace?.kind,
-          inRecovery: isRecoveryRunDay(
-            programState?.runPlan,
-            selectedRun.runDay.date
-          ),
-          rolling: selectedRun.runDay.weekKey
-            ? rollingContexts?.get(selectedRun.runDay.weekKey)
-            : null,
-          returning: returnRunWhy(
-            selectedRun.runDay,
-            runDays,
-            returnSpokenOf(programState?.runPlan),
-            unit,
-            selectedByFeel
-          ),
-        })
-      : { purpose: null, weekLabel: null };
   // Non-breaking spaces: on a narrow card the eyebrow breaks before the
   // date, never inside it ("Up next · Tue 27" over "Oct").
   const selectedDateLabel = format(
@@ -1403,78 +1337,17 @@ export default function ProgrammeRunSection({
     // eslint-disable-next-line tropos/date-treatment -- this file is being reworded in a pass of its own; move this onto formatShortWeekdayDayMonth there
     "EEE d MMM"
   ).replace(/ /g, " ");
-  // Adaptive Paces: the user's personalised pace for the selected session,
-  // surfaced on the command card so the "made for you" pace is visible where
-  // the run is started — not just in Settings. Band-first via the shared
-  // sessionPaceDisplay rule (mirrors DayActionSheet). Null when there's no
-  // benchmark (the run then shows distance/type only, as before), for
-  // run-walk, which is run by feel (Run20 (5)), and for a time trial, whose
-  // run is how its pace is found (Run24 (4)).
-  const easyAdvice = easyRunAdvice(
-    prescriptivePaceTableFromFitness(profile.runFitness)
-  );
-  const selectedPaceLabel: string | null = (() => {
-    if (
-      !selectedTemplate ||
-      selectedByFeel ||
-      isRunWalkTemplateId(selectedTemplate.id) ||
-      isTimeTrialTemplateId(selectedTemplate.id)
-    )
-      return null;
-    // A2: a tempo at the goal pace shows that pace, the one the run will
-    // set, with or without a benchmark.
-    if (selectedRacePace?.kind === "tempo") {
-      return sessionPaceDisplay(
-        { targetPace: Math.round(selectedRacePace.goalPaceS) },
-        unit
-      );
-    }
-    const table = prescriptivePaceTableFromFitness(profile.runFitness ?? null);
-    if (!table) return null;
-    return sessionPaceDisplay(
-      resolveSessionPaces(selectedTemplate.type, table, {
-        raceDistanceKey: raceDistanceKeyFromKm(
-          selectedTemplate.config.targetDistanceKm
-        ),
-      }),
-      unit
-    );
-  })();
-  // Target HR zone for the selected session — the HR companion to the pace
-  // (mirrors DayActionSheet). Measured max, else the age estimate; null when
-  // neither, so the card just shows pace/type as before.
-  const selectedHrItems: string[] = (() => {
-    // The first hard run back is by feel: no pace, and no heart rate.
-    if (!selectedTemplate || selectedByFeel) return [];
-    const { maxHr } = profileMaxHr(profile);
-    return targetHeartRateItems(selectedTemplate.type, maxHr, {
-      raceDistanceKm: selectedTemplate.config.targetDistanceKm,
-      short: true,
-    });
-  })();
-
   // Meta line for the selected run: the dose, the pace when there is one,
   // and the heart rate ("30 min · 112–147 bpm"). The title names the session
   // and the feel line above gives its effort in words, so neither the type
   // nor the zone's name is said again here; the day's sheet keeps them.
-  const selectedRunMeta: string[] = (() => {
-    if (!selectedTemplate) return [];
-    const meta: string[] = [];
-    // Run21 (5): a long run's minutes at the runner's own pace. The distance
-    // and the minutes are two facts, as Home's hero has them, so the line can
-    // break between them: as one they ran out of the card at large text.
-    meta.push(
-      ...runDoseLine(
-        selectedTemplate,
-        longRunPaceSPerKm(profile, programState?.runPlan),
-        plannedIntervalPaceSPerKm(profile.runFitness),
-        unit
-      ).split(" · ")
-    );
-    if (selectedPaceLabel) meta.push(selectedPaceLabel);
-    meta.push(...selectedHrItems);
-    return meta;
-  })();
+  const selectedRunMeta = planned
+    ? [
+        ...planned.dose,
+        ...(planned.pace ? [planned.pace] : []),
+        ...planned.heartRateShort,
+      ]
+    : [];
   // Free-run fallback URL (Run.tsx parses ?type=freerun on mount).
   const FREE_RUN_URL = "/run?type=freerun";
   // Suppress the selected-day card when a race state-overlay hero already
@@ -2458,23 +2331,13 @@ export default function ProgrammeRunSection({
                           />
                         }
                         eyebrow={selectedEyebrow}
-                        title={selectedName}
+                        title={planned?.name ?? "Run"}
                         /* Run21 (2): the session's one feel line. Its shape
                      is "What it is", in "Why this run" below. */
                         description={
                           selectedLocked
                             ? "Your race plan is part of Pro. Race day and the runs you record stay free."
-                            : selectedByFeel
-                              ? FIRST_HARD_BACK_LINE
-                              : selectedTemplate
-                                ? runSessionAbout(selectedTemplate, {
-                                    racePace: selectedRacePace,
-                                    timedForNow: isTimedLongRun(
-                                      selectedRun?.runDay
-                                    ),
-                                    easyAdvice,
-                                  }).feel
-                                : undefined
+                            : planned?.feel
                         }
                         /* No plan position ("Base · week 1 of 10"): the page
                      header, the race card's date line and its rail say
@@ -2563,16 +2426,8 @@ export default function ProgrammeRunSection({
                       {unifiedMode ? (
                         <div className="flex flex-wrap items-start gap-x-5 px-3 [&>details[open]]:basis-full">
                           <RunPlanPurpose
-                            purpose={selectedPurpose.purpose}
-                            template={
-                              selectedTemplate &&
-                              withPlannedRest(
-                                selectedTemplate,
-                                plannedIntervalPaceSPerKm(profile.runFitness)
-                              )
-                            }
-                            racePace={selectedRacePace}
-                            easyAdvice={easyAdvice}
+                            purpose={planned?.why}
+                            about={planned?.about}
                             run={selectedRun.runDay}
                             runDays={runDays}
                           />
@@ -2581,16 +2436,8 @@ export default function ProgrammeRunSection({
                       ) : (
                         <div className="divide-y divide-border/40 rounded-2xl border border-transparent bg-card px-3.5 surface-flat">
                           <RunPlanPurpose
-                            purpose={selectedPurpose.purpose}
-                            template={
-                              selectedTemplate &&
-                              withPlannedRest(
-                                selectedTemplate,
-                                plannedIntervalPaceSPerKm(profile.runFitness)
-                              )
-                            }
-                            racePace={selectedRacePace}
-                            easyAdvice={easyAdvice}
+                            purpose={planned?.why}
+                            about={planned?.about}
                             run={selectedRun.runDay}
                             runDays={runDays}
                           />
@@ -2663,7 +2510,7 @@ export default function ProgrammeRunSection({
                       title={
                         selectedRun.isCompleted ||
                         selectedRun.status === "skipped"
-                          ? selectedName
+                          ? (planned?.name ?? "Run")
                           : selectedDay.scheduleType === "lift"
                             ? // Run-scope card, but the day is not a rest day:
                               // Home names it a lift day.
