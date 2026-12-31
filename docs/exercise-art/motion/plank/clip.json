@@ -1,8 +1,9 @@
 {
   "src": "form-art/clips/plank.mp4",
-  "frames": 252,
+  "frames": 328,
+  "breath": 126,
   "fps": 30,
-  "width": 760,
-  "height": 268,
-  "sha256": "5662adce931b5fac11ab7d2b84f700272f4c4981a3c39d121d80fa2ad8759a15"
+  "width": 762,
+  "height": 270,
+  "sha256": "02be7b82d0cabc4b7719ad753570a2532dcdb5a7ed55683a30aaf42040b87425"
 }

@@ -5,6 +5,10 @@ import { heroMotionFor, type HeroMotionSheet } from "./heroMotion";
 export interface FormMotion extends FormMotionFit {
   /** Pictures in one round of the rep. */
   frames: number;
+  /** For a hold: the pictures of one breath, after the round. The round
+   *  begins (frame 0) and ends in the held position, and the breath repeats
+   *  there: going round again would make reps of a hold. */
+  breath?: number;
   /** Pictures a second at the normal speed. "Slower" halves it. */
   fps: number;
   /** A small video (scripts/art/form-clip.ts), or for the lifts made
@@ -31,8 +35,8 @@ export function getFormMotion(exerciseId: string): FormMotion | null {
 
 function motionOf(id: string, fit: FormMotionFit): FormMotion | null {
   if (fit.video) {
-    const { src, frames, fps } = fit.video;
-    return { ...fit, frames, fps, picture: { kind: "video", src } };
+    const { src, ...clip } = fit.video;
+    return { ...fit, ...clip, picture: { kind: "video", src } };
   }
   const sheet = heroMotionFor(`form-art/${id}.webp`);
   return (
@@ -65,13 +69,19 @@ export function frameAt(motion: FormMotion, place: number): number {
   return wrap(Math.round(start + (place - from) * between), frames);
 }
 
+/** A frame's place in the round: a breath is taken in the held position,
+ *  where the round begins. */
+export const inRound = (motion: FormMotion, frame: number): number =>
+  frame < motion.frames ? frame : 0;
+
 /** The place in the rep a frame shows: `frameAt` the other way round. */
 export function placeOf(motion: FormMotion, frame: number): number {
   const { beats, frames } = motion;
+  const at = inRound(motion, frame);
   for (let beat = 0; beat < beats.length; beat++) {
     const next = beats[(beat + 1) % beats.length];
     const between = wrap(next - beats[beat], frames);
-    const past = wrap(frame - beats[beat], frames);
+    const past = wrap(at - beats[beat], frames);
     if (past < between) return beat + past / between;
   }
   return 0;
@@ -82,11 +92,19 @@ export function beatOf(motion: FormMotion, frame: number): number {
   return Math.round(placeOf(motion, frame)) % motion.beats.length;
 }
 
+/** The position a hold is held in, or null for a lift that repeats. */
+export const heldBeat = (motion: FormMotion | null): number | null =>
+  motion?.breath ? beatOf(motion, 0) : null;
+
 /** The moment in a video that shows a frame: its middle, so rounding never
  *  lands on the frame beside it. */
 export const frameTime = (motion: FormMotion, frame: number): number =>
   (frame + 0.5) / motion.fps;
 
-/** The frame a video shows at a moment. */
-export const frameAtTime = (motion: FormMotion, seconds: number): number =>
-  wrap(Math.floor(seconds * motion.fps + 1e-6), motion.frames);
+/** The frame a video shows at a moment. A rep's end is its start again; a
+ *  hold's is the last picture of its breath. */
+export function frameAtTime(motion: FormMotion, seconds: number): number {
+  const { frames, breath, fps } = motion;
+  const frame = Math.floor(seconds * fps + 1e-6);
+  return breath ? Math.min(frame, frames + breath - 1) : wrap(frame, frames);
+}

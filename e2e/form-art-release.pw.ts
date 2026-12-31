@@ -128,8 +128,13 @@ for (const { id, dimensions, cardWidth } of [
             .getByRole("button", { name: "Next frame", exact: true })
             .click();
       }
-      await guide.getByRole("button", { name: "Play", exact: true }).click();
-      if (FORM_MOTION[id]) {
+      const motion = FORM_MOTION[id];
+      // A hold is got into once, so past it there is only starting again.
+      const held = motion?.video?.breath !== undefined;
+      await guide
+        .getByRole("button", { name: held ? "Replay" : "Play", exact: true })
+        .click();
+      if (motion) {
         // A lift with a clip plays the clip in place of its drawings.
         const video = clip.locator("video");
         const time = () =>
@@ -137,6 +142,11 @@ for (const { id, dimensions, cardWidth } of [
         await expect(clip).toHaveAttribute("aria-hidden", "false");
         await expect(image).toHaveCount(0);
         const from = await time();
+        // From the first step: the way down comes before it in the video.
+        if (held)
+          expect(from).toBeGreaterThanOrEqual(
+            motion.beats[0] / motion.video!.fps
+          );
         await expect.poll(time).not.toBe(from);
         await guide.getByRole("button", { name: "Pause", exact: true }).click();
         await expect

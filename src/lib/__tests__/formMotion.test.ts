@@ -15,6 +15,7 @@ import {
   frameAtTime,
   frameTime,
   getFormMotion,
+  heldBeat,
   placeOf,
   type FormMotion,
 } from "../formMotion";
@@ -52,8 +53,9 @@ const LONG_REPS: Readonly<Record<string, number>> = {
   "zottman-curl": 6,
 };
 
-/** Holds: the figure breathes twice while the six steps pass, at the pace of
- *  a calm breath. */
+/** Holds: the figure breathes at the pace of a calm breath, twice while the
+ *  six steps pass or, in one that is got into first, for as long as it is
+ *  watched. */
 const HOLD_SECONDS = 9;
 const HOLDS: ReadonlySet<string> = new Set([
   "l-sit",
@@ -62,6 +64,12 @@ const HOLDS: ReadonlySet<string> = new Set([
   "superman-hold",
   "weighted-plank",
 ]);
+/** The holds that begin somewhere else, and the step each is held on. */
+const HELD_ON: Readonly<Record<string, string>> = {
+  "l-sit": "Hold",
+  plank: "Hold and breathe",
+  "superman-hold": "Hold",
+};
 
 describe("form motion", () => {
   it.each(Object.keys(FORM_MOTION))(
@@ -92,6 +100,40 @@ describe("form motion", () => {
       );
     }
   );
+
+  it("gets into a hold once and stays there", () => {
+    // A hold that went round and round would look like reps of getting up.
+    const breathing = Object.keys(FORM_MOTION).filter(
+      (id) => getFormMotion(id)!.breath
+    );
+    expect(breathing.sort()).toEqual(Object.keys(HELD_ON).sort());
+    for (const id of breathing) {
+      const motion = getFormMotion(id)!;
+      const step = heldBeat(motion)!;
+      expect(getFormBeats(id)![step].label).toBe(HELD_ON[id]);
+      // In and out, at the pace of a calm breath.
+      expect(motion.breath! / motion.fps).toBeCloseTo(4.2);
+      const clip = JSON.parse(
+        readFileSync(`docs/exercise-art/motion/${id}/clip.json`, "utf8")
+      );
+      expect(clip.frames).toBe(motion.frames + motion.breath!);
+      expect(clip.breath).toBe(motion.breath);
+    }
+    expect(heldBeat(getFormMotion("side-plank"))).toBeNull();
+    expect(heldBeat(null)).toBeNull();
+  });
+
+  it("counts every frame of a hold's breath as the held step", () => {
+    const hold = { ...MOTION, breath: 40, beats: [12, 18, 28, 0, 5, 8] };
+    for (const frame of [0, 34, 50, 73]) {
+      expect(placeOf(hold, frame)).toBe(3);
+      expect(beatOf(hold, frame)).toBe(3);
+      expect(frameAtTime(hold, frameTime(hold, frame))).toBe(frame);
+    }
+    // Its end is the end of a breath, not the way down.
+    expect(frameAtTime(hold, 74 / 20)).toBe(73);
+    expect(beatOf(hold, 5)).toBe(4);
+  });
 
   it("plays the deadlift from behind, as its drawings are", () => {
     // Its flipbook, which Home and the Lock Screen use, is from the front.

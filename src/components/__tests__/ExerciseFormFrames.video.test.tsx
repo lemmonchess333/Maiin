@@ -32,6 +32,14 @@ const motion: FormMotion = {
   box: { left: 0.25, top: 0, width: 0.5, height: 1 },
   beats: [30, 40, 50, 0, 10, 20],
 };
+/** A hold: down from the held position (0), low (15 to 25), up again by 40,
+ *  and then one breath, from 60, which repeats. */
+const BREATH = 30;
+const hold: FormMotion = {
+  ...motion,
+  breath: BREATH,
+  beats: [20, 30, 40, 0, 10, 15],
+};
 const beats = Array.from({ length: 6 }, (_, i) => ({
   t: i / 5,
   label: `Position ${i + 1}`,
@@ -58,7 +66,24 @@ const now = (video: HTMLVideoElement) => {
     since === null
       ? 0
       : ((performance.now() - since) / 1000) * video.playbackRate;
-  return (time + played) % (FRAMES / FPS);
+  return video.loop
+    ? (time + played) % (FRAMES / FPS)
+    : Math.min(time + played, (FRAMES + BREATH) / FPS);
+};
+/** A video that does not loop stops on its last frame, and says so. */
+const runOut = (video: HTMLVideoElement) => {
+  const { since } = of(video);
+  if (video.loop || since === null) return;
+  const left = (FRAMES + BREATH) / FPS - now(video);
+  setTimeout(
+    () => {
+      if (of(video).since !== since) return;
+      of(video).time = now(video);
+      of(video).since = null;
+      fireEvent(video, new Event("ended"));
+    },
+    (left / video.playbackRate) * 1000
+  );
 };
 
 beforeEach(() => {
@@ -85,6 +110,11 @@ beforeEach(() => {
   ) {
     return of(this).seeking;
   });
+  vi.spyOn(media, "ended", "get").mockImplementation(function (
+    this: HTMLVideoElement
+  ) {
+    return !this.loop && now(this) >= (FRAMES + BREATH) / FPS;
+  });
   vi.spyOn(media, "currentTime", "get").mockImplementation(function (
     this: HTMLVideoElement
   ) {
@@ -98,6 +128,7 @@ beforeEach(() => {
     seeks.push(Math.floor(time * FPS));
     video.time = time;
     if (video.since !== null) video.since = performance.now();
+    runOut(this);
     video.seeking = true;
     setTimeout(() => {
       video.seeking = false;
@@ -107,7 +138,9 @@ beforeEach(() => {
   vi.spyOn(media, "play").mockImplementation(function (this: HTMLVideoElement) {
     if (refuses)
       return Promise.reject(new DOMException("no tap", "NotAllowedError"));
+    if (this.ended) of(this).time = 0;
     of(this).since ??= performance.now();
+    runOut(this);
     return Promise.resolve();
   });
   vi.spyOn(media, "pause").mockImplementation(function (
@@ -328,6 +361,132 @@ describe("form guide with a video", () => {
     await load();
     await play(300);
     expect(shown()).toBe(clip());
+  });
+
+  describe("of a hold", () => {
+    const cue = () => screen.queryByText(/^Cue|^Pause or drag/)?.textContent;
+
+    it("gets into it once, then breathes there for as long as it is watched", async () => {
+      const steps: number[] = [];
+      await open({
+        motion: hold,
+        compact: true,
+        onStep: (step: number) => steps.push(step),
+      });
+      await load();
+      expect(video()).not.toHaveAttribute("loop");
+      await play(500);
+      expect(cue()).toBe("Pause or drag to read each step.");
+      for (let i = 0; i < 100; i++) {
+        await play(100);
+        // Never the way down, which is before the first step.
+        expect(frame()).toBeGreaterThanOrEqual(20);
+      }
+      expect(steps).toEqual([0, 1, 2, 3]);
+      // Back to the start of the breath each time, and only there.
+      expect(seeks.length).toBeGreaterThan(4);
+      expect(new Set(seeks.slice(1))).toEqual(new Set([FRAMES]));
+      expect(shown()).toBe(clip());
+      // The step stays, so its words can be read.
+      expect(cue()).toBe("Cue 4");
+    });
+
+    it("comes down only when it is stepped to, and Replay gets into it again", async () => {
+      await open({ motion: hold });
+      await load();
+      await play(4000);
+      expect(button("Pause")).toBeInTheDocument();
+      const breathing = frame();
+      expect(breathing).toBeGreaterThan(FRAMES);
+      seeks = [];
+      fireEvent.click(button("Next frame"));
+      await play(1000);
+      // Down from the held position: not through the rest of a breath, nor in
+      // one jump.
+      expect(frame()).toBe(10);
+      expect(Math.max(...seeks)).toBe(10);
+      expect(seeks.length).toBeGreaterThan(2);
+      fireEvent.click(button("Replay"));
+      await play(400);
+      expect(frame()).toBeGreaterThan(20);
+      expect(frame()).toBeLessThan(30);
+      await play(4000);
+      expect(frame()).toBeGreaterThanOrEqual(FRAMES);
+      fireEvent.click(button("Pause"));
+      expect(button("Replay")).toBeInTheDocument();
+    });
+
+    it("starts again from the first step though a drag's last frame is still on its way", async () => {
+      await open({ motion: hold, autoPlay: false });
+      await load();
+      const track = screen.getByTestId("form-frames-scrubber");
+      fireEvent.keyDown(track, { key: "End" });
+      fireEvent.click(button("Replay"));
+      for (let i = 0; i < 40; i++) await play(100);
+      expect(seeks).toEqual([20, 15, 20, FRAMES]);
+    });
+
+    it("goes on breathing when the speed changes just as a breath ends", async () => {
+      await open({ motion: hold });
+      await load();
+      await play(3000);
+      // The end has come, and the video has not said so yet.
+      act(() => {
+        of(video()).time = (FRAMES + BREATH) / FPS;
+        of(video()).since = null;
+      });
+      seeks = [];
+      fireEvent.click(button("Slower playback"));
+      expect(seeks).toEqual([FRAMES]);
+      await play(300);
+      expect(frame()).toBeGreaterThan(FRAMES);
+    });
+
+    it("goes on breathing when the guide is opened again", async () => {
+      const guide = (active: boolean) => (
+        <ExerciseFormFrames
+          name="Plank"
+          beats={beats}
+          motion={hold}
+          active={active}
+        />
+      );
+      const view = await open({ motion: hold });
+      await load();
+      await play(4000);
+      view.rerender(guide(false));
+      view.rerender(guide(true));
+      await act(async () => {});
+      await load();
+      view.container
+        .querySelectorAll("img")
+        .forEach((image) => fireEvent.load(image));
+      for (let i = 0; i < 20; i++) {
+        await play(100);
+        expect(frame()).toBeGreaterThanOrEqual(FRAMES);
+      }
+      expect(shown()).toBe(clip());
+    });
+
+    it("waits on its drawing when the phone will not play it", async () => {
+      refuses = true;
+      const view = await open({ motion: hold });
+      const pass = async (ms: number) => {
+        view.container
+          .querySelectorAll("img")
+          .forEach((image) => fireEvent.load(image));
+        await play(ms);
+      };
+      await load();
+      for (let i = 0; i < 12; i++) await pass(1200);
+      expect(shown()).toHaveAttribute("alt", "Squat, Position 4");
+      // A tap plays it: no phone refuses that one.
+      refuses = false;
+      fireEvent.click(button("Replay"));
+      await pass(400);
+      expect(shown()).toBe(clip());
+      expect(frame()).toBeLessThan(30);
+    });
   });
 
   it("stays on the drawings under Reduce Motion, and never asks for it", async () => {

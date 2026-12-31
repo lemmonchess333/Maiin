@@ -167,6 +167,7 @@ the owner looks at each batch moving before the next one is paid for.
 | 10, 30 December 2026 | Straight-Arm Pulldown, T-Bar Row, Donkey Calf Raise                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 5, two redone, and one in code    | $1.05  |
 | 11, 30 December 2026 | Sled Push/Pull                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 5, none redone, joined in code    | $1.05  |
 | 12, 31 December 2026 | Plank, Side Plank, Weighted Plank, L-Sit, Superman Hold                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | none, drawn in code               | $0     |
+| 13, 31 December 2026 | Plank, L-Sit, Superman Hold: getting into the hold                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 3, none redone, joined in code    | $0.63  |
 
 What batch 2's redone takes had wrong, none of it caught by the script's
 own check: two came back zoomed in a little, a skull crusher dipped before
@@ -274,12 +275,22 @@ Batch 12 is the holds, and with it every exercise with drawings moves. A clip
 would make a hold look like reps, so the figure only breathes, 1.7 seconds in
 and 2.5 out, twice in a round: the belly, ribs and back move a few pixels and
 the hands, feet, bars and floor do not move at all. Each held drawing is bent
-in code to do it. The plank's knees-down step, the L-sit's raise and the
-Superman's lift still change from one drawing to the next, as they did in the
-guide's steps, with each drawing breathing while it shows. Pack a hold with
-`--hold`: at the usual settings its small moves were lost between key frames,
+in code to do it. Pack a hold with `--hold`: at the usual settings its small moves were lost between key frames,
 and the body stood still for five frames and jumped on the sixth. An even
 breath is worth measuring, since a few stills do not show that.
+
+Batch 13 is the way into three of them, which until then changed from one
+drawing to the next: the plank's knees leave the floor, the L-sit's legs rise
+and the Superman lifts off the mat. One clip each. Going round and round made
+reps of getting up, so the guide plays up into the hold once and then repeats
+one breath there, kept at the clip's end (`form-clip.ts --breath 126`); the way
+down is only seen by stepping to it, and Replay starts again. The figure rests on
+its own drawings and eases out of and into them, so some frames are made up
+between two of Google's. That smeared the sled where its feet cross. Here the
+limbs move side by side, and an L-sit frame left out and made again from the two
+beside it came out as it was drawn. Google's purple is a shade less blue than the
+drawings', so it is corrected, and the first and last frames of a move are blended
+with the drawing they leave or reach.
 
 A lift whose drawing must change first carries `blocked` with the reason,
 and `form-clips.py` refuses it. None does now. Every machine and cable lift's
@@ -287,7 +298,7 @@ stack was looked at on 24 December 2026, and rises as it should.
 
 `form-clips.json` lists the other 128, the most certain first, each with
 its first and last drawing, the clip's shape and a prompt each way. The
-pairs were picked by looking at the drawings (23 December 2026). Six are
+pairs were picked by looking at the drawings (23 December 2026). Three are
 drawn in code and not made from prompts, with the reason beside each.
 `formClips.test.ts` keeps the list whole when an exercise is added.
 
@@ -302,7 +313,7 @@ its end. Look at every clip all the same: it cannot see a face or a third
 arm. One take of the 73 lifts that are not blocked is 175 clips, about
 9 minutes of video and $36.75; of all 118, 282 clips, 14 minutes and $59.22.
 
-**Sizes.** A video is 78 to 502 KB, 215 KB on average over the 134 there are:
+**Sizes.** A video is 78 to 653 KB, 222 KB on average over the 134 there are:
 29 MB in all. A flipbook is 646 KB on average, and one
 as smooth as the video would be 1.2 to 2 MB and 60 MB in memory.
 

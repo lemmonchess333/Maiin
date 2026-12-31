@@ -9440,6 +9440,12 @@ barbell curl and the front squat among them. No phone has played one:
 - [ ] **Low Power Mode.** Turn it on and open the front squat's guide.
       Passing: it moves, or steps through its drawings; never one still
       picture. Tap Next, then Play. Passing: it moves.
+- [ ] **A hold is got into once.** Open the plank's guide and watch for 20
+      seconds, then the L-sit's and the Superman's (31 December 2026).
+      Passing: the figure gets into position once, then stays there and
+      breathes with no blink or pause between breaths. Tap Next: it comes
+      down. Tap Replay: it gets into position again. In Low Power Mode it
+      does the same, or stops on the hold's drawing.
 
 ## The muscle map's man (23 December 2026)
 

@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { beatOf, frameAt, placeOf, type FormMotion } from "@/lib/formMotion";
+import {
+  beatOf,
+  frameAt,
+  inRound,
+  placeOf,
+  type FormMotion,
+} from "@/lib/formMotion";
 import { sheetPosition } from "@/lib/heroMotion";
 import { useClipVideo } from "@/hooks/useClipVideo";
 import { useOnScreen } from "@/hooks/useOnScreen";
@@ -98,6 +104,11 @@ export function useFormClip({
   useEffect(() => {
     if (!motion || sheet || !moving || step) return;
     let request = 0;
+    // In the hold already: breathe there, or it would play coming down.
+    if (motion.breath && frame.current === 0) {
+      frame.current = motion.frames;
+      showVideo();
+    }
     const from = frame.current;
     const stop = playVideo(slow ? 0.5 : 1);
     const tick = () => {
@@ -116,7 +127,17 @@ export function useFormClip({
       window.cancelAnimationFrame(request);
       stop();
     };
-  }, [motion, sheet, moving, step, slow, playVideo, videoFrame, endRest]);
+  }, [
+    motion,
+    sheet,
+    moving,
+    step,
+    slow,
+    showVideo,
+    playVideo,
+    videoFrame,
+    endRest,
+  ]);
 
   // A flipbook is moved frame by frame, and so is a step in either.
   useEffect(() => {
@@ -169,6 +190,7 @@ export function useFormClip({
     if (!motion) return;
     if (!ready || !seen) return restOn(beat);
     const { frames } = motion;
+    frame.current = inRound(motion, frame.current);
     const gap = (motion.beats[beat] - frame.current) * direction;
     const between = ((gap % frames) + frames) % frames;
     if (between === 0) return restOn(beat);

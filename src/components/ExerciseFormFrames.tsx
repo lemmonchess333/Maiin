@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { joinFacts } from "@/utils/formatters";
 import type { FormBeat } from "@/lib/formGuides";
 import type { FormArtFraming } from "@/lib/formArtFraming";
-import type { FormMotion } from "@/lib/formMotion";
+import { heldBeat, type FormMotion } from "@/lib/formMotion";
 import { sheetSize } from "@/lib/heroMotion";
 
 interface Props {
@@ -94,7 +94,6 @@ export default function ExerciseFormFrames({
   const ready = (frame: number) => Boolean(loaded[frame]);
   const currentReady = ready(index);
   const nextReady = ready(next);
-  const sequenceEnd = !loop && index === FRAME_COUNT - 1;
   const sheet = motion?.picture.kind === "sheet" ? motion.picture.sheet : null;
   const {
     ref: clipRef,
@@ -112,6 +111,12 @@ export default function ExerciseFormFrames({
   // A clip still loading holds the first drawing; one that does not load
   // leaves the guide stepping through them.
   const moves = motion !== null && !reducedMotion && !clip.failed;
+  // A hold is got into once. The clip then breathes there until it is
+  // stopped, and the drawings wait there; coming down is there to step to.
+  const held = heldBeat(motion);
+  const holding = held !== null && index >= held;
+  const sequenceEnd =
+    (!loop && index === FRAME_COUNT - 1) || (holding && !(moves && playing));
   const running =
     !moves &&
     complete &&
@@ -349,7 +354,7 @@ export default function ExerciseFormFrames({
                     src={frameUrl(videoSrc)}
                     className="absolute inset-0 size-full object-fill"
                     muted
-                    loop
+                    loop={!motion.breath}
                     playsInline
                     preload="auto"
                     disablePictureInPicture
@@ -431,8 +436,8 @@ export default function ExerciseFormFrames({
             className="mt-1 min-h-10 text-center text-small leading-relaxed text-stage-foreground"
           >
             {/* A moving rep passes a step in half a second, too fast to
-                read its cue. */}
-            {clip.moving
+                read its cue. A hold stays on one. */}
+            {clip.moving && !holding
               ? "Pause or drag to read each step."
               : beats[index].cue}
           </p>
@@ -458,6 +463,7 @@ export default function ExerciseFormFrames({
             onClick={() => {
               if (sequenceEnd) {
                 setIndex(0);
+                clip.restOn(0);
                 setPlaying(true);
               } else {
                 setPlaying((value) => !value);

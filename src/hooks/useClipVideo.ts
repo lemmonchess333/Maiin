@@ -79,27 +79,43 @@ export function useClipVideo(
   }, [src, show]);
 
   /** Play on from the frame it holds. Returns the way to stop it. */
-  const play = useCallback((rate: number) => {
-    const video = ref.current;
-    if (!video) return () => {};
-    let stopped = false;
-    video.playbackRate = rate;
-    video.play()?.catch((error: unknown) => {
-      // Stopping it before it started also rejects, and is not a refusal.
-      if (stopped || (error as Error)?.name !== "NotAllowedError") return;
-      setSettled((now) => now && { ...now, ok: false });
-    });
-    return () => {
-      stopped = true;
-      video.pause();
-    };
-  }, []);
-
-  const frame = useCallback(
-    () =>
-      motion && ref.current ? frameAtTime(motion, ref.current.currentTime) : 0,
+  const play = useCallback(
+    (rate: number) => {
+      const video = ref.current;
+      if (!motion || !video) return () => {};
+      let stopped = false;
+      const start = () =>
+        video.play()?.catch((error: unknown) => {
+          // Stopping it before it started also rejects, and is not a refusal.
+          if (stopped || (error as Error)?.name !== "NotAllowedError") return;
+          setSettled((now) => now && { ...now, ok: false });
+        });
+      // Only a hold comes to an end: a rep's video loops by itself.
+      const breatheAgain = () => {
+        video.currentTime = frameTime(motion, motion.frames);
+        void start();
+      };
+      video.playbackRate = rate;
+      video.addEventListener("ended", breatheAgain);
+      // Told to play at its end, a video starts from its first frame.
+      if (video.ended) breatheAgain();
+      else void start();
+      return () => {
+        stopped = true;
+        video.removeEventListener("ended", breatheAgain);
+        video.pause();
+      };
+    },
     [motion]
   );
+
+  /** The frame on screen, or the one it is on its way to. */
+  const frame = useCallback(() => {
+    if (!motion || !ref.current) return 0;
+    return behind.current
+      ? at.current
+      : frameAtTime(motion, ref.current.currentTime);
+  }, [motion, at]);
 
   return {
     ref,

@@ -1334,8 +1334,13 @@
     },
     {
       "id": "plank",
-      "tier": "still",
-      "note": "Moves, but not from a video: a clip would make a hold look like reps. The figure breathes while it holds and rests on the knees, drawn in code from its own drawings."
+      "tier": 2,
+      "first": "form-frames/plank/1.webp",
+      "last": "form-frames/plank/3.webp",
+      "aspect": "16:9",
+      "down": "A person rests in a forearm plank with both knees on the floor, then straightens both legs and lifts both knees off the floor together: the knees open until both legs are long and straight, the toes stay on the floor and the heels turn upright over them, the hips settle into one straight line from the head to the heels, stops exactly there as in the last picture and goes no further. One single slow, smooth movement with no bounce and no pause. Both forearms, both elbows, both fists, the shoulders and the head stay exactly where they are. Exactly two arms, two legs and two feet; the near leg always stays in front of the far one. Each purple muscle keeps its own shade.",
+      "up": null,
+      "note": "One take, played up into the hold once. There the figure breathes, drawn in code from its own drawing, for as long as the guide is watched; the way down is the same take backwards, for the steps after."
     },
     {
       "id": "side-plank",
@@ -1344,13 +1349,23 @@
     },
     {
       "id": "l-sit",
-      "tier": "still",
-      "note": "Moves, but not from a video: a clip would make a hold look like reps. The figure breathes while it holds, and the legs step up into it, drawn in code from its own drawings."
+      "tier": 2,
+      "first": "form-frames/l-sit/1.webp",
+      "last": "form-frames/l-sit/3.webp",
+      "aspect": "16:9",
+      "down": "A person holds the body up between two low parallel bars on straight arms and lifts both straight legs together, side by side, from pointing down in front to level with the hips: the legs swing up only from the hips, the knees stay straight and the toes point away, stops exactly there as in the last picture and goes no further. One single slow, smooth movement with no bounce and no pause. The head, the chest, the waist and both straight arms stay exactly where they are, and both hands stay closed on the bars. The bars and their feet do not move. Exactly two arms, two legs and two feet. Each purple muscle keeps its own shade.",
+      "up": null,
+      "note": "One take, played up into the hold once. There the figure breathes, drawn in code from its own drawing, for as long as the guide is watched; the way down is the same take backwards, for the steps after."
     },
     {
       "id": "superman-hold",
-      "tier": "still",
-      "note": "Moves, but not from a video: a clip would make a hold look like reps. The figure breathes while it holds, and steps up into it, drawn in code from its own drawings."
+      "tier": 2,
+      "first": "form-frames/superman-hold/1.webp",
+      "last": "form-frames/superman-hold/3.webp",
+      "aspect": "16:9",
+      "down": "A person lies on the front on an exercise mat with both arms stretched out ahead, and lifts both arms, the head, the chest and both legs off the mat together, only a little way: the lower back works and the body bends into a shallow bow, stops exactly there as in the last picture and goes no further. One single slow, smooth movement with no bounce and no pause. The hips and the belly stay on the mat in the same place. Both arms stay straight and beside the head, both legs stay straight. The mat does not move. Exactly two arms, two hands, two legs and two feet. Each purple muscle keeps its own shade.",
+      "up": null,
+      "note": "One take, played up into the hold once. There the figure breathes, drawn in code from its own drawing, for as long as the guide is watched; the way down is the same take backwards, for the steps after."
     },
     {
       "id": "sled-push-pull",
