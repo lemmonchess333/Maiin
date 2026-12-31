@@ -1540,8 +1540,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     keyed: true,
     source: "form-frames/sled-push-pull/1.webp",
     sourceSha256:
-      "bbbc2ffcddbd8ae6d78366412d220605d7a9185613b50e09998cde7b1d581888",
-    sha256: "2ee8a3ed4fc5577be5477c1bf88fcf37dd5bc623abafc9e9ca992ae2acf2937a",
+      "bd047705c08d2f8d0f94942660ba5b17de4540999f09db2b3dab9e34411474c3",
+    sha256: "e403e6afeab43f43d055f091e83ed4df1d078f83fe64d05a4fe4be9e6c970c9e",
     floorX: 0.5,
     floorW: 0.93,
   },

@@ -19,11 +19,11 @@ import {
   type LastSetsOf,
 } from "@/lib/homeHero";
 import type { LiftUnit } from "@/lib/liftLoad";
-import InProgressStrip from "@/components/session/InProgressStrip";
+import ResumeButton from "@/components/session/ResumeButton";
 import EasierLink from "@/components/home/EasierLink";
 import HeroActions from "@/components/home/HeroActions";
 import HeroInProgress from "@/components/home/HeroInProgress";
-import { inProgressMeta } from "@/lib/sessionStanding";
+import { inProgressMeta, standingWords } from "@/lib/sessionStanding";
 import SessionHero from "@/components/home/SessionHero";
 import ReadinessStrip from "@/components/home/ReadinessStrip";
 import type { SessionInProgress } from "@/lib/sessionsInFlight";
@@ -48,7 +48,7 @@ type LiftCardExercise = Partial<PricedExercise> &
  * A finished day has no Start; the hero says so and still opens the day.
  * A skipped lift is not today's: the week lays the next one on the day
  * (`layOutWeek`), and the day card keeps the skip with its Restore. A workout already under way offers Resume in
- * Start's place (`InProgressStrip`).
+ * Start's place (`HeroInProgress`, and `ResumeButton` on the compact card).
  *
  * The photograph is the day's kind of session (`liftPhoto`), and the line
  * under the title is its lead lift as the plan asks for it today against
@@ -212,16 +212,16 @@ export default function LiftCTACard({
      before it starts: its muscles, its minutes and last time's weight. */
   const underWay =
     state === "planned" && variant === "hero" ? inProgress : null;
+  /* The compact card says it in its own three lines (RunCTACard says why). */
+  const secondUnderWay =
+    state === "planned" && variant === "compact" && inProgress
+      ? standingWords(inProgress)
+      : null;
 
   const action = underWay ? (
     <HeroInProgress session={underWay} unit={unit} onResume={resume} />
   ) : state === "planned" && inProgress ? (
-    <InProgressStrip
-      session={inProgress}
-      onCard
-      raised={false}
-      onResume={resume}
-    />
+    <ResumeButton session={inProgress} tinted onResume={resume} />
   ) : state === "planned" ? (
     variant === "hero" ? (
       <div className="space-y-3">
@@ -291,7 +291,14 @@ export default function LiftCTACard({
       variant={variant}
       category={underWay ? null : category}
       title={title}
-      meta={underWay ? inProgressMeta(underWay) : meta}
+      meta={
+        underWay
+          ? inProgressMeta(underWay)
+          : secondUnderWay
+            ? secondUnderWay.facts
+            : meta
+      }
+      kicker={secondUnderWay?.state}
       photo={liftPhoto({
         dayType: nextWorkout.dayType,
         title,

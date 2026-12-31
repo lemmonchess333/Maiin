@@ -276,7 +276,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 describe("every map carries the credit", () => {
   const files = sourceFiles(resolve(repoRoot, "src"));
   const builders = files.filter((f) =>
-    /new\s+maplibregl\.Map\s*\(/.test(readFileSync(f, "utf8"))
+    /(?<!function )\bcreateMap\(/.test(readFileSync(f, "utf8"))
   );
 
   it("finds the maps (the scan reaches them)", () => {
@@ -290,6 +290,21 @@ describe("every map carries the credit", () => {
       "src/lib/routeMapImage.ts",
       "src/lib/zoneThumbImage.ts",
     ]);
+  });
+
+  /* A map that found no WebGL2 throws as it is closed, past the run
+     screen's own boundary (createMap.ts). */
+  it("makes and closes every one through createMap.ts", () => {
+    const direct = files.filter((f) => {
+      const src = readFileSync(f, "utf8");
+      return (
+        /new\s+(?:maplibregl\.Map|MapLibreMap)\s*\(/.test(src) ||
+        (builders.includes(f) && /^\s*map\??\.remove\(/m.test(src))
+      );
+    });
+    expect(
+      direct.map((f) => relative(repoRoot, f).replaceAll("\\", "/"))
+    ).toEqual(["src/lib/createMap.ts"]);
   });
 
   /* A map drawn into an image (a run post's map, Soc15 call 5) has no

@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 import { AlertCircle, Mail } from "lucide-react";
-import BootSteps from "@/components/BootSteps";
-import { isNativePlatform } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 
 /** What the sign-in form has to say, for its page to draw (`AccountForm`). */
@@ -98,21 +96,6 @@ export default function AccountFormLead({
                 place to break: a long one ran past the screen at large
                 text. It breaks where it must, and only there. */}
             <span className="[overflow-wrap:anywhere]">{message.text}</span>
-            {/* On the iPhone, what each sign-in step did and how long it
-                took, for a failure nobody can inspect there (bootTrace.ts). */}
-            {isError && isNativePlatform() && (
-              <details
-                className={cn(
-                  "text-left text-xs font-normal",
-                  onDark ? "text-stage-muted" : "text-muted-foreground"
-                )}
-              >
-                <summary className="cursor-pointer">Details</summary>
-                <div className="mt-2">
-                  <BootSteps onDark={onDark} />
-                </div>
-              </details>
-            )}
           </div>
         </div>
       )}

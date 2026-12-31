@@ -1,13 +1,13 @@
 /**
  * What the app has done since it started, for the moment it does not get
- * past its startup spinner.
+ * past its startup spinner, or a sign-in, a purchase or a scan fails.
  *
  * The first TestFlight builds (1.2.0 (7) and (8), 2026-11-08) held the
  * spinner on a phone, with no Mac to attach Safari's inspector and nothing
  * on screen to say why. Each step of starting up names itself here, and an
- * uncaught error or rejected promise is kept beside them; BootStallNotice
- * shows the list under the spinner once starting has taken too long, so a
- * screenshot says which step never finished.
+ * uncaught error or rejected promise is kept beside them. The last of them
+ * go with every critical error report (errorReporting.ts) and /diagnostics
+ * lists them; no screen a person uses shows them (owner, 30 December 2026).
  *
  * Pure and dependency-free: firebaseApp.ts and main.tsx write to it before
  * anything else loads, and it must never pull Firestore into the login

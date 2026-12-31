@@ -547,112 +547,118 @@ describe("recovering coaching and checkpoint durability", () => {
     }
   );
 
-  it.each(["legacy", "invalid", "mismatched"] as const)(
-    "offers an honest uncoached continuation for a %s planned snapshot",
+  it.each(["never saved", "invalid", "mismatched"] as const)(
+    "carries on with the coaching when the session's own place is %s",
     async (kind) => {
       const template = RUN_TEMPLATES.find((t) => t.type === "tempo")!;
+      const planMetadata = {
+        ...freeformPlanMetadata("race_prep"),
+        scheduledRunId: "original-planned-slot",
+        plannedTemplateId: template.id,
+        plannedTemplateType: "tempo" as const,
+        actualTemplateId: template.id,
+        matchedPlanExact: true,
+        matchedPlanType: true,
+      };
       const seed = saveInterruptedRun("active", {
         activityType: "tempo",
         autoPause: false,
         segments,
         target: { type: "pace", value: 300 },
-        planMetadata: {
-          ...freeformPlanMetadata("race_prep"),
-          scheduledRunId: "original-planned-slot",
-          plannedTemplateId: template.id,
-          plannedTemplateType: "tempo",
-          actualTemplateId: template.id,
-          matchedPlanExact: true,
-          matchedPlanType: true,
-        },
+        planMetadata,
       });
       const checkpoint =
-        kind === "legacy"
+        kind === "never saved"
           ? undefined
           : kind === "invalid"
             ? null
             : { ...seed.playerCheckpoint!, signature: "changed structure" };
+      // 45 s in: the warm-up is a minute long.
       expect(
         writeStoredRun("recording-test", {
           ...seed,
+          accumulatedSeconds: 45,
           playerCheckpoint: checkpoint,
         })
       ).toBe(true);
+      h.timer.elapsed = 45;
       h.gps.points = seed.points;
       render(tree());
-      expect(
-        screen.getByText(/Session guidance couldn’t be restored/)
-      ).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Resume run" })).toBeNull();
+      expect(screen.queryByText(/without coaching/i)).toBeNull();
       await act(async () =>
-        fireEvent.click(
-          screen.getByRole("button", { name: "Continue without coaching" })
-        )
+        fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
       );
       expect(
-        screen.getByText(/Continuing without coaching/)
+        screen.getByText(segments[0].label, {
+          selector: "p.text-h3.font-bold",
+        })
       ).toBeInTheDocument();
-      expect(document.querySelector("p.text-h3.font-bold")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Finish" }));
       const payload = JSON.parse(
         screen.getByTestId("finish-payload").textContent!
       );
       expect(payload.points).toEqual(seed.points);
-      expect(payload.workPortion).toBeNull();
-      expect(payload.runConfig.activityType).toBe("freerun");
-      expect(payload.runConfig.target).toEqual({ type: "none" });
-      expect(payload.runConfig.paceAlerts).toBe(false);
-      expect(payload.runConfig.segments).toBeUndefined();
-      expect(payload.runConfig.planMetadata).toMatchObject({
-        scheduledRunId: "original-planned-slot",
-        plannedTemplateId: template.id,
-        actualTemplateId: null,
-        matchedPlanExact: false,
-        matchedPlanType: false,
-      });
+      expect(payload.runConfig.activityType).toBe("tempo");
+      expect(payload.runConfig.segments).toEqual(segments);
+      expect(payload.runConfig.planMetadata).toMatchObject(planMetadata);
     }
   );
 
+  it("does not judge the session's pace by a place worked out from the clock", async () => {
+    const seed = saveInterruptedRun("active", {
+      activityType: "tempo",
+      autoPause: false,
+      segments,
+    });
+    // Ten minutes in, past the warm-up, with nothing to say which step.
+    writeStoredRun("recording-test", { ...seed, playerCheckpoint: undefined });
+    h.timer.elapsed = 600;
+    h.gps.points = seed.points;
+    render(tree());
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    const payload = JSON.parse(
+      screen.getByTestId("finish-payload").textContent!
+    );
+    expect(payload.workPortion).toBeNull();
+    expect(payload.runConfig.segments).toEqual(segments);
+  });
+
   it.each([
     { activityType: "intervals" as const, place: "treadmill" as const },
-    {
-      activityType:
-        "treadmill" as unknown as StoredRun["config"]["activityType"],
-    },
     { activityType: "manual" as const },
-  ])(
-    "keeps non-GPS input on an uncoached legacy continuation: %j",
-    async (mode) => {
-      const seed = saveInterruptedRun("active", {
-        ...mode,
-        segments,
-        autoPause: false,
-      });
-      expect(
-        writeStoredRun("recording-test", {
-          ...seed,
-          playerCheckpoint: undefined,
-          points: [],
-        })
-      ).toBe(true);
-      render(tree());
-      await act(async () =>
-        fireEvent.click(
-          screen.getByRole("button", { name: "Continue without coaching" })
-        )
-      );
-      const manual = mode.activityType === "manual";
-      expect(
-        screen.getByRole("textbox", {
-          name: manual ? "Distance covered" : "Distance from treadmill",
-        })
-      ).toBeInTheDocument();
-      expect(h.gpsCalls).not.toContain("start");
-      expect(
-        screen.getByRole("button", { name: "Pause run" })
-      ).toBeInTheDocument();
-    }
-  );
+  ])("keeps typed distance on a resumed run without GPS: %j", async (mode) => {
+    const seed = saveInterruptedRun("active", {
+      ...mode,
+      segments,
+      autoPause: false,
+    });
+    expect(
+      writeStoredRun("recording-test", {
+        ...seed,
+        playerCheckpoint: undefined,
+        points: [],
+      })
+    ).toBe(true);
+    render(tree());
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
+    );
+    expect(
+      screen.getByRole("textbox", {
+        name:
+          mode.activityType === "manual"
+            ? "Distance covered"
+            : "Distance from treadmill",
+      })
+    ).toBeInTheDocument();
+    expect(h.gpsCalls).not.toContain("start");
+    expect(
+      screen.getByRole("button", { name: "Pause run" })
+    ).toBeInTheDocument();
+  });
 
   it.each([
     { activityType: "easy", locked: false },

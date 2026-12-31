@@ -693,6 +693,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [37, 45, 57, 1, 15, 32],
     video: { src: "form-art/clips/skull-crushers.mp4", frames: 71, fps: 20 },
   },
+  "sled-push-pull": {
+    box: { left: 0.0348, top: 0.2262, width: 0.9209, height: 0.5036 },
+    beats: [0, 50, 106, 238, 283, 337],
+    video: { src: "form-art/clips/sled-push-pull.mp4", frames: 374, fps: 60 },
+  },
   "smith-bench-press": {
     box: { left: 0.1403, top: 0.1259, width: 0.7111, height: 0.7585 },
     beats: [2, 9, 31, 40, 54, 69],

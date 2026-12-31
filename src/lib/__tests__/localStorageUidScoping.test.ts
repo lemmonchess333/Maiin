@@ -82,8 +82,6 @@ const DEVICE_SCOPED: Record<string, string> = {
     "a capture spec's switch that turns the first-visit guide on in an automated browser, planted before the account it films exists; the app only reads it",
   "tropos-health-runs-sample":
     "a capture spec's switch that shows the web's sample of runs from Apple Health in an automated browser (healthRunSample.ts), planted before the account it films exists; the app only reads it",
-  "tropos-step-details":
-    "a developer's switch that shows the iPhone-only step list (StepDetails) on the web preview too; a device's setting for the preview loop, about no account, and the app only reads it",
   "tropos.onboarding.draft.signedOut":
     "setup's answers given before there is an account (A6): Save your plan makes the account at setup's end, so they belong to no uid until then; they move to the new account's own key the moment it exists, and are dropped when the account already has a plan, when any other account appears, on sign-out, and after two days (signedOutDraft.ts)",
   "tropos.setupSave":

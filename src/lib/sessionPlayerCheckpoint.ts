@@ -108,3 +108,64 @@ export function validateSessionPlayerCheckpoint(
   }
   return checkpoint;
 }
+
+/** Where a resumed run's session stands, and whether that is known. */
+export interface ResumePlace {
+  readonly checkpoint: SessionPlayerCheckpoint;
+  /** False for a place worked out from the run's totals: its steps are close
+   *  to where they were, and too rough to judge the session's pace by. */
+  readonly exact: boolean;
+}
+
+/**
+ * The session's place for a run being resumed, so its coaching always
+ * carries on: the place saved with the run or, without one that can be
+ * read, the step an even pace over the run so far would be in. A run closed
+ * in its first second has no saved place and is at its first step; it used
+ * to be offered back only "without coaching" (owner, 30 December 2026).
+ *
+ * A saved place a little past the run's own totals is held to them: the
+ * trace is stored rounded, so its distance can come back a metre short of a
+ * step that had just begun.
+ */
+export function resumePlace(
+  saved: unknown,
+  segments: readonly SessionSegment[],
+  elapsed: number,
+  distance: number,
+  distanceMode: SessionDistanceMode = "gps"
+): ResumePlace {
+  const signature = sessionPlayerSignature(segments, distanceMode);
+  const read = parseSessionPlayerCheckpoint(saved);
+  if (read && read.signature === signature && read.index <= segments.length) {
+    return {
+      exact: true,
+      checkpoint: {
+        ...read,
+        segmentStarts: read.segmentStarts.map((anchor) => ({
+          elapsed: Math.min(anchor.elapsed, elapsed),
+          distance: Math.min(anchor.distance, distance),
+        })),
+      },
+    };
+  }
+
+  // Under a second in, there is no pace to go by yet.
+  const metresPerSecond = elapsed >= 1 ? distance / elapsed : 0;
+  const segmentStarts: SessionAnchor[] = [{ elapsed: 0, distance: 0 }];
+  let at = 0;
+  for (const { target } of segments) {
+    if (target.kind === "duration") at += Math.max(0, target.seconds);
+    else if (target.meters > 0) at += target.meters / metresPerSecond;
+    if (at > elapsed) break;
+    segmentStarts.push({
+      elapsed: at,
+      distance: Math.min(distance, at * metresPerSecond),
+    });
+  }
+  const index = segmentStarts.length - 1;
+  return {
+    exact: index === 0,
+    checkpoint: { version: 1, signature, index, segmentStarts },
+  };
+}

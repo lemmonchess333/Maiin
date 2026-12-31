@@ -427,6 +427,39 @@ describe("RunCTACard — an interval session's rest", () => {
     expect(screen.getByRole("button", { name: "Resume run" })).toBeVisible();
   });
 
+  /* The owner's phone, 30 December 2026: the run under way drew a panel of
+     its own inside the day's second card, twice the card's height, and the
+     card went two-toned round it when pressed. */
+  it("the day's second card says a run under way in its own three lines", () => {
+    const navigate = vi.fn();
+    const { container } = render(
+      <RunCTACard
+        unit="km"
+        variant="compact"
+        dose="20 min"
+        todayRun={runDay("easy_20", "easy")}
+        startTarget="/run"
+        navigate={navigate}
+        inProgress={{
+          sport: "run",
+          name: "Easy 20",
+          sets: null,
+          elapsedSeconds: 72,
+          resumeTarget: "/run?resume=1",
+        }}
+      />
+    );
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(container).toHaveTextContent("In progress");
+    expect(container).toHaveTextContent("Easy 20");
+    expect(container).toHaveTextContent("1:12");
+    expect(container).not.toHaveTextContent(/Also today|20 min/);
+    // Pressing the card moves it a hair; its colour stays one.
+    expect(container.innerHTML).not.toMatch(/active:bg-/);
+    fireEvent.click(screen.getByRole("button", { name: "Resume Easy 20" }));
+    expect(navigate).toHaveBeenLastCalledWith("/run?resume=1");
+  });
+
   it("keeps its full name where the line says something else", () => {
     render(
       <RunCTACard

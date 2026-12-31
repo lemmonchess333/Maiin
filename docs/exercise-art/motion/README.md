@@ -165,6 +165,7 @@ the owner looks at each batch moving before the next one is paid for.
 | 8, 29 December 2026  | Deadlift, Trap Bar Deadlift, Burpees, Walking Dumbbell Lunges, Box Jumps, Jump Rope, Spin Bike, Turkish Get-Up, Man Maker, Swimming                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 60, for these and three held back | $12.60 |
 | 9, 30 December 2026  | Muscle-Ups, Bicycle Crunch, Zottman Curl, Elliptical, Assault Bike, Pec Deck, Reverse-Grip Cable Pushdown                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 29, and three refused             | $6.09  |
 | 10, 30 December 2026 | Straight-Arm Pulldown, T-Bar Row, Donkey Calf Raise                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 5, two redone, and one in code    | $1.05  |
+| 11, 30 December 2026 | Sled Push/Pull                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 5, none redone, joined in code    | $1.05  |
 
 What batch 2's redone takes had wrong, none of it caught by the script's
 own check: two came back zoomed in a little, a skull crusher dipped before
@@ -258,14 +259,24 @@ say in the prompt which parts keep their colour. The pulldown was made again
 when its new drawings had left out the helping purple at the waist: set a
 redrawn exercise's colours against its list of muscles before paying for it.
 
+Batch 11 is the sled, one exercise with a push and a pull in it. Both stay on
+the spot: the push is four strides with the sled still in the picture, and the
+mat has faint lines that slide back under the planted foot, or the man looks
+like he is running into a wall. The figure fades out and in between the two
+halves while the sled and the mat stay. It runs six seconds at 60 frames a
+second, every one a frame that was drawn: frames made up in between smeared
+where the feet cross. The six
+[drawings](../releases/2026-12-30-sled/README.md) have the lines too, each
+where the video has them at that step.
+
 A lift whose drawing must change first carries `blocked` with the reason,
 and `form-clips.py` refuses it. None does now. Every machine and cable lift's
 stack was looked at on 24 December 2026, and rises as it should.
 
 `form-clips.json` lists the other 128, the most certain first, each with
 its first and last drawing, the clip's shape and a prompt each way. The
-pairs were picked by looking at the drawings (23 December 2026). Six stay
-drawings, five holds and the sled, with the reason beside each.
+pairs were picked by looking at the drawings (23 December 2026). Five stay
+drawings, the holds, with the reason beside each.
 `formClips.test.ts` keeps the list whole when an exercise is added.
 
 ```
@@ -279,8 +290,8 @@ its end. Look at every clip all the same: it cannot see a face or a third
 arm. One take of the 73 lifts that are not blocked is 175 clips, about
 9 minutes of video and $36.75; of all 118, 282 clips, 14 minutes and $59.22.
 
-**Sizes.** A video is 78 to 425 KB, 212 KB on average over the 128 there are:
-27 MB in all. A flipbook is 646 KB on average, and one
+**Sizes.** A video is 78 to 502 KB, 214 KB on average over the 129 there are:
+28 MB in all. A flipbook is 646 KB on average, and one
 as smooth as the video would be 1.2 to 2 MB and 60 MB in memory.
 
 The runner (`run-easy`) was made from one clip with its drawing as both the

@@ -18,8 +18,6 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult,
   signInWithCredential,
   fetchSignInMethodsForEmail,
   updateProfile as updateAuthProfile,
@@ -40,7 +38,7 @@ import {
   getGoogleCredentialNative,
   getAppleSignInNative,
 } from "@/lib/nativeAuth";
-import { setErrorReportingUid } from "./errorReporting";
+import { captureError, setErrorReportingUid } from "./errorReporting";
 import { readString, writeString } from "@/lib/localStore";
 import {
   applyTheme,
@@ -135,31 +133,6 @@ async function firestore() {
    starts nothing: that person is about to see Login, which reads no
    documents. A failed load is the post-auth call's to meet again. */
 if (hasSignedInOnThisDevice()) void firestore().catch(() => {});
-
-/* ================================
-   OAUTH TRANSPORT (popup vs redirect)
-================================ */
-
-/** True on mobile browsers, where signInWithPopup is unreliable (iOS Safari
- *  storage partitioning kills the popup→opener channel) so the OAuth flows
- *  redirect instead. Desktop keeps the popup. */
-function preferAuthRedirect(): boolean {
-  if (typeof navigator === "undefined") return false;
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-}
-
-/** A popup failure that should transparently retry as a redirect (blocked /
- *  unsupported / SDK internal-error), NOT a deliberate user cancel
- *  (popup-closed-by-user) which stays silent. */
-function isRecoverablePopupError(err: unknown): boolean {
-  const code = (err as { code?: string } | null)?.code ?? "";
-  return (
-    code === "auth/popup-blocked" ||
-    code === "auth/cancelled-popup-request" ||
-    code === "auth/internal-error" ||
-    code === "auth/operation-not-supported-in-this-environment"
-  );
-}
 
 /* ================================
    USER PROFILE TYPE — decomposed into sub-interfaces
@@ -1132,23 +1105,51 @@ const WATCH_CLEANUP_RETRY_MS = 400;
  * the caller holds the account back. Stops retrying once the account
  * changes again, so a stale attempt can never bind the wrong account.
  */
-/** Firebase's half of a native sign-in, timed for the step list a failed
- *  sign-in can show (bootTrace.ts). */
-async function traceSignIn<T>(work: Promise<T>): Promise<T> {
-  const started = Date.now();
-  traceBoot("Firebase: signing in");
-  try {
-    const result = await work;
-    traceBoot(`Firebase: signed in after ${Date.now() - started} ms`);
-    return result;
-  } catch (error) {
-    const code =
-      (error as { code?: unknown })?.code ??
-      (error instanceof Error ? error.message : String(error));
-    traceBoot(
-      `Firebase: failed after ${Date.now() - started} ms (${String(code)})`
-    );
-    throw error;
+/** The waits before a sign-in the network dropped is sent again. */
+const SIGN_IN_WAITS_MS = [600, 1800];
+
+/**
+ * Firebase's half of a sign-in, sent again by itself when the network drops
+ * it, and timed for the error report (bootTrace.ts). On the iPhone the app
+ * has just come back from Google's or Apple's own screen, and the first
+ * request on a connection iOS closed meanwhile fails at once with the
+ * network fine (owner's phone, 30 December 2026).
+ */
+async function signInThroughDrops<T>(send: () => Promise<T>): Promise<T> {
+  let dropped: unknown = null;
+  for (let tries = 0; ; tries++) {
+    const started = Date.now();
+    traceBoot("Firebase: signing in");
+    try {
+      const result = await send();
+      traceBoot(`Firebase: signed in after ${Date.now() - started} ms`);
+      return result;
+    } catch (error) {
+      const code =
+        (error as { code?: unknown })?.code ??
+        (error instanceof Error ? error.message : String(error));
+      traceBoot(
+        `Firebase: failed after ${Date.now() - started} ms (${String(code)})`
+      );
+      if (code === "auth/network-request-failed") {
+        dropped = error;
+        if (tries < SIGN_IN_WAITS_MS.length) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, SIGN_IN_WAITS_MS[tries])
+          );
+          continue;
+        }
+        if (error instanceof Error)
+          captureError(error, "network", { surface: "signIn" });
+        throw error;
+      }
+      /* Apple's answer can be used once. When the dropped request did reach
+         Firebase, the next is refused as a second use, which says nothing
+         to the person: what happened is that the network dropped it. */
+      throw dropped && code === "auth/missing-or-invalid-nonce"
+        ? dropped
+        : error;
+    }
   }
 }
 
@@ -1625,7 +1626,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string) => {
       await revokeOutgoingAccountDeviceState();
-      await signInWithEmailAndPassword(auth, email, password);
+      await signInThroughDrops(() =>
+        signInWithEmailAndPassword(auth, email, password)
+      );
       clearEmailChange();
     },
     [revokeOutgoingAccountDeviceState]
@@ -1744,34 +1747,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const credential = await getGoogleCredentialNative();
       traceBoot("Google: account chosen");
       await revokeOutgoingAccountDeviceState();
-      const cred = await traceSignIn(signInWithCredential(auth, credential));
+      const cred = await signInThroughDrops(() =>
+        signInWithCredential(auth, credential)
+      );
       await finishOAuthSignIn(cred, "google");
       return;
     }
     const provider = new GoogleAuthProvider();
     await revokeOutgoingAccountDeviceState();
-    /* Mobile browsers block signInWithPopup — iOS Safari's storage
-       partitioning kills the popup→opener channel, so the popup throws
-       auth/internal-error (what surfaced on phones as "Sign-in is
-       temporarily unavailable"). Firebase's own guidance is redirect on
-       mobile. Since the app is served from its own authDomain
-       (…firebaseapp.com), the redirect handler is same-origin, so ITP
-       doesn't break it. Desktop keeps the popup (no full reload). The
-       redirect resolves on return via the getRedirectResult effect below. */
-    if (preferAuthRedirect()) {
-      await signInWithRedirect(auth, provider);
-      return;
-    }
-    try {
-      const cred = await signInWithPopup(auth, provider);
-      await finishOAuthSignIn(cred, "google");
-    } catch (err) {
-      if (isRecoverablePopupError(err)) {
-        await signInWithRedirect(auth, provider);
-        return;
-      }
-      throw err;
-    }
+    /* A popup on every browser, phones included. A redirect comes back with
+       nobody signed in and no error unless the page is on the auth domain:
+       browsers keep the two sites' storage apart, and the web app is on
+       GitHub Pages (the owner's iPhone, 30 December 2026: "just reloads"). */
+    const cred = await signInWithPopup(auth, provider);
+    await finishOAuthSignIn(cred, "google");
   }, [finishOAuthSignIn, revokeOutgoingAccountDeviceState]);
 
   const signInWithApple = useCallback(async () => {
@@ -1780,7 +1769,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { credential, displayName } = await getAppleSignInNative();
       traceBoot("Apple: account chosen");
       await revokeOutgoingAccountDeviceState();
-      const cred = await traceSignIn(signInWithCredential(auth, credential));
+      const cred = await signInThroughDrops(() =>
+        signInWithCredential(auth, credential)
+      );
       // The name Apple shares on the first sign-in, kept before the new
       // profile is made from the account. Never over a name it has.
       if (displayName && !cred.user.displayName) {
@@ -1797,58 +1788,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     provider.addScope("email");
     provider.addScope("name");
     await revokeOutgoingAccountDeviceState();
-    // Same mobile-popup problem as Google — redirect on mobile web.
-    if (preferAuthRedirect()) {
-      await signInWithRedirect(auth, provider);
-      return;
-    }
-    try {
-      const cred = await signInWithPopup(auth, provider);
-      await finishOAuthSignIn(cred, "apple");
-    } catch (err) {
-      if (isRecoverablePopupError(err)) {
-        await signInWithRedirect(auth, provider);
-        return;
-      }
-      throw err;
-    }
+    const cred = await signInWithPopup(auth, provider);
+    await finishOAuthSignIn(cred, "apple");
   }, [finishOAuthSignIn, revokeOutgoingAccountDeviceState]);
-
-  /* Complete a mobile-web OAuth redirect. signInWithRedirect navigates the
-     page away; on return the SDK restores the pending credential here. New
-     users get their profile doc created via finishOAuthSignIn exactly like
-     the popup path (onAuthStateChanged only READS a profile — it would set
-     null for a brand-new OAuth user whose doc doesn't exist yet). Runs once
-     on mount; a null result means there was no pending redirect.
-
-     Not inside the iPhone app: it signs in natively (nativeAuth.ts) and
-     never redirects, and its Auth has no popup/redirect resolver
-     (firebaseApp.ts), so asking throws auth/argument-error on every
-     launch, which errorReporting then files as a real error. */
-  useEffect(() => {
-    if (isNativePlatform()) return;
-    let cancelled = false;
-    getRedirectResult(auth)
-      .then((result) => {
-        if (cancelled || !result) return;
-        const method =
-          result.providerId && result.providerId.includes("apple")
-            ? "apple"
-            : "google";
-        return finishOAuthSignIn(result, method);
-      })
-      .catch((err) => {
-        traceBoot(
-          `Redirect result: ${err instanceof Error ? err.message : String(err)}`
-        );
-        logger.error("[AuthProvider] OAuth redirect sign-in failed", err);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // finishOAuthSignIn is a stable useCallback, so this still fires once
-    // per app boot — but the dependency is now declared, not suppressed.
-  }, [finishOAuthSignIn]);
 
   const resetPassword = useCallback(async (email: string) => {
     /* Routed through the server callable, NOT the client
