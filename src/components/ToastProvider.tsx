@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Toaster } from "sonner";
 import { TOAST_DURATION_MS } from "@/lib/toastDurations";
 import { RUN_CONTROLS_VAR, SHEET_CLEARANCE_VAR } from "@/lib/toastClearance";
@@ -25,9 +26,10 @@ const ABOVE_RUN_CONTROLS = `calc(var(${RUN_CONTROLS_VAR}, 0px) + 8px)`;
 const TOAST_BOTTOM = `max(${ABOVE_TAB_BAR}, ${ABOVE_RUN_CONTROLS}, ${ABOVE_SHEET})`;
 
 export function ToastProvider() {
-  useSheetClearance();
+  const toasts = useRef<HTMLDivElement>(null);
+  useSheetClearance(toasts);
   return (
-    <>
+    <div ref={toasts} className="contents">
       <style>{`
         /* A toast floats over the page and goes, so it is glass (DS6
            step 4, DESIGN_GUIDE §14o): the card's colour over a static blur
@@ -223,6 +225,6 @@ export function ToastProvider() {
         }}
         closeButton
       />
-    </>
+    </div>
   );
 }

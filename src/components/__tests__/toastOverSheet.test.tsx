@@ -41,7 +41,6 @@ function sheet(top: number, state: "open" | "closed" = "open") {
 afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
-  document.documentElement.style.removeProperty(SHEET_CLEARANCE_VAR);
 });
 
 describe("how far above the screen's bottom an open sheet stands", () => {
@@ -59,7 +58,7 @@ describe("how far above the screen's bottom an open sheet stands", () => {
 
 describe("the toasts while a sheet is open", () => {
   it("stand above the sheet, and above the tab bar with none open", async () => {
-    render(<ToastProvider />);
+    const { container } = render(<ToastProvider />);
     for (const key of ["offset", "mobileOffset"]) {
       const bottom = (toaster.props?.[key] as { bottom: string }).bottom;
       // The higher of the tab bar's clearance and the sheet's.
@@ -69,16 +68,21 @@ describe("the toasts while a sheet is open", () => {
       // And clear of a live run's buttons, which are no sheet.
       expect(bottom, key).toContain(`var(${RUN_CONTROLS_VAR}, 0px)`);
     }
-    const root = document.documentElement;
-    expect(root.style.getPropertyValue(SHEET_CLEARANCE_VAR)).toBe("");
+    const host = container.firstElementChild as HTMLElement;
+    expect(host.style.getPropertyValue(SHEET_CLEARANCE_VAR)).toBe("");
     const open = sheet(window.innerHeight - 600);
     document.body.append(open);
     await waitFor(() =>
-      expect(root.style.getPropertyValue(SHEET_CLEARANCE_VAR)).toBe("600px")
+      expect(host.style.getPropertyValue(SHEET_CLEARANCE_VAR)).toBe("600px")
     );
+    // Never on the root, where the whole page would inherit it: writing it
+    // there restyled every element as each sheet opened and closed.
+    expect(
+      document.documentElement.style.getPropertyValue(SHEET_CLEARANCE_VAR)
+    ).toBe("");
     open.setAttribute("data-state", "closed");
     await waitFor(() =>
-      expect(root.style.getPropertyValue(SHEET_CLEARANCE_VAR)).toBe("")
+      expect(host.style.getPropertyValue(SHEET_CLEARANCE_VAR)).toBe("")
     );
   });
 
