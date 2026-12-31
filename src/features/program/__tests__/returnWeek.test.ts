@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   comeBack,
   addDays,
+  away,
   follow,
   halfRunner,
   idsOf,
@@ -19,9 +20,11 @@ import {
   noDateRunner,
   openOn,
   plannedFrom,
+  raceIn,
   rebuildOn,
   seasonDay,
   seasonMornings,
+  startSeason,
   tenKRunner,
   typeOf,
   type ReturnRunner,
@@ -29,7 +32,12 @@ import {
 } from "@/test/runReturns";
 import type { ScheduledRunDay } from "../programTypes";
 import { trialWaits, type ComingBack, type DatedRun } from "../layoffDetection";
-import { noLongerThanReplaced, onReturn, returnWeekOf } from "../returnWeek";
+import {
+  firstHardBack,
+  noLongerThanReplaced,
+  onReturn,
+  returnWeekOf,
+} from "../returnWeek";
 import { rollRunWeeks } from "../weekRollover";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 
@@ -302,6 +310,54 @@ describe("back near the race (A1)", () => {
   });
 });
 
+/* A race on a Monday has the week before it end the day before the race. The
+   hard session a return moves later landed there: a sharpener of fast 400s on
+   the Sunday, for someone back on the Thursday. */
+describe("back in the week before a Monday race", () => {
+  const WEEKS = 10;
+  const RACE = seasonDay(WEEKS + 1);
+  const isHard = (id: string) => ["tempo", "intervals"].includes(typeOf(id));
+  const runners = (["5k", "10k", "half"] as const).flatMap((distance) =>
+    [3, 4].map((runs) => ({ distance, runs }))
+  );
+  it.each(runners)(
+    "$distance on $runs runs and 2 lifts: no faster session on the day before",
+    ({ distance, runs }) => {
+      const mornings = seasonMornings(
+        {
+          ...halfRunner(),
+          answers: {
+            ...raceIn(WEEKS, distance, runs),
+            raceTargetDate: RACE,
+            primaryGoal: "general",
+            trainingActivity: "both",
+            daysPerWeek: 2,
+          },
+        },
+        WEEKS
+      );
+      let sessions = 0;
+      for (let from = 0; from < 10; from++)
+        for (let days = 6; days <= 11; days++) {
+          const lastRun = seasonDay(8, 3 + from);
+          const back = addDays(lastRun, days);
+          if (mondayOf(back) !== seasonDay(WEEKS)) continue;
+          const week = comeBack(mornings, lastRun, days).at.state.runDays!;
+          for (const { date, userOverride, templateId } of week) {
+            if (!isHard(userOverride ?? templateId)) continue;
+            sessions++;
+            expect(date! < addDays(RACE, -1), `${lastRun}, ${days} days`).toBe(
+              true
+            );
+          }
+        }
+      // Some of these weeks do keep their session, on a day clear of it.
+      expect(sessions).toBeGreaterThan(0);
+    },
+    60_000
+  );
+});
+
 describe("the first weeks back after missed runs (A2)", () => {
   const tenK = seasonMornings(tenKRunner(), 9);
   const keepFit = seasonMornings(noDateRunner(), 12);
@@ -464,7 +520,9 @@ describe("the first run back, and what a return may add", () => {
   ] as const;
   const minutesOf = (id: string) =>
     RUN_TEMPLATES.find((t) => t.id === id)!.estimatedDuration;
-  const isHard = (id: string) => ["tempo", "intervals"].includes(typeOf(id));
+  // B6: a long run with race pace in it is one of its week's hard days.
+  const isHard = (id: string) =>
+    ["tempo", "intervals"].includes(typeOf(id)) || /^long_\d+k_h?mp$/.test(id);
 
   it.each(RETURNS)(
     "%s: the first run back is an easy one of 50 minutes at most, whatever day it is",
@@ -677,5 +735,89 @@ describe("a plan nobody stopped running", () => {
   ] as const)("%s says nothing of a return", (_, who: ReturnRunner, weeks) => {
     for (const { state } of seasonMornings(who, weeks).values())
       expect(state.runPlan?.comingBack).toBeUndefined();
+  });
+});
+
+describe("the first hard session back (F3)", () => {
+  const day = (
+    date: string,
+    templateId: string,
+    over: Partial<ScheduledRunDay> = {}
+  ): ScheduledRunDay => ({
+    id: date,
+    date,
+    weekKey: mondayOf(date),
+    dayIndex: 0,
+    templateId,
+    type: typeOf(templateId),
+    ...over,
+  });
+  const plan = (
+    runDays: ScheduledRunDay[],
+    daysOff = 28,
+    history: ScheduledRunDay[] = []
+  ) => ({
+    runPlan: { comingBack: returning(daysOff) },
+    runDays,
+    runWeekHistory: [{ runDays: history }],
+  });
+  const easy = day("2027-03-02", "easy_30");
+  const tempo = day("2027-03-09", "tempo_20");
+  const later = day("2027-03-12", "5x1k");
+
+  it("is the first tempo or interval session since the return, and only that", () => {
+    const state = plan([easy, tempo, later]);
+    expect(
+      [easy, tempo, later].map((run) => firstHardBack(state, run))
+    ).toEqual([false, true, false]);
+  });
+
+  it("is read from the week before too", () => {
+    expect(firstHardBack(plan([later], 28, [tempo]), later)).toBe(false);
+  });
+
+  it("is the next one when the first was skipped", () => {
+    const skipped = { ...tempo, status: "skipped" as const };
+    expect(firstHardBack(plan([skipped, later]), later)).toBe(true);
+  });
+
+  it("is none after a shorter break, before the return, or on a time trial", () => {
+    expect(firstHardBack(plan([tempo], 20), tempo)).toBe(false);
+    expect(firstHardBack(null, tempo)).toBe(false);
+    const before = day("2027-01-26", "tempo_20");
+    expect(firstHardBack(plan([before]), before)).toBe(false);
+    const trial = day("2027-03-09", "time_trial_5k");
+    expect(firstHardBack(plan([trial]), trial)).toBe(false);
+  });
+
+  it.each([
+    ["a half marathoner off for three weeks", halfRunner(18, 4), 5, 21],
+    ["a marathoner off for six weeks", marathonRunner(24, 5), 6, 42],
+    ["a plan with no race date, four weeks off", noDateRunner(), 6, 28],
+  ])("%s: comes weeks on, and is run by feel once", (_, who, week, off) => {
+    const from = seasonDay(week);
+    const back = addDays(from, off);
+    let at = away(
+      follow(startSeason(who), seasonDay(1), from),
+      from,
+      back,
+      "opened"
+    );
+    const byFeel: string[] = [];
+    const hard: string[] = [];
+    for (let on = back; on < addDays(back, 63); on = addDays(on, 1)) {
+      at = openOn(at, on);
+      const [run] = plannedFrom(at, on);
+      if (run?.date === on) {
+        const id = run.userOverride ?? run.templateId;
+        if (["tempo", "intervals"].includes(typeOf(id))) hard.push(on);
+        if (firstHardBack(at.state, run)) byFeel.push(on);
+      }
+      at = follow(at, on, addDays(on, 1));
+    }
+    expect(hard.length).toBeGreaterThan(1);
+    // Two easy weeks first, at the least (`easyWeeks`).
+    expect(hard[0] >= addDays(back, 14)).toBe(true);
+    expect(byFeel).toEqual([hard[0]]);
   });
 });

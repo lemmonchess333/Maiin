@@ -7,6 +7,9 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import IconButton from "@/components/ui/IconButton";
 import SectionHeading from "@/components/ui/SectionHeading";
 import SectionLabel from "@/components/ui/SectionLabel";
+import PortionFigures from "@/components/nutrition/PortionFigures";
+import FigureField, { FigureTrio } from "./FigureField";
+import FoodNameField from "./FoodNameField";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { validateFoodEntry } from "@/lib/foodValidation";
@@ -26,6 +29,7 @@ import {
   formatCalories,
   formatMacro,
 } from "@/utils/formatNutrition";
+import { joinFacts } from "@/utils/formatters";
 import type { FoodFavourite, RecipeInput } from "@/hooks/useFoodFavourites";
 
 type SaveResult = "saved" | "taken" | "failed";
@@ -58,6 +62,13 @@ const MANUAL_EMPTY = {
   fat: "",
   fiber: "",
 };
+
+const MANUAL_FIGURES = [
+  { key: "calories", label: "Calories", unit: CALORIE_UNIT },
+  { key: "protein", label: "Protein", unit: "g" },
+  { key: "carbs", label: "Carbs", unit: "g" },
+  { key: "fat", label: "Fat", unit: "g" },
+] as const;
 
 const QTY_STEP = 0.5;
 const MIN_QTY = 0.5;
@@ -115,6 +126,12 @@ export default function RecipeBuilderSheet({
     description: string;
     onConfirm: () => void;
   } | null>(null);
+  /* Refusals are said where the figure or the name is, not in a toast over
+     the sheet: the name the last save was refused for, and the figures of
+     one serving or of a typed ingredient. */
+  const [taken, setTaken] = useState<string | null>(null);
+  const [manualBlocked, setManualBlocked] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<string | null>(null);
   const pending = useRef(false);
 
   const parsedServings = parsePositive(servingsRaw);
@@ -278,20 +295,16 @@ export default function RecipeBuilderSheet({
   const atLimit = rows.length >= MAX_RECIPE_INGREDIENTS;
 
   const appendIngredient = (ingredient: RecipeIngredient) => {
-    if (atLimit) {
-      toast.error(
-        `Recipes can hold up to ${MAX_RECIPE_INGREDIENTS} ingredients.`,
-        { id: "recipe-ingredient-limit" }
-      );
-      return;
-    }
+    if (atLimit) return;
     haptic("light");
+    setBlocked(null);
     setRows((prev) => [...prev, { id: makeId(), base: ingredient, qty: 1 }]);
     setSearchQuery("");
   };
 
   const stepQty = (id: string, delta: number) => {
     haptic("light");
+    setBlocked(null);
     setRows((prev) =>
       prev.map((row) => {
         if (row.id !== id) return row;
@@ -306,6 +319,7 @@ export default function RecipeBuilderSheet({
 
   const removeRow = (id: string) => {
     haptic("light");
+    setBlocked(null);
     setRows((prev) => prev.filter((r) => r.id !== id));
   };
 
@@ -345,7 +359,7 @@ export default function RecipeBuilderSheet({
     };
     const verdict = validateFoodEntry(ing);
     if (verdict.kind === "blocked") {
-      toast.error(verdict.reason, { id: "recipe-manual-validation-error" });
+      setManualBlocked(verdict.reason);
       return;
     }
     if (verdict.kind === "warn") {
@@ -359,6 +373,32 @@ export default function RecipeBuilderSheet({
     commitAdd();
   };
 
+  const manualFigure = ({
+    key,
+    label,
+    unit,
+  }: (typeof MANUAL_FIGURES)[number]) => (
+    <FigureField
+      key={key}
+      id={`recipe-manual-${key}`}
+      type="text"
+      large={key === "calories"}
+      label={label}
+      ariaLabel={`${label} (${unit})`}
+      unit={unit}
+      value={manual[key]}
+      invalid={parseNonNegativeOrZero(manual[key]) === null}
+      describedBy={
+        manualInvalid || manualBlocked ? "recipe-manual-error" : undefined
+      }
+      disabled={saving}
+      onChange={(value) => {
+        setManualBlocked(null);
+        setManual((m) => ({ ...m, [key]: value }));
+      }}
+    />
+  );
+
   const canSave =
     !!name.trim() && servingsValid && cookedValid && rows.length > 0 && !saving;
 
@@ -370,9 +410,7 @@ export default function RecipeBuilderSheet({
       const handler = andLog && onSaveAndLog ? onSaveAndLog : onSave;
       const result = await handler(input);
       if (result === "taken") {
-        toast.error(`${input.name} is already in your pantry.`, {
-          id: "recipe-name-taken",
-        });
+        setTaken(input.name);
         return;
       }
       if (result === "failed") {
@@ -401,7 +439,7 @@ export default function RecipeBuilderSheet({
     const serving = scaleRecipePortion(recipe, { kind: "servings", count: 1 });
     const verdict = validateFoodEntry(serving);
     if (verdict.kind === "blocked") {
-      toast.error(verdict.reason, { id: "recipe-validation-error" });
+      setBlocked(verdict.reason);
       return;
     }
     const input: RecipeInput = {
@@ -447,79 +485,61 @@ export default function RecipeBuilderSheet({
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-4">
           {/* Recipe name + servings / cooked weight */}
           <div className="space-y-3">
-            <div className="space-y-2">
-              <label
-                htmlFor="recipe-name"
-                className="text-sm font-medium text-muted-foreground"
-              >
-                Recipe name
-              </label>
-              <input
-                id="recipe-name"
+            <FoodNameField
+              id="recipe-name"
+              label="Recipe name"
+              value={name}
+              onChange={setName}
+              taken={taken}
+              placeholder="e.g. Turkey chilli"
+              disabled={saving}
+            />
+            <div className="grid grid-cols-2 items-end gap-3">
+              <FigureField
+                id="recipe-servings"
                 type="text"
-                value={name}
-                placeholder="e.g. Turkey chilli"
-                maxLength={FOOD_NAME_MAX}
+                label="Servings"
+                placeholder=""
+                value={servingsRaw}
+                invalid={!servingsValid}
+                describedBy={
+                  servingsValid ? undefined : "recipe-servings-error"
+                }
                 disabled={saving}
-                onChange={(e) => setName(e.target.value)}
-                className="ds-input px-3 py-3 text-base"
+                onChange={(value) => {
+                  setBlocked(null);
+                  setServingsRaw(value);
+                }}
+              />
+              <FigureField
+                id="recipe-cooked-weight"
+                type="text"
+                label="Cooked weight"
+                ariaLabel="Cooked weight (g)"
+                unit="g"
+                placeholder="Optional"
+                value={cookedWeightRaw}
+                invalid={!cookedValid}
+                describedBy={cookedValid ? undefined : "recipe-cooked-error"}
+                disabled={saving}
+                onChange={setCookedWeightRaw}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="min-w-0 space-y-2">
-                <label
-                  htmlFor="recipe-servings"
-                  className="text-sm font-medium text-muted-foreground"
-                >
-                  Servings
-                </label>
-                <input
-                  id="recipe-servings"
-                  type="text"
-                  inputMode="decimal"
-                  aria-invalid={!servingsValid || undefined}
-                  value={servingsRaw}
-                  disabled={saving}
-                  onChange={(e) => setServingsRaw(e.target.value)}
-                  className="ds-input px-3 py-3 text-base font-mono tabular-nums"
-                />
-              </div>
-              <div className="min-w-0 space-y-2">
-                <label
-                  htmlFor="recipe-cooked-weight"
-                  className="text-sm font-medium text-muted-foreground"
-                >
-                  Cooked weight
-                </label>
-                <div className="relative">
-                  <input
-                    id="recipe-cooked-weight"
-                    type="text"
-                    inputMode="decimal"
-                    aria-label="Cooked weight (g)"
-                    aria-invalid={!cookedValid || undefined}
-                    value={cookedWeightRaw}
-                    placeholder="Optional"
-                    disabled={saving}
-                    onChange={(e) => setCookedWeightRaw(e.target.value)}
-                    className="ds-input py-3 pl-3 pr-10 text-base font-mono tabular-nums"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
-                  >
-                    g
-                  </span>
-                </div>
-              </div>
-            </div>
             {!servingsValid && (
-              <p role="alert" className="text-sm text-destructive-strong">
+              <p
+                id="recipe-servings-error"
+                role="alert"
+                className="text-sm text-destructive-strong"
+              >
                 Enter between 1 and {MAX_RECIPE_SERVINGS} servings.
               </p>
             )}
             {!cookedValid && (
-              <p role="alert" className="text-sm text-destructive-strong">
+              <p
+                id="recipe-cooked-error"
+                role="alert"
+                className="text-sm text-destructive-strong"
+              >
                 Enter a cooked weight between 1 and 50,000 g.
               </p>
             )}
@@ -545,40 +565,40 @@ export default function RecipeBuilderSheet({
             </div>
           </div>
 
-          {/* Live nutrition breakdown */}
-          <Card tone="flat" size="compact" className="space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <SectionLabel as="span">Per serving</SectionLabel>
-              <span className="text-xs text-muted-foreground font-mono tabular-nums">
-                Pot: {formatCalories(wholePot.calories)} {CALORIE_UNIT}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="inline-flex items-baseline gap-1">
-                <span className="font-figure tabular-nums text-lg font-bold text-foreground">
-                  {formatCalories(perServing.calories)}
-                </span>{" "}
-                <span className="text-sm font-medium text-muted-foreground">
-                  {CALORIE_UNIT}
+          {/* What a serving comes to, once there is something in the pot. */}
+          {rows.length > 0 && (
+            <Card tone="flat" className="space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <SectionLabel as="span">Per serving</SectionLabel>
+                <span className="text-xs text-muted-foreground">
+                  Pot: {formatCalories(wholePot.calories)} {CALORIE_UNIT}
                 </span>
-              </span>
-              <span className="text-xs text-muted-foreground font-mono tabular-nums">
-                P {formatMacro(perServing.protein)}g · C{" "}
-                {formatMacro(perServing.carbs)}g · F{" "}
-                {formatMacro(perServing.fat)}g
-                {perServing.fiber > 0 && (
-                  <> · Fibre {formatMacro(perServing.fiber)}g</>
-                )}
-              </span>
-            </div>
-            {per100g && (
-              <p className="text-xs text-muted-foreground font-mono tabular-nums">
-                Per 100 g: {formatCalories(per100g.calories)} {CALORIE_UNIT} · P{" "}
-                {formatMacro(per100g.protein)}g · C {formatMacro(per100g.carbs)}
-                g · F {formatMacro(per100g.fat)}g
-              </p>
-            )}
-          </Card>
+              </div>
+              <PortionFigures figures={perServing} macroText={formatMacro} />
+              {(perServing.fiber > 0 || per100g) && (
+                <div className="space-y-1 text-xs text-muted-foreground">
+                  {perServing.fiber > 0 && (
+                    <p>Fibre {formatMacro(perServing.fiber)}g</p>
+                  )}
+                  {per100g && (
+                    <p>
+                      {joinFacts([
+                        `Per 100 g: ${formatCalories(per100g.calories)} ${CALORIE_UNIT}`,
+                        `P ${formatMacro(per100g.protein)}g`,
+                        `C ${formatMacro(per100g.carbs)}g`,
+                        `F ${formatMacro(per100g.fat)}g`,
+                      ])}
+                    </p>
+                  )}
+                </div>
+              )}
+              {blocked && (
+                <p role="alert" className="text-sm text-destructive-strong">
+                  {blocked}
+                </p>
+              )}
+            </Card>
+          )}
 
           {/* Ingredients search + manual entry */}
           <div className="space-y-3">
@@ -609,27 +629,33 @@ export default function RecipeBuilderSheet({
                 type="text"
                 aria-label="Search ingredients"
                 value={searchQuery}
-                placeholder="Search your pantry or food library"
+                placeholder="Search My foods or the food library"
                 disabled={saving || atLimit}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="ds-input py-3 pl-9 pr-3 text-base"
               />
             </div>
 
+            {atLimit && (
+              <p className="text-xs text-muted-foreground">
+                A recipe holds up to {MAX_RECIPE_INGREDIENTS} ingredients.
+              </p>
+            )}
+
             {searchQuery.trim().length >= 2 && (
-              <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+              <div className="overflow-hidden rounded-2xl bg-card surface-flat">
                 {searchResults.length > 0 ? (
                   searchResults.map(({ key, source, ingredient }) => (
                     <div
                       key={key}
-                      className="flex items-center justify-between gap-3 px-3 py-2"
+                      className="row-divider flex items-center justify-between gap-3 px-4 py-2 [--row-start:16px]"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-foreground truncate">
                           {ingredient.name}
                         </p>
-                        <p className="text-xs text-muted-foreground font-mono tabular-nums truncate">
-                          {source === "pantry" ? "Pantry · " : ""}
+                        <p className="text-xs text-muted-foreground truncate">
+                          {source === "pantry" ? "My foods · " : ""}
                           {ingredient.servingSize} ·{" "}
                           {formatCalories(ingredient.calories)} {CALORIE_UNIT} ·
                           P {formatMacro(ingredient.protein)}g
@@ -667,12 +693,12 @@ export default function RecipeBuilderSheet({
             )}
 
             {manualOpen && (
-              <div className="rounded-xl border border-border/60 bg-muted/30 p-3 space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="col-span-2 space-y-1">
+              <div className="space-y-3 rounded-2xl bg-card p-4 surface-flat">
+                <div className="space-y-3">
+                  <div className="space-y-1">
                     <label
                       htmlFor="recipe-manual-name"
-                      className="text-xs font-medium text-muted-foreground"
+                      className="block text-sm text-muted-foreground"
                     >
                       Ingredient name
                     </label>
@@ -689,10 +715,10 @@ export default function RecipeBuilderSheet({
                       className="ds-input px-3 py-2 text-base"
                     />
                   </div>
-                  <div className="col-span-2 space-y-1">
+                  <div className="space-y-1">
                     <label
                       htmlFor="recipe-manual-serving"
-                      className="text-xs font-medium text-muted-foreground"
+                      className="block text-sm text-muted-foreground"
                     >
                       Amount in pot
                     </label>
@@ -712,39 +738,18 @@ export default function RecipeBuilderSheet({
                       className="ds-input px-3 py-2 text-base"
                     />
                   </div>
-                  {(
-                    [
-                      ["calories", "Calories", CALORIE_UNIT],
-                      ["protein", "Protein", "g"],
-                      ["carbs", "Carbs", "g"],
-                      ["fat", "Fat", "g"],
-                    ] as const
-                  ).map(([field, label, unit]) => (
-                    <div key={field} className="space-y-1">
-                      <label
-                        htmlFor={`recipe-manual-${field}`}
-                        className="text-xs font-medium text-muted-foreground"
-                      >
-                        {label} ({unit})
-                      </label>
-                      <input
-                        id={`recipe-manual-${field}`}
-                        type="text"
-                        inputMode="decimal"
-                        value={manual[field]}
-                        placeholder="0"
-                        disabled={saving}
-                        onChange={(e) =>
-                          setManual((m) => ({ ...m, [field]: e.target.value }))
-                        }
-                        className="ds-input px-3 py-2 text-base font-mono tabular-nums"
-                      />
-                    </div>
-                  ))}
+                  {MANUAL_FIGURES.slice(0, 1).map(manualFigure)}
+                  <FigureTrio>
+                    {MANUAL_FIGURES.slice(1).map(manualFigure)}
+                  </FigureTrio>
                 </div>
-                {manualInvalid && (
-                  <p role="alert" className="text-xs text-destructive-strong">
-                    Enter 0 or more.
+                {(manualInvalid || manualBlocked) && (
+                  <p
+                    id="recipe-manual-error"
+                    role="alert"
+                    className="text-sm text-destructive-strong"
+                  >
+                    {manualInvalid ? "Enter 0 or more." : manualBlocked}
                   </p>
                 )}
                 <Button
@@ -760,17 +765,20 @@ export default function RecipeBuilderSheet({
 
             {/* Added ingredients list */}
             {rows.length > 0 ? (
-              <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+              <div className="overflow-hidden rounded-2xl bg-card surface-flat">
                 {rows.map((row, index) => {
                   const ing = resolvedIngredients[index];
                   return (
-                    <div key={row.id} className="px-3 py-3 space-y-2">
+                    <div
+                      key={row.id}
+                      className="row-divider space-y-2 px-4 py-3 [--row-start:16px]"
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-foreground truncate">
                             {ing.name}
                           </p>
-                          <p className="text-xs text-muted-foreground font-mono tabular-nums truncate">
+                          <p className="text-xs text-muted-foreground truncate">
                             {ing.servingSize ? `${ing.servingSize} · ` : ""}
                             {formatCalories(ing.calories)} {CALORIE_UNIT} · P{" "}
                             {formatMacro(ing.protein)}g · C{" "}
@@ -796,7 +804,7 @@ export default function RecipeBuilderSheet({
                             onClick={() => stepQty(row.id, -QTY_STEP)}
                             icon={<Minus className="size-4" />}
                           />
-                          <span className="min-w-10 text-center text-sm font-mono tabular-nums text-foreground">
+                          <span className="min-w-10 text-center text-sm text-foreground">
                             {row.qty}×
                           </span>
                           <IconButton
@@ -821,15 +829,16 @@ export default function RecipeBuilderSheet({
 
           {onDelete && (
             <Button
-              variant="destructive"
+              variant="ghost"
               fullWidth
+              className="text-destructive-strong"
               disabled={saving}
               onClick={() => {
                 haptic("light");
                 onDelete();
               }}
             >
-              Remove from pantry
+              Remove from My foods
             </Button>
           )}
         </div>

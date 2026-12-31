@@ -48,12 +48,14 @@ export const HEALTH_RUNS_COPY = {
   noneYet: `No runs found in Apple Health from the last ${HEALTH_RUN_LOOK_BACK_DAYS} days. Tropos will ask when one arrives.`,
   onNoneYet: "On. New runs are added as they arrive.",
   /** Settings, Apple Health. */
-  settingsHeading: "Runs",
+  settingsName: "Runs",
   settingsLabel: "Add runs from Apple Health",
-  settingsBody:
-    "Runs from your watch or other apps are added to your history as they arrive. One counts in leagues and challenges only when an Apple Watch or iPhone recorded it.",
+  settingsOff: "From your watch and other apps",
+  settingsOn: "Added as they arrive",
+  settingsRule:
+    "Added runs count in leagues and challenges only when an Apple Watch or iPhone recorded them.",
   settingsNotHere: "Not available here",
-  settingsWeb: "Apple Health is read in the Tropos iPhone app.",
+  settingsWeb: "In the Tropos iPhone app",
   settingsSample: "See a sample",
   settingsSampleShown: "The sample is on Home.",
   /** A run's own page. */

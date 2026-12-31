@@ -36,16 +36,15 @@
          service workers' importScripts of firebasejs from www.gstatic.com
          answer to the worker's own policy, not this page's.
 
-         connect-src carries https://raw.githubusercontent.com because
-         src/lib/exerciseDemo.ts fetches the free-exercise-db catalogue
-         and its images from that host for the exercise guide.
-
          https://tiles.openfreemap.org is the basemap (src/lib/basemap.ts):
          MapLibre fetches the style, its TileJSON, the tiles, glyphs and
          sprites from that one origin (connect-src), and img-src covers
          the sprite and raster images. A map style is JSON, not CSS, so
          style-src needs nothing for it. basemap.test.ts holds this list
          to the origin the maps use.
+
+         https://s3.amazonaws.com holds the elevation tiles of the 3D
+         flyover (applyFlyoverTerrain, the same file).
 
          There is no weather host: the phone asks the getCurrentWeather
          callable (*.cloudfunctions.net), which asks MET Norway.
@@ -55,6 +54,10 @@
          GitHub Pages preview): it asks troposfit.com/activity/<id> for the
          post's public figures (src/lib/publicPost.ts). On troposfit.com
          itself that is 'self'.
+
+         connect-src carries two Open Food Facts hosts: world, for a
+         scanned barcode (FoodAnalyzer), and search, for Food's online
+         search (src/lib/offSearch.ts).
 
          img-src carries https://images.openfoodfacts.org for the product
          photo on a barcode result (FoodAnalyzer reads image_url from Open
@@ -94,9 +97,9 @@
         https://*.appspot.com
         https://*.cloudfunctions.net
         https://world.openfoodfacts.org
+        https://search.openfoodfacts.org
         https://tiles.openfreemap.org
         https://s3.amazonaws.com
-        https://raw.githubusercontent.com
         https://www.google-analytics.com
         https://*.google-analytics.com
         https://*.analytics.google.com
@@ -154,9 +157,9 @@
 
     <!-- Barlow (text) + Archivo (stand-alone figures, which replaced
          JetBrains Mono in the brand bake-off) are self-hosted (no Google
-         Fonts CDN). Barlow's five static weights (400 to 800) are declared
-         in src/styles/barlow.css from @fontsource/barlow's files, with
-         size-adjust; Archivo's variable face comes from
+         Fonts CDN). Barlow's four static weights (400 to 700) are declared
+         in src/styles/barlow.css from our own build of the face
+         (scripts/fonts/build-barlow.py); Archivo's variable face comes from
          @fontsource-variable/archivo. Both are imported in src/main.tsx
          and bundled by Vite as hashed, same-origin .woff2 assets.
          Self-hosting removes the third-party request that leaked the
@@ -217,7 +220,7 @@
         focusable="false"
       >
         <path
-          d="M270 256 H754 a20 20 0 0 1 20 20 V386 a20 20 0 0 1 -20 20 H602.6 L512 319.7 L421.4 406 H270 a20 20 0 0 1 -20 -20 V276 a20 20 0 0 1 20 -20 Z"
+          d="M310 256 H714 Q774 256 774 316 V346 Q774 406 714 406 H632 Q606 406 587.2 388 L530.8 334 Q512 316 493.2 334 L436.8 388 Q418 406 392 406 H310 Q250 406 250 346 V316 Q250 256 310 256 Z"
           fill="currentColor"
         />
       </svg>

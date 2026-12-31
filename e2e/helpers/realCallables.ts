@@ -32,6 +32,26 @@ const require = createRequire(import.meta.url);
 export type PlanCallable =
   "completeOnboarding" | "configurePlan" | "applyProgramCommand";
 
+/** The callables a Space's screens send. */
+export type SpaceCallable =
+  "publishSpacePostCallable" | "editSpacePostCallable";
+
+/** The callables a post's photos and maps go through (`photoServer.ts`). */
+export type PhotoCallable = "uploadPhoto" | "readActivityMedia";
+
+/** The callables the moderation page sends. */
+export type ModerationCallable =
+  | "listPendingReports"
+  | "listHiddenContent"
+  | "listRestrictedUsers"
+  | "listModerators"
+  | "setModerator"
+  | "resolveReport"
+  | "decideHiddenContent"
+  | "readReportedActivityMedia"
+  | "liftRestriction"
+  | "removeProfileIdentity";
+
 export const PLAN_CALLABLES: readonly PlanCallable[] = [
   "completeOnboarding",
   "configurePlan",
@@ -216,7 +236,9 @@ async function answer(route: Route, name: string, handler: CallableHandler) {
  */
 export async function routeRealCallables(
   page: Page,
-  names: readonly PlanCallable[] = PLAN_CALLABLES
+  names: readonly (
+    PlanCallable | SpaceCallable | PhotoCallable | ModerationCallable
+  )[] = PLAN_CALLABLES
 ): Promise<void> {
   const exported = require("../../functions/index.js") as Record<
     string,

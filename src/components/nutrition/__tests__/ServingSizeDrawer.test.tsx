@@ -40,23 +40,6 @@ vi.mock("vaul", () => ({
   },
 }));
 
-vi.mock("@/hooks/useMacroPalette", () => ({
-  useMacroPalette: () => ({
-    accent: {
-      nutrition: "#000",
-      protein: "#000",
-      carbs: "#000",
-      fat: "#000",
-    },
-    text: {
-      nutrition: "#000",
-      protein: "#000",
-      carbs: "#000",
-      fat: "#000",
-    },
-  }),
-}));
-
 import { ServingSizeDrawer } from "../ServingSizeDrawer";
 import { setCalorieRingMode } from "@/hooks/useCalorieRingMode";
 
@@ -168,7 +151,8 @@ describe("ServingSizeDrawer — the quantity is typeable", () => {
 
   it("keeps servings as the unit for a food with a real serving size", () => {
     const onConfirm = open({ ...baseFood, unitConfidence: "high" as const });
-    expect(screen.getByText("servings")).toBeInTheDocument();
+    // "serving" at 1, as the diary says it.
+    expect(screen.getByText("serving")).toBeInTheDocument();
     expect(screen.getByLabelText("Servings")).toHaveValue("1");
     fireEvent.change(screen.getByLabelText("Servings"), {
       target: { value: "2.5" },
@@ -209,6 +193,29 @@ describe("ServingSizeDrawer — the quantity is typeable", () => {
     open(per100);
     fireEvent.change(screen.getByLabelText("Grams"), { target: { value: "" } });
     expect(screen.getByText("372")).toBeInTheDocument();
+  });
+});
+
+describe("ServingSizeDrawer: the way out", () => {
+  /* Log food was the only button. Leaving took a swipe or a tap on the dim,
+     which VoiceOver and Switch Control do not offer. */
+  it("has a close button beside the food's name, which logs nothing", () => {
+    const onClose = vi.fn();
+    const onConfirm = vi.fn();
+    render(
+      <ServingSizeDrawer
+        food={{ ...baseFood, servingSize: "30g" }}
+        open
+        onClose={onClose}
+        onConfirm={onConfirm}
+      />
+    );
+    // Named once, with what the figures are for under it.
+    expect(screen.getAllByText("Cornflakes")).toHaveLength(1);
+    expect(screen.getByText("Acme · per 30g")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close sheet" }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });
 

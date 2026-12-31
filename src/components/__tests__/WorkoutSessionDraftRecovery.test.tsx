@@ -105,14 +105,11 @@ import {
 } from "@/features/program/programTypes";
 import { workoutCompletionDayIdentity } from "@/lib/workoutCompletion";
 import { addLocalDays, localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import { openLiftActivity } from "@/lib/liftActivityLink";
 import { listWorkoutDrafts } from "@/hooks/useWorkoutDraft";
 import { resumableWorkout, routineInProgress } from "@/lib/sessionsInFlight";
 import { sessionDayContext } from "@/features/program/sessionDay";
-import {
-  flushQueue,
-  getQueueLength,
-  getFailedWorkoutCompletionCount,
-} from "@/lib/offlineQueue";
+import { flushQueue, getQueueLength, unsyncedCounts } from "@/lib/offlineQueue";
 import {
   doneChip,
   logButton,
@@ -169,16 +166,20 @@ const props = {
       })
   ),
 };
-/** Start fresh deletes the kept sets, so it is asked twice; a second tap in
- *  the first moment does nothing. */
+/** Discard deletes the kept sets, so it is asked twice. */
 function startFresh() {
-  fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard workout…" }));
+  confirmAfterReading("Delete and start fresh");
+}
+
+function confirmAfterReading(name: string) {
   const read = performance.now() + 1000;
   const clock = vi.spyOn(performance, "now").mockReturnValue(read);
-  fireEvent.click(
-    screen.getByRole("button", { name: "Delete and start fresh" })
-  );
-  clock.mockRestore();
+  try {
+    fireEvent.click(screen.getByRole("button", { name }));
+  } finally {
+    clock.mockRestore();
+  }
 }
 
 async function open(
@@ -278,7 +279,7 @@ it("can retry a failed online empty workout after leaving its finish screen", as
   const retained = draft();
   expect(retained.completionPending).toBe(true);
   expect(getQueueLength(h.user.uid)).toBe(1);
-  expect(getFailedWorkoutCompletionCount(h.user.uid)).toBe(1);
+  expect(unsyncedCounts(h.user.uid).failed).toBe(1);
   view.unmount();
   // Global retry needs no old URL or mutable plan/routine reconstruction.
   await act(async () => {
@@ -310,12 +311,15 @@ it("requires an explicit recovery choice and safely leaves the workout on modal 
   const onClose = vi.fn(() => resumed.unmount());
   const resumed = await open({ onClose });
 
-  const prompt = screen.getByRole("dialog", { name: "Resume workout?" });
-  expect(prompt).toHaveAttribute("aria-modal", "true");
-  expect(prompt).toHaveAccessibleDescription(
-    "You left this workout in progress earlier."
-  );
-  expect(within(prompt).getByRole("button", { name: "Resume" })).toHaveFocus();
+  const prompt = screen.getByRole("dialog", { name: /^Resume .+\?$/ });
+  // Nothing behind it can be reached until it is answered.
+  expect(screen.queryByRole("button", { name: "Close workout" })).toBeNull();
+  // How far it got, then the set it goes back to.
+  expect(prompt).toHaveAccessibleDescription(/^1\/\d+ sets · \d+:\d\d/);
+  expect(prompt).toHaveTextContent(/Next · set 2 of \d/);
+  expect(
+    within(prompt).getByRole("button", { name: "Resume workout" })
+  ).toHaveFocus();
   // Mount refreshes the checkpoint timestamp without changing the workout.
   expect(draft()).toEqual({ ...preserved, savedAt: expect.any(Number) });
   const beforeDismissal = draft();
@@ -573,11 +577,137 @@ it("opened from Resume, carries on with the draft without asking", async () => {
   session.unmount();
   await open({ resumeDraft: true });
   expect(
-    screen.queryByRole("dialog", { name: "Resume workout?" })
+    screen.queryByRole("dialog", { name: /^Resume .+\?$/ })
   ).not.toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Edit completed set 1" })
   ).toBeInTheDocument();
+});
+
+it.each(["active", "paused", "expired"])(
+  "opens the right set on a cold Lock Screen tap with an %s rest",
+  async (state) => {
+    const session = await open();
+    fireEvent.click(logButton());
+    fireEvent.click(screen.getByRole("button", { name: "Start rest timer" }));
+    if (state === "paused") {
+      fireEvent.click(
+        screen.getByRole("button", { name: /Rest time remaining/ })
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Pause timer" }));
+    }
+    const saved = draft();
+    session.unmount();
+    localStorage.setItem(
+      "tropos.liftActivity:" + h.user.uid,
+      saved.completionId
+    );
+    const now = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(
+        saved.restStartedAt +
+          (state === "active" ? 500 : saved.restTarget * 1000 + 10_000)
+      );
+    try {
+      expect(await openLiftActivity(h.user.uid, () => true)).toBe(
+        "/routine/audit?resume=1"
+      );
+      await open({ resumeDraft: true });
+      if (state === "expired") {
+        expect(
+          screen.queryByRole("dialog", { name: "Between sets" })
+        ).toBeNull();
+        expect(
+          screen.getByRole("button", { name: /^Log set 2/ })
+        ).toBeInTheDocument();
+      } else {
+        const dial = within(
+          screen.getByRole("dialog", { name: "Between sets" })
+        );
+        expect(
+          dial.getByRole("button", {
+            name: state === "paused" ? "Resume timer" : "Pause timer",
+          })
+        ).toBeInTheDocument();
+      }
+      expect(draft().setLogs).toEqual(saved.setLogs);
+      expect(draft().restStartedAt).toBe(saved.restStartedAt);
+    } finally {
+      now.mockRestore();
+    }
+  }
+);
+
+it("recovers the paused dial and its logged set, even after the old deadline", async () => {
+  const session = await open();
+  fireEvent.click(logButton());
+  const launch = () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: /Rest time remaining/ })
+    );
+    return within(screen.getByRole("dialog", { name: "Between sets" }));
+  };
+  fireEvent.click(screen.getByRole("button", { name: "Start rest timer" }));
+  fireEvent.click(launch().getByRole("button", { name: "Pause timer" }));
+  const frozen = draft();
+  expect(frozen.restPausedAt).toEqual(expect.any(Number));
+  expect(frozen.restSavedSet).toMatchObject({ exIdx: 0, setIdx: 0 });
+  const time = screen.getByRole("timer", {
+    name: "Rest time remaining",
+  }).textContent;
+  session.unmount();
+  const now = vi
+    .spyOn(Date, "now")
+    .mockReturnValue(frozen.restPausedAt + 300000);
+  try {
+    await open({ resumeDraft: true });
+    const resumed = launch();
+    expect(resumed.getByRole("timer")).toHaveTextContent(time!);
+    expect(
+      resumed.getByRole("button", { name: /Set 1 logged.*Edit/ })
+    ).toBeEnabled();
+    fireEvent.click(resumed.getByRole("button", { name: "Resume timer" }));
+    expect(draft().restStartedAt).toBe(frozen.restStartedAt + 300000);
+    expect(draft().restPausedAt).toBeUndefined();
+  } finally {
+    now.mockRestore();
+  }
+});
+
+it("keeps a failed correction in the editor, then updates only the original set", async () => {
+  await open();
+  fireEvent.click(logButton());
+  fireEvent.click(screen.getByRole("button", { name: "Start rest timer" }));
+  const initial = draft();
+  fireEvent.click(screen.getByRole("button", { name: /Rest time remaining/ }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Between sets" })).getByRole(
+      "button",
+      { name: /Set 1 logged.*Edit/ }
+    )
+  );
+  const reps = await screen.findByRole("textbox", { name: "Reps" });
+  fireEvent.change(reps, { target: { value: "6" } });
+  const save = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("Full");
+  });
+  try {
+    save();
+    expect(
+      await screen.findByText(/Couldn’t save this correction/)
+    ).toBeInTheDocument();
+    expect(reps).toHaveValue("6");
+    expect(draft().setLogs).toEqual(initial.setLogs);
+  } finally {
+    full.mockRestore();
+  }
+  save();
+  await waitFor(() => expect(draft().setLogs[0][0].reps).toBe(6));
+  expect(draft().setLogs[0].slice(1)).toEqual(initial.setLogs[0].slice(1));
+  expect(draft().restStartedAt).toBe(initial.restStartedAt);
+  expect(draft().restTarget).toBe(initial.restTarget);
 });
 
 it("control: a corrected completed set survives real remount and reaches the actual saved workout", async () => {
@@ -592,7 +722,7 @@ it("control: a corrected completed set survives real remount and reaches the act
   await waitFor(() => expect(draft()?.setLogs[0][0].reps).toBe(6));
   session.unmount();
   await open();
-  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  fireEvent.click(screen.getByRole("button", { name: "Resume workout" }));
   expect(doneChip("Set 1")).toBeInTheDocument();
   expect(setField("Set 1", "reps")).toHaveValue(6);
   const saved = await finishRemaining();
@@ -610,7 +740,7 @@ it("undoing the only completed set must not resurrect that unperformed set in th
   expect(setField("Set 1", "reps")).toBeEnabled();
   session.unmount();
   await open();
-  const resumed = screen.queryByRole("button", { name: "Resume" });
+  const resumed = screen.queryByRole("button", { name: "Resume workout" });
   if (resumed) fireEvent.click(resumed);
   // Perform only sets 2 and 3: set 1 was explicitly undone and never done.
   logNamedSet("Set 2");
@@ -640,7 +770,7 @@ it("counter-control: Undo persists correctly while a different completed set rem
   );
   session.unmount();
   await open();
-  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  fireEvent.click(screen.getByRole("button", { name: "Resume workout" }));
   expect(doneChip("Set 1")).toBeInTheDocument();
   expect(setField("Set 2", "reps")).toBeEnabled();
 });
@@ -657,9 +787,9 @@ it("keeps entered values before completing the first set", async () => {
   expect(draft().setLogs[0][0]).toMatchObject({ reps: 6, completed: false });
   session.unmount();
   await open({ resumeDraft: true });
-  expect(setField("Set 1", "weight")).toHaveValue(12.5);
+  expect(setField("Set 1", "weight")).toHaveValue("12.5");
   expect(setField("Set 1", "reps")).toHaveValue(6);
-  expect(screen.queryByRole("dialog", { name: "Resume workout?" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /^Resume .+\?$/ })).toBeNull();
 });
 
 it("keeps a note entered before completing any set", async () => {
@@ -736,10 +866,10 @@ it("keeps entered values after undoing the last completion, and Start fresh stil
   });
   session.unmount();
   const resumed = await open();
-  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  fireEvent.click(screen.getByRole("button", { name: "Resume workout" }));
   expect(setField("Set 1", "reps")).toBeEnabled();
   expect(setField("Set 1", "reps")).toHaveValue(6);
-  expect(setField("Set 1", "weight")).toHaveValue(12.5);
+  expect(setField("Set 1", "weight")).toHaveValue("12.5");
   expect(screen.getByRole("textbox", { name: "Exercise notes" })).toHaveValue(
     "Machine pin 4"
   );
@@ -747,7 +877,7 @@ it("keeps entered values after undoing the last completion, and Start fresh stil
   await open();
   startFresh();
   expect(draft()).toBeNull();
-  expect(setField("Set 1", "weight")).toHaveValue(null);
+  expect(setField("Set 1", "weight")).toHaveValue("");
   expect(setField("Set 1", "weight")).toHaveAttribute("placeholder", "0");
   expect(setField("Set 1", "reps")).toHaveValue(8);
   expect(screen.getByRole("textbox", { name: "Exercise notes" })).toHaveValue(
@@ -759,19 +889,19 @@ it("keeps entered values after undoing the last completion, and Start fresh stil
   await waitFor(() => expect(draft()?.setLogs[0][0].reps).toBe(7));
 });
 
-/* Owner, 26 December 2026: one tap on Start fresh, beside Resume, deleted a
+/* Owner, 26 December 2026: one tap on "Start fresh", beside Resume, deleted a
    whole workout. It asks first, and every way out of the question keeps it. */
-it("asks before Start fresh deletes anything, and keeps the workout unless told twice", async () => {
+it("asks before Discard deletes anything, and keeps the workout unless told twice", async () => {
   const session = await open();
   await doFirstSet();
   session.unmount();
   await open();
   const ask = () =>
-    fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard workout…" }));
 
   ask();
   expect(
-    screen.getByRole("alertdialog", { name: "Delete this workout?" })
+    screen.getByRole("alertdialog", { name: /^Delete .+\?$/ })
   ).toHaveTextContent(
     "The set you logged will be deleted. This can’t be undone."
   );
@@ -781,31 +911,149 @@ it("asks before Start fresh deletes anything, and keeps the workout unless told 
 
   fireEvent.click(screen.getByRole("button", { name: "Keep workout" }));
   expect(
-    screen.getByRole("dialog", { name: "Resume workout?" })
+    screen.getByRole("dialog", { name: /^Resume .+\?$/ })
   ).toBeInTheDocument();
   expect(draft()?.setLogs[0][0].completed).toBe(true);
 
   ask();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(
-    screen.getByRole("dialog", { name: "Resume workout?" })
+    screen.getByRole("dialog", { name: /^Resume .+\?$/ })
   ).toBeInTheDocument();
   expect(draft()?.setLogs[0][0].completed).toBe(true);
 
-  // A quick double tap: the red button stands where Start fresh was.
+  // A stray second tap on Discard must leave the draft untouched.
   ask();
   fireEvent.click(
     screen.getByRole("button", { name: "Delete and start fresh" })
   );
   expect(
-    screen.getByRole("alertdialog", { name: "Delete this workout?" })
+    screen.getByRole("alertdialog", { name: /^Delete .+\?$/ })
   ).toBeInTheDocument();
   expect(draft()?.setLogs[0][0].completed).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: "Keep workout" }));
-
-  startFresh();
+  confirmAfterReading("Delete and start fresh");
   expect(draft()).toBeNull();
-  expect(screen.queryByRole("dialog", { name: "Resume workout?" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /^Resume .+\?$/ })).toBeNull();
+});
+
+it.each(["closing", "reopened"])(
+  "protects kept sets from a second tap when the question is %s",
+  async (state) => {
+    const session = await open();
+    await doFirstSet();
+    session.unmount();
+    await open();
+    const ask = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Discard workout…" }));
+    const remove = () =>
+      screen.getByRole("button", { name: "Delete and start fresh" });
+    const start = performance.now();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(start);
+    try {
+      ask();
+      const oldButton = remove();
+      // Read the first question, choose Keep, then tap during its exit.
+      clock.mockReturnValue(start + 1000);
+      fireEvent.click(screen.getByRole("button", { name: "Keep workout" }));
+      clock.mockReturnValue(start + 1040);
+      if (state === "reopened") ask();
+      clock.mockReturnValue(start + 1160);
+      fireEvent.click(state === "closing" ? oldButton : remove());
+      expect(draft()?.setLogs[0][0].completed).toBe(true);
+      if (state === "reopened") {
+        clock.mockReturnValue(start + 2040);
+        fireEvent.click(remove());
+        expect(draft()).toBeNull();
+      }
+    } finally {
+      clock.mockRestore();
+    }
+  }
+);
+
+/* Another workout left half done, as this one is opened over it: two can be
+   under way at once, so none of the answers loses one but Discard. */
+describe("a workout opened over another left unfinished", () => {
+  const push = { draftScope: "programme", dayIndex: 0, dayLabel: "Push A" };
+  const legs = {
+    draftScope: "programme",
+    dayIndex: 1,
+    day: { ...props.day, dayName: "Legs — Quad Focus" },
+    dayLabel: "Legs A",
+  };
+  const kept = () => listWorkoutDrafts(h.user.uid);
+  async function openOver(answer?: string) {
+    const first = await open(push);
+    await doFirstSet();
+    first.unmount();
+    const onResumeOther = vi.fn();
+    const onClose = vi.fn();
+    await open({ ...legs, onResumeOther, onClose });
+    const sheet = screen.getByRole("dialog", { name: "Resume Push A?" });
+    if (answer)
+      fireEvent.click(within(sheet).getByRole("button", { name: answer }));
+    return { onResumeOther, onClose };
+  }
+  const gone = () =>
+    waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Resume Push A?" })
+      ).toBeNull()
+    );
+
+  it("goes back to the other, at its own address", async () => {
+    const { onResumeOther } = await openOver("Resume workout");
+    expect(onResumeOther).toHaveBeenCalledExactlyOnceWith(
+      "/program?day=0&resume=1"
+    );
+  });
+
+  it("starts this one with the other kept", async () => {
+    await openOver("Start Legs A");
+    await gone();
+    expect(kept()).toHaveLength(1);
+  });
+
+  it("deletes the other only when told twice, and starts this one", async () => {
+    await openOver("Discard workout…");
+    expect(
+      screen.getByRole("alertdialog", { name: "Delete Push A?" })
+    ).toBeInTheDocument();
+    expect(kept()).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Delete workout" }));
+    expect(kept()).toHaveLength(1);
+    confirmAfterReading("Delete workout");
+    await gone();
+    expect(kept()).toHaveLength(0);
+  });
+
+  it("does not ask with nothing done in the other, or on Resume", async () => {
+    const first = await open(push);
+    first.unmount();
+    const second = await open({ ...legs, onResumeOther: vi.fn() });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    second.unmount();
+    const again = await open(push);
+    await doFirstSet();
+    again.unmount();
+    await open({ ...legs, onResumeOther: vi.fn(), resumeDraft: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not offer a day of another plan week, which Resume could not open", async () => {
+    const first = await open({ ...push, draftEpoch: 11 });
+    await doFirstSet();
+    first.unmount();
+    await open({ ...legs, draftEpoch: 12, onResumeOther: vi.fn() });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("goes back to where the person was from the close button", async () => {
+    const { onClose, onResumeOther } = await openOver("Close sheet");
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onResumeOther).not.toHaveBeenCalled();
+    expect(kept()).toHaveLength(1);
+  });
 });
 
 /* A routine's workout under way. Home's and Train's strip offers it from
@@ -846,7 +1094,8 @@ describe("a routine's workout, resumed from the In progress strip", () => {
         </MemoryRouter>
       );
     });
-    await screen.findByRole("button", { name: "Close workout" });
+    // Hidden while the question about an unfinished one is over it.
+    await screen.findByRole("button", { name: "Close workout", hidden: true });
   }
   /** What Home and Train offer from the drafts on this phone. */
   function offered() {
@@ -879,12 +1128,13 @@ describe("a routine's workout, resumed from the In progress strip", () => {
       sets: 1,
       totalSets: 3,
       elapsedSeconds: expect.any(Number),
+      next: expect.objectContaining({ place: "Set 2 of 3" }),
       resumeTarget: "/routine/r1?resume=1",
     });
 
     await openRoutinePage(strip!.resumeTarget);
     expect(
-      screen.queryByRole("dialog", { name: "Resume workout?" })
+      screen.queryByRole("dialog", { name: /^Resume .+\?$/ })
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Edit completed set 1" })
@@ -903,7 +1153,7 @@ describe("a routine's workout, resumed from the In progress strip", () => {
 
     await openRoutinePage("/routine/r1");
     expect(
-      screen.getByRole("dialog", { name: "Resume workout?" })
+      screen.getByRole("dialog", { name: /^Resume .+\?$/ })
     ).toBeInTheDocument();
   });
 });
@@ -1042,7 +1292,7 @@ describe("a lift kept before the week rolled on untrained", () => {
     const kept = draft();
     const session = trainSession(readDoc(planPath) as unknown as ProgramState);
     await open(session);
-    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume workout" }));
     await saveEverySet();
     const done = vi.mocked(session.onCompleteDay!).mock.calls[0][1];
     expect(done.completionId).toBe(kept.completionId);

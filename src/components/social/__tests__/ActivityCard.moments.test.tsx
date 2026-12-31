@@ -37,7 +37,7 @@ vi.mock("../../../hooks/useDistanceUnit", () => ({
 const BENCH_ROW = {
   name: "Bench Press",
   exerciseId: "bench-press",
-  summary: "3×5×90 kg",
+  summary: "3 × 90 kg × 5",
   setCount: 3,
   targetReps: 5,
   targetWeightKg: 90,
@@ -210,9 +210,10 @@ describe("moments on the feed card", () => {
       expect(tiles).toEqual([]);
       expect(text).not.toContain("New best");
       expect(text).not.toContain("streak");
-      // It leads with its lead lift's set as the post lists it.
-      expect(figure).toBe("90 kg × 5");
-      expect(lead).toContain("Bench Press · 3 sets");
+      // Ordinary sessions use the compact row, not a large hero.
+      expect(figure).toBe("");
+      expect(lead).toBe("");
+      expect(text).toContain("3 × 90 kg × 5");
     }
   });
 });

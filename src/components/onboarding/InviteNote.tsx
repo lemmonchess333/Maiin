@@ -93,7 +93,9 @@ export default function InviteNote({ onStage = false }: { onStage?: boolean }) {
             Installing Tropos on your iPhone? Copy this code first.
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <p className={`font-mono tabular-nums font-semibold select-all ${fg}`}>
+            <p
+              className={`font-mono tabular-nums font-semibold select-all ${fg}`}
+            >
               {formatInviteCode(code)}
             </p>
             <Button
@@ -111,8 +113,8 @@ export default function InviteNote({ onStage = false }: { onStage?: boolean }) {
           </div>
           <p className={muted}>
             After installing, paste it into “Invited by a friend?” during setup.
-            Already finished setup? Open Social, then Find people to use it
-            within your account’s first 14 days.
+            Already finished setup? Open Social, then Search, to use it within
+            your account’s first 14 days.
           </p>
           <p className={muted}>
             The code won’t transfer automatically when you install the app. You

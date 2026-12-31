@@ -1,3 +1,3 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Tropos"><defs><linearGradient id="field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8F87F3"/><stop offset="1" stop-color="#6A61DD"/></linearGradient></defs>
-  <rect width="1024" height="1024" rx="224" fill="url(#field)"/><path d="M270 256 H754 a20 20 0 0 1 20 20 V386 a20 20 0 0 1 -20 20 H602.6 L512 319.7 L421.4 406 H270 a20 20 0 0 1 -20 -20 V276 a20 20 0 0 1 20 -20 Z" fill="#FFFFFF"/>
-  <path d="M512 416.4 L587 487.8 V754 a20 20 0 0 1 -20 20 H457 a20 20 0 0 1 -20 -20 V487.8 Z" fill="#FFFFFF"/></svg>
+  <rect width="1024" height="1024" rx="224" fill="url(#field)"/><path d="M310 256 H714 Q774 256 774 316 V346 Q774 406 714 406 H632 Q606 406 587.2 388 L530.8 334 Q512 316 493.2 334 L436.8 388 Q418 406 392 406 H310 Q250 406 250 346 V316 Q250 256 310 256 Z" fill="#FFFFFF"/>
+  <path d="M533.6 444.8 L564.5 474.4 Q589 498 589 532 V708 Q589 774 523 774 H501 Q435 774 435 708 V532 Q435 498 459.5 474.4 L490.4 444.8 Q512 424 533.6 444.8 Z" fill="#FFFFFF"/></svg>

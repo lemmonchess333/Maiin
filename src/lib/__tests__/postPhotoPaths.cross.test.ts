@@ -30,18 +30,23 @@ const upload = read("src/lib/postPhotoUpload.ts");
 const storageRules = read("storage.rules");
 const firestoreRules = read("firestore.rules");
 const serverPhotos = require("../../../functions/lib/postPhotos.js");
+const serverMedia = require("../../../functions/lib/activityMedia.js");
 
 /** The id rule as each side writes it. */
 const ID_RULE = "^[A-Za-z0-9_-]{8,64}";
 
 describe("post-photos/{uid}/{activityId}/{photoId}.jpg, named the same everywhere", () => {
-  it("is where the app uploads, a JPEG under a new random id", () => {
+  it("is where the server keeps what the app sends under a new random id, and where the app takes one off", () => {
+    expect(upload).toContain("const id = newPostPhotoId();");
+    const id = newPostPhotoId();
+    expect(id).toMatch(new RegExp(`${ID_RULE}$`));
+    const sent = { kind: "photo", activityId: "post-1", id };
+    expect(
+      serverMedia.mediaPath("u1", serverMedia.normaliseMediaRequest(sent))
+    ).toBe(`post-photos/u1/post-1/${id}.jpg`);
     expect(upload).toContain(
       "ref(storage, `post-photos/${uid}/${activityId}/${id}.jpg`)"
     );
-    expect(upload).toContain('contentType: "image/jpeg"');
-    expect(upload).toContain("const id = newPostPhotoId();");
-    expect(newPostPhotoId()).toMatch(new RegExp(`${ID_RULE}$`));
   });
 
   it("is what storage.rules lets the owner write: a random-id JPEG under 2 MB, beside their own post", () => {
@@ -49,7 +54,7 @@ describe("post-photos/{uid}/{activityId}/{photoId}.jpg, named the same everywher
       storageRules.indexOf("match /post-photos/{uid}/{activityId}/{name}"),
       storageRules.indexOf("// Profile photos")
     );
-    expect(block).toContain("allow get: if canReadActivityMedia(uid, activityId);");
+    expect(block).toContain("allow get: if isUploader(uid);");
     expect(block).not.toMatch(/allow (read|list)/);
     expect(block).toContain("isOwnerAndWritable(uid)");
     expect(block).toContain(`name.matches('${ID_RULE}[.]jpg$')`);
@@ -57,7 +62,8 @@ describe("post-photos/{uid}/{activityId}/{photoId}.jpg, named the same everywher
     expect(block).toMatch(/request\.resource\.size < 2 \* 1024 \* 1024/);
     expect(block).toContain("activities/$(activityId)");
     expect(block).toContain(".data.authorId == uid");
-    // The app's own ceiling sits under the rules'.
+    // The app's own ceiling is the server's, and the rules'.
+    expect(serverMedia.MEDIA_LIMITS.photo).toBe(2 * 1024 * 1024);
     expect(upload).toContain(
       "export const POST_PHOTO_MAX_BYTES = 2 * 1024 * 1024;"
     );

@@ -17,7 +17,8 @@
  * a tile that fails, ten seconds without the map settling) gives null,
  * and the card keeps its drawn route.
  */
-import * as maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
+import { createMap, removeMap } from "@/lib/createMap";
 import "@/lib/maplibreWorker";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
@@ -197,7 +198,7 @@ export async function renderRouteMapImage(
   document.body.appendChild(box);
   let map: maplibregl.Map | null = null;
   try {
-    map = new maplibregl.Map({
+    map = createMap({
       container: box,
       style: basemapStyle(theme === "dark"),
       bounds,
@@ -221,9 +222,34 @@ export async function renderRouteMapImage(
   } catch {
     return null;
   } finally {
-    map?.remove();
+    if (map) removeMap(map);
     box.remove();
   }
+}
+
+/** The last line drawn, and its images: the share sheet draws the post's
+ *  map as it opens, and the post then takes that image, not a second one. */
+let held: {
+  line: readonly RouteCoordinate[];
+  images: Map<RouteMapTheme, Promise<Blob | null>>;
+} | null = null;
+
+/** `renderRouteMapImage`, once a line and theme. */
+export function routeMapImage(
+  line: readonly RouteCoordinate[],
+  theme: RouteMapTheme
+): Promise<Blob | null> {
+  if (held?.line !== line) held = { line, images: new Map() };
+  const { images } = held;
+  const made = images.get(theme);
+  if (made) return made;
+  const image = renderRouteMapImage(line, theme).then((blob) => {
+    // One that failed is tried again by whoever asks next.
+    if (!blob) images.delete(theme);
+    return blob;
+  });
+  images.set(theme, image);
+  return image;
 }
 
 /** The map in both themes, one after the other (one WebGL context at a
@@ -233,7 +259,7 @@ export async function renderRouteMapImages(
 ): Promise<Record<RouteMapTheme, Blob> | null> {
   const images: Partial<Record<RouteMapTheme, Blob>> = {};
   for (const theme of ROUTE_MAP_THEMES) {
-    const image = await renderRouteMapImage(line, theme);
+    const image = await routeMapImage(line, theme);
     if (!image) return null;
     images[theme] = image;
   }

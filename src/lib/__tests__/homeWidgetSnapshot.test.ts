@@ -207,6 +207,20 @@ describe("the Today widget's day", () => {
     });
   });
 
+  it("a run taken out of a crowded week is not called skipped (D1)", () => {
+    const today = runToday();
+    const runDay = {
+      ...today.run!.runDay!,
+      status: "skipped" as const,
+      skipReason: "crowded" as const,
+    };
+    expect(
+      widgetToday(
+        input({ session: { ...today, run: { ...today.run!, runDay } } })
+      ).kicker
+    ).toBe("Not this week");
+  });
+
   it("a day with two: the one still to do leads, with how many are done", () => {
     const both = session({
       type: "both",
@@ -284,6 +298,28 @@ describe("the Today widget's day", () => {
       title: "Free run",
       focus: "12.4 km this week",
     });
+  });
+
+  it("a free runner's day is the run once one is done, as Home's hero is", () => {
+    const done = { target: "/run/r1", distanceM: 7900, duration: 2760 };
+    const { run } = runToday(true);
+    // On a rest day, and on a run day with nothing of a plan on it.
+    for (const today of [
+      session({
+        rest: { kind: "free-run", startTarget: "/run?startOnArrival=1", done },
+      }),
+      session({
+        type: "run",
+        run: { ...run!, runDay: null, dose: null, name: "Free run", done },
+      }),
+    ])
+      expect(widgetToday(input({ session: today }))).toMatchObject({
+        state: "done",
+        sport: "run",
+        kicker: "Done today",
+        title: "7.9 km run",
+        focus: "",
+      });
   });
 
   it("no plan, and a lifting day with no workout linked, say what to do in the app", () => {
@@ -516,6 +552,21 @@ describe("the snapshot", () => {
         input({ streak: { days: 12, best: 20, loggedToday: false } })
       ).streak?.nextDay
     ).toBeNull();
+  });
+
+  it("shows the same recoverable three days as Home without counting tomorrow", () => {
+    const snapshot = homeWidgetSnapshot(
+      input({
+        streak: { days: 0, pickUpDays: 3, best: 3, loggedToday: false },
+      })
+    );
+    expect(snapshot.streak).toEqual({
+      date: WEDNESDAY,
+      days: 3,
+      best: 3,
+      loggedToday: false,
+      nextDay: null,
+    });
   });
 
   it("writes whole numbers for food and water, and names the water step", () => {

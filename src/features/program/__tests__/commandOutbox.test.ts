@@ -364,6 +364,44 @@ describe("enqueueCommand — full queue preservation", () => {
 });
 
 describe("durable storage failures", () => {
+  it("does not overwrite a different account’s commands after a blocked read", () => {
+    enqueueCommand("alice", cmd("old"));
+    const key = "tropos.program.commandOutbox";
+    const before = localStorage.getItem(key);
+    const read = vi
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementationOnce(() => {
+        throw new DOMException("No access", "SecurityError");
+      });
+    try {
+      expect(enqueueCommand("bob", cmd("new"))).toBe(false);
+      expect(localStorage.getItem(key)).toBe(before);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it("keeps the live queue when a read fails after a command was sent", async () => {
+    enqueueCommand("alice", cmd("a"));
+    enqueueCommand("bob", cmd("b"));
+    const read = vi.spyOn(Storage.prototype, "getItem");
+    try {
+      const count = await flushCommandOutbox("alice", async () => {
+        read.mockImplementationOnce(() => {
+          throw new DOMException("No access", "SecurityError");
+        });
+      });
+      expect(count).toBe(0);
+      expect(outboxLength("bob")).toBe(1);
+      const retry = vi.fn().mockResolvedValue(undefined);
+      expect(await flushCommandOutbox("alice", retry)).toBe(1);
+      expect(retry).toHaveBeenCalledWith(cmd("a"));
+      expect(outboxLength("bob")).toBe(1);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it("leaves the previous queue unchanged and reports a failed enqueue", () => {
     enqueueCommand("alice", cmd("old"));
     const before = localStorage.getItem("tropos.program.commandOutbox");

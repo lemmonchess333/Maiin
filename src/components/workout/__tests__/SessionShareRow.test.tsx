@@ -143,9 +143,7 @@ describe("no saved answer: ask once", () => {
     render(<SessionShareRow action={a} />);
     expect(await screen.findByRole("heading", QUESTION)).toBeInTheDocument();
     expect(a.post).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Share with followers" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Followers" }));
     await screen.findByText("Shared with your followers");
     expect(a.post).toHaveBeenCalledTimes(1);
     expect(a.post).toHaveBeenCalledWith({
@@ -177,17 +175,18 @@ describe("no saved answer: ask once", () => {
   it("the three answers are equal: same control, none filled", async () => {
     render(<SessionShareRow action={action("run")} />);
     await screen.findByRole("heading", QUESTION);
-    const answers = [
-      "Share with followers",
-      "Share publicly",
-      "Don’t share",
-    ].map((name) => screen.getByRole("button", { name }));
+    const answers = ["Followers", "Everyone", "Don’t share"].map((name) =>
+      screen.getByRole("button", { name })
+    );
     const classes = new Set(answers.map((b) => b.className));
     expect(classes.size).toBe(1);
-    // Secondary buttons are filled with the muted tone. On a muted card
-    // they had no edge at all, and read as three lines of text.
-    expect(answers[0]).toHaveClass("bg-muted");
-    expect(screen.getByRole("region", QUESTION)).toHaveClass("bg-card");
+    // Each says what it does before it is tapped.
+    expect(answers.map((b) => b.getAttribute("aria-describedby"))).toEqual([
+      "answer-followers-sub",
+      "answer-public-sub",
+      "answer-never-sub",
+    ]);
+    expect(screen.getByText("They stay in your history")).toBeInTheDocument();
   });
 
   it('"Don’t share" posts nothing, is saved, and leaves the one-off share', async () => {
@@ -207,7 +206,7 @@ describe("no saved answer: ask once", () => {
     expect(
       await screen.findByText(/Applies to every workout from now on/)
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Share publicly" }));
+    fireEvent.click(screen.getByRole("button", { name: "Everyone" }));
     expect(h.save).toHaveBeenCalledWith({ workout: "public" });
   });
 
@@ -225,7 +224,7 @@ describe("a saved answer", () => {
     saved({ run: "public" });
     const a = action("run");
     render(<SessionShareRow action={a} />);
-    await screen.findByText("Shared publicly");
+    await screen.findByText("Shared with everyone");
     expect(a.post).toHaveBeenCalledWith({ visibility: "public", caption: "" });
     expect(screen.queryByRole("heading")).toBeNull();
   });
@@ -268,7 +267,28 @@ describe("a saved answer", () => {
     await screen.findByText("Shared with your followers");
     // No decision: the action opens the sheet.
     expect(a.post).toHaveBeenCalledTimes(1);
-    expect(a.post).toHaveBeenCalledWith();
+    expect(a.post).toHaveBeenCalledWith(undefined, expect.any(Function));
+  });
+
+  it("says who a slow post is going to once the sheet has its answer", async () => {
+    saved({ run: "never" });
+    let land!: (outcome: ShareOutcome) => void;
+    const a = action("run", (_, onChosen) => {
+      onChosen?.("public");
+      return new Promise((resolve) => {
+        land = resolve;
+      });
+    });
+    render(<SessionShareRow action={a} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Share this session" })
+    );
+    expect(await screen.findByText("Sharing with everyone…")).toBeVisible();
+    // Nothing to undo, and nothing else to tap, until it is in.
+    expect(screen.queryByRole("button")).toBeNull();
+    land({ status: "posted", visibility: "public", activityId: "act-9" });
+    expect(await screen.findByText("Shared with everyone")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Undo sharing" })).toBeVisible();
   });
 
   it("is never acted on for an account that must verify its email first", async () => {
@@ -359,7 +379,7 @@ describe("the account's answer, read before acting on it", () => {
     expect(container).toBeEmptyDOMElement();
     expect(a.post).not.toHaveBeenCalled();
     answer();
-    await screen.findByText("Shared publicly");
+    await screen.findByText("Shared with everyone");
   });
 
   it("acts on the answer this device holds when it cannot read the account's", async () => {
@@ -449,10 +469,35 @@ describe("Undo", () => {
     expect(screen.queryByText("It won’t be shared.")).toBeNull();
   });
 
+  it("keeps a failed queued Undo visible only until a retry succeeds", async () => {
+    saved({ run: "followers" });
+    const a = action(
+      "run",
+      vi.fn(async (): Promise<ShareOutcome> => ({
+        status: "queued",
+        visibility: "followers",
+      }))
+    );
+    render(<SessionShareRow action={a} />);
+    const undo = await screen.findByRole("button", { name: "Undo sharing" });
+    h.withdraw
+      .mockRejectedValueOnce(new Error("unavailable"))
+      .mockResolvedValueOnce("cancelled");
+    fireEvent.click(undo);
+    const warning = "Couldn’t undo sharing. Try again before leaving.";
+    await screen.findByText(warning);
+    expect(screen.queryByText("It won’t be shared.")).toBeNull();
+    expect(undo).toBeEnabled();
+    fireEvent.click(undo);
+    await screen.findByText("It won’t be shared.");
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Undo sharing" })).toBeNull();
+  });
+
   it("keeps showing the post when Undo fails", async () => {
     saved({ workout: "public" });
     render(<SessionShareRow action={action("workout")} />);
-    await screen.findByText("Shared publicly");
+    await screen.findByText("Shared with everyone");
     h.withdraw.mockRejectedValue(new Error("unavailable"));
     fireEvent.click(screen.getByRole("button", { name: "Undo sharing" }));
     await waitFor(() => expect(h.withdraw).toHaveBeenCalled());
@@ -461,7 +506,7 @@ describe("Undo", () => {
         screen.getByRole("button", { name: "Undo sharing" })
       ).not.toBeDisabled()
     );
-    expect(screen.getByText("Shared publicly")).toBeInTheDocument();
+    expect(screen.getByText("Shared with everyone")).toBeInTheDocument();
   });
 });
 
@@ -469,7 +514,7 @@ describe("photos on the post (Soc15 call 2)", () => {
   it("a posted session offers Add photos, which opens the photos sheet", async () => {
     saved({ run: "public" });
     render(<SessionShareRow action={action("run")} />);
-    await screen.findByText("Shared publicly");
+    await screen.findByText("Shared with everyone");
     const add = screen.getByRole("button", { name: "Add photos" });
     expect(add).toBeEnabled();
     fireEvent.click(add);

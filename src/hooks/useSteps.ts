@@ -72,12 +72,12 @@ export interface UseStepsResult {
   pending: boolean;
 }
 
-export function useSteps(): UseStepsResult {
+export function useSteps(enabled = true): UseStepsResult {
   const { user } = useAuth();
   // Key effects on the uid string, NOT the `user` object — the object
   // reference can change across renders without the identity changing, and a
   // uid-keyed effect can't loop on that churn.
-  const uid = user?.uid ?? null;
+  const uid = enabled ? (user?.uid ?? null) : null;
   const [available, setAvailable] = useState(false);
   const [flags, setFlags] = useState<HealthKitFlags>(DEFAULT_FLAGS);
   /** Whose saved flags are loaded: compared with the uid, so another
@@ -86,6 +86,17 @@ export function useSteps(): UseStepsResult {
   const [steps, setSteps] = useState<number | null>(null);
   /** Whose first load has finished ("" when signed out). */
   const [settledFor, setSettledFor] = useState<string | null>(null);
+  /** Whose hook this is now. Apple's sheet and a read of Health both wait,
+   *  and an answer that comes back after a sign-out or a switch is not the
+   *  next account's: it would connect Health for someone who never did. */
+  const holderRef = useRef<string | null>(null);
+  useEffect(() => {
+    holderRef.current = uid;
+    return () => {
+      holderRef.current = null;
+    };
+  }, [uid]);
+  const stillMine = useCallback(() => holderRef.current === uid, [uid]);
   // Latest flags for the visibilitychange handler (registered once) without
   // re-subscribing on every flag change.
   const flagsRef = useRef(flags);
@@ -122,19 +133,21 @@ export function useSteps(): UseStepsResult {
         });
       } catch (err) {
         logger.error("[steps] settings save failed", err);
+        if (!stillMine()) return;
         toast.error("Couldn’t save your Apple Health setting. Try again.");
       }
     },
-    [settingsRef]
+    [settingsRef, stillMine]
   );
 
   const fetchSteps = useCallback(async () => {
     const total = await getTodayStepTotal();
-    if (total !== null) setSteps(total);
-  }, []);
+    if (total !== null && stillMine()) setSteps(total);
+  }, [stillMine]);
 
   // Load: availability + persisted flags, then today's steps if connected.
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     flagsDirtyRef.current = false;
     flagsRef.current = DEFAULT_FLAGS;
@@ -189,7 +202,7 @@ export function useSteps(): UseStepsResult {
     return () => {
       alive = false;
     };
-  }, [uid, fetchSteps]);
+  }, [enabled, uid, fetchSteps]);
 
   const refresh = useCallback(async () => {
     if (!availableRef.current || !flagsRef.current.connected) return;
@@ -198,17 +211,19 @@ export function useSteps(): UseStepsResult {
 
   // Foreground refresh via the existing visibilitychange seam.
   useEffect(() => {
+    if (!enabled) return;
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [refresh]);
+  }, [enabled, refresh]);
 
   const connect = useCallback(async () => {
     // iOS never reports a denied READ scope, so this resolves "granted" on a
     // completed request; the connected-but-zero case becomes `ambiguous`.
     const result = await requestStepsReadPermission();
+    if (!stillMine()) return;
     if (result !== "granted") {
       // The request itself failed (no Health permission in the build, or
       // not the phone), so nothing is connected. Saving connected here
@@ -220,7 +235,7 @@ export function useSteps(): UseStepsResult {
     }
     await persist({ connected: true, primingShown: true });
     await fetchSteps();
-  }, [persist, fetchSteps]);
+  }, [persist, fetchSteps, stillMine]);
 
   const dismissPriming = useCallback(async () => {
     await persist({ primingShown: true });

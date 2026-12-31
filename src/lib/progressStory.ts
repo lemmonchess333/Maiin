@@ -33,6 +33,11 @@
  *   dipped      more lifts down than up
  *   steady      none of it moved: the count, plainly
  *
+ * When only one of the two lists loaded (`missing`), the ladder is the
+ * part of it that list can say alone: stronger, keptOnCut, liftUp and held
+ * from the lifts, running from the runs. Nothing that counts sessions,
+ * weeks or a break is said, because the other list may hold the answer.
+ *
  * The words are `progressStoryWords.ts`; the picture is
  * `ProgressStory.tsx`.
  */
@@ -114,6 +119,14 @@ export interface LiftChange {
   before: TopSet;
   now: TopSet;
   direction: "up" | "down" | "level";
+}
+
+/** How the lifts moved (`liftsMoved`). */
+export interface LiftsMoved {
+  changes: readonly LiftChange[];
+  /** Each against its own first session, for someone in their first two
+   *  months of lifting. */
+  sinceFirst: boolean;
 }
 
 export type RunChange =
@@ -205,7 +218,12 @@ export interface ProgressStory {
   /** Body weight over the last weeks, when losing it is the goal. */
   weightDown: { kg: number; sinceKey: string } | null;
   picture: StoryPicture;
+  /** The list this story was told without, because it didn't load. */
+  missing: MissingSessions | null;
 }
+
+/** Which of the two lists of sessions did not load. */
+export type MissingSessions = "workouts" | "runs";
 
 export interface StoryInput {
   /** Every saved workout. */
@@ -218,6 +236,9 @@ export interface StoryInput {
   /** Trend weight lost over the four weeks, given only when losing weight
    *  is this person's goal and they have not hidden the number. */
   weightDown?: { kg: number; sinceKey: string } | null;
+  /** A list that did not load, handed over empty. The story then speaks of
+   *  the other one alone, and is null when that has nothing to say. */
+  missing?: MissingSessions | null;
 }
 
 const dayBefore = (key: string, days: number) =>
@@ -308,6 +329,34 @@ function changesSinceFirst(
     });
   }
   return byPlace(out);
+}
+
+/** The four weeks the story tells of, and the four before them. */
+const storySpans = (todayKey: string): { now: Span; before: Span } => ({
+  now: { from: dayBefore(todayKey, STORY_DAYS - 1), to: todayKey },
+  before: {
+    from: dayBefore(todayKey, 2 * STORY_DAYS - 1),
+    to: dayBefore(todayKey, STORY_DAYS),
+  },
+});
+
+/** Every lift the last four weeks can judge, and which way each went: the
+ *  one count Progress gives, in its headline, on its Lifting tile and over
+ *  the Lifting page's lifts. Best against best, so an easy day since takes
+ *  no lift off it. `workouts` holds none after `todayKey`. */
+export function liftsMoved(
+  workouts: readonly ProgressWorkout[],
+  todayKey: string
+): LiftsMoved {
+  const { before, now } = storySpans(todayKey);
+  let changes = liftChanges(workouts, before, now);
+  // Two months of lifting, not of the account: a runner who took it up
+  // three weeks ago has no earlier month of it to set beside this one.
+  const firstLift = workouts.map((w) => w.date).sort()[0] ?? todayKey;
+  const sinceFirst =
+    changes.length === 0 && daysBetween(firstLift, todayKey) < 2 * STORY_DAYS;
+  if (sinceFirst) changes = changesSinceFirst(workouts, todayKey);
+  return { changes, sinceFirst };
 }
 
 const mean = (values: readonly number[]) =>
@@ -522,6 +571,7 @@ export function progressStory({
   allRunsKnown,
   todayKey,
   weightDown = null,
+  missing = null,
 }: StoryInput): ProgressStory | null {
   const workouts = allWorkouts.filter((w) => w.date <= todayKey);
   const runs = allRuns.filter(
@@ -533,11 +583,7 @@ export function progressStory({
   ].sort();
   if (days.length === 0) return null;
 
-  const now: Span = { from: dayBefore(todayKey, STORY_DAYS - 1), to: todayKey };
-  const before: Span = {
-    from: dayBefore(todayKey, 2 * STORY_DAYS - 1),
-    to: dayBefore(todayKey, STORY_DAYS),
-  };
+  const { now, before } = storySpans(todayKey);
   const firstDate = days[0];
   const lastDate = days[days.length - 1];
   const age = daysBetween(firstDate, todayKey);
@@ -622,7 +668,69 @@ export function progressStory({
     back: null,
     weightDown: null,
     picture: weeksPicture,
+    missing,
   };
+
+  // ── What moved, lift by lift and run by run ────────────────────────────
+  const { changes: compared, sinceFirst } = liftsMoved(workouts, todayKey);
+  const up = compared.filter((l) => l.direction === "up");
+  const down = compared.filter((l) => l.direction === "down");
+  const steadyLifts = compared.filter((l) => l.direction !== "down");
+  const lifting = {
+    liftsUp: up.length,
+    liftsCompared: compared.length,
+    sinceFirst,
+  };
+  const mostUp =
+    up.length >= 2 &&
+    up.length * 2 >= compared.length &&
+    up.length > down.length;
+  const someUp = up.length > 0 && up.length >= down.length;
+  const keptMost =
+    compared.length >= 2 && steadyLifts.length * 3 >= compared.length * 2;
+  const keptOnCut = weightDown !== null && weightDown.kg > 0 && keptMost;
+  const running = runningChange(runs, allRunsKnown, before, now);
+
+  // ── One list only ──────────────────────────────────────────────────────
+  if (missing) {
+    // The counts are of one list, so none of them is a count of sessions.
+    const alone: ProgressStory = {
+      ...story,
+      ...lifting,
+      sessions: 0,
+      sessionsBefore: null,
+      weeksInARow: 0,
+    };
+    if (missing === "workouts")
+      return running
+        ? {
+            ...alone,
+            kind: "running",
+            run: running.change,
+            picture: running.picture,
+          }
+        : null;
+    if (mostUp)
+      return { ...alone, kind: "stronger", lifts: up, picture: musclesOf(up) };
+    if (keptOnCut)
+      return {
+        ...alone,
+        kind: "keptOnCut",
+        lifts: steadyLifts,
+        weightDown,
+        picture: musclesOf(steadyLifts),
+      };
+    if (someUp)
+      return { ...alone, kind: "liftUp", lifts: up, picture: musclesOf(up) };
+    if (keptMost)
+      return {
+        ...alone,
+        kind: "held",
+        lifts: steadyLifts,
+        picture: musclesOf(steadyLifts),
+      };
+    return null;
+  }
 
   // ── Away, and back ─────────────────────────────────────────────────────
   if (daysBetween(lastDate, todayKey) >= AWAY_DAYS) {
@@ -686,29 +794,8 @@ export function progressStory({
   };
   if (age < FIRST_DAYS) return started;
 
-  // ── What moved ─────────────────────────────────────────────────────────
-  let compared = liftChanges(workouts, before, now);
-  // Two months of lifting, not of the account: a runner who took it up
-  // three weeks ago has no earlier month of it to set beside this one.
-  const firstLift = workouts.map((w) => w.date).sort()[0] ?? todayKey;
-  const sinceFirst =
-    compared.length === 0 && daysBetween(firstLift, todayKey) < 2 * STORY_DAYS;
-  if (sinceFirst) compared = changesSinceFirst(workouts, todayKey);
-  const up = compared.filter((l) => l.direction === "up");
-  const down = compared.filter((l) => l.direction === "down");
-  const steadyLifts = compared.filter((l) => l.direction !== "down");
-  Object.assign(story, {
-    liftsUp: up.length,
-    liftsCompared: compared.length,
-    sinceFirst,
-  });
-  const mostUp =
-    up.length >= 2 &&
-    up.length * 2 >= compared.length &&
-    up.length > down.length;
-  const running = runningChange(runs, allRunsKnown, before, now);
-  const keptMost =
-    compared.length >= 2 && steadyLifts.length * 3 >= compared.length * 2;
+  // ── What to say of it ──────────────────────────────────────────────────
+  Object.assign(story, lifting);
 
   if (mostUp)
     return {
@@ -726,7 +813,7 @@ export function progressStory({
       run: running.change,
       picture: running.picture,
     };
-  if (weightDown && weightDown.kg > 0 && keptMost)
+  if (keptOnCut)
     return {
       ...story,
       kind: "keptOnCut",
@@ -734,7 +821,7 @@ export function progressStory({
       weightDown,
       picture: musclesOf(steadyLifts),
     };
-  if (up.length > 0 && up.length >= down.length)
+  if (someUp)
     return { ...story, kind: "liftUp", lifts: up, picture: musclesOf(up) };
   if (age < STORY_DAYS)
     return { ...started, sinceFirst, liftsCompared: compared.length };

@@ -99,8 +99,9 @@ describe("both consumers actually route through it", () => {
 
      `goalCalorieOffset` lives beside the helper in `goalWeightPlan.ts`
      since the goal-change fix, which reads it too, so its reading is
-     asserted directly; the source check left is that the hook calls it and
-     does not read the raw field. */
+     asserted directly; the source check left is that the hook calls it,
+     through `learnedGoalOffset` (the same offset, with no deficit below a
+     BMI of 18.5), and does not read the raw field. */
   const strip = (src: string) =>
     src.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
 
@@ -130,7 +131,10 @@ describe("both consumers actually route through it", () => {
 
   it("useAdaptiveTdee takes its offset from goalCalorieOffset, and does not read the raw field", () => {
     const src = read("hooks/useAdaptiveTdee.ts");
-    expect(src).toMatch(/goalCalorieOffset\(profile\)/);
+    expect(src).toMatch(/learnedGoalOffset\(profile\)/);
+    expect(read("lib/goalWeightPlan.ts")).toMatch(
+      /function learnedGoalOffset[\s\S]*?goalCalorieOffset\(profile\)/
+    );
     // The raw read is the regression. `profile?.weeklyRateKg` reappearing
     // here is exactly the bug coming back.
     expect(src).not.toMatch(/weeklyRateKg/);

@@ -7,6 +7,7 @@ import {
   screen,
 } from "@testing-library/react";
 import ExerciseFormFrames from "../ExerciseFormFrames";
+import ExerciseRigDemo from "../ExerciseRigDemo";
 const reduced = vi.hoisted(() => ({ value: false }));
 vi.mock("@/hooks/useReducedMotion", () => ({
   useReducedMotion: () => reduced.value,
@@ -29,6 +30,52 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe("six-frame form guide", () => {
+  it.each([
+    { top: -1250, selected: true, moves: true },
+    { top: 80, selected: true, moves: false },
+    { top: -1250, selected: false, moves: false },
+  ])(
+    "reveals a requested frame only when off screen ($top, selected $selected)",
+    ({ top, selected, moves }) => {
+      reduced.value = true;
+      const scroll = vi.fn();
+      const proto = HTMLElement.prototype;
+      const old = Object.getOwnPropertyDescriptor(proto, "scrollIntoView");
+      Object.defineProperty(proto, "scrollIntoView", {
+        configurable: true,
+        value: scroll,
+      });
+      vi.spyOn(proto, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(0, top, 320, 400)
+      );
+      try {
+        render(
+          <ExerciseRigDemo
+            name="Sled"
+            exerciseId="sled-push-pull"
+            stepRequest={selected ? { index: 4, serial: 1 } : undefined}
+          />
+        );
+        if (moves) {
+          expect(scroll).toHaveBeenCalledWith({
+            block: "center",
+            behavior: "instant",
+          });
+          expect(screen.getByRole("slider")).toHaveFocus();
+          expect(screen.getByRole("img")).toHaveAccessibleName("Sled, Pull");
+        } else {
+          expect(scroll).not.toHaveBeenCalled();
+          expect(screen.getByRole("slider")).not.toHaveFocus();
+        }
+        fireEvent.click(screen.getByRole("button", { name: "Next frame" }));
+        expect(scroll).toHaveBeenCalledTimes(moves ? 1 : 0);
+      } finally {
+        if (old) Object.defineProperty(proto, "scrollIntoView", old);
+        else Reflect.deleteProperty(proto, "scrollIntoView");
+      }
+    }
+  );
+
   it("shows the current movement cue in the compact picker guide", () => {
     const view = render(
       <ExerciseFormFrames name="Squat" beats={beats} compact />

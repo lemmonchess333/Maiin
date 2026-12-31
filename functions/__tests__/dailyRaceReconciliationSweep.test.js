@@ -706,6 +706,74 @@ describe("_decideReconciliationActions — L4 no-show auto-return (#1109)", () =
     expect(result.payload.runPlan.raceGoal).toBeNull();
   });
 
+  it("leaves a run and walk ladder to the app, and ends any other pause", () => {
+    const raceDate = nDaysAgo(15);
+    const decide = (pause, goal) =>
+      _decideReconciliationActions(
+        profile({
+          raceGoal: goal || { distance: "10k", targetDate: raceDate },
+        }),
+        programState({
+          runDays: [runDay({ status: "race_no_show", date: raceDate })],
+          runPlan: {
+            mode: "race_prep",
+            raceGoal: { distance: "10k", targetDate: raceDate },
+            pause,
+          },
+        }),
+        [],
+        FIXED_NOW_MS
+      );
+    for (const pause of [
+      { kind: "ladder", stage: 4 },
+      { kind: "stopped", bone: true },
+    ]) {
+      expect(decide(pause)).toMatchObject({
+        noShowCleared: false,
+        payload: null,
+        profilePayload: null,
+      });
+      // A race set since is trained for, the pause still on it.
+      const next = { distance: "half", targetDate: "2099-09-15" };
+      expect(decide(pause, next).payload.runPlan).toMatchObject({
+        raceGoal: next,
+        pause,
+      });
+    }
+    for (const kind of ["stopped", "ill", "cold", "sore"])
+      expect(decide({ kind }).payload.runPlan.pause).toBeNull();
+  });
+
+  it("writes the days a pause held as it ends, on the person's own day", () => {
+    const raceDate = nDaysAgo(15);
+    const earlier = { from: "2026-01-01", until: "2026-01-04" };
+    const decide = (over, runsOff) =>
+      _decideReconciliationActions(
+        profile({
+          raceGoal: { distance: "10k", targetDate: raceDate },
+          ...over,
+        }),
+        programState({
+          runDays: [runDay({ status: "race_no_show", date: raceDate })],
+          runPlan: {
+            mode: "race_prep",
+            raceGoal: { distance: "10k", targetDate: raceDate },
+            pause: { kind: "ill", since: nDaysAgo(18) },
+          },
+          ...(runsOff && { runsOff }),
+        }),
+        [],
+        FIXED_NOW_MS
+      ).payload.runsOff;
+    const spell = { from: nDaysAgo(18), until: nDaysAgo(0), lifts: true };
+    expect(decide({ timezone: "UTC" })).toEqual([spell]);
+    // Kept whole: the merge write replaces the array.
+    expect(decide({ timezone: "UTC" }, [earlier])).toEqual([earlier, spell]);
+    expect([nDaysAgo(1), nDaysAgo(0)]).toContain(
+      decide({ timezone: "Pacific/Midway" })[0].until
+    );
+  });
+
   it("does NOT exit while the no-show race is still within the 14-day grace", () => {
     const raceDate = nDaysAgo(10); // past the +3d no-show flip, before +14d exit
     const result = _decideReconciliationActions(

@@ -18,6 +18,7 @@ import { isRunDayComplete } from "@/lib/scheduledRunCompletion";
 import type { UserProfile } from "@/lib/auth";
 import { runningClimb, type RunningBaseline } from "../runningBaseline";
 import { baselineFromRecentRunning } from "../runningStartDraft";
+import { usualRunning } from "../usualRunning";
 import { isWeekDone, recentRunning } from "../layoffDetection";
 import { generateRacePlanV2 } from "../runScheduler";
 import { plannedRunMinutes } from "../runTimeLimits";
@@ -130,7 +131,7 @@ describe("the starting point is where the plan starts, and it climbs (R5, R6)", 
     );
   });
 
-  it("keeps a regular runner's tempo while their running builds, and turns a building runner's easy", () => {
+  it("keeps a regular runner's tempo while their running builds, and a building runner's to one a week after four easy ones", () => {
     const at = (experience: RunningBaseline["experience"]) =>
       ownerPlan({
         ...OWNER,
@@ -144,10 +145,14 @@ describe("the starting point is where the plan starts, and it climbs (R5, R6)", 
       runs.filter((run) => run.type === "tempo" || run.type === "intervals");
     expect(quality(at("regular")).length).toBeGreaterThan(0);
     const building = at("building");
-    // Easy while the start still holds the week under the plan's...
-    expect(quality(building.filter((run) => run.date! < "2027-01-01"))).toEqual(
+    // Easy for the first four weeks, then one faster session a week while
+    // the start still holds the week under the plan's (B2).
+    expect(quality(building.filter((run) => run.date! < "2026-11-30"))).toEqual(
       []
     );
+    const held = quality(building.filter((run) => run.date! < "2027-01-01"));
+    expect(held.length).toBeGreaterThan(0);
+    expect(new Set(held.map((run) => run.weekKey)).size).toBe(held.length);
   });
 
   it("a lower report the person confirms caps the plan", () => {
@@ -197,29 +202,20 @@ describe("the starting point is where the plan starts, and it climbs (R5, R6)", 
 
   it("fills a starting point from the runs recorded in the last four weeks", () => {
     // One 25-minute run in four weeks: about 25 a week, not 6.
+    const run = (date: string, minutes: number, km: number) => ({
+      date,
+      duration: minutes * 60,
+      distance: km * 1000,
+    });
     expect(
       baselineFromRecentRunning(
-        {
-          count: 1,
-          averageWeeklyMinutes: 25.3 / 4,
-          longestMinutes: 25.3,
-          longestKm: 2.85,
-        },
+        usualRunning([run("2026-10-20", 25.3, 2.85)], SUNDAY),
         SUNDAY,
         "building"
       )
     ).toEqual({ ...OWNER, longestRunKm: 2.9 });
     expect(
-      baselineFromRecentRunning(
-        {
-          count: 0,
-          averageWeeklyMinutes: 0,
-          longestMinutes: 0,
-          longestKm: 0,
-        },
-        SUNDAY,
-        "building"
-      )
+      baselineFromRecentRunning(usualRunning([], SUNDAY), SUNDAY, "building")
     ).toBeNull();
   });
 });

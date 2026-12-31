@@ -12,6 +12,7 @@
  * would open the sheet; fetch is stubbed and answers when the test says.
  * The camera modal is stubbed to a prop probe.
  */
+import { Activity, StrictMode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   render,
@@ -196,5 +197,28 @@ describe("FoodAnalyzer — closing the scanner mid-scan", () => {
     await answer({ ok: true, status: 200, json: async () => ({ status: 0 }) });
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled();
     expect(screen.queryByText("Couldn’t identify food.")).toBeNull();
+  });
+});
+
+describe("FoodAnalyzer — a scanner that was closed", () => {
+  /* Food stays mounted behind another page (Layout's <Activity>), and every
+     effect runs again when it comes back. */
+  it("stays closed when the page is left and come back to", async () => {
+    const page = (mode: "visible" | "hidden") => (
+      <StrictMode>
+        <Activity mode={mode}>
+          <FoodAnalyzer date="2026-09-23" meal="lunch" aiConsent={AI_ALLOWED} />
+        </Activity>
+      </StrictMode>
+    );
+    const { rerender } = render(page("visible"));
+    await waitFor(() => expect(modal().dataset.open).toBe("true"));
+    fireEvent.click(screen.getByText("stub-close"));
+    await waitFor(() => expect(modal().dataset.open).toBe("false"));
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    // Past the 150 ms it opens itself after.
+    await act(() => new Promise((wait) => setTimeout(wait, 250)));
+    expect(modal().dataset.open).toBe("false");
   });
 });

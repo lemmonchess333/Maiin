@@ -28,7 +28,7 @@ export const CAPTION_MAX = 140;
 export interface PostedExercise {
   name: string;
   exerciseId?: string;
-  /** "3×8×60 kg": the row as drawn. */
+  /** "3 × 60 kg × 8": the row as drawn. */
   summary: string;
   /** Sets done. */
   setCount: number;
@@ -89,6 +89,11 @@ export type ActivityPost = {
   challengeMilestone?: string;
   badgeEarned?: string;
   routePreview?: Array<{ lat: number; lon: number; breakBefore?: boolean }>;
+  /** Whether the start and finish are off `routePreview` already. The
+   *  server cuts a post's route again by its author's settings as they are
+   *  when it is published, and when they change, and needs to know not to
+   *  take them off twice (functions/lib/sharedRoute.js). */
+  routeEnds?: "hidden" | "shown";
   /** The run's map image in each theme, by download URL (Soc15 call 5).
    *  Never sent with the post: the author's app names it once the post
    *  exists and the images are uploaded (`routeMapUpload.ts`), and the
@@ -131,6 +136,7 @@ const FIELDS: Record<keyof ActivityPost, true> = {
   challengeMilestone: true,
   badgeEarned: true,
   routePreview: true,
+  routeEnds: true,
   routeMap: true,
   moments: true,
   circuit: true,
@@ -140,8 +146,11 @@ export const ACTIVITY_POST_FIELDS = Object.keys(FIELDS) as ReadonlyArray<
   keyof ActivityPost
 >;
 
-/** Written by `postActivity` itself on every post, never passed in. */
+/** Written by `postActivity` itself, never passed in. `requestedVisibility`
+ *  is the audience a post waits for while the server reads it
+ *  (functions/lib/heldPosts.js). */
 export const ACTIVITY_POST_STAMPS = [
+  "requestedVisibility",
   "kudosCount",
   "commentCount",
   "createdAt",

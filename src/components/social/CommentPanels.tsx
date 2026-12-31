@@ -1,8 +1,8 @@
 /**
  * What a comment sheet shows in place of its list while one comment is
  * being acted on: the options for someone else's comment (Report, Block
- * user), the report form, the block confirmation, or the delete
- * confirmation for your own.
+ * user, and Delete when it is on your post), the report form, the block
+ * confirmation, or the delete confirmation.
  *
  * They replace the list inside the sheet rather than opening over it. A
  * dialog layered over the sheet does not work: the sheet (vaul, modal)
@@ -17,7 +17,7 @@
  */
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
 import { useEffect, useId, useRef, useState } from "react";
-import { Ban, Flag } from "lucide-react";
+import { Ban, Flag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialogActions } from "@/components/ui/ConfirmDialog";
 import ReportForm from "./ReportForm";
@@ -49,8 +49,11 @@ interface Props {
     targetType: ReportTargetType;
     targetId: string;
   };
-  /** Delete your own comment through this sheet's callable. */
+  /** Delete a comment through this sheet's callable. */
   onDelete: (comment: PanelComment) => void;
+  /** The reader wrote the post, so anyone's comment on it is theirs to
+   *  take down. */
+  ownPost: boolean;
 }
 
 export default function CommentPanels({
@@ -58,6 +61,7 @@ export default function CommentPanels({
   onChange,
   reportTarget,
   onDelete,
+  ownPost,
 }: Props) {
   const uid = useUid();
   const { addBlocked } = useBlockedUsers();
@@ -66,6 +70,7 @@ export default function CommentPanels({
   const [blocking, setBlocking] = useState(false);
   const { comment } = panel;
   const name = comment.authorName?.trim() || "this user";
+  const someoneElses = comment.authorId !== uid;
 
   // Focus follows the panel to its heading, so a screen reader says where
   // it is and the next Tab starts inside it.
@@ -120,6 +125,16 @@ export default function CommentPanels({
             >
               Report comment
             </Button>
+            {ownPost && (
+              <Button
+                variant="destructive-tinted"
+                fullWidth
+                leftIcon={<Trash2 className="size-4" aria-hidden="true" />}
+                onClick={() => onChange({ kind: "delete", comment })}
+              >
+                Delete comment
+              </Button>
+            )}
             <Button
               variant="destructive-tinted"
               fullWidth
@@ -178,6 +193,7 @@ export default function CommentPanels({
               Delete comment?
             </h3>
             <p className="text-sm text-muted-foreground">
+              {someoneElses && "It comes off your post for everyone. "}
               This can’t be undone.
             </p>
           </div>

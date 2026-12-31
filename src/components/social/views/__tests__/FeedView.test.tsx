@@ -4,6 +4,8 @@ import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { MutableRefObject } from "react";
 import FeedView from "../FeedView";
+import { writeString, remove } from "@/lib/localStore";
+import { socialPreferenceKey } from "@/lib/socialPreferenceKeys";
 
 const emptyFeed = {
   items: [] as unknown[],
@@ -113,14 +115,17 @@ vi.mock("@/features/spaces/SpacePostCard", () => ({
     onToggleLike,
     onOpenComments,
     commentDelta,
+    spaceContext,
   }: {
     postId: string;
     onToggleLike?: () => void;
     onOpenComments?: () => void;
     commentDelta: number;
+    spaceContext?: React.ReactNode;
   }) => (
     <div data-testid="space-post" data-comment-delta={commentDelta}>
       {postId}
+      {spaceContext}
       {onToggleLike && <button onClick={onToggleLike}>Give props</button>}
       {onOpenComments && <button onClick={onOpenComments}>Comments</button>}
     </div>
@@ -230,6 +235,31 @@ function trajectory(thisWeekSessions: number, lastWeekSessions = 1) {
 
 type FeedViewProps = Partial<React.ComponentProps<typeof FeedView>>;
 
+it("keeps the Last visit boundary and holds new arrivals without retaining deleted posts", () => {
+  const key = socialPreferenceKey("me", "feed-explore-last-viewed");
+  writeString(key, "2026-12-28T09:00:00Z");
+  const newer = { ...post("today"), createdAt: "2026-12-28T10:00:00Z" };
+  const older = { ...post("old"), createdAt: "2026-12-27T09:00:00Z" };
+  const incoming = { ...post("incoming"), createdAt: "2026-12-28T12:00:00Z" };
+  try {
+    feedItems = [newer, older];
+    const view = setup();
+    expect(screen.getByText("Last visit")).toBeInTheDocument();
+    writeString(key, "2026-12-28T12:00:00Z");
+    feedItems = [incoming, newer, older];
+    view.rerender({});
+    expect(screen.getByText("Last visit")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Post incoming")).toBeNull();
+    fireEvent.click(screen.getByText("Show new posts"));
+    expect(screen.getByLabelText("Post incoming")).toBeInTheDocument();
+    feedItems = [incoming, older];
+    view.rerender({});
+    expect(screen.queryByLabelText("Post today")).toBeNull();
+  } finally {
+    remove(key);
+  }
+});
+
 function setup(overrides: FeedViewProps = {}) {
   const selectFeedSubTab = vi.fn();
   const openTogether = vi.fn();
@@ -303,7 +333,7 @@ describe("FeedView — a source keeps what it read", () => {
     feedFlags = { loaded: true, loading: true };
     setup({ feedSubTab: "following", followingCount: 1 });
     expect(
-      screen.getByText("Nothing from people you follow yet")
+      screen.getByText("Nobody you follow has posted yet")
     ).toBeInTheDocument();
     expect(placeholder()).toBeNull();
   });
@@ -461,7 +491,7 @@ describe("FeedView — before the visit's source is chosen", () => {
     pending({ followingCount: 0 });
     expect(screen.queryByText(/sessions shared publicly/i)).toBeNull();
     expect(screen.queryByText(/^You follow/)).toBeNull();
-    expect(screen.queryByText("Nothing from people you follow yet")).toBeNull();
+    expect(screen.queryByText("Nobody you follow has posted yet")).toBeNull();
     expect(screen.queryByTestId("people-row")).toBeNull();
     expect(screen.queryByTestId("points")).toBeNull();
   });
@@ -698,7 +728,7 @@ describe("FeedView — following nobody (the retired solo-first stack)", () => {
       followingFeedUnlocked: false,
     });
     expect(
-      screen.getByText("Nothing from people you follow yet")
+      screen.getByText("Nobody you follow has posted yet")
     ).toBeInTheDocument();
   });
 });

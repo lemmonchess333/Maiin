@@ -1,3 +1,4 @@
+import { nameWithOffer } from "@/lib/offeredTrial";
 import type { UserProfile } from "@/lib/auth";
 import { runModeWithPlan } from "@/features/program/programMaintenance";
 import { plannedIntervalPaceSPerKm } from "./intervalRest";
@@ -23,12 +24,39 @@ import {
 import type { RestContext } from "@/features/program/restTime";
 import { getActivationFraming } from "@/lib/activationFraming";
 import { trainingKind } from "@/lib/trainingKind";
-import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { isScheduledRaceRunDay, RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { goalDayStart } from "@/lib/raceGoalEntry";
+import { resolveRunPlan } from "@/lib/runPlanResolver";
 import { lockedPlanRunStarts } from "@/lib/racePlanAccess";
 import { START_ON_ARRIVAL_PARAM } from "@/features/run/startOnArrival";
 import { runDoseLine } from "@/lib/runDose";
-import { planningEasyPaceSPerKm } from "@/lib/runPaces";
+import {
+  MIN_RUN_DURATION_SECONDS,
+  requiresManualDistance,
+  type RunSource,
+} from "@/lib/runGuards";
+import {
+  ADJUST_WEEK_PATH,
+  liftsWait,
+  PAUSE_CHECK,
+  pauseStatusOn,
+  runsAreOff,
+} from "@/lib/runPause";
+import {
+  NEAR_RACE_PATH,
+  nearRaceNote,
+  pausedNearRace,
+  raceIsInLine,
+} from "@/features/program/nearRace";
+import {
+  easyRunAdvice,
+  planningEasyPaceSPerKm,
+  prescriptivePaceTableFromFitness,
+  type HeroEasyPace,
+} from "@/lib/runPaces";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
+import { firstHardBack } from "@/features/program/returnWeek";
+import { easyWeekRestLine } from "@/lib/easyWeeksAfterRace";
 import { racePaceWorkFor, type RacePaceWork } from "@/lib/racePace";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { runSessionName } from "@/lib/runSessionAbout";
@@ -44,6 +72,7 @@ import {
 import { sessionDayContext } from "@/features/program/sessionDay";
 import {
   getScheduledRunStatus,
+  isNotThisWeek,
   isScheduledRunStartable,
 } from "@/lib/scheduledRunStatus";
 import {
@@ -85,11 +114,16 @@ import type { StoredRunSummary } from "@/lib/runResumeStorage";
  *  - on a rest day, what the card offers instead: a new lifter's first
  *    workout, a run for someone who runs freely, a new person's first meal,
  *    or tomorrow's session;
+ *  - the run already run today, where the card would start a free one
+ *    (`DoneRun`): it is the day's session, done, and another is offered
+ *    beside it;
  *  - a session under way on this phone (`sessionsInFlight.ts`): on its own
  *    card, in Start's place, when the card is that session, and otherwise
  *    on a strip of its own above the cards;
  *  - the next session in the days ahead, for the week's line under the
- *    hero ("Long run tomorrow").
+ *    hero ("Long run tomorrow");
+ *  - what the plan is doing about something that hurts, or an illness
+ *    (D2), until the person says it is better.
  *
  * The lifts are the week's (TrainWk1 step 2): today's card, the rest day's
  * "tomorrow" and the week's line name the lift `layOutWeek` lays on the
@@ -125,6 +159,9 @@ export interface TodaySessionInput {
    *  and sessions: which lift each day holds. Home's strip and day card
    *  read the same one. */
   week: WeekLayout;
+  /** The saved runs the week was laid out from: a free run done today is
+   *  named by its own distance and time. Absent reads as none. */
+  runs?: readonly SavedRunToday[];
   /** A half, marathon or ultra plan past its free first week
    *  (`useRacePlanLocked`): its planned sessions do not start, the race
    *  itself does. Absent reads as not locked. */
@@ -203,13 +240,33 @@ export interface TodayLift {
   inProgress?: SessionInProgress | null;
 }
 
+/** What a card reads of a run saved today. */
+type SavedRunToday = RunSource & {
+  id: string;
+  distance?: number;
+  duration?: number;
+};
+
+/** A free run done today: what the card says of it, and where it opens. */
+export interface DoneRun {
+  target: string;
+  distanceM: number;
+  /** Seconds. */
+  duration: number;
+}
+
 export interface TodayRun {
   /** The planned run, or null on a run day with nothing written yet. */
   runDay: ScheduledRunDay | null;
   /** Where its Start goes (`runStartTarget`). Every Start for it reads
    *  this. A locked run's is a free run's. */
   startTarget: string;
+  /** What Start is called on race day (`goalDayStart`). Absent reads as
+   *  "Start run". */
+  startLabel?: string;
   completed: boolean;
+  /** With nothing written, the run done today. Absent reads as none. */
+  done?: DoneRun;
   /** The planned run waits on Pro: it is named, with Pro and a free run
    *  offered beside it. Absent reads as not. */
   locked?: boolean;
@@ -222,6 +279,9 @@ export interface TodayRun {
   /** A long run that finishes at race pace, which its name says
    *  (Run21 (2), `racePaceWorkFor`). Absent reads as none. */
   racePace?: RacePaceWork | null;
+  /** F3: the first hard session back from three weeks off, run by feel
+   *  (`firstHardBack`). Absent reads as not. */
+  firstHard?: boolean;
   /** Its name as its card names it ("Easy 30", "20 Min Tempo at race pace"),
    *  or null with no planned run. Absent reads as unnamed. */
   name?: string | null;
@@ -229,9 +289,9 @@ export interface TodayRun {
    *  reads as not. */
   inProgress?: SessionInProgress | null;
   /** The easy pace a confirmed benchmark gives (`planningEasyPaceSPerKm`),
-   *  s/km, which the hero's line states for an easy or long run. Absent
-   *  reads as none. */
-  easyPaceSPerKm?: number | null;
+   *  s/km, which the hero's line states for an easy or long run, or
+   *  "by_feel" (`easyRunAdvice`). Absent reads as none. */
+  easyPaceSPerKm?: HeroEasyPace;
   /** The interval pace a confirmed benchmark gives
    *  (`plannedIntervalPaceSPerKm`), s/km: an interval session's rest is a
    *  share of its repeat at it (deep dive D15). Absent reads as none. */
@@ -286,13 +346,21 @@ export type RestDayOffer =
   /** Free running plans no days, so a free runner's rest day offers a run. */
   | {
       kind: "free-run";
-      /** A free run's Start (`runStartTarget`). */
+      /** A free run's Start (`runStartTarget`), or another's after one. */
       startTarget: string;
+      /** Today's run, once one is done. Absent reads as none. */
+      done?: DoneRun;
       inProgress?: SessionInProgress | null;
     }
   /** A new person with no meal logged yet. */
   | { kind: "first-meal" }
-  | { kind: "rest"; tomorrow: TomorrowSession | null };
+  | {
+      kind: "rest";
+      tomorrow: TomorrowSession | null;
+      /** What the rest is for, in the weeks a race plan keeps easy after a
+       *  marathon (`easyWeekRestLine`). */
+      reason?: string;
+    };
 
 export interface TodaySession {
   type: DayType;
@@ -315,6 +383,53 @@ export interface TodaySession {
   /** The next session in the six days after today, whatever today is.
    *  Absent reads as none. */
   next?: NextSession | null;
+  /** D2: the plan is easing the runs, or has taken them off, until the
+   *  person says it is better. Absent reads as not. */
+  pause?: TodayPause | null;
+}
+
+/** What Home's card says about eased or absent runs, and where the weekly
+ *  question is answered. */
+export interface TodayPause {
+  title: string;
+  body: string;
+  /** The runs are off altogether. */
+  off: boolean;
+  /** Where it is answered, and what the way there is called. */
+  target: string;
+  action: string;
+  /** The race is this week, and what to do about it comes first. */
+  race?: true;
+}
+
+/** The plan's pause as Home says it (`pauseStatusOn`), or null with no plan
+ *  of runs to pause. */
+function todayPause(
+  profile: UserProfile | null,
+  programState: ProgramState | null,
+  today: string
+): TodayPause | null {
+  const pause = programState?.runPlan?.pause;
+  // D3: an illness or runs taken off in race week: the race is what to
+  // decide on, and it still is for the days after (`pausedNearRace`).
+  const race = pausedNearRace(profile, programState, today);
+  if (race)
+    return {
+      title: raceIsInLine(race.daysToRace).replace(/\.$/, ""),
+      body: nearRaceNote(race),
+      off: runsAreOff(pause),
+      target: NEAR_RACE_PATH,
+      action: "Decide about the race",
+      race: true,
+    };
+  if (!pause || runModeWithPlan(profile, programState) === "freeform")
+    return null;
+  return {
+    ...pauseStatusOn(pause, today),
+    off: runsAreOff(pause),
+    target: ADJUST_WEEK_PATH,
+    action: PAUSE_CHECK.question,
+  };
 }
 
 export function todaySession(input: TodaySessionInput): TodaySession {
@@ -335,11 +450,15 @@ export function todaySession(input: TodaySessionInput): TodaySession {
   // one Train starts), or one done today. A lift whose day passed sits on a
   // later lift day, and once the week's lifts are done or rested the day
   // holds none.
-  const liftToday = day ? planLiftOn(day) : null;
+  // D2: with an illness the lifts wait, and only one done today is on the day.
+  const waits = liftsWait(programState?.runPlan?.pause);
+  const laidToday = day ? planLiftOn(day) : null;
+  const liftToday = waits && laidToday?.state !== "done" ? null : laidToday;
   // A lifting day of the usual layout with no workout in the plan at all
   // still says so ("Check your lifting plan").
   const noWorkouts =
     !liftToday &&
+    !waits &&
     !programState?.workouts?.length &&
     !!day?.liftDay &&
     !day.beforeStart &&
@@ -360,13 +479,15 @@ export function todaySession(input: TodaySessionInput): TodaySession {
     planRunLocked(plannedRun) &&
     !resolved.run.isCompleted &&
     isScheduledRunStartable(getScheduledRunStatus(plannedRun));
+  // One taken out of a crowded week is not the day's either (D1): the card
+  // is the lift, or the rest day with the next session on it.
+  const notToday =
+    plannedRun !== null &&
+    isNotThisWeek(plannedRun) &&
+    !resolved.run.isCompleted;
   const running =
-    resolved.run.runDay !== null ||
-    (!runsWrittenForWeek(
-      programState?.runDays,
-      currentWeekKey,
-      currentWeekKey
-    ) &&
+    (plannedRun !== null && !notToday) ||
+    (!runsWrittenForWeek(programState, currentWeekKey, currentWeekKey) &&
       (pattern === "run" || pattern === "both"));
   const type: DayType =
     lifting && running ? "both" : lifting ? "lift" : running ? "run" : "rest";
@@ -382,16 +503,13 @@ export function todaySession(input: TodaySessionInput): TodaySession {
     mealCount: input.lifetimeMeals,
   };
   const framing = getActivationFraming(framingInput);
+  // A run day with nothing written holds a free run, done once one is saved.
+  const freeRunDone =
+    running && plannedRun === null ? doneRunToday(input) : null;
 
   return placeInProgress(input, {
     type,
-    restContext: {
-      fixedRest: profile?.defaultRestSeconds,
-      sessionMinutes: programState?.sessionMinutes,
-      ...(programState?.settings?.loadUnit
-        ? { loadUnit: programState.settings.loadUnit }
-        : {}),
-    },
+    restContext: plannedRestContext(profile, programState),
     lift: liftToday
       ? todayLift(programState, liftToday)
       : noWorkouts
@@ -409,13 +527,28 @@ export function todaySession(input: TodaySessionInput): TodaySession {
       ? {
           runDay: resolved.run.runDay,
           startTarget: runStartTarget(lockedRun ? null : resolved.run.runDay),
-          completed: resolved.run.isCompleted,
+          ...(plannedRun &&
+            isScheduledRaceRunDay(plannedRun) && {
+              startLabel: goalDayStart(
+                resolveRunPlan(profile, programState, today).raceGoal
+              ),
+            }),
+          completed: resolved.run.isCompleted || freeRunDone !== null,
+          ...(freeRunDone && { done: freeRunDone }),
           ...(lockedRun && { locked: true }),
-          isFirst: framing.firstRun && !lockedRun,
+          isFirst: framing.firstRun && !lockedRun && !freeRunDone,
           dose: runDose(resolved.run.runDay, profile, programState),
-          easyPaceSPerKm: planningEasyPaceSPerKm(profile?.runFitness),
+          easyPaceSPerKm:
+            easyRunAdvice(
+              prescriptivePaceTableFromFitness(profile?.runFitness)
+            ) === "by_feel"
+              ? "by_feel"
+              : planningEasyPaceSPerKm(profile?.runFitness),
           intervalPaceSPerKm: plannedIntervalPaceSPerKm(profile?.runFitness),
           ...runNameAndPace(resolved.run.runDay, profile, programState),
+          ...(isFirstHard(resolved.run.runDay, profile, programState) && {
+            firstHard: true,
+          }),
         }
       : null,
     rest:
@@ -423,16 +556,52 @@ export function todaySession(input: TodaySessionInput): TodaySession {
         ? restDayOffer(input, {
             // A new person's first workout is ready any day, so a rest day
             // asks the lifting day's question.
-            firstWorkout: getActivationFraming({
-              ...framingInput,
-              todayType: "lift",
-            }).firstWorkout,
-            firstMeal: framing.firstMeal,
+            firstWorkout:
+              !waits &&
+              getActivationFraming({
+                ...framingInput,
+                todayType: "lift",
+              }).firstWorkout,
+            firstMeal: !waits && framing.firstMeal,
           })
         : null,
     ...(profile?.primaryGoal === "running" && { runFirst: true }),
     next: nextSessionAhead(input, NEXT_SESSION_DAYS),
+    pause: todayPause(profile, programState, today),
   });
+}
+
+/**
+ * The run done today outside the plan, or null: the one the week lays on
+ * today as done, which its strip fills and Train's day card opens. The
+ * newest of several, as Train's card leads with. A run that counts in no
+ * total, saved over a warning or a few seconds long, leaves the card's
+ * Start in place.
+ */
+function doneRunToday(input: TodaySessionInput): DoneRun | null {
+  const day = input.week.days.find((d) => d.date === input.today);
+  for (const session of day?.sessions ?? []) {
+    if (session.sport !== "run" || session.plan || session.state !== "done")
+      continue;
+    const run = input.runs?.find((r) => r.id === session.savedRunId);
+    if (run && (session.counts || isUntypedDistance(run)))
+      return {
+        target: `/run/${run.id}`,
+        distanceM: run.distance ?? 0,
+        duration: run.duration ?? 0,
+      };
+  }
+  return null;
+}
+
+/** A run on a treadmill, or tracked without GPS, whose distance was never
+ *  typed in. It adds no kilometres, and it was run all the same. */
+function isUntypedDistance(run: SavedRunToday): boolean {
+  return (
+    requiresManualDistance(run) &&
+    !run.distance &&
+    (run.duration ?? 0) >= MIN_RUN_DURATION_SECONDS
+  );
 }
 
 /** Today's card for the lift the week lays on today. */
@@ -486,9 +655,9 @@ function nextSessionAhead(
  * its own. A workout belongs to today's lift card, or a new lifter's first
  * workout, when the card is that programme day; a saved routine's has no
  * card, so it always has a strip. A run belongs to today's run card while
- * that card could still start one, or to a free runner's run card; a run
- * can be under way only one at a time, so the one in flight is the one
- * Start would have begun.
+ * that card could still start one, or to a free runner's run card while it
+ * has no run done to show; a run can be under way only one at a time, so
+ * the one in flight is the one Start would have begun.
  */
 function placeInProgress(
   input: TodaySessionInput,
@@ -541,7 +710,8 @@ function placeInProgress(
       (run.runDay === null ||
         isScheduledRunStartable(getScheduledRunStatus(run.runDay)));
     if (runCardStarts && run) run = { ...run, inProgress: strip };
-    else if (rest?.kind === "free-run") rest = { ...rest, inProgress: strip };
+    else if (rest?.kind === "free-run" && !rest.done)
+      rest = { ...rest, inProgress: strip };
     else elsewhere.push(strip);
   }
 
@@ -585,7 +755,12 @@ function restDayOffer(
     runMode === "freeform" &&
     trainingKind(profile, programState).runs
   ) {
-    return { kind: "free-run", startTarget: runStartTarget(null) };
+    const done = doneRunToday(input);
+    return {
+      kind: "free-run",
+      startTarget: runStartTarget(null),
+      ...(done && { done }),
+    };
   }
   // A race plan's rest day must stay rest, and so must the starter goal's
   // (Run9) and a plan with no race date's. It cannot lead with a food
@@ -593,9 +768,14 @@ function restDayOffer(
   const raceRest =
     runMode === "race_prep" || runMode === "starter" || runMode === "rolling";
   if (day.firstMeal && !raceRest) return { kind: "first-meal" };
+  const reason =
+    runMode === "race_prep"
+      ? easyWeekRestLine(programState?.runPlan, input.today)
+      : null;
   return {
     kind: "rest",
     tomorrow: nextRestSession(input, raceRest ? 7 : 1),
+    ...(reason ? { reason } : {}),
   };
 }
 
@@ -644,13 +824,17 @@ function sessionsAhead(
       l.lift,
     ])
   );
+  const waits = liftsWait(programState?.runPlan?.pause);
   const unit = resolveDistanceUnit(profile?.preferredDistanceUnit);
   const runName = (runDay: ScheduledRunDay) => {
     const template = templateOfRunDay(runDay);
-    return runSessionName(
-      template,
-      racePaceWorkFor(template, profile, programState?.runPlan),
-      unit
+    return nameWithOffer(
+      runSessionName(
+        template,
+        racePaceWorkFor(template, profile, programState?.runPlan),
+        unit
+      ),
+      runDay
     );
   };
   return (daysAhead) => {
@@ -681,7 +865,7 @@ function sessionsAhead(
         todayKey: today,
       });
       const written = runsWrittenForWeek(
-        programState?.runDays,
+        programState,
         localWeekKey(date),
         currentWeekKey
       );
@@ -693,6 +877,8 @@ function sessionsAhead(
           ? "Run"
           : null;
     }
+    // D2: with an illness none is named, whatever the week is laid out as.
+    if (waits) lift = null;
     // Named as Train names it in its week: "Pull B".
     const liftName =
       lift?.workout && lift.index !== null
@@ -713,7 +899,8 @@ function sessionsAhead(
   };
 }
 
-/** A planned run's dose at the pace its plan sizes it at (Run21 (5), C1). */
+/** A planned run's dose at the pace its plan sizes it at (Run21 (5), C1),
+ *  in the person's unit, as its name is. */
 function runDose(
   runDay: ScheduledRunDay | null,
   profile: UserProfile | null,
@@ -728,7 +915,8 @@ function runDose(
     ? runDoseLine(
         template,
         longRunPaceSPerKm(profile, programState?.runPlan),
-        plannedIntervalPaceSPerKm(profile?.runFitness)
+        plannedIntervalPaceSPerKm(profile?.runFitness),
+        resolveDistanceUnit(profile?.preferredDistanceUnit)
       )
     : null;
 }
@@ -746,6 +934,20 @@ function weekDayName(
   );
 }
 
+/** How a session's timer will rest, which its minutes are priced with. */
+export function plannedRestContext(
+  profile: UserProfile | null,
+  programState: ProgramState | null
+): RestContext {
+  return {
+    fixedRest: profile?.defaultRestSeconds,
+    sessionMinutes: programState?.sessionMinutes,
+    ...(programState?.settings?.loadUnit
+      ? { loadUnit: programState.settings.loadUnit }
+      : {}),
+  };
+}
+
 /** Up to three of a workout's muscle groups, then "+ more". */
 export function muscleGroupsOf(workout: WorkoutDay | null): string {
   if (!workout) return "";
@@ -756,6 +958,19 @@ export function muscleGroupsOf(workout: WorkoutDay | null): string {
   if (unique.length === 0) return "";
   if (unique.length <= 3) return unique.join(" · ");
   return unique.slice(0, 3).join(" · ") + " + more";
+}
+
+/** F3: whether today's run is the first hard one back, run by feel. A tempo
+ *  at the race's own pace keeps its pace, as on the run screen. */
+function isFirstHard(
+  runDay: ScheduledRunDay | null,
+  profile: Parameters<typeof runNameAndPace>[1],
+  programState: Parameters<typeof runNameAndPace>[2]
+): boolean {
+  return (
+    runNameAndPace(runDay, profile, programState).racePace?.kind !== "tempo" &&
+    firstHardBack(programState, runDay)
+  );
 }
 
 /** A planned run's race-pace work, and its name as its card names it. */
@@ -769,10 +984,13 @@ function runNameAndPace(
   return {
     racePace,
     name: template
-      ? runSessionName(
-          template,
-          racePace,
-          resolveDistanceUnit(profile?.preferredDistanceUnit)
+      ? nameWithOffer(
+          runSessionName(
+            template,
+            racePace,
+            resolveDistanceUnit(profile?.preferredDistanceUnit)
+          ),
+          runDay
         )
       : null,
   };

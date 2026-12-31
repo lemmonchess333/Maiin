@@ -1,4 +1,5 @@
 import type { ReminderActivity } from "./useReminderActivity";
+import { MEAL_NOTIFICATION_IDS } from "@/lib/mealReminderIds";
 import { localDateString } from "@/lib/dateHelpers";
 import { useEffect, useMemo, useRef } from "react";
 import { useReminderPreferences } from "./useReminderPreferences";
@@ -23,16 +24,6 @@ export const DEFAULT_MEAL_REMINDERS: MealReminders = {
   lunch: { enabled: true, time: "12:30" },
   dinner: { enabled: true, time: "18:30" },
 };
-
-// Stable notification IDs across all Tropos scheduled notifications.
-// Reserve 1000–1999 for meal reminders, 2000–2999 for workout reminders,
-// 3000+ for event-driven notifications added in v1.2.
-const MEAL_NOTIFICATION_IDS = {
-  breakfast: 1001,
-  lunch: 1002,
-  dinner: 1003,
-} as const;
-
 /**
  * Given a "HH:MM" time string, return a Date for the next occurrence —
  * today if the time is still in the future, otherwise tomorrow.
@@ -124,6 +115,7 @@ export function useMealRemindersInternal(activity?: ReminderActivity) {
           nextAt.setDate(nextAt.getDate() + 1);
         await scheduleNotification({
           id: MEAL_NOTIFICATION_IDS[key],
+          uid,
           title,
           body: "Quick log keeps your day accurate.",
           scheduleAt: nextAt,

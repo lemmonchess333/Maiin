@@ -6,6 +6,7 @@ import { toast } from "@/lib/toast";
 import { haptic } from "../../lib/haptic";
 import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/utils";
+import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
 
 interface FollowButtonProps {
   targetUid: string;
@@ -45,15 +46,15 @@ export default function FollowButton({
 }: FollowButtonProps) {
   const uid = useUid();
   /* Shared with every other control that shows this person (a post's
-     Follow link, the People to follow row): one read a session, and a
-     follow from any of them shows here at once. */
+     Follow link, the People to follow row): a follow from any of them
+     shows here at once. Read again each time a profile or list opens. */
   const {
     following: known,
     requested,
     settled,
     busy,
     toggle,
-  } = useFollowState(targetUid);
+  } = useFollowState(targetUid, { readAgain: true });
   // A failed check reads as not following, as it always has here.
   const following = known ?? false;
   /* Following, or asked to (Polish2: an account approves each follower
@@ -119,13 +120,21 @@ export default function FollowButton({
               : "Follow user"
       }
       aria-busy={showSpinner}
+      data-engaged={engaged || undefined}
       className={cn(
-        "inline-flex items-center justify-center h-11 w-24 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 aria-disabled:opacity-50",
-        engaged
-          ? "bg-muted text-muted-foreground border border-border"
-          : /* Neutral (DS4 call 1): Follow is a generic action, and
-               purple means lifting and the brand. */
-            "bg-foreground text-background",
+        "inline-flex items-center justify-center h-11 w-24 rounded-xl text-xs font-medium",
+        PRESS_BUTTON,
+        disabled || refused
+          ? /* Cannot be pressed: the plain plate every other button turns to. */
+            "bg-foreground/8 text-muted-foreground active:scale-100"
+          : engaged || !settled
+            ? /* Quiet while it is read too: a page that opens on a solid
+                 Follow and turns to Following looks like something was
+                 undone. */
+              "bg-muted text-foreground border border-transparent dark:border-border dark:text-muted-foreground"
+            : /* Neutral (DS4 call 1): Follow is a generic action, and
+                 purple means lifting and the brand. */
+              "bg-foreground text-background",
         className
       )}
     >
@@ -135,7 +144,7 @@ export default function FollowButton({
         // Spinner takes it: "current" before, "muted" after.
         <Spinner
           size="xs"
-          variant={engaged ? "muted" : "current"}
+          variant={engaged || !settled ? "muted" : "current"}
           label={
             following ? "Unfollowing" : requested ? "Cancelling" : "Following"
           }

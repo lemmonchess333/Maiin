@@ -1,11 +1,11 @@
 /**
  * The Progress overview, in the order a person reads it: one story about
- * them, then the last seven days, then "This period", the range pill with
- * the range's summary and its chart, then Go deeper and Lifetime. Each is a
- * heading on the page with its cards or rows under it, not a card round a
- * heading. It was seven sections of charts until the page opened with the
- * story; Trends and the muscles are lines in Go deeper's four rows now, and
- * Fitness and form is folded under Performance.
+ * them with its picture, the four rows into its pages, the story's own
+ * numbers, then the last seven days, then "This period", the range pill
+ * with the range's summary and its chart, and Lifetime. Each is a heading
+ * on the page with its cards or rows under it, not a card round a heading.
+ * The four rows stood near the foot of the page under "Go deeper" until the
+ * owner moved them up (26 December 2026, §14bb).
  *
  * History is rendered for real with its data hooks replaced, as
  * `History.trainingCards.test.tsx` does (its setup, copied).
@@ -19,7 +19,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { Activity } from "react";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addLocalDays, localDateString } from "@/lib/dateHelpers";
 import { parseSavedRun, type SavedRun } from "@/lib/savedRuns";
@@ -242,6 +243,89 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("returning to Progress", () => {
+  function RouteProbe() {
+    const { pathname, search } = useLocation();
+    const navigate = useNavigate();
+    return (
+      <>
+        <output data-testid="address">{pathname + search}</output>
+        <button onClick={() => navigate(-1)}>System back</button>
+        {pathname === "/history" && <History />}
+      </>
+    );
+  }
+
+  it("leaves the tab's restored position alone when Activity reveals it", async () => {
+    const page = (mode: "visible" | "hidden") => (
+      <MemoryRouter initialEntries={["/history"]}>
+        <Activity mode={mode}>
+          <History />
+        </Activity>
+      </MemoryRouter>
+    );
+    const { rerender } = render(page("visible"));
+    await settle();
+    rerender(page("hidden"));
+    vi.mocked(window.scrollTo).mockClear();
+    rerender(page("visible"));
+    await settle();
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("returns to the original overview once, including after a range change", async () => {
+    render(
+      <MemoryRouter initialEntries={["/social", "/history"]}>
+        <RouteProbe />
+      </MemoryRouter>
+    );
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: /^Body/ }));
+    await screen.findByRole(
+      "button",
+      { name: "Back to Progress" },
+      { timeout: 5000 }
+    );
+    expect(screen.getByTestId("address")).toHaveTextContent(
+      "/history?view=body"
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "1W" }));
+    await settle();
+    await waitFor(() =>
+      expect(screen.getByTestId("address")).toHaveTextContent("range=1W")
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Back to Progress" }));
+    await settle();
+    await waitFor(() =>
+      expect(screen.getByTestId("address").textContent).toBe("/history")
+    );
+    fireEvent.click(screen.getByText("System back"));
+    await waitFor(() =>
+      expect(screen.getByTestId("address").textContent).toBe("/social")
+    );
+  });
+
+  it("replaces a standalone detail with its overview, retaining the period", async () => {
+    render(
+      <MemoryRouter initialEntries={["/", "/history?view=body&range=1W"]}>
+        <RouteProbe />
+      </MemoryRouter>
+    );
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Back to Progress" }));
+    await settle();
+    await waitFor(() =>
+      expect(screen.getByTestId("address").textContent).toBe(
+        "/history?range=1W"
+      )
+    );
+    fireEvent.click(screen.getByText("System back"));
+    await waitFor(() =>
+      expect(screen.getByTestId("address").textContent).toBe("/")
+    );
+  });
+});
+
 describe("the Progress overview reads in sections", () => {
   it("puts its headings in reading order", async () => {
     h.workouts = liftWeeks();
@@ -252,11 +336,17 @@ describe("the Progress overview reads in sections", () => {
       .map((el) => el.textContent?.trim());
     expect(headings).toEqual([
       expect.stringMatching(/^You’ve trained every week for \d+\sweeks$/),
+      "Then and now",
       "Performance",
       "This period",
-      "Go deeper",
       "Lifetime",
     ]);
+    // The four rows come straight after the story's picture.
+    const story = document.querySelector("[data-story]")!;
+    const rows = screen.getByRole("region", {
+      name: "Lifting, running, body and food",
+    });
+    expect(story.nextElementSibling).toBe(rows);
   });
 
   it("holds the range pill and the range's summary under This period", async () => {
@@ -288,8 +378,8 @@ describe("the Progress overview reads in sections", () => {
     h.workouts = liftWeeks();
     open("/history");
     await settle();
-    const story = document.querySelector<HTMLElement>("[data-story]")!;
-    const links = within(story).getAllByRole("link");
+    const rows = screen.getByRole("region", { name: "Then and now" });
+    const links = within(rows).getAllByRole("link");
     expect(links.map((l) => l.getAttribute("href"))).toContain(
       "/history/exercise/Bench%20Press"
     );

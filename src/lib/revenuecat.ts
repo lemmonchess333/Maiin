@@ -21,7 +21,7 @@ import { Capacitor } from "@capacitor/core";
 import { logger } from "./logger";
 import { traceBoot } from "./bootTrace";
 import type { StorePrice } from "./proPlans";
-import type { PurchasePending } from "./checkoutFlow";
+import { PENDING_MESSAGE, type PurchasePending } from "./checkoutFlow";
 
 export type { PurchasePending };
 
@@ -100,8 +100,8 @@ async function setUpForRead(appUserID?: string | null): Promise<boolean> {
 const TIMED_OUT = Symbol("timed out");
 
 /**
- * One RevenueCat call, timed into the step list a stalled or failed
- * purchase shows on the iPhone (bootTrace.ts). The first TestFlight
+ * One RevenueCat call, timed into the steps that go with an error report
+ * (bootTrace.ts). The first TestFlight
  * purchase sat on "Starting checkout…" with no Apple sheet
  * and nothing to say which call never answered.
  */
@@ -226,6 +226,8 @@ export interface RcRestoreOutcome {
   isProActive: boolean;
   /** A sentence for the person. */
   error?: string;
+  /** RevenueCat keeps this Apple Account's Pro with another Tropos account. */
+  otherAccount?: boolean;
   /** The SDK's own text, for logs and telemetry. Never shown. */
   detail?: string;
 }
@@ -248,12 +250,25 @@ function isUserCancelled(err: unknown): boolean {
  *  own list). */
 const PAYMENT_PENDING_CODE = "20";
 
+/** The SDK's RECEIPT_ALREADY_IN_USE_ERROR and
+ *  RECEIPT_IN_USE_BY_OTHER_SUBSCRIBER_ERROR: this Apple Account's
+ *  subscription is with another Tropos account. On a purchase they come
+ *  after Apple's sheet, so the person may have paid. */
+const OTHER_ACCOUNT_CODES: readonly unknown[] = ["7", "13"];
+
+/** The `code` the plugin's rejection carries, when it is one of its. */
+function sdkCode(err: unknown): unknown {
+  return typeof err === "object" && err !== null
+    ? (err as { code?: unknown }).code
+    : undefined;
+}
+
 function isPaymentPending(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    (err as { code?: unknown }).code === PAYMENT_PENDING_CODE
-  );
+  return sdkCode(err) === PAYMENT_PENDING_CODE;
+}
+
+function isOtherAccounts(err: unknown): boolean {
+  return OTHER_ACCOUNT_CODES.includes(sdkCode(err));
 }
 
 function hasProEntitlement(customerInfo: {
@@ -352,6 +367,10 @@ export async function rcPurchase(
   } catch (err) {
     if (isUserCancelled(err)) return { kind: "cancelled" };
     if (isPaymentPending(err)) return { kind: "pending", pending: "approval" };
+    if (isOtherAccounts(err)) {
+      logger.error("[RevenueCat] purchase is another account's", err);
+      return { kind: "pending", pending: "other-account" };
+    }
     logger.error("[RevenueCat] purchase failed", err);
     return {
       kind: "failed",
@@ -395,10 +414,14 @@ export async function rcRestore(appUserID?: string): Promise<RcRestoreOutcome> {
         };
   } catch (err) {
     logger.error("[RevenueCat] restore failed", err);
+    const otherAccount = isOtherAccounts(err);
     return {
       success: false,
       isProActive: false,
-      error: "Couldn’t restore your purchases.",
+      error: otherAccount
+        ? PENDING_MESSAGE["other-account"]
+        : "Couldn’t restore your purchases.",
+      ...(otherAccount && { otherAccount }),
       detail: err instanceof Error ? err.message : String(err),
     };
   }

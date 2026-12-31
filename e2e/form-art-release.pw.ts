@@ -39,7 +39,16 @@ for (const { id, dimensions, cardWidth } of [
         name: `${id} form guide`,
         exact: true,
       });
+      const clip = guide.getByTestId("form-clip");
+      // A pause holds a lift's clip where it is, and only one that comes before
+      // the clip has loaded leaves the first drawing up. So let it start, then
+      // go back to the first position, which shows its drawing.
+      if (FORM_MOTION[id])
+        await expect(clip).toHaveAttribute("aria-hidden", "false");
       await guide.getByRole("button", { name: "Pause", exact: true }).click();
+      await guide
+        .getByRole("slider", { name: `${id} rep position`, exact: true })
+        .press("Home");
       if (theme === "light")
         await page
           .getByRole("button", { name: "Light theme", exact: true })
@@ -64,7 +73,7 @@ for (const { id, dimensions, cardWidth } of [
           )
           .toEqual(dimensions);
         await expect(guide.locator("p[aria-live]")).toContainText(
-          `${index + 1}/6`
+          `Step ${index + 1} of 6`
         );
         await expect(page.locator('button[aria-current="step"]')).toContainText(
           beat.cue
@@ -119,16 +128,25 @@ for (const { id, dimensions, cardWidth } of [
             .getByRole("button", { name: "Next frame", exact: true })
             .click();
       }
-      await guide.getByRole("button", { name: "Play", exact: true }).click();
-      if (FORM_MOTION[id]) {
+      const motion = FORM_MOTION[id];
+      // A hold is got into once, so past it there is only starting again.
+      const held = motion?.video?.breath !== undefined;
+      await guide
+        .getByRole("button", { name: held ? "Replay" : "Play", exact: true })
+        .click();
+      if (motion) {
         // A lift with a clip plays the clip in place of its drawings.
-        const clip = guide.getByTestId("form-clip");
         const video = clip.locator("video");
         const time = () =>
           video.evaluate((node) => (node as HTMLVideoElement).currentTime);
         await expect(clip).toHaveAttribute("aria-hidden", "false");
         await expect(image).toHaveCount(0);
         const from = await time();
+        // From the first step: the way down comes before it in the video.
+        if (held)
+          expect(from).toBeGreaterThanOrEqual(
+            motion.beats[0] / motion.video!.fps
+          );
         await expect.poll(time).not.toBe(from);
         await guide.getByRole("button", { name: "Pause", exact: true }).click();
         await expect

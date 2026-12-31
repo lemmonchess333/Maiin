@@ -24,13 +24,13 @@ const exportWorkoutsCSV = vi.fn().mockResolvedValue("w-csv");
 const exportRunsCSV = vi.fn().mockResolvedValue("r-csv");
 const exportMealsCSV = vi.fn().mockResolvedValue("m-csv");
 const exportBodyweightCSV = vi.fn().mockResolvedValue("b-csv");
-const exportAllDataJSON = vi.fn().mockResolvedValue('{"schemaVersion":1}');
+const exportBackupJson = vi.fn().mockResolvedValue('{"schemaVersion":2}');
 vi.mock("@/lib/export", () => ({
   exportWorkoutsCSV: (...a: unknown[]) => exportWorkoutsCSV(...a),
   exportRunsCSV: (...a: unknown[]) => exportRunsCSV(...a),
   exportMealsCSV: (...a: unknown[]) => exportMealsCSV(...a),
   exportBodyweightCSV: (...a: unknown[]) => exportBodyweightCSV(...a),
-  exportAllDataJSON: (...a: unknown[]) => exportAllDataJSON(...a),
+  exportBackupJson: (...a: unknown[]) => exportBackupJson(...a),
   csvFile: (content: string, name: string) =>
     new File([content], name, { type: "text/csv" }),
   jsonFile: (content: string, name: string) =>
@@ -52,7 +52,10 @@ vi.mock("@/lib/toast", () => ({
   }),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 
+import { BACKUP_KINDS } from "@/lib/backupFormat";
 import DataExportSection from "../DataExportSection";
 
 const USER = { uid: "u1" } as User;
@@ -173,19 +176,88 @@ describe("DataExportSection", () => {
     );
   });
 
-  it("routes Export all data to exportAllDataJSON as a .json archive", async () => {
+  it("hands over the Tropos backup as a JSON file, under a name that says what it is", async () => {
     render(<DataExportSection user={USER} />);
-    fireEvent.click(screen.getByRole("button", { name: /export all data/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /export a tropos backup/i })
+    );
 
-    await waitFor(() => expect(exportAllDataJSON).toHaveBeenCalledWith("u1"));
+    await waitFor(() =>
+      expect(exportBackupJson).toHaveBeenCalledWith("u1", {
+        includeMeasurements: false,
+      })
+    );
     await waitFor(() => expect(shareFile).toHaveBeenCalledOnce());
     const file = sharedFile();
-    expect(file.name).toMatch(/^tropos-all-data-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(file.name).toMatch(/^tropos-backup-\d{4}-\d{2}-\d{2}\.json$/);
     expect(file.type).toBe("application/json");
-    expect(await file.text()).toBe('{"schemaVersion":1}');
+    expect(await file.text()).toBe('{"schemaVersion":2}');
     await waitFor(() =>
-      expect(toastSuccess).toHaveBeenCalledWith("All data exported")
+      expect(toastSuccess).toHaveBeenCalledWith("Backup exported")
     );
+  });
+
+  it("puts tape measurements in one backup only, when asked", async () => {
+    render(<DataExportSection user={USER} />);
+    const toggle = screen.getByRole("switch", {
+      name: "Include tape measurements",
+    });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(toggle);
+    fireEvent.click(
+      screen.getByRole("button", { name: /export a tropos backup/i })
+    );
+    await waitFor(() =>
+      expect(exportBackupJson).toHaveBeenCalledWith("u1", {
+        includeMeasurements: true,
+      })
+    );
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("says what the backup holds and what it leaves out, and never calls it all of your data", () => {
+    render(<DataExportSection user={USER} />);
+    const row = screen.getByRole("button", { name: /export a tropos backup/i });
+    // One word on the row for each kind of record the file holds.
+    const words: Record<string, RegExp> = {
+      workouts: /workouts/,
+      runs: /runs/,
+      meals: /food/,
+      foodFavourites: /food/,
+      dailyNutrition: /food/,
+      bodyweightLogs: /weight/,
+      waterLog: /water/,
+      savedRoutines: /routines/,
+      savedRoutes: /routes/,
+      shoes: /shoes/,
+      checkins: /check-ins/,
+      customExercises: /custom exercises/,
+      customIntervals: /saved intervals/,
+      crossTraining: /cross-training/,
+    };
+    expect(Object.keys(words).sort()).toEqual(
+      BACKUP_KINDS.map((kind) => kind.collection).sort()
+    );
+    for (const word of Object.values(words))
+      expect(row).toHaveTextContent(word);
+    expect(row).toHaveTextContent(
+      "Photos, goals, your plan and your posts aren’t in it"
+    );
+    expect(screen.queryByText(/all data/i)).toBeNull();
+  });
+
+  it("says to check the connection when the backup could not be read whole", async () => {
+    exportBackupJson.mockRejectedValueOnce(new Error("offline"));
+    render(<DataExportSection user={USER} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /export a tropos backup/i })
+    );
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Couldn’t export your backup. Check your connection and try again."
+      )
+    );
+    expect(shareFile).not.toHaveBeenCalled();
   });
 
   it("routes each button to its OWN exporter", async () => {

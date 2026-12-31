@@ -6,7 +6,7 @@ import { WORKOUT } from "../../src/test/journeyScreens";
 export function setsToDo(page: Page): Locator {
   return page
     .locator("[data-set-row]")
-    .getByRole("button", { name: "Mark set complete", exact: true });
+    .getByRole("button", { name: /^Mark .+ complete$/ });
 }
 
 /** The screen's bottom action button while a set is active: "Log set 2 ·
@@ -28,7 +28,7 @@ export async function openTrainsLift(page: Page): Promise<void> {
 
 /** Focuses the set named ("Set 2", "Warm-up 1") so it becomes the active row. */
 export async function chooseSet(page: Page, name: string): Promise<void> {
-  const weight = page.getByRole("spinbutton", {
+  const weight = page.getByRole("textbox", {
     name: `${name} weight`,
     exact: true,
   });

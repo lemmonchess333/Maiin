@@ -4,7 +4,9 @@
  * the top left, one small line naming the sharer and what they shared,
  * the card as the hero, and at the foot one filled button, "Join Tropos",
  * with one line under it about Tropos. Signed-out screens sit on the
- * plain page in one phone-wide column (DESIGN_GUIDE §14p).
+ * plain page in one phone-wide column (DESIGN_GUIDE §14p). Until the app
+ * is out the button opens the website instead of a listing that does not,
+ * and the line under it says so.
  */
 import {
   useLayoutEffect,
@@ -20,9 +22,11 @@ import ShareCardRenderer, {
 } from "@/components/share/ShareCardRenderer";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { JOIN_TROPOS } from "@/lib/joinTropos";
+import { APP_STORE_URL } from "@/lib/publicLinks";
+import { BEFORE_RELEASE } from "@/website/switches";
 
 const TITLE =
-  "text-h2 font-extrabold leading-[1.12] tracking-tight text-foreground text-balance";
+  "text-h2 font-extrabold leading-[1.12] text-foreground text-balance";
 
 export function SharedLanding({
   line,
@@ -40,7 +44,7 @@ export function SharedLanding({
 }) {
   return (
     <div className="ds-auth-shell">
-      <main className="ds-auth-page">
+      <main id="main-content" className="ds-auth-page">
         <AuthLockup small />
         {line ? (
           <h1 className="mt-7 text-base font-medium leading-6 text-muted-foreground">
@@ -55,12 +59,18 @@ export function SharedLanding({
         <div className="mt-3 space-y-3">{children}</div>
         <div className="mt-auto pt-6">
           <a
-            href={href}
+            href={BEFORE_RELEASE && href === APP_STORE_URL ? "/" : href}
             className={buttonClasses({ fullWidth: true, size: "md" })}
           >
             {JOIN_TROPOS}
           </a>
-          <AboutTropos line />
+          {BEFORE_RELEASE ? (
+            <p className="mt-3 text-center text-sm text-muted-foreground">
+              Tropos isn’t on the App Store yet.
+            </p>
+          ) : (
+            <AboutTropos line />
+          )}
         </div>
       </main>
     </div>

@@ -1,5 +1,5 @@
 /**
- * Pins the per-user rate limits on four callables, and that each asks the
+ * Pins the per-user rate limits on these callables, and that each asks the
  * deletion lock before the limiter writes, each driven through
  * `.run(data, context)` with the limiter and the deletion lock swapped
  * on their shared module objects (index.js calls both through the
@@ -13,13 +13,19 @@ const require = createRequire(import.meta.url);
 
 process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || "demo-tropos";
 
+const admin = require("../lib/adminSdk");
 const rateLimiter = require("../rateLimiter");
 const accountDeletionLocks = require("../lib/accountDeletionLocks");
+const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
 const {
   applyProgramCommand,
   backfillMyActivityCategories,
+  readActivityMedia,
+  readReportedActivityMedia,
   recreditMyLiftVolume,
   sendTestPush,
+  setModerator,
+  uploadPhoto,
 } = require("../index");
 
 const TEN_MINUTES = 600_000;
@@ -28,7 +34,12 @@ const UID = "uid-rate-limit";
 const CONTEXT = { auth: { uid: UID } };
 
 const realIsRateLimited = rateLimiter.isRateLimited;
+const realIsOverCount = rateLimiter.isOverCount;
 const realActorLock = accountDeletionLocks.assertCallableActorNotDeleting;
+const realAdmins = process.env.ADMIN_UIDS;
+/** The smallest upload the callable takes: a JPEG's first bytes. */
+const PROFILE_PHOTO = { kind: "profile", base64: "/9j/4AEC" };
+const NEW_MODERATOR = { action: "add", uid: "uid-other" };
 
 let limiterCalls;
 let order;
@@ -36,11 +47,14 @@ let order;
 beforeEach(() => {
   limiterCalls = [];
   order = [];
-  rateLimiter.isRateLimited = async (_db, uid, action, maxCalls, windowMs) => {
+  process.env.ADMIN_UIDS = UID;
+  const limited = async (_db, uid, action, maxCalls, windowMs) => {
     order.push("limiter");
     limiterCalls.push({ uid, action, maxCalls, windowMs });
     return true;
   };
+  rateLimiter.isRateLimited = limited;
+  rateLimiter.isOverCount = limited;
   accountDeletionLocks.assertCallableActorNotDeleting = async () => {
     order.push("lock");
   };
@@ -48,7 +62,10 @@ beforeEach(() => {
 
 afterEach(() => {
   rateLimiter.isRateLimited = realIsRateLimited;
+  rateLimiter.isOverCount = realIsOverCount;
   accountDeletionLocks.assertCallableActorNotDeleting = realActorLock;
+  if (realAdmins === undefined) delete process.env.ADMIN_UIDS;
+  else process.env.ADMIN_UIDS = realAdmins;
 });
 
 describe("backfillMyActivityCategories — rate limit", () => {
@@ -126,6 +143,61 @@ describe("sendTestPush — rate limit", () => {
   });
 });
 
+describe("photos — rate limits", () => {
+  it("uploadPhoto spends screenPhoto's allowance, thirty in 10 minutes", async () => {
+    await expect(uploadPhoto.run(PROFILE_PHOTO, CONTEXT)).rejects.toMatchObject(
+      { code: "resource-exhausted" }
+    );
+    expect(limiterCalls).toEqual([
+      { uid: UID, action: "screenPhoto", maxCalls: 30, windowMs: TEN_MINUTES },
+    ]);
+  });
+
+  it("uploadPhoto refuses what is not a photo before spending any", async () => {
+    await expect(
+      uploadPhoto.run({ kind: "profile", base64: "bm8=" }, CONTEXT)
+    ).rejects.toMatchObject({ code: "invalid-argument" });
+    expect(limiterCalls).toEqual([]);
+  });
+
+  it.each([
+    ["readActivityMedia", readActivityMedia],
+    ["readReportedActivityMedia", readReportedActivityMedia],
+  ])(
+    "%s refuses past 240 a minute, counted so that a page of photos never queues",
+    async (action, fn) => {
+      rateLimiter.isRateLimited = async () => {
+        throw new Error("a transaction per photo makes each wait for the rest");
+      };
+      await expect(fn.run({}, CONTEXT)).rejects.toMatchObject({
+        code: "resource-exhausted",
+      });
+      expect(limiterCalls).toEqual([
+        { uid: UID, action, maxCalls: 240, windowMs: 60_000 },
+      ]);
+    }
+  );
+
+  it("readReportedActivityMedia is a moderator's, before the limiter", async () => {
+    process.env.ADMIN_UIDS = "someone-else";
+    // Whether they are one is the caller's own record, read each time.
+    Object.defineProperty(admin, "firestore", {
+      value: () => memoryFirestore({}),
+      configurable: true,
+      writable: true,
+    });
+    try {
+      await expect(
+        readReportedActivityMedia.run({}, CONTEXT)
+      ).rejects.toMatchObject({ code: "permission-denied" });
+    } finally {
+      // The own property shadowed firebase-admin's prototype getter.
+      delete admin.firestore;
+    }
+    expect(order).toEqual([]);
+  });
+});
+
 /* The limiter writes `rateLimits/{uid}_…`, and a deleting account must
    receive no new server writes, so every one of these asks the deletion
    lock first. Three of the four did not: recreditMyLiftVolume, which the
@@ -137,6 +209,10 @@ describe("rate-limited callables — deletion lock first", () => {
     ["backfillMyActivityCategories", backfillMyActivityCategories, {}],
     ["recreditMyLiftVolume", recreditMyLiftVolume, { startAfter: "w1" }],
     ["sendTestPush", sendTestPush, {}],
+    ["uploadPhoto", uploadPhoto, PROFILE_PHOTO],
+    ["readActivityMedia", readActivityMedia, {}],
+    ["readReportedActivityMedia", readReportedActivityMedia, {}],
+    ["setModerator", setModerator, NEW_MODERATOR],
   ];
 
   it.each(CALLS)(
@@ -175,6 +251,10 @@ describe("rate-limited callables — auth precedence", () => {
     ["backfillMyActivityCategories", backfillMyActivityCategories],
     ["recreditMyLiftVolume", recreditMyLiftVolume],
     ["sendTestPush", sendTestPush],
+    ["uploadPhoto", uploadPhoto],
+    ["readActivityMedia", readActivityMedia],
+    ["readReportedActivityMedia", readReportedActivityMedia],
+    ["setModerator", setModerator],
   ])(
     "%s rejects unauthenticated before consulting the limiter",
     async (_n, fn) => {

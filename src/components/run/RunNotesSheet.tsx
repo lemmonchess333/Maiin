@@ -10,6 +10,11 @@ import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
+import {
+  RAN_ALL_OPTIONS,
+  RAN_ALL_QUESTION,
+} from "@/features/program/ranAllOfIt";
+import type { RanAll } from "@/types/run";
 
 export type RunRelativeEffort = "easier" | "matched" | "harder";
 
@@ -31,9 +36,13 @@ interface Props {
   runId: string;
   initialNotes: string;
   initialEffort: RunRelativeEffort | null;
+  /** The answer to "Did you run all of it?", null for none yet. Left out
+   *  where it isn't asked (`asksRanAll`). */
+  initialRanAll?: RanAll | null;
   onSaved: (next: {
     notes: string | null;
     relativeEffort: RunRelativeEffort | null;
+    ranAll?: RanAll | null;
   }) => void;
 }
 
@@ -48,16 +57,22 @@ export default function RunNotesSheet({
   runId,
   initialNotes,
   initialEffort,
+  initialRanAll,
   onSaved,
 }: Props) {
   const [notes, setNotes] = useState(initialNotes);
   const [effort, setEffort] = useState<RunRelativeEffort | null>(initialEffort);
+  const asksIfRanAll = initialRanAll !== undefined;
+  const [ranAll, setRanAll] = useState<RanAll | null>(initialRanAll ?? null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
 
   const trimmedNotes = notes.trim();
   const initialTrimmed = initialNotes.trim();
-  const changed = trimmedNotes !== initialTrimmed || effort !== initialEffort;
+  const changed =
+    trimmedNotes !== initialTrimmed ||
+    effort !== initialEffort ||
+    ranAll !== (initialRanAll ?? null);
 
   const save = async () => {
     if (saving || savingRef.current || !changed) return;
@@ -70,10 +85,15 @@ export default function RunNotesSheet({
         updateDocGuarded(doc(db, "users", uid, "runs", runId), {
           notes: nextNotes,
           relativeEffort: effort,
+          ...(asksIfRanAll ? { ranAll } : {}),
         }),
         { label: "RunNotesSheet.save" }
       );
-      onSaved({ notes: nextNotes, relativeEffort: effort });
+      onSaved({
+        notes: nextNotes,
+        relativeEffort: effort,
+        ...(asksIfRanAll ? { ranAll } : {}),
+      });
       toast.success(
         outcome === "queued"
           ? "Run notes saved on this phone"
@@ -106,6 +126,35 @@ export default function RunNotesSheet({
           void save();
         }}
       >
+        {asksIfRanAll && (
+          <div className="space-y-2">
+            <SectionLabel>{RAN_ALL_QUESTION}</SectionLabel>
+            <div className="flex flex-wrap gap-2">
+              {RAN_ALL_OPTIONS.map((option) => {
+                const selected = ranAll === option.value;
+                return (
+                  <Button
+                    key={option.value}
+                    type="button"
+                    variant={selected ? "sport" : "secondary"}
+                    size="md"
+                    aria-pressed={selected}
+                    className="max-w-full flex-1 whitespace-nowrap"
+                    onClick={() => {
+                      haptic("light");
+                      setRanAll((prev) =>
+                        prev === option.value ? null : option.value
+                      );
+                    }}
+                  >
+                    {option.label}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="space-y-2">
           <SectionLabel>How it felt</SectionLabel>
           <div className="flex flex-wrap gap-2">

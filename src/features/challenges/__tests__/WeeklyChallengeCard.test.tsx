@@ -254,6 +254,40 @@ describe("WeeklyChallengeCard — who has joined", () => {
   });
 });
 
+/* The owner put this card back as it was before the light pass (25 December
+   2026): one card holding the medal, a line, the count and the way in. On
+   24 December it stood on the page with its goal drawn in segments, and
+   lost the card that said it was one thing. */
+describe("WeeklyChallengeCard: one card", () => {
+  const body = () =>
+    document.querySelector("[data-challenge-medal-band]")!
+      .nextElementSibling as HTMLElement;
+
+  it("holds the medal, a line under it, the count and the way in", async () => {
+    card({ joined: false, progress: undefined });
+    const band = document.querySelector("[data-challenge-medal-band]")!;
+    expect(band.parentElement).toHaveClass("bg-card", "rounded-2xl");
+    expect(band).toHaveClass("border-b");
+    expect(body().children).toHaveLength(2);
+    const count = await within(body()).findByText(
+      `1 of ${weekly.tiers.bronze} lifts this week.`
+    );
+    expect(body().firstElementChild).toContainElement(count);
+  });
+
+  it("shows all medal thresholds without inventing earned progress", () => {
+    card({ joined: false, progress: undefined });
+    expect(screen.getByText("Bronze · 2")).toBeInTheDocument();
+    expect(screen.getByText("Silver · 4")).toBeInTheDocument();
+    expect(screen.getByText("Gold · 6")).toBeInTheDocument();
+  });
+
+  it("keeps Join challenge filled rather than a secondary button", () => {
+    card({ joined: false, progress: undefined });
+    expect(screen.getByRole("button", { name: "Join challenge" })).toHaveClass("bg-foreground", "text-background");
+  });
+});
+
 /* While the challenges are being read the card holds its own place. A
    block half the card's height, or the line "No active challenges" said
    before the read, moves the league and Circles under it as the page
@@ -304,7 +338,7 @@ describe("WeeklyChallengeCard — while the challenges are being read", () => {
     // The line under the band and the button, and nothing else.
     const body = loadingCard().lastElementChild as HTMLElement;
     expect(body.children).toHaveLength(2);
-    const line = body.firstElementChild?.firstElementChild as HTMLElement;
+    const line = body.firstElementChild?.firstElementChild?.firstElementChild as HTMLElement;
     const button = body.lastElementChild as HTMLElement;
     expect(button.className).toContain("min-h-[44px]");
     loading.unmount();

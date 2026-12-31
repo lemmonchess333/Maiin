@@ -2,6 +2,7 @@ import { describe, expect, it, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { MotionConfig } from "framer-motion";
+import { FOOD_ART_KINDS } from "@/lib/foodArt.data";
 import DesignSystemLab from "../DesignSystemLab";
 
 describe("DesignSystemLab (/dev/ui)", () => {
@@ -20,7 +21,7 @@ describe("DesignSystemLab (/dev/ui)", () => {
     );
   }
 
-  it("renders all core sections and all 10 natural-colour food illustrations", () => {
+  it("renders all core sections and all 200 natural-colour food illustrations", () => {
     renderLab();
     expect(
       screen.getByRole("heading", { name: "Design system" })
@@ -38,18 +39,8 @@ describe("DesignSystemLab (/dev/ui)", () => {
       screen.getByRole("heading", { name: "Food art (natural-colour v2)" })
     ).toBeInTheDocument();
 
-    for (const kind of [
-      "bowl",
-      "eggs",
-      "bread",
-      "salad",
-      "fruit",
-      "protein",
-      "grains",
-      "drink",
-      "sweet",
-      "plate",
-    ]) {
+    expect(FOOD_ART_KINDS).toHaveLength(200);
+    for (const kind of FOOD_ART_KINDS) {
       expect(screen.getByAltText(kind)).toHaveAttribute(
         "src",
         expect.stringMatching(new RegExp(`/food-art/${kind}\\.webp$`))

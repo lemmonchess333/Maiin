@@ -1,7 +1,8 @@
 # App Review risk audit
 
 Every App Review Guideline that applies to Tropos, checked against the code
-on `main` at `6f1d1b6` (18 November 2026). Line numbers are at that commit.
+on `main` at `6f1d1b6` (18 November 2026). Line numbers are at that commit,
+when `submission-pack.md` was called `listing.md`.
 The guideline text was read from
 [Apple's App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
 on the same day; its last change was 16 October 2026 (new 2.3.14 and 2.5.19,
@@ -199,6 +200,8 @@ root); App Check on both platforms; Hosting sends HSTS and a
       deploy chain.
   - **Version.** `package.json` is 1.2.0, and `deploy-ios.yml` stamps the
     build with it; the App Store Connect version must match.
+    STATUS 2026-12-30: it is 1.3.0 now. The papers say "the version in
+    `package.json`".
 
 ### 2.2 Beta testing: Pass
 
@@ -274,6 +277,11 @@ TestFlight group (`scripts/ios/testflight-build.mjs`, `docs/ios-release.md`).
   run and the strap with the phone locked), and App Review often asks for
   a video of paired hardware. Record one before submitting, and the notes
   explain both modes.
+  STATUS 2026-12-30: `audio` is a third mode since 16 December: spoken run
+  cues over the person's own music with the screen locked
+  (`TroposRunAudioPlugin.swift`; run setup > Run controls > Voice cues, on by
+  default). The notes and the launch list name all three, a test holds them
+  to `Info.plist`, and the video should have a spoken split in it.
 - **2.5.9 Standard switches: Pass.**
 - **2.5.14 Recording activity: Pass.** Location is in use only during a run,
   with the system indicator.
@@ -287,8 +295,10 @@ TestFlight group (`scripts/ios/testflight-build.mjs`, `docs/ios-release.md`).
   marked `.privacySensitive()`. Low.
 - **2.5.19 Hidden or dormant features (new): Risk.**
   - `/diagnostics` and `/admin/moderation` are routes in the production
-    build (`src/App.tsx:1084, 1096`), linked from nowhere; the admin page
-    shows "Not authorised" to anyone not on the admin list
+    build (`src/App.tsx:1084, 1096`). `/diagnostics` is linked from nowhere;
+    since 30 December 2026 moderators, and nobody else, have a row for the
+    admin page in Settings > Support & legal. The page shows "Not
+    authorised" to anyone not on the admin list
     (`src/pages/AdminModeration.tsx:309-311`).
   - The Watch app and Health workout export are compiled into the iPhone
     app but switched off for the App Store build by `TroposConnectedTrainingEnabled = NO`
@@ -518,6 +528,9 @@ are recognised (`src/lib/appleRelay.ts:8-9`).
 ### 5.3 to 5.5: not applicable
 
 No gambling, contests with prizes, VPN or MDM.
+STATUS 2026-12-30: the age rating's own "Contests" question is wider than
+prizes (people competing for rankings or personal goals, fitness contests
+named), so the pack answers Frequent.
 
 ### 5.6 Developer code of conduct: Pass
 
@@ -538,7 +551,8 @@ answers are in the submission pack.
   in force in Texas since 4 June 2026, when an injunction was lifted): duties on developers to use the store's age category and
   parental consent for minors. Tropos is 16+ and does not read Apple's
   Declared Age Range API. A legal question for the owner, not an App
-  Review one.
+  Review one. STATUS 2026-12-30: Tropos is 18+ and sold in the UK alone on
+  day one, so this waits until the US.
 - **Builds from Xcode 26 and the iOS 26 SDK** (since 28 April 2026):
   `deploy-ios.yml` builds on `macos-26`.
 

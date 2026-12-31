@@ -1,14 +1,15 @@
-import { useEffect, useRef, type Ref, type RefObject } from "react";
-import { Camera, Mic, MicOff, PenLine, SendHorizontal } from "lucide-react";
+import { useEffect, useRef, useState, type Ref, type RefObject } from "react";
+import { Camera, Mic, MicOff, PenLine, SendHorizontal, X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import type { FoodSuggestion } from "@/lib/nlFoodParser";
+import { OFF_SEARCH_TROUBLE, type OFFResult } from "@/lib/offSearch";
 import FoodSuggestionsDropdown, {
-  type OFFResult,
   type PantrySuggestion,
   type QuickAddSection,
-  type OffFailure,
+  type OnlineSearch,
+  type TypedMeal,
 } from "./FoodSuggestionsDropdown";
 import ScanQuotaIndicator from "./ScanQuotaIndicator";
 
@@ -53,12 +54,16 @@ interface FoodComposerCardProps {
    *  one it's handed: what a log can look like. */
   placeholderPrompt: string;
   onParse: () => void;
+  /** The keyboard's Return: what Send does, or a search for words nothing
+   *  can read. The page decides which. */
+  onReturn: () => void;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   // ── Suggestions dropdown ──────────────────────────────────────
   showSuggestions: boolean;
   suggestions: FoodSuggestion[];
+  suggestionsFill?: boolean;
   offResults: OFFResult[];
-  /** F2d PR 4: "Your pantry" matches at the top of the dropdown.
+  /** F2d PR 4: "My foods" matches at the top of the dropdown.
    *  Gate-OFF substring search across the user's full favourites
    *  collection — typing 2+ chars is intent enough; no graduation
    *  filter here. Max 3 enforced upstream. */
@@ -66,14 +71,16 @@ interface FoodComposerCardProps {
   /** Empty-focus Quick Add payload (wave2 D) — non-null only while the
    *  input is focused + empty; forwarded straight to the dropdown. */
   quickAdd?: QuickAddSection | null;
-  offEmpty: boolean;
-  offFailure?: OffFailure | null;
-  onRetryOff?: () => void;
-  offSearchQuery: string | null;
+  /** The online search for the words as typed; null with too few of them. */
+  online?: OnlineSearch | null;
+  /** What Send would log, when no food in the list is it. */
+  typedMeal?: TypedMeal | null;
+  /** Send can log the words as typed, matched in the list or not. */
+  typedReadable?: boolean;
   onSelectSuggestion: (s: FoodSuggestion) => void;
   onSelectOff: (food: OFFResult) => void;
   onSelectPantry: (p: PantrySuggestion) => void;
-  onEditPantryPortion?: (p: PantrySuggestion) => void;
+  onEditPantryPortion: (p: PantrySuggestion) => void;
   onOpenMyFoods?: () => void;
   // ── Scan + voice + manual log ─────────────────────────────────
   scanUsage: ScanUsageSnapshot;
@@ -81,6 +88,48 @@ interface FoodComposerCardProps {
   voice?: FoodComposerVoiceControl;
   onManualOpen: () => void;
   ref?: Ref<HTMLDivElement>;
+}
+
+/** How long the list must hold still before it is read out. */
+const LIST_SETTLES_MS = 700;
+
+/** `text` once it has stopped changing; an empty one at once. */
+function useSettled(text: string): string {
+  const [settled, setSettled] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setSettled(text),
+      text ? LIST_SETTLES_MS : 0
+    );
+    return () => clearTimeout(timer);
+  }, [text]);
+  return settled;
+}
+
+const foodCount = (n: number) => `${n} ${n === 1 ? "food" : "foods"}`;
+
+/** The list in a line, for a reader that cannot see it open. */
+function foodListNews({
+  onPhone,
+  readable,
+  online,
+  onlineFoods,
+}: {
+  onPhone: number;
+  readable: boolean;
+  online: OnlineSearch["state"] | undefined;
+  onlineFoods: number;
+}): string {
+  if (online === "searching") return "Searching online…";
+  if (online === "found") return `${foodCount(onlineFoods)} found online`;
+  if (online === "none") return "No foods found online";
+  if (online === "failed" || online === "busy")
+    return OFF_SEARCH_TROUBLE[online];
+  if (onPhone > 0) return `${foodCount(onPhone)} found`;
+  // By the name its button is read out as.
+  return readable
+    ? "No match in the list. Log meal logs what you typed."
+    : "No foods found";
 }
 
 /**
@@ -127,16 +176,17 @@ function FoodComposerCard({
   setSuggestionsActive,
   placeholderPrompt,
   onParse,
+  onReturn,
   inputRef,
   showSuggestions,
   suggestions,
+  suggestionsFill,
   offResults,
   pantryResults,
   quickAdd = null,
-  offEmpty,
-  offFailure = null,
-  onRetryOff,
-  offSearchQuery,
+  online = null,
+  typedMeal = null,
+  typedReadable = false,
   onSelectSuggestion,
   onSelectOff,
   onSelectPantry,
@@ -164,10 +214,30 @@ function FoodComposerCard({
   const typing = inputFocused || voiceListening || nlInput.trim() !== "";
   const showVoiceButton = Boolean(voice?.supported);
   const showSendButton = !voiceListening && Boolean(nlInput.trim());
+  /* A search of our own drops what a keyboard had focused, and the list
+     closes when the composer loses it. */
+  const onlineFromField = online && {
+    ...online,
+    onSearch: () => {
+      inputRef.current?.focus();
+      online.onSearch();
+    },
+  };
+  const listNews = useSettled(
+    showSuggestions && nlInput.trim().length >= 2
+      ? foodListNews({
+          onPhone:
+            pantryResults.length + suggestions.length ||
+            (typedMeal !== null ? 1 : 0),
+          readable: typedReadable,
+          online: online?.state,
+          onlineFoods: offResults.length,
+        })
+      : ""
+  );
 
   return (
     <div
-      className="pb-2"
       onFocus={cancelBlur}
       onBlur={(event) => {
         // Tab moves through the send/scan controls to suggestion rows.
@@ -215,10 +285,11 @@ function FoodComposerCard({
             {/* The pencil is a manual-entry shortcut — a 44px button
                 that leads the field. The named way to the same form is
                 the Quick add row in the focused box's list (Mob2, call
-                4); the dropdown's no-results row offers it as Log
-                manually. It is there while the field is at rest and
-                goes once the person is typing, when the text starts at
-                the field's own 12px inset as in any text box. */}
+                4); the dropdown's row for an online search with no
+                answer offers it as Log manually. It is there while the
+                field is at rest and goes once the person is typing, when
+                the text starts at the field's own 12px inset as in any
+                text box. */}
             {!typing && (
               <button
                 type="button"
@@ -236,27 +307,28 @@ function FoodComposerCard({
             <textarea
               ref={inputRef}
               value={nlInput}
-              onChange={(e) => setNlInput(e.target.value)}
+              onChange={(e) => {
+                setNlInput(e.target.value);
+                // A send that had to stop closed the list.
+                setSuggestionsActive(true);
+              }}
               onFocus={() => {
                 setSuggestionsActive(true);
                 setInputFocused(true);
               }}
               onKeyDown={(e) => {
-                // Return / Enter submits. Two-tap confirm when the
-                // suggestion dropdown is active so the parser doesn't
-                // fire while the user is still mid-selection — first
-                // tap dismisses, second tap sends. Mobile-first: no
-                // Shift+Enter newline / Escape branch since neither
-                // exists on iOS/Android software keyboards.
+                // Return does what Send does. It used to close the open
+                // list first and log on a second press, with nothing on
+                // screen to say so, and read as a dead key.
                 if (e.key !== "Enter") return;
                 e.preventDefault();
-                if (showSuggestions) {
+                if (!nlInput.trim()) {
                   setSuggestionsActive(false);
                   return;
                 }
-                if (!nlInput.trim() || nlParsing) return;
+                if (nlParsing) return;
                 haptic();
-                onParse();
+                onReturn();
               }}
               placeholder={
                 voiceListening
@@ -285,27 +357,41 @@ function FoodComposerCard({
                  every few seconds, and a longer example that wrapped
                  would move the page each time. */
               className={cn(
-                "relative z-[1] block min-h-[48px] max-h-40 min-w-0 flex-1 field-sizing-content resize-none border-0 bg-transparent py-[14px] text-sm text-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap",
+                "relative z-[1] block min-h-[48px] max-h-40 min-w-0 flex-1 field-sizing-content resize-none border-0 bg-transparent py-[13px] text-sm text-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap",
                 typing ? "pl-3" : "pl-0.5",
-                showSendButton ? "pr-11" : "pr-1"
+                showSendButton ? "pr-11 min-[360px]:pr-[84px]" : "pr-1"
               )}
               /* The global rule for a plain text box draws a focus ring
                  on it; this one's focus ring is painted on the outer
                  multi-control wrapper via `has-[textarea:focus-visible]`. */
               style={{ outline: "none", boxShadow: "none" }}
             />
-            {/* Send is there only while there is text to send. It sits
+            {/* Clear and Send are there only while there is text. They sit
                 at the end of the text, before the voice/camera controls, so
                 the camera never moves under a thumb. */}
             {showSendButton && (
               <div
                 className={cn(
-                  "absolute top-1/2 z-[2] flex -translate-y-1/2 items-center",
+                  "absolute top-1/2 z-[2] flex -translate-y-1/2 items-center gap-2",
                   showVoiceButton && (!typing || voiceListening)
                     ? "right-[98px]"
                     : "right-[54px]"
                 )}
               >
+                {/* Clear, where there is width for it: under 360 px the
+                    words need the room more. */}
+                <IconButton
+                  variant="ghost"
+                  aria-label="Clear"
+                  icon={<X className="size-[20px]" />}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    haptic("light");
+                    setNlInput("");
+                    inputRef.current?.focus();
+                  }}
+                  className="-m-[6px] text-muted-foreground max-[359px]:hidden"
+                />
                 <button
                   type="button"
                   onClick={() => {
@@ -385,17 +471,22 @@ function FoodComposerCard({
             />
           </div>
         </div>
+        {/* What the list holds, said once the typing pauses. It is here
+            before the list is, or a reader has nothing to watch. */}
+        <p role="status" className="sr-only">
+          {listNews}
+        </p>
         {showSuggestions && (
           <FoodSuggestionsDropdown
             ref={suggestionsRef}
             suggestions={suggestions}
+            suggestionsFill={suggestionsFill}
             offResults={offResults}
             pantryResults={pantryResults}
             quickAdd={quickAdd}
-            offEmpty={offEmpty}
-            offFailure={offFailure}
-            onRetryOff={onRetryOff}
-            offSearchQuery={offSearchQuery}
+            online={onlineFromField}
+            typedMeal={typedMeal}
+            onLogTyped={onParse}
             onSelectSuggestion={onSelectSuggestion}
             onSelectOff={onSelectOff}
             onSelectPantry={onSelectPantry}

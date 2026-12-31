@@ -7,7 +7,7 @@
  *     arrives; the clock counts from that fix.
  *  2. Start with a good fix in hand from the run screen's watch: the clock
  *     starts at the tap, and no waiting screen shows.
- *  3. Start anyway: the clock starts at the tap, and distance counts from
+ *  3. Start now: the clock starts at the tap, and distance counts from
  *     the first fix the reading gate passes.
  *  4. A 40 m fix does not start the clock; a later 18 m one does.
  *  5. The session player's first step, the saved run's start, Apple
@@ -16,7 +16,7 @@
  *     the clock's start.
  *  6. A treadmill run never shows "Finding GPS".
  *  7. Location refused keeps the screen it had: its own words and Track
- *     without GPS, and no Start anyway.
+ *     without GPS, and no Start now.
  *  8. Auto-pause comes into play with the clock: the phone's motion
  *     sensors run from the tap (so Motion & Fitness is asked for while GPS
  *     is found), but a stop they saw then pauses nothing, and a walk to
@@ -56,12 +56,15 @@ const h = vi.hoisted(() => ({
   watches: [] as FakeWatch[],
   permission: "granted" as PermissionState,
   spoken: [] as string[],
+  toasts: [] as string[],
   /** The Watch companion on, and what the phone sends it. */
   watchOn: false,
   published: [] as unknown[],
   /** The phone's motion sensors' reading, and each session they ran for. */
   motion: null as import("@/lib/runAutoPause").MotionReading | null,
   motionSessions: [] as (string | null)[],
+  /** The map on screen, and who it tells that its basemap can't load. */
+  map: null as { tell?: (unavailable: boolean) => void } | null,
 }));
 
 vi.mock("@/lib/locationSource", () => ({
@@ -94,6 +97,12 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/firebase", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/firebase")>()),
   auth: { currentUser: { uid: "gps-start-test" } },
+}));
+vi.mock("@/lib/toast", () => ({
+  toast: Object.assign((line: string) => h.toasts.push(line), {
+    success: () => {},
+    error: () => {},
+  }),
 }));
 vi.mock("@/lib/connectedTrainingRelease", () => ({
   CONNECTED_TRAINING_RELEASED: true,
@@ -160,7 +169,16 @@ vi.mock("@/hooks/useAudioCues", () => ({
     checkFinal500: () => {},
   }),
 }));
-vi.mock("@/components/run/RunMapLazy", () => ({ default: () => null }));
+vi.mock("@/components/run/RunMapLazy", () => ({
+  default: ({
+    onTilesUnavailable,
+  }: {
+    onTilesUnavailable?: (unavailable: boolean) => void;
+  }) => {
+    h.map = { tell: onTilesUnavailable };
+    return null;
+  },
+}));
 vi.mock("@/components/run/RunTilePicker", () => ({
   default: ({
     onPickType,
@@ -291,7 +309,7 @@ function open(url = "/run") {
   );
 }
 
-async function tap(name: string) {
+async function tap(name: string | RegExp) {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name }));
   });
@@ -320,7 +338,9 @@ beforeEach(() => {
   h.watches.length = 0;
   h.permission = "granted";
   h.spoken.length = 0;
+  h.toasts.length = 0;
   h.watchOn = false;
+  h.map = null;
   h.published.length = 0;
   h.motion = null;
   h.motionSessions.length = 0;
@@ -359,9 +379,7 @@ describe(
       await tap("Easy run");
       await tap("Start now");
       expect(screen.getByText("Finding GPS")).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Start anyway" })
-      ).toBeVisible();
+      expect(screen.getByRole("button", { name: "Start now" })).toBeVisible();
       wait(8000);
       expect(clock()).toBeNull();
       expect(storedStart()).toBeUndefined();
@@ -401,13 +419,13 @@ describe(
       expect(storedStart()).toBe(T0 + 3000);
     });
 
-    it("(3) Start anyway starts the clock at the tap, and distance from the first fix the gate passes", async () => {
+    it("(3) Start now starts the clock at the tap, and distance from the first fix the gate passes", async () => {
       open();
       await act(async () => {});
       await tap("Easy run");
       await tap("Start now");
       wait(5000);
-      await tap("Start anyway");
+      await tap("Start now");
       expect(screen.queryByText("Finding GPS")).toBeNull();
       expect(clock()).toBe("0:00");
       wait(2000);
@@ -447,6 +465,124 @@ describe(
       deliver(fix(2, 18, T0 + 6000));
       expect(clock()).toBe("0:00");
       expect(storedStart()).toBe(T0 + 6000);
+    });
+
+    it("says Precise Location looks off when 15 s bring only a fix kilometres wide, and what the finish lost", async () => {
+      open();
+      await act(async () => {});
+      await tap("Easy run");
+      await tap("Start now");
+      deliver(fix(0, 5000, T0));
+      wait(14_000);
+      expect(screen.getByText("Finding GPS")).toBeInTheDocument();
+      wait(1000);
+      // The browser's words here: the phone's are FindingGps.test.tsx's.
+      expect(screen.getByText("Only a rough location")).toBeInTheDocument();
+      expect(screen.queryByText(/Stand in the open/)).toBeNull();
+      await tap("Start now");
+      wait(60_000);
+      const run = finish();
+      expect(run.points).toEqual([]);
+      expect(run.elapsed).toBe(60);
+      expect(h.toasts).toEqual([
+        "Your phone gave only a rough location. Your time is saved, with no route or distance.",
+      ]);
+    });
+
+    it("writes the backup as a fix arrives when the phone holds the page's timer back", async () => {
+      open();
+      await act(async () => {});
+      deliver(fix(0, 8, T0));
+      await tap("Easy run");
+      await tap("Start now");
+      for (let k = 1; k <= 3; k++) {
+        wait(1000);
+        deliver(fix(4 * k, 5, T0 + 1000 * k, 4));
+      }
+      wait(2000);
+      const before = readStoredRun(UID, Date.now())!;
+      // The phone is locked: the clock moves on and no timer fires, but the
+      // fixes still come.
+      vi.setSystemTime(T0 + 9000);
+      deliver(fix(36, 5, T0 + 9000, 4));
+      expect(readStoredRun(UID, Date.now())!.lastWriteAt).toBe(
+        before.lastWriteAt
+      );
+      vi.setSystemTime(T0 + 20_000);
+      deliver(fix(80, 5, T0 + 20_000, 4));
+      const after = readStoredRun(UID, Date.now())!;
+      expect(after.lastWriteAt).toBe(T0 + 20_000);
+      expect(after.points.at(-1)!.timestamp).toBe(T0 + 20_000);
+    });
+
+    it("says GPS is lost once and found once, however long it is gone", async () => {
+      open();
+      await act(async () => {});
+      deliver(fix(0, 8, T0));
+      await tap("Easy run");
+      await tap("Start now");
+      const spoken: string[] = [];
+      const listen = () => {
+        const now = screen
+          .getAllByRole("status")
+          .map((region) => region.textContent)
+          .filter((words) => words?.includes("GPS signal"))
+          .join(" ");
+        if (now !== (spoken.at(-1) ?? "")) spoken.push(now);
+      };
+      const run = (seconds: number, withFixes: boolean) => {
+        for (let s = 0; s < seconds; s++) {
+          wait(1000);
+          if (withFixes)
+            deliver(fix(((Date.now() - T0) / 1000) * 3, 8, Date.now()));
+          listen();
+        }
+      };
+      run(5, true);
+      expect(spoken).toEqual([]);
+      run(20, false);
+      expect(screen.getByText(/GPS recovering/)).toHaveTextContent(
+        "GPS recovering · last fix 20 s ago"
+      );
+      expect(spoken).toEqual(["GPS signal lost"]);
+      run(3, true);
+      expect(screen.queryByText(/GPS recovering/)).toBeNull();
+      expect(spoken).toEqual(["GPS signal lost", "GPS signal found"]);
+    });
+
+    it("keeps the GPS chip, the banners and the missing map's note in one stack, so none covers another", async () => {
+      open();
+      await act(async () => {});
+      await tap("Easy run");
+      await tap("Start now");
+      deliver(fix(0, 40, T0));
+      // Nothing is over the map while GPS is found: its own note will do.
+      expect(h.map).toEqual({ tell: undefined });
+      deliver(fix(0, 8, T0));
+      act(() => h.map?.tell?.(true));
+      for (let s = 1; s <= 75; s++) {
+        wait(1000);
+        deliver(fix(s * 3, 8, Date.now()));
+      }
+      for (let s = 0; s < 10; s++) wait(1000);
+      const lost = screen.getByText(/GPS recovering/);
+      const note = screen.getByText("Map unavailable");
+      const stack = note.parentElement!;
+      const placeOf = (el: HTMLElement) =>
+        [...stack.children].findIndex((child) => child.contains(el));
+      const chip = screen.getByText("GPS");
+      const back = screen.getByRole("img", { name: /to start/ });
+      expect(stack).toHaveClass("flex-col");
+      // The chip and the way back share a row that wraps.
+      expect(placeOf(chip)).toBe(0);
+      expect(placeOf(back)).toBe(0);
+      expect(stack.children[0]).toHaveClass("flex-wrap");
+      // The chip is as wide as its words, not as its share of the row.
+      expect(stack.children[0].children[0]).toHaveClass("flex");
+      expect(placeOf(lost)).toBeGreaterThan(0);
+      expect(placeOf(note)).toBe(stack.children.length - 1);
+      act(() => h.map?.tell?.(false));
+      expect(screen.queryByText("Map unavailable")).toBeNull();
     });
 
     it("(5) the session's first step, the saved run's start and the first split all start with the clock", async () => {
@@ -544,14 +680,14 @@ describe(
       await tap("Start on the treadmill");
       await tap("Start now");
       expect(screen.queryByText("Finding GPS")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Start anyway" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Start now" })).toBeNull();
       expect(screen.getByLabelText("Elapsed time")).toBeInTheDocument();
       expect(storedStart()).toBe(T0);
       wait(20_000);
       expect(screen.queryByText("Finding GPS")).toBeNull();
     });
 
-    it("(7) location refused keeps its own words and Track without GPS, and offers no Start anyway", async () => {
+    it("(7) location refused keeps its own words and Track without GPS, and offers no Start now", async () => {
       h.permission = "denied";
       open();
       await act(async () => {});
@@ -569,9 +705,9 @@ describe(
         screen.getByText("Location is off for Tropos")
       ).toBeInTheDocument();
       expect(screen.queryByText("Finding GPS")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Start anyway" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Start now" })).toBeNull();
       expect(
-        screen.getByRole("button", { name: "Track without GPS" })
+        screen.getByRole("button", { name: /^Track without GPS/ })
       ).toBeInTheDocument();
       wait(30_000);
       expect(clock()).toBeNull();
@@ -664,7 +800,9 @@ describe(
    carries on as above; a run with no GPS starts its clock. */
 describe("the countdown before the clock (Run27 (1))", () => {
   const countdown = () =>
-    screen.queryByRole("button", { name: "Start now" })?.textContent ?? null;
+    // Not by its name: Finding GPS has a "Start now" of its own.
+    screen.queryByText("Tap to start now")?.closest("button")?.textContent ??
+    null;
 
   it("counts 3, 2, 1 with nothing running, and the clock starts at Go from 0:00", async () => {
     open();
@@ -749,7 +887,7 @@ describe("the countdown before the clock (Run27 (1))", () => {
     wait(100);
     expect(countdown()).toBeNull();
     expect(screen.getByText("Finding GPS")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start anyway" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Start now" })).toBeVisible();
     expect(clock()).toBeNull();
     expect(storedStart()).toBeUndefined();
     expect(h.spoken).toEqual([]);

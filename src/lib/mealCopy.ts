@@ -28,22 +28,34 @@ const finite = (value: number | undefined) =>
 
 /** Scale the logged entry, not a guessed serving. Only nutrition fields are
  * copied: legacy photo URLs, edit metadata and deletion state never travel. */
-export function mealCopyPayload(source: Meal, multiplier: number, date: string) {
+export function mealCopyPayload(
+  source: Meal,
+  multiplier: number,
+  date: string
+) {
   if (!Number.isFinite(multiplier) || multiplier <= 0 || multiplier > 20) {
     throw new Error("Enter a portion greater than 0 and no more than 20.");
   }
   const scaled = (value: number | undefined) => finite(value) * multiplier;
   const items: MealItem[] = (source.items ?? []).map((item) => ({
     name: item.name,
-    portionSize: multiplier === 1
-      ? item.portionSize
-      : `${multiplier} × ${item.portionSize || "logged portion"}`,
+    portionSize:
+      multiplier === 1
+        ? item.portionSize
+        : `${multiplier} × ${item.portionSize || "logged portion"}`,
     calories: scaled(item.calories),
     protein: scaled(item.protein),
     carbs: scaled(item.carbs),
     fat: scaled(item.fat),
     ...(item.fiber !== undefined ? { fiber: scaled(item.fiber) } : {}),
     ...(item.sugar !== undefined ? { sugar: scaled(item.sugar) } : {}),
+    ...(item.micros
+      ? {
+          micros: Object.fromEntries(
+            Object.entries(item.micros).map(([key, n]) => [key, scaled(n)])
+          ),
+        }
+      : {}),
     ...(item.sodium !== undefined ? { sodium: scaled(item.sodium) } : {}),
   }));
   return {
@@ -55,9 +67,25 @@ export function mealCopyPayload(source: Meal, multiplier: number, date: string) 
     totalProtein: scaled(source.totalProtein),
     totalCarbs: scaled(source.totalCarbs),
     totalFat: scaled(source.totalFat),
-    ...(source.totalFiber !== undefined ? { totalFiber: scaled(source.totalFiber) } : {}),
-    ...(source.totalSugar !== undefined ? { totalSugar: scaled(source.totalSugar) } : {}),
-    ...(source.totalSodium !== undefined ? { totalSodium: scaled(source.totalSodium) } : {}),
+    ...(source.totalFiber !== undefined
+      ? { totalFiber: scaled(source.totalFiber) }
+      : {}),
+    ...(source.totalSugar !== undefined
+      ? { totalSugar: scaled(source.totalSugar) }
+      : {}),
+    ...(source.totalMicros
+      ? {
+          totalMicros: Object.fromEntries(
+            Object.entries(source.totalMicros).map(([key, n]) => [
+              key,
+              scaled(n),
+            ])
+          ),
+        }
+      : {}),
+    ...(source.totalSodium !== undefined
+      ? { totalSodium: scaled(source.totalSodium) }
+      : {}),
     confidence: "copy",
   };
 }
@@ -77,11 +105,19 @@ export async function copySelectedMeals(
       payload: mealCopyPayload(selection.source, selection.multiplier, date),
     }));
     for (const { selection, payload } of prepared) {
-      const added = await createMealEntry(uid, {
-        ...payload,
-        createdAt: Timestamp.now(),
-      }, selection.destinationId);
-      created.push({ sourceId: selection.source.id, id: added.id, slot: payload.meal });
+      const added = await createMealEntry(
+        uid,
+        {
+          ...payload,
+          createdAt: Timestamp.now(),
+        },
+        selection.destinationId
+      );
+      created.push({
+        sourceId: selection.source.id,
+        id: added.id,
+        slot: payload.meal,
+      });
     }
     return { created, error: null };
   } catch (error) {

@@ -771,7 +771,8 @@ export class FirestoreFake {
   updateDoc(ref: DocRef, data: Record<string, unknown>): void {
     const prev = this.docs.get(ref.path);
     if (prev === undefined) {
-      throw new Error(
+      throw new FakeFirestoreError(
+        "not-found",
         `[firestoreFake] updateDoc on missing document: ${ref.path} ` +
           `(real Firestore rejects this too — seed it or use setDoc({merge:true}))`
       );
@@ -898,9 +899,16 @@ function matches(snap: FakeDocSnap, c: Constraint): boolean {
   }
 }
 
+/** Firestore stores a Date as a timestamp. Compared as text, "Mon Dec 07"
+ *  came before "Tue Oct 06", so a list by date came back by weekday. */
+function asMillis(v: unknown): unknown {
+  if (v instanceof FakeTimestamp) return v.toMillis();
+  return v instanceof Date ? v.getTime() : v;
+}
+
 function compare(a: unknown, b: unknown): number {
-  const an = a instanceof FakeTimestamp ? a.toMillis() : a;
-  const bn = b instanceof FakeTimestamp ? b.toMillis() : b;
+  const an = asMillis(a);
+  const bn = asMillis(b);
   if (typeof an === "number" && typeof bn === "number") return an - bn;
   const as = String(an ?? "");
   const bs = String(bn ?? "");

@@ -30,6 +30,8 @@
  * speculative helpers are exactly what it refuses.
  */
 
+import { US_REGIONS, deviceRegion } from "@/lib/deviceRegion";
+
 /** The unit a user reads distances and paces in. Storage is always metric. */
 export type DistanceUnit = "km" | "mi";
 
@@ -105,6 +107,17 @@ export function resolveDistanceUnit(
   return preferred === "mi" ? "mi" : "km";
 }
 
+/**
+ * The unit setup starts on, from the phone's region: miles in the US and
+ * its territories, kilometres everywhere else. Setup asks a runner, who can
+ * tap the other; a phone in the UK starts on kilometres, as every account
+ * did before setup asked.
+ */
+export function deviceDistanceUnit(): DistanceUnit {
+  const region = deviceRegion();
+  return region !== null && US_REGIONS.has(region) ? "mi" : "km";
+}
+
 /** Distance in the display unit, from metres. */
 export function distanceIn(metres: number, unit: DistanceUnit): number {
   if (!Number.isFinite(metres)) return 0;
@@ -144,21 +157,20 @@ export function paceIn(secPerKm: number, unit: DistanceUnit): number {
  *
  * Splits were the one surface a label swap could not fix — the ROWS are a
  * different length per unit — so `calculateSplits` takes this rather than
- * a formatter taking a unit. A saved run still stores kilometre splits;
- * `SPLIT_LAP_IS_METRIC` marks that write, and an imperial reader gets mile
- * laps recomputed from the trace at display.
+ * a formatter taking a unit. A saved run keeps both cuts, made at its
+ * finish from the full trace (`splits` and `mileSplits`).
  */
 export function lapMetresFor(unit: DistanceUnit): number {
   return unit === "mi" ? METRES_PER_MILE : 1000;
 }
 
 /**
- * The lap a run is SAVED with, which stays metric like every other stored
- * quantity here. The persisted rows are a record, not a display: an
- * imperial reader's mile laps are recomputed from `run.points`, so nothing
- * about a stored run changes when the preference flips — and a run with no
- * trace at all (treadmill, manual) keeps its kilometre rows, honestly
- * labelled as such.
+ * The lap a run's `splits` are SAVED with, which stays metric like every
+ * other stored quantity here. The persisted rows are a record, not a
+ * display: an imperial reader's come from `mileSplits` beside them, so
+ * nothing about a stored run changes when the preference flips, and a run
+ * that kept no mile rows shows its kilometre ones, honestly labelled as
+ * such.
  */
 export const SPLIT_LAP_IS_METRIC = 1000;
 

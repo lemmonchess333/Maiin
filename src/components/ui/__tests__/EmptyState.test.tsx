@@ -64,6 +64,16 @@ describe("EmptyState (hexagon primitive)", () => {
     expect(container.querySelector("svg.lucide")).toBeTruthy();
   });
 
+  it("is the page's heading only where it is all the page has", () => {
+    const { unmount } = renderES();
+    expect(screen.queryByRole("heading")).toBeNull();
+    unmount();
+    renderES({ pageTitle: true });
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Nothing here yet" })
+    ).toBeInTheDocument();
+  });
+
   it("renders an href action as a link", () => {
     renderES({ action: { label: "Go", href: "/program" } });
     const link = screen.getByRole("link", { name: "Go" });

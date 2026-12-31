@@ -154,12 +154,12 @@ describe("the shorter base's phases", () => {
 });
 
 describe("who gets a shorter base", () => {
-  it("a regular runner above the plan's base: the first tempo in week 5, was week 7", () => {
+  it("a regular runner above the plan's base: the first session in week 5, was week 7", () => {
     const own = made(start("regular"));
     expect(own.shortBase).toBe(true);
     expect(firstQualityWeek(own.weeks)).toBe(4);
-    // With 4 x 1 km beside it: a regular runner on five run days holds a
-    // second quality session (Run24 (5)).
+    // Both sessions: a regular runner on five run days holds a second
+    // quality session (Run24 (5)).
     expect(own.weeks[4].filter(isQuality).map((run) => run.templateId)).toEqual(
       ["tempo_20", "4x1k"]
     );

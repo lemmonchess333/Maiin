@@ -11,6 +11,7 @@
  * picture gives one figure and its comparison ("2.5 kg more than last
  * time"), and the reasons stay behind "Why this session" on Train.
  */
+import { FIRST_HARD_BACK_LINE } from "@/lib/returnRunWhy";
 import type {
   ProgramExercise,
   ProgramState,
@@ -19,14 +20,21 @@ import type { TodaySession, NextSession } from "@/lib/todaySession";
 import type { WeekSummaryCounts } from "@/lib/weekSummary";
 import { weekDone, type WeekRun } from "@/lib/trainingWeek";
 import type { RunTemplate } from "@/lib/workoutTemplates";
-import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
+import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
+import {
+  formatTargetLoad,
+  kitLoadIn,
+  targetLoadIn,
+} from "@/features/program/loadSteps";
 import { blockWeekOf } from "@/features/program/trainingBlock";
+import { easingWeekPosition } from "@/lib/easyWeeksAfterRace";
 import { racePlanWeek, racePlanWeekLabel } from "@/lib/racePlanWeek";
 import { sessionLeadIndex } from "@/lib/formArtCutouts";
 import type { LighterThan } from "@/features/program/fullLoad";
 import { lastTimeOf, type LastSet } from "@/features/program/lastSets";
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import { distanceValue, paceLabel } from "@/lib/runLabels";
+import type { HeroEasyPace } from "@/lib/runPaces";
 import { distanceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import {
   addLocalDays,
@@ -82,9 +90,10 @@ export function heroLead(session: TodaySession): HeroLead {
 /**
  * Where the plan stands today, for the kicker beside the date: a training
  * block's week ("Week 9 of 12"), else a race plan's or its recovery's
- * (`racePlanWeek`), the count Train's lifting week takes during a race
- * plan too (`liftPlanWeek`, read here from its two sources so Home does
- * not carry Train's week labels). Null for a plan with no length to count
+ * (`racePlanWeek`; the next race's plan counts the weeks it keeps easy
+ * after a marathon as the recovery they are), the count Train's lifting
+ * week takes during a race plan too (`liftPlanWeek`, read here from its two
+ * sources so Home does not carry Train's week labels). Null for a plan with no length to count
  * against: "Week 7" on its own says nothing about where the plan ends.
  */
 export function planPosition(
@@ -102,7 +111,30 @@ export function planPosition(
     todayKey,
   });
   if (!race || race.week == null || race.of == null) return null;
+  if (race.kind === "plan") {
+    const easing = easingWeekPosition(runPlan, todayKey);
+    if (easing) return easing;
+  }
   return racePlanWeekLabel(race, "long");
+}
+
+/** The number `planPosition` shows: which week of the plan the day is in,
+ *  or null for a day it says nothing about. */
+export function planWeek(
+  state: ProgramState | null | undefined,
+  /** Local "yyyy-MM-dd". */
+  dayKey: string
+): number | null {
+  const block = state?.trainingBlock;
+  const week = block ? blockWeekOf(block, dayKey) : null;
+  if (week !== null) return week;
+  const runPlan = state?.runPlan;
+  const race = racePlanWeek({
+    raceGoal: runPlan?.raceGoal ?? null,
+    runPlan,
+    todayKey: dayKey,
+  });
+  return race?.of == null ? null : (race.week ?? null);
 }
 
 /**
@@ -122,7 +154,9 @@ export function heroKicker(
 ): string | null {
   const lead = heroLead(session);
   if (session.rest?.kind === "first-workout") return "Your first workout";
-  if (session.rest?.kind === "free-run") return "Run when it suits you";
+  // Once today's run is done there is none left to place.
+  if (session.rest?.kind === "free-run" && !session.rest.done)
+    return "Run when it suits you";
   if (lead === "run" && session.run?.isFirst) return "Your first run";
   return position;
 }
@@ -131,7 +165,13 @@ export function heroKicker(
 export type HeroExercise = Partial<
   Pick<
     ProgramExercise,
-    "exerciseId" | "instanceId" | "sets" | "reps" | "repUnit" | "weight"
+    | "exerciseId"
+    | "instanceId"
+    | "sets"
+    | "reps"
+    | "repUnit"
+    | "weight"
+    | "preDeloadWeight"
   >
 > & { name: string };
 
@@ -252,10 +292,71 @@ function repsAgainst(
 export function liftHeroLine(
   exercises: readonly HeroExercise[],
   unit: LiftUnit,
-  lastSetsOf: LastSetsOf
+  lastSetsOf: LastSetsOf,
+  /** The plan's own setting, as Train's rows take it (`targetLoadIn`). */
+  smallPlates = false
 ): HeroLine | null {
   const lead = heroLeadExercise(exercises);
-  if (!lead) return null;
+  return lead && liftLine(lead, exercises, unit, lastSetsOf, smallPlates).line;
+}
+
+/**
+ * What Train's lift card says under the day's name, right above the list of
+ * its exercises. The list's first row has the weight and last time, so the
+ * card says only what that row does not: a first session's step, and why
+ * the weight goes back up after a session the plan had lighter. Null on any
+ * other day. It is about the lift of that first row: the hero's, unless the
+ * person has moved another to the top.
+ */
+export function liftCardNote(
+  exercises: readonly HeroExercise[],
+  unit: LiftUnit,
+  lastSetsOf: LastSetsOf,
+  smallPlates = false
+): string | null {
+  if (exercises.length === 0) return null;
+  const { line, note } = liftLine(
+    exercises[0],
+    exercises,
+    unit,
+    lastSetsOf,
+    smallPlates
+  );
+  return note ? line.detail : null;
+}
+
+/**
+ * How much heavier the plan's weight is than last time's, in the lifter's
+ * unit and from the weights as they read. A kg plan read in lb is put on the
+ * lb plates (`targetLoadIn`), so a last time from before the switch
+ * ("165.3 lb") goes on them too, or the two differ by the rounding alone.
+ * One lifted in lb is already a weight of its own, off the plates or not.
+ */
+function loadStep(
+  weight: number,
+  last: number,
+  exerciseId: string | undefined,
+  unit: LiftUnit,
+  smallPlates: boolean
+): number {
+  if (weight === last) return 0;
+  const asLifted = kitLoadIn(last, unit, exerciseId);
+  const from = Number.isInteger(asLifted * 2)
+    ? asLifted
+    : targetLoadIn(last, unit, exerciseId, smallPlates);
+  const to = targetLoadIn(weight, unit, exerciseId, smallPlates);
+  return Math.round((to - from) * 100) / 100;
+}
+
+/** One lift's line, and whether its detail is a step or a reason (`note`)
+ *  and not a comparison with last time. */
+function liftLine(
+  lead: HeroExercise,
+  exercises: readonly HeroExercise[],
+  unit: LiftUnit,
+  lastSetsOf: LastSetsOf,
+  smallPlates: boolean
+): { line: HeroLine; note: boolean } {
   const last = lead.exerciseId
     ? lastTimeOf(
         lastSetsOf({
@@ -270,29 +371,35 @@ export function liftHeroLine(
   const dose = timed ? `${reps} s` : `× ${reps}`;
   const title =
     weight > 0
-      ? `${lead.name} ${formatLoad(weight, unit)} ${dose}`
+      ? `${lead.name} ${formatTargetLoad(weight, unit, lead.exerciseId, smallPlates)} ${dose}`
       : `${lead.name} ${dose}`;
   if (!last || !finite(last.reps) || !(last.reps > 0) || reps === null) {
     if (weight > 0 && reps !== null)
-      return { title, detail: FIRST_WEIGHT_NOTE, mark: "lift" };
+      return {
+        line: { title, detail: FIRST_WEIGHT_NOTE, mark: "lift" },
+        note: true,
+      };
     const sets = exercises.reduce(
       (n, ex) => n + (finite(ex.sets) && ex.sets > 0 ? ex.sets : 0),
       0
     );
     return {
-      title: [
-        plural(exercises.length, "exercise", "exercises"),
-        ...(sets > 0 ? [plural(sets, "set", "sets")] : []),
-      ].join(" · "),
-      detail: nothingToPick(exercises)
-        ? FIRST_BODYWEIGHT_STEP
-        : FIRST_LIFT_STEP,
-      mark: "lift",
+      line: {
+        title: [
+          plural(exercises.length, "exercise", "exercises"),
+          ...(sets > 0 ? [plural(sets, "set", "sets")] : []),
+        ].join(" · "),
+        detail: nothingToPick(exercises)
+          ? FIRST_BODYWEIGHT_STEP
+          : FIRST_LIFT_STEP,
+        mark: "lift",
+      },
+      note: true,
     };
   }
   const lastWeight =
     finite(last.weightKg) && last.weightKg > 0 ? last.weightKg : 0;
-  const diff = Math.round((weight - lastWeight) * 100) / 100;
+  const diff = loadStep(weight, lastWeight, lead.exerciseId, unit, smallPlates);
   if (weight > 0 && lastWeight > 0 && diff !== 0) {
     // After a session the plan had lighter, a race's half weight say, the
     // difference is the plan's doing and no gain: "42.5 kg more than last
@@ -300,14 +407,35 @@ export function liftHeroLine(
     // is the person's own, and says so as any other does.
     const own = last.lighterThan;
     if (own && !own.climbing && diff > 0)
-      return { title, ...backTowards(weight, reps, own, unit) };
+      return {
+        line: {
+          title,
+          ...backTowards(
+            weight,
+            reps,
+            own,
+            formatTargetLoad(own.weightKg, unit, lead.exerciseId, smallPlates)
+          ),
+        },
+        note: true,
+      };
+    // The plan has the lift down on purpose while it keeps the weight to go
+    // back to: a lighter week, or the legs before and after a race. "52.5 kg
+    // less than last time" three days before a race read as a fault.
+    const planned = diff < 0 && (lead.preDeloadWeight ?? 0) > weight;
     return {
-      title,
-      detail: `${formatLoad(Math.abs(diff), unit)} ${diff > 0 ? "more" : "less"} than last time`,
-      mark: diff > 0 ? "up" : "down",
+      line: {
+        title,
+        detail: `${Math.abs(diff)} ${liftUnitLabel(unit)} ${diff > 0 ? "more" : "less"} than last time${planned ? ", as planned" : ""}`,
+        mark: diff > 0 ? "up" : "down",
+      },
+      note: false,
     };
   }
-  return { title, ...repsAgainst(reps, last.reps, timed) };
+  return {
+    line: { title, ...repsAgainst(reps, last.reps, timed) },
+    note: false,
+  };
 }
 
 /** Today's heavier weight after a session the plan had lighter, against the
@@ -317,13 +445,14 @@ function backTowards(
   weight: number,
   reps: number,
   own: LighterThan,
-  unit: LiftUnit
+  /** The lift's own weight as it reads. */
+  ownLoad: string
 ): Pick<HeroLine, "detail" | "mark"> {
   if (weight >= own.weightKg)
     return { detail: "Back at your usual weight", mark: "same" };
   return reps === own.reps
     ? {
-        detail: `Climbing back to ${formatLoad(own.weightKg, unit)}`,
+        detail: `Climbing back to ${ownLoad}`,
         mark: "up",
       }
     : { detail: "Last time was a lighter session", mark: "same" };
@@ -348,11 +477,21 @@ export type HeroRunTemplate = Pick<RunTemplate, "type" | "config">;
  */
 export function runHeroLine(
   template: HeroRunTemplate | null | undefined,
-  /** The confirmed easy pace (`planningEasyPaceSPerKm`), s/km. */
-  easyPaceSPerKm: number | null | undefined,
-  unit: DistanceUnit
+  easyPaceSPerKm: HeroEasyPace | undefined,
+  unit: DistanceUnit,
+  /** F3: the first hard session back from three weeks off, run by feel. */
+  firstHard = false
 ): HeroLine | null {
   if (!template) return null;
+  const line = ownNumbers(template, easyPaceSPerKm, unit);
+  return firstHard && line ? { ...line, detail: FIRST_HARD_BACK_LINE } : line;
+}
+
+function ownNumbers(
+  template: HeroRunTemplate,
+  easyPaceSPerKm: HeroEasyPace | undefined,
+  unit: DistanceUnit
+): HeroLine | null {
   const { intervals, tempo, runWalk } = template.config;
   if (intervals && intervals.reps > 0) {
     const rep = intervals.workDistance
@@ -391,11 +530,14 @@ export function runHeroLine(
       mark: "run",
     };
   }
-  if (
-    (template.type === "easy" || template.type === "long") &&
-    finite(easyPaceSPerKm) &&
-    easyPaceSPerKm > 0
-  ) {
+  const isEasy = template.type === "easy" || template.type === "long";
+  if (isEasy && easyPaceSPerKm === "by_feel")
+    return {
+      title: "By feel",
+      detail: "You should be able to talk the whole way",
+      mark: "run",
+    };
+  if (isEasy && finite(easyPaceSPerKm) && easyPaceSPerKm > 0) {
     return {
       title: `About ${paceLabel(easyPaceSPerKm, unit)}`,
       detail: "Your confirmed easy pace",
@@ -403,6 +545,33 @@ export function runHeroLine(
     };
   }
   return null;
+}
+
+/** A dose inside a run's name: "6×1K", "4×4 min", "8×200m", "10×60s". */
+const DOSE_IN_NAME = /\s*\b\d+×[\d.]+\s?(?:K|km|min|mi|m|s)?\b\s*/;
+
+/**
+ * An interval run's name on the hero, less the repeats its line states:
+ * "6×1K Intervals" over "6 × 1K" said it twice and took two lines, so it is
+ * "Intervals", and "4×1K at 10K pace" is "10K pace". Any other run keeps
+ * its name: its line does not count the repeats.
+ */
+export function runHeroTitle(
+  template: HeroRunTemplate | null | undefined,
+  name: string
+): string {
+  if (!runHeroRepeats(template)) return name;
+  const rest = name.replace(DOSE_IN_NAME, " ").trim().replace(/^at /, "");
+  return rest ? rest[0].toUpperCase() + rest.slice(1) : name;
+}
+
+/** An interval run's repeats, for the bars beside its name
+ *  (`RunShapeBars`); null for a run that is one effort. */
+export function runHeroRepeats(
+  template: HeroRunTemplate | null | undefined
+): number | null {
+  const reps = template?.config.intervals?.reps ?? 0;
+  return reps > 0 ? reps : null;
 }
 
 /**
@@ -424,7 +593,9 @@ export function heroIsFreeRun(session: TodaySession): boolean {
  * instead ("2 runs so far"), so a new account is not compared with a week
  * it did not have. With no run in either week it is a first step, the
  * week drawn at zero ("0 km this week", "Finish your first run and it
- * counts here"). Null while the runs are read.
+ * counts here"). Null while the runs are read, and where today's run is
+ * done and neither week has a distance: one on a treadmill with none typed
+ * in was told to finish a run beside its own "Completed".
  *
  * Both weeks are counted as every week is (`weekDone`, trainingWeek.ts):
  * the runs that count, on the day each began. A free runner's plan holds
@@ -438,6 +609,8 @@ export function freeRunHeroLine(input: {
   unit: DistanceUnit;
   /** A new person who has not run yet. */
   first: boolean;
+  /** Today's run is done, and the card says so. */
+  doneToday?: boolean;
 }): HeroLine | null {
   const { runs, todayKey, unit } = input;
   if (!runs) return null;
@@ -461,6 +634,7 @@ export function freeRunHeroLine(input: {
       detail: `${plural(thisWeek.runs, "run", "runs")} so far`,
       mark: "run",
     };
+  if (input.doneToday) return null;
   return {
     title,
     detail: input.first

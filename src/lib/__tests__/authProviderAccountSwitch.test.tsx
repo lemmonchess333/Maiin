@@ -39,7 +39,7 @@ const H = vi.hoisted(() => ({
   sendInitial: vi.fn(async (_uid: string) => {}),
   signOutAction: null as null | (() => Promise<void>),
   transition: vi.fn(async (operation: () => Promise<unknown>) => operation()),
-  cancelAllNotifications: vi.fn(async () => {}),
+  cancelAllNotifications: vi.fn(async (_options?: { keep?: string }) => {}),
   reload: vi.fn(),
   settled: vi.fn(async (wait: () => Promise<void>) => {
     await wait();
@@ -134,8 +134,6 @@ vi.mock("firebase/auth", () => ({
   createUserWithEmailAndPassword: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
   signInWithPopup: vi.fn(),
-  signInWithRedirect: vi.fn(),
-  getRedirectResult: vi.fn().mockResolvedValue(null),
   signInWithCredential: vi.fn(),
   GoogleAuthProvider: class {},
   OAuthProvider: class {},
@@ -744,6 +742,25 @@ describe("AuthProvider — the outgoing account's reminders", () => {
     );
   });
 
+  it("clears them again once the account has been left, keeping the next one's", async () => {
+    // Its hooks stay mounted until the change reaches the screen, and can
+    // set a reminder after the first clearing.
+    await emit("A");
+    await waitFor(() => expect(state().p).toBe("A"));
+    H.cancelAllNotifications.mockClear();
+    await emit("A");
+    expect(H.cancelAllNotifications).not.toHaveBeenCalled();
+    await emit("B");
+    await waitFor(() =>
+      expect(H.cancelAllNotifications).toHaveBeenCalledWith({ keep: "B" })
+    );
+    H.cancelAllNotifications.mockClear();
+    await emit(null);
+    await waitFor(() =>
+      expect(H.cancelAllNotifications).toHaveBeenCalledWith({})
+    );
+  });
+
   it("a failed cancel does not hold the sign-out", async () => {
     await emit("A");
     await waitFor(() => expect(state().p).toBe("A"));
@@ -754,5 +771,55 @@ describe("AuthProvider — the outgoing account's reminders", () => {
       await H.signOutAction!();
     });
     expect(signOut).toHaveBeenCalledOnce();
+  });
+});
+
+describe("AuthProvider — the theme", () => {
+  /* jsdom's phone is in light (src/test/setup.ts). A new account holds no
+     `darkMode`, which is following the phone, and one that has picked keeps
+     its pick on whichever phone it signs in to. */
+  const root = document.documentElement;
+  const isDark = () => root.classList.contains("dark");
+  const stored = () => localStorage.getItem("tropos-dark-mode");
+
+  it("an account that picked nothing follows the phone", async () => {
+    seedFirestore({ "users/A": { email: "A@x.z" } });
+    await emit("A");
+    await waitFor(() => expect(state().p).toBe("A"));
+    expect(isDark()).toBe(false);
+    expect(stored()).toBe("system");
+  });
+
+  it("each account keeps its own pick on a shared phone", async () => {
+    await emit("A");
+    await waitFor(() => expect(state().p).toBe("A"));
+    expect([isDark(), stored()]).toEqual([true, "true"]);
+    await emit("B");
+    await waitFor(() => expect(state().p).toBe("B"));
+    expect([isDark(), stored()]).toEqual([false, "false"]);
+  });
+
+  it("leaves the first frame alone until the account has answered", async () => {
+    /* It used to be drawn dark on every start, until a profile that said
+       light arrived: the flash. */
+    root.classList.remove("dark");
+    localStorage.setItem("tropos-dark-mode", "false");
+    const seen: boolean[] = [];
+    const watch = new MutationObserver(() => seen.push(isDark()));
+    watch.observe(root, { attributes: true, attributeFilter: ["class"] });
+    await emit("B");
+    await waitFor(() => expect(state().p).toBe("B"));
+    watch.disconnect();
+    expect(seen).not.toContain(true);
+    expect(stored()).toBe("false");
+  });
+
+  it("signing out leaves no theme for the next person", async () => {
+    await emit("A");
+    await waitFor(() => expect(state().p).toBe("A"));
+    await act(async () => {
+      await H.signOutAction!();
+    });
+    expect([isDark(), stored()]).toEqual([false, null]);
   });
 });

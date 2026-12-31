@@ -16,7 +16,8 @@
  * stress, i.e. actual glycogen demand, so a high-volume hypertrophy day fuels
  * MORE carbs than a low-volume strength day, as it should.
  */
-import { localDateString } from "./dateHelpers";
+import { localDateString, localWeekKey, parseLocalDate } from "./dateHelpers";
+import { runsWrittenForWeek } from "./trainingResolver";
 import {
   liftVolumeTierForDay,
   trainingSignalsForNutrition,
@@ -142,8 +143,14 @@ function runLimb(
     if (t === "easy") return "EASY";
     return "MODERATE"; // unknown / legacy / undefined type
   }
-  // No runDay match → weekSchedule fallback (presence only, type unknown).
-  if (hasValidSchedule(weekSchedule)) {
+  // No runDay match → weekSchedule fallback (presence only, type unknown),
+  // while the week's runs aren't written: once they are, a run day with none
+  // on it is one the plan leaves out (B2), or whose run was moved.
+  const weekKey = localWeekKey(parseLocalDate(key));
+  if (
+    hasValidSchedule(weekSchedule) &&
+    !runsWrittenForWeek(program, weekKey, weekKey)
+  ) {
     const sd = weekSchedule.find((s) => s.day === weekday);
     if (sd && (sd.type === "run" || sd.type === "both")) return "MODERATE";
   }

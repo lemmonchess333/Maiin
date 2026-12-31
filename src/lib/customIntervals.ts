@@ -6,9 +6,19 @@
  * interval building, warm-up/cool-down blocks, unit-aware pace entry, and
  * 1-tap reusable custom workouts — all producing the exact `RunConfig.intervals`
  * shape consumed by `segmentsFromIntervals` and `Run.tsx`.
+ *
+ * The saved ones are kept in the account
+ * (`users/{uid}/customIntervals/{id}`, `accountList.ts`).
  */
-import { useCallback, useSyncExternalStore } from "react";
-import { readString, writeString } from "@/lib/localStore";
+import { useCallback } from "react";
+import {
+  collection,
+  orderBy,
+  query,
+  type DocumentData,
+} from "firebase/firestore";
+import { accountList, useAccountList } from "@/lib/accountList";
+import { db } from "@/lib/firebase";
 import { KM_PER_MILE, type DistanceUnit } from "@/lib/distanceUnits";
 import type { PaceTable } from "@/lib/runPaces";
 
@@ -30,6 +40,10 @@ export interface IntervalPreset {
   paceZone?: "intervals" | "threshold";
   spec: IntervalSpec;
   builtIn?: boolean;
+}
+
+export interface SavedInterval extends IntervalPreset {
+  createdAtMs: number;
 }
 
 export const BUILT_IN_INTERVAL_PRESETS: readonly IntervalPreset[] = [
@@ -170,107 +184,97 @@ export function describeIntervalSpec(spec: IntervalSpec): string {
   return `${spec.reps} × ${work} · ${rest} rest`;
 }
 
-const STORAGE_KEY_BASE = "tropos.running.customIntervals";
+/** One more is refused. Two phones that each kept their own can come to more
+ *  between them, and every one of those is kept. */
 const MAX_SAVED_INTERVALS = 20;
 const MAX_NAME_LEN = 48;
+/** Ten hours, 100 km and an hour a km: past any of them is a slip. */
+const MAX_SECONDS = 36_000;
+const MAX_METRES = 100_000;
+const MAX_PACE = 3_600;
 
-export function customIntervalsStorageKey(
-  uid: string | null | undefined
-): string {
-  return `${uid || "anon"}:${STORAGE_KEY_BASE}`;
-}
+const between = (low: number, value: number, high: number) =>
+  Math.max(low, Math.min(high, Math.round(value)));
+const positive = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v > 0;
 
-export function readCustomIntervals(
-  uid: string | null | undefined
-): IntervalPreset[] {
-  const raw = readString(customIntervalsStorageKey(uid));
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (entry): entry is IntervalPreset =>
-          Boolean(entry) &&
-          typeof entry === "object" &&
-          typeof (entry as IntervalPreset).id === "string" &&
-          typeof (entry as IntervalPreset).name === "string" &&
-          (entry as IntervalPreset).name.trim().length > 0 &&
-          Boolean((entry as IntervalPreset).spec) &&
-          typeof (entry as IntervalPreset).spec.reps === "number" &&
-          (entry as IntervalPreset).spec.reps >= 1
-      )
-      .slice(0, MAX_SAVED_INTERVALS)
-      .map((entry) => ({
-        id: entry.id,
-        name: entry.name.trim().slice(0, MAX_NAME_LEN),
-        summary: describeIntervalSpec(entry.spec),
-        spec: {
-          reps: Math.max(1, Math.min(30, Math.round(entry.spec.reps))),
-          ...(entry.spec.workDuration && entry.spec.workDuration > 0
-            ? { workDuration: Math.round(entry.spec.workDuration) }
-            : {
-                workDistance: Math.max(
-                  100,
-                  Math.round(entry.spec.workDistance ?? 400)
-                ),
-              }),
-          ...(entry.spec.workPace && entry.spec.workPace > 0
-            ? { workPace: Math.round(entry.spec.workPace) }
-            : {}),
-          restDuration: Math.max(
-            10,
-            Math.min(600, Math.round(entry.spec.restDuration ?? 90))
+/** The workout as it is stored, each figure within what the rules take. */
+function storedSpec(spec: Partial<IntervalSpec>): IntervalSpec {
+  return {
+    reps: between(1, spec.reps ?? 1, 30),
+    ...(positive(spec.workDuration)
+      ? { workDuration: between(1, spec.workDuration, MAX_SECONDS) }
+      : {
+          workDistance: between(
+            100,
+            positive(spec.workDistance) ? spec.workDistance : 400,
+            MAX_METRES
           ),
-          ...(entry.spec.warmupDuration && entry.spec.warmupDuration > 0
-            ? { warmupDuration: Math.round(entry.spec.warmupDuration) }
-            : {}),
-          ...(entry.spec.cooldownDuration && entry.spec.cooldownDuration > 0
-            ? { cooldownDuration: Math.round(entry.spec.cooldownDuration) }
-            : {}),
-        },
-      }));
-  } catch {
-    return [];
-  }
+        }),
+    ...(positive(spec.workPace)
+      ? { workPace: between(1, spec.workPace, MAX_PACE) }
+      : {}),
+    restDuration: between(
+      10,
+      typeof spec.restDuration === "number" &&
+        Number.isFinite(spec.restDuration)
+        ? spec.restDuration
+        : 90,
+      600
+    ),
+    ...(positive(spec.warmupDuration)
+      ? { warmupDuration: between(1, spec.warmupDuration, MAX_SECONDS) }
+      : {}),
+    ...(positive(spec.cooldownDuration)
+      ? { cooldownDuration: between(1, spec.cooldownDuration, MAX_SECONDS) }
+      : {}),
+  };
 }
 
-const cacheByUid = new Map<string, IntervalPreset[]>();
-const listeners = new Set<() => void>();
-
-function notifyAll(): void {
-  listeners.forEach((fn) => fn());
+/** A saved workout from its document, or null when it cannot be used. */
+export function parseSavedInterval(
+  id: string,
+  data: DocumentData
+): SavedInterval | null {
+  const { name, spec } = data;
+  if (typeof name !== "string" || !name.trim()) return null;
+  if (!spec || typeof spec !== "object" || !positive(spec.reps)) return null;
+  const kept = storedSpec(spec);
+  // One kept on a phone before the account had them says when only in its id.
+  const madeAt = positive(data.createdAtMs)
+    ? data.createdAtMs
+    : parseInt(id.split("-")[1] ?? "", 36);
+  return {
+    id,
+    name: name.trim().slice(0, MAX_NAME_LEN),
+    summary: describeIntervalSpec(kept),
+    spec: kept,
+    createdAtMs: Number.isSafeInteger(madeAt) ? madeAt : 0,
+  };
 }
 
-function loadList(uid: string | null | undefined): IntervalPreset[] {
-  const uidKey = uid || "anon";
-  const cached = cacheByUid.get(uidKey);
-  if (cached) return cached;
-  const list = readCustomIntervals(uidKey);
-  cacheByUid.set(uidKey, list);
-  return list;
-}
+export const customIntervalList = accountList<SavedInterval>({
+  name: "customIntervals",
+  folder: (uid) => collection(db, "users", uid, "customIntervals"),
+  newest: (folder) => query(folder, orderBy("createdAtMs", "desc")),
+  parse: parseSavedInterval,
+  fields: ({ name, spec, createdAtMs }) => ({ name, spec, createdAtMs }),
+  newestFirst: (a, b) =>
+    b.createdAtMs - a.createdAtMs || a.id.localeCompare(b.id),
+  phoneKey: "tropos.running.customIntervals",
+});
 
-function saveList(
-  uid: string | null | undefined,
-  next: IntervalPreset[]
-): IntervalPreset[] {
-  const uidKey = uid || "anon";
-  const bounded = next.slice(0, MAX_SAVED_INTERVALS);
-  writeString(customIntervalsStorageKey(uidKey), JSON.stringify(bounded));
-  cacheByUid.set(uidKey, bounded);
-  notifyAll();
-  return bounded;
-}
+export const readCustomIntervals = customIntervalList.read;
 
+/** Null when it has no name, a name already taken, or no room. */
 export function saveCustomInterval(
-  uid: string | null | undefined,
+  uid: string,
   name: string,
   spec: IntervalSpec
-): IntervalPreset | null {
+): SavedInterval | null {
   const cleanName = name.trim().slice(0, MAX_NAME_LEN);
   if (!cleanName || spec.reps < 1) return null;
-  const current = loadList(uid);
+  const current = readCustomIntervals(uid);
   if (
     current.some((p) => p.name.toLowerCase() === cleanName.toLowerCase()) ||
     current.length >= MAX_SAVED_INTERVALS
@@ -278,67 +282,35 @@ export function saveCustomInterval(
     return null;
   }
 
-  const normalized: IntervalSpec = {
-    reps: Math.max(1, Math.min(30, Math.round(spec.reps))),
-    ...(spec.workDuration && spec.workDuration > 0
-      ? { workDuration: Math.round(spec.workDuration) }
-      : { workDistance: Math.max(100, Math.round(spec.workDistance ?? 400)) }),
-    ...(spec.workPace && spec.workPace > 0
-      ? { workPace: Math.round(spec.workPace) }
-      : {}),
-    restDuration: Math.max(10, Math.min(600, Math.round(spec.restDuration))),
-    ...(spec.warmupDuration && spec.warmupDuration > 0
-      ? { warmupDuration: Math.round(spec.warmupDuration) }
-      : {}),
-    ...(spec.cooldownDuration && spec.cooldownDuration > 0
-      ? { cooldownDuration: Math.round(spec.cooldownDuration) }
-      : {}),
-  };
-
-  const created: IntervalPreset = {
-    id: `iv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+  const now = Date.now();
+  const kept = storedSpec(spec);
+  const created: SavedInterval = {
+    id: `iv-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     name: cleanName,
-    summary: describeIntervalSpec(normalized),
-    spec: normalized,
+    summary: describeIntervalSpec(kept),
+    spec: kept,
+    createdAtMs: now,
   };
-  saveList(uid, [created, ...current]);
-  return created;
+  return customIntervalList.put(uid, created) ? created : null;
 }
 
-export function deleteCustomInterval(
-  uid: string | null | undefined,
-  id: string
-): void {
-  const current = loadList(uid);
-  if (!current.some((p) => p.id === id)) return;
-  saveList(
-    uid,
-    current.filter((p) => p.id !== id)
-  );
-}
-
-export function resetCustomIntervalsCache(): void {
-  cacheByUid.clear();
+export function deleteCustomInterval(uid: string, id: string): void {
+  customIntervalList.remove(uid, id);
 }
 
 export function useCustomIntervals(uid: string | null | undefined) {
-  const uidKey = uid || "anon";
-  const subscribe = useCallback((listener: () => void) => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, []);
-  const getSnapshot = useCallback(() => loadList(uidKey), [uidKey]);
-  const saved = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const saved = useAccountList(customIntervalList, uid);
 
   const save = useCallback(
-    (name: string, spec: IntervalSpec) => saveCustomInterval(uidKey, name, spec),
-    [uidKey]
+    (name: string, spec: IntervalSpec) =>
+      uid ? saveCustomInterval(uid, name, spec) : null,
+    [uid]
   );
   const remove = useCallback(
-    (id: string) => deleteCustomInterval(uidKey, id),
-    [uidKey]
+    (id: string) => {
+      if (uid) deleteCustomInterval(uid, id);
+    },
+    [uid]
   );
 
   return { saved, save, remove };

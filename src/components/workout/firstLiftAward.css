@@ -1,0 +1,60 @@
+.first-lift-award {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  height: min(100%, 298px, 74vw);
+  aspect-ratio: 1;
+}
+.first-lift-award::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -25%;
+  background:
+    repeating-radial-gradient(
+      closest-side,
+      transparent 0 8%,
+      hsl(var(--lifting) / 0.25) 8.2% 8.5%
+    ),
+    radial-gradient(closest-side, hsl(var(--lifting) / 0.34), transparent);
+  mask-image: radial-gradient(closest-side, black 60%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .first-lift-award {
+    animation: first-lift-land 540ms var(--ease-out) both;
+  }
+  .first-lift-award::after {
+    content: "";
+    position: absolute;
+    inset: 2.75% 4.5% 5.75%;
+    border-radius: 50%;
+    background: linear-gradient(
+      114deg,
+      transparent 39%,
+      rgb(255 255 255 / 0.32) 48%,
+      transparent 49%,
+      rgb(255 255 255 / 0.4) 52%,
+      transparent 62%
+    );
+    background-size: 300% 100%;
+    animation: first-lift-light 850ms var(--ease-move) 540ms both;
+  }
+}
+@keyframes first-lift-land {
+  from {
+    opacity: 0;
+    transform: translateY(26px) perspective(640px) rotateY(-57deg) scale(0.57);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes first-lift-light {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0% 50%;
+  }
+}

@@ -7,7 +7,7 @@ import { it, expect } from "vitest";
 import fc from "fast-check";
 import { assertProperty } from "@/test/property";
 import { account, lifted, ran, storyDay } from "@/test/storyAccount";
-import { progressStory } from "../progressStory";
+import { liftsMoved, progressStory } from "../progressStory";
 import { storyWords } from "../progressStoryWords";
 
 const LIFTS = ["Bench Press", "Barbell Row", "Barbell Squat"];
@@ -69,9 +69,35 @@ it("claims only what the sessions support", () => {
         });
         expect(words.headline.map((p) => p.text).join("")).not.toBe("");
         expect(`${words.evidence} ${JSON.stringify(words.rows)}`).not.toMatch(
-          /NaN|undefined|Infinity|null\b(?!,"to")/
+          /NaN|undefined|Infinity|null\b(?!,"(?:to|href)")/
         );
       }
     )
+  );
+});
+
+it("takes no lift off the count for one easy day", () => {
+  assertProperty(
+    fc.property(fc.array(session, { minLength: 1, maxLength: 40 }), (days) => {
+      const workouts = days
+        // Today's own session is the easy one, added below.
+        .filter((s) => s.daysAgo > 0)
+        .map((s) => lifted(s.daysAgo, s.sets));
+      const up = (list: typeof workouts) => {
+        const { changes, sinceFirst } = liftsMoved(list, storyDay(0));
+        // A first month is judged from its first session, so a second
+        // session can move it to the four weeks before.
+        return sinceFirst
+          ? []
+          : changes.filter((l) => l.direction === "up").map((l) => l.name);
+      };
+      const easy = lifted(
+        0,
+        LIFTS.map((name) => [name, 5, 1] as const)
+      );
+      expect(up([...workouts, easy])).toEqual(
+        expect.arrayContaining(up(workouts))
+      );
+    })
   );
 });

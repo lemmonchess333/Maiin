@@ -6,7 +6,13 @@
  * writes them; the two tab views only say whether they are showing.
  */
 import { vi, describe, expect, it, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, act } from "@testing-library/react";
+import {
+  render,
+  screen,
+  cleanup,
+  act,
+  fireEvent,
+} from "@testing-library/react";
 import {
   MemoryRouter,
   useLocation,
@@ -60,6 +66,24 @@ vi.mock("@/components/social/views/FeedView", () => ({
     feed.sources.push(sourcePending ? "none" : feedSubTab);
     return <p>Feed showing</p>;
   },
+}));
+vi.mock("@/features/spaces/SpacesDirectory", () => ({
+  default: ({
+    searchOnly,
+    query,
+    onQueryChange,
+  }: {
+    searchOnly?: boolean;
+    query?: string;
+    onQueryChange?: (query: string) => void;
+  }) =>
+    searchOnly ? (
+      <input
+        aria-label="Search spaces"
+        value={query}
+        onChange={(e) => onQueryChange?.(e.target.value)}
+      />
+    ) : null,
 }));
 vi.mock("@/components/social/views/PeopleView", () => ({
   default: () => null,
@@ -210,6 +234,27 @@ it("stays on Together when the first follow lands during the visit", async () =>
   expect(screen.queryByText("Feed showing")).toBeNull();
 });
 
+it("animates a switch for 425ms without keeping old posts in the panel", async () => {
+  open();
+  const first = await screen.findByText("Together showing");
+  const panel = first.parentElement!;
+  const cancel = vi.fn();
+  const animate = vi.fn(() => ({ cancel }));
+  Object.defineProperty(panel, "animate", {
+    value: animate,
+    configurable: true,
+  });
+  act(() => screen.getByRole("radio", { name: "Feed" }).click());
+  await screen.findByText("Feed showing");
+  expect(animate).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ duration: 425 })
+  );
+  expect(screen.queryByText("Together showing")).toBeNull();
+  act(() => screen.getByRole("radio", { name: "Together" }).click());
+  expect(cancel).toHaveBeenCalled();
+});
+
 it("choosing Feed says so in the address, and Together from Feed", async () => {
   seedFirestore(follow("friend"));
   open();
@@ -247,7 +292,7 @@ function OpenInvite() {
   );
 }
 
-it("reopens Find people for a second invite after dismissing the first", async () => {
+it("reopens Search for a second invite after dismissing the first", async () => {
   render(
     <MemoryRouter initialEntries={["/social?tab=find"]}>
       <Social />
@@ -342,4 +387,32 @@ describe("the Feed's source", () => {
     });
     expect(sourcesInOrder()).toEqual(["none", "explore"]);
   });
+});
+
+it("offers Spaces and races through the existing header search", async () => {
+  open();
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Spaces & races" }));
+  expect(screen.getByLabelText("Search spaces")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Close search" })
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: "People" }));
+  expect(screen.queryByLabelText("Search spaces")).toBeNull();
+});
+
+it("keeps what was typed for Spaces and races while People is showing", () => {
+  open();
+  const spaces = () => screen.getByLabelText("Search spaces");
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Spaces & races" }));
+  fireEvent.change(spaces(), { target: { value: "marathon" } });
+  fireEvent.click(screen.getByRole("radio", { name: "People" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Spaces & races" }));
+  expect(spaces()).toHaveValue("marathon");
+  // A search opened again starts empty.
+  fireEvent.click(screen.getByRole("button", { name: "Close search" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Spaces & races" }));
+  expect(spaces()).toHaveValue("");
 });

@@ -204,11 +204,11 @@
       "id": "pec-deck",
       "tier": 1,
       "first": "form-frames/pec-deck/1.webp",
-      "last": "form-frames/pec-deck/3.webp",
+      "last": "form-frames/pec-deck/4.webp",
       "aspect": "16:9",
-      "down": "A person sitting in a pec deck with the forearms on the pads squeezes both pads together in front of the chest, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
-      "up": "A person sitting in a pec deck with the forearms on the pads lets both pads open out to the sides, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
-      "note": "Not made yet: the machine itself is drawn narrower with the pads together, so it needs a redraw first."
+      "down": "A person sits facing us on a chest fly machine with the arms open wide and brings the two pads together in front of the chest in one slow, even movement, stops exactly there as in the last picture and goes no further. The metal arms swing towards us as they close, so they look shorter. The elbows stay at shoulder height with the forearms upright behind the pads. Each hand stays closed round its own upright handle just above its pad and never lets go. The two metal arms of the machine keep their length and swing on the two upright hinges at the top of the machine, both at the same time and the same speed. The tower, the seat, the back pad and the base stay completely still. The back stays against the back pad, the feet stay flat on the floor and the head stays still; the face stays blank. The camera does not move or zoom. Exactly two arms and two legs.",
+      "up": "A person sits facing us on a chest fly machine with the two pads together in front of the chest and lets them open wide to the sides in one slow, even movement, stops exactly there as in the last picture and goes no further. The metal arms swing away from us as they open, so they look longer. The elbows stay at shoulder height with the forearms upright behind the pads. Each hand stays closed round its own upright handle just above its pad and never lets go. The two metal arms of the machine keep their length and swing on the two upright hinges at the top of the machine, both at the same time and the same speed. The tower, the seat, the back pad and the base stay completely still. The back stays against the back pad, the feet stay flat on the floor and the head stays still; the face stays blank. The camera does not move or zoom. Exactly two arms and two legs.",
+      "note": "The metal arms look shorter with the pads together because they swing towards us. The machine is one width in all six drawings."
     },
     {
       "id": "spider-db-curl",
@@ -353,12 +353,7 @@
     {
       "id": "donkey-calf-raise",
       "tier": "still",
-      "first": "form-frames/donkey-calf-raise/3.webp",
-      "last": "form-frames/donkey-calf-raise/1.webp",
-      "aspect": "16:9",
-      "down": "A person bent forward on a donkey calf machine, forearms on the padded shelf and the lever's pad on the hips, lowers the heels below the step, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles: the hips, the pad, the lever and the upper weight plates sink a little together. The knees stay straight. The shelf, the step, the frame and the lower plates do not move.",
-      "up": "A person bent forward on a donkey calf machine, forearms on the padded shelf and the lever's pad on the hips, rises onto the toes as high as they go, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles: the hips, the pad, the lever and the upper weight plates rise a little together. The knees stay straight. The shelf, the step, the frame and the lower plates do not move.",
-      "note": "The safety filter refused it four times, in two wordings (25 December 2026)."
+      "note": "Moves, but not from a video. The safety filter refused it four times, in two wordings (25 December 2026), and again on 30 December in a third, so its clip is drawn in code from its three drawings."
     },
     {
       "id": "hip-adduction-machine",
@@ -626,7 +621,7 @@
         "A person in a high plank drives the forward knee back until both legs are straight, stops exactly there as in the last picture and goes no further. The hands, shoulders and mat do not move. Exactly two legs."
       ],
       "up": "A person in a high plank brings the first knee forward under the chest, stops exactly there as in the last picture and goes no further. The hands, shoulders and mat do not move. Exactly two legs.",
-      "note": "The legs pass each other: watch for a third leg or a swap."
+      "note": "Made as two clips from the plank, to 3 and to 6, each played back again: one knee, then the other."
     },
     {
       "id": "zottman-curl",
@@ -644,7 +639,7 @@
         "A person standing with a dumbbell in each hand lowers both dumbbells with the palms facing down until the arms are straight, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move."
       ],
       "up": "A person standing with a dumbbell in each hand turns both wrists until the palms face forward, the arms staying straight, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
-      "note": ""
+      "note": "The two turns were not made from these prompts. Asked for a whole turn, the model turned the weights and not the hands, so each turn is two clips that meet with the thumbs up, and each waits before it rolls the wrists \"like turning a door handle\"."
     },
     {
       "id": "cuban-press",
@@ -652,21 +647,17 @@
       "first": "form-frames/cuban-press/1.webp",
       "via": [
         "form-frames/cuban-press/2.webp",
-        "form-frames/cuban-press/3.webp",
-        "form-frames/cuban-press/4.webp",
-        "form-frames/cuban-press/5.webp"
+        "form-frames/cuban-press/3.webp"
       ],
-      "last": "form-frames/cuban-press/6.webp",
+      "last": "form-frames/cuban-press/4.webp",
       "aspect": "9:16",
       "down": [
-        "A person standing with a light dumbbell in each hand pulls the elbows up and out to shoulder height, forearms hanging down, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
-        "A person standing with a light dumbbell in each hand turns the forearms up until the dumbbells are above the elbows, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
-        "A person standing with a light dumbbell in each hand presses both dumbbells up until the arms are straight, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
-        "A person standing with a light dumbbell in each hand lowers both dumbbells until the elbows are at shoulder height, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
-        "A person standing with a light dumbbell in each hand turns the forearms down until they hang below the elbows, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move."
+        "A person standing with a light dumbbell in each hand lifts the elbows out to the sides up to shoulder height, the forearms and dumbbells hanging straight down below the elbows, backs of the hands facing us, stops exactly there as in the last picture and goes no further. Each hand stays closed round the middle of its own small dumbbell. Only the arms move; the head, body, legs and feet do not. Exactly two arms and two dumbbells.",
+        "A person standing with the elbows out at shoulder height keeps the elbows and upper arms completely still and turns the forearms forwards and up, like opening a hatch, until the dumbbells are above the elbows, stops exactly there as in the last picture and goes no further. Each hand stays closed round the middle of its own small dumbbell. Only the arms move; the head, body, legs and feet do not. Exactly two arms and two dumbbells.",
+        "A person standing with the dumbbells above bent elbows presses both straight up over the head until the arms are straight, stops exactly there as in the last picture and goes no further. Each hand stays closed round the middle of its own small dumbbell. Only the arms move; the head, body, legs and feet do not. Exactly two arms and two dumbbells."
       ],
-      "up": "A person standing with a light dumbbell in each hand lowers both elbows until the arms are straight at the sides, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
-      "note": ""
+      "up": null,
+      "note": "Up in three clips, and down the same way back."
     },
     {
       "id": "dead-bug",
@@ -681,25 +672,17 @@
         "A person lying on their back on a mat lowers the other arm behind the head and straightens the other leg low over the mat, stops exactly there as in the last picture and goes no further. The back, hips and mat do not move. Exactly two legs and two arms."
       ],
       "up": "A person lying on their back on a mat lifts the low arm and leg back until both arms point straight up and both knees are bent above the hips, stops exactly there as in the last picture and goes no further. The back, hips and mat do not move. Exactly two legs and two arms.",
-      "note": "Its two sides look almost the same: check that the arm and leg really swap."
+      "note": "Made as two clips from drawing 1, to 2 and to 4, each played back again: the arm and leg on one side, then the other."
     },
     {
       "id": "bicycle-crunch",
       "tier": 3,
-      "first": "form-frames/bicycle-crunch/1.webp",
-      "via": [
-        "form-frames/bicycle-crunch/2.webp",
-        "form-frames/bicycle-crunch/3.webp"
-      ],
+      "first": "form-frames/bicycle-crunch/2.webp",
       "last": "form-frames/bicycle-crunch/4.webp",
       "aspect": "16:9",
-      "down": [
-        "A person lying on a mat with the hands behind the head straightens one leg and turns that side's elbow away as the other knee comes to the opposite elbow, stops exactly there as in the last picture and goes no further. The mat and hips do not move. Exactly two legs and two arms.",
-        "A person lying on a mat with the hands behind the head brings both knees back above the hips and faces the ceiling, stops exactly there as in the last picture and goes no further. The mat and hips do not move. Exactly two legs and two arms.",
-        "A person lying on a mat with the hands behind the head straightens the other leg and turns the ribs the other way, elbow to the bent knee, stops exactly there as in the last picture and goes no further. The mat and hips do not move. Exactly two legs and two arms."
-      ],
-      "up": "A person lying on a mat with the hands behind the head brings both knees back above the hips and faces the ceiling, stops exactly there as in the last picture and goes no further. The mat and hips do not move. Exactly two legs and two arms.",
-      "note": "Its two sides look almost the same: check that the legs really swap."
+      "down": "A person lying on their back on a mat, shoulders turned towards us, the near knee pulled in close to the chest with its shin held up level and the far leg held out straight above the mat, does one half of a bicycle crunch in a single steady movement: the near leg pushes away from the chest until it is straight, held just above the mat, while the far knee bends and comes in to the chest. Over exactly the same time the shoulders roll across from facing us to facing away, bringing the near elbow over to the far knee, stops exactly there as in the last picture and goes no further. Neither foot ever touches the mat. The legs and the shoulders start together, move at one slow even speed and finish together. The shoulders turn in one direction only and never swing back. Both hands stay behind the head the whole time with the elbows wide, the hips stay on the mat, and the shoulders stay off it. The face stays completely blank: no eyes, nose or mouth. The camera and the mat do not move. Exactly two arms and two legs.",
+      "up": null,
+      "note": "One clip from one twist to the other, played there and back. Made after drawings 2 and 4 were corrected: they both turned the chest to the same side."
     },
     {
       "id": "stairmaster",
@@ -707,9 +690,9 @@
       "first": "form-frames/stairmaster/1.webp",
       "last": "form-frames/stairmaster/4.webp",
       "aspect": "9:16",
-      "down": "A person climbing a stair machine, seen from behind, hands on the rails, steps up with the lower leg onto the next stair as the other leg goes down with its stair, stops exactly there as in the last picture and goes no further. The hands, rails and frame do not move. Exactly two legs.",
-      "up": "A person climbing a stair machine, seen from behind, hands on the rails, steps up with the other leg onto the next stair in the same way, stops exactly there as in the last picture and goes no further. The hands, rails and frame do not move. Exactly two legs.",
-      "note": "Seen from behind: the safety filter may refuse it, as it did the straight-arm pulldown."
+      "down": "A person seen from behind climbs a stair machine, one single step: the foot on the right of the picture lifts and lands on the next step up, while the foot on the left stays on its step and sinks down with it, stops exactly there as in the last picture and goes no further. The moving stairs sink slowly and evenly the whole time, by exactly one step. The hands stay on the side rails, the back stays tall and in the same place, and the machine's frame does not move. Exactly two legs and two feet, both in the same shoes.",
+      "up": "A person seen from behind climbs a stair machine, one single step: the foot on the left of the picture lifts and lands on the next step up, while the foot on the right stays on its step and sinks down with it, stops exactly there as in the last picture and goes no further. The moving stairs sink slowly and evenly the whole time, by exactly one step. The hands stay on the side rails, the back stays tall and in the same place, and the machine's frame does not move. Exactly two legs and two feet, both in the same shoes.",
+      "note": "One clip was enough: its round is two of its steps, played twice."
     },
     {
       "id": "treadmill",
@@ -717,9 +700,9 @@
       "first": "form-frames/treadmill/1.webp",
       "last": "form-frames/treadmill/4.webp",
       "aspect": "16:9",
-      "down": "A person walking on a treadmill takes one step: the back leg lifts, swings through and lands in front as the belt carries the other foot back, stops exactly there as in the last picture and goes no further. The walk stays on the spot. Exactly two legs and two arms, each arm swinging with the opposite leg. The treadmill does not move.",
-      "up": "A person walking on a treadmill takes the next step with the other leg: it lifts, swings through and lands in front, stops exactly there as in the last picture and goes no further. The walk stays on the spot. Exactly two legs and two arms, each arm swinging with the opposite leg. The treadmill does not move.",
-      "note": "If the legs cross wrongly, go through 2 and 3, then 5 and 6."
+      "down": "A person walks on a treadmill, seen from the side: one single step. The back leg, the far one, lifts its foot, swings through past the standing leg and lands on its heel in front, while the front foot stays flat on the belt and rides backwards with it until it is behind, heel lifting. The arm nearer to us swings forward and the far arm swings back, stops exactly there as in the last picture and goes no further. The person walks on the spot in the middle of the belt and stays upright; the head stays at the same place. The treadmill itself does not move at all. Exactly two arms and two legs. The hands are relaxed and never touch the machine.",
+      "up": "A person walks on a treadmill, seen from the side: one single step. The back leg, the one nearer to us, lifts its foot, swings through past the standing leg and lands on its heel in front, while the front foot stays flat on the belt and rides backwards with it until it is behind, heel lifting. The arm nearer to us swings back and the far arm swings forward, stops exactly there as in the last picture and goes no further. The person walks on the spot in the middle of the belt and stays upright; the head stays at the same place. The treadmill itself does not move at all. Exactly two arms and two legs. The hands are relaxed and never touch the machine.",
+      "note": "One clip was enough: it walks on past its last picture, so its round is two of its steps, played twice."
     },
     {
       "id": "incline-treadmill-walk",
@@ -727,19 +710,19 @@
       "first": "form-frames/incline-treadmill-walk/1.webp",
       "last": "form-frames/incline-treadmill-walk/4.webp",
       "aspect": "16:9",
-      "down": "A person walking up a sloped treadmill takes one step: the back leg lifts, swings through and lands in front as the belt carries the other foot back, stops exactly there as in the last picture and goes no further. The walk stays on the spot. Exactly two legs and two arms, each arm swinging with the opposite leg. The treadmill does not move or change its slope.",
-      "up": "A person walking up a sloped treadmill takes the next step with the other leg: it lifts, swings through and lands in front, stops exactly there as in the last picture and goes no further. The walk stays on the spot. Exactly two legs and two arms, each arm swinging with the opposite leg. The treadmill does not move or change its slope.",
-      "note": "If the legs cross wrongly, go through 2 and 3, then 5 and 6."
+      "down": "A person walks on a treadmill set to a slope, seen from the side: one single step. The back leg, the far one, lifts its foot, swings through past the standing leg and lands on its heel in front, while the front foot stays flat on the belt and rides backwards with it until it is behind, heel lifting. The arm nearer to us swings forward and the far arm swings back, stops exactly there as in the last picture and goes no further. The person walks on the spot in the middle of the belt and stays upright; the head stays at the same place. The treadmill itself does not move at all. Exactly two arms and two legs. The hands are relaxed and never touch the machine.",
+      "up": "A person walks on a treadmill set to a slope, seen from the side: one single step. The back leg, the one nearer to us, lifts its foot, swings through past the standing leg and lands on its heel in front, while the front foot stays flat on the belt and rides backwards with it until it is behind, heel lifting. The arm nearer to us swings back and the far arm swings forward, stops exactly there as in the last picture and goes no further. The person walks on the spot in the middle of the belt and stays upright; the head stays at the same place. The treadmill itself does not move at all. Exactly two arms and two legs. The hands are relaxed and never touch the machine.",
+      "note": "One clip was enough: it walks on past its last picture, so its round is two of its steps, played twice."
     },
     {
       "id": "bike",
       "tier": 3,
       "first": "form-frames/bike/1.webp",
-      "last": "form-frames/bike/3.webp",
+      "last": "form-frames/bike/4.webp",
       "aspect": "9:16",
-      "down": "A person cycling on an upright exercise bike turns the pedals half a turn forwards, one foot rising as the other goes down, stops exactly there as in the last picture and goes no further. The bike, seat, hands and torso do not move; each foot stays on its pedal.",
-      "up": "A person cycling on an upright exercise bike turns the pedals the other half turn forwards, never backwards, stops exactly there as in the last picture and goes no further. The bike, seat, hands and torso do not move; each foot stays on its pedal.",
-      "note": "Both halves turn forwards."
+      "down": "A person facing left pedals an exercise bike forwards, one half turn: the foot nearer to us, at the bottom, goes round behind the crank, on the seat's side, and up to the top, while the far foot goes forward and down, stops exactly there as in the last picture and goes no further. Each foot stays strapped on its own pedal and moves only in a circle round the crank; the two pedals stay opposite each other on one straight crank. The hands stay on the handlebars, the hips stay on the seat, and the upper body and the bike's body do not move. Exactly two legs and two pedals.",
+      "up": "A person facing left pedals an exercise bike forwards, one half turn: the foot nearer to us, at the top, goes forward, on the handlebars' side, and down to the bottom, while the far foot goes round behind and up, stops exactly there as in the last picture and goes no further. Each foot stays strapped on its own pedal and moves only in a circle round the crank; the two pedals stay opposite each other on one straight crank. The hands stay on the handlebars, the hips stay on the seat, and the upper body and the bike's body do not move. Exactly two legs and two pedals.",
+      "note": "Both halves turn forwards. The way back alone holds a whole turn of the pedals: its round is three turns."
     },
     {
       "id": "battle-ropes",
@@ -747,59 +730,47 @@
       "first": "form-frames/battle-ropes/1.webp",
       "last": "form-frames/battle-ropes/4.webp",
       "aspect": "16:9",
-      "down": "A person in a half squat with a heavy rope in each hand lifts one arm as the other goes down, sending a wave along each rope, stops exactly there as in the last picture and goes no further. The anchor on the floor, the feet and the legs do not move; exactly two ropes.",
-      "up": "A person in a half squat with a heavy rope in each hand swaps the arms, sending the next wave along each rope, stops exactly there as in the last picture and goes no further. The anchor on the floor, the feet and the legs do not move; exactly two ropes.",
-      "note": ""
+      "down": "A person in a half squat whips two heavy ropes: the hand nearer the anchor comes up to chest height while the other hand goes down to the thigh, one swap of the arms, stops exactly there as in the last picture and goes no further. Both ropes are already rolling in waves in the first picture and never lie flat; the waves only ever travel from the hands towards the anchor on the floor. Exactly two ropes, each one unbroken from its hand to the anchor, neither ever cut, floating or doubled. The feet, legs and anchor stay still. Each hand stays closed round its own rope end; neither hand turns.",
+      "up": "A person in a half squat whips two heavy ropes: the hand nearer the anchor goes down to the thigh while the other hand comes up to the waist, one swap of the arms, stops exactly there as in the last picture and goes no further. Both ropes are already rolling in waves in the first picture and never lie flat; the waves only ever travel from the hands towards the anchor on the floor. Exactly two ropes, each one unbroken from its hand to the anchor, neither ever cut, floating or doubled. The feet, legs and anchor stay still. Each hand stays closed round its own rope end; neither hand turns.",
+      "note": "The first take began with the ropes flat and broke one: these say they are already rolling and stay whole."
     },
     {
       "id": "farmers-carry",
       "tier": 3,
       "first": "form-frames/farmers-carry/1.webp",
-      "last": "form-frames/farmers-carry/3.webp",
+      "last": "form-frames/farmers-carry/2.webp",
       "aspect": "9:16",
-      "down": "A person walking with a heavy dumbbell in each hand takes one step forward with the back leg, staying on the spot in the picture, stops exactly there as in the last picture and goes no further. The dumbbells hang still at the sides and the torso stays upright. Exactly two legs.",
-      "up": "A person walking with a heavy dumbbell in each hand takes the next step with the other leg, staying on the spot in the picture, stops exactly there as in the last picture and goes no further. The dumbbells hang still at the sides and the torso stays upright. Exactly two legs.",
-      "note": "Drawings 4, 5 and 6 show nearly the same step as 1."
+      "down": "A person carries two heavy dumbbells, one single walking step: the back leg, on the right of the picture, swings forward and its foot lands flat in front, while the leg on the left of the picture stays behind and its heel lifts off, stops exactly there as in the last picture and goes no further. The person walks on the spot, upright and square, the shoulders level. Both arms hang straight at the sides holding one heavy dumbbell each; the arms, hands and dumbbells stay still and level. Exactly two legs, two feet and two dumbbells.",
+      "up": "A person carries two heavy dumbbells, one single walking step: the back leg, on the left of the picture, swings forward and its foot lands flat in front, while the leg on the right of the picture stays behind and its heel lifts off, stops exactly there as in the last picture and goes no further. The person walks on the spot, upright and square, the shoulders level. Both arms hang straight at the sides holding one heavy dumbbell each; the arms, hands and dumbbells stay still and level. Exactly two legs, two feet and two dumbbells.",
+      "note": "Drawings 4, 5 and 6 show nearly the same step as 1, and 3 has the same leg in front: each leg swings through once between 1 and 2."
     },
     {
       "id": "muscle-ups",
       "tier": 3,
       "first": "form-frames/muscle-ups/1.webp",
-      "via": [
-        "form-frames/muscle-ups/2.webp",
-        "form-frames/muscle-ups/3.webp",
-        "form-frames/muscle-ups/4.webp",
-        "form-frames/muscle-ups/5.webp"
-      ],
-      "last": "form-frames/muscle-ups/6.webp",
+      "last": "form-frames/muscle-ups/4.webp",
       "aspect": "9:16",
-      "down": [
-        "A person on a high bar pulls up fast from a straight-arm hang until the chest is at the bar, stops exactly there as in the last picture and goes no further. The bar and posts do not move and the hands stay on the bar.",
-        "A person on a high bar leans over and turns the elbows above the bar, stops exactly there as in the last picture and goes no further. The bar and posts do not move and the hands stay on the bar.",
-        "A person on a high bar presses up until the arms are straight above the bar, stops exactly there as in the last picture and goes no further. The bar and posts do not move and the hands stay on the bar.",
-        "A person on a high bar bends the elbows and lowers the chest to the bar, stops exactly there as in the last picture and goes no further. The bar and posts do not move and the hands stay on the bar.",
-        "A person on a high bar turns the elbows back under the bar, stops exactly there as in the last picture and goes no further. The bar and posts do not move and the hands stay on the bar."
-      ],
-      "up": "A person on a high bar lowers until hanging with straight arms, stops exactly there as in the last picture and goes no further. The bar and posts do not move and the hands stay on the bar.",
-      "note": ""
+      "down": "A person hanging from a high bar with straight arms does one muscle-up in a single unbroken drive: pulls up hard, the chest rises past the bar, the elbows turn over above it, and the arms press on until they are straight, stops exactly there as in the last picture and goes no further. From the first moment to the last the head and hips only ever rise, at one even speed: the body never stops, never waits at the bar and never sinks back down. The legs stay together and nearly straight, and swing only a little and smoothly. The bar and posts do not move, both hands stay closed on the bar at the same two places, and the face stays blank. The camera does not move or zoom. Exactly two arms and two legs.",
+      "up": "A person held up above a high bar on straight arms lowers in a single unbroken movement: the elbows bend, the chest passes down in front of the bar, the elbows turn under it, and the arms open until they hang straight, stops exactly there as in the last picture and goes no further. From the first moment to the last the head and hips only ever go down, at one even, controlled speed: the body never stops, never waits at the bar and never rises again. The legs stay together and nearly straight, and swing only a little and smoothly. The bar and posts do not move, both hands stay closed on the bar at the same two places, and the face stays blank. The camera does not move or zoom. Exactly two arms and two legs.",
+      "note": "Up in one clip and down in another. Six short clips jolted at every join."
     },
     {
       "id": "walking-dumbbell-lunges",
       "tier": 3,
-      "first": "form-frames/walking-dumbbell-lunges/1.webp",
+      "first": "form-frames/walking-dumbbell-lunges/3.webp",
       "via": [
-        "form-frames/walking-dumbbell-lunges/3.webp",
-        "form-frames/walking-dumbbell-lunges/4.webp"
+        "form-frames/walking-dumbbell-lunges/4.webp",
+        "form-frames/walking-dumbbell-lunges/6.webp"
       ],
-      "last": "form-frames/walking-dumbbell-lunges/6.webp",
+      "last": "form-frames/walking-dumbbell-lunges/1.webp",
       "aspect": "9:16",
       "down": [
-        "A person doing walking lunges with a dumbbell in each hand stands up on the front leg and lifts the back knee through to the front, stops exactly there as in the last picture and goes no further. The person stays on the spot in the picture, torso upright, dumbbells hanging. Exactly two legs.",
-        "A person doing walking lunges with a dumbbell in each hand puts the lifted foot down in front and lowers into a deep lunge, stops exactly there as in the last picture and goes no further. The person stays on the spot in the picture, torso upright, dumbbells hanging. Exactly two legs.",
-        "A person doing walking lunges with a dumbbell in each hand stands up on the front leg as the back foot leaves the floor, stops exactly there as in the last picture and goes no further. The person stays on the spot in the picture, torso upright, dumbbells hanging. Exactly two legs."
+        "A person facing left stands in the middle of a wide black picture, small, with empty black space on both sides, exactly the size of the first picture; the camera never moves closer. They stand on the far leg with the nearer knee lifted in front. The nearer leg reaches forward, its foot lands flat on the left, and the person sinks straight down into a lunge on it until the far leg's knee, at the back, is just above the floor. The far foot never moves from its spot on the right; only its heel lifts. The legs never swap: the nearer leg is in front from start to finish. It stops exactly there as in the last picture and goes no further. A dumbbell hangs at the end of each straight arm. Exactly two legs, two feet and two dumbbells.",
+        "A person low in a lunge, facing left, drives up to standing on the front leg, the one nearer to us, while the back leg, the far one, lifts its foot off the floor behind, stops exactly there as in the last picture and goes no further. The person stays in the middle of the picture, upright, with a dumbbell hanging at the end of each straight arm. Exactly two legs, two feet and two dumbbells.",
+        "A person standing on the nearer leg with the far foot lifted behind, facing left, brings that far leg through and out in front and sinks into a lunge until the back knee is just above the floor, stops exactly there as in the last picture and goes no further. The person stays in the middle of the picture, upright, with a dumbbell hanging at the end of each straight arm. Exactly two legs, two feet and two dumbbells."
       ],
-      "up": "A person doing walking lunges with a dumbbell in each hand brings the back leg through to the front and lowers into a deep lunge, stops exactly there as in the last picture and goes no further. The person stays on the spot in the picture, torso upright, dumbbells hanging. Exactly two legs.",
-      "note": ""
+      "up": null,
+      "note": "Its first hop, 1 to 3, and the reach of the front leg before the step are clips of their own, joined on."
     },
     {
       "id": "turkish-get-up",
@@ -814,14 +785,14 @@
       "last": "form-frames/turkish-get-up/6.webp",
       "aspect": "9:16",
       "down": [
-        "A person holding one kettlebell straight up in one hand lying on the back, rolls up onto the other elbow, stops exactly there as in the last picture and goes no further. The kettlebell arm stays straight and points at the ceiling the whole time. The mat does not move.",
-        "A person holding one kettlebell straight up in one hand pushes up from the elbow onto the hand, stops exactly there as in the last picture and goes no further. The kettlebell arm stays straight and points at the ceiling the whole time. The mat does not move.",
-        "A person holding one kettlebell straight up in one hand lifts the hips high off the mat, stops exactly there as in the last picture and goes no further. The kettlebell arm stays straight and points at the ceiling the whole time. The mat does not move.",
-        "A person holding one kettlebell straight up in one hand sweeps one leg back under the body into a half kneel, stops exactly there as in the last picture and goes no further. The kettlebell arm stays straight and points at the ceiling the whole time. The mat does not move.",
-        "A person holding one kettlebell straight up in one hand stands up tall with the feet together, stops exactly there as in the last picture and goes no further. The kettlebell arm stays straight and points at the ceiling the whole time. The mat does not move."
+        "A person lying on the back with one arm holding a kettlebell straight up rolls the chest up and across onto the elbow of the free arm, the forearm flat on the mat, stops exactly there as in the last picture and goes no further. The bent leg's foot stays flat on the mat and the other leg stays straight on it. One kettlebell is held in the raised hand the whole time; that arm stays straight and upright, pointing at the ceiling, and the fist never opens. The mat does not move. Exactly two arms and two legs.",
+        "A person propped on one elbow, the other arm holding a kettlebell straight up at the ceiling, pushes up from the elbow onto the hand of the same arm until that arm is straight, so the person sits up, and the movement stops exactly there as in the last picture and goes no further. The arm with the kettlebell is already completely straight and upright in the very first moment and never bends at the elbow: the kettlebell starts high, exactly where the first picture shows it, and only rises a little as the chest rises. The movement starts from the first picture, slowly. The hips stay on the mat, the bent leg's foot stays flat and the other leg stays straight. The fist never opens. The mat does not move. Exactly two arms and two legs.",
+        "A person sitting on a mat, leaning on one straight arm behind, the other arm holding a kettlebell straight up at the ceiling, lifts the hips high off the mat, resting on the hand, the flat foot and the heel of the straight leg, and the movement stops exactly there as in the last picture and goes no further. The arm with the kettlebell is already completely straight and upright in the very first moment and never bends at the elbow: the kettlebell starts high, exactly where the first picture shows it. The movement starts from the first picture, slowly. The hand and both feet stay on the same spots. The fist never opens. The mat does not move. Exactly two arms and two legs.",
+        "A person holding the hips up on one hand and one foot, a kettlebell held straight up in the other hand, sweeps the straight leg back under the body until its knee rests on the mat, then lifts the free hand off the mat and brings the body upright into a half kneel, stops exactly there as in the last picture and goes no further. The flat foot never leaves its spot. One kettlebell is held in the raised hand the whole time; that arm stays straight and upright, pointing at the ceiling, and the fist never opens. The mat does not move. Exactly two arms and two legs.",
+        "A person in a half kneel with a kettlebell held straight up in one hand pushes through the front foot and stands up tall, bringing the back foot forward beside the other, stops exactly there as in the last picture and goes no further. One kettlebell is held in the raised hand the whole time; that arm stays straight and upright, pointing at the ceiling, and the fist never opens. The mat does not move. Exactly two arms and two legs."
       ],
       "up": null,
-      "note": "Only goes up: no way back, and the guide stops at the top."
+      "note": "Comes down the way it went up."
     },
     {
       "id": "man-maker",
@@ -836,14 +807,14 @@
       "last": "form-frames/man-maker/6.webp",
       "aspect": "9:16",
       "down": [
-        "A person with a dumbbell in each hand at the bottom of a push-up pushes up and rows one dumbbell to the ribs, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand.",
-        "A person with a dumbbell in each hand puts one dumbbell down and rows the other one to the ribs, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand.",
-        "A person with a dumbbell in each hand jumps both feet in and lifts both dumbbells to the shoulders in a deep squat, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand.",
-        "A person with a dumbbell in each hand stands up and presses both dumbbells overhead, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand.",
-        "A person with a dumbbell in each hand lowers both dumbbells to the floor and steps one foot back, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand."
+        "A person at the bottom of a push-up, a hand on each of two dumbbells on the floor, pushes up until the nearer arm is straight, and at the top pulls the farther dumbbell off the floor up beside the chest, that elbow going up behind the back, stops exactly there as in the last picture and goes no further. The nearer dumbbell and both feet stay on the same spots. The body stays one straight line. Exactly two dumbbells, one in each hand, each hand always closed round the middle of its own. Exactly two arms and two legs.",
+        "A person in a plank on two dumbbells with the farther one pulled up beside the chest puts that one back down on the floor until its arm is straight, and then pulls the nearer dumbbell up beside the ribs, that elbow going up behind the back, stops exactly there as in the last picture and goes no further. Both feet stay on the same spots. The body stays one straight line. Exactly two dumbbells, one in each hand, each hand always closed round the middle of its own. Exactly two arms and two legs.",
+        "A person in a plank on two dumbbells puts the nearer one down, jumps both feet forwards together towards the hands, and lifts both dumbbells up to the shoulders while sitting in a deep squat with the chest upright, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand, each hand always closed round the middle of its own. Exactly two arms and two legs.",
+        "A person in a deep squat with two dumbbells at the shoulders stands up tall and presses both dumbbells overhead together until both arms are straight, stops exactly there as in the last picture and goes no further. Both feet stay flat on the same spots. Exactly two dumbbells, one in each hand, each hand always closed round the middle of its own. Exactly two arms and two legs.",
+        "A person standing tall with two dumbbells held overhead lowers them past the shoulders, bends over at the hips and knees and puts both dumbbells down on the floor in front with straight arms, while the farther leg steps back behind, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand, each hand always closed round the middle of its own. Exactly two arms and two legs."
       ],
-      "up": "A person with a dumbbell in each hand steps the other foot back and lowers the chest between the dumbbells, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand.",
-      "note": ""
+      "up": "A person bent over with both hands on two dumbbells on the floor and one leg stepped back takes the other foot back beside it into a plank, and bends both elbows to lower the chest close to the floor, stops exactly there as in the last picture and goes no further. Both dumbbells stay on the same spots on the floor. Exactly two dumbbells, one in each hand, each hand always closed round the middle of its own. Exactly two arms and two legs.",
+      "note": "Joined from six clips; the last goes back to the floor."
     },
     {
       "id": "jump-rope",
@@ -865,7 +836,7 @@
         "A person skipping with a thin rope lets the rope rise over the head, stops exactly there as in the last picture and goes no further. The rope is one thin line from hand to hand and never breaks or doubles. The elbows stay by the sides."
       ],
       "up": "A person skipping with a thin rope brings the rope directly overhead, ready to jump, stops exactly there as in the last picture and goes no further. The rope is one thin line from hand to hand and never breaks or doubles. The elbows stay by the sides.",
-      "note": "Least likely to work: the rope is one hairline that a video model loses."
+      "note": "Not made from these prompts: the hop is one clip of the figure without a rope, and the rope is drawn on in code, one turn a hop."
     },
     {
       "id": "lat-pulldown",
@@ -1050,12 +1021,12 @@
     {
       "id": "t-bar-row",
       "tier": 1,
-      "first": "form-frames/t-bar-row/4.webp",
-      "last": "form-frames/t-bar-row/1.webp",
+      "first": "form-frames/t-bar-row/1.webp",
+      "last": "form-frames/t-bar-row/4.webp",
       "aspect": "16:9",
-      "down": "A person bent over a T-bar with the handle at the chest lowers the bar until the arms are straight, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
-      "up": "A person doing a T-bar row in a strength training guide, leaning forward with straight arms, pulls the handle up to the chest, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
-      "note": "Refused by the safety filter both ways on 26 December 2026, in two wordings."
+      "down": "A person bent over a landmine barbell with a two-handed grip on its collar, arms hanging straight, rows the bar up: both elbows bend and travel back past the ribs and the grips come up to just below the stomach, in one slow, even movement, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move, and the two plates on its end rise with it. Both hands stay closed on their own grips and neither hand turns. The head, back, legs and feet do not move. The bar stays in front of the far leg and behind the near leg. The camera does not move or zoom. The colours stay on the same muscles the whole time: the front of each upper arm stays light purple from start to finish, and the back of the upper arm, the chest and the forearms stay white throughout.",
+      "up": null,
+      "note": "The filter refused the earlier drawings in three wordings. These are new. The colours are named in the prompt: the first take turned the arm white half way up."
     },
     {
       "id": "meadows-row",
@@ -1281,16 +1252,11 @@
       "id": "spin-bike",
       "tier": 3,
       "first": "form-frames/spin-bike/1.webp",
-      "via": ["form-frames/spin-bike/2.webp", "form-frames/spin-bike/3.webp"],
-      "last": "form-frames/spin-bike/5.webp",
-      "aspect": "16:9",
-      "down": [
-        "A person cycling on a spin bike sitting, turns the pedals a quarter turn forwards, the near foot going back and up, stops exactly there as in the last picture and goes no further. The bike and hands do not move and the hips stay on the seat; each foot stays on its pedal.",
-        "A person cycling on a spin bike sitting, turns the pedals a quarter turn forwards, the near foot coming over the top, stops exactly there as in the last picture and goes no further. The bike and hands do not move and the hips stay on the seat; each foot stays on its pedal.",
-        "A person cycling on a spin bike sitting, turns the pedals a quarter turn forwards, the near foot going forward and down, stops exactly there as in the last picture and goes no further. The bike and hands do not move and the hips stay on the seat; each foot stays on its pedal."
-      ],
-      "up": "A person cycling on a spin bike sitting, turns the pedals the last quarter turn forwards, the near foot going down to the bottom, stops exactly there as in the last picture and goes no further. The bike and hands do not move and the hips stay on the seat; each foot stays on its pedal.",
-      "note": "The pedals must only ever turn forwards."
+      "last": "form-frames/spin-bike/3.webp",
+      "aspect": "9:16",
+      "down": "A person facing right pedals a spin bike forwards, one half turn: the foot nearer to us, at the bottom, goes round behind the crank, on the seat's side, and up to the top, while the far foot goes forward and down, stops exactly there as in the last picture and goes no further. Each foot stays strapped on its own pedal and moves only in a circle round the crank; the two pedals stay opposite each other on one straight crank. The hands stay on the handlebars, the hips stay on the seat, and the upper body and the bike's frame do not move. Exactly two legs and two pedals.",
+      "up": "A person facing right pedals a spin bike forwards, one half turn: the foot nearer to us, at the top, goes forward, on the handlebars' side, and down to the bottom, while the far foot goes round behind and up, stops exactly there as in the last picture and goes no further. Each foot stays strapped on its own pedal and moves only in a circle round the crank; the two pedals stay opposite each other on one straight crank. The hands stay on the handlebars, the hips stay on the seat, and the upper body and the bike's frame do not move. Exactly two legs and two pedals.",
+      "note": "The pedals must only ever turn forwards. Its round is one turn of the second clip, played twice."
     },
     {
       "id": "clean-and-press",
@@ -1298,21 +1264,17 @@
       "first": "form-frames/clean-and-press/1.webp",
       "via": [
         "form-frames/clean-and-press/2.webp",
-        "form-frames/clean-and-press/3.webp",
-        "form-frames/clean-and-press/4.webp",
-        "form-frames/clean-and-press/5.webp"
+        "form-frames/clean-and-press/3.webp"
       ],
-      "last": "form-frames/clean-and-press/6.webp",
+      "last": "form-frames/clean-and-press/4.webp",
       "aspect": "9:16",
       "down": [
-        "A person with a barbell stands up with the bar until it is at the thighs, arms straight, stops exactly there as in the last picture and goes no further. The feet do not move and the bar stays level.",
-        "A person with a barbell pulls the bar up fast close to the body and catches it on the shoulders, stops exactly there as in the last picture and goes no further. The feet do not move and the bar stays level.",
-        "A person with a barbell presses the bar up until the arms are straight, stops exactly there as in the last picture and goes no further. The feet do not move and the bar stays level.",
-        "A person with a barbell lowers the bar back to the shoulders, stops exactly there as in the last picture and goes no further. The feet do not move and the bar stays level.",
-        "A person with a barbell lowers the bar to the thighs with straight arms, stops exactly there as in the last picture and goes no further. The feet do not move and the bar stays level."
+        "A person bent over a barbell with a flat back stands up straight with it, the bar sliding up close to the legs to the top of the thighs, arms straight, stops exactly there as in the last picture and goes no further. The barbell is one straight solid bar with one plate at each end; it stays the same size and the plates never change. Both hands stay closed round the bar at the same width. The feet stay flat and in the same place. Exactly two arms and two legs.",
+        "A person standing with a barbell at the thighs pulls it straight up close to the body and turns the elbows under it, catching it on the front of the shoulders, stops exactly there as in the last picture and goes no further. The barbell is one straight solid bar with one plate at each end; it stays the same size and the plates never change. Both hands stay closed round the bar at the same width. The feet stay flat and in the same place. Exactly two arms and two legs.",
+        "A person holding a barbell at the front of the shoulders presses it straight up over the head until both arms are straight, the legs staying straight, stops exactly there as in the last picture and goes no further. The barbell is one straight solid bar with one plate at each end; it stays the same size and the plates never change. Both hands stay closed round the bar at the same width. The feet stay flat and in the same place. Exactly two arms and two legs."
       ],
-      "up": "A person with a barbell goes down and puts the bar on the floor, stops exactly there as in the last picture and goes no further. The feet do not move and the bar stays level.",
-      "note": ""
+      "up": null,
+      "note": "Up in three clips, and down the same way back."
     },
     {
       "id": "box-jumps",
@@ -1327,114 +1289,132 @@
       "last": "form-frames/box-jumps/6.webp",
       "aspect": "9:16",
       "down": [
-        "A person doing a box jump bends the hips and knees and swings the arms back, stops exactly there as in the last picture and goes no further. The box does not move.",
-        "A person doing a box jump jumps up and forward, knees tucked, arms swinging forward, stops exactly there as in the last picture and goes no further. The box does not move.",
-        "A person doing a box jump lands softly with both feet on top of the box, knees bent, stops exactly there as in the last picture and goes no further. The box does not move.",
-        "A person doing a box jump stands up tall on the box, stops exactly there as in the last picture and goes no further. The box does not move.",
-        "A person doing a box jump steps one foot back down to the floor, stops exactly there as in the last picture and goes no further. The box does not move."
+        "A person standing in front of a box bends the hips and knees into a quarter squat while both straight arms swing back behind the body, stops exactly there as in the last picture and goes no further. Both feet stay flat on the same spot on the floor. The box does not move or change. The camera does not follow. Exactly two arms and two legs, both feet in the same shoes.",
+        "A person in a quarter squat in front of a box jumps up and forwards towards it: both arms swing forwards and up in front, both feet leave the floor together, and the knees tuck up in the air, stops exactly there as in the last picture and goes no further. The body stays in the air at the end, short of the box. The box does not move or change. The camera does not follow. Exactly two arms and two legs, both feet in the same shoes.",
+        "A person in the air in front of a box, knees tucked and both arms stretched forwards, travels on to the right over the box and lands softly with both feet flat on top of it at the same moment, in a squat with the arms still forwards, stops exactly there as in the last picture and goes no further. The box does not move or change. The camera does not follow. Exactly two arms and two legs, both feet in the same shoes.",
+        "A person in a squat on top of a box, both arms stretched forwards, stands up tall while the arms come down to the sides, stops exactly there as in the last picture and goes no further. Both feet stay flat on the same spot on top of the box. The box does not move or change. The camera does not follow. Exactly two arms and two legs, both feet in the same shoes.",
+        "A person standing on top of a box, small in the middle of a tall picture, steps back down off it to the left: the leg on the left lifts off, reaches back and down behind the box until its foot is beside the bottom of the box, while the other foot stays flat on top of the box and that knee bends, the arms coming a little forwards, and the movement stops exactly there as in the last picture and goes no further. No jump: one foot is always on the box. The camera never moves and never zooms: the box stays exactly the same size in exactly the same place in the picture from the first moment to the last, with the same empty black space all round it. Exactly two arms and two legs, both feet in the same shoes."
       ],
-      "up": "A person doing a box jump brings the other foot down beside it and stands tall in front of the box, stops exactly there as in the last picture and goes no further. The box does not move.",
-      "note": ""
+      "up": "A person with one foot on top of a box and the other on the floor behind it steps down: the foot on the box lifts off it, comes back and down, and is put on the floor beside the other foot, and the body straightens up to stand tall in front of the box with the arms by the sides, stops exactly there as in the last picture and goes no further. The box does not move or change. The camera does not follow. Exactly two arms and two legs, both feet in the same shoes.",
+      "note": "Joined from six clips; the last steps down to the start."
     },
     {
       "id": "burpees",
       "tier": 3,
       "first": "form-frames/burpees/1.webp",
-      "via": [
-        "form-frames/burpees/2.webp",
-        "form-frames/burpees/3.webp",
-        "form-frames/burpees/4.webp",
-        "form-frames/burpees/5.webp"
-      ],
-      "last": "form-frames/burpees/6.webp",
+      "via": ["form-frames/burpees/2.webp"],
+      "last": "form-frames/burpees/3.webp",
       "aspect": "9:16",
       "down": [
-        "A person doing a burpee, hands on the floor, kicks both feet back to a high plank, stops exactly there as in the last picture and goes no further. The person stays in the same place on the floor.",
-        "A person doing a burpee lowers the chest to the floor, stops exactly there as in the last picture and goes no further. The person stays in the same place on the floor.",
-        "A person doing a burpee pushes up to a high plank, stops exactly there as in the last picture and goes no further. The person stays in the same place on the floor.",
-        "A person doing a burpee jumps both feet in under the hips, stops exactly there as in the last picture and goes no further. The person stays in the same place on the floor.",
-        "A person doing a burpee jumps straight up with the arms overhead, stops exactly there as in the last picture and goes no further. The person stays in the same place on the floor."
+        "A person crouches with both hands flat on the floor and the arms straight, exactly as in the first picture. The hands are already on the floor in the very first moment and never leave it: they stay in the same two spots from start to finish. Both feet jump straight back together, close to the floor, until the body is one straight line from head to heels in a high plank. It stops exactly there as in the last picture and goes no further. Exactly two arms and two legs, both feet in the same shoes.",
+        "A person in a high plank bends the elbows and lowers the chest to just above the floor in one straight line, the hands and feet staying exactly where they are, stops exactly there as in the last picture and goes no further. Exactly two arms and two legs, both feet in the same shoes. The hands are open and flat with the fingers pointing the same way."
       ],
-      "up": "A person doing a burpee lands softly and bends down into a squat, hands reaching for the floor, stops exactly there as in the last picture and goes no further. The person stays in the same place on the floor.",
-      "note": ""
+      "up": null,
+      "note": "The jump is a clip of its own, 1 to 6, played there and back."
     },
     {
       "id": "swimming",
       "tier": 3,
       "first": "form-frames/swimming/1.webp",
-      "via": [
-        "form-frames/swimming/2.webp",
-        "form-frames/swimming/3.webp",
-        "form-frames/swimming/4.webp",
-        "form-frames/swimming/5.webp"
-      ],
-      "last": "form-frames/swimming/6.webp",
+      "last": "form-frames/swimming/3.webp",
       "aspect": "16:9",
-      "down": [
-        "A person swimming front crawl, seen from the side, pushes the near arm back to the hip as the far arm reaches down and forward, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long, and the water line does not move. Exactly two arms and two legs.",
-        "A person swimming front crawl, seen from the side, lifts the near arm out over the water, elbow high, as the far arm pulls down under the shoulder, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long, and the water line does not move. Exactly two arms and two legs.",
-        "A person swimming front crawl, seen from the side, stretches the near arm out in front as the far arm pushes back to the hip, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long, and the water line does not move. Exactly two arms and two legs.",
-        "A person swimming front crawl, seen from the side, lifts the far arm out over the water, elbow high, as the near arm stays out in front, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long, and the water line does not move. Exactly two arms and two legs.",
-        "A person swimming front crawl, seen from the side, reaches the far arm forward as the near arm starts to pull down, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long, and the water line does not move. Exactly two arms and two legs."
-      ],
-      "up": "A person swimming front crawl, seen from the side, stretches the far arm out in front as the near arm pulls down under the shoulder, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long, and the water line does not move. Exactly two arms and two legs.",
-      "note": ""
+      "down": "A person swimming front crawl, seen from the side and facing right, makes one half of the stroke, smoothly and without stopping: the nearer arm, pointing straight down, pushes back through the water past the hip, comes out of the water elbow first behind the body and swings forwards over the surface until it is bent above the shoulder with the hand ahead, while the farther arm, stretched out in front, tips down and pulls through the water until it points straight down, and the movement stops exactly there as in the last picture and goes no further. Each arm goes one way only and never goes back. The swimmer stays in the same place in the picture, the head and body level, the legs long and kicking gently, and the thin wavy water line does not move. Nothing is drawn in the water: no bubbles, no splashes, no spray, no foam, no swirls, no marks. Exactly two arms and two legs.",
+      "up": "A person swimming front crawl, seen from the side and facing right, makes one half of the stroke, smoothly and without stopping: the nearer arm, bent above the shoulder, puts its hand into the water ahead of the head, stretches out in front and then pulls down through the water until it points straight down, while the farther arm, pointing straight down, pushes back past the hip, comes out of the water behind the body, swings forwards over the surface past the head and stretches out long in front under the surface, and the movement stops exactly there as in the last picture and goes no further. Each arm goes one way only and never goes back. The swimmer stays in the same place in the picture, the head and body level, the legs long and kicking gently, and the thin wavy water line does not move. Nothing is drawn in the water: no bubbles, no splashes, no spray, no foam, no swirls, no marks. Exactly two arms and two legs.",
+      "note": "Two halves of one stroke: six short clips jumped at their joins."
     },
     {
       "id": "reverse-grip-cable-pushdown",
       "tier": 1,
-      "blocked": "redraw: the weight stack is at one height in all six drawings, so the bar goes down and nothing comes up",
-      "first": "form-frames/reverse-grip-cable-pushdown/4.webp",
-      "last": "form-frames/reverse-grip-cable-pushdown/1.webp",
+      "first": "form-frames/reverse-grip-cable-pushdown/1.webp",
+      "last": "form-frames/reverse-grip-cable-pushdown/4.webp",
       "aspect": "9:16",
-      "down": "A person standing at a high cable with a short bar held palms up lets the bar rise until the forearms are level with the floor, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms stay by the sides; feet, legs and torso do not move.",
-      "up": "A person standing at a high cable with a short bar held palms up pushes the bar down until the arms are straight, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms stay by the sides; feet, legs and torso do not move.",
-      "note": "The card's drawing (3) is not the end of the rep; 4 is."
+      "down": "A person stands at a cable machine holding a short straight bar underhand and pushes it down from the waist to the thighs in one slow, even movement until the arms are straight, stops exactly there as in the last picture and goes no further. As the bar goes down, the top five weight plates rise together up the steel rod at the same speed, away from the pile below. Both hands stay closed round the bar with the palms facing up, the thumbs wrapped round it, in the same places on the bar the whole time. The upper arms stay still against the sides; only the forearms move, turning at the elbows, both together. The cable stays straight and tight from the bar up to the pulley at the top of the machine. The post, the pulley and the base stay still, and the pile of plates left behind stays still. The body, legs, feet and head stay still; the face stays blank. The camera does not move or zoom. Exactly two arms and two legs.",
+      "up": "A person stands at a cable machine holding a short straight bar underhand at the thighs with straight arms and lets it rise to the waist in one slow, even movement by bending the elbows, stops exactly there as in the last picture and goes no further. As the bar rises, the five raised weight plates come down the steel rod together at the same speed until they rest on the pile below. Both hands stay closed round the bar with the palms facing up, the thumbs wrapped round it, in the same places on the bar the whole time. The upper arms stay still against the sides; only the forearms move, turning at the elbows, both together. The cable stays straight and tight from the bar up to the pulley at the top of the machine. The post, the pulley and the base stay still, and the pile of plates left behind stays still. The body, legs, feet and head stay still; the face stays blank. The camera does not move or zoom. Exactly two arms and two legs.",
+      "note": "Made after the machine was redrawn with its weights in the open. The card's drawing (3) is not the end of the rep; 4 is."
     },
     {
       "id": "plank",
-      "tier": "still",
-      "note": "A hold. A clip would make it look like reps."
+      "tier": 2,
+      "first": "form-frames/plank/1.webp",
+      "last": "form-frames/plank/3.webp",
+      "aspect": "16:9",
+      "down": "A person rests in a forearm plank with both knees on the floor, then straightens both legs and lifts both knees off the floor together: the knees open until both legs are long and straight, the toes stay on the floor and the heels turn upright over them, the hips settle into one straight line from the head to the heels, stops exactly there as in the last picture and goes no further. One single slow, smooth movement with no bounce and no pause. Both forearms, both elbows, both fists, the shoulders and the head stay exactly where they are. Exactly two arms, two legs and two feet; the near leg always stays in front of the far one. Each purple muscle keeps its own shade.",
+      "up": null,
+      "note": "One take, played up into the hold once. There the figure breathes, drawn in code from its own drawing, for as long as the guide is watched; the way down is the same take backwards, for the steps after."
     },
     {
       "id": "side-plank",
       "tier": "still",
-      "note": "A hold. A clip would make it look like reps."
+      "note": "Moves, but not from a video: a clip would make a hold look like reps. The figure breathes while it holds, drawn in code from its own drawings."
     },
     {
       "id": "l-sit",
-      "tier": "still",
-      "note": "A hold. The drawings lift the legs into it, so a loop would look like leg raises."
+      "tier": 2,
+      "first": "form-frames/l-sit/1.webp",
+      "last": "form-frames/l-sit/3.webp",
+      "aspect": "16:9",
+      "down": "A person holds the body up between two low parallel bars on straight arms and lifts both straight legs together, side by side, from pointing down in front to level with the hips: the legs swing up only from the hips, the knees stay straight and the toes point away, stops exactly there as in the last picture and goes no further. One single slow, smooth movement with no bounce and no pause. The head, the chest, the waist and both straight arms stay exactly where they are, and both hands stay closed on the bars. The bars and their feet do not move. Exactly two arms, two legs and two feet. Each purple muscle keeps its own shade.",
+      "up": null,
+      "note": "One take, played up into the hold once. There the figure breathes, drawn in code from its own drawing, for as long as the guide is watched; the way down is the same take backwards, for the steps after."
     },
     {
       "id": "superman-hold",
-      "tier": "still",
-      "note": "A hold. The drawings lift into it, so a loop would look like reps."
+      "tier": 2,
+      "first": "form-frames/superman-hold/1.webp",
+      "last": "form-frames/superman-hold/3.webp",
+      "aspect": "16:9",
+      "down": "A person lies on the front on an exercise mat with both arms stretched out ahead, and lifts both arms, the head, the chest and both legs off the mat together, only a little way: the lower back works and the body bends into a shallow bow, stops exactly there as in the last picture and goes no further. One single slow, smooth movement with no bounce and no pause. The hips and the belly stay on the mat in the same place. Both arms stay straight and beside the head, both legs stay straight. The mat does not move. Exactly two arms, two hands, two legs and two feet. Each purple muscle keeps its own shade.",
+      "up": null,
+      "note": "One take, played up into the hold once. There the figure breathes, drawn in code from its own drawing, for as long as the guide is watched; the way down is the same take backwards, for the steps after."
     },
     {
       "id": "sled-push-pull",
-      "tier": "still",
-      "note": "Two exercises in one set, a push and then a rope pull, and the three push drawings barely differ."
+      "tier": 3,
+      "first": "form-frames/sled-push-pull/1.webp",
+      "via": ["form-frames/sled-push-pull/2.webp"],
+      "last": "form-frames/sled-push-pull/3.webp",
+      "aspect": "16:9",
+      "down": [
+        "A person leans into a heavy sled and pushes it, walking on the spot behind it, one single driving step: the far leg, which starts stretched out behind, bends and swings forward past the other with its foot just off the floor and lands in front under the hips, while the near leg, which starts in front, presses back along the floor until it is stretched out straight behind with its heel lifted, stops exactly there as in the last picture and goes no further. Both arms stay long and both hands stay closed on the two upright handles. The trunk keeps its forward lean and does not bob. The sled, its weight plate, the floor mat and the person stay in the same place in the picture. Exactly two legs and two feet; the near leg always passes in front of the far one.",
+        "A person leans into a heavy sled and pushes it, walking on the spot behind it, one single driving step: the near leg, which starts stretched out behind, bends and swings forward past the other with its foot just off the floor and lands in front under the hips, while the far leg, which starts in front, presses back along the floor until it is stretched out straight behind with its heel lifted, stops exactly there as in the last picture and goes no further. Both arms stay long and both hands stay closed on the two upright handles. The trunk keeps its forward lean and does not bob. The sled, its weight plate, the floor mat and the person stay in the same place in the picture. Exactly two legs and two feet; the near leg always passes in front of the far one."
+      ],
+      "up": null,
+      "note": "The push, two strides. The pull is two more clips, 4 to 5 and 5 to 6: one hand draws the rope to the ribs as the other reaches along it, and the sled slides in. form-clips.py makes the push only; the two halves were joined in code."
     },
     {
       "id": "weighted-plank",
       "tier": "still",
-      "note": "A hold. A clip would make it look like reps."
+      "note": "Moves, but not from a video: a clip would make a hold look like reps. The figure breathes while it holds, drawn in code from its own drawings."
     },
     {
       "id": "straight-arm-pulldown",
-      "tier": "still",
-      "note": "The safety filter refused it: drawn from behind, and the figure wears nothing."
+      "tier": 1,
+      "first": "form-frames/straight-arm-pulldown/1.webp",
+      "last": "form-frames/straight-arm-pulldown/4.webp",
+      "aspect": "9:16",
+      "down": "A person stands side-on at a cable machine, one handle in each hand, both arms straight out at shoulder height, and sweeps both straight arms down in an arc until the hands are in front of the thighs, in one slow, even movement, stops exactly there as in the last picture and goes no further. The elbows do not bend. Both hands stay closed on their own handles. The two cables stay straight and tight, and the top block of weights rises smoothly on its rods as the arms come down. The shoulders draw down a little and the back muscle tightens; the head, legs and feet do not move. The camera does not move or zoom. The colours stay on the same muscles the whole time: the waist and stomach and the back of the near upper arm stay light purple, the back muscle stays dark purple, and the far arm stays white.",
+      "up": null,
+      "note": "The filter refused the earlier drawings, from behind, twice. These are from the side."
     },
     {
       "id": "elliptical",
-      "tier": "still",
-      "note": "Redrawn on 24 December 2026. The feet, handles and arms all move together: worth a pair and prompts once the bikes have worked."
+      "tier": 3,
+      "note": "The first half is cut from a clip of one whole stride, asked for from drawing 1 back to itself; the second half was made with this prompt from that clip's last good frame. The drawings keep the pedals still, so the steps' frames are read by eye.",
+      "first": "form-frames/elliptical/1.webp",
+      "last": "form-frames/elliptical/4.webp",
+      "aspect": "16:9",
+      "down": "A person facing right strides forwards on an elliptical trainer for exactly half a slow, even stride, seen from the side. The leg nearer to us starts at the front: its foot glides back along the bottom until the near leg is stretched out behind and the far leg is bent at the front, stops exactly there as in the last picture and goes no further. The far leg stays in view behind the near leg as they pass and glides past it at the same even pace, with no jump. The two long pedal arms slide with the feet on their rollers, always opposite each other. The near foot stays flat on the near pedal and the far foot on the far pedal the whole time. The machine's two tall handles swing with the pedals, always opposite each other: while the near foot glides back, the near handle swings away from the chest and the near arm straightens, and the far handle swings towards the chest and the far elbow bends. The near hand stays closed round the near handle and the far hand round the far handle and they never let go or change handles. The machine's base, big wheel cover and screen stay still. The head stays level and faces right, the face stays blank. The camera does not move or zoom. Exactly two arms, two legs, two pedals and two handles.",
+      "up": "A person facing right strides forwards on an elliptical trainer for exactly half a slow, even stride, seen from the side. The leg nearer to us starts stretched out behind: its foot comes forward over the top to the front, stops exactly there as in the last picture and goes no further. At the same time the far foot, which starts at the front, glides back along the bottom behind the near leg until it is stretched out behind. The far leg and far foot stay sharp and clearly drawn as they pass behind the near leg and glide by at an even pace, with no blur and no jump. The two long pedal arms slide with the feet on their rollers. The near foot stays on the near pedal and the far foot on the far pedal the whole time. The two tall handles swing with the pedals: the near handle swings back towards the chest and the near elbow bends, while the far handle swings away from the chest and the far arm straightens. The near hand stays closed round the near handle and the far hand round the far handle and they never let go or change handles. The machine's base, big wheel cover and screen stay still. The head stays level and faces right, the face stays blank. The camera does not move or zoom. Exactly two arms, two legs, two pedals and two handles."
     },
     {
       "id": "assault-bike",
-      "tier": "still",
-      "note": "Redrawn on 24 December 2026. The pedals, handles and fan all move together: worth a pair and prompts once the bikes have worked."
+      "tier": 3,
+      "note": "Made as one whole turn, both halves in one prompt, from drawing 1 back to itself. Its round is that turn, played twice. The drawings change the handles and the pedals one at a time, so the steps' frames are read by eye.",
+      "first": "form-frames/assault-bike/1.webp",
+      "last": "form-frames/assault-bike/3.webp",
+      "aspect": "16:9",
+      "down": "A person facing left pedals a fan bike forwards for exactly half a slow, even turn of the pedals, seen from the side. The foot nearer to us starts at the bottom: it goes back and up behind the crank to the top, stops exactly there as in the last picture and goes no further. The far foot is always on the opposite side of the circle. Each foot stays on its own pedal and moves only in a circle round the crank; the two pedals stay opposite each other on one straight crank. The bike's two long handles swing with the pedals, always opposite each other: the near handle swings away from the body towards the fan and the near arm straightens, while the far handle swings back towards the body and the far elbow bends. The near hand stays closed round the near handle and the far hand round the far handle and they never let go or change handles. The hips stay on the seat, the frame, the seat and the screen stay still, and the fan blades turn inside their cage. The head stays level and faces left, the face stays blank. The camera does not move or zoom. Exactly two arms, two legs, two pedals and two handles.",
+      "up": "A person facing left pedals a fan bike forwards for exactly half a slow, even turn of the pedals, seen from the side. The foot nearer to us starts at the top: it goes over towards the fan and down the front to the bottom, stops exactly there as in the last picture and goes no further. The far foot is always on the opposite side of the circle. Each foot stays on its own pedal and moves only in a circle round the crank; the two pedals stay opposite each other on one straight crank. The bike's two long handles swing with the pedals, always opposite each other: the near handle swings back towards the body and the near elbow bends, while the far handle swings away towards the fan and the far arm straightens. The near hand stays closed round the near handle and the far hand round the far handle and they never let go or change handles. The hips stay on the seat, the frame, the seat and the screen stay still, and the fan blades turn inside their cage. The head stays level and faces left, the face stays blank. The camera does not move or zoom. Exactly two arms, two legs, two pedals and two handles."
     }
   ]
 }

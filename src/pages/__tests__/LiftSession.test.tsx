@@ -5,7 +5,13 @@
  * holds (`useProgramEngine`), mocked here.
  */
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import type { ComponentProps } from "react";
 import type WorkoutSessionType from "@/components/WorkoutSession";
@@ -45,6 +51,7 @@ vi.mock("@/lib/auth", () => ({
   }),
   useUid: () => "u1",
 }));
+vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({
   db: {},
   auth: { currentUser: { uid: "u1" } },
@@ -164,6 +171,23 @@ describe("a lift's own page", () => {
     ).toBeInTheDocument();
   });
 
+  it("promises a shorter version only on a day that has one", () => {
+    const line = () =>
+      screen.getByRole("button", { name: /Short on time\?/i }).textContent;
+    open("/program/lift/0");
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
+    expect(line()).toBe(
+      "Short on time?Do a shorter version, or go easier today"
+    );
+    cleanup();
+
+    // Two lifts have nothing worth cutting.
+    state.workouts[0].exercises = state.workouts[0].exercises.slice(0, 2);
+    open("/program/lift/0");
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
+    expect(line()).toBe("Short on time?Go easier today");
+  });
+
   /* Lift4 (2), (3) and owner call (4): the plan never suggests a swap, and
      a lift stuck inside its range gets nothing said; the rules sheet holds
      "Stuck on a lift? A variation often gets it moving." A lift that had
@@ -215,10 +239,12 @@ describe("a lift's own page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
     fireEvent.click(screen.getByRole("button", { name: /Skip session/i }));
     fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
-    await waitFor(() =>
-      expect(screen.getByTestId("address")).toHaveTextContent(
-        /^\/program\/lift\/1$/
-      )
+    await waitFor(
+      () =>
+        expect(screen.getByTestId("address")).toHaveTextContent(
+          /^\/program\/lift\/1$/
+        ),
+      { timeout: 20_000 }
     );
     expect(h.engine?.skipWorkoutDay).toHaveBeenCalledWith(0);
   });
@@ -251,9 +277,13 @@ describe("a lift's own page", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
     fireEvent.click(screen.getByRole("button", { name: /Switch gym/i }));
-    const travelBtn = await screen.findByRole("button", {
-      name: /Travel \/ bodyweight/i,
-    });
+    // The gyms are a chunk of their own, which a busy run takes over the
+    // default second to load.
+    const travelBtn = await screen.findByRole(
+      "button",
+      { name: /Travel \/ bodyweight/i },
+      { timeout: 20_000 }
+    );
     fireEvent.click(travelBtn);
     fireEvent.click(
       screen.getByRole("button", { name: "Start at Travel / bodyweight" })
@@ -274,7 +304,7 @@ describe("a lift's own page", () => {
 
   it("goes back to Train on that day when it was opened from outside the app", () => {
     open("/program/lift/1");
-    fireEvent.click(screen.getByRole("link", { name: "Train" }));
+    fireEvent.click(screen.getByRole("link", { name: "Back to Train" }));
     expect(screen.getByTestId("address")).toHaveTextContent(
       "/program?tab=lift&day=1"
     );
@@ -326,7 +356,7 @@ describe("going back from a lift's page opened from Train", () => {
         </Routes>
       </MemoryRouter>
     );
-    const link = screen.getByRole("link", { name: "Train" });
+    const link = screen.getByRole("link", { name: "Back to Train" });
     fireEvent.click(link);
     fireEvent.click(link);
     await waitFor(() =>

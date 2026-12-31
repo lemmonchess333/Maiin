@@ -94,7 +94,7 @@ it("updates the Social shell after following and unfollowing the first person", 
   await waitFor(() =>
     expect(screen.getByTestId("feed-state")).toHaveTextContent("0:")
   );
-  fireEvent.click(screen.getByRole("button", { name: "Find people" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Follow user" })).toBeEnabled()
   );
@@ -104,7 +104,7 @@ it("updates the Social shell after following and unfollowing the first person", 
   fireEvent.click(screen.getByRole("button", { name: "Close people search" }));
   // The count moves; the feed stays on the source the visit opened on.
   expect(screen.getByTestId("feed-state")).toHaveTextContent("1:explore");
-  fireEvent.click(screen.getByRole("button", { name: "Find people" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
   fireEvent.click(await screen.findByRole("button", { name: "Unfollow user" }));
   await screen.findByRole("button", { name: "Follow user" });
   fireEvent.click(screen.getByRole("button", { name: "Close people search" }));

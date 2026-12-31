@@ -4,20 +4,23 @@
  * hero grammar as the feed's ActivityCard (RouteScene glow for runs,
  * the lead lift's drawing for lifts, or the muscle figure on a post that
  * names no lead lift) — read-only engagement counts, and the
- * moderation kit: author delete, or report/block for everyone else.
+ * moderation kit: author edit and delete, or report/block for everyone
+ * else.
  * photoUrl renders when present (written by the PR4 photo slice).
  */
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { doc, type Timestamp } from "firebase/firestore";
 import {
   Ban,
   Flag,
-  Flame,
   MessageCircle,
   MoreHorizontal,
+  Pencil,
   Trash2,
 } from "lucide-react";
+import ReactionMark from "@/components/social/ReactionMark";
+import { PropsIcon } from "@/components/icons/TroposIcons";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
@@ -40,6 +43,8 @@ import { IconButton } from "@/components/ui/IconButton";
 import RollingNumber from "@/components/ui/RollingNumber";
 import SectionLabel from "@/components/ui/SectionLabel";
 import type { SpacePostDoc } from "./spaceTypes";
+import type { SpacePostEdited } from "./publishSpacePost";
+import SpacePostComposer from "./SpacePostComposer";
 import { distanceValue, paceMinSec } from "@/lib/runLabels";
 import { distanceUnitLabel, paceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -47,22 +52,31 @@ import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
 import { deleteDocGuarded } from "@/lib/firestoreWrite";
 import { spacePostReportTargetId } from "@/lib/reportTargetIds";
+import { PRESS_ROUND } from "@/components/ui/buttonClasses";
 
 export default function SpacePostCard({
   spaceId,
   postId,
   post,
   onRemoved,
+  onEdited,
+  onStale,
   liked = false,
   likeDelta = 0,
   onToggleLike,
   commentDelta = 0,
   onOpenComments,
+  spaceContext,
+  headingLevel = 2,
 }: {
   spaceId: string;
   postId: string;
   post: SpacePostDoc;
   onRemoved: (postId: string) => void;
+  /** The author changed the words, or tried to once they had changed
+   *  elsewhere. Without both the menu offers no Edit. */
+  onEdited?: (postId: string, now: SpacePostEdited) => void;
+  onStale?: () => void;
   /** SOC-P2c — viewer's like state + optimistic count delta + toggle.
    *  When onToggleLike is absent the count renders read-only (the
    *  pre-P2c behaviour). */
@@ -73,7 +87,13 @@ export default function SpacePostCard({
    *  server-owned value plus this session's delta. */
   commentDelta?: number;
   onOpenComments?: () => void;
+  /** In the joined feed, links to the Space and its post in the author row. */
+  spaceContext?: ReactNode;
+  /** The author's name is the post's heading, one step under the heading
+   *  the post comes after. */
+  headingLevel?: 2 | 3;
 }) {
+  const nameId = useId();
   const unit = useDistanceUnit();
   // Lift18: the poster's volume, stored in kg, in the reader's unit.
   const liftUnit = useLiftUnit();
@@ -83,6 +103,7 @@ export default function SpacePostCard({
   const [showReport, setShowReport] = useState(false);
   const [showBlockConfirm, setShowBlockConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
   const [propsCelebrating, setPropsCelebrating] = useState(false);
   const propsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -95,7 +116,7 @@ export default function SpacePostCard({
     if (!liked) {
       setPropsCelebrating(true);
       if (propsTimer.current) clearTimeout(propsTimer.current);
-      propsTimer.current = setTimeout(() => setPropsCelebrating(false), 400);
+      propsTimer.current = setTimeout(() => setPropsCelebrating(false), 480);
     }
     onToggleLike?.();
   };
@@ -136,15 +157,10 @@ export default function SpacePostCard({
     }
   };
 
-  return (
-    <article
-      className={cn(
-        "relative rounded-2xl bg-card surface-flat touch-manipulation",
-        menu.open ? "overflow-visible z-10" : "overflow-hidden"
-      )}
-    >
-      {/* Attached-session art: a full-bleed top panel on the card's own
-          flat surface, ActivityCard's hero grammar. */}
+  const attachedSession = (
+    <>
+      {/* Attached session: keep the existing activity art and stats together,
+          below the author's caption. */}
       {isRunAttach &&
         activity &&
         (() => {
@@ -158,7 +174,7 @@ export default function SpacePostCard({
               >
                 {(activity.distance ?? 0) > 0 && (
                   <div className="min-w-0">
-                    <p className="text-xl font-bold font-figure tabular-nums leading-none text-running">
+                    <p className="text-xl font-bold font-figure leading-none text-running">
                       {distanceValue(activity.distance ?? 0, unit, 2)}
                     </p>
                     <SectionLabel className="mt-0.5">
@@ -168,7 +184,7 @@ export default function SpacePostCard({
                 )}
                 {(activity.avgPace ?? 0) > 0 && (
                   <div className="ml-auto min-w-0 text-right">
-                    <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
+                    <p className="text-sm font-bold leading-none text-foreground">
                       {paceMinSec(activity.avgPace!, unit)}
                     </p>
                     <SectionLabel className="mt-0.5">
@@ -181,7 +197,7 @@ export default function SpacePostCard({
           return (
             <div
               className={cn(
-                "relative border-b border-border/50",
+                "relative border-y border-border/50",
                 hasRunRoute ? "h-24" : "py-3"
               )}
             >
@@ -211,7 +227,7 @@ export default function SpacePostCard({
                     hasArt ? "absolute bottom-2.5 left-3.5" : "min-w-0"
                   }
                 >
-                  <p className="text-xl font-bold font-figure tabular-nums leading-none text-lifting">
+                  <p className="text-xl font-bold font-figure leading-none text-lifting">
                     {Math.round(
                       liftVolumeIn(activity.totalVolume ?? 0, liftUnit)
                     ).toLocaleString()}
@@ -229,7 +245,7 @@ export default function SpacePostCard({
                       : "ml-auto min-w-0 text-right"
                   }
                 >
-                  <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
+                  <p className="text-sm font-bold leading-none text-foreground">
                     {activity.exerciseCount}
                   </p>
                   <SectionLabel className="mt-0.5">
@@ -248,7 +264,7 @@ export default function SpacePostCard({
           return (
             <div
               className={cn(
-                "relative border-b border-border/50 overflow-hidden",
+                "relative border-y border-border/50 overflow-hidden",
                 hasArt ? "h-24" : "py-3"
               )}
             >
@@ -281,7 +297,17 @@ export default function SpacePostCard({
             </div>
           );
         })()}
+    </>
+  );
 
+  return (
+    <article
+      aria-labelledby={nameId}
+      className={cn(
+        "relative rounded-2xl bg-card surface-flat touch-manipulation",
+        menu.open ? "overflow-visible z-10" : "overflow-hidden"
+      )}
+    >
       {/* Padding and gaps in px, so larger text does not take the room
           its own words need. */}
       <div className="p-[16px] space-y-2">
@@ -293,7 +319,7 @@ export default function SpacePostCard({
           <ProfileLink
             uid={!post.official ? post.authorId : null}
             ariaLabel={`View ${post.authorName}’s profile`}
-            className="shrink-0 @max-[10em]:hidden"
+            className="relative shrink-0 before:absolute before:-inset-[4px] before:content-[''] @max-[10em]:hidden"
           >
             <Avatar
               photoURL={post.authorPhotoURL}
@@ -303,18 +329,29 @@ export default function SpacePostCard({
           </ProfileLink>
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-              {post.official ? (
-                <p className="max-w-full text-sm font-semibold text-foreground truncate">
-                  {post.authorName}
-                </p>
-              ) : (
-                <ProfileLink
-                  uid={post.authorId}
-                  className="block max-w-full text-sm font-semibold text-foreground truncate hover:underline"
-                >
-                  {post.authorName}
-                </ProfileLink>
-              )}
+              <p
+                id={nameId}
+                role="heading"
+                aria-level={headingLevel}
+                className={cn(
+                  "max-w-full text-sm font-semibold text-foreground",
+                  post.official && "truncate"
+                )}
+              >
+                {post.official ? (
+                  post.authorName
+                ) : (
+                  /* The name is 21px tall; the link takes a finger's 44
+                     around it. The cut to one line is on the words: on the
+                     link it would cut that room off too. */
+                  <ProfileLink
+                    uid={post.authorId}
+                    className="relative block hover:underline before:absolute before:inset-x-0 before:-inset-y-[12px] before:min-w-[44px] before:content-['']"
+                  >
+                    <span className="block truncate">{post.authorName}</span>
+                  </ProfileLink>
+                )}
+              </p>
               {post.official && (
                 /* The success tint with its AA text step: the fixed green
                    as ink measured 2.24:1 on the light card. */
@@ -323,18 +360,21 @@ export default function SpacePostCard({
                 </span>
               )}
             </div>
-            {/* Pinned rides the time line, not the name row: beside the
-                name and the Team badge it squeezed the name to "Tropos T…". */}
+            {/* Pinned and Edited ride the time line, not the name row:
+                beside the name and the Team badge Pinned squeezed the name
+                to "Tropos T…". */}
             <p className="text-micro text-muted-foreground">
               {[
                 (post.createdAt as Timestamp)?.toDate
                   ? getTimeAgo((post.createdAt as Timestamp).toDate())
                   : "",
+                post.editedAt ? "Edited" : "",
                 post.pinned ? "Pinned" : "",
               ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            {spaceContext}
           </div>
           {uid && (
             <div className="relative">
@@ -357,21 +397,37 @@ export default function SpacePostCard({
                   />
                   <div
                     {...menu.menuProps}
-                    className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right rounded-xl border border-border bg-card py-1 elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
+                    className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right rounded-xl border border-transparent dark:border-border bg-card py-1 elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                   >
                     {isAuthor ? (
-                      <button
-                        type="button"
-                        {...menu.itemProps}
-                        onClick={menu.choose(() => {
-                          haptic("warning");
-                          setShowDeleteConfirm(true);
-                        })}
-                        className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
-                      >
-                        <Trash2 className="size-4" />
-                        Delete post
-                      </button>
+                      <>
+                        {onEdited && onStale && (
+                          <button
+                            type="button"
+                            {...menu.itemProps}
+                            onClick={menu.choose(() => {
+                              haptic("light");
+                              setShowEdit(true);
+                            })}
+                            className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
+                          >
+                            <Pencil className="size-4 text-muted-foreground" />
+                            Edit post
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          {...menu.itemProps}
+                          onClick={menu.choose(() => {
+                            haptic("warning");
+                            setShowDeleteConfirm(true);
+                          })}
+                          className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
+                        >
+                          <Trash2 className="size-4" />
+                          Delete post
+                        </button>
+                      </>
                     ) : (
                       <>
                         <button
@@ -425,8 +481,10 @@ export default function SpacePostCard({
             className="w-full max-h-80 object-cover rounded-xl"
           />
         )}
-
-        {/* Engagement row. SOC-P2c: the flame is a real toggle when the
+      </div>
+      {attachedSession}
+      <div className="px-[16px] pb-[16px]">
+        {/* Engagement row. SOC-P2c: the hand is a real toggle when the
             page supplies onToggleLike (props for the post — the same
             grammar as the feed's ActivityCard); the count is the stored
             server-owned value plus this session's optimistic delta.
@@ -444,7 +502,7 @@ export default function SpacePostCard({
                 <button
                   type="button"
                   onClick={handlePropsToggle}
-                  /* With a count drawn beside the flame, the name starts
+                  /* With a count drawn beside the hand, the name starts
                      with it ("5 props, give props"), as Voice Control is
                      spoken to with the words on the screen (WCAG 2.5.3),
                      then what a tap does, as the feed card's count says. */
@@ -457,27 +515,16 @@ export default function SpacePostCard({
                   }
                   aria-pressed={liked}
                   className={cn(
-                    "flex items-center gap-1 text-xs font-medium font-mono tabular-nums p-3.5 -m-3.5 active:scale-90 transition-transform",
-                    liked && "text-achievement-strong"
+                    "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
+                    PRESS_ROUND,
+                    liked && "text-foreground"
                   )}
                 >
-                  <span className="relative inline-flex items-center justify-center">
-                    {propsCelebrating && (
-                      <span
-                        aria-hidden="true"
-                        data-props-halo=""
-                        className="pointer-events-none absolute inset-0 rounded-full border-2 border-achievement ds-props-halo"
-                      />
-                    )}
-                    <Flame
-                      className={cn(
-                        "size-4",
-                        propsCelebrating && "ds-props-pop"
-                      )}
-                      aria-hidden
-                      fill={liked ? "currentColor" : "none"}
-                    />
-                  </span>
+                  <ReactionMark
+                    filled={liked}
+                    active={propsCelebrating}
+                    className="size-4"
+                  />
                   {displayLikeCount > 0 ? (
                     <RollingNumber
                       value={displayLikeCount}
@@ -489,8 +536,8 @@ export default function SpacePostCard({
                 </button>
               ) : (
                 displayLikeCount > 0 && (
-                  <span className="flex items-center gap-1 text-xs font-medium font-mono tabular-nums">
-                    <Flame className="size-4" aria-hidden />
+                  <span className="flex items-center gap-1 text-xs font-medium">
+                    <PropsIcon className="size-4" />
                     {displayLikeCount}
                   </span>
                 )
@@ -509,14 +556,17 @@ export default function SpacePostCard({
                         ? `${displayCommentCount} ${displayCommentCount === 1 ? "comment" : "comments"}`
                         : "Comments"
                     }
-                    className="flex items-center gap-1 text-xs font-medium font-mono tabular-nums p-3.5 -m-3.5 active:scale-90 transition-transform"
+                    className={cn(
+                      "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
+                      PRESS_ROUND
+                    )}
                   >
                     <MessageCircle className="size-4" aria-hidden />
                     {displayCommentCount > 0 ? displayCommentCount : ""}
                   </button>
                 ) : (
                   displayCommentCount > 0 && (
-                    <span className="flex items-center gap-1 text-xs font-medium font-mono tabular-nums">
+                    <span className="flex items-center gap-1 text-xs font-medium">
                       <MessageCircle className="size-4" aria-hidden />
                       {displayCommentCount}
                     </span>
@@ -527,6 +577,20 @@ export default function SpacePostCard({
           );
         })()}
       </div>
+
+      {showEdit && onEdited && onStale && (
+        <SpacePostComposer
+          spaceId={spaceId}
+          open
+          onOpenChange={setShowEdit}
+          editing={{
+            postId,
+            body: post.body,
+            onEdited: (now) => onEdited(postId, now),
+            onStale,
+          }}
+        />
+      )}
 
       {showReport && (
         <ReportModal

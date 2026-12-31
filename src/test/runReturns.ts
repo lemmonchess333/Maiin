@@ -70,10 +70,13 @@ const BASE: OnboardingDraft = {
 /** Someone with a running season ahead. */
 export interface ReturnRunner {
   answers: Partial<OnboardingDraft>;
-  /** A race already run, which sets their paces. */
-  race: { distanceM: number; timeS: number };
-  weeklyMinutes: number;
-  longestMinutes: number;
+  /** The running they come with; null for someone new to it. */
+  before: {
+    /** A race already run, which sets their paces. */
+    race: { distanceM: number; timeS: number };
+    weeklyMinutes: number;
+    longestMinutes: number;
+  } | null;
   /** The pace every run is run at, seconds a km. */
   easyPace: number;
 }
@@ -90,9 +93,11 @@ export const raceIn = (
 
 export const halfRunner = (weeks = 16, days = 4): ReturnRunner => ({
   answers: raceIn(weeks, "half", days),
-  race: { distanceM: 10_000, timeS: 2910 },
-  weeklyMinutes: 200,
-  longestMinutes: 72,
+  before: {
+    race: { distanceM: 10_000, timeS: 2910 },
+    weeklyMinutes: 200,
+    longestMinutes: 72,
+  },
   easyPace: 365,
 });
 export const tenKRunner = (weeks = 12, days = 4): ReturnRunner => ({
@@ -101,9 +106,11 @@ export const tenKRunner = (weeks = 12, days = 4): ReturnRunner => ({
 });
 export const marathonRunner = (weeks = 18, days = 5): ReturnRunner => ({
   answers: raceIn(weeks, "marathon", days),
-  race: { distanceM: 21_097.5, timeS: 6170 },
-  weeklyMinutes: 260,
-  longestMinutes: 105,
+  before: {
+    race: { distanceM: 21_097.5, timeS: 6170 },
+    weeklyMinutes: 260,
+    longestMinutes: 105,
+  },
   easyPace: 350,
 });
 export const noDateRunner = (
@@ -114,6 +121,21 @@ export const noDateRunner = (
   answers: { runMode: "freeform", rollingGoal, weeklyRunDays: days },
 });
 
+/** Someone new to running (A3), three runs a week unless `answers` says so. */
+export const newRunner = (
+  answers: Partial<OnboardingDraft>,
+  easyPace = 510
+): ReturnRunner => ({
+  answers: {
+    weeklyRunDays: 3,
+    ...answers,
+    experience: "beginner",
+    runFrequency: "new",
+  },
+  before: null,
+  easyPace,
+});
+
 export interface SeasonAt {
   profile: UserProfile;
   state: ProgramState;
@@ -121,7 +143,8 @@ export interface SeasonAt {
   easyPace: number;
 }
 
-const templateOf = (id: string) => RUN_TEMPLATES.find((t) => t.id === id)!;
+export const templateOf = (id: string) =>
+  RUN_TEMPLATES.find((t) => t.id === id)!;
 export const typeOf = (id: string) => templateOf(id).type;
 export const longKmOf = (ids: readonly string[]) =>
   Math.max(
@@ -135,14 +158,16 @@ export const longKmOf = (ids: readonly string[]) =>
 export function startSeason(who: ReturnRunner): SeasonAt {
   const draft = { ...BASE, ...who.answers };
   const plan = buildOnboardingPlan(draft, "recomp", START, {
-    runningBaseline: {
-      version: 1,
-      experience: "regular",
-      weeklyMinutes: who.weeklyMinutes,
-      longestRunMinutes: who.longestMinutes,
-      confirmedAt: START,
-      source: "self_reported",
-    },
+    runningBaseline: who.before
+      ? {
+          version: 1,
+          experience: "regular",
+          weeklyMinutes: who.before.weeklyMinutes,
+          longestRunMinutes: who.before.longestMinutes,
+          confirmedAt: START,
+          source: "self_reported",
+        }
+      : undefined,
   });
   const began = { toMillis: () => parseLocalDate(START).getTime() };
   const profile = {
@@ -154,12 +179,14 @@ export function startSeason(who: ReturnRunner): SeasonAt {
     experience: draft.experience,
     runFrequency: draft.runFrequency,
     daysPerWeek: 0,
-    runFitness: {
-      benchmark: who.race,
-      vdot: vdotFromRace(who.race.distanceM, who.race.timeS),
-      source: "manual",
-      updatedAt: START,
-    },
+    ...(who.before && {
+      runFitness: {
+        benchmark: who.before.race,
+        vdot: vdotFromRace(who.before.race.distanceM, who.before.race.timeS),
+        source: "manual",
+        updatedAt: START,
+      },
+    }),
   } as unknown as UserProfile;
   return {
     profile,
@@ -216,6 +243,15 @@ export const plannedFrom = (at: SeasonAt, day: string): ScheduledRunDay[] =>
 export const idsOf = (runs: readonly ScheduledRunDay[]) =>
   runs.map((run) => run.userOverride ?? run.templateId);
 
+/** A run's minutes at the pace it is run at. */
+export function minutesOf(templateId: string, easyPace: number): number {
+  const template = templateOf(templateId);
+  const km = template.config.targetDistanceKm;
+  return template.type === "long" && km
+    ? (km * easyPace) / 60
+    : template.estimatedDuration;
+}
+
 /** The day's planned run, run as planned. */
 function runOn(at: SeasonAt, day: string): SeasonAt {
   const planned = (at.state.runDays ?? []).find(
@@ -225,10 +261,7 @@ function runOn(at: SeasonAt, day: string): SeasonAt {
   const templateId = planned.userOverride ?? planned.templateId;
   const template = templateOf(templateId);
   const km = template.config.targetDistanceKm;
-  const minutes =
-    template.type === "long" && km
-      ? (km * at.easyPace) / 60
-      : template.estimatedDuration;
+  const minutes = minutesOf(templateId, at.easyPace);
   return {
     ...at,
     runs: [

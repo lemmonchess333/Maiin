@@ -7,6 +7,7 @@
  * its own suites; this pins what Train shows of it.
  */
 import { describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import RaceWeeksAhead from "../RaceWeeksAhead";
 import { buildOnboardingPlan } from "@/lib/onboardingPlan";
@@ -115,6 +116,36 @@ describe("RaceWeeksAhead", () => {
     ).toBeVisible();
   });
 
+  it("shows the ladder's stage in place of the plan's weeks, and a race it runs past (D2)", () => {
+    const onLadder = (weeksOut: number, stage: number) => {
+      const plan = racePlan({ weeksOut });
+      plan.programState.runPlan!.pause = {
+        kind: "ladder",
+        since: TODAY,
+        askedWeek: MONDAY,
+        stage,
+      };
+      return render(
+        <MemoryRouter>
+          <RaceWeeksAhead {...plan} recentLayoff="none" today={TODAY} />
+        </MemoryRouter>
+      );
+    };
+    const { container, unmount } = onLadder(5, 3);
+    expect(container).toHaveTextContent(
+      "Stage 3 of 9. Two runs done in full on different days move you on a stage"
+    );
+    expect(screen.queryByText("The weeks ahead")).toBeNull();
+    expect(
+      screen.getByText(/The stages run past your race/)
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Move my race" })).toBeVisible();
+    unmount();
+    const later = onLadder(20, 9);
+    expect(later.container).toHaveTextContent("This is the last stage.");
+    expect(screen.queryByRole("button", { name: "Move my race" })).toBeNull();
+  });
+
   it("names lighter weeks and no phase, and lists no easy run", async () => {
     show(racePlan({ weeksOut: 12 }));
     const list = await open();
@@ -131,8 +162,9 @@ describe("RaceWeeksAhead", () => {
     const first = within(list).getAllByRole("listitem")[0];
     const numerals = Array.from(first.querySelectorAll(".font-mono"));
     expect(numerals.length).toBeGreaterThan(1);
-    expect(numerals.every((n) => n.classList.contains("tabular-nums"))).toBe(
-      true
+    // In a sentence, so each digit keeps its own width.
+    expect(numerals.some((n) => n.classList.contains("tabular-nums"))).toBe(
+      false
     );
   });
 

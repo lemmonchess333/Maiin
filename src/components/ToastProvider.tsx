@@ -1,6 +1,6 @@
 import { Toaster } from "sonner";
 import { TOAST_DURATION_MS } from "@/lib/toastDurations";
-import { SHEET_CLEARANCE_VAR } from "@/lib/toastClearance";
+import { RUN_CONTROLS_VAR, SHEET_CLEARANCE_VAR } from "@/lib/toastClearance";
 import { useSheetClearance } from "@/hooks/useSheetClearance";
 
 /** Clears the bottom tab bar (~64px), any active-session mini bar, plus a
@@ -17,9 +17,12 @@ const ABOVE_TAB_BAR =
  *  handle, never its action row. */
 const ABOVE_SHEET = `min(calc(var(${SHEET_CLEARANCE_VAR}, 0px) + 8px), calc(100dvh - env(safe-area-inset-top, 0px) - 72px))`;
 
-/** The higher of the two: the tab bar with no sheet open, the sheet's
- *  top edge with one. */
-const TOAST_BOTTOM = `max(${ABOVE_TAB_BAR}, ${ABOVE_SHEET})`;
+/** Over a live run, clear of its buttons (`RUN_CONTROLS_VAR`). */
+const ABOVE_RUN_CONTROLS = `calc(var(${RUN_CONTROLS_VAR}, 0px) + 8px)`;
+
+/** The highest of them: the tab bar with nothing else open, a live run's
+ *  buttons, or an open sheet's top edge. */
+const TOAST_BOTTOM = `max(${ABOVE_TAB_BAR}, ${ABOVE_RUN_CONTROLS}, ${ABOVE_SHEET})`;
 
 export function ToastProvider() {
   useSheetClearance();
@@ -56,6 +59,24 @@ export function ToastProvider() {
             inset 0 1px 0 rgba(255, 255, 255, 0.14),
             inset 0 0 0 1px rgba(255, 255, 255, 0.08),
             var(--ds-shadow-elevated) !important;
+        }
+        /* In light a toast is dark (DESIGN_DECISIONS §14al): white cards on
+           a pale page left a white toast with nothing to stand against.
+           It takes the dark theme's own values for the few names it
+           reads, so its icons, its grey line and its buttons are the
+           ones measured on a dark card. White on it over a white page
+           is 14.6:1. */
+        :root:not(.dark) [data-sonner-toast] {
+          --frost: 240 10% 10%;
+          --foreground: 240 10% 96%;
+          --muted-foreground: 240 5% 73%;
+          --muted: 240 7% 22%;
+          --primary-strong: 240 10% 96%;
+          --primary-foreground: 240 10% 6%;
+          --success: 142 40% 56%;
+          --destructive: 0 84% 68%;
+          border-color: transparent !important;
+          border-radius: 16px !important;
         }
         /* Solid where the blur cannot be drawn, and under Reduce
            Transparency: the media query where a browser has it, the
@@ -125,10 +146,10 @@ export function ToastProvider() {
         }
         /* Status icons keep their semantic colour. */
         [data-sonner-toast][data-type="success"] [data-icon] svg {
-          color: var(--ds-success) !important;
+          color: hsl(var(--success)) !important;
         }
         [data-sonner-toast][data-type="error"] [data-icon] svg {
-          color: var(--ds-error) !important;
+          color: hsl(var(--destructive)) !important;
         }
         /* Title/description hierarchy: sonner’s flat default made the
            whole toast read as one undifferentiated line. */
@@ -153,6 +174,9 @@ export function ToastProvider() {
           height: 36px !important;
           min-height: 36px !important;
           padding: 0 14px !important;
+          /* sonner pushes each button to the right on its own, which left
+             a hole between two of them. The row's gap spaces them. */
+          margin: 0 !important;
           flex-shrink: 0;
         }
         /* Cancel stays low-emphasis (ghost) next to the filled action. */

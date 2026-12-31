@@ -21,7 +21,7 @@ const GUIDES = [
 /**
  * troposfit.com/lifting: the lifting plan, a session, the time and
  * joint options, the drawn guides and the record of it all. Every claim
- * is one the App Store listing makes (docs/app-store/listing.md).
+ * is one the App Store listing makes (docs/app-store/submission-pack.md).
  */
 export default function Lifting() {
   usePageHead(sitePageHead(sitePage("lifting")));
@@ -91,9 +91,9 @@ export default function Lifting() {
         }
       >
         <p>
-          Over 150 exercises, each with a drawn form guide that lights the
-          muscles it works. Tell Tropos your equipment and any limitation, and
-          it picks exercises to suit.
+          Over 150 drawn exercises, each lighting the muscles it works. Tell
+          Tropos your equipment and any limitation, and it picks exercises to
+          suit.
         </p>
       </Feature>
 

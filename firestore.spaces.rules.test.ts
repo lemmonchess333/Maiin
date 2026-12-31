@@ -37,6 +37,7 @@ import {
   limit,
   orderBy,
   query,
+  deleteField,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -130,7 +131,7 @@ suite("firestore.rules — community spaces", () => {
 
   const join = (uid: string, space = SPACE, client = db(uid)) =>
     setDoc(doc(client, `spaces/${space}/members/${uid}`), {
-      joinedAt: new Date(),
+      joinedAt: serverTimestamp(),
       displayName: "Test",
       uid,
     });
@@ -139,7 +140,7 @@ suite("firestore.rules — community spaces", () => {
   const seedMember = (uid: string, space = SPACE) =>
     env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), `spaces/${space}/members/${uid}`), {
-        joinedAt: new Date(),
+        joinedAt: serverTimestamp(),
       });
     });
 
@@ -215,7 +216,7 @@ suite("firestore.rules — community spaces", () => {
     it("rejects writing someone else's membership", async () => {
       await assertFails(
         setDoc(doc(db(OTHER), `spaces/${SPACE}/members/${MEMBER}`), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
         })
       );
     });
@@ -223,7 +224,7 @@ suite("firestore.rules — community spaces", () => {
     it("rejects a mirrored uid that doesn't match the path", async () => {
       await assertFails(
         setDoc(doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
           uid: OTHER,
         })
       );
@@ -232,9 +233,31 @@ suite("firestore.rules — community spaces", () => {
     it("rejects unexpected fields on the membership doc", async () => {
       await assertFails(
         setDoc(doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
           role: "admin",
         })
+      );
+    });
+
+    it("takes no joining date but now: not one ahead, past or a device's own", async () => {
+      const ref = doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`);
+      for (const joinedAt of [
+        new Date("2099-01-01T00:00:00Z"),
+        new Date("2020-01-01T00:00:00Z"),
+        new Date(),
+      ]) {
+        await assertFails(setDoc(ref, { joinedAt, uid: MEMBER }));
+      }
+      await assertSucceeds(
+        setDoc(ref, { joinedAt: serverTimestamp(), uid: MEMBER })
+      );
+      // Nor changed once they are in.
+      await assertFails(
+        setDoc(
+          ref,
+          { joinedAt: new Date("2099-01-01T00:00:00Z") },
+          { merge: true }
+        )
       );
     });
 
@@ -247,7 +270,7 @@ suite("firestore.rules — community spaces", () => {
       );
       await assertFails(
         setDoc(doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
           displayName: "Unscreened Alias",
           uid: MEMBER,
         })
@@ -260,12 +283,16 @@ suite("firestore.rules — community spaces", () => {
       // field when there is none.
       const ref = doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`);
       for (const photoURL of ALLOWED_PHOTO_URLS) {
-        await assertSucceeds(setDoc(ref, { joinedAt: new Date(), photoURL }));
+        await assertSucceeds(
+          setDoc(ref, { joinedAt: serverTimestamp(), photoURL })
+        );
         // Leave so the next iteration is a fresh join, not an update.
         await assertSucceeds(deleteDoc(ref));
       }
       for (const photoURL of [...REJECTED_PHOTO_URLS, 42]) {
-        await assertFails(setDoc(ref, { joinedAt: new Date(), photoURL }));
+        await assertFails(
+          setDoc(ref, { joinedAt: serverTimestamp(), photoURL })
+        );
       }
     }, 30_000);
 
@@ -640,14 +667,14 @@ suite("firestore.rules — community spaces", () => {
       });
       await assertFails(
         setDoc(doc(db(MEMBER), member), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
           displayName: "a".repeat(DISPLAY_NAME_MAX + 1),
           uid: MEMBER,
         })
       );
       await assertSucceeds(
         setDoc(doc(db(MEMBER), member), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
           displayName: maxName,
           uid: MEMBER,
         })
@@ -659,7 +686,7 @@ suite("firestore.rules — community spaces", () => {
         setDoc(
           doc(db(MEMBER, UNVERIFIED), `spaces/${SPACE}/members/${MEMBER}`),
           {
-            joinedAt: new Date(),
+            joinedAt: serverTimestamp(),
             displayName: "Test",
             uid: MEMBER,
           }
@@ -677,9 +704,28 @@ suite("firestore.rules — community spaces", () => {
         });
       });
 
-    it("author edits own title/body; counters stay untouchable", async () => {
-      await seedPost(MEMBER);
-      await assertSucceeds(
+    /* The app edits a post through editSpacePostCallable, which reads the
+       words first. Nothing here may become a way round it. */
+    it("no author edits a post, in its words or its counters", async () => {
+      await seedPost(MEMBER, { editedAt: new Date() });
+      for (const change of [
+        { body: "Edited body." },
+        { title: "Edited" },
+        { body: "Edited body.", editedAt: serverTimestamp() },
+        { editedAt: serverTimestamp() },
+        { editedAt: deleteField() },
+      ])
+        await assertFails(
+          updateDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), change)
+        );
+      // Nor by writing the whole post again over itself.
+      await assertFails(
+        setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), {
+          ...validPost(MEMBER),
+          body: "Rewritten.",
+        })
+      );
+      await assertFails(
         updateDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), {
           body: "Edited body.",
           title: "Edited",
@@ -712,6 +758,29 @@ suite("firestore.rules — community spaces", () => {
       await assertSucceeds(
         deleteDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`))
       );
+    });
+
+    it("nobody posts with the edited mark already on", async () => {
+      await seedMember(MEMBER);
+      await assertFails(
+        setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), {
+          ...validPost(MEMBER),
+          editedAt: serverTimestamp(),
+        })
+      );
+    });
+
+    it("an official changes no one's words, their own included", async () => {
+      await seedOfficialConfig();
+      for (const author of [MEMBER, OFFICIAL]) {
+        await seedPost(author);
+        await assertFails(
+          updateDoc(doc(db(OFFICIAL), `spaces/${SPACE}/posts/p1`), {
+            body: "Reworded.",
+            pinned: true,
+          })
+        );
+      }
     });
 
     it("official can pin and moderate-delete another user's post", async () => {

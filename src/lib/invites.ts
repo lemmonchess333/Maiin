@@ -16,6 +16,7 @@
  * inviter are one reason on the server, so the words cannot say which.
  */
 import { httpsCallable } from "firebase/functions";
+import { AccountChangedError, callForAccount } from "@/lib/accountCall";
 import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { INVITE_WINDOW_DAYS, normaliseInviteCode } from "@/lib/inviteCode";
 import {
@@ -24,8 +25,8 @@ import {
 } from "@/lib/accountRestriction";
 import {
   clearPendingInvite,
+  keepTriedInvite,
   pendingInviteUnchanged,
-  savePendingInvite,
   snapshotPendingInvite,
   type PendingInviteSnapshot,
 } from "@/lib/pendingInvite";
@@ -65,23 +66,23 @@ export interface InviteRedemption {
   requested: boolean;
 }
 
-/** Use `code` for the signed-in account. Rejects with the callable's
- *  error, which `describeInviteRefusal` words. */
+/** Use `code` for the account `uid`. Rejects with the callable's error,
+ *  which `describeInviteRefusal` words, or `AccountChangedError` once that
+ *  account is no longer signed in. */
 export async function redeemInviteCode(
-  code: string
+  code: string,
+  uid: string
 ): Promise<InviteRedemption> {
-  const res = await httpsCallable<
+  const data = await callForAccount<
     { code: string },
-    { inviterName?: unknown; alreadyJoined?: unknown; requested?: unknown }
-  >(
-    getFirebaseFunctions(),
-    "redeemInvite"
-  )({ code });
-  const name = res.data?.inviterName;
+    | { inviterName?: unknown; alreadyJoined?: unknown; requested?: unknown }
+    | undefined
+  >(uid, "redeemInvite", { code });
+  const name = data?.inviterName;
   return {
     inviterName: typeof name === "string" && name.trim() ? name.trim() : null,
-    alreadyJoined: res.data?.alreadyJoined === true,
-    requested: res.data?.requested === true,
+    alreadyJoined: data?.alreadyJoined === true,
+    requested: data?.requested === true,
   };
 }
 
@@ -133,7 +134,7 @@ export type InviteSurface = "setup" | "people";
 
 /** Where a new account can enter a code after setup. */
 export const ENTER_CODE_LATER =
-  "You can enter it again in Social, under Find people.";
+  "You can enter it again in Social, under Search.";
 
 /** Every reason the server refuses with, in words. */
 export const INVITE_REFUSAL_WORDS: Record<string, string> = {
@@ -198,19 +199,22 @@ export function isFinalInviteRefusal(err: unknown): boolean {
  * stop the person reaching Home. A code the server answered for is
  * forgotten; one that could not be used yet (no connection, too many
  * tries, the inviter's busy day) is kept on the device, so People offers
- * it again.
+ * it again, until this account signs out. Once another account is signed in
+ * nothing is used, kept or said.
  */
 export async function redeemInviteAfterSetup(
   code: string,
+  uid: string,
   pending: PendingInviteSnapshot = snapshotPendingInvite()
 ): Promise<void> {
   try {
-    const result = await redeemInviteCode(code);
+    const result = await redeemInviteCode(code, uid);
     clearPendingInvite(pending);
     toast.success(inviteJoinedLine(result.inviterName, result.requested));
   } catch (err) {
+    if (err instanceof AccountChangedError) return;
     if (isFinalInviteRefusal(err)) clearPendingInvite(pending);
-    else if (pendingInviteUnchanged(pending)) savePendingInvite(code);
+    else if (pendingInviteUnchanged(pending)) keepTriedInvite(code);
     toast.error(describeInviteRefusal(err, "setup"));
   }
 }

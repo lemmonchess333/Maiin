@@ -12,7 +12,8 @@
  *   - timezone known (null → SKIP — locked invariant: no overnight pings)
  *   - NOT logged today
  *   - today is NOT one of the plan's rest days, which keep the streak with
- *     no log (App1 Q32, `keptToday`)
+ *     no log (App1 Q32, `keptToday`), nor a day held because the person is
+ *     ill or hurt, which leaves it standing (D2)
  *   - NOT already nudged today (≤1 streak nudge/day)
  *
  * CRITICAL: "logged today" is derived from the streaks/data ACTIVE-DATE SET
@@ -58,7 +59,9 @@ function localDateKeyInTz(nowUtc, timezone) {
  * plan's rest days straight after it, since a planned rest day keeps the
  * streak (App1 Q32, 13 November 2026). The server reads no plan for this:
  * the app forecasts the rest days from the plan whenever it saves the
- * certificate. Null with no streak stored.
+ * certificate. A day held because the person is ill or hurt is kept through
+ * as well, and is in no count (`quietDay`, src/features/streaks/restDays.ts):
+ * `count` stands still over it. Null with no streak stored.
  */
 function storedStreak(input) {
   const { anchorStreak, anchorDate, keptThrough } = input || {};
@@ -111,8 +114,8 @@ function savableStreak(input, nowUtc) {
 
 /**
  * Whether the stored streak is kept through today without a log: today was
- * logged when it was last saved, or today is one of the plan's rest days
- * (`keptThrough`). Neither nudge asks for a log the streak does not need.
+ * logged when it was last saved, or today is one of the plan's rest days or a
+ * day held for being ill or hurt (`keptThrough`). Neither nudge asks for a log the streak does not need.
  */
 function keptToday(input, nowUtc) {
   const stored = storedStreak(input);

@@ -67,15 +67,67 @@ The target is flat with training inside it (Nutr1), which was only true of
 lifting: setup set the activity level from the lift days, so a runner of 25
 or 81 km a week was "light" either way. `activityLevelForTraining`
 (`src/lib/trainingActivityLevel.ts`) now works it out from the energy of the
-plan's ordinary week, and never returns less than the lift days gave.
+plan's ordinary week, including how long the lifting sessions last.
 
 - Setup, Food's offer, the steps' offer and Settings all read that one
   function, over the one reading of the plan (`plannedTraining.ts`).
-- The same sum says the lift days' level is about 230 kcal a day high at
-  four lift days and 690 at six. **Left alone on purpose**: lowering
-  lifters' food is the owner's call.
+- **A lifter's level keeps the lift days' step** (batch 5, 25 December 2026,
+  proposed). The sum's own ordinary day outside training (1.2 times rest) is
+  under nearly everyone measured: 890 adults read by doubly labelled water
+  had a median day of 1.63, a quarter under 1.49 and a tenth under 1.40,
+  their exercise included (SACN, Dietary Reference Values for Energy, 2011,
+  table 10). So the 230 and 690 kcal "high" that batch 4 printed for four and
+  six lift days overstate it. Three to five days are left alone. At six or
+  more the level comes down one step, very active to active, unless the week
+  reaches it from the median day: with some running, or at about an hour and
+  a half a session.
+- It stays an estimate. No study of lifters by doubly labelled water was
+  found, lifting's cost is itself under-measured, and only the learned
+  target (Pro) corrects either way.
 - The target never moves by itself. A plan that asks for another level is
-  offered on Food, and only where the person did not pick the level.
+  offered on Food only where the plan set the level. The card explains
+  which lifts and minutes the estimate covers. Both buttons have equal
+  weight when the new target is lower.
+- `targetEvidence.ts` checks proposed decreases from both the plan and
+  steps. These are for adults maintaining weight. A recovery pause, a
+  reliable recent weight trend that is steady or falling, or evidence of
+  a busier week can prevent a decrease. A failed read cannot authorise
+  one. A job is never guessed. The person can keep their target if their
+  work keeps them on their feet.
+- Completed sessions come from the diary's shared stream for the last
+  full local Monday through Sunday. The check compares logged and planned
+  minutes of lifting and kilometres run, keeping the larger amount of each
+  for this check alone. Steps stay on the device and never become calories.
+  The scale uses Progress's confidence rule and requires a recent reading.
+  A missing history leaves the formula estimate in place.
+
+## A target under what the body uses at rest is said once (batch 5, 25 December 2026, proposed)
+
+Losing 0.5 kg a week takes 550 kcal off the day, more than a quiet day's
+moving about, so a pace picked in setup can leave the target under resting
+burn. `src/lib/lowTarget.ts` decides who that is, and Food and Settings,
+Nutrition say it in one plain line with the slower pace one tap away. On Food
+it is a card under the diary, where the other offers are (§14ay).
+
+- **No floor at resting burn.** It is a comparison of two estimates, and a
+  floor there would refuse 0.5 kg a week to most people who train little.
+- **One rule with the race build's offer** (`foodAfterTraining.ts`): the
+  target on its own, or with a seventh of the plan's ordinary week taken off
+  where that is at least a fifth of resting burn. Last week's actual training
+  gets a separate check under the same rule, and the copy identifies the
+  week used. These estimates are never added together. The way back after a race
+  (`resumeCutOffer`) is weighed by it too, so it offers the old pace, or the
+  fastest one this line would not then call too low, or nothing.
+  The 1,200 floor stands and the target never moves by itself.
+- No calorie figure, no warning colour, no verdict: the app does not know
+  who is pregnant or has had an eating disorder, so the words are written
+  for a reader who has. The only thing offered is more food.
+- "Keep this pace" is remembered for that pace and slower ones, and Settings
+  reads it too.
+- Not in a taper, not where the race build's question about the same pace is
+  the one to ask (`useRaceCutOffer`'s `owns`), not for a typed target on
+  Food. At a BMI of 35 or more only on the 1,200 floor or more than a tenth
+  under rest (Tropos heuristics).
 
 ## Deliberately NOT fixed — do not "finish" these without a decision
 
@@ -127,6 +179,23 @@ scratch is wasted effort; changing them is a product call, not a cleanup.
   −0.33 kg/wk, not the −0.50 you picked") with a one-tap recalculation that
   fires the shared persist recipe. Suppressed for manual-override and engaged-
   adaptive users, who already have an answer.
+  STATUS 2026-12-30: one weigh-in does move it. A weigh-in under a BMI of
+  18.5 while the plan is a loss saves the maintenance plan with the weight
+  (`weighInProfilePatch`), and Home says so once (`DeficitStoppedSheet`).
+  A slip of the finger does that too, so the weigh-in keeps the loss it
+  ended (`endedLoss`): the right weight typed over it on any day gives the
+  loss back, and so does the next weigh-in where it shows the slip up
+  (`lossEndedBySlip`), while the plan is still the one the slip left.
+  The learned target keeps the same two limits as the formula's: no deficit
+  under that BMI (`learnedGoalOffset`) and never under 1,200 kcal
+  (`floorLearnedTarget`), one read back from the profile included, in the app
+  and in the server's score (`appliedLearnedTarget` in both). It is held back
+  while the learned burn is under the resting burn, which is food left out of
+  the diary, not a slow body, and one already learned from such days is
+  dropped for the formula's (`capStateToKeep`).
+  A save that did not touch the goal, Settings' Recalculate and the
+  activity level among them, no longer turns a passed goal round into the
+  opposite plan (`buildKeptGoalPayload`): it saves maintenance.
 - **`targetProtein` under an adaptive target.** Still the stored bodyweight
   figure. STATUS 2026-08-12 — owner-decided: LEAVE, deliberately. Re-decide
   only if adaptive starts moving targets down materially. It agrees with the adaptive split except when the learned target

@@ -13,6 +13,9 @@ import { useUid } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { fetchSavedRuns } from "@/lib/savedRuns";
+import { localDateString } from "@/lib/dateHelpers";
+import { isShoeRole, type ShoeRole } from "@/lib/shoeRotation";
+import { dropWaitingShoeRole, waitingShoeRole } from "@/lib/shoeRolesCopyUp";
 
 export interface Shoe {
   id: string;
@@ -25,7 +28,24 @@ export interface Shoe {
   addedAt: Date;
   alert85Shown: boolean;
   alert100Shown: boolean;
+  /** What the pair is for, or null: never said, or taken off it. */
+  role: ShoeRole | null;
 }
+
+/** What a recalculation counted: the runs behind the active pairs' new
+ *  totals, and the runs with no shoe saved that are older than the default
+ *  pair, which no pair is given. */
+export interface MileageRecount {
+  totalRuns: number;
+  counted: number;
+  olderWithoutShoe: number;
+}
+
+const NOTHING_RECOUNTED: MileageRecount = {
+  totalRuns: 0,
+  counted: 0,
+  olderWithoutShoe: 0,
+};
 
 export function useShoes() {
   const uid = useUid();
@@ -68,6 +88,12 @@ export function useShoes() {
             addedAt: data.addedAt?.toDate?.() ?? new Date(),
             alert85Shown: data.alert85Shown ?? false,
             alert100Shown: data.alert100Shown ?? false,
+            role:
+              "role" in data
+                ? isShoeRole(data.role)
+                  ? data.role
+                  : null
+                : waitingShoeRole(uid, d.id),
           };
         });
         setSnapshot({
@@ -127,6 +153,19 @@ export function useShoes() {
     );
   };
 
+  /** Back into use, with the mileage it was put away with. The default when
+   *  no other pair is in use, as the first pair added is. */
+  const unretireShoe = async (shoeId: string) => {
+    if (!uid || currentUid.current !== uid) return;
+    await settleWrite(
+      updateDocGuarded(doc(db, "users", uid, "shoes", shoeId), {
+        retired: false,
+        isDefault: shoes.every((s) => s.retired),
+      }),
+      { label: "useShoes.unretire" }
+    );
+  };
+
   const setDefault = async (shoeId: string) => {
     if (!uid || currentUid.current !== uid) return;
     // Move the flag together: a rejected target write must not clear the
@@ -143,6 +182,22 @@ export function useShoes() {
       isDefault: true,
     });
     await settleWrite(batch.commit(), { label: "useShoes.setDefault" });
+  };
+
+  /** Null takes the role off. The field stays, saying so, or a phone that
+   *  still held the old role would put it back. */
+  const setRole = async (shoeId: string, role: ShoeRole | null) => {
+    if (!uid || currentUid.current !== uid) return;
+    dropWaitingShoeRole(uid, shoeId);
+    try {
+      await settleWrite(
+        updateDocGuarded(doc(db, "users", uid, "shoes", shoeId), { role }),
+        { label: "useShoes.setRole" }
+      );
+    } catch (err) {
+      // The pair has gone from the account, and its role with it.
+      if ((err as { code?: string }).code !== "not-found") throw err;
+    }
   };
 
   const updateMileage = async (shoeId: string, addKm: number) => {
@@ -187,8 +242,8 @@ export function useShoes() {
    *   1. Reads every saved run, including any this phone has not synced.
    *   2. Sums `distance / 1000` keyed by the run's `shoeId` (the saved run's
    *      own, else the shoe its launch config named, else the CURRENT
-   *      default for runs saved before either existed — an imperfect best
-   *      guess, but better than leaving them unattributed).
+   *      default when the run was on or after the day that pair was added:
+   *      a first pair added after two years of running did not do them).
    *   3. Writes all active shoe totals in one atomic batch, also resetting
    *      `alert85Shown` / `alert100Shown` so the next run with the shoe
    *      can re-trigger the replacement toast if it re-crosses a threshold.
@@ -196,13 +251,16 @@ export function useShoes() {
    * Retired shoes are left untouched — historical totals preserved.
    */
   const reconcileMileageFromRuns = useCallback(async () => {
-    if (!uid || currentUid.current !== uid) return { updated: 0, totalRuns: 0 };
+    if (!uid || currentUid.current !== uid) return NOTHING_RECOUNTED;
 
     const runs = await fetchSavedRuns(uid, { all: true });
     // An account change during the history read must not start new writes.
-    if (currentUid.current !== uid) return { updated: 0, totalRuns: 0 };
-    const currentDefaultId = defaultShoe?.id ?? null;
+    if (currentUid.current !== uid) return NOTHING_RECOUNTED;
+    const defaultSince = defaultShoe && localDateString(defaultShoe.addedAt);
+    const activeIds = new Set(activeShoes.map((s) => s.id));
 
+    let counted = 0;
+    let olderWithoutShoe = 0;
     const kmByShoe = new Map<string, number>();
     for (const run of runs) {
       // P0.5: skip saved-anyway / isInvalid runs so shoe mileage
@@ -213,8 +271,12 @@ export function useShoes() {
       if (!isVolumeEligible(run)) continue;
       if (run.distance <= 0) continue;
 
-      const resolvedId = run.shoeId ?? currentDefaultId;
+      const tooOld =
+        !run.shoeId && defaultSince !== null && run.day < defaultSince;
+      if (tooOld) olderWithoutShoe += 1;
+      const resolvedId = run.shoeId ?? (tooOld ? null : defaultShoe?.id);
       if (!resolvedId) continue;
+      if (activeIds.has(resolvedId)) counted += 1;
 
       kmByShoe.set(
         resolvedId,
@@ -234,7 +296,7 @@ export function useShoes() {
     }
     await settleWrite(batch.commit(), { label: "useShoes.reconcile" });
 
-    return { updated: activeShoes.length, totalRuns: runs.length };
+    return { totalRuns: runs.length, counted, olderWithoutShoe };
   }, [uid, activeShoes, defaultShoe]);
 
   return {
@@ -246,7 +308,9 @@ export function useShoes() {
     retry,
     addShoe,
     retireShoe,
+    unretireShoe,
     setDefault,
+    setRole,
     updateMileage,
     reconcileMileageFromRuns,
   };

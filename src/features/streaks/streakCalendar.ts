@@ -4,24 +4,36 @@ import {
   parseLocalDate,
   WEEK_STARTS_ON,
 } from "@/lib/dateHelpers";
-import { formatMonth, formatWeekdayDayMonth } from "@/utils/formatters";
+import {
+  formatDayMonthLong,
+  formatDayMonthYearLong,
+  formatMonth,
+  formatWeekdayDayMonth,
+  keepTogether,
+} from "@/utils/formatters";
 
 /**
- * The streak sheet's month (Mob1 call 4): each day of a month marked as
- * logged, covered or neither.
+ * The streak page's month (Mob1 call 4): each day of a month marked as
+ * logged, the plan's rest day, a day off, or none of them.
  *
  * "Logged" is the streak's own active day (`computeActiveDateSet`): a
  * workout, a valid run or a meal with something in it. The streak counts
  * all three, so a calendar marking only the trained days would show
- * gaps inside a streak that has none. "Covered" is a day the grace
- * bridged inside the current streak (`bridgedDates`, Streak1): never more
- * than one in seven, and shown only after the fact. A day still to come,
- * and today before anything is logged, carry no mark: the sheet never
- * says a streak is at risk.
+ * gaps inside a streak that has none. "Rest" is one of the plan's rest
+ * days the current streak counts (App1 Q32), and "off" a day the grace
+ * bridged inside it (`bridgedDates`, Streak1): never more than one in
+ * seven, and shown only after the fact. They were one mark, "Covered",
+ * which said a planned rest and a day with nothing on it were the same
+ * thing (owner, 26 December 2026, §14bb). "Held" is a day the streak
+ * stood still over without counting. A day still to come, and today
+ * before anything is logged, carry no mark: the page never says a streak
+ * is at risk.
  */
 export type StreakDayState =
   | "logged"
-  | "covered"
+  | "rest"
+  | "off"
+  | "held"
   | "none"
   | "ahead"
   /** Before the first day the streak reads: nothing is known of it. */
@@ -47,7 +59,9 @@ export interface StreakMonth {
 
 const STATE_WORDS: Record<StreakDayState, string> = {
   logged: "logged",
-  covered: "covered",
+  rest: "rest day",
+  off: "day off",
+  held: "held",
   none: "nothing logged",
   ahead: "",
   unread: "",
@@ -82,7 +96,14 @@ export function streakReadFrom(todayKey: string, windowDays: number): string {
 export function streakMonth(
   month: Date,
   logged: ReadonlySet<string>,
-  covered: readonly string[],
+  kept: {
+    /** The plan's rest days the streak counts. */
+    rest: readonly string[];
+    /** The days off it covers, one in any seven. */
+    off: readonly string[];
+    /** Days the streak was on hold. A real log always takes priority. */
+    held?: readonly string[];
+  },
   todayKey: string,
   readFrom?: string
 ): StreakMonth {
@@ -92,21 +113,28 @@ export function streakMonth(
     month.getMonth() + 1,
     0
   ).getDate();
-  const coveredSet = new Set(covered);
+  const rest = new Set(kept.rest);
+  const off = new Set(kept.off);
+  const held = new Set(kept.held);
   const days: StreakCalendarDay[] = [];
   for (let date = 1; date <= length; date++) {
     const d = new Date(first.getFullYear(), first.getMonth(), date);
     const key = localDateString(d);
     const isToday = key === todayKey;
-    const state: StreakDayState = logged.has(key)
-      ? "logged"
-      : coveredSet.has(key)
-        ? "covered"
-        : key >= todayKey
-          ? "ahead"
-          : readFrom && key < readFrom
-            ? "unread"
-            : "none";
+    const state: StreakDayState =
+      readFrom && key < readFrom
+        ? "unread"
+        : logged.has(key)
+          ? "logged"
+          : held.has(key)
+            ? "held"
+            : rest.has(key)
+              ? "rest"
+              : off.has(key)
+                ? "off"
+                : key >= todayKey
+                  ? "ahead"
+                  : "none";
     const name = `${formatWeekdayDayMonth(d)}${isToday ? ", today" : ""}`;
     days.push({
       key,
@@ -124,20 +152,70 @@ export function streakMonth(
 }
 
 /**
- * The one sentence of reassurance, after the fact (Streak1's
- * Visibility clause): yesterday's covered rest day in Streak1's own
- * words, otherwise the latest covered day this streak holds. Null with
- * none.
+ * The line under the count: the days the streak runs over. "3–26 December"
+ * once today is in it, "Since 3 December" while today is still open, which
+ * a last day of yesterday would call over. Yesterday covered takes its
+ * place, Streak1's one word of reassurance, after the fact: the day itself
+ * says the rest when it is tapped. Null with no streak.
  */
-export function coveredDayLine(
-  covered: readonly string[],
+export function streakDatesLine({
+  streak,
+  todayKept,
+  off,
+  held = [],
+  todayKey,
+}: {
+  streak: number;
+  /** Today is logged, or the plan's rest day: the streak holds it. */
+  todayKept: boolean;
+  off: readonly string[];
+  /** Unlogged pauses within this streak are outside the count. */
+  held?: readonly string[];
+  todayKey: string;
+}): string | null {
+  if (streak <= 0) return null;
+  if (held.includes(todayKey)) return "Streak on hold";
+  const today = parseLocalDate(todayKey);
+  const yesterday = addLocalDays(today, -1);
+  if (off.includes(localDateString(yesterday))) return "Yesterday was covered";
+  const last = todayKept ? today : yesterday;
+  const first = addLocalDays(last, 1 - streak - held.length);
+  const oneYear = first.getFullYear() === today.getFullYear();
+  const day = (d: Date) =>
+    keepTogether(oneYear ? formatDayMonthLong(d) : formatDayMonthYearLong(d));
+  if (!todayKept) return `Since ${day(first)}`;
+  if (streak === 1) return "Started today";
+  if (oneYear && first.getMonth() === last.getMonth())
+    return keepTogether(`${first.getDate()}–${formatDayMonthLong(last)}`);
+  return `${day(first)} – ${day(last)}`;
+}
+
+/** What a chosen day was, as far as the streak itself knows: the words
+ *  under its date, or null when what was logged says it. */
+export function dayWords(
+  day: Pick<StreakCalendarDay, "state" | "isToday">,
   streak: number,
-  todayKey: string
+  /** What logging today makes a streak that missed yesterday. */
+  pickUp: number | null = null
 ): string | null {
-  if (covered.length === 0 || streak <= 0) return null;
-  const latest = [...covered].sort().at(-1)!;
-  const yesterday = localDateString(addLocalDays(parseLocalDate(todayKey), -1));
-  if (latest === yesterday)
-    return `Yesterday’s rest day is covered. Still on a ${streak}-day streak.`;
-  return `${formatWeekdayDayMonth(parseLocalDate(latest))} was a rest day, and it’s covered.`;
+  switch (day.state) {
+    case "logged":
+      return null;
+    case "held":
+      return day.isToday
+        ? "Rest as long as you need. Your streak stays the same. Logging a meal still counts."
+        : "Your streak stayed the same while you rested.";
+    case "rest":
+      return "Your plan’s rest day. It keeps your streak going.";
+    case "off":
+      return "Nothing logged. One day off in any seven is covered.";
+    default:
+      if (!day.isToday) return "Nothing logged.";
+      // An open day, never a warning (Streak1).
+      if (pickUp)
+        return `Log a lift, run or meal today to reach ${pickUp} days.`;
+      return streak > 0
+        ? "Nothing logged yet."
+        : "Log a workout, a run or a meal and your streak starts.";
+  }
 }

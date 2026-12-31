@@ -98,6 +98,19 @@ export function floorTargetCalories(
 }
 
 /**
+ * The floor of a LEARNED target: always the safety minimum. Unlike the
+ * formula's floor it does not follow maintenance down, because a learned
+ * maintenance under 1200 is far more often food that was not logged than a
+ * body that burns so little.
+ */
+export function floorLearnedTarget(target: number): number {
+  return Math.max(
+    MIN_TARGET_CALORIES,
+    Number.isFinite(target) ? Math.round(target) : MIN_TARGET_CALORIES
+  );
+}
+
+/**
  * Daily calorie offset for a desired weekly rate of weight change (kg/week).
  * Positive rate → surplus (gain), negative → deficit (loss), 0 → maintenance.
  *

@@ -41,7 +41,9 @@ import { cn } from "@/lib/utils";
 import { setPRDescription, type SetPR, type RepBucket } from "@/lib/prTracking";
 import { formatKitLoad, kitLoadIn } from "@/features/program/loadSteps";
 import { getFormArtCutout } from "@/lib/formArtCutouts";
+import { liftCardStory } from "@/lib/liftShareCard";
 import FinishFigure from "@/components/workout/FinishFigure";
+import FirstLiftMedal from "@/components/workout/FirstLiftMedal";
 import FinishHero from "@/components/workout/FinishHero";
 import FinishWeek from "@/components/workout/FinishWeek";
 import { useSessionWeek } from "@/hooks/useSessionWeek";
@@ -64,6 +66,13 @@ import { postedActivityId, type SessionShareAction } from "@/lib/sessionPost";
 
 import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
 import CircleShareSheet from "@/components/social/CircleShareSheetLazy";
+import { loadShareCardSheet } from "@/components/share/loadShareCardSheet";
+import { loadCircleShareSheet } from "@/components/social/loadCircleShareSheet";
+import { useLoadAhead } from "@/hooks/useLoadAhead";
+import { shareCardLifts } from "@/lib/shareCard/liftRows";
+
+/** The two sheets behind Share, fetched once the screen has settled. */
+const SHEETS_AHEAD = [loadShareCardSheet, loadCircleShareSheet];
 
 /* What the run's finish has and the lift's lacked (App1 Q30): the props
    prompt, once the session is saved, and the Circle share, whose sheet
@@ -112,6 +121,12 @@ interface SessionCompleteScreenProps {
   /** Says it started earlier, for a lift recorded late (Mob2 call 12).
    *  Absent once the save is under way. */
   onChangeStart?: (startedAt: number) => void;
+  /** The workout ran on long past its last ticked set
+   *  (`minutesToLastSet`): its length in minutes as the clock has it, and
+   *  to that set. Null when it did not, and once the save is under way. */
+  leftOpen?: { minutes: number; toLastSet: number } | null;
+  /** Ends it at one of the two. */
+  onChangeLength?: (minutes: number) => void;
   /** A programme day: its start stays in the plan's week, and, as a
    *  planned session, it can be shared to a Circle once saved
    *  (CIRCLE-SESSION-01, as a planned run can). */
@@ -154,6 +169,8 @@ export default function SessionCompleteScreen({
   onLogFood,
   startedAt,
   onChangeStart,
+  leftOpen = null,
+  onChangeLength,
   planWeek = false,
   accountStart = null,
   onRename,
@@ -168,6 +185,7 @@ export default function SessionCompleteScreen({
   const liftUnit = useLiftUnit();
   const { user, profile } = useAuth();
   const [shareOpen, setShareOpen] = useState(false);
+  useLoadAhead(SHEETS_AHEAD);
   const [circleShareOpen, setCircleShareOpen] = useState(false);
   // The day as Train and the workout screen name it ("Legs B"), handed
   // down by the workout screen. A routine's own name is itself.
@@ -195,25 +213,32 @@ export default function SessionCompleteScreen({
   const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
   const detailsOpen = detailsToggled ?? saved;
 
-  /* Saving swaps the review's Save for the saved screen's Done, pinned at
-     the bottom (Pol1). Reset scroll to the top so the celebration hero lands
-     cleanly below the status bar, and move focus to Done unless something
-     else on the screen already holds it. */
-  const doneRef = useRef<HTMLButtonElement>(null);
+  /* The screen moves focus to its heading as the review opens, so
+     VoiceOver says the workout is not saved yet and reads on from there,
+     and again once it is saved, when Save gives way to Done, pinned at the
+     bottom (Pol1). Saved, it also scrolls to the top, so the celebration
+     hero lands cleanly below the status bar. Focus went to Done, which read
+     "Done" before the result and drew a black double ring round the button
+     of every finish. */
+  const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (!saved) return;
-    if (typeof scrollRef.current?.scrollTo === "function") {
+    if (saved && typeof scrollRef.current?.scrollTo === "function") {
       scrollRef.current.scrollTo({ top: 0 });
     }
     const active = document.activeElement;
-    if (!active || active === document.body)
-      doneRef.current?.focus({ preventScroll: true });
+    const title = titleRef.current;
+    if (active && active !== document.body && active !== title) return;
+    // A heading that already has the focus says nothing when it changes.
+    title?.blur();
+    title?.focus({ preventScroll: true });
   }, [saved]);
 
   /* The three figures are written by `liftFigures`, the rule the saved
      session's page uses too, so the page you come back to says what the
      finish said. */
   const durationWords = formatDuration(sessionDurationMinutes * 60);
+  /* Left open after its last set, and ended there because they said so. */
+  const endsAtLastSet = leftOpen?.toLastSet === sessionDurationMinutes;
 
   /* Timed exercises contribute no tonnage — a hold's `reps` is a
      DURATION, so weight × reps is not a weight moved. Every writer
@@ -237,8 +262,6 @@ export default function SessionCompleteScreen({
     setLogs,
     exercises
   );
-  const work = workFigure(totalVolume, totalReps, liftUnit);
-
   // WORKING sets only. This was the one header stat that did not exclude
   // warm-ups, so it counted the auto-generated ramp that VOLUME and the
   // per-exercise "n/m sets" rows both correctly leave out — a session showing
@@ -248,6 +271,12 @@ export default function SessionCompleteScreen({
     .flat()
     .filter((s) => s.completed && s.type !== "warmup").length;
   const sets = setsFigure(totalSetsCompleted);
+  // Holds alone lift nothing and have no reps, and "0 kg lifted" over a
+  // plank says nothing was done: their sets are the work.
+  const work =
+    totalVolume > 0 || totalReps > 0
+      ? workFigure(totalVolume, totalReps, liftUnit)
+      : sets;
   /* Finishing early comes straight here, so the review says what the
      finish leaves out, beside Edit workout, which goes back for it. */
   const unticked = setLogs
@@ -426,7 +455,7 @@ export default function SessionCompleteScreen({
     sessionVariant === "easier_today"
       ? "Easier session. Your regular plan stays in place."
       : sessionVariant === "time_budget"
-        ? "Session prepared for your usual time."
+        ? "Session fitted to your time."
         : sessionVariant
           ? `Express ${sessionVariant === "express45" ? "45" : "30"}: the essentials, done.`
           : null;
@@ -443,18 +472,26 @@ export default function SessionCompleteScreen({
           exerciseId: rewardExerciseId,
         }
       : leadArt;
-  const picture = object ? (
-    <FinishFigure
-      src={formArtCutoutUrl(object.cutout)}
-      leadDrawing={object.exerciseName}
-      className="exercise-drawing"
-    />
-  ) : hasMuscleFigure(muscleCategories) ? (
-    <MiniMuscleFigure
-      categories={muscleCategories}
-      className="h-[85%] max-h-72 w-auto"
-    />
-  ) : null;
+  // Only an acknowledged receipt can reveal the first-lift award. The
+  // workout save already owns the success haptic. A retry for the same
+  // id updates this screen without mounting another ceremony.
+  const firstLift = reward?.moment.kind === "firstSession" && !!savedWorkoutId;
+  const picture =
+    firstLift && saveStatus === "synced" ? (
+      <FirstLiftMedal key={savedWorkoutId} celebrate />
+    ) : object ? (
+      <FinishFigure
+        src={formArtCutoutUrl(object.cutout)}
+        leadDrawing={object.exerciseName}
+        floor={object.cutout}
+        className="exercise-drawing"
+      />
+    ) : hasMuscleFigure(muscleCategories) ? (
+      <MiniMuscleFigure
+        categories={muscleCategories}
+        className="h-[85%] max-h-72 w-auto"
+      />
+    ) : null;
 
   /* Its end is its start and the time it took, as the caption counts it;
      without a start, the day the screen opened. */
@@ -484,7 +521,7 @@ export default function SessionCompleteScreen({
             on a long one. The footer owns the safe area once it shows. */}
         <div
           className={cn(
-            "max-w-md md:max-w-lg mx-auto px-5 min-h-full flex flex-col",
+            "max-w-md md:max-w-lg mx-auto px-4 min-h-full flex flex-col",
             !saved && "pb-[calc(2rem+var(--safe-bottom))]"
           )}
         >
@@ -493,7 +530,7 @@ export default function SessionCompleteScreen({
               comes next (once saved), then Share and Done pinned under them:
               six blocks at most, since what comes next is the week's caption
               and no longer a line of its own. Saved, it fills the screen
-              above the footer (5.75rem) less 4.5rem, so the next section's heading and the top
+              above the footer (6.25rem) less 4.5rem, so the next section's heading and the top
               of its card peek above Share and Done as the cue that there is
               more (owner, 7 November 2026: no empty band, no seventh block).
               The object's area takes the height the rest leaves. */}
@@ -501,7 +538,7 @@ export default function SessionCompleteScreen({
             className={cn(
               "flex flex-col",
               saved
-                ? "pt-6 min-h-[calc(100svh-var(--safe-top)-var(--safe-bottom)-10.25rem)]"
+                ? "pt-6 min-h-[calc(100svh-var(--safe-top)-var(--safe-bottom)-10.75rem)]"
                 : "pt-4"
             )}
           >
@@ -510,9 +547,10 @@ export default function SessionCompleteScreen({
               review={!saved}
               kicker={kicker}
               tone={reward?.tone ?? null}
-              confetti={reward?.confetti ?? false}
+              confetti={!firstLift && (reward?.confetti ?? false)}
               picture={picture}
               title={heading}
+              titleRef={titleRef}
               figure={{ to: work.to, format: work.format }}
               caption={`${work.unit} in ${durationWords}`}
               line={heroLine ?? (saved ? null : variantNote)}
@@ -538,14 +576,10 @@ export default function SessionCompleteScreen({
           <div className="space-y-6 pt-6 pb-6">
             {/* Before saving, the decision comes before the session's
               detail. First what the save says about the session that can
-              still be changed: when it started, and an empty workout's
-              name. */}
-            {!saved && (onChangeStart || onRename) && (
-              <Card
-                padded={false}
-                tone="flat"
-                className="divide-y divide-border"
-              >
+              still be changed: when it started, its length when it was left
+              open, and an empty workout's name. */}
+            {!saved && (onChangeStart || onRename || leftOpen) && (
+              <Card padded={false} tone="flat">
                 {onRename && (
                   <DetailRow
                     label="Name"
@@ -563,11 +597,29 @@ export default function SessionCompleteScreen({
                     label="Started"
                     value={startLabel(startedAt, today)}
                     action="Change"
-                    numeric
                     disabled={completing}
                     onClick={() => {
                       haptic("light");
                       setChanging("start");
+                    }}
+                  />
+                )}
+                {leftOpen && onChangeLength && (
+                  <DetailRow
+                    label="Length"
+                    value={
+                      endsAtLastSet
+                        ? `${durationWords}, to your last set`
+                        : `${durationWords}, with your last set at ${formatDuration(leftOpen.toLastSet * 60)}`
+                    }
+                    action={endsAtLastSet ? "Undo" : "End at last set"}
+                    inPlace
+                    disabled={completing}
+                    onClick={() => {
+                      haptic("select");
+                      onChangeLength(
+                        endsAtLastSet ? leftOpen.minutes : leftOpen.toLastSet
+                      );
                     }}
                   />
                 )}
@@ -616,6 +668,7 @@ export default function SessionCompleteScreen({
                 )}
                 <Button
                   fullWidth
+                  size="lg"
                   variant="neutral"
                   aria-label={
                     saveStatus === "needs-attention"
@@ -635,6 +688,7 @@ export default function SessionCompleteScreen({
                 {onEdit && (
                   <Button
                     fullWidth
+                    size="lg"
                     variant="secondary"
                     onClick={() => {
                       haptic("light");
@@ -685,30 +739,29 @@ export default function SessionCompleteScreen({
                   className="flex items-center gap-2"
                 >
                   New bests
-                  <span className="rounded-full bg-achievement/15 px-2 text-sm font-bold font-mono tabular-nums text-achievement-strong">
+                  <span className="rounded-full bg-achievement/15 px-2 text-sm font-bold text-achievement-strong">
                     {listedBests.length}
                   </span>
                 </SectionHeading>
-                <Card
-                  padded={false}
-                  tone="flat"
-                  className="divide-y divide-border"
-                >
+                <Card padded={false} tone="flat">
                   {listedBests.map(({ key, name, exerciseId, result }) => (
-                    <div key={key} className="flex items-center gap-3 p-3">
+                    <div
+                      key={key}
+                      className="row-divider flex items-center gap-3 p-3 [--row-start:68px]"
+                    >
                       <ExerciseThumb exerciseId={exerciseId ?? ""} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-foreground">
                           {name}
                         </p>
-                        <p className="text-lg font-extrabold font-figure tabular-nums text-achievement-strong">
+                        <p className="text-base font-bold text-achievement-strong">
                           {formatKitLoad(result.weight, liftUnit, exerciseId)} ×{" "}
                           {result.reps}
                         </p>
                         {result.bestBeforeSession && (
                           <p className="text-xs text-muted-foreground">
                             Was{" "}
-                            <span className="font-mono tabular-nums">
+                            <span>
                               {formatKitLoad(
                                 result.bestBeforeSession.weight,
                                 liftUnit,
@@ -749,7 +802,11 @@ export default function SessionCompleteScreen({
             {saved && <SessionBadge />}
 
             {firsts.length > 0 && (
-              <Card size="compact" tone="muted" className="space-y-1">
+              <Card
+                size="compact"
+                tone="flat"
+                className="space-y-1 dark:bg-muted dark:chip-edge"
+              >
                 {firsts.map(({ key, name, exerciseId, result }) => (
                   <p key={key} className="text-sm text-muted-foreground">
                     <span className="font-semibold text-foreground">
@@ -815,7 +872,7 @@ export default function SessionCompleteScreen({
                     {/* Working sets only, as every set count here. */}
                     <span
                       data-session-sets
-                      className="text-sm font-mono tabular-nums text-muted-foreground"
+                      className="text-sm text-muted-foreground"
                     >
                       {sets.format(sets.to)} {sets.unit}
                     </span>
@@ -836,17 +893,17 @@ export default function SessionCompleteScreen({
                     )}
                   </div>
                 </div>
-                <div className="divide-y divide-border/30">
+                <div>
                   {exerciseSummary.map((ex) => (
                     <div
                       key={ex.name}
-                      className="flex items-center justify-between px-4 py-3"
+                      className="row-divider flex items-center justify-between px-4 py-3 [--row-start:16px]"
                     >
                       <p className="min-w-0 flex-1 text-sm text-foreground break-words">
                         {ex.name}
                       </p>
                       <div className="text-right shrink-0 ml-3">
-                        <p className="text-sm font-mono tabular-nums font-semibold text-lifting-strong">
+                        <p className="text-sm font-semibold text-lifting-strong">
                           {ex.bestWeight > 0
                             ? `${formatKitLoad(ex.bestWeight, liftUnit, ex.exerciseId)} × ${ex.bestReps}${ex.repUnit === "seconds" ? " s" : ""}`
                             : `${ex.bestReps} ${ex.repUnit === "seconds" ? "s" : "reps"}`}
@@ -890,10 +947,11 @@ export default function SessionCompleteScreen({
             filled button, neutral (DS4 call 1a); Share is its outline, and
             opens the session's card. */}
           {saved && (
-            <div className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-border/35 bg-background px-5 pt-2.5 pb-[calc(0.4rem+var(--safe-bottom))]">
-              <div className="flex gap-3">
+            <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-border/35 bg-background px-4 pt-2.5 pb-[calc(0.4rem+var(--safe-bottom))]">
+              <div className="flex flex-wrap gap-3">
                 <Button
                   variant="outline"
+                  size="lg"
                   className="flex-1"
                   onClick={() => {
                     haptic("light");
@@ -904,8 +962,8 @@ export default function SessionCompleteScreen({
                   Share
                 </Button>
                 <Button
-                  ref={doneRef}
                   variant="neutral"
+                  size="lg"
                   className="flex-[1.4]"
                   aria-label="Done"
                   onClick={() => {
@@ -949,15 +1007,18 @@ export default function SessionCompleteScreen({
             totalVolumeKg: totalVolume,
             totalReps,
             exerciseCount: exerciseSummary.length,
-            prCount: bests.length,
-            prExercise: bests[0]?.name,
+            lifts: shareCardLifts(
+              exerciseSummary,
+              bests.map(({ name }) => name)
+            ),
             durationSec: Math.round(sessionDurationMinutes * 60),
-            headline: heading,
-            line: cardLine,
-            tone: reward?.tone,
-            artSrc: object ? formArtCutoutUrl(object.cutout) : undefined,
-            // The same drawing on the card's own page (Soc17).
-            artId: object?.exerciseId,
+            ...liftCardStory({
+              headline: heading,
+              bests: bests.map(({ name }) => name),
+              line: cardLine,
+              tone: reward?.tone,
+              art: object,
+            }),
           }}
           /* CIRCLE-SESSION-01, as on the run's finish: a planned
              session, saved, can tell a Circle it was done. Only
@@ -996,14 +1057,15 @@ function DetailRow({
   label,
   value,
   action,
-  numeric = false,
+  inPlace = false,
   disabled,
   onClick,
 }: {
   label: string;
   value: string;
   action: string;
-  numeric?: boolean;
+  /** The tap changes the row itself and opens nothing: no arrow. */
+  inPlace?: boolean;
   disabled: boolean;
   onClick: () => void;
 }) {
@@ -1013,22 +1075,19 @@ function DetailRow({
       onClick={onClick}
       disabled={disabled}
       aria-label={`${label}: ${value}. ${action}`}
-      className="flex min-h-[44px] w-full flex-wrap items-center gap-x-3 gap-y-1 px-[16px] py-[10px] text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:opacity-60"
+      className="row-divider flex min-h-[44px] w-full flex-wrap items-center gap-x-3 [--row-start:16px] gap-y-1 px-[16px] py-[10px] text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:opacity-60"
     >
       <span className="block min-w-[min(100%,10em)] flex-1">
         <span className="block text-xs text-muted-foreground">{label}</span>
-        <span
-          className={cn(
-            "block break-words text-sm font-medium text-foreground",
-            numeric && "font-mono tabular-nums"
-          )}
-        >
+        <span className="block break-words text-sm font-medium text-foreground">
           {value}
         </span>
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-1 text-sm font-semibold text-foreground">
         {action}
-        <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+        {!inPlace && (
+          <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+        )}
       </span>
     </button>
   );

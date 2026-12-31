@@ -1,8 +1,10 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useIsPresent } from "framer-motion";
+import { useEffect, useEffectEvent, useRef } from "react";
 import {
   elapsedSecondsSince,
   useElapsedSeconds,
 } from "@/hooks/useElapsedSeconds";
+import { restEnd, type RestNextSet } from "@/lib/liftRest";
 import { haptic } from "@/lib/haptic";
 import {
   restNotificationDelaySeconds,
@@ -14,7 +16,7 @@ import { showRestOutside } from "@/lib/restOutside";
 import { playRestChime, unlockRestAudio } from "@/lib/restAudio";
 import { saveCueSound } from "@/lib/coachPlayer";
 import type { CoachVoice } from "@/lib/coachVoice";
-import CompactRestTimer, { type RestNextSet } from "./CompactRestTimer";
+import CompactRestTimer from "./CompactRestTimer";
 
 /** The coach, when they are on: what they say as the rest ends. */
 export interface RestCoach {
@@ -24,8 +26,8 @@ export interface RestCoach {
   say: (line: string) => void;
 }
 
-/** One mounted instance per rest. Timer ticks and extensions stay inside
- * this row; only starting/ending a rest updates the workout editor.
+/** One mounted instance per rest. Ticks stay inside this row. User and
+ * watch actions update the shared clock in the saved workout.
  *
  * A screen reader hears the rest begin ("Rest, 1:30") and end ("Rest
  * over"), and nothing in between: the countdown is plain text that ticks
@@ -39,42 +41,66 @@ export interface RestCoach {
  * plays the same line. */
 export default function WorkoutRestTimer({
   startedAt,
-  initialTarget,
+  initialTarget: target,
+  onRestart,
   exerciseName,
   next,
   onStop,
-  onTargetChange,
+  onExtend,
   onAnnounce,
   coach,
+  pausedAt,
+  onToggle,
+  title,
+  onUndo,
+  saved,
+  onEdit,
+  expandOnStart,
 }: {
   startedAt: number;
+  pausedAt?: number;
+  title?: string;
+  onToggle?: () => void;
+  onUndo?: () => void;
+  onEdit?: () => void;
+  expandOnStart?: boolean;
+  saved?: { name: string; exercise: string; load: string };
   initialTarget: number;
   exerciseName?: string;
   /** The set the rest leads to, named under the countdown. */
   next?: RestNextSet;
   onStop: () => void;
-  onTargetChange?: (nextTarget: number) => void;
+  onRestart: (duration: number) => void;
+  onExtend: (deltaSeconds: number) => void;
   onAnnounce?: (words: string) => void;
   coach?: RestCoach;
 }) {
-  const seconds = useElapsedSeconds(startedAt);
-  const [target, setTarget] = useState(initialTarget);
-  const [syncedInitialTarget, setSyncedInitialTarget] = useState(initialTarget);
-  if (initialTarget !== syncedInitialTarget) {
-    setSyncedInitialTarget(initialTarget);
-    setTarget(initialTarget);
-  }
-  const chimeFired = useRef(false);
+  const present = useIsPresent();
+  const elapsed = useElapsedSeconds(startedAt);
+  const seconds =
+    pausedAt === undefined ? elapsed : elapsedSecondsSince(startedAt, pausedAt);
+  // A draft restored past its deadline already had its Lock Screen cue.
+  const chimeFired = useRef(seconds >= target);
+  // Retain the last useful duration if subtracting 15 seconds ended the rest.
+  const repeatDuration = useRef(target);
+  useEffect(() => {
+    if (target > seconds) repeatDuration.current = target;
+  }, [target, seconds]);
   const lastCountdownSec = useRef<number | null>(null);
-  const initialTargetForAnnounce = useRef(initialTarget);
 
   const announce = useEffectEvent((words: string) => onAnnounce?.(words));
+  const describeRest = useEffectEvent(() => {
+    const remaining = target - seconds;
+    if (remaining > 0)
+      announce(
+        `${pausedAt === undefined ? "Rest" : "Rest paused"}, ${formatClock(remaining)}`
+      );
+  });
   useEffect(() => {
-    announce(
-      `Rest, ${formatClock(initialTargetForAnnounce.current - elapsedSecondsSince(startedAt))}`
-    );
+    if (!present) return;
+    describeRest();
     return () => announce("");
-  }, [startedAt]);
+  }, [startedAt, pausedAt, present]);
 
   /* The line is kept as a sound before it is needed: once the phone locks
      there is no time left to make it. */
@@ -99,6 +125,10 @@ export default function WorkoutRestTimer({
   });
 
   useEffect(() => {
+    if (!present || pausedAt !== undefined) {
+      void cancelRestEndNotification();
+      return;
+    }
     const onVisibility = () => {
       if (document.hidden) {
         const delay = restNotificationDelaySeconds({
@@ -124,17 +154,25 @@ export default function WorkoutRestTimer({
         }
       }
     };
+    // One booked before the app was closed outlives it: a rest picked up
+    // again on screen makes its own sound, so the phone's goes.
+    if (!document.hidden) void cancelRestEndNotification();
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       void cancelRestEndNotification();
     };
-  }, [startedAt, target, exerciseName]);
+  }, [startedAt, target, exerciseName, pausedAt, present]);
 
   // The rest outside the app: the tab's title, and the lock screen.
-  useEffect(() => showRestOutside({ startedAt, target }), [startedAt, target]);
+  useEffect(
+    () =>
+      present ? showRestOutside({ startedAt, target, pausedAt }) : undefined,
+    [startedAt, target, pausedAt, present]
+  );
 
   useEffect(() => {
+    if (!present || pausedAt !== undefined) return;
     const remaining = target - seconds;
     if (remaining > 0 && chimeFired.current) {
       chimeFired.current = false;
@@ -158,20 +196,28 @@ export default function WorkoutRestTimer({
       soundEnd();
       announce("Rest over");
     }
-  }, [seconds, target]);
+  }, [seconds, target, pausedAt, present]);
 
   const extend = (extra: number) => {
     unlockRestAudio();
-    const elapsed = elapsedSecondsSince(startedAt);
-    // Re-arm an expired rest, without carrying its extension to the next.
-    if (extra > 0 && elapsed >= target) chimeFired.current = false;
-    const nextTarget = Math.max(elapsed, target + extra);
-    if (nextTarget - elapsed > 3) lastCountdownSec.current = null;
-    setTarget(nextTarget);
-    onTargetChange?.(nextTarget);
+    onExtend(extra);
   };
   return (
     <CompactRestTimer
+      endsAt={restEnd({ startedAt, target })}
+      onRestart={(duration = repeatDuration.current) => {
+        unlockRestAudio();
+        chimeFired.current = false;
+        lastCountdownSec.current = null;
+        onRestart(duration);
+      }}
+      title={title}
+      saved={saved}
+      onUndo={onUndo}
+      onEdit={onEdit}
+      expandOnStart={expandOnStart}
+      onToggle={onToggle}
+      paused={pausedAt !== undefined}
       seconds={seconds}
       target={target}
       next={next}

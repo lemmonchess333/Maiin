@@ -18,19 +18,19 @@ export default function CircuitRecord({ circuit }: { circuit: SavedCircuit }) {
   return (
     <section aria-labelledby="circuit-moves" className="space-y-2">
       <SectionHeading id="circuit-moves">Moves</SectionHeading>
-      <Card padded={false} tone="flat" className="divide-y divide-border">
+      <Card padded={false} tone="flat">
         {circuit.moves.map((move, index) => (
           <div
             key={`${move.exerciseId}-${index}`}
-            className="flex items-center gap-[12px] p-[12px]"
+            className="row-divider flex items-center gap-[12px] p-[12px] [--row-start:64px]"
           >
             <ExerciseThumb exerciseId={move.exerciseId} size="sm" />
             <div className="min-w-0">
-              <p className="break-words text-sm font-semibold text-foreground">
+              <p className="break-words text-base font-semibold text-foreground">
                 {move.name}
               </p>
               {move.sided && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {CIRCUIT_SIDED_LINE}
                 </p>
               )}

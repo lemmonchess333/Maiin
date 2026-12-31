@@ -58,6 +58,8 @@ export interface SpacePostActivitySnapshot {
   elevationGain?: number;
   /** A route cut by a privacy zone carries `breakBefore` where it resumes. */
   routePreview?: RouteCoordinate[];
+  /** Whether the start and finish are off it already (`ActivityPost`). */
+  routeEnds?: "hidden" | "shown";
   totalVolume?: number;
   exerciseCount?: number;
   muscleGroups?: string[];
@@ -89,4 +91,7 @@ export interface SpacePostDoc {
   likeCount: number;
   commentCount: number;
   createdAt: Timestamp;
+  /** When the author last changed the words. Written by
+   *  editSpacePostCallable alone; the card says "Edited". */
+  editedAt?: Timestamp;
 }

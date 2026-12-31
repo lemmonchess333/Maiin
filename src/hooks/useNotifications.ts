@@ -17,6 +17,7 @@ import {
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
 import { useBlockedUsers } from "./useBlockedUsers";
+import { forgetFollowState } from "./useFollowState";
 
 /**
  * In-app reader for social notifications (the types are listed below). The
@@ -96,6 +97,16 @@ export const TRAY_NOTIFICATION_TYPES = [
   // Soc15 call 3 — how the recipient's league week went. From the league,
   // not a person: no sender, and the row opens the league.
   "league_result",
+  // The recipient has shared the day's most posts, so one stayed private to
+  // them. From Tropos: no sender, and the row opens the post.
+  "post_kept_private",
+  // What a moderator decided about something the recipient wrote, their
+  // profile or their account. From Tropos: no sender, and the row opens
+  // Support & legal, where support's address is.
+  "moderation_decision",
+  // That a report the recipient made is settled. From Tropos: no sender and
+  // nobody named, and the row opens nothing.
+  "report_outcome",
 ] as const;
 
 export type NotificationType = (typeof TRAY_NOTIFICATION_TYPES)[number];
@@ -106,6 +117,7 @@ export interface NotificationItem {
   fromUserId: string;
   fromName?: string;
   activityId?: string;
+  commentId?: string;
   /** SOC-P2g — present on space_post_* types, with `postId`: the row
    *  opens that post in that Space. */
   spaceId?: string;
@@ -196,6 +208,27 @@ function emitTray(tray: SharedTray) {
   for (const listener of tray.listeners) listener();
 }
 
+/** The notices that say the recipient now follows their sender. */
+const NOW_FOLLOWS: ReadonlySet<NotificationType> = new Set([
+  "follow_accepted",
+  "invite_joined",
+]);
+
+/** A notice not in the tray before tells every Follow control to ask
+ *  again, or it goes on saying Requested. */
+function forgetAcceptedFollows(
+  uid: string,
+  before: NotificationItem[],
+  now: NotificationItem[]
+) {
+  const seen = new Set(before.map((n) => `${n.id}:${n.createdAt?.getTime()}`));
+  for (const n of now) {
+    if (!n.fromUserId || !NOW_FOLLOWS.has(n.type)) continue;
+    if (!seen.has(`${n.id}:${n.createdAt?.getTime()}`))
+      forgetFollowState(uid, n.fromUserId);
+  }
+}
+
 function attachTrayListener(tray: SharedTray) {
   tray.unsubscribe?.();
   tray.unsubscribe = null;
@@ -222,6 +255,11 @@ function attachTrayListener(tray: SharedTray) {
           fromUserId: from,
           fromName:
             typeof data.fromName === "string" ? data.fromName : undefined,
+          ...(type === "comment" &&
+          typeof data.commentId === "string" &&
+          /^[A-Za-z0-9_-]{1,128}$/.test(data.commentId)
+            ? { commentId: data.commentId }
+            : {}),
           activityId:
             typeof data.activityId === "string" ? data.activityId : undefined,
           spaceId: typeof data.spaceId === "string" ? data.spaceId : undefined,
@@ -231,6 +269,7 @@ function attachTrayListener(tray: SharedTray) {
           createdAt: ts && typeof ts.toDate === "function" ? ts.toDate() : null,
         });
       });
+      forgetAcceptedFollows(tray.uid, tray.snapshot.items, next);
       tray.snapshot = { answered: true, items: next, error: false };
       emitTray(tray);
     },
@@ -373,5 +412,14 @@ export function useNotifications() {
    *  failed rows synchronously, and ignores the old listener's callbacks. */
   const retry = useCallback(() => retryTray(uid), [uid]);
 
-  return { items, loading, error, unreadCount, markAllSeen, retry };
+  return {
+    items,
+    loading,
+    error,
+    unreadCount,
+    /** When the tray was last opened: what is newer has not been seen. */
+    lastSeenMs,
+    markAllSeen,
+    retry,
+  };
 }

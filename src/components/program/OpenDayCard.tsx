@@ -3,12 +3,12 @@ import { Button } from "@/components/ui/Button";
 import SessionPhotoCard from "@/components/program/SessionPhotoCard";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { parseLocalDate } from "@/lib/dateHelpers";
-import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { getExerciseById } from "@/lib/exercises";
 import { haptic } from "@/lib/haptic";
 import { liftPhoto, restPhoto, runPhoto } from "@/lib/homePhotos";
 import type { LayoutDay } from "@/lib/layOutWeek";
 import type { SavedRunDoc } from "@/lib/runClaims";
+import { finishedRunName } from "@/lib/runLabels";
 import type { Workout } from "@/lib/savedWorkouts";
 import { workoutTitle } from "@/lib/workoutLabels";
 import { formatDuration, formatShortWeekdayDayMonth } from "@/utils/formatters";
@@ -35,6 +35,7 @@ export default function OpenDayCard({
   runs,
   nextLift,
   onQuickStart,
+  runsOff = false,
 }: {
   day: LayoutDay;
   /** The saved sessions, to name the one a done day holds. */
@@ -43,6 +44,8 @@ export default function OpenDayCard({
   /** The lift to do next, while the week has one. */
   nextLift?: { name: string; onOpen: () => void } | null;
   onQuickStart: () => void;
+  /** The plan has taken the runs off (D2): a rest day is only that. */
+  runsOff?: boolean;
 }) {
   const navigate = useNavigate();
   const unit = useDistanceUnit();
@@ -53,17 +56,10 @@ export default function OpenDayCard({
     if (session.sport === "run") {
       const run = runs.find((r) => r.id === session.savedRunId);
       if (!run) return [];
-      const distance = distanceIn(run.distance ?? 0, unit)
-        .toFixed(1)
-        .replace(/\.0$/, "");
       return [
         {
           sport: "run",
-          // A treadmill run can be saved with no distance.
-          title:
-            distance === "0"
-              ? "Run"
-              : `${distance} ${distanceUnitLabel(unit)} run`,
+          title: finishedRunName(run.distance ?? 0, unit),
           seconds: run.duration ?? 0,
           photo: runPhoto(null, day.date),
           to: `/run/${run.id}`,
@@ -150,15 +146,17 @@ export default function OpenDayCard({
               Next lift ({nextLift.name})
             </Button>
           )}
-          <Button
-            variant="ghost"
-            onClick={() => {
-              haptic("light");
-              onQuickStart();
-            }}
-          >
-            Quick start
-          </Button>
+          {!runsOff && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                haptic("light");
+                onQuickStart();
+              }}
+            >
+              Quick start
+            </Button>
+          )}
         </div>
       }
     />

@@ -352,6 +352,8 @@ export function computeClaims(
     if (!rd.id || saved.scheduledRunId !== rd.id) return false;
     if (!rd.date || !saved.date) return true;
     if (isRaceDay(rd, deps)) return rd.date === saved.date;
+    // D4: Sunday's long run put on Monday, and run on its Sunday after all.
+    if (rd.carried?.from === saved.date) return true;
     return mondayOf(rd.date) === mondayOf(saved.date);
   });
 

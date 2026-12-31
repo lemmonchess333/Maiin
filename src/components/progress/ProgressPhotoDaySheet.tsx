@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Plus, RotateCcw, Share2, Trash2, X } from "lucide-react";
+import { Plus, RotateCcw, Trash2, X, Share } from "lucide-react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -20,6 +20,8 @@ import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonthYear } from "@/utils/formatters";
 import { joinHumanList } from "@/lib/listFormat";
 import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
+import { PRESS_PHOTO } from "@/components/ui/buttonClasses";
 
 const dayLabel = (date: string) => formatDayMonthYear(parseLocalDate(date));
 
@@ -171,7 +173,7 @@ export default function ProgressPhotoDaySheet({
     <div className="flex justify-center">
       {onShare && (
         <IconButton
-          icon={<Share2 className="size-4" />}
+          icon={<Share className="size-4" />}
           aria-label={`Share ${POSE_LABELS[photo.pose].toLowerCase()} photo`}
           loading={sharing === photo.id}
           disabled={busy || sharing !== null}
@@ -264,7 +266,10 @@ export default function ProgressPhotoDaySheet({
                   }
                   disabled={busy}
                   onClick={() => pick(pose)}
-                  className="block w-full rounded-lg transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
+                  className={cn(
+                    "block w-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60",
+                    PRESS_PHOTO
+                  )}
                 >
                   {photo && uploading !== pose ? (
                     <ProgressPhotoThumb

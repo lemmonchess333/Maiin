@@ -23,8 +23,13 @@ import { initializeApp, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { assertEmulatorEnvOrExit } from "../e2e/helpers/emulator";
+import { layoffFromRuns } from "../src/features/program/layoffDetection";
 import { buildPlan } from "../src/features/program/planBuilder";
-import { localDateString, localWeekKey } from "../src/lib/dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+} from "../src/lib/dateHelpers";
 import { seededHealthConsent } from "../e2e/helpers/healthConsent";
 
 assertEmulatorEnvOrExit();
@@ -56,25 +61,36 @@ async function ensureUser(): Promise<string> {
   }
 }
 
-const ymd = (d: Date) => localDateString(d);
-const daysAgo = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  d.setHours(9, 0, 0, 0);
-  return d;
-};
-const daysAhead = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return d;
-};
-
 async function run() {
   const uid = await ensureUser();
   const base = db.collection("users").doc(uid);
+  const now = new Date();
+  const today = localDateString(now);
+
+  // Build the plan from the same 32-day gap Home will read. On Monday
+  // through Wednesday the comeback was last week, outside the window
+  // in which rebuiltOnReturn automatically eases a newly opened plan.
+  const recentRuns = [
+    { ago: 35, km: 8 },
+    { ago: 3, km: 4 },
+  ].map(({ ago, km }) => {
+    const at = addLocalDays(now, -ago);
+    at.setHours(9, 0, 0, 0);
+    return {
+      date: localDateString(at),
+      distance: km * 1000,
+      duration: km * 360,
+      avgPace: 360,
+      elevationGain: 12,
+      calories: Math.round(km * 60),
+      activityType: "freerun",
+      completedAt: Timestamp.fromDate(at),
+      createdAt: Timestamp.fromDate(at),
+    };
+  });
 
   // ── The REAL plan build, exactly as Onboarding calls it. ──
-  const raceTargetDate = ymd(daysAhead(42)); // 6 weeks out — mid-block
+  const raceTargetDate = localDateString(addLocalDays(now, 42));
   const plan = buildPlan({
     primaryGoal: "hypertrophy",
     nutritionPhase: "recomp",
@@ -88,7 +104,9 @@ async function run() {
     raceGoal: { distance: "marathon", targetDate: raceTargetDate },
     equipment: "full_gym",
     injuries: [],
-    currentDate: localDateString(new Date()),
+    currentDate: today,
+    recentRuns,
+    recentLayoff: layoffFromRuns(recentRuns, today),
     preserveHistory: false,
   } as Parameters<typeof buildPlan>[0]);
 
@@ -120,12 +138,7 @@ async function run() {
   );
 
   // ── programState: the built plan + the cron's fell-behind flag. ──
-  const lastMonday = (() => {
-    const d = new Date();
-    const dow = (d.getDay() + 6) % 7; // 0 = Monday
-    d.setDate(d.getDate() - dow - 7); // the PRIOR week's Monday
-    return ymd(d);
-  })();
+  const lastMonday = localWeekKey(addLocalDays(now, -7));
   await base
     .collection("programState")
     .doc("current")
@@ -142,32 +155,15 @@ async function run() {
   // ── Runs: a 32-day gap ending 3 days ago → `detrained` via the
   //    re-entry window (gap ≥ 21d, comeback within 21d). Both runs are
   //    volume-eligible so the layoff read sees them. ──
-  const runFixtures = [
-    { at: daysAgo(35), km: 8 },
-    { at: daysAgo(3), km: 4 }, // the comeback run
-  ];
-  for (const [i, r] of runFixtures.entries()) {
-    await base
-      .collection("runs")
-      .doc(`fellbehind-r${i}`)
-      .set({
-        date: ymd(r.at),
-        distance: r.km * 1000,
-        duration: r.km * 360,
-        avgPace: 360,
-        elevationGain: 12,
-        calories: Math.round(r.km * 60),
-        activityType: "freerun",
-        completedAt: Timestamp.fromDate(r.at),
-        createdAt: Timestamp.fromDate(r.at),
-      });
+  for (const [i, saved] of recentRuns.entries()) {
+    await base.collection("runs").doc(`fellbehind-r${i}`).set(saved);
   }
 
   console.log(
     `[seed-fellbehind] ready: ${FELLBEHIND_CAPTURE_USER.email} (uid ${uid})\n` +
       `  race ${raceTargetDate}, prompt week ${lastMonday}, ` +
-      `runs ${runFixtures.map((r) => ymd(r.at)).join(" + ")} — ` +
-      `weekKey anchor ${localWeekKey()}`
+      `runs ${recentRuns.map((r) => r.date).join(" + ")} — ` +
+      `weekKey anchor ${localWeekKey(now)}`
   );
 }
 

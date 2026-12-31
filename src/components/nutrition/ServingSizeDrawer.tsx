@@ -1,15 +1,13 @@
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
-import { THEME } from "@/lib/theme";
-import { useMacroPalette } from "@/hooks/useMacroPalette";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { OFF_CREDIT } from "@/lib/offNutrition";
 import { parseAmount } from "@/lib/mealPortion";
 import PortionAmountField from "./PortionAmountField";
-import PortionLeftLine from "./PortionLeftLine";
+import PortionFigures from "./PortionFigures";
+import AfterLogging from "./AfterLogging";
 import type { DayBudget } from "@/lib/portionLeft";
-import MacroSwatch from "@/components/food/MacroSwatch";
 
 interface Props {
   food: {
@@ -25,6 +23,8 @@ interface Props {
      *  to "100g"). Renders the warning banner so the user knows
      *  to confirm their actual portion before confirming. */
     unitConfidence?: "high" | "low";
+    /** One of the app's own foods: no Open Food Facts credit. */
+    known?: true;
   } | null;
   open: boolean;
   onClose: () => void;
@@ -34,14 +34,9 @@ interface Props {
   day?: DayBudget | null;
 }
 
-// Sprint 3 follow-up sweep: vaul boilerplate replaced with shared
-// BottomSheet primitive. The food header is rendered in children
-// (not via the primitive's title prop) because it includes a
-// secondary brand line + tertiary "per serving" line — three lines
-// of metadata that don't fit the single-line title strip. hideHeader
-// keeps the drag handle but skips the visible title row; the
-// food.name is still emitted as an sr-only Drawer.Title for the
-// aria-labelledby contract.
+/* The shared header names the food and carries the close button. The sheet
+   used to draw its own, with no button: Log food was the only thing to
+   press, and leaving took a swipe or a tap on the dim. */
 /* Per-100g foods are measured in GRAMS, everything else in servings, with
    the typed field PortionAmountField draws (see AMOUNT_STEP for why). */
 
@@ -58,7 +53,6 @@ export function ServingSizeDrawer({
      input and the macro grid from disagreeing mid-edit. */
   const [qty, setQty] = useState(() => (perHundred ? "100" : "1"));
   const [prevFood, setPrevFood] = useState(food);
-  const { accent, text: macroText } = useMacroPalette();
   if (prevFood !== food) {
     setPrevFood(food);
     setQty(food?.unitConfidence === "low" ? "100" : "1");
@@ -80,23 +74,13 @@ export function ServingSizeDrawer({
       open={open}
       onOpenChange={(o) => !o && onClose()}
       title={food.name}
-      hideHeader
+      description={[food.brand, `per ${food.servingSize}`]
+        .filter(Boolean)
+        .join(" · ")}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-6">
-        {/* Drag handle */}
-        <div className="w-10 h-1 rounded-full mx-auto mb-4 sheet-handle" />
-
-        {/* Food header */}
-        <div className="mb-4">
-          <p className="text-sm font-semibold text-foreground">{food.name}</p>
-          {food.brand && (
-            <p className="text-xs text-muted-foreground">{food.brand}</p>
-          )}
-          <p className="text-xs text-muted-foreground mt-0.5">
-            per {food.servingSize}
-          </p>
-        </div>
-
+      {/* The gaps are 12px so that on an iPhone SE, with a name of two lines
+          and the line below, Log food and the credit are both on screen. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-6">
         {/* F2 low-confidence banner. OFF responses without a real
             serving_size field fall back to per-100g macro values —
             the numbers above are then per 100g of the product, not
@@ -104,11 +88,7 @@ export function ServingSizeDrawer({
             don't unknowingly log 100g as a serving. */}
         {food.unitConfidence === "low" && (
           <div
-            className="mb-4 flex items-start gap-2 px-3 py-2 rounded-lg text-xs leading-snug"
-            style={{
-              background: `${THEME.semantic.nutrition}14`,
-              color: THEME.semantic.nutrition,
-            }}
+            className="mb-3 flex items-start gap-2 rounded-lg bg-nutrition/10 px-3 py-2 text-xs text-nutrition-strong"
             role="status"
           >
             <AlertTriangle
@@ -117,77 +97,26 @@ export function ServingSizeDrawer({
             />
             <p>
               <span className="font-semibold">Per-100g data only.</span>{" "}
-              <span className="text-foreground/80">
+              <span className="text-foreground">
                 Confirm your actual serving size before saving.
               </span>
             </p>
           </div>
         )}
 
-        {/* Macro grid */}
-        <div className="grid grid-cols-4 gap-2 text-center">
-          <div
-            className="rounded-lg p-2"
-            style={{ backgroundColor: `${accent.nutrition}1A` }}
-          >
-            <p
-              className="text-lg font-bold font-figure tabular-nums"
-              style={{ color: macroText.nutrition }}
-            >
-              {Math.round(food.calories * previewServings)}
-            </p>
-            <p className="text-xs" style={{ color: macroText.nutrition }}>
-              cal
-            </p>
-          </div>
-          <div
-            className="rounded-lg p-2"
-            style={{ backgroundColor: `${accent.protein}1A` }}
-          >
-            <p
-              className="text-lg font-bold font-figure tabular-nums"
-              style={{ color: macroText.protein }}
-            >
-              {Math.round(food.protein * previewServings)}g
-            </p>
-            <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <MacroSwatch color={accent.protein} />
-              protein
-            </p>
-          </div>
-          <div
-            className="rounded-lg p-2"
-            style={{ backgroundColor: `${accent.carbs}1A` }}
-          >
-            <p
-              className="text-lg font-bold font-figure tabular-nums"
-              style={{ color: macroText.carbs }}
-            >
-              {Math.round(food.carbs * previewServings)}g
-            </p>
-            <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <MacroSwatch color={accent.carbs} />
-              carbs
-            </p>
-          </div>
-          <div
-            className="rounded-lg p-2"
-            style={{ backgroundColor: `${accent.fat}1A` }}
-          >
-            <p
-              className="text-lg font-bold font-figure tabular-nums"
-              style={{ color: macroText.fat }}
-            >
-              {Math.round(food.fat * previewServings)}g
-            </p>
-            <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <MacroSwatch color={accent.fat} />
-              fat
-            </p>
-          </div>
-        </div>
-        <PortionLeftLine
-          className="mt-2 text-center"
+        {/* What this amount holds, as an entry's sheet and Quick add say
+            it: the calories large, then the three macros under them. Four
+            tinted tiles gave the calories and the fat one weight. */}
+        <PortionFigures
+          figures={{
+            calories: food.calories * previewServings,
+            protein: food.protein * previewServings,
+            carbs: food.carbs * previewServings,
+            fat: food.fat * previewServings,
+          }}
+        />
+        <AfterLogging
+          className="mt-3"
           day={day}
           portion={{
             calories: food.calories * previewServings,
@@ -196,7 +125,7 @@ export function ServingSizeDrawer({
         />
 
         {/* Quantity — typeable, with the unit named beside it. */}
-        <div className="pt-4">
+        <div className="pt-3">
           <PortionAmountField
             unit={perHundred ? "grams" : "servings"}
             value={qty}
@@ -210,19 +139,20 @@ export function ServingSizeDrawer({
           variant="nutrition"
           size="lg"
           fullWidth
-          className="mt-4"
+          className="mt-3"
           onClick={() => onConfirm(servings)}
           disabled={!valid}
         >
           Log food
         </Button>
 
-        {/* The food is an Open Food Facts search result (Food opens this
-            sheet for nothing else), and the database's licence (ODbL)
+        {/* An Open Food Facts search result: the database's licence (ODbL)
             asks for a credit wherever its data is shown. */}
-        <p className="mt-3 text-center text-micro text-muted-foreground">
-          {OFF_CREDIT}
-        </p>
+        {!food.known && (
+          <p className="mt-2 text-center text-micro text-muted-foreground">
+            {OFF_CREDIT}
+          </p>
+        )}
       </div>
     </BottomSheet>
   );

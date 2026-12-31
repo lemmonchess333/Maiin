@@ -31,6 +31,7 @@ import {
   ONBOARDING_MAX_STEP,
   type OnboardingDraft,
 } from "../onboardingDraft";
+import { HEALTH_DATA_CONSENT_VERSION } from "../healthConsent";
 import { restoreRealTimers } from "@/test/fakeTimers";
 
 const draft: OnboardingDraft = {
@@ -52,7 +53,7 @@ const draft: OnboardingDraft = {
   weightUnit: "kg",
   trainingWhy: "",
   experience: "beginner",
-  healthConsentVersion: 1,
+  healthConsentVersion: HEALTH_DATA_CONSENT_VERSION,
 };
 
 beforeEach(() => {

@@ -31,6 +31,14 @@ export function bodyWeightRateUnit(unit: BodyWeightUnit): "kg" | "lb" {
   return unit === "kg" ? "kg" : "lb";
 }
 
+/** A weekly pace a person picks, as setup and Settings both say it: "0.5 kg",
+ *  or pounds to the half ("1 lb", not "1.10 lb"). */
+export function weeklyPaceText(kgPerWeek: number, unit: "kg" | "lb"): string {
+  return unit === "lb"
+    ? `${Math.round(kgToLb(kgPerWeek) * 2) / 2} lb`
+    : `${kgPerWeek} kg`;
+}
+
 export function kgToStone(kg: number): number {
   return kgToLb(kg) / 14;
 }

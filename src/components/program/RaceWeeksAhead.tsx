@@ -10,6 +10,7 @@
  * Worked out when it is opened, not on every visit to Train: each week is
  * the rollover's own build of it, which takes a moment on a long plan.
  */
+import { AHEAD_WHILE_PAUSED } from "@/lib/runPause";
 import { useMemo, useState } from "react";
 import PurposeDisclosure from "@/components/ui/PurposeDisclosure";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
@@ -20,6 +21,8 @@ import {
   hasRaceWeeksAhead,
   raceWeeksAhead,
 } from "@/features/program/raceWeeksAhead";
+import { ladderAhead } from "@/features/program/ladderAhead";
+import LadderWeeksAhead from "./LadderWeeksAhead";
 import WeekAheadRows from "./WeekAheadRows";
 
 interface RaceWeeksAheadProps {
@@ -57,13 +60,20 @@ function WeeksAheadList({
 
 export default function RaceWeeksAhead(props: RaceWeeksAheadProps) {
   const [open, setOpen] = useState(false);
+  const ladder = ladderAhead(
+    props.programState?.runPlan?.pause,
+    props.profile.raceGoal?.targetDate,
+    props.today
+  );
+  if (ladder) return <LadderWeeksAhead ahead={ladder} />;
   if (!hasRaceWeeksAhead(props.profile, props.programState, props.today))
     return null;
   return (
     <PurposeDisclosure label="The weeks ahead" onToggle={setOpen}>
       <p>
-        The plan as it stands today. Each week is set when it starts, from what
-        you’ve run.
+        {props.programState?.runPlan?.pause
+          ? AHEAD_WHILE_PAUSED
+          : "The plan as it stands today. Each week is set when it starts, from what you’ve run."}
       </p>
       {open && (
         <SectionErrorBoundary sectionName="race-weeks-ahead">

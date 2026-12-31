@@ -89,6 +89,9 @@ export async function followOrRequest(
     // deletion stands, which refuses the request too).
     if (!isPermissionDenied(err)) throw err;
   }
+  // Or it is already a follow, which the rules let nobody write twice: they
+  // accepted, and asking again would leave a request nobody can accept.
+  if (await isFollowing(currentUid, targetUid)) return "following";
   await requestFollow(currentUid, targetUid);
   return "requested";
 }
@@ -148,11 +151,21 @@ export async function acceptFollowRequest(
   const authedUid = getAuthUid();
   if (currentUid !== authedUid) throw new Error("Identity mismatch");
   const edge = { followedAt: Timestamp.now(), fromRequest: true };
+  const theirFollow = doc(db, "followers", currentUid, "users", requesterUid);
+  const request = doc(db, "followRequests", currentUid, "users", requesterUid);
   const batch = writeBatch(db);
   batch.set(doc(db, "following", requesterUid, "users", currentUid), edge);
-  batch.set(doc(db, "followers", currentUid, "users", requesterUid), edge);
-  batch.delete(doc(db, "followRequests", currentUid, "users", requesterUid));
-  await batch.commit();
+  batch.set(theirFollow, edge);
+  batch.delete(request);
+  try {
+    await batch.commit();
+  } catch (err) {
+    // Someone who follows them already cannot be accepted twice: the
+    // request is all there is left to clear.
+    if (!isPermissionDenied(err) || !(await getDoc(theirFollow)).exists())
+      throw err;
+    await deleteDocGuarded(request);
+  }
 }
 
 export async function declineFollowRequest(
@@ -174,7 +187,7 @@ export interface FollowRequest {
 }
 
 /** How many waiting requests People lists, newest first. */
-const FOLLOW_REQUESTS_SHOWN = 50;
+export const FOLLOW_REQUESTS_SHOWN = 50;
 
 /** The newest requests waiting for `currentUid`. */
 function waitingRequestsQuery(currentUid: string, max: number) {
@@ -334,8 +347,16 @@ export async function postActivity(activity: ActivityPost) {
   // Trade-off: fan-out is now async — a few seconds of latency
   // before the activity appears on followers' feeds. Acceptable
   // for the security + rate-limit win.
+  //
+  // A post for other people is written private with the audience it asks
+  // for, and the same trigger gives it that audience once the word filter
+  // has read it (App Review 1.2, functions/lib/heldPosts.js). Written
+  // public, it could be read before anything had read it.
+  const { visibility, ...post } = activity;
   const activityRef = await addDocGuarded(collection(db, "activities"), {
-    ...activity,
+    ...post,
+    visibility: "private",
+    ...(visibility === "private" ? {} : { requestedVisibility: visibility }),
     kudosCount: 0,
     commentCount: 0,
     createdAt: serverTimestamp(),
@@ -357,7 +378,7 @@ export async function postActivity(activity: ActivityPost) {
 export async function toggleKudos(
   activityId: string,
   userId: string,
-  opts?: { fromName?: string }
+  opts?: { fromName?: string; giveOnly?: boolean }
 ): Promise<boolean> {
   const authedUid = getAuthUid();
   if (userId !== authedUid) throw new Error("Identity mismatch");
@@ -367,11 +388,12 @@ export async function toggleKudos(
   // put text of their choosing in someone else's tray. The recipient
   // uid is read server-side from the activity doc too.
   const fn = httpsCallable<
-    { activityId: string; fromName?: string },
+    { activityId: string; fromName?: string; giveOnly?: boolean },
     { kudosed: boolean }
   >(getFirebaseFunctions(), "toggleKudosCallable");
   const result = await fn({
     activityId,
+    ...(opts?.giveOnly ? { giveOnly: true } : {}),
     ...(opts?.fromName ? { fromName: opts.fromName } : {}),
   });
   return result.data.kudosed;
@@ -414,46 +436,91 @@ export interface SpacePostComment {
   createdAt: { toDate: () => Date } | null;
 }
 
+/** The comments a Space post's sheet reads at a time. */
+export const SPACE_COMMENTS_PAGE = 50;
+
+export interface SpacePostCommentsPage {
+  /** Oldest first, as the sheet lists them. */
+  comments: SpacePostComment[];
+  /** Where the comments before these start, or null when these are the
+   *  post's first. */
+  earlier: DocumentSnapshot | null;
+}
+
+/** The newest page of a Space post's comments, or the page before
+ *  `earlier`. One more than the page is asked for, so the sheet offers
+ *  earlier ones only when there are some. */
 export async function getSpacePostComments(
   spaceId: string,
   postId: string,
-  limitCount = 50
-): Promise<SpacePostComment[]> {
-  const snap = await getDocs(
-    query(
-      collection(db, "spaces", spaceId, "posts", postId, "comments"),
-      orderBy("createdAt", "asc"),
-      limit(limitCount)
-    )
+  earlier?: DocumentSnapshot
+): Promise<SpacePostCommentsPage> {
+  const comments = collection(
+    db,
+    "spaces",
+    spaceId,
+    "posts",
+    postId,
+    "comments"
   );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as SpacePostComment);
+  const snap = await getDocs(
+    earlier
+      ? query(
+          comments,
+          orderBy("createdAt", "desc"),
+          startAfter(earlier),
+          limit(SPACE_COMMENTS_PAGE + 1)
+        )
+      : query(
+          comments,
+          orderBy("createdAt", "desc"),
+          limit(SPACE_COMMENTS_PAGE + 1)
+        )
+  );
+  // An empty answer from the phone's cache is a read that failed, as for a
+  // session's comments (getComments).
+  if (snap.empty && snap.metadata.fromCache) {
+    throw new Error("Comments could not be read: no connection");
+  }
+  const page = snap.docs.slice(0, SPACE_COMMENTS_PAGE);
+  return {
+    comments: page
+      .map((d) => ({ id: d.id, ...d.data() }) as SpacePostComment)
+      .reverse(),
+    earlier: snap.docs.length > page.length ? (page.at(-1) ?? null) : null,
+  };
 }
 
 export async function addSpacePostComment(
   spaceId: string,
   postId: string,
   text: string,
-  authorName?: string,
-  authorPhotoURL?: string
-): Promise<string> {
+  authorName: string | undefined,
+  authorPhotoURL: string | undefined,
+  /** One press of Send, kept over its retries: the server answers a send
+   *  whose answer was lost with the comment it already wrote. */
+  clientId: string
+): Promise<{ commentId: string; alreadyPosted?: boolean }> {
   const fn = httpsCallable<
     {
       spaceId: string;
       postId: string;
       text: string;
+      clientId: string;
       authorName?: string;
       authorPhotoURL?: string;
     },
-    { commentId: string }
+    { commentId: string; alreadyPosted?: boolean }
   >(getFirebaseFunctions(), "addSpacePostCommentCallable");
   const result = await fn({
     spaceId,
     postId,
     text,
+    clientId,
     ...(authorName ? { authorName } : {}),
     ...(authorPhotoURL ? { authorPhotoURL } : {}),
   });
-  return result.data.commentId;
+  return result.data;
 }
 
 export async function deleteSpacePostComment(
@@ -468,15 +535,13 @@ export async function deleteSpacePostComment(
   await fn({ spaceId, postId, commentId });
 }
 
-// `giveHighFive` is a thin wrapper around toggleKudos. The original
-// "give once, never undo" semantic was a courtesy; legitimate
-// double-tap UX is now toggling (matches every social app).
+// The feed only gives props. A retry after a lost response is a no-op.
 export async function giveHighFive(
   activityId: string,
   userId: string,
   opts?: { fromName?: string }
 ): Promise<boolean> {
-  return toggleKudos(activityId, userId, opts);
+  return toggleKudos(activityId, userId, { ...opts, giveOnly: true });
 }
 
 export async function getKudosList(
@@ -527,7 +592,8 @@ export async function addComment(
    * profile fetch. Optional — absent when the commenter hasn't
    * uploaded a photo; UI falls back to initials.
    */
-  authorPhotoURL?: string
+  authorPhotoURL?: string,
+  request?: { clientId: string; parentCommentId?: string }
 ) {
   const authedUid = getAuthUid();
   if (authorId !== authedUid) throw new Error("Identity mismatch");
@@ -542,9 +608,10 @@ export async function addComment(
       authorName: string;
       authorPhotoURL?: string;
     },
-    { commentId: string }
+    { commentId: string; alreadyPosted?: boolean }
   >(getFirebaseFunctions(), "addCommentCallable");
-  await fn({
+  const result = await fn({
+    ...request,
     activityId,
     text,
     authorName,
@@ -553,6 +620,7 @@ export async function addComment(
   // The comment notification is written server-side by `addCommentCallable` itself. The
   // client no longer touches /notifications/* — rule layer denies it.
   void activityAuthorId;
+  return result?.data;
 }
 
 export async function deleteComment(
@@ -593,6 +661,12 @@ export async function toggleCommentReaction(
   >(getFirebaseFunctions(), "toggleCommentReactionCallable");
   const res = await fn({ activityId, commentId, reaction });
   return res.data;
+}
+
+export async function readActivityComment(activityId: string, id: string) {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) return null;
+  const snap = await getDoc(doc(db, "comments", activityId, "items", id));
+  return snap.exists() ? { ...snap.data(), id: snap.id } : null;
 }
 
 export async function getComments(
@@ -696,8 +770,9 @@ export async function searchUsers(queryStr: string, limitCount = 10) {
   // readable. Search the `users/{uid}/public/profile` projection via a
   // collection group query — every profile doc lives at the same leaf
   // collection name (`public`), so collectionGroup('public') spans them all.
-  /* Primary: displayNameLower \u2014 a normalised lowercase mirror written
-     by auth.tsx + the OneTimeMaintenance backfill. Firestore range
+  /* Primary: displayNameLower \u2014 a normalised lowercase mirror the
+     server writes with the name (functions/lib/publicName.js), and the
+     OneTimeMaintenance backfill fills in. Firestore range
      queries are case-sensitive, so without this field a search for
      "myl" missed "Myles" / "MYLES" entirely. Wrapped in catch in
      case the user's profile docs predate the migration and the
@@ -847,13 +922,19 @@ export async function getSuggestedPeople(
   // same space is a far stronger follow candidate than a stranger who
   // posted recently, and the label gives the row a REASON a user can
   // feel ("Also in Runners"). Bounded: at most 4 spaces × 12 members,
-  // fetched in parallel only when the suggestion UI is actually open.
+  // fetched in parallel only when the suggestion UI is actually open. The
+  // newest to join: with no order it was the twelve lowest account ids, the
+  // same twelve for everyone in the space.
   const spaceIds = joinedSpaceIds.slice(0, 4);
   const spaceSnapshots = await Promise.all(
     spaceIds.map(async (spaceId) => {
       try {
         const snap = await getDocs(
-          query(collection(db, "spaces", spaceId, "members"), limit(12))
+          query(
+            collection(db, "spaces", spaceId, "members"),
+            orderBy("joinedAt", "desc"),
+            limit(12)
+          )
         );
         return { spaceId, docs: snap.docs };
       } catch (e) {
@@ -1088,9 +1169,16 @@ export interface ReportContentInput {
   subReason?: string;
   /** 500-char freeform note. */
   freeformNote?: string;
-  /** Informational only — recorded on the report doc; no server action. */
+  /** Done with the report, in the same commit (functions/lib/reportFiling.js),
+   *  and recorded on it. The answer says which were. */
   hideFromFeed?: boolean;
   blockAuthor?: boolean;
+}
+
+/** What the server did beside filing the report. */
+export interface ReportOutcome {
+  hidden: boolean;
+  blocked: boolean;
 }
 
 /**
@@ -1100,13 +1188,35 @@ export interface ReportContentInput {
  * re-resolves the target from that marker — a report is evidence, not
  * authority.
  */
-export async function reportContent(data: ReportContentInput): Promise<void> {
+export async function reportContent(
+  data: ReportContentInput
+): Promise<ReportOutcome> {
   getAuthUid();
-  const createReport = httpsCallable<ReportContentInput, { reportId: string }>(
-    getFirebaseFunctions(),
-    "createReport"
+  const createReport = httpsCallable<
+    ReportContentInput,
+    { reportId: string } & Partial<ReportOutcome>
+  >(getFirebaseFunctions(), "createReport");
+  const answer = (await createReport(data)).data;
+  return {
+    hidden: answer?.hidden === true,
+    blocked: answer?.blocked === true,
+  };
+}
+
+/**
+ * The server's own reason a report cannot be filed (too many this hour, or
+ * the thing has gone), or null when it may not have been asked at all. Only
+ * the second is worth sending again as it is.
+ */
+export function reportRefusal(err: unknown): string | null {
+  const code = String((err as { code?: unknown } | null)?.code ?? "").replace(
+    /^functions\//,
+    ""
   );
-  await createReport(data);
+  if (code === "resource-exhausted")
+    return "Too many reports. Try again later.";
+  if (code === "failed-precondition") return "This can’t be reported any more.";
+  return null;
 }
 
 // ============================================

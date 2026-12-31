@@ -72,7 +72,7 @@ describe("RunTilePicker", () => {
       "aria-checked",
       "true"
     );
-    expect(screen.getByText("Usually long run")).toBeInTheDocument();
+    expect(screen.getByText(/Your usual$/)).toBeInTheDocument();
     expect(onPickType).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Start run" }));

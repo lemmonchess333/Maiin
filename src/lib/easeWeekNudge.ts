@@ -35,8 +35,15 @@
  * gradeAdjustedPace / raceGoalPlanner. Local-date math only, via the
  * dateHelpers (never UTC).
  */
+import type { PaceVerdictTone } from "./paceVerdict";
 import { addLocalDays, localWeekKey, parseLocalDate } from "./dateHelpers";
 import { isRunDateKey, type RunExecutionTarget } from "./runExecutionEvidence";
+
+/* E2: someone new to running. A week of easy runs has nothing to ease, so
+ * the card never showed for a beginner: 0 of 9 weeks on the starter goal, 0
+ * of 10 on a 5K plan (build list, 23 December 2026). Where the week can be
+ * done again (`canRepeatWeek`), the same ratings offer that instead, and so
+ * does a run they said they stopped early. */
 
 /** Trailing window (days) a rated run must fall inside to count. */
 export const WINDOW_DAYS = 10;
@@ -70,10 +77,6 @@ export const SHORT_TARGET_RATIO = 0.7;
 export const EXECUTION_POLICY_VERSION = "run-execution-v1";
 
 export type RelativeEffort = "easier" | "matched" | "harder" | null;
-/** "heat" is a hot day's run that ran slower than its pace, or one run by
- *  effort only (heatAdjustment.ts): not judged slow, so it counts neither
- *  as a miss nor as on target. */
-export type PaceVerdictTone = "on" | "fast" | "easy-too-fast" | "slow" | "heat";
 
 export interface EaseWeekNudgeRun {
   id?: string;
@@ -91,7 +94,9 @@ export interface EaseWeekNudgeRun {
   /** A6: the run's activity type ("tempo" gates the pace trigger). */
   activityType?: string;
   /** A6: the persisted pace verdict tone; null/absent when the session
-   *  had no judgeable target (freeform, custom, pre-A6 runs). */
+   *  had no judgeable target (freeform, custom, pre-A6 runs). "heat" and
+   *  "hills" are runs the day or the route slowed: not judged slow, so each
+   *  counts neither as a miss nor as on target. */
   paceVerdictTone?: PaceVerdictTone | null;
   /** The work was run at a pace the plan pinned, a goal-pace tempo's race
    *  goal (`SavedRun.workPacePinned`): its verdict says how the goal
@@ -113,6 +118,12 @@ export interface EaseWeekNudgeInput {
   phaseSuppressed: boolean;
   /** This week was already eased / re-planned via AdjustWeekSheet. */
   weekAlreadyEased: boolean;
+  /** E2: the week can be done again, so the card offers that, and a week
+   *  with nothing to ease holds nothing back. */
+  canRepeat?: boolean;
+  /** E2: a run this week was stopped early (`stoppedEarlyThisWeek`). Asked
+   *  only where the week can be done again. */
+  stoppedEarly?: boolean;
   /** A PR-L fell-behind prompt is pending for this user. */
   fellBehindPending: boolean;
   /** The weekKey (Monday YYYY-MM-DD) the user dismissed the card in,
@@ -137,6 +148,7 @@ export type EaseWeekNudgeResult =
       /** So the caller can phrase the window if it wants. */
       windowDays: number;
     }
+  | { show: true; trigger: "stopped_early" }
   | {
       show: true;
       trigger: "pace_misses";
@@ -228,7 +240,7 @@ export function evaluateEaseWeekNudge(
   if (!input.hasRunPlan) return { show: false };
   if (!isRunDateKey(input.today)) return { show: false };
   if (input.phaseSuppressed) return { show: false };
-  if (input.weekAlreadyEased) return { show: false };
+  if (input.weekAlreadyEased && !input.canRepeat) return { show: false };
   if (input.fellBehindPending) return { show: false };
 
   const currentWeekKey = localWeekKey(parseLocalDate(input.today));
@@ -269,6 +281,9 @@ export function evaluateEaseWeekNudge(
       windowDays: WINDOW_DAYS,
     };
   }
+
+  if (input.canRepeat && input.stoppedEarly)
+    return { show: true, trigger: "stopped_early" };
 
   // Repeated substantial shortfalls are a reason to REVIEW the remaining
   // quality, not evidence of fatigue. Compare only unchanged saved targets.

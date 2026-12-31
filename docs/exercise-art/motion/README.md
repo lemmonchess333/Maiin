@@ -40,23 +40,25 @@ npx tsx scripts/art/form-motion.ts --review fit.png
 ```
 
 Look at the review picture before committing: each row is a lift's six
-drawings, the frame picked for each, and the two over each other. A clip
-that shows another angle or range than its drawings goes in
-`KEEPS_FRAMES` there, with the reason. Two are there now: the deadlift, whose
-flipbook is from the front and its guide from behind; and the trap bar
-deadlift, whose bar was redrawn on 24 December 2026 after its flipbook was
-made. The barbell row, the Romanian deadlift and the inverted row play a video
-in the guide since 26 December 2026, from the drawings with their
-[redrawn](../releases/2026-12-25-six-hands/README.md) hands; the Lock Screen's
-poses are still cut from their flipbooks, which show the hands as they were.
+drawings, the frame picked for each, and the two over each other. Where the
+script cannot find a step's frame, a rope as thin as a hair or arms that take
+another way between two drawings, the frames read by eye go in `BEATS_BY_EYE`
+there. Five lifts have a video for the guide beside a flipbook that shows
+something else: the deadlift's flipbook is from the front and its guide from
+behind; the trap bar deadlift's shows the bar as it was before 24 December
+2026; and the barbell row's, the Romanian deadlift's and the inverted row's
+show the hands before they were
+[redrawn](../releases/2026-12-25-six-hands/README.md). Home and the Lock
+Screen's poses still use those flipbooks.
 
 The script takes the round's first frame for the card's drawing. A clip that
 starts at the other end (the goblet box squat stands up in its first drawing
 and its card sits on the bench) goes in as `--up` instead of `--down`.
 
 **When a set is redrawn, recoloured or put in another order,** its clip
-still shows the old drawing. Put the lift in `KEEPS_FRAMES`, run the script,
-and take it out again once its clip is made from the new drawings.
+still shows the old drawing. Take its clip out (the video, its `clip.json`,
+and its line in the data the script writes) until one is made from the new
+drawings.
 
 On 24 December 2026 every drawing took the library's one look (see
 [the checkpoint](../README.md)), and the flipbooks were recoloured to match,
@@ -151,14 +153,21 @@ pulldown leads none.
 redrawn in one style first. Since then clips are made a batch at a time:
 the owner looks at each batch moving before the next one is paid for.
 
-| Batch               | Lifts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Takes                        | Cost  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- | ----- |
-| 1, 24 December 2026 | Barbell Curl, Lateral Raise, Leg Press, Seated Cable Row, Front Squat                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 10, none redone              | $2.10 |
-| 2, 24 December 2026 | EZ Bar Curl, Preacher Curl, Concentration Curl, Cross-Body Hammer Curl, Overhead Extension, Skull Crushers, Close-Grip Bench, Incline Bench, Smith Shoulder Press, Barbell Upright Row                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 27, seven redone             | $5.67 |
-| 3, 25 December 2026 | Cable Lateral Raise, Smith Machine Squat, Barbell Floor Press, Dumbbell Flyes, Cable Crossover, Machine Chest Fly, Spider Curl, Tricep Kickback, Reverse Flyes, Sumo Deadlift, Zercher Squat, Landmine Squat, Seated Leg Curl                                                                                                                                                                                                                                                                                                                                                                                                                                | 40, twelve redone or refused | $8.40 |
-| 4, 26 December 2026 | Barbell Row, Romanian Deadlift, Inverted Row, Skull Crushers, Decline Dumbbell Press, Pendlay Row, Lat Pulldown, Single-Arm Lat Pulldown, Meadows Row, Rack Pull, Face Pulls, Cable Fly, Smith Machine Bench, Decline Bench, JM Press, Dumbbell Curl, Hammer Curl, Incline Dumbbell Curl, Cable Curl, Bayesian Cable Curl, Reverse Barbell Curl, Rope Pushdown, Single-Arm Pushdown, Overhead Cable Extension, Front Raise, Dumbbell Shrugs, Barbell Shrug, Rear Delt Machine Fly (also Reverse Pec Deck), Goblet Box Squat, Hack Squat, Leg Extension, Hip Abduction, Hip Adduction, Standing Calf Raise (also Calf Raise), Seated Calf Raise, Pallof Press | 40, two redone, two refused  | $8.40 |
-| 5, 27 December 2026 | Push-Ups, Bodyweight Squat, Chin-Ups, Dips, Tricep Dips, Lunges, Leg Raise, Crunches, Ab Wheel, Bench Dips, Diamond Push-Ups, Weighted Push-Ups, Cable Crunch, Thrusters                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 16, two redone               | $3.36 |
-| 6, 27 December 2026 | Weighted Chest Dip, Decline Sit-Up, Bodyweight Lunge, Pike Push-Up, Handstand Push-Ups, Barbell Step-Ups, Rowing Machine, Cable Woodchopper, Pistol Squat, Single-Leg Calf Raise, Russian Twist, Ski Erg, Toe Touches, Sissy Squat, Nordic Hamstring Curl, Glute-Ham Raise, Lu Raise, Dragon Flag, Cable Glute Kickback                                                                                                                                                                                                                                                                                                                                      | 20, one redone               | $4.20 |
+| Batch                | Lifts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Takes                             | Cost   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ------ |
+| 1, 24 December 2026  | Barbell Curl, Lateral Raise, Leg Press, Seated Cable Row, Front Squat                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 10, none redone                   | $2.10  |
+| 2, 24 December 2026  | EZ Bar Curl, Preacher Curl, Concentration Curl, Cross-Body Hammer Curl, Overhead Extension, Skull Crushers, Close-Grip Bench, Incline Bench, Smith Shoulder Press, Barbell Upright Row                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 27, seven redone                  | $5.67  |
+| 3, 25 December 2026  | Cable Lateral Raise, Smith Machine Squat, Barbell Floor Press, Dumbbell Flyes, Cable Crossover, Machine Chest Fly, Spider Curl, Tricep Kickback, Reverse Flyes, Sumo Deadlift, Zercher Squat, Landmine Squat, Seated Leg Curl                                                                                                                                                                                                                                                                                                                                                                                                                                | 40, twelve redone or refused      | $8.40  |
+| 4, 26 December 2026  | Barbell Row, Romanian Deadlift, Inverted Row, Skull Crushers, Decline Dumbbell Press, Pendlay Row, Lat Pulldown, Single-Arm Lat Pulldown, Meadows Row, Rack Pull, Face Pulls, Cable Fly, Smith Machine Bench, Decline Bench, JM Press, Dumbbell Curl, Hammer Curl, Incline Dumbbell Curl, Cable Curl, Bayesian Cable Curl, Reverse Barbell Curl, Rope Pushdown, Single-Arm Pushdown, Overhead Cable Extension, Front Raise, Dumbbell Shrugs, Barbell Shrug, Rear Delt Machine Fly (also Reverse Pec Deck), Goblet Box Squat, Hack Squat, Leg Extension, Hip Abduction, Hip Adduction, Standing Calf Raise (also Calf Raise), Seated Calf Raise, Pallof Press | 40, two redone, two refused       | $8.40  |
+| 5, 27 December 2026  | Push-Ups, Bodyweight Squat, Chin-Ups, Dips, Tricep Dips, Lunges, Leg Raise, Crunches, Ab Wheel, Bench Dips, Diamond Push-Ups, Weighted Push-Ups, Cable Crunch, Thrusters                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 16, two redone                    | $3.36  |
+| 6, 27 December 2026  | Weighted Chest Dip, Decline Sit-Up, Bodyweight Lunge, Pike Push-Up, Handstand Push-Ups, Barbell Step-Ups, Rowing Machine, Cable Woodchopper, Pistol Squat, Single-Leg Calf Raise, Russian Twist, Ski Erg, Toe Touches, Sissy Squat, Nordic Hamstring Curl, Glute-Ham Raise, Lu Raise, Dragon Flag, Cable Glute Kickback                                                                                                                                                                                                                                                                                                                                      | 20, one redone                    | $4.20  |
+| 7, 28 December 2026  | Mountain Climbers, Treadmill, Incline Treadmill Walk, Bike, StairMaster, Battle Ropes, Farmer's Carry, Dead Bug, Cuban Press, Clean and Press                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 24, two redone                    | $5.04  |
+| 8, 29 December 2026  | Deadlift, Trap Bar Deadlift, Burpees, Walking Dumbbell Lunges, Box Jumps, Jump Rope, Spin Bike, Turkish Get-Up, Man Maker, Swimming                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 60, for these and three held back | $12.60 |
+| 9, 30 December 2026  | Muscle-Ups, Bicycle Crunch, Zottman Curl, Elliptical, Assault Bike, Pec Deck, Reverse-Grip Cable Pushdown                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 29, and three refused             | $6.09  |
+| 10, 30 December 2026 | Straight-Arm Pulldown, T-Bar Row, Donkey Calf Raise                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 5, two redone, and one in code    | $1.05  |
+| 11, 30 December 2026 | Sled Push/Pull                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 5, none redone, joined in code    | $1.05  |
+| 12, 31 December 2026 | Plank, Side Plank, Weighted Plank, L-Sit, Superman Hold                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | none, drawn in code               | $0     |
+| 13, 31 December 2026 | Plank, L-Sit, Superman Hold: getting into the hold                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 3, none redone, joined in code    | $0.63  |
 
 What batch 2's redone takes had wrong, none of it caught by the script's
 own check: two came back zoomed in a little, a skull crusher dipped before
@@ -180,8 +189,8 @@ wrong in the drawings of each ([press](../releases/2026-12-25-decline-hand/READM
 [row](../releases/2026-12-25-pendlay-hand/README.md)). The skull crushers of
 batch 2 came out for the same reason
 ([drawings](../releases/2026-12-25-six-hands/README.md)); batch 4 has all
-three from the new drawings. The donkey calf raise stays on its drawings: the
-safety filter refused it four times, in two wordings.
+three from the new drawings. The donkey calf raise stayed on its drawings then:
+the safety filter refused it four times, in two wordings.
 
 Batch 4 is one half a lift, played both ways. The hack squat began half way
 up and the rear delt machine's weights stayed in the air, so each was made
@@ -204,16 +213,94 @@ in the video because they were in three drawings: both are
 twist's card showed the middle of the twist, which the video passes with the
 hands lower, so its card is the drawing the video starts from.
 
+Batch 7 is the lifts with more than two positions and the cardio, so its
+videos are joined from parts (`form-clip.ts` has the switches). A walk, a
+climb and the pedals do not go there and back: their round is one stretch of
+a clip whose first and last frames match, played two or three times. The
+Cuban press and the clean go up in three clips and come down the same way.
+Each part is cut to where it moves, or the figure stops dead at every join.
+The battle ropes' first takes began flat, and one rope broke. The
+dead bug's near hand was the other hand in one drawing, and is
+[right](../releases/2026-12-28-dead-bug-hand/README.md) now.
+
+Batch 8 is the two deadlifts, two lifts whose first takes were wrong, and
+the six hardest. The last eight are joined from two to seven parts, but for the
+spin bike, which is one turn of its pedals, and the rope. The video model lost
+the skipping rope, so it is drawn in code, one turn a hop, over a clip of the
+figure hopping without one. Swimming's six short parts jumped at their joins,
+so it is two long halves of one stroke. The walking lunge kept swapping its
+legs until each hop said which leg is nearer to us. The get-up and the man
+maker are a chain of movements rather than a rep, so they may run past four
+seconds (`LONG_REPS` in `formMotion.test.ts`). Three more were made and
+held back when the owner saw them. The Zottman curl's weights turned without
+the hands, the muscle-up was not smooth, and the bicycle crunch twists to one
+side only, as its drawings do.
+
+Batch 9 is those three again and the last four machines. The muscle-up is one
+clip up and one down: six short ones jolted at every join, which a few stills
+do not show, so follow the head from frame to frame. The Zottman's hands turn
+with the weights once each clip waits, then rolls the wrists "like turning a
+door handle". The crunch's two sides differ since its
+[drawings](../releases/2026-12-30-crunch-arms/README.md) do. The elliptical and
+the assault bike are one whole stride and one turn of the pedals, played twice
+at 34 and 36 frames a second. The far foot blurred as it passed the near one in
+the elliptical's best take, so its second half was asked for again from the last
+good frame. The pushdown's machine was
+[redrawn](../releases/2026-12-30-pushdown-stack/README.md) first: its weights
+stood behind a cover and never moved. The filter refused the T-bar row, the
+donkey calf raise and the straight-arm pulldown once more.
+
+Batch 10 is those three. The T-bar row and the pulldown went through once they
+were [drawn from another side](../releases/2026-12-30-last-three/README.md),
+under their own names. The donkey calf raise still did not, so it is drawn in
+code from its three drawings: the heels, the calves, the pad and the weights
+move, and nothing else. The row's first take turned the arm from purple to
+white half way up, because its two drawings coloured different sides of the
+arm. So look at each purple muscle in every frame, not only at the ends, and
+say in the prompt which parts keep their colour. The pulldown was made again
+when its new drawings had left out the helping purple at the waist: set a
+redrawn exercise's colours against its list of muscles before paying for it.
+
+Batch 11 is the sled, one exercise with a push and a pull in it. Both stay on
+the spot: the push is four strides with the sled still in the picture, and the
+mat has faint lines that slide back under the planted foot, or the man looks
+like he is running into a wall. The figure fades out and in between the two
+halves while the sled and the mat stay. It runs six seconds at 60 frames a
+second, every one a frame that was drawn: frames made up in between smeared
+where the feet cross. The six
+[drawings](../releases/2026-12-30-sled/README.md) have the lines too, each
+where the video has them at that step.
+
+Batch 12 is the holds, and with it every exercise with drawings moves. A clip
+would make a hold look like reps, so the figure only breathes, 1.7 seconds in
+and 2.5 out, twice in a round: the belly, ribs and back move a few pixels and
+the hands, feet, bars and floor do not move at all. Each held drawing is bent
+in code to do it. Pack a hold with `--hold`: at the usual settings its small moves were lost between key frames,
+and the body stood still for five frames and jumped on the sixth. An even
+breath is worth measuring, since a few stills do not show that.
+
+Batch 13 is the way into three of them, which until then changed from one
+drawing to the next: the plank's knees leave the floor, the L-sit's legs rise
+and the Superman lifts off the mat. One clip each. Going round and round made
+reps of getting up, so the guide plays up into the hold once and then repeats
+one breath there, kept at the clip's end (`form-clip.ts --breath 126`); the way
+down is only seen by stepping to it, and Replay starts again. The figure rests on
+its own drawings and eases out of and into them, so some frames are made up
+between two of Google's. That smeared the sled where its feet cross. Here the
+limbs move side by side, and an L-sit frame left out and made again from the two
+beside it came out as it was drawn. Google's purple is a shade less blue than the
+drawings', so it is corrected, and the first and last frames of a move are blended
+with the drawing they leave or reach.
+
 A lift whose drawing must change first carries `blocked` with the reason,
-and `form-clips.py` refuses it. One does now: the reverse-grip cable
-pushdown, whose weight stack never moves. Every other machine and cable
-lift's stack was looked at on 24 December 2026, and rises as it should.
+and `form-clips.py` refuses it. None does now. Every machine and cable lift's
+stack was looked at on 24 December 2026, and rises as it should.
 
 `form-clips.json` lists the other 128, the most certain first, each with
 its first and last drawing, the clip's shape and a prompt each way. The
-pairs were picked by looking at the drawings (23 December 2026). Ten stay
-drawings, with the reason beside each. `formClips.test.ts` keeps the list
-whole when an exercise is added.
+pairs were picked by looking at the drawings (23 December 2026). Three are
+drawn in code and not made from prompts, with the reason beside each.
+`formClips.test.ts` keeps the list whole when an exercise is added.
 
 ```
 GEMINI_API_KEY=… python3 scripts/art/form-clips.py --out clips \
@@ -226,8 +313,8 @@ its end. Look at every clip all the same: it cannot see a face or a third
 arm. One take of the 73 lifts that are not blocked is 175 clips, about
 9 minutes of video and $36.75; of all 118, 282 clips, 14 minutes and $59.22.
 
-**Sizes.** A video is 78 to 331 KB, 201 KB on average over the first 98:
-about 26 MB for the whole library. A flipbook is 646 KB on average, and one
+**Sizes.** A video is 78 to 653 KB, 222 KB on average over the 134 there are:
+29 MB in all. A flipbook is 646 KB on average, and one
 as smooth as the video would be 1.2 to 2 MB and 60 MB in memory.
 
 The runner (`run-easy`) was made from one clip with its drawing as both the
@@ -239,10 +326,11 @@ first and last frame, looped on one stride where two frames match.
   on the Gemini API on 2026-10-22. About $0.07 a second at 720p. Tier 1
   allows 8 requests a minute and **40 a day**; the account is prepaid, and
   a 402 means the credit ran out. Run at most two at a time.
-- **The safety filter blocks the straight-arm pulldown**: drawn from
-  behind, and our figures wear nothing. Local motion interpolation between
-  its frames smears the arms. It no longer leads a day (above), so no
-  hero needs it.
+- **The safety filter refuses some views**: the straight-arm pulldown from
+  behind and the T-bar row's first drawings, as our figures wear nothing.
+  Another view of the same exercise, described as what it is, went through
+  (batch 10). What it still refuses stays a drawing or is drawn in code; never
+  word a prompt to hide what a picture shows.
 - **OpenAI is no alternative**: ChatGPT Images 2.0 makes stills only, and
   Sora's API shut down on 2026-09-24.
 - **Size**: a lift's flipbook is 0.5 to 1 MB; the 24 are about 18 MB of

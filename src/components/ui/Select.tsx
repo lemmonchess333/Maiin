@@ -31,6 +31,7 @@
 import { useState } from "react";
 import type { ReactNode, Ref, SelectHTMLAttributes } from "react";
 import { ChevronDown } from "lucide-react";
+import { QUIET_PLATE } from "@/components/ui/buttonClasses";
 import { cn } from "@/lib/utils";
 
 interface SelectProps extends Omit<
@@ -93,6 +94,57 @@ export function Select({
         aria-hidden="true"
         className="pointer-events-none absolute right-[12px] top-1/2 size-4 -translate-y-1/2 text-muted-foreground peer-disabled:opacity-50"
       />
+    </span>
+  );
+}
+
+/**
+ * The same phone picker behind a plate that says what is picked: a filter
+ * beside a search, where an outlined field would mean "type here" (§14al).
+ * It is as wide as its own words, not as its longest option, and filled
+ * once it narrows the list. The select lies over the plate unseen, so a
+ * tap, the keyboard and VoiceOver all meet the real control.
+ */
+export function SelectPlate<T extends string>({
+  value,
+  options,
+  onChange,
+  filled,
+  className,
+  "aria-label": label,
+}: {
+  value: T;
+  options: readonly T[];
+  onChange: (next: T) => void;
+  /** Something is picked: ink, as the picked chip beside it. */
+  filled: boolean;
+  className?: string;
+  "aria-label": string;
+}) {
+  return (
+    <span
+      className={cn(
+        "relative inline-flex h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-[14px] text-sm font-semibold has-[select:focus-visible]:ring-2 has-[select:focus-visible]:ring-primary",
+        filled
+          ? "bg-foreground text-background"
+          : cn(QUIET_PLATE, "text-foreground"),
+        className
+      )}
+    >
+      <span aria-hidden="true">{value}</span>
+      <ChevronDown className="size-4 shrink-0 opacity-70" aria-hidden="true" />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value as T)}
+        className="absolute inset-0 size-full cursor-pointer appearance-none text-base opacity-0"
+      >
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
     </span>
   );
 }

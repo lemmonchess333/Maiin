@@ -28,6 +28,7 @@ import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
+const { HEALTH_DATA_CONSENT_VERSION } = require("../../lib/healthConsent");
 
 const EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST;
 const suite = EMULATOR_HOST ? describe : describe.skip;
@@ -422,7 +423,7 @@ suite("configurePlan — emulator integration", () => {
           runPlan: { mode: "race_prep", raceGoal: own },
         }),
         weekSchedule: validWeekSchedule(),
-        healthDataConsent: { version: 1 },
+        healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
       },
       { auth: { uid: TEST_UID } }
     );
@@ -572,7 +573,7 @@ suite("completeOnboarding — emulator integration", () => {
           },
           programState: ps,
           weekSchedule: validWeekSchedule(),
-          healthDataConsent: { version: 1 },
+          healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
         },
         { auth: { uid: TEST_UID } }
       )
@@ -598,7 +599,7 @@ suite("completeOnboarding — emulator integration", () => {
         },
         programState: validProgramState(),
         weekSchedule: validWeekSchedule(),
-        healthDataConsent: { version: 1 },
+        healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
       },
       { auth: { uid: TEST_UID } }
     );
@@ -656,7 +657,7 @@ suite("completeOnboarding — emulator integration", () => {
         },
         programState: validProgramState(),
         weekSchedule: validWeekSchedule(),
-        healthDataConsent: { version: 1 },
+        healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
       },
       { auth: { uid: TEST_UID } }
     );
@@ -683,7 +684,7 @@ suite("completeOnboarding — emulator integration", () => {
           },
           programState: validProgramState(),
           weekSchedule: validWeekSchedule(),
-          healthDataConsent: { version: 1 },
+          healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
         },
         { auth: { uid: TEST_UID } }
       );
@@ -744,7 +745,7 @@ suite("completeOnboarding — emulator integration", () => {
         },
         programState: validProgramState(),
         weekSchedule: validWeekSchedule(),
-        healthDataConsent: { version: 1 },
+        healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
       },
       { auth: { uid: TEST_UID } }
     );
@@ -787,7 +788,7 @@ suite("completeOnboarding — emulator integration", () => {
         },
         programState: validProgramState(),
         weekSchedule: validWeekSchedule(),
-        healthDataConsent: { version: 1 },
+        healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
       },
       { auth: { uid: TEST_UID } }
     );
@@ -816,7 +817,7 @@ suite("completeOnboarding — emulator integration", () => {
       },
       programState: validProgramState(),
       weekSchedule: validWeekSchedule(),
-      healthDataConsent: { version: 1 },
+      healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
     });
     const actor = { auth: { uid: TEST_UID } };
 
@@ -863,7 +864,7 @@ suite("completeOnboarding — emulator integration", () => {
           },
           programState: validProgramState(),
           weekSchedule: validWeekSchedule(),
-          healthDataConsent: { version: 1 },
+          healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
         },
         { auth: { uid: TEST_UID } }
       )

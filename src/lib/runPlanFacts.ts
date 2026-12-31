@@ -27,6 +27,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "./dateHelpers";
+import type { DatedRun } from "@/features/program/layoffDetection";
 import { starterGoalReached } from "@/features/program/starterProgress";
 import type { PlanWeekFacts } from "./postMoments";
 import { racePlanWeek, type RacePlanWeekArgs } from "./racePlanWeek";
@@ -68,9 +69,12 @@ export interface RunPlanFacts {
   /** The plan's week it finished, for the post's moments; null when it
    *  finished none, or the plan has no week to count. */
   plan: PlanWeekFacts | null;
+  /** The planned run days still to do with this run in, by id; null while
+   *  the runs are unknown. */
+  left: ReadonlySet<string> | null;
 }
 
-const NONE: RunPlanFacts = { day: null, plan: null };
+const NONE: RunPlanFacts = { day: null, plan: null, left: null };
 
 /** Done or skipped: a planned run left nothing to do. */
 function resolved(day: ScheduledRunDay, claim: ClaimState | undefined) {
@@ -125,7 +129,12 @@ export function runPlanFacts({
     runDays.find(
       (d) => !!d.id && after.get(d.id)?.claimedSavedRunId === run.id
     ) ?? null;
-  if (!day?.date) return { day, plan: null };
+  const left = new Set(
+    runDays.flatMap((d) =>
+      d.id && !resolved(d, after.get(d.id)) ? [d.id] : []
+    )
+  );
+  if (!day?.date) return { day, plan: null, left };
 
   // The planned day's own week: a run the day after can fill Sunday's.
   const weekKey = localWeekKey(parseLocalDate(day.date));
@@ -152,9 +161,10 @@ export function runPlanFacts({
           todayKey: run.day,
         })
       : null;
-  if (count?.kind !== "plan") return { day, plan: null };
+  if (count?.kind !== "plan") return { day, plan: null, left };
   return {
     day,
+    left,
     plan: {
       week: count.week,
       weeks: count.of,
@@ -169,8 +179,8 @@ export function runPlanFacts({
  * Whether this run finished its plan (owner, 29 November 2026): the goal
  * race run (`isGoalRaceRun`, the server's rule for the race), or the run
  * that reached the starter goal, 30 minutes without stopping, whose last
- * stage it completed (`starterGoalReached`: reached with this run's day
- * among the runs, and not without it). A goal finished before is not
+ * stage it completed (`starterGoalReached`: reached with this run among the
+ * runs, and not without it), so once the runner says they ran all of it. A goal finished before is not
  * finished again. Against the whole history only, as the post's moments
  * are claimed; nothing while it is unknown.
  */
@@ -178,26 +188,25 @@ export function runPlanFinished({
   goalRace,
   profile,
   programState,
-  earlierRunDays,
-  runDay,
+  earlierRuns,
+  run,
   counts,
 }: {
   /** This run is the goal race. */
   goalRace: boolean;
   profile: Parameters<typeof starterGoalReached>[0];
   programState: Parameters<typeof starterGoalReached>[1];
-  /** The days of the runner's other saved runs; null while unknown. */
-  earlierRunDays: readonly string[] | null;
-  /** This run's day. */
-  runDay: string;
+  /** The runner's other saved runs; null while unknown. */
+  earlierRuns: readonly DatedRun[] | null;
+  run: DatedRun;
   /** A run that counts nowhere finishes nothing. */
   counts: boolean;
 }): boolean {
   if (!counts) return false;
   if (goalRace) return true;
-  if (!earlierRunDays) return false;
+  if (!earlierRuns) return false;
   return (
-    !starterGoalReached(profile, programState, earlierRunDays) &&
-    starterGoalReached(profile, programState, [...earlierRunDays, runDay])
+    !starterGoalReached(profile, programState, earlierRuns) &&
+    starterGoalReached(profile, programState, [...earlierRuns, run])
   );
 }

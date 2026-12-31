@@ -18,8 +18,6 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult,
   signInWithCredential,
   fetchSignInMethodsForEmail,
   updateProfile as updateAuthProfile,
@@ -40,9 +38,14 @@ import {
   getGoogleCredentialNative,
   getAppleSignInNative,
 } from "@/lib/nativeAuth";
-import { setErrorReportingUid } from "./errorReporting";
-import { readString, remove, writeString } from "@/lib/localStore";
-import { systemPrefersDark } from "./themePreference";
+import { captureError, setErrorReportingUid } from "./errorReporting";
+import { readString, writeString } from "@/lib/localStore";
+import {
+  applyTheme,
+  followPhoneTheme,
+  forgetTheme,
+  themeOf,
+} from "./themePreference";
 import { signedOut as setupSignedOut } from "./setupSave";
 import type { FieldValue, Timestamp } from "firebase/firestore";
 import { getDeviceTimezone, shouldUpdateTimezone } from "@/lib/captureTimezone";
@@ -130,31 +133,6 @@ async function firestore() {
    starts nothing: that person is about to see Login, which reads no
    documents. A failed load is the post-auth call's to meet again. */
 if (hasSignedInOnThisDevice()) void firestore().catch(() => {});
-
-/* ================================
-   OAUTH TRANSPORT (popup vs redirect)
-================================ */
-
-/** True on mobile browsers, where signInWithPopup is unreliable (iOS Safari
- *  storage partitioning kills the popup→opener channel) so the OAuth flows
- *  redirect instead. Desktop keeps the popup. */
-function preferAuthRedirect(): boolean {
-  if (typeof navigator === "undefined") return false;
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-}
-
-/** A popup failure that should transparently retry as a redirect (blocked /
- *  unsupported / SDK internal-error), NOT a deliberate user cancel
- *  (popup-closed-by-user) which stays silent. */
-function isRecoverablePopupError(err: unknown): boolean {
-  const code = (err as { code?: string } | null)?.code ?? "";
-  return (
-    code === "auth/popup-blocked" ||
-    code === "auth/cancelled-popup-request" ||
-    code === "auth/internal-error" ||
-    code === "auth/operation-not-supported-in-this-environment"
-  );
-}
 
 /* ================================
    USER PROFILE TYPE — decomposed into sub-interfaces
@@ -384,7 +362,9 @@ export interface UserProfilePreferences {
    *  arrives with the surfaces that show it), which is one of the reasons
    *  no Settings toggle exposes this field so far. */
   preferredDistanceUnit: "km" | "mi";
-  darkMode: boolean;
+  /** The theme picked in Settings. Absent: follows the phone, as every
+   *  account does until someone picks (lib/themePreference.ts). */
+  darkMode?: boolean;
   /** #984 "Hide the number" anti-anxiety mode. When true, the raw
    *  body-weight figure is suppressed app-wide (home WeightTile
    *  tile + Progress TrendWeight chart) and replaced with
@@ -585,7 +565,9 @@ export interface UserProfileRunning {
     sourceRunAt?: string;
     /** RUN-EV-08 two-tier consent: true while an auto-derived benchmark
      *  awaits explicit acceptance — measurement surfaces use it,
-     *  prescriptions don't (`prescriptivePaceTableFromFitness`). Cleared
+     *  prescriptions don't (`prescriptivePaceTableFromFitness`). True too on
+     *  a race the person typed as over three months old (C2, `isOldRace`),
+     *  until a newer effort takes its place. Cleared
      *  EXPLICITLY (`false`) on accept/manual save — Firestore merge writes
      *  deep-merge maps, so omitting the key would leave a stale `true`. */
     pendingConfirmation?: boolean;
@@ -739,19 +721,6 @@ export interface PublicProfile {
    HELPERS
 ================================ */
 
-function syncDarkMode(dark: boolean) {
-  const followSystem = readString("tropos-dark-mode") === "system";
-  const resolved = followSystem ? systemPrefersDark() : dark;
-  if (resolved) {
-    document.documentElement.classList.add("dark");
-  } else {
-    document.documentElement.classList.remove("dark");
-  }
-  if (!followSystem) {
-    writeString("tropos-dark-mode", String(dark));
-  }
-}
-
 /* ================================
    DEFAULT PROFILE FACTORY
 ================================ */
@@ -782,10 +751,8 @@ function createDefaultProfile(
     preferredWeightUnit: "kg",
     preferredHeightUnit: "cm",
     preferredDistanceUnit: "km",
-    // Dark is the app default — new profiles start dark unless the user
-    // later picks light in Settings (see public/init.js for the pre-React
-    // boot default that mirrors this).
-    darkMode: true,
+    // No `darkMode`: a new account follows the phone until a theme is
+    // picked in Settings (lib/themePreference.ts).
     hideWeightNumber: false,
     timezone: null,
     onboardingComplete: false,
@@ -829,9 +796,8 @@ function hydrateProfile(
     preferredDistanceUnit:
       (data.preferredDistanceUnit as UserProfile["preferredDistanceUnit"]) ??
       "km",
-    // Default the theme to dark when the field is absent (legacy/partial
-    // docs). Only an explicit stored `false` keeps a user on light.
-    darkMode: (data.darkMode as boolean) ?? true,
+    // Absent is an answer: this account follows its phone.
+    darkMode: typeof data.darkMode === "boolean" ? data.darkMode : undefined,
     hideWeightNumber: (data.hideWeightNumber as boolean) ?? false,
     timezone: (data.timezone as string | null) ?? null,
     onboardingComplete: (data.onboardingComplete as boolean) ?? false,
@@ -1071,11 +1037,7 @@ function mergeSubscriptionProfile(
 
 // Subset of UserProfile fields that also need to be mirrored onto the
 // cross-user-readable public/profile doc when they change.
-const PUBLIC_MIRRORED_FIELDS = [
-  "displayName",
-  "photoURL",
-  "athleteType",
-] as const;
+const PUBLIC_MIRRORED_FIELDS = ["photoURL", "athleteType"] as const;
 
 export interface UpdateProfileOptions {
   allowProtected?: boolean;
@@ -1097,11 +1059,18 @@ export interface UpdateProfileOptions {
  * the push release: a reminder names no one, and sign-out must not wait on a
  * chunk that will not load offline. Loaded on demand so the first chunk does
  * not carry the notifications plugin.
+ *
+ * Twice: before the account is left, and once it has been. Its hooks stay
+ * mounted until the change reaches the screen, and a pass of theirs in
+ * between sets a reminder again. The second time, `incoming` keeps what
+ * the next account has set.
  */
-async function cancelOutgoingAccountReminders(): Promise<void> {
+async function cancelOutgoingAccountReminders(
+  incoming?: string | null
+): Promise<void> {
   try {
     const { cancelAllNotifications } = await import("@/lib/notifications");
-    await cancelAllNotifications();
+    await cancelAllNotifications(incoming ? { keep: incoming } : {});
   } catch (err) {
     logger.warn(
       "[auth] could not cancel the outgoing account's reminders",
@@ -1136,23 +1105,51 @@ const WATCH_CLEANUP_RETRY_MS = 400;
  * the caller holds the account back. Stops retrying once the account
  * changes again, so a stale attempt can never bind the wrong account.
  */
-/** Firebase's half of a native sign-in, timed for the step list a failed
- *  sign-in can show (bootTrace.ts). */
-async function traceSignIn<T>(work: Promise<T>): Promise<T> {
-  const started = Date.now();
-  traceBoot("Firebase: signing in");
-  try {
-    const result = await work;
-    traceBoot(`Firebase: signed in after ${Date.now() - started} ms`);
-    return result;
-  } catch (error) {
-    const code =
-      (error as { code?: unknown })?.code ??
-      (error instanceof Error ? error.message : String(error));
-    traceBoot(
-      `Firebase: failed after ${Date.now() - started} ms (${String(code)})`
-    );
-    throw error;
+/** The waits before a sign-in the network dropped is sent again. */
+const SIGN_IN_WAITS_MS = [600, 1800];
+
+/**
+ * Firebase's half of a sign-in, sent again by itself when the network drops
+ * it, and timed for the error report (bootTrace.ts). On the iPhone the app
+ * has just come back from Google's or Apple's own screen, and the first
+ * request on a connection iOS closed meanwhile fails at once with the
+ * network fine (owner's phone, 30 December 2026).
+ */
+async function signInThroughDrops<T>(send: () => Promise<T>): Promise<T> {
+  let dropped: unknown = null;
+  for (let tries = 0; ; tries++) {
+    const started = Date.now();
+    traceBoot("Firebase: signing in");
+    try {
+      const result = await send();
+      traceBoot(`Firebase: signed in after ${Date.now() - started} ms`);
+      return result;
+    } catch (error) {
+      const code =
+        (error as { code?: unknown })?.code ??
+        (error instanceof Error ? error.message : String(error));
+      traceBoot(
+        `Firebase: failed after ${Date.now() - started} ms (${String(code)})`
+      );
+      if (code === "auth/network-request-failed") {
+        dropped = error;
+        if (tries < SIGN_IN_WAITS_MS.length) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, SIGN_IN_WAITS_MS[tries])
+          );
+          continue;
+        }
+        if (error instanceof Error)
+          captureError(error, "network", { surface: "signIn" });
+        throw error;
+      }
+      /* Apple's answer can be used once. When the dropped request did reach
+         Firebase, the next is refused as a second use, which says nothing
+         to the person: what happened is that the network dropped it. */
+      throw dropped && code === "auth/missing-or-invalid-nonce"
+        ? dropped
+        : error;
+    }
   }
 }
 
@@ -1297,23 +1294,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [user?.uid, profileUid, savedTimezone]);
 
-  // Dark mode sync — dark is the default, so a null profile (signed out /
-  // still loading) and a profile without an explicit choice both resolve dark.
-  // When local preference is "system", follow prefers-color-scheme live.
+  // The account's theme, once there is an account: until then the page stays
+  // as init.js drew it, from this device's copy of the same choice.
+  const theme = profile ? themeOf(profile.darkMode) : null;
   useEffect(() => {
-    syncDarkMode(profile?.darkMode ?? true);
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onSchemeChange = () => {
-      if (readString("tropos-dark-mode") === "system") {
-        syncDarkMode(profile?.darkMode ?? true);
-      }
-    };
-    mq.addEventListener?.("change", onSchemeChange);
-    return () => {
-      mq.removeEventListener?.("change", onSchemeChange);
-    };
-  }, [profile?.darkMode]);
+    if (theme) applyTheme(theme);
+  }, [theme]);
+  useEffect(() => followPhoneTheme(), []);
 
   // Share usage analytics (Priv1): the account's answer wins on this device.
   useAccountUsageAnalytics(profile);
@@ -1373,19 +1360,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // let go of it on a sign-out or a switch, however it came about.
       // Loaded only then, so it stays off the cold start.
       if (previousUid !== null && previousUid !== uid) {
+        void cancelOutgoingAccountReminders(uid);
         void import("./runPlacingHistory")
           .then(({ forgetPlacingHistory }) => forgetPlacingHistory())
           .catch(() => {});
-        void Promise.allSettled([
-          import("./customExercises").then((m) =>
-            m.resetCustomExercisesCache()
-          ),
-          import("./crossTraining").then((m) => m.resetCrossTrainingCache()),
-          import("./customIntervals").then((m) =>
-            m.resetCustomIntervalsCache()
-          ),
-          import("./shoeRotation").then((m) => m.resetShoeRolesCache()),
-        ]);
+        void import("./accountList")
+          .then(({ forgetAccountLists }) => forgetAccountLists())
+          .catch(() => {});
       }
       // The Watch bridge can retain an active run, pending controls and raw
       // heart rate while the web view is suspended. Clear those native values
@@ -1483,7 +1464,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               cachedDoc.data()
             );
             setProfile(cachedProfile);
-            syncDarkMode(cachedProfile.darkMode);
+            applyTheme(themeOf(cachedProfile.darkMode));
             setLoading(false);
             recordProfileReady("cache");
           }
@@ -1503,7 +1484,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const data = profileDoc.data();
             const safeProfile = hydrateProfile(firebaseUser.uid, data);
             setProfile(safeProfile);
-            syncDarkMode(safeProfile.darkMode);
+            applyTheme(themeOf(safeProfile.darkMode));
             recordProfileReady("server");
             // Boot reconciliation writes — run at most once per uid per session
             // (onAuthStateChanged fires several times per sign-in; without the
@@ -1586,10 +1567,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         );
       } else {
-        // No signed-in user (Login screen) — apply the dark default.
+        // No signed-in user (Login screen): the phone's own theme.
         setProfile(null);
         setProfileReadFailed(false);
-        syncDarkMode(true);
+        forgetTheme();
       }
 
       if (isCurrent()) {
@@ -1639,19 +1620,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ]);
       clearStoredRun(outgoingUid);
       clearWorkoutDraft(outgoingUid);
-      await Promise.allSettled([
-        import("./customExercises").then((m) => m.resetCustomExercisesCache()),
-        import("./crossTraining").then((m) => m.resetCrossTrainingCache()),
-        import("./customIntervals").then((m) => m.resetCustomIntervalsCache()),
-        import("./shoeRotation").then((m) => m.resetShoeRolesCache()),
-      ]);
       await cancelOutgoingAccountReminders();
     }, []);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
       await revokeOutgoingAccountDeviceState();
-      await signInWithEmailAndPassword(auth, email, password);
+      await signInThroughDrops(() =>
+        signInWithEmailAndPassword(auth, email, password)
+      );
       clearEmailChange();
     },
     [revokeOutgoingAccountDeviceState]
@@ -1669,7 +1646,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     batch.set(doc(db, "users", uid, "public", "profile"), {
       uid,
-      displayName: newProfile.displayName || null,
+      // The name is the server's to publish, from the account document
+      // above, once the word filter has read it (onUserNameWritten).
+      displayName: null,
       photoURL: newProfile.photoURL ?? null,
       /* photoStoragePath tracks the user's currently-active
          self-uploaded photo path so the next upload can delete the
@@ -1768,34 +1747,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const credential = await getGoogleCredentialNative();
       traceBoot("Google: account chosen");
       await revokeOutgoingAccountDeviceState();
-      const cred = await traceSignIn(signInWithCredential(auth, credential));
+      const cred = await signInThroughDrops(() =>
+        signInWithCredential(auth, credential)
+      );
       await finishOAuthSignIn(cred, "google");
       return;
     }
     const provider = new GoogleAuthProvider();
     await revokeOutgoingAccountDeviceState();
-    /* Mobile browsers block signInWithPopup — iOS Safari's storage
-       partitioning kills the popup→opener channel, so the popup throws
-       auth/internal-error (what surfaced on phones as "Sign-in is
-       temporarily unavailable"). Firebase's own guidance is redirect on
-       mobile. Since the app is served from its own authDomain
-       (…firebaseapp.com), the redirect handler is same-origin, so ITP
-       doesn't break it. Desktop keeps the popup (no full reload). The
-       redirect resolves on return via the getRedirectResult effect below. */
-    if (preferAuthRedirect()) {
-      await signInWithRedirect(auth, provider);
-      return;
-    }
-    try {
-      const cred = await signInWithPopup(auth, provider);
-      await finishOAuthSignIn(cred, "google");
-    } catch (err) {
-      if (isRecoverablePopupError(err)) {
-        await signInWithRedirect(auth, provider);
-        return;
-      }
-      throw err;
-    }
+    /* A popup on every browser, phones included. A redirect comes back with
+       nobody signed in and no error unless the page is on the auth domain:
+       browsers keep the two sites' storage apart, and the web app is on
+       GitHub Pages (the owner's iPhone, 30 December 2026: "just reloads"). */
+    const cred = await signInWithPopup(auth, provider);
+    await finishOAuthSignIn(cred, "google");
   }, [finishOAuthSignIn, revokeOutgoingAccountDeviceState]);
 
   const signInWithApple = useCallback(async () => {
@@ -1804,7 +1769,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { credential, displayName } = await getAppleSignInNative();
       traceBoot("Apple: account chosen");
       await revokeOutgoingAccountDeviceState();
-      const cred = await traceSignIn(signInWithCredential(auth, credential));
+      const cred = await signInThroughDrops(() =>
+        signInWithCredential(auth, credential)
+      );
       // The name Apple shares on the first sign-in, kept before the new
       // profile is made from the account. Never over a name it has.
       if (displayName && !cred.user.displayName) {
@@ -1821,58 +1788,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     provider.addScope("email");
     provider.addScope("name");
     await revokeOutgoingAccountDeviceState();
-    // Same mobile-popup problem as Google — redirect on mobile web.
-    if (preferAuthRedirect()) {
-      await signInWithRedirect(auth, provider);
-      return;
-    }
-    try {
-      const cred = await signInWithPopup(auth, provider);
-      await finishOAuthSignIn(cred, "apple");
-    } catch (err) {
-      if (isRecoverablePopupError(err)) {
-        await signInWithRedirect(auth, provider);
-        return;
-      }
-      throw err;
-    }
+    const cred = await signInWithPopup(auth, provider);
+    await finishOAuthSignIn(cred, "apple");
   }, [finishOAuthSignIn, revokeOutgoingAccountDeviceState]);
-
-  /* Complete a mobile-web OAuth redirect. signInWithRedirect navigates the
-     page away; on return the SDK restores the pending credential here. New
-     users get their profile doc created via finishOAuthSignIn exactly like
-     the popup path (onAuthStateChanged only READS a profile — it would set
-     null for a brand-new OAuth user whose doc doesn't exist yet). Runs once
-     on mount; a null result means there was no pending redirect.
-
-     Not inside the iPhone app: it signs in natively (nativeAuth.ts) and
-     never redirects, and its Auth has no popup/redirect resolver
-     (firebaseApp.ts), so asking throws auth/argument-error on every
-     launch, which errorReporting then files as a real error. */
-  useEffect(() => {
-    if (isNativePlatform()) return;
-    let cancelled = false;
-    getRedirectResult(auth)
-      .then((result) => {
-        if (cancelled || !result) return;
-        const method =
-          result.providerId && result.providerId.includes("apple")
-            ? "apple"
-            : "google";
-        return finishOAuthSignIn(result, method);
-      })
-      .catch((err) => {
-        traceBoot(
-          `Redirect result: ${err instanceof Error ? err.message : String(err)}`
-        );
-        logger.error("[AuthProvider] OAuth redirect sign-in failed", err);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // finishOAuthSignIn is a stable useCallback, so this still fires once
-    // per app boot — but the dependency is now declared, not suppressed.
-  }, [finishOAuthSignIn]);
 
   const resetPassword = useCallback(async (email: string) => {
     /* Routed through the server callable, NOT the client
@@ -1934,12 +1852,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Nor that the analytics line was shown: the next person has not met
     // it, so nothing goes to Google until they do.
     forgetAnalyticsNoticeShown();
-    // Reset to the DARK default so the next user starts dark unless their
-    // Firestore profile explicitly says light. (Clearing the stored key lets
-    // init.js / the next profile load own the value; the signed-out auth
-    // listener also re-applies the dark default.)
-    document.documentElement.classList.add("dark");
-    remove("tropos-dark-mode");
+    // Nor the theme they picked: the next person starts on the phone's own.
+    forgetTheme();
     if (clearCache) reloadToClearFirestoreCache();
   }, [revokeOutgoingAccountDeviceState]);
 
@@ -1982,17 +1896,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else if (remove.includes(key)) {
           publicPatch[key] = null;
         }
-      }
-      /* When displayName is in the patch, also write displayNameLower —
-       a normalised lowercase mirror used by searchUsers for case-
-       insensitive prefix matching. Without this field, searches like
-       "myl" for "Myles" miss because Firestore's range queries are
-       case-sensitive. The public profile gets the field written
-       alongside displayName so the two are committed atomically. */
-      if ("displayName" in writeData) {
-        const dn = (writeData as Record<string, unknown>)["displayName"];
-        publicPatch["displayNameLower"] =
-          typeof dn === "string" ? dn.toLowerCase() : null;
       }
 
       // PR G (audit P1 #7): returns `{ ok }` so callers can revert
@@ -2060,7 +1963,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!prev || prev.uid !== writeUid) return prev;
           const updated = { ...prev, ...data };
           for (const key of remove) delete updated[key];
-          if ("darkMode" in data) syncDarkMode(updated.darkMode);
           return updated;
         });
 

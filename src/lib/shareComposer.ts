@@ -20,7 +20,8 @@
  * is mounted once at app root.
  */
 
-import { readJson, writeJson } from "@/lib/localStore";
+import { readStoredArray, remove, writeJson } from "@/lib/localStore";
+import type { RouteCoordinate } from "@/lib/routeSegments";
 import type { ShareSource } from "@/lib/sessionDelete";
 
 export type ShareType = "workout" | "run";
@@ -36,15 +37,27 @@ export type ShareType = "workout" | "run";
  *  device's saved "crews" answer reads, and moves, as "followers".) */
 export type ShareVisibility = "followers" | "public";
 
+/** The route a post will carry, as the share sheet draws it. */
+export interface PostRoute {
+  /** The post's own 20 points: what the card draws with no map. */
+  routePreview: RouteCoordinate[];
+  /** The same shared route at the map's resolution. */
+  mapLine: RouteCoordinate[];
+  /** What the post keeps back, for the sheet to say: the metres cut off
+   *  each end (0 for none), or all of it, because the privacy settings
+   *  could not be read. */
+  hidden: number | "all";
+}
+
 export interface ActivityPreview {
   type: ShareType;
   /** e.g. "Push Day" or "Morning run" */
   title: string;
   /** Short stat line, e.g. ["1h 12m", "12,840kg volume"] */
   meta: string[];
-  /** Redacted coordinates, identical to the eventual post; never raw GPS. */
-  routePreview?: import("./routeSegments").RouteCoordinate[];
-  routePrivacyNote?: string;
+  /** Redacted coordinates, identical to the eventual post; never raw GPS.
+   *  None for a session with no trace. */
+  route?: PostRoute;
 }
 
 export interface ShareDecision {
@@ -59,20 +72,30 @@ interface SheetState {
   /** uid of the session that opened the composer. The sheet saves "Make
    *  this my default" only while that account is the one signed in. */
   uid: string | null;
+  /** The answer given, while its post is on its way: the sheet keeps it lit
+   *  until the post is in, then ticks it. Null before an answer. */
+  sending: ShareVisibility | null;
+  /** The post is in (or in the offline queue). */
+  sent: boolean;
 }
 
-let state: SheetState = {
+const CLOSED: SheetState = {
   open: false,
   type: null,
   preview: null,
   uid: null,
+  sending: null,
+  sent: false,
 };
+let state: SheetState = CLOSED;
 let resolveCb: ((decision: ShareDecision | null) => void) | null = null;
 const listeners = new Set<(s: SheetState) => void>();
 
 function emit() {
   for (const l of listeners) l(state);
 }
+
+export const shareComposerState = () => state;
 
 export function subscribeShareComposer(listener: (s: SheetState) => void) {
   listeners.add(listener);
@@ -91,7 +114,7 @@ export function compose(
   uid: string,
   preview: ActivityPreview
 ): Promise<ShareDecision | null> {
-  state = { open: true, type: preview.type, preview, uid };
+  state = { ...CLOSED, open: true, type: preview.type, preview, uid };
   emit();
   return new Promise((resolve) => {
     resolveCb = resolve;
@@ -100,17 +123,35 @@ export function compose(
 
 /**
  * Called by the sheet UI when the user picks an action. `decision === null`
- * means "Don't share this one". Saving the choice as the default ("Make
- * this my default") is the sheet's to do: the default lives on the
- * account, which only React code can write.
+ * means "Don't share", and closes the sheet. An audience leaves it open
+ * while the post goes out (`composeSettled`). Saving the choice as the
+ * default ("Every run from now on") is the sheet's to do: the default lives
+ * on the account, which only React code can write.
  */
 export function resolveCompose(decision: ShareDecision | null): void {
-  if (resolveCb) {
-    const cb = resolveCb;
-    resolveCb = null;
-    cb(decision);
-  }
-  state = { open: false, type: null, preview: null, uid: null };
+  const cb = resolveCb;
+  resolveCb = null;
+  state =
+    cb && decision
+      ? { ...state, sending: decision.visibility, sent: false }
+      : CLOSED;
+  emit();
+  cb?.(decision);
+}
+
+/** What became of the post the sheet is waiting on: in, and the sheet ticks
+ *  its answer before it goes; or not, and it goes at once, for the finish
+ *  screen to say so. */
+export function composeSettled(posted: boolean): void {
+  if (!state.sending) return;
+  state = posted ? { ...state, sent: true } : CLOSED;
+  emit();
+}
+
+/** Closes the sheet once its answer has been seen. The post is not its to
+ *  stop: Undo is on the finish screen. */
+export function closeCompose(): void {
+  state = CLOSED;
   emit();
 }
 
@@ -142,8 +183,8 @@ export interface PendingShare {
 }
 
 function readQueue(): PendingShare[] {
-  const parsed = readJson<unknown>(QUEUE_KEY, null);
-  if (!Array.isArray(parsed)) return [];
+  const parsed = readStoredArray(QUEUE_KEY);
+  if (!parsed) throw new Error("Could not read pending shares.");
   return parsed.filter(
     (item): item is PendingShare =>
       item != null &&
@@ -153,7 +194,10 @@ function readQueue(): PendingShare[] {
 }
 
 function writeQueue(items: PendingShare[]) {
-  writeJson(QUEUE_KEY, items);
+  // Removing the last entry still works when the storage quota is full.
+  if (items.length === 0 && remove(QUEUE_KEY)) return;
+  if (!writeJson(QUEUE_KEY, items))
+    throw new Error("Could not save pending shares.");
 }
 
 function isFor(item: PendingShare, uid: string, source: ShareSource): boolean {
@@ -175,6 +219,9 @@ const sending = new Map<string, Promise<string | null>>();
 /** Posts the drain has sent in this app session, by session: the id it was
  *  passed back, so an Undo after the drain can delete the post by id. */
 const sent = new Map<string, string>();
+/** If Undo cannot be persisted, keep this app's drain from posting the item
+ *  on reconnect while the finish screen offers a retry. */
+const pendingUndo = new Set<string>();
 
 export function enqueueShare(
   uid: string,
@@ -187,9 +234,6 @@ export function enqueueShare(
   const items = source
     ? readQueue().filter((item) => !isFor(item, uid, source))
     : readQueue();
-  // A new post for the session: one the drain sent earlier is not the one
-  // an Undo of this queued post means.
-  if (source) sent.delete(sessionKey(uid, source));
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   items.push({
     id,
@@ -199,17 +243,26 @@ export function enqueueShare(
     ...(source ? { source } : {}),
   });
   writeQueue(items);
+  // Only a committed replacement supersedes an earlier post or Undo.
+  if (source) {
+    const key = sessionKey(uid, source);
+    sent.delete(key);
+    pendingUndo.delete(key);
+  }
 }
 
 /** Drops a session's pending post (the finish screen's Undo while offline).
  *  False when there was none: the queue drained first, or the drain is
  *  sending it now (see `withdrawQueuedShare`). */
 export function cancelQueuedShare(uid: string, source: ShareSource): boolean {
+  const key = sessionKey(uid, source);
+  pendingUndo.add(key);
   const items = readQueue();
   const kept = items.filter((item) => !isFor(item, uid, source));
-  if (kept.length === items.length) return false;
-  writeQueue(kept);
-  return true;
+  const found = kept.length !== items.length;
+  if (found) writeQueue(kept);
+  pendingUndo.delete(key);
+  return found;
 }
 
 export function getQueueLength(uid?: string): number {
@@ -293,13 +346,15 @@ async function drainOnce(
 ): Promise<void> {
   const mine = readQueue().filter((item) => item.uid === uid);
   for (const item of mine) {
+    const key = item.source ? sessionKey(uid, item.source) : null;
+    if (key && pendingUndo.has(key)) continue;
     const queue = readQueue();
-    if (!queue.some((q) => q.id === item.id)) continue;
+    const kept = queue.filter((q) => q.uid !== uid || q.id !== item.id);
+    if (kept.length === queue.length) continue;
     // Out of the queue before the request goes, so an Undo while the post
     // is on its way cannot find it there and report it cancelled, and an
     // app closed mid-request cannot send it a second time from the queue.
-    writeQueue(queue.filter((q) => q.id !== item.id));
-    const key = item.source ? sessionKey(uid, item.source) : null;
+    writeQueue(kept);
     let settle: (activityId: string | null) => void = () => {};
     if (key) {
       sending.set(
@@ -322,8 +377,10 @@ async function drainOnce(
       if (!source || !current.some((q) => isFor(q, uid, source))) {
         writeQueue([...current, item]);
       }
+    } finally {
+      // A storage failure during requeue must not leave Undo waiting forever.
+      if (key) sending.delete(key);
+      settle(activityId);
     }
-    if (key) sending.delete(key);
-    settle(activityId);
   }
 }

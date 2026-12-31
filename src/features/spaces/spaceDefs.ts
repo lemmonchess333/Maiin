@@ -80,7 +80,9 @@ export interface SpaceEventInfo {
   city: string;
   /** ISO country code for browsing; UK nations share GB. */
   countryCode: RaceCountryCode;
-  /** Emoji flag rendered beside the city (Runna's card anatomy). */
+  /** Emoji flag rendered beside the city (Runna's card anatomy): the
+   *  country's, as the Location filter draws it, so every UK race has the
+   *  UK flag and one city never has two. */
   countryFlag: string;
   /** Only set where the official site states it — never inferred. */
   elevation?: "flat" | "rolling" | "hilly";
@@ -290,7 +292,7 @@ export const SPACE_DEFS: SpaceDef[] = [
       distance: "marathon",
       city: "Edinburgh",
       countryCode: "GB",
-      countryFlag: "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+      countryFlag: "🇬🇧",
       websiteUrl: "https://www.edinburghmarathon.com",
       entryUrl: "https://www.edinburghmarathon.com/marathon",
     },
@@ -361,7 +363,7 @@ export const SPACE_DEFS: SpaceDef[] = [
       distance: "half",
       city: "Cardiff",
       countryCode: "GB",
-      countryFlag: "🏴󠁧󠁢󠁷󠁬󠁳󠁿",
+      countryFlag: "🇬🇧",
       elevation: "flat",
       websiteUrl: "https://www.cardiffhalfmarathon.co.uk",
       entryUrl: "https://www.cardiffhalfmarathon.co.uk/take-part/register/",
@@ -483,7 +485,7 @@ export const SPACE_DEFS: SpaceDef[] = [
       distance: "marathon",
       city: "Inverness",
       countryCode: "GB",
-      countryFlag: "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+      countryFlag: "🇬🇧",
       websiteUrl: "https://www.lochnessmarathon.com/event/loch-ness-marathon/",
       entryUrl: "https://caledoniangroupevents.co.uk/loch-ness-marathon",
       entryDomains: ["caledoniangroupevents.co.uk"],
@@ -501,7 +503,7 @@ export const SPACE_DEFS: SpaceDef[] = [
       distance: "marathon",
       city: "Newport",
       countryCode: "GB",
-      countryFlag: "🏴󠁧󠁢󠁷󠁬󠁳󠁿",
+      countryFlag: "🇬🇧",
       websiteUrl: "https://newportwalesmarathon.co.uk/",
       entryUrl: "https://newportwalesmarathon.co.uk/register-marathon/",
     },
@@ -940,7 +942,7 @@ export const SPACE_DEFS: SpaceDef[] = [
       distance: "5k",
       city: "Edinburgh",
       countryCode: "GB",
-      countryFlag: "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+      countryFlag: "🇬🇧",
       websiteUrl: "https://www.edinburghmarathon.com/5k",
       entryUrl: "https://www.edinburghmarathon.com/5k",
     },
@@ -957,7 +959,7 @@ export const SPACE_DEFS: SpaceDef[] = [
       distance: "5k",
       city: "Inverness",
       countryCode: "GB",
-      countryFlag: "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+      countryFlag: "🇬🇧",
       websiteUrl:
         "https://caledoniangroupevents.co.uk/loch-ness-marathon/event/river-ness-5k",
       entryUrl:
@@ -1186,7 +1188,7 @@ export const SPACE_DEFS: SpaceDef[] = [
       dateKey: "2027-06-19",
       distance: "ultra",
       distanceKm: 100,
-      city: "West Dean, South Downs",
+      city: "West Dean",
       countryCode: "GB",
       countryFlag: "🇬🇧",
       websiteUrl: "https://www.thresholdtrailseries.com/race-to-the-king/",

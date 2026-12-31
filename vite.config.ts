@@ -7,8 +7,14 @@ import {
   shrinkHeroMotionSheets,
 } from "./scripts/art/shrink-form-frames.ts";
 import { universalLinksPlugin } from "./scripts/ios/universal-links.ts";
-import { firstPaintFontPreloads } from "./scripts/first-paint-fonts.ts";
+import {
+  FIRST_PAINT_FONTS,
+  WEBSITE_FIRST_PAINT_FONTS,
+  firstPaintFontPreloads,
+} from "./scripts/first-paint-fonts.ts";
 import { websiteEntryPlugin } from "./scripts/website/websiteEntry.ts";
+import { previewNoindexPlugin } from "./scripts/preview-noindex.ts";
+import { openSourceLicencesPlugin } from "./scripts/open-source-licences.ts";
 
 const isCapacitor = process.env.CAPACITOR_BUILD === "true";
 // Firebase Hosting serves troposfit.com from the domain root. Since App1 Q52
@@ -16,6 +22,10 @@ const isCapacitor = process.env.CAPACITOR_BUILD === "true";
 // HOSTING_TARGET=firebase for the root-based website (websiteEntryPlugin).
 // GitHub Pages serves the whole app under /Maiin/, the development surface.
 const isFirebaseHosting = process.env.HOSTING_TARGET === "firebase";
+/** This build is the website, not the app. */
+const isWebsite = isFirebaseHosting && !isCapacitor;
+/** This build is the app on GitHub Pages, the public preview. */
+const isPagesPreview = !isFirebaseHosting && !isCapacitor;
 
 /**
  * Plugin that emits `dist/TROPOS_E2E_BUILD_DO_NOT_DEPLOY` whenever
@@ -107,7 +117,11 @@ function firstPaintFontsPlugin(): Plugin {
     transformIndexHtml: {
       order: "post",
       handler(_html, ctx) {
-        return firstPaintFontPreloads(Object.keys(ctx.bundle ?? {}), base);
+        return firstPaintFontPreloads(
+          Object.keys(ctx.bundle ?? {}),
+          base,
+          isWebsite ? WEBSITE_FIRST_PAINT_FONTS : FIRST_PAINT_FONTS
+        );
       },
     },
   };
@@ -184,6 +198,11 @@ function telemetryMeterPlugin(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: isCapacitor || isFirebaseHosting ? "/" : "/Maiin/",
   define: {
+    // The browser bundle has no tour entry point. A signed app still has
+    // to identify itself as TestFlight at runtime before the tour loads.
+    "import.meta.env.TROPOS_NATIVE_REVISION": JSON.stringify(
+      isCapacitor ? process.env.GITHUB_SHA?.slice(0, 8) || "local" : ""
+    ),
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version || "1.1.0"),
     // The e2e build sells, as production does, so the specs see the paywall
     // with its prices and buttons: a build without the website's RevenueCat
@@ -199,14 +218,13 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     releaseDebugTokenGuard(),
     telemetryMeterPlugin(),
-    universalLinksPlugin(
-      process.env.IOS_APP_ID_PREFIX,
-      isFirebaseHosting && !isCapacitor
-    ),
+    universalLinksPlugin(process.env.IOS_APP_ID_PREFIX, isWebsite),
     // troposfit.com is the website, not the app (App1 Q52): the Hosting
     // build's index.html is website.html. Pages and the iPhone app keep
     // the app's index.html.
-    websiteEntryPlugin(import.meta.dirname, isFirebaseHosting && !isCapacitor),
+    websiteEntryPlugin(import.meta.dirname, isWebsite),
+    previewNoindexPlugin(isPagesPreview),
+    openSourceLicencesPlugin(import.meta.dirname, !isWebsite),
     shrinkFormFramesPlugin(),
     firstPaintFontsPlugin(),
     react(),
@@ -271,7 +289,7 @@ export default defineConfig(({ mode }) => ({
             // fetches without moving any lazy code onto the critical path.
             {
               name: "core-runtime",
-              test: (id) => CORE_RUNTIME_RE.test(id),
+              test: (id: string) => CORE_RUNTIME_RE.test(id),
               priority: 14,
               debugName: "cold-start core runtime",
             },
@@ -279,7 +297,8 @@ export default defineConfig(({ mode }) => ({
             // stay strictly inside vendor / lucide-icons / core-runtime /
             // ui-primitives (zero outgoing edges to feature chunks → zero cycles).
             {
-              name: (id, ctx) => sharedAppChunkFor(id, ctx, "ui"),
+              name: (id: string, ctx: MinimalChunkingContext) =>
+                sharedAppChunkFor(id, ctx, "ui"),
               priority: 13,
               minShareCount: 2,
               debugName: "leaf shared UI primitives",
@@ -288,17 +307,30 @@ export default defineConfig(({ mode }) => ({
             // closure stays inside vendor / lucide-icons / core-runtime /
             // app-leaf (zero outgoing edges to ungrouped chunks → zero cycles).
             {
-              name: (id, ctx) => sharedAppChunkFor(id, ctx, "app"),
+              name: (id: string, ctx: MinimalChunkingContext) =>
+                sharedAppChunkFor(id, ctx, "app"),
               priority: 12,
               minShareCount: 2,
               debugName: "leaf shared app helpers",
             },
-          ],
+          ].filter(
+            (group) => !isWebsite || !APP_ONLY_GROUPS.has(group.debugName)
+          ),
         },
       },
     },
   },
 }));
+
+/** The groups tuned to what the app's cold start and its tabs share. On the
+ *  website they put the map library and the app's helpers in every page's
+ *  first script for one or two pages' sake, so there the bundler places
+ *  those modules itself. */
+const APP_ONLY_GROUPS: ReadonlySet<string> = new Set([
+  "cold-start core runtime",
+  "leaf shared UI primitives",
+  "leaf shared app helpers",
+]);
 
 /** The chunk a module is pinned to, or undefined to let Rolldown place it.
  *  Only packages are pinned: the app's own code follows its imports. */
@@ -367,15 +399,17 @@ function chunkFor(id: string) {
 }
 
 const CORE_RUNTIME_RE =
-  /\/src\/(?:lib\/(?:analyticsClient|analyticsProvider|analyticsRedaction|appCheck|appCheckNative|authLaunch|bootTrace|firebaseApp|firebaseConfig|lifecycleAnalytics|localStore|logger|nativeAuth|platform|toast|toastDurations|usageAnalytics|utils|weightUnits)|components\/ui\/buttonClasses)\.[tj]sx?$/;
+  /\/src\/(?:lib\/(?:analyticsClient|analyticsProvider|analyticsRedaction|appCheck|appCheckNative|authLaunch|bootTrace|deviceRegion|firebaseApp|firebaseConfig|lifecycleAnalytics|localStore|logger|nativeAuth|platform|toast|toastDurations|usageAnalytics|utils|weightUnits)|components\/ui\/buttonClasses)\.[tj]sx?$/;
 
 const SAFE_EXTERNAL_LEAF_RE =
   /node_modules\/(?:react|react-dom|react-router|react-router-dom|scheduler|clsx|tailwind-merge|lucide-react|sonner|react-is|tiny-invariant|use-sync-external-store)\//;
 
 // The flight's files are shared by its two screens and by nothing the launch
-// needs, so they travel with the flight (25 December 2026).
+// needs, so they travel with the flight (25 December 2026). The everyday foods
+// and their weights travel with the typed-meal reader, the one thing that
+// reads them: here they would load with nearly every screen.
 const EXCLUDED_LEAF_RE =
-  /\/src\/(?:lib\/(?:anatomyFigure|bodyRig|exercises|formArtCutouts|formMotion|releasedFormPlacards|foodDatabase|nlFoodParser|workoutTemplates|programEngine|spaceDefs|routeMapImage|basemap|maplibreWorker|auth|firebase|flyover|flyoverStyle|finishFlight)|hooks\/useFlightClock|components\/ui\/BottomSheet)\b/;
+  /\/src\/(?:lib\/(?:anatomyFigure|bodyRig|exercises|formArtCutouts|formMotion|releasedFormPlacards|foodDatabase|nlFoodParser|everydayFoods|foodMeasures|workoutTemplates|programEngine|spaceDefs|routeMapImage|basemap|maplibreWorker|auth|firebase|flyover|flyoverStyle|finishFlight)|hooks\/useFlightClock|components\/ui\/BottomSheet)\b/;
 
 interface MinimalModuleInfo {
   isEntry?: boolean;

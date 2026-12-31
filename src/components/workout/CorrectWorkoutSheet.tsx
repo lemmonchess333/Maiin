@@ -10,7 +10,8 @@ import {
 } from "@/lib/workoutCorrection";
 import { createWorkoutCompletionId } from "@/hooks/useWorkoutDraft";
 import { toast } from "@/lib/toast";
-import { liftUnitLabel, loadIn, type LiftUnit } from "@/lib/liftLoad";
+import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
+import { isDecimalTyping, readDecimal } from "@/lib/decimalText";
 import { kitLoadIn, kitLoadToKg } from "@/features/program/loadSteps";
 
 export default function CorrectWorkoutSheet({
@@ -57,7 +58,9 @@ export default function CorrectWorkoutSheet({
   const number = (value: string) => (value.trim() ? Number(value) : NaN);
   const changed =
     minutes !== shownMinutes ||
-    notes.some((text, i) => text.trim() !== (workout.exercises[i].notes ?? "").trim()) ||
+    notes.some(
+      (text, i) => text.trim() !== (workout.exercises[i].notes ?? "").trim()
+    ) ||
     sets.some((row, i) =>
       row.some(
         (set, j) =>
@@ -79,7 +82,7 @@ export default function CorrectWorkoutSheet({
             set.weight === shown[i][j]
               ? workout.exercises[i].sets[j].weightKg
               : kitLoadToKg(
-                  number(set.weight),
+                  readDecimal(set.weight) ?? NaN,
                   unit,
                   workout.exercises[i].exerciseId
                 ),
@@ -171,7 +174,7 @@ export default function CorrectWorkoutSheet({
             value={minutes}
             disabled={saving}
             onChange={(event) => setMinutes(event.target.value)}
-            className="ds-input min-h-11 mt-1 w-full font-mono tabular-nums"
+            className="ds-input min-h-11 mt-1 w-full"
           />
         </label>
         {workout.exercises.map((exercise, i) => (
@@ -189,26 +192,25 @@ export default function CorrectWorkoutSheet({
                   className="text-xs text-muted-foreground"
                   htmlFor={`correction-${i}-${j}-weight`}
                 >
-                  Set <span className="font-mono tabular-nums">{j + 1}</span>{" "}
-                  weight ({liftUnitLabel(unit)})
+                  Set {j + 1} weight ({liftUnitLabel(unit)})
                   <input
                     id={`correction-${i}-${j}-weight`}
-                    type="number"
-                    min="0"
-                    max={Math.floor(loadIn(500, unit))}
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
                     value={set.weight}
-                    onChange={(event) =>
-                      change(i, j, "weight", event.target.value)
-                    }
-                    className="ds-input min-h-11 mt-1 w-full font-mono tabular-nums"
+                    onChange={(event) => {
+                      if (isDecimalTyping(event.target.value))
+                        change(i, j, "weight", event.target.value);
+                    }}
+                    className="ds-input min-h-11 mt-1 w-full"
                   />
                 </label>
                 <label
                   className="text-xs text-muted-foreground"
                   htmlFor={`correction-${i}-${j}-reps`}
                 >
-                  Set <span className="font-mono tabular-nums">{j + 1}</span>{" "}
+                  Set {j + 1}{" "}
                   {exercise.repUnit === "seconds" ? "seconds" : "reps"}
                   <input
                     id={`correction-${i}-${j}-reps`}
@@ -219,7 +221,7 @@ export default function CorrectWorkoutSheet({
                     onChange={(event) =>
                       change(i, j, "reps", event.target.value)
                     }
-                    className="ds-input min-h-11 mt-1 w-full font-mono tabular-nums"
+                    className="ds-input min-h-11 mt-1 w-full"
                   />
                 </label>
               </div>

@@ -19,6 +19,8 @@ import { afterStepOffer } from "./bodyweightSteps";
 import { keptSwap, type SessionSwap } from "./sessionSwap";
 import type { SessionSuperset } from "./superset";
 
+import { withCalfRaiseChoice } from "./calfRaise";
+import { legCaution, legWork } from "./painAdjustedLift";
 import { loadsTheLegs } from "./easierToday";
 import { plannedSupersets } from "./planSupersets";
 import { WELCOME_BACK_DAYS } from "./liftLayoff";
@@ -267,7 +269,8 @@ export function applySessionProgression(
     ex: T
   ): T => (returning ? withoutMisses(ex) : ex);
   const settings = state.settings ?? DEFAULT_PROGRAM_SETTINGS;
-  return {
+  // A swap kept in the plan can be the calf raise's.
+  return withCalfRaiseChoice(state, {
     ...state,
     workouts: state.workouts.map((day, index) =>
       index !== dayIndex
@@ -332,6 +335,16 @@ export function applySessionProgression(
                 baseline.sets
               );
               if (!read) return swap ? start : legacy ? baseline : stored;
+              // Pain-adjusted work is deliberately below target. Freeze
+              // the planned slot, including its failure count and next load.
+              const pause = state.runPlan?.pause;
+              if (
+                pause &&
+                pause.since <= session.date &&
+                legCaution(pause.kind) &&
+                legWork(start)
+              )
+                return swap ? start : stored;
               // An easier session's weights are lighter by design, and a
               // lighter week's sessions are easy by design: either can move
               // a weight up, never down, and says nothing else (Lift4 (8)).
@@ -418,5 +431,41 @@ export function applySessionProgression(
             }),
           }
     ),
+  });
+}
+
+/**
+ * Where each of today's swaps would start in the plan if Finish kept it, by
+ * its place in the session: the lift, at the weight and reps the next
+ * session opens with. It is the step the save itself takes
+ * (`applySessionProgression`), run on the session's own copy of the day, so
+ * what the question says is what the plan then holds.
+ */
+export function keptSwapStarts(
+  plan: Pick<ProgramState, "settings" | "currentPhase">,
+  session: SessionProgression
+): Map<number, ProgramExercise> {
+  const { prescription } = session;
+  const swaps = prescription.swaps ?? [];
+  const day = {
+    dayName: prescription.dayName ?? "",
+    exercises: prescription.progressionBaseline,
   };
+  const after = applySessionProgression(
+    { ...plan, workouts: [day] } as unknown as ProgramState,
+    0,
+    {
+      ...session,
+      prescription: {
+        ...prescription,
+        swaps: swaps.map((swap) => ({ ...swap, keep: true })),
+      },
+    }
+  );
+  return new Map(
+    swaps.flatMap(({ index }) => {
+      const kept = after.workouts[0].exercises[index];
+      return kept ? [[index, kept] as const] : [];
+    })
+  );
 }

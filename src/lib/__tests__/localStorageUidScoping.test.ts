@@ -64,8 +64,12 @@ const DEVICE_SCOPED: Record<string, string> = {
   "tropos.food.proHintDismissed":
     "FoodProHint's dismiss: the line that says photo logging is part of Pro, Food's Pro offer when no personal target is due. A device choice like the ring mode — the gate itself is re-read from the account's tier on every render, so a second account on the phone loses one line of text, not the gate",
   tropos_fcm_device_tokens: "the push token IS the device identity",
+  "tropos.liveActivities.hideLiftDetails":
+    "The Lock Screen and rest alert privacy switch belongs to this phone, just like Live Activities. Hiding details applies to every account on it.",
   "tropos.liveActivities.off":
     "the Live Activities switch (Wid2 call 6): the Lock Screen and the Dynamic Island are this phone's, as iOS's own switch for the app is, so a second account on the phone keeps the phone's choice",
+  "tropos.haptics.off":
+    "the Haptics choice: how much this phone buzzes is the phone's own, as its ringer switch is, so a second account on it keeps the phone's choice",
   "tropos.usageAnalytics.off":
     "Share usage analytics as this device was last told (Priv1 call 2), read at launch before any account has loaded so a device that turned Google Analytics off sends nothing; the signed-out screens read it too, and a signed-in account's own answer overwrites it as its profile loads",
   "tropos.run.bgGrantNoteDismissed":
@@ -78,8 +82,6 @@ const DEVICE_SCOPED: Record<string, string> = {
     "a capture spec's switch that turns the first-visit guide on in an automated browser, planted before the account it films exists; the app only reads it",
   "tropos-health-runs-sample":
     "a capture spec's switch that shows the web's sample of runs from Apple Health in an automated browser (healthRunSample.ts), planted before the account it films exists; the app only reads it",
-  "tropos-step-details":
-    "a developer's switch that shows the iPhone-only step list (StepDetails) on the web preview too; a device's setting for the preview loop, about no account, and the app only reads it",
   "tropos.onboarding.draft.signedOut":
     "setup's answers given before there is an account (A6): Save your plan makes the account at setup's end, so they belong to no uid until then; they move to the new account's own key the moment it exists, and are dropped when the account already has a plan, when any other account appears, on sign-out, and after two days (signedOutDraft.ts)",
   "tropos.setupSave":
@@ -142,7 +144,7 @@ const IMPORTS_DOOR = /from\s+["'][^"']*\/localStore["']/;
  * type-argument group keeps `readJson<unknown>(key, …)` in.
  */
 const DOOR_CALL =
-  /(?<![.\w])(readString|writeString|readJson|writeJson|remove)(?:<[^>]*>)?\(\s*([^,)]+)/g;
+  /(?<![.\w])(readStoredArray|readStringChecked|readString|writeString|readJson|writeJson|remove)(?:<[^>]*>)?\(\s*([^,)]+)/g;
 
 interface Site {
   site: string;
@@ -200,7 +202,7 @@ describe("localStorage keys are uid-scoped", () => {
   });
 
   it("the door is imported under its own names — an alias would blind the scan", () => {
-    /* `DOOR_CALL` matches the five function names literally. `import { remove
+    /* `DOOR_CALL` matches the function names literally. `import { remove
        as rm }` would call storage under a name the scan never sees, and every
        key passed that way would go unjudged. */
     const aliased: string[] = [];

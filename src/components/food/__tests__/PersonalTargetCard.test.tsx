@@ -82,6 +82,24 @@ describe("PersonalTargetOffer (whole-app grill Q49, Q71, Q87)", () => {
     expect(screen.queryByText(/7 days/)).toBeNull();
   });
 
+  it("starts Pro from the target now, not from one read off part-logged days", () => {
+    h.profile = {
+      targetCalories: 2500,
+      sex: "male",
+      age: 32,
+      heightCm: 180,
+      weightKg: 82,
+      adaptiveCapState: {
+        lastApplied: 1450,
+        lastAppliedAt: "2026-01-01T00:00:00.000Z",
+        maintenance: 1000,
+      },
+    };
+    // 150 from 1,450, so this once read "Pro switches you to it today".
+    renderOffer(1600, 2500);
+    expect(screen.getByText(/^Pro moves you to it, at most 150/)).toBeVisible();
+  });
+
   it("offers the plans when the App Store says the trial is used", () => {
     h.store = { monthly: "ineligible", yearly: "ineligible" };
     renderOffer();

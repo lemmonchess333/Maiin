@@ -16,8 +16,7 @@
  *
  * Writes src/lib/formMotion.data.ts. --review draws every lift's six
  * frames over the moving frames chosen for them: look at it before
- * committing. One that shows another angle or another range than the
- * guide's frames is in KEEPS_FRAMES, and its guide goes on as before.
+ * committing.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -32,13 +31,41 @@ import { formatGenerated } from "./format-generated";
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const { values } = parseArgs({ options: { review: { type: "string" } } });
 
-/** Clips that show the lift another way than its guide does. Playing
- *  one between the other's stills would turn the lifter round, or teach a
- *  range the steps under it do not describe. */
-const KEEPS_FRAMES: Readonly<Record<string, string>> = {
-  deadlift: "clip from the front, guide from behind",
-  "trap-bar-deadlift": "clip shows the bar as it was before 24 December 2026",
+/** A hold: the figure breathes while the guide's six steps pass, a sixth of
+ *  the clip each, and each step's frame is the middle of its sixth. The clip
+ *  starts on the third, the held drawing the card shows. */
+const HOLD = [189, 231, 21, 63, 105, 147];
+
+/** A hold that is lifted into, once: the round starts and ends held, which is
+ *  the fourth step, and the breath the guide repeats comes after it. The
+ *  first step is a second before the lift, the second half way up, the third
+ *  at the top, the fifth half way down and the last at the bottom. */
+const LIFTED_HOLD = [99, 154, 189, 0, 29, 62];
+
+/** Beats read by eye, where laying the drawing over the frames cannot find
+ *  them: the skipping rope is a line too thin to weigh against the body, the
+ *  swimmer's arms pass the steps' places on a path of their own, and the
+ *  drawings of the two machines with moving handles keep the pedals still.
+ *  The sled's three pushing strides look alike to it. */
+const BEATS_BY_EYE: Readonly<Record<string, readonly number[]>> = {
+  "assault-bike": [0, 11, 27, 30, 42, 60],
+  elliptical: [78, 84, 105, 0, 16, 23],
+  "jump-rope": [0, 22, 35, 41, 53, 64],
+  "l-sit": LIFTED_HOLD,
+  // As LIFTED_HOLD, held on the fifth step. The knees leave the floor under
+  // "Extend and lift" and return under "Lower knees".
+  plank: [72, 100, 168, 186, 0, 44],
+  "side-plank": HOLD,
+  "sled-push-pull": [0, 50, 106, 238, 283, 337],
+  "superman-hold": LIFTED_HOLD,
+  swimming: [31, 46, 0, 10, 17, 22],
+  "weighted-plank": HOLD,
 };
+
+/** Fitted on all six of those steps. Half way round, the sled is in the middle
+ *  of a stride that none of its drawings shows, and a guess at the nearest one
+ *  made the video 2% too small. */
+const FIT_ON_BEATS: ReadonlySet<string> = new Set(["sled-push-pull"]);
 
 /** Side of the square the comparison is made on, in pixels. */
 const SIDE = 200;
@@ -54,12 +81,15 @@ interface Meta {
 interface Video {
   src: string;
   frames: number;
+  /** How many of the frames, at the end, are a hold's repeated breath. */
+  breath?: number;
   fps: number;
   width: number;
   height: number;
 }
 /** A lift's moving frames, whichever way they are kept. */
 interface Moving {
+  /** In one round: a hold's breath comes after it. */
   frames: number;
   frameWidth: number;
   frameHeight: number;
@@ -145,7 +175,7 @@ function video(meta: Video): Moving {
     return { data: frame, w, h };
   });
   return {
-    frames: meta.frames,
+    frames: meta.frames - (meta.breath ?? 0),
     frameWidth: w,
     frameHeight: h,
     grey,
@@ -277,7 +307,7 @@ async function reviewRow(
   r: number,
   drawings: string[],
   box: number[],
-  beats: number[],
+  beats: readonly number[],
   moving: Moving
 ): Promise<OverlayOptions[]> {
   const layers: OverlayOptions[] = [];
@@ -353,10 +383,8 @@ for (const id of ids) {
   // The drawings the guide shows, which a redraw moves to a dated folder.
   const drawings = getFormBeats(id)?.map((beat) => beat.image!) ?? [];
   const card = drawings.indexOf(source ?? "");
-  if (KEEPS_FRAMES[id] || card < 0) {
-    console.log(
-      `${id.padEnd(24)} keeps its frames: ${KEEPS_FRAMES[id] ?? "not a lift"}`
-    );
+  if (card < 0) {
+    console.log(`${id.padEnd(24)} not a lift`);
     continue;
   }
   const read = (name: string) =>
@@ -376,20 +404,25 @@ for (const id of ids) {
   const ends = stills
     .map((s, i) => ({ i, d: difference(s, turn, rough) }))
     .sort((a, b) => a.d - b.d);
-  const fit = fitTo([
-    [stills[card], frames[0]],
-    [stills[ends[0].i], turn],
-  ]);
+  const fit = fitTo(
+    FIT_ON_BEATS.has(id)
+      ? stills.map((s, i) => [s, frames[BEATS_BY_EYE[id][i]]])
+      : [
+          [stills[card], frames[0]],
+          [stills[ends[0].i], turn],
+        ]
+  );
   const costs = stills.map((s) => frames.map((f) => difference(s, f, fit)));
-  const beats = assign(costs, moving.frames);
+  const beats = BEATS_BY_EYE[id] ?? assign(costs, moving.frames);
   const box = [
     fit.x / SIDE,
     fit.y / SIDE,
     (moving.frameWidth * fit.scale) / SIDE,
     (moving.frameHeight * fit.scale) / SIDE,
   ].map((n) => Math.round(n * 1e4) / 1e4);
-  const clip = moving.video
-    ? `, video: { src: ${JSON.stringify(moving.video.src)}, frames: ${moving.frames}, fps: ${moving.video.fps} }`
+  const { src, fps, breath } = moving.video ?? {};
+  const clip = src
+    ? `, video: { src: ${JSON.stringify(src)}, frames: ${moving.frames}, ${breath ? `breath: ${breath}, ` : ""}fps: ${fps} }`
     : "";
   if (values.review)
     review.push(
@@ -419,8 +452,9 @@ export interface FormMotionFit {
   box: { left: number; top: number; width: number; height: number };
   /** The frame showing each of the guide's six positions. */
   beats: readonly number[];
-  /** The video it plays; without one, its flipbook in heroMotion.data.ts. */
-  video?: { src: string; frames: number; fps: number };
+  /** The video it plays; without one, its flipbook in heroMotion.data.ts.
+   *  A hold's has a breath after the round (\`FormMotion.breath\`). */
+  video?: { src: string; frames: number; breath?: number; fps: number };
 }
 
 export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {

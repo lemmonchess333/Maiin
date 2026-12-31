@@ -20,7 +20,14 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addLocalDays, localDateString } from "@/lib/dateHelpers";
+import { addLocalDays, localDateString, localWeekKey } from "@/lib/dateHelpers";
+import { DEFAULT_CONFIG } from "@/components/run/runConfigDefaults";
+import {
+  clearStoredRun,
+  readStoredRunSummary,
+  RUN_RESUME_SCHEMA_VERSION,
+  writeStoredRun,
+} from "@/lib/runResumeStorage";
 
 const h = vi.hoisted(() => ({
   profile: null as any,
@@ -41,6 +48,7 @@ const h = vi.hoisted(() => ({
   dismissed: new Set<string>(),
   realignRacePlan: vi.fn(),
   dismissFellBehindPrompt: vi.fn(),
+  setRaceEasy: vi.fn(),
   /** The goal-reached ask, a surface below the run return's. */
   goalOffer: null as null | Record<string, unknown>,
 }));
@@ -122,6 +130,7 @@ vi.mock("@/lib/auth", () => ({
     updateProfile: vi.fn(),
   }),
   useUid: () => "u1",
+  useUidForStorageKey: () => "u1",
 }));
 vi.mock("@/lib/subscription", () => ({
   useSubscription: () => ({ isPro: true, isInTrial: false, trialDaysLeft: 0 }),
@@ -181,6 +190,7 @@ vi.mock("@/features/program/useHomeProgram", () => ({
     moveRunDay: vi.fn(),
     dismissFellBehindPrompt: h.dismissFellBehindPrompt,
     realignRacePlan: h.realignRacePlan,
+    setRaceEasy: h.setRaceEasy,
     easeBackIn: vi.fn(),
   }),
 }));
@@ -344,6 +354,11 @@ vi.mock("@/components/home/TrackSectionView", () => ({
 import Home from "../Home";
 import { SurfaceCoordinatorProvider } from "@/components/SurfaceCoordinatorProvider";
 import { RUN_RETURN } from "@/test/journeyScreens";
+import {
+  isDeficitStopUnsaid,
+  markDeficitStopSaid,
+  notePlanMoved,
+} from "@/lib/deficitStopped";
 
 /** A day n days before today, as a key. */
 const daysAgo = (n: number) => localDateString(addLocalDays(new Date(), -n));
@@ -410,7 +425,7 @@ beforeEach(() => {
   h.workouts = [];
   h.runReturn = { daysAway: null, dismissKey: null, offer: null };
   h.recentLayoff = "none";
-  h.recentRuns = null;
+  h.recentRuns = [];
   h.reach = null;
   h.reachRuns = undefined;
   h.dismissed = new Set();
@@ -422,6 +437,8 @@ beforeEach(() => {
   });
   h.dismissFellBehindPrompt.mockReset();
   h.dismissFellBehindPrompt.mockResolvedValue({ status: "applied" });
+  h.setRaceEasy.mockReset();
+  h.setRaceEasy.mockResolvedValue({ status: "applied" });
   h.goalOffer = null;
 });
 
@@ -436,6 +453,59 @@ describe("Home — a free runner's welcome back", () => {
     };
   });
 
+  it.each(["active", "paused", "finished"] as const)(
+    "defers the easy-run offer while a free run is %s, without dismissing the return",
+    async (phase) => {
+      const now = Date.now();
+      const run = {
+        v: RUN_RESUME_SCHEMA_VERSION,
+        config: { ...DEFAULT_CONFIG, activityType: "freerun" as const },
+        startedAt: now - 120_000,
+        accumulatedSeconds: phase === "active" ? 0 : 120,
+        isRunning: phase === "active",
+        points: [],
+        lastWriteAt: now,
+        phase,
+        finish:
+          phase === "finished"
+            ? {
+                finishedAt: now,
+                distance: 400,
+                elapsed: 120,
+                splits: [],
+                mileSplits: [],
+                elevationGain: 0,
+                routeQuality: null,
+                workPortion: null,
+              }
+            : undefined,
+      };
+      expect(writeStoredRun("u1", run)).toBe(true);
+      try {
+        // Wait for a lower priority surface. An assertion before arbitration
+        // would pass even if the competing sheet opened one render later.
+        h.goalOffer = {
+          storedDirection: "lose",
+          goalWeightKg: 70,
+          currentKg: 69,
+        };
+        const view = renderHome();
+        await findSheet("Goal reached");
+        expect(
+          screen.queryByRole("dialog", { name: RUN_RETURN.sheet })
+        ).toBeNull();
+        expect(h.dismissed.has(`tropos-run-return:${daysAgo(20)}`)).toBe(false);
+        expect(readStoredRunSummary("u1")?.phase).toBe(phase);
+        view.unmount();
+      } finally {
+        clearStoredRun("u1");
+      }
+      h.goalOffer = null;
+      renderHome();
+      await findSheet(RUN_RETURN.sheet);
+    }
+  );
+
   it("starts the easy run on the Run page, and settles the absence", async () => {
     renderHome();
     await findSheet(RUN_RETURN.sheet);
@@ -449,6 +519,61 @@ describe("Home — a free runner's welcome back", () => {
     );
     expect(h.dismissed.has(`tropos-run-return:${daysAgo(20)}`)).toBe(true);
   });
+
+  it("starts the plan's own next session, as its day's run (E2)", async () => {
+    const weekKey = localWeekKey(new Date());
+    h.profile = { ...freeRunner(), runMode: "starter" };
+    h.programState = programState({
+      runPlan: { mode: "starter", stage: 2, stageWeekKey: weekKey },
+      runDays: [
+        {
+          id: "today-run",
+          dayIndex: new Date().getDay(),
+          date: daysAgo(0),
+          weekKey,
+          templateId: "run_walk_2",
+          type: "easy",
+          completed: false,
+          status: "planned",
+        },
+      ],
+    });
+    renderHome();
+    await findSheet(RUN_RETURN.sheet);
+    fireEvent.click(screen.getByRole("button", { name: RUN_RETURN.session }));
+    await waitFor(() =>
+      expect(screen.getByTestId("location").textContent).toBe(
+        "/run?template=run_walk_2&scheduledRunId=today-run&start=1"
+      )
+    );
+  });
+
+  it.each(["stopped", "ill", "sore", "cold"] as const)(
+    "does not offer a comeback over a %s pause",
+    async (kind) => {
+      h.programState = programState({
+        runPlan: {
+          mode: "starter",
+          pause: {
+            kind,
+            since: daysAgo(19),
+            askedWeek: localWeekKey(new Date()),
+          },
+        },
+      });
+      h.goalOffer = {
+        storedDirection: "lose",
+        goalWeightKg: 70,
+        currentKg: 69,
+      };
+      renderHome();
+      await findSheet("Goal reached");
+      expect(
+        screen.queryByRole("dialog", { name: RUN_RETURN.sheet })
+      ).not.toBeInTheDocument();
+      expect(h.dismissed.has(`tropos-run-return:${daysAgo(20)}`)).toBe(false);
+    }
+  );
 
   it("Not now starts nothing and settles the absence", async () => {
     renderHome();
@@ -559,7 +684,7 @@ describe("Home — one welcome back at a time", () => {
     h.recentLayoff = "detrained";
     h.programState = programState({
       pendingFellBehindPrompt: {
-        weekKey: daysAgo(7),
+        weekKey: localWeekKey(addLocalDays(new Date(), -7)),
         completedRatio: 0,
         realRunCount: 0,
         weeklyTarget: 3,
@@ -604,5 +729,112 @@ describe("Home — one welcome back at a time", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     await findSheet(RUN_RETURN.sheet);
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+});
+
+describe("Home — a loss ended by a weigh-in", () => {
+  const maintaining = () => ({
+    ...freeRunner(),
+    weightKg: 48,
+    program: { goal: "recomp" },
+  });
+  beforeEach(() => {
+    h.goalOffer = { storedDirection: "lose", goalWeightKg: 48, currentKg: 48 };
+    notePlanMoved("u1", "recomp");
+  });
+  afterEach(() => markDeficitStopSaid("u1"));
+
+  it("says so once, ahead of the goal question", async () => {
+    h.profile = maintaining();
+    const { unmount } = renderHome();
+    await findSheet("Your plan is now at maintenance");
+    expect(screen.queryByRole("dialog", { name: "Goal reached" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(isDeficitStopUnsaid("u1")).toBe(false));
+    unmount();
+
+    renderHome();
+    await findSheet("Goal reached");
+    expect(
+      screen.queryByRole("dialog", { name: "Your plan is now at maintenance" })
+    ).toBeNull();
+  });
+
+  it("waits until the app has read the new plan", async () => {
+    // Said over the old plan it would quote the target it had just ended.
+    h.profile = { ...maintaining(), program: { goal: "cut" } };
+    renderHome();
+    await findSheet("Goal reached");
+    expect(
+      screen.queryByRole("dialog", { name: "Your plan is now at maintenance" })
+    ).toBeNull();
+    expect(isDeficitStopUnsaid("u1")).toBe(true);
+  });
+});
+
+/** D3: the flag is Monday's, about the week just ended. */
+describe("Home — an old fell-behind flag", () => {
+  const flagged = (weeksAgo: number) =>
+    programState({
+      pendingFellBehindPrompt: {
+        weekKey: localWeekKey(addLocalDays(new Date(), -7 * weeksAgo)),
+        completedRatio: 0.25,
+        realRunCount: 1,
+        weeklyTarget: 4,
+      },
+    });
+
+  it("draws nothing for a week three weeks ago", async () => {
+    h.profile = racePlan();
+    h.programState = flagged(3);
+    // A surface below it is owed too: it shows, so the visit had its say.
+    h.goalOffer = { storedDirection: "lose", goalWeightKg: 70, currentKg: 69 };
+    renderHome();
+    await findSheet("Goal reached");
+    expect(
+      screen.queryByRole("dialog", { name: /Last week didn’t go to plan/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens for the week just ended", async () => {
+    h.profile = racePlan();
+    h.programState = flagged(1);
+    renderHome();
+    await findSheet(/Last week didn’t go to plan/);
+    expect(screen.getByText(/1 of 4 runs/)).toBeInTheDocument();
+  });
+});
+
+/** D3: back from two weeks off with the race inside its taper. */
+describe("Home — a race with no week left to build in", () => {
+  it("asks about illness, saves an easy race and says so", async () => {
+    h.profile = {
+      ...racePlan(),
+      raceGoal: { distance: "half", targetDate: daysAgo(-9) },
+    };
+    h.programState = programState({
+      runPlan: { mode: "race_prep", raceGoal: h.profile.raceGoal },
+    });
+    h.recentRuns = [16, 18, 20].map((n) => ({
+      date: daysAgo(n),
+      distance: 8000,
+      duration: 2880,
+    }));
+    h.runReturn = {
+      daysAway: 16,
+      dismissKey: `${daysAgo(16)}:race`,
+      offer: "rebuild",
+    };
+    renderHome();
+    await findSheet("Your race is in 9 days");
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Run it easy" }));
+    await waitFor(() => expect(h.setRaceEasy).toHaveBeenCalledWith(true));
+    await waitFor(() =>
+      expect(h.dismissed.has(`tropos-run-return:${daysAgo(16)}:race`)).toBe(
+        true
+      )
+    );
+    expect(h.realignRacePlan).not.toHaveBeenCalled();
   });
 });

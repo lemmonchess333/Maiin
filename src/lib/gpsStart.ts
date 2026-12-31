@@ -10,7 +10,7 @@
  * 3-2-1 after Start (useGpsWarmup, Run27 (1)), so a fix like that is
  * usually in hand already at Go (`isFixInHand`), and the run starts then.
  * When it is not, the screen says "Finding GPS" until one arrives, and its
- * Start anyway starts the clock at once and counts distance from the first
+ * Start now starts the clock at once and counts distance from the first
  * fix the reading gate passes (gps.ts `readingVerdict`).
  *
  * A run with no GPS (a treadmill, a run tracked without GPS) counts down
@@ -35,6 +35,21 @@ export const GPS_START_ACCURACY_M = 20;
  * stands, and the lock it came from has not gone in that time.
  */
 export const GPS_START_FIX_MAX_AGE_MS = 10_000;
+
+/**
+ * How rough, in metres, the latest fix may be before the cause is a setting
+ * and not the sky. With iOS's Precise Location off a fix is good to about
+ * 5 km and comes a few times an hour (Apple, WWDC20 "What's new in
+ * location"), so no run ever gets a route or a distance; a poor signal
+ * outdoors is tens of metres. A Tropos heuristic: neither location plugin
+ * says which way the setting is, so it is read from the fixes.
+ */
+export const ROUGH_LOCATION_M = 1000;
+
+/** Whether the phone is giving only a rough location. */
+export function isRoughLocation(accuracy: number | null): boolean {
+  return accuracy !== null && accuracy > ROUGH_LOCATION_M;
+}
 
 /** A fix's reported accuracy and when it was taken, in epoch ms. */
 export interface StartFixCandidate {

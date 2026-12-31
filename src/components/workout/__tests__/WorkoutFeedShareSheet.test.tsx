@@ -4,7 +4,7 @@
  * Two properties matter and neither is visual:
  *
  * 1. It must NOT go through `compose()`. That is the finish screen's sheet,
- *    whose "Make this my default" box rewrites the saved default for every
+ *    whose "Every workout from now on" rewrites the saved default for every
  *    future session. Posting one saved workout must never offer that.
  *
  * 2. It must write the `sharedActivityId` marker. `postActivity` addDocs a
@@ -121,9 +121,7 @@ describe("WorkoutFeedShareSheet", () => {
   it("posts the saved workout's real numbers", async () => {
     renderSheet();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /share to followers/i })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Followers" }));
 
     await waitFor(() => expect(postActivityMock).toHaveBeenCalledTimes(1));
     expect(postActivityMock.mock.calls[0][0]).toMatchObject({
@@ -143,16 +141,14 @@ describe("WorkoutFeedShareSheet", () => {
     // Its rows had no summary, and the feed card that drew the post broke.
     renderSheet();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /share to followers/i })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Followers" }));
 
     await waitFor(() => expect(postActivityMock).toHaveBeenCalledTimes(1));
     expect(postActivityMock.mock.calls[0][0].exercises).toEqual([
       {
         name: "Barbell Bench Press",
         exerciseId: "bench-press",
-        summary: "2×8×60 kg",
+        summary: "2 × 60 kg × 8",
         setCount: 2,
         targetReps: 8,
         targetWeightKg: 60,
@@ -181,11 +177,11 @@ describe("WorkoutFeedShareSheet", () => {
     } as unknown as Workout;
     renderSheet(vi.fn(), saved, circuit.name);
     // The sheet's preview says what the post will.
-    expect(screen.getByText("18 min · 3 rounds · 5 moves")).toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: /share to followers/i })
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "18 min · 3 rounds · 5 moves"
     );
+
+    fireEvent.click(screen.getByRole("button", { name: "Followers" }));
 
     await waitFor(() => expect(postActivityMock).toHaveBeenCalledTimes(1));
     const post = postActivityMock.mock.calls[0][0];
@@ -210,7 +206,7 @@ describe("WorkoutFeedShareSheet", () => {
     // compose() would resolve null and post nothing, silently.
     renderSheet();
 
-    fireEvent.click(screen.getByRole("button", { name: /make public/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Everyone" }));
 
     await waitFor(() => expect(postActivityMock).toHaveBeenCalled());
     expect(composeMock).not.toHaveBeenCalled();
@@ -222,15 +218,14 @@ describe("WorkoutFeedShareSheet", () => {
   it("writes the dedupe marker so the page can't offer to post it twice", async () => {
     const onShared = renderSheet();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /share to followers/i })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Followers" }));
 
     await waitFor(() => expect(updateDocGuardedMock).toHaveBeenCalledTimes(1));
     expect(updateDocGuardedMock.mock.calls[0][1]).toEqual({
       sharedActivityId: "act-1",
     });
-    expect(onShared).toHaveBeenCalledWith("act-1");
+    // Once the answer's tick has been seen.
+    await waitFor(() => expect(onShared).toHaveBeenCalledWith("act-1"));
   });
 
   it("keeps the post when the marker write fails", async () => {
@@ -239,9 +234,7 @@ describe("WorkoutFeedShareSheet", () => {
     updateDocGuardedMock.mockRejectedValue(new Error("permission-denied"));
     const onShared = renderSheet();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /share to followers/i })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Followers" }));
 
     await waitFor(() => expect(onShared).toHaveBeenCalledWith("act-1"));
     expect(postActivityMock).toHaveBeenCalledTimes(1);
@@ -253,9 +246,7 @@ describe("WorkoutFeedShareSheet", () => {
     fireEvent.change(screen.getByLabelText(/add a note/i), {
       target: { value: "fucking great session" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: /share to followers/i })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Followers" }));
 
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
     expect(postActivityMock).not.toHaveBeenCalled();
@@ -271,11 +262,9 @@ describe("WorkoutFeedShareSheet — a restricted account (S4e)", () => {
     restriction.isRestricted = true;
     renderSheet();
     expect(screen.getByText("Your account is restricted")).toBeInTheDocument();
-    const followers = screen.getByRole("button", {
-      name: /share to followers/i,
-    });
+    const followers = screen.getByRole("button", { name: "Followers" });
     expect(followers).toBeDisabled();
-    expect(screen.getByRole("button", { name: /make public/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Everyone" })).toBeDisabled();
     fireEvent.click(followers);
     expect(postActivityMock).not.toHaveBeenCalled();
   });

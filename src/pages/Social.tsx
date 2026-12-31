@@ -2,7 +2,16 @@ import { useHiddenActivities } from "@/hooks/useHiddenActivities";
 import { useBlockedUsers } from "../hooks/useBlockedUsers";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
-import { useState, useRef, useCallback, useEffect, Suspense } from "react";
+import {
+  useState,
+  useRef,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  Suspense,
+} from "react";
+import { EASE_MOVE_CSS } from "@/lib/motion";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSearchParams } from "react-router-dom";
 import { useUid } from "@/lib/auth";
 import { SOCIAL_TAB_RETAP_EVENT } from "@/lib/tabRetap";
@@ -16,16 +25,17 @@ import { useFollowingCount } from "@/hooks/useFollowingCount";
 import FeedView from "../components/social/views/FeedView";
 import CommunityView from "../components/social/views/CommunityView";
 import PeopleView from "../components/social/views/PeopleView";
+import SpacesDirectory from "@/features/spaces/SpacesDirectory";
 import { X, Search, Bell } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import SectionHeading from "@/components/ui/SectionHeading";
+import { useFollowRequests } from "@/hooks/useFollowRequests";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { lazyRetry } from "@/lib/lazyRetry";
-const NotificationsSheet = lazyRetry(
-  () => import("@/components/social/NotificationsSheet")
-);
+import { useLoadAhead } from "@/hooks/useLoadAhead";
+import { loadShareCardSheet } from "@/components/share/loadShareCardSheet";
 import { shouldShowFollowingFeed } from "@/lib/socialGates";
 import PageShell from "@/components/ui/PageShell";
 import { useBackDismiss } from "@/lib/backDismiss";
@@ -45,7 +55,15 @@ import type {
 } from "../components/social/views/socialTabs";
 export type { SocialTab, FeedSubTab };
 
+const loadNotifications = () =>
+  import("@/components/social/NotificationsSheet");
+const NotificationsSheet = lazyRetry(loadNotifications);
+/* The bell is on both tabs, a feed card's Share on one: both are ready
+   before the first tap. */
+const SHEETS_AHEAD = [loadNotifications, loadShareCardSheet];
+
 export default function Social() {
+  useLoadAhead(SHEETS_AHEAD);
   const uid = useUid();
   const {
     count: followingCount,
@@ -93,6 +111,25 @@ export default function Social() {
   }
   const tab: SocialTab = tabFromUrl === "feed" ? "feed" : "together";
 
+  // Slide the active content only. Changing tabs keeps both data owners
+  // mounted without holding a snapshot of the previous feed or its photos.
+  const panel = useRef<HTMLDivElement>(null);
+  const previousTab = useRef(tab);
+  const reduced = useReducedMotion();
+  useLayoutEffect(() => {
+    const changed = previousTab.current !== tab;
+    previousTab.current = tab;
+    if (!changed || reduced || !panel.current?.animate) return;
+    const slide = panel.current.animate(
+      [
+        { opacity: 0, transform: `translateX(${tab === "feed" ? 20 : -18}px)` },
+        { opacity: 1, transform: "translateX(0)" },
+      ],
+      { duration: 425, easing: EASE_MOVE_CSS }
+    );
+    return () => slide.cancel();
+  }, [tab, reduced]);
+
   /* People overlay — a full-screen search surface, not a tab. State-
      driven like NotificationsSheet; a ?tab=find link opens it once on
      arrival and normalises the URL to Together so back/refresh behave
@@ -112,6 +149,14 @@ export default function Social() {
     [setSearchParams]
   );
   const [peopleOpen, setPeopleOpen] = useState(false);
+  const [searchKind, setSearchKind] = useState<"people" | "spaces">("people");
+  const [spaceQuery, setSpaceQuery] = useState("");
+  /** The search as it always opens: on People, with nothing typed. */
+  const openSearch = useCallback(() => {
+    setSearchKind("people");
+    setSpaceQuery("");
+    setPeopleOpen(true);
+  }, []);
   const findHandledRef = useRef(false);
   useEffect(() => {
     if (tabFromUrl !== "find") {
@@ -120,14 +165,14 @@ export default function Social() {
     }
     if (findHandledRef.current) return;
     findHandledRef.current = true;
-    setPeopleOpen(true);
+    openSearch();
     setParam("tab", "together");
-  }, [tabFromUrl, setParam]);
+  }, [tabFromUrl, setParam, openSearch]);
   const openPeople = useCallback(() => {
     haptic("light");
-    setPeopleOpen(true);
+    openSearch();
     trackSocialEvent("social_tab_selected", { tab: "find" });
-  }, []);
+  }, [openSearch]);
   const closePeople = useCallback(() => setPeopleOpen(false), []);
   useBackDismiss(peopleOpen, closePeople);
 
@@ -183,6 +228,20 @@ export default function Social() {
   // engagement loop — the server already writes these; this surfaces them.
   const [showNotifications, setShowNotifications] = useState(false);
   const notifications = useNotifications();
+  /* What the inbox marks as new: whatever came since it was last open. Read
+     as it opens, since opening it is what clears the bell. */
+  const [inboxNewSince, setInboxNewSince] = useState(0);
+  /* Read before the bell is tapped when there is word of a request, so the
+     inbox opens with it in place, and again when another comes. */
+  const newestRequest = notifications.items.find(
+    (n) => n.type === "follow_request"
+  )?.id;
+  const followRequests = useFollowRequests(
+    showNotifications || newestRequest !== undefined,
+    /* And as either list opens or closes: one may have been answered in
+       the other. */
+    `${newestRequest}/${showNotifications}/${peopleOpen}`
+  );
   const peopleDialogRef = useFocusTrap<HTMLDivElement>(peopleOpen);
 
   useEffect(() => {
@@ -275,8 +334,10 @@ export default function Social() {
       }
       actions={
         <>
+          {/* It finds people, Spaces and races, so it is not "Find people":
+              VoiceOver and Voice Control have only this name to go by. */}
           <IconButton
-            aria-label="Find people"
+            aria-label="Search"
             icon={<Search className="size-5" />}
             variant="ghost"
             onClick={openPeople}
@@ -292,12 +353,13 @@ export default function Social() {
               variant="ghost"
               onClick={() => {
                 haptic("light");
+                setInboxNewSince(notifications.lastSeenMs);
                 setShowNotifications(true);
                 if (!notifications.error) notifications.markAllSeen();
               }}
             />
             {notifications.unreadCount > 0 && (
-              <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-caption font-bold font-mono tabular-nums text-primary-foreground pointer-events-none bg-primary-strong">
+              <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-caption font-mono font-bold text-primary-foreground pointer-events-none bg-primary-strong">
                 {notifications.unreadCount > 9
                   ? "9+"
                   : notifications.unreadCount}
@@ -328,38 +390,42 @@ export default function Social() {
             loading={notifications.loading}
             error={notifications.error}
             onRetry={notifications.retry}
+            newSince={inboxNewSince}
+            followRequests={followRequests}
+            onSeeRequests={openPeople}
           />
         </Suspense>
       )}
 
-      {/* ========== FEED TAB ========== */}
-      <FeedView
-        active={tab === "feed"}
-        openPeople={openPeople}
-        openTogether={() => setTab("together")}
-        feedSubTab={feedSubTab}
-        sourcePending={feedSourcePending}
-        selectFeedSubTab={selectFeedSubTab}
-        followingCount={followingCount}
-        expectedFollowingCount={keptFollowingCount}
-        followingCountFailed={followingCountFailed}
-        retryFollowingCount={refreshFollowing}
-        followingFeedUnlocked={followingFeedUnlocked}
-        blockedUsers={blockedUsers}
-        blockedReady={blockedReady && hiddenReady}
-        hiddenActivityIds={hiddenActivityIds}
-        refreshRef={feedRefreshRef}
-      />
+      <div ref={panel}>
+        {/* ========== FEED TAB ========== */}
+        <FeedView
+          active={tab === "feed"}
+          openPeople={openPeople}
+          openTogether={() => setTab("together")}
+          feedSubTab={feedSubTab}
+          sourcePending={feedSourcePending}
+          selectFeedSubTab={selectFeedSubTab}
+          followingCount={followingCount}
+          expectedFollowingCount={keptFollowingCount}
+          followingCountFailed={followingCountFailed}
+          retryFollowingCount={refreshFollowing}
+          followingFeedUnlocked={followingFeedUnlocked}
+          blockedUsers={blockedUsers}
+          blockedReady={blockedReady && hiddenReady}
+          hiddenActivityIds={hiddenActivityIds}
+          refreshRef={feedRefreshRef}
+        />
 
-      {/* ========== TOGETHER TAB ==========
-          The shared-goal surface: Circles lead, then Spaces /
-          Challenges. */}
-      <CommunityView
-        active={tab === "together"}
-        uid={uid ?? undefined}
-        blockedUsers={blockedUsers}
-        refreshRef={communityRefreshRef}
-      />
+        {/* ========== TOGETHER TAB ==========
+            The shared-goal surface: Discover, This week, then Circles. */}
+        <CommunityView
+          active={tab === "together"}
+          uid={uid ?? undefined}
+          blockedUsers={blockedUsers}
+          refreshRef={communityRefreshRef}
+        />
+      </div>
 
       {/* ========== PEOPLE OVERLAY ==========
           The old People tab as a lazily-opened full-screen search
@@ -371,13 +437,17 @@ export default function Social() {
           ref={peopleDialogRef}
           role="dialog"
           aria-modal="true"
-          aria-label="People"
+          aria-label="Search"
           className="fixed inset-0 z-50 bg-background overflow-y-auto overscroll-contain pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]"
         >
           <div className="max-w-lg mx-auto px-4 pt-3 pb-[calc(2rem+var(--safe-bottom))] space-y-4">
             <div className="flex items-center gap-2">
               <IconButton
-                aria-label="Close people search"
+                aria-label={
+                  searchKind === "people"
+                    ? "Close people search"
+                    : "Close search"
+                }
                 icon={<X className="size-5" />}
                 variant="ghost"
                 onClick={() => {
@@ -385,10 +455,27 @@ export default function Social() {
                   setPeopleOpen(false);
                 }}
               />
-              <SectionHeading as="h2">People</SectionHeading>
+              <SectionHeading as="h2">Search</SectionHeading>
             </div>
+            <SegmentedControl
+              ariaLabel="Search category"
+              layout="fill-wrap"
+              value={searchKind}
+              onChange={setSearchKind}
+              options={[
+                { value: "people", label: "People" },
+                { value: "spaces", label: "Spaces & races" },
+              ]}
+            />
+            {searchKind === "spaces" ? (
+              <SpacesDirectory
+                searchOnly
+                query={spaceQuery}
+                onQueryChange={setSpaceQuery}
+              />
+            ) : null}
             <PeopleView
-              active={peopleOpen}
+              active={peopleOpen && searchKind === "people"}
               blockedUsers={blockedUsers}
               blockedReady={blockedReady}
               openTogether={() => {

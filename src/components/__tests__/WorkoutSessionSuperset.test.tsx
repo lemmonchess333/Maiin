@@ -9,8 +9,10 @@ vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));
 import {
+  act,
   cleanup,
   fireEvent,
+  waitFor,
   render,
   screen,
   within,
@@ -21,17 +23,22 @@ import type { ComponentProps } from "react";
 import type { LiftCompletionReceipt } from "@/lib/liftCompletion";
 
 const h = vi.hoisted(() => ({
+  user: null as { uid: string } | null,
   load: vi.fn(() => null),
   save: vi.fn(),
   clear: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({ user: null, profile: null }),
+  useAuth: () => ({ user: h.user, profile: null }),
   useUidForStorageKey: () => "test",
 }));
 vi.mock("@/lib/firebase", () => ({
   db: {},
-  auth: { currentUser: null },
+  auth: {
+    get currentUser() {
+      return h.user;
+    },
+  },
 }));
 vi.mock("firebase/firestore");
 vi.mock("@/features/streaks/useStreaks", () => ({
@@ -171,11 +178,12 @@ async function addLateralRaise() {
   // The picker's add mode, not a swap's one-exercise mode.
   expect(picker).not.toHaveAttribute("data-pick-action");
   fireEvent.click(screen.getByRole("button", { name: "Pick Lateral Raise" }));
-  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.user = null;
   h.save.mockReturnValue(true);
   resetFirestore();
   vi.stubGlobal(
@@ -212,7 +220,7 @@ const benchAndPushUps = () => [
 ];
 const choose = async (label: string) => {
   fireEvent.click(screen.getByRole("button", { name: label }));
-  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 };
 /** Logs the set in hand with the screen's one button. */
 const tick = () => fireEvent.click(logButton());
@@ -256,7 +264,19 @@ describe("Supersets", () => {
     // Straight on to B: no rest inside the round.
     expect(resting()).toBeNull();
 
+    const rounds = screen.getByRole("region", { name: "Superset rounds" });
+    expect(
+      rounds.querySelector<HTMLElement>('[data-round="1"]')?.style.width
+    ).toBe("50%");
+    expect(within(rounds).getByText("Done")).toBeInTheDocument();
     tick(); // B1
+    const dial = screen.getByRole("dialog", { name: "Between sets" });
+    expect(within(dial).getByText("Round 2 of 2")).toBeInTheDocument();
+    fireEvent.click(within(dial).getByRole("button", { name: "Sets" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      rounds.querySelector<HTMLElement>('[data-round="1"]')?.style.width
+    ).toBe("100%");
     expect(heading()).toBe("Bench Press");
     expect(counter()).toMatch(/^Set 2 of 2/);
     expect(resting()).not.toBeNull();
@@ -267,11 +287,54 @@ describe("Supersets", () => {
     await vi.waitFor(() => expect(resting()).toBeNull());
 
     tick(); // B2: the last set, so the review opens.
+    // The review is a lazy chunk. Let its real import resolve first.
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     fireEvent.click(await screen.findByRole("button", { name: WORKOUT.save }));
     await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
     expect(complete.mock.calls[0][1].prescription?.supersets).toEqual([
       { ids: ["bench-1", "push-1"] },
     ]);
+  });
+
+  it("retains the first log when the next one cannot be written, then permits retry", async () => {
+    h.user = { uid: "test" };
+    openSession(benchAndPushUps());
+    await menu("Bench Press");
+    await choose("Superset with Push-Ups");
+    tick();
+    h.save.mockReturnValue(false);
+    tick();
+    expect(resting()).toBeNull();
+    expect(heading()).toBe("Push-Ups");
+    expect(counter()).toBe("Set 1 of 2");
+    expect(
+      document.querySelector<HTMLElement>('[data-round="1"]')?.style.width
+    ).toBe("50%");
+    h.save.mockReturnValue(true);
+    tick();
+    expect(
+      screen.getByRole("dialog", { name: "Between sets" })
+    ).toBeInTheDocument();
+  });
+
+  it("undoes the second log from the dial without advancing the round", async () => {
+    openSession(benchAndPushUps());
+    await menu("Bench Press");
+    await choose("Superset with Push-Ups");
+    tick();
+    tick();
+    const dial = screen.getByRole("dialog", { name: "Between sets" });
+    fireEvent.click(within(dial).getByRole("button", { name: /Rest options/ }));
+    fireEvent.click(within(dial).getByRole("button", { name: "Undo set" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(resting()).toBeNull();
+    expect(heading()).toBe("Push-Ups");
+    expect(counter()).toBe("Set 1 of 2");
+    expect(
+      document.querySelector<HTMLElement>('[data-round="1"]')?.style.width
+    ).toBe("50%");
   });
 
   it("does a lift's warm-ups before its partner comes in, then turns on working sets", async () => {

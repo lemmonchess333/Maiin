@@ -1,17 +1,15 @@
 /**
- * A Space post's session snapshot, against the rule that accepts it.
+ * A Space post's session snapshot, against the server that accepts it.
  *
- * firestore.rules lists the keys a post's `activity` may hold
- * (`activity.keys().hasOnly([...])` in the posts match). The composer
- * writes whatever spacePostSnapshot returns. A key the snapshot gains
- * without the rules gaining it refuses every post that attaches that kind
- * of session, and only on the device, where the tests are not; a key the
- * rules keep after the snapshot drops it is room for anything.
+ * `functions/lib/spacePostPublish.js` lists the keys a post's `activity`
+ * may hold, and writes every post. The composer sends whatever
+ * spacePostSnapshot returns. A key the snapshot gains without the server
+ * gaining it refuses every post that attaches that kind of session, and
+ * only on the device, where the tests are not; a key the server keeps after
+ * the snapshot drops it is room for anything.
  */
 import { describe, it, expect, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
+import { createRequire } from "node:module";
 
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
@@ -24,20 +22,15 @@ import type { RecentSession } from "../useRecentSessions";
 import { builtInCircuit } from "@/features/circuit/builtInCircuits";
 import { circuitWorkoutFields } from "@/lib/circuitCompletion";
 
-const repoRoot = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../.."
-);
-
-/** The key list in the posts rule's `activity` gate. */
-function rulesSnapshotKeys(rules: string): string[] {
-  const posts = rules.slice(rules.indexOf("match /posts/{postId}"));
-  const gate = posts.match(
-    /request\.resource\.data\.activity\.keys\(\)\.hasOnly\(\[([^\]]*)\]\)/
-  );
-  if (!gate) throw new Error("The posts rule's activity key list is gone");
-  return [...gate[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-}
+const { SNAPSHOT_KEYS, normaliseSpacePost } = createRequire(import.meta.url)(
+  "../../../../functions/lib/spacePostPublish.js"
+) as {
+  SNAPSHOT_KEYS: readonly string[];
+  normaliseSpacePost: (
+    data: unknown,
+    who: { uid: string; spaceIds: string[] }
+  ) => { post: { activity: unknown } };
+};
 
 const RUN = {
   kind: "run",
@@ -98,12 +91,11 @@ const CIRCUIT = {
   },
 } as unknown as RecentSession;
 
-describe("a Space post's session — the snapshot and the rules agree", () => {
-  const rules = readFileSync(resolve(repoRoot, "firestore.rules"), "utf8");
-  const ruleKeys = rulesSnapshotKeys(rules);
-
+describe("a Space post's session — the snapshot and the server agree", () => {
   it("lists the same keys", () => {
-    expect([...SPACE_POST_SNAPSHOT_KEYS].sort()).toEqual([...ruleKeys].sort());
+    expect([...SPACE_POST_SNAPSHOT_KEYS].sort()).toEqual(
+      [...SNAPSHOT_KEYS].sort()
+    );
   });
 
   it("writes only keys on the list, and between a run, a lift and a circuit every one of them", () => {
@@ -114,12 +106,30 @@ describe("a Space post's session — the snapshot and the rules agree", () => {
           spacePostSnapshot(session, { keepRouteEnds, zones: [] })
         );
         for (const key of keys) {
-          expect(ruleKeys, `${key} is written but not allowed`).toContain(key);
+          expect(SNAPSHOT_KEYS, `${key} is written but not allowed`).toContain(
+            key
+          );
           written.add(key);
         }
       }
     }
-    expect([...written].sort()).toEqual([...ruleKeys].sort());
+    expect([...written].sort()).toEqual([...SNAPSHOT_KEYS].sort());
+  });
+
+  it("is taken whole by the server, which writes the post", () => {
+    for (const session of [RUN, WORKOUT, CIRCUIT]) {
+      const activity = JSON.parse(
+        JSON.stringify(
+          spacePostSnapshot(session, { keepRouteEnds: true, zones: [] })
+        )
+      );
+      expect(
+        normaliseSpacePost(
+          { spaceId: "runners", postId: "p1", body: "Done.", activity },
+          { uid: "u1", spaceIds: ["runners"] }
+        ).post.activity
+      ).toEqual(activity);
+    }
   });
 
   it("snapshots a circuit (Circ1) by its moves, marked as moves, on the list's keys", () => {
@@ -134,21 +144,11 @@ describe("a Space post's session — the snapshot and the rules agree", () => {
       duration: 600,
       circuit: true,
     });
-    for (const key of Object.keys(snapshot)) expect(ruleKeys).toContain(key);
+    for (const key of Object.keys(snapshot))
+      expect(SNAPSHOT_KEYS).toContain(key);
     // A lift carries no mark.
     expect(
       spacePostSnapshot(WORKOUT, { keepRouteEnds: false, zones: [] })
     ).not.toHaveProperty("circuit");
-  });
-
-  it("the parser reads a mismatch as one", () => {
-    // Guards the guard: a rule with a key the snapshot lacks, or without
-    // one it writes, must not read as equal.
-    const extra = rules.replace("'leadExerciseId'", "'leadExerciseId', 'gps'");
-    expect(rulesSnapshotKeys(extra)).not.toEqual(ruleKeys);
-    const missing = rules.replace(", 'leadExerciseId'", "");
-    expect([...SPACE_POST_SNAPSHOT_KEYS].sort()).not.toEqual(
-      rulesSnapshotKeys(missing).sort()
-    );
   });
 });

@@ -1,3 +1,4 @@
+const { createHash } = require("node:crypto");
 const { isBlockedBetweenInTransaction } = require("./blockGuard");
 const { assertTransactionAccountsLive } = require("./deletionTransactionGuard");
 /**
@@ -34,12 +35,27 @@ const { MAX_DISPLAY_NAME_LENGTH } = require("../profileSanitizer");
 const { refusedAddError } = require("./restriction");
 const { MAX_COMMENT_LENGTH } = require("./commentLimit");
 
-async function assertNoPostBlock(tx, firestore, authorId, uid) {
-  if (await isBlockedBetweenInTransaction(tx, firestore, authorId, uid)) {
-    const err = new Error("Post unavailable.");
-    err.code = POST_NOT_ACCESSIBLE;
-    throw err;
-  }
+function notAccessible() {
+  const err = new Error("Post unavailable.");
+  err.code = POST_NOT_ACCESSIBLE;
+  return err;
+}
+
+/** Both accounts live and neither blocking the other, with what else the
+ *  caller needs (`reads`) asked for in the same trip and handed back only
+ *  once they are let through. */
+async function readPastGate({ firestore, txn, uid, authorId, reads }) {
+  const [, blocked, ...rest] = await Promise.all([
+    assertTransactionAccountsLive({
+      firestore,
+      tx: txn,
+      uids: [uid, authorId],
+    }),
+    isBlockedBetweenInTransaction(txn, firestore, authorId, uid),
+    ...reads,
+  ]);
+  if (blocked) throw notAccessible();
+  return rest;
 }
 
 async function toggleSpacePostLike({
@@ -66,14 +82,14 @@ async function toggleSpacePostLike({
 
   return firestore.runTransaction(async (txn) => {
     const postSnap = await txn.get(postRef);
-    if (!postSnap.exists) {
-      const err = new Error("Post unavailable.");
-      err.code = POST_NOT_ACCESSIBLE;
-      throw err;
-    }
-    await assertTransactionAccountsLive({ firestore, tx: txn, uids: [uid, postSnap.data().authorId] });
-    await assertNoPostBlock(txn, firestore, postSnap.data().authorId, uid);
-    const likeSnap = await txn.get(likeRef);
+    if (!postSnap.exists) throw notAccessible();
+    const [likeSnap] = await readPastGate({
+      firestore,
+      txn,
+      uid,
+      authorId: postSnap.data().authorId,
+      reads: [txn.get(likeRef)],
+    });
     if (likeSnap.exists) {
       txn.delete(likeRef);
       txn.update(postRef, { likeCount: increment(-1) });
@@ -95,6 +111,10 @@ async function toggleSpacePostLike({
  *
  * The avatar on the comment is the commenter's public profile photo, read
  * in the transaction (profilePhotoUrl), never a URL the request names.
+ *
+ * `clientId` is the app's id for one press of Post, kept over its retries:
+ * a send whose answer was lost finds the comment it already wrote and is
+ * answered with it (`alreadyPosted`), as on an activity's comments.
  */
 async function addSpacePostComment({
   firestore,
@@ -103,6 +123,7 @@ async function addSpacePostComment({
   postId,
   text,
   authorName,
+  clientId,
   increment,
   serverTimestamp,
 }) {
@@ -127,38 +148,60 @@ async function addSpacePostComment({
     .doc(spaceId)
     .collection("posts")
     .doc(postId);
-  const commentRef = postRef.collection("comments").doc();
+  if (
+    clientId !== undefined &&
+    (typeof clientId !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(clientId))
+  ) {
+    throw new Error("Invalid comment request.");
+  }
+  // Hashed with who sent it, so the id cannot claim another person's comment.
+  const commentRef = clientId
+    ? postRef
+        .collection("comments")
+        .doc(
+          createHash("sha256")
+            .update(JSON.stringify([spaceId, postId, uid, clientId]))
+            .digest("hex")
+        )
+    : postRef.collection("comments").doc();
 
-  let postAuthorId;
-  await firestore.runTransaction(async (txn) => {
+  return firestore.runTransaction(async (txn) => {
     const postSnap = await txn.get(postRef);
-    if (!postSnap.exists) {
-      const err = new Error("Post unavailable.");
-      err.code = POST_NOT_ACCESSIBLE;
-      throw err;
+    if (!postSnap.exists) throw notAccessible();
+    const postAuthorId = postSnap.data().authorId;
+    const [photo, previous] = await readPastGate({
+      firestore,
+      txn,
+      uid,
+      authorId: postAuthorId,
+      reads: [
+        profilePhotoUrl(txn, firestore, uid),
+        clientId ? txn.get(commentRef) : null,
+      ],
+    });
+    if (previous && previous.exists) {
+      const old = previous.data() || {};
+      if (old.authorId !== uid || old.text !== trimmed) throw notAccessible();
+      return { commentId: commentRef.id, postAuthorId, alreadyPosted: true };
     }
-    postAuthorId = postSnap.data().authorId;
-    await assertNoPostBlock(txn, firestore, postAuthorId, uid);
     const data = {
       authorId: uid,
       authorName: name,
       text: trimmed,
       createdAt: serverTimestamp(),
     };
-    const photo = await profilePhotoUrl(txn, firestore, uid);
     if (photo) data.authorPhotoURL = photo;
-    await assertTransactionAccountsLive({ firestore, tx: txn, uids: [uid, postSnap.data().authorId] });
     txn.set(commentRef, data);
     txn.update(postRef, { commentCount: increment(1) });
+    return { commentId: commentRef.id, postAuthorId };
   });
-
-  return { commentId: commentRef.id, postAuthorId };
 }
 
 /**
- * Delete a Space-post comment — author-only (moderation takedowns go
- * through the report path, exactly like activity comments). Doc delete
- * + commentCount decrement in one transaction; all reads before writes.
+ * Delete a Space-post comment: its own author, or the author of the post it
+ * is on, as on an activity (moderation takedowns go through the report
+ * path). Doc delete + commentCount decrement in one transaction; all reads
+ * before writes. A report of it has its words already (reportedCopy.js).
  */
 async function deleteSpacePostComment({
   firestore,
@@ -182,23 +225,20 @@ async function deleteSpacePostComment({
 
   await firestore.runTransaction(async (txn) => {
     const postSnap = await txn.get(postRef);
-    if (!postSnap.exists) {
-      const err = new Error("Post unavailable.");
-      err.code = POST_NOT_ACCESSIBLE;
-      throw err;
-    }
+    if (!postSnap.exists) throw notAccessible();
     const commentSnap = await txn.get(commentRef);
     if (!commentSnap.exists) {
       throw new Error(`deleteSpacePostComment: comment ${commentId} not found`);
     }
     const data = commentSnap.data();
-    if (!data || data.authorId !== uid) {
+    const postAuthorId = postSnap.data().authorId;
+    if (!data || (data.authorId !== uid && postAuthorId !== uid)) {
       throw new Error("deleteSpacePostComment: not authorized");
     }
     await assertTransactionAccountsLive({
       firestore,
       tx: txn,
-      uids: [uid, postSnap.data().authorId],
+      uids: [uid, postAuthorId],
     });
     txn.delete(commentRef);
     txn.update(postRef, { commentCount: increment(-1) });

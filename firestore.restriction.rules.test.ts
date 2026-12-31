@@ -161,6 +161,14 @@ suite("firestore.rules — a restricted account", () => {
         setDoc(doc(c, "activities", `${uid}-a1`), activity(uid, "followers")),
     },
     {
+      name: "a post held until it is read",
+      write: (uid, c) =>
+        setDoc(doc(c, "activities", `${uid}-a1`), {
+          ...activity(uid, "private"),
+          requestedVisibility: "followers",
+        }),
+    },
+    {
       name: "a Space post",
       write: (uid, c) =>
         setDoc(doc(c, `spaces/${SPACE}/posts/${uid}-p1`), spacePost(uid)),
@@ -169,7 +177,7 @@ suite("firestore.rules — a restricted account", () => {
       name: "joining a Space",
       write: (uid, c) =>
         setDoc(doc(c, `spaces/runners/members/${uid}`), {
-          joinedAt: new Date(),
+          joinedAt: serverTimestamp(),
           uid,
         }),
     },
@@ -224,18 +232,6 @@ suite("firestore.rules — a restricted account", () => {
         await assertFails(write(RESTRICTED, db(RESTRICTED)));
       });
     }
-
-    it("editing a Space post", async () => {
-      for (const uid of [CLEAR, RESTRICTED]) {
-        await seed(`spaces/${SPACE}/posts/${uid}-p1`, spacePost(uid));
-      }
-      const edit = (uid: string) =>
-        updateDoc(doc(db(uid), `spaces/${SPACE}/posts/${uid}-p1`), {
-          body: "Edited.",
-        });
-      await assertSucceeds(edit(CLEAR));
-      await assertFails(edit(RESTRICTED));
-    });
 
     it("making a post seen by more people", async () => {
       const widen = async (uid: string, from: string, to: string) => {
@@ -325,6 +321,14 @@ suite("firestore.rules — a restricted account", () => {
           displayName: "Alex",
         })
       );
+    });
+
+    it("reading their own notifications, and nobody else's", async () => {
+      const row = (uid: string) => `notifications/${uid}/items/n1`;
+      for (const uid of [RESTRICTED, OTHER])
+        await seed(row(uid), { type: "moderation_decision" });
+      await assertSucceeds(getDoc(doc(me(), row(RESTRICTED))));
+      await assertFails(getDoc(doc(me(), row(OTHER))));
     });
 
     it("reading their own restriction, and nobody else's", async () => {

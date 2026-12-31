@@ -1,11 +1,13 @@
 import { LockOpen } from "lucide-react";
-import { localDateString } from "@/lib/dateHelpers";
+import { hillsOver } from "@/lib/workHills";
+import { firstHardBack } from "@/features/program/returnWeek";
+import { parseLocalDate } from "@/lib/dateHelpers";
 import {
   isRecoveryRunDay,
   runSessionPresentation,
   weekHoldsQuality,
 } from "@/lib/runSessionExplainer";
-import { runSessionName } from "@/lib/runSessionAbout";
+import { runSessionName, WALK_BREAKS_AT_START } from "@/lib/runSessionAbout";
 import {
   useState,
   useEffect,
@@ -17,6 +19,7 @@ import {
   useReducer,
   type CSSProperties,
 } from "react";
+import { AnimatePresence } from "framer-motion";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { readString, writeString } from "@/lib/localStore";
 import { useAuth } from "../lib/auth";
@@ -39,6 +42,7 @@ import {
 import { getDistanceTargetMeters } from "../lib/runConfigUnits";
 import {
   prescriptivePaceTableFromFitness,
+  easyRunAdvice,
   resolveSessionPaces,
 } from "../lib/runPaces";
 import {
@@ -52,7 +56,12 @@ import RunSetupModal, {
   type ProgramContextStrip,
 } from "../components/run/RunSetupModal";
 import { deriveStrip } from "../lib/runContextStrip";
-import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
+import {
+  FIRST_HARD_BACK_WHY,
+  isTimedLongRun,
+  returnRunWhy,
+  returnSpokenOf,
+} from "@/lib/returnRunWhy";
 import RunLaunchCard from "../components/run/RunLaunchCard";
 import RunTilePicker from "../components/run/RunTilePicker";
 import { useLastRunType } from "../hooks/useLastRunType";
@@ -66,13 +75,10 @@ import {
   withoutPaceTargets,
 } from "../components/run/runConfigDefaults";
 import RunSetupSkeleton from "../components/run/RunSetupSkeleton";
-import {
-  HUD_DESTRUCTIVE,
-  heroFontSize,
-} from "../components/run/runHudTypography";
+import { heroFontSize } from "../components/run/runHudTypography";
+import FindingGps from "../components/run/FindingGps";
 import RunResumePrompt from "../components/run/RunResumePrompt";
 import { Banner } from "@/components/ui/Banner";
-import { Button } from "@/components/ui/Button";
 import {
   readStoredRun,
   writeStoredRun,
@@ -86,12 +92,12 @@ import {
   identityStartedAt,
   type RunSessionIdentity,
 } from "@/lib/runSessionIdentity";
-import { isStartAccuracy } from "@/lib/gpsStart";
+import { isRoughLocation, isStartAccuracy } from "@/lib/gpsStart";
 import type { ManualDistanceDraft } from "@/lib/manualDistanceDraft";
 import { useAudioCues } from "../hooks/useAudioCues";
 import { useSessionPlayer } from "../hooks/useSessionPlayer";
 import {
-  validateSessionPlayerCheckpoint,
+  resumePlace,
   type SessionDistanceMode,
 } from "@/lib/sessionPlayerCheckpoint";
 import {
@@ -112,11 +118,17 @@ import { RunControlButton } from "@/components/ui/RunControlButton";
 import BackToStartChip from "../components/run/BackToStartChip";
 import RouteFollowChip from "../components/run/RouteFollowChip";
 import GpsSignalChip from "../components/run/GpsSignalChip";
+import GpsLossNotice from "../components/run/GpsLossNotice";
+import { hudTextSize } from "../components/run/runHudTypography";
+import PaceZoneBar from "../components/run/PaceZoneBar";
 import { useGpsWarmup } from "@/hooks/useGpsWarmup";
 import GhostDeltaChip from "../components/run/GhostDeltaChip";
 import LiveGhostOffer from "../components/run/LiveGhostOffer";
 import RouteSetupSection from "../components/run/RouteSetupSection";
+import { useLastRunTrace } from "@/hooks/useLastRunTrace";
 import { useLiveGhostOffer } from "@/hooks/useLiveGhostOffer";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { cn } from "@/lib/utils";
 import {
   createLiveGhost,
   liveGhostWatchLabel,
@@ -165,7 +177,6 @@ import { clearWatchRunSyncStatus } from "@/lib/watchRunSyncStatus";
 import { watchRunStep } from "@/lib/watchRunStep";
 import { CONNECTED_TRAINING_RELEASED } from "@/lib/connectedTrainingRelease";
 import { THEME } from "../lib/theme";
-import { gpsSignalBars } from "../lib/gpsSignal";
 import {
   AUTO_PAUSE_IDLE,
   motionFrom,
@@ -270,6 +281,7 @@ import {
 } from "../lib/runLabels";
 import {
   buildManualLapSplits,
+  markWorkGaps,
   lapPaceSecondsPerKm,
   type LapAnchor,
 } from "@/lib/runLaps";
@@ -282,6 +294,7 @@ import { toast } from "../lib/toast";
 import {
   SPLIT_LAP_IS_METRIC,
   distanceUnitLabel,
+  lapMetresFor,
   paceUnitLabel,
   type DistanceUnit,
 } from "@/lib/distanceUnits";
@@ -324,6 +337,10 @@ interface MovingEvidence {
   pausedByHand: boolean;
 }
 
+/** How long since the last backup before a new point writes one itself: two
+ *  of the interval's turns, so it writes only when the interval did not. */
+const SNAPSHOT_OVERDUE_MS = 10_000;
+
 function noMovingEvidence(): MovingEvidence {
   return { fixes: [], recoveries: [], pausedByHand: false };
 }
@@ -347,6 +364,7 @@ function discardStoredSession(
 
 export default function Run() {
   const unit = useDistanceUnit();
+  const reducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -422,6 +440,13 @@ export default function Run() {
   const profileRunMode: PlanMode = runModeWithPlan(profile, programState);
   const isFreeformUser = profileRunMode === "freeform";
   const [phase, dispatch] = useReducer(runSessionReducer, initialRunPhase);
+  /* The day this page plans for: today's, turning over with it while the
+     page waits (left open overnight, it offered yesterday's run), and the
+     day a run started once one has. */
+  const today = useLocalDateKey();
+  const [openedOn] = useState(today);
+  const [launchToday, setLaunchToday] = useState(today);
+  if (phase === "waiting" && launchToday !== today) setLaunchToday(today);
   // The guide's first-run hint (FV1). Knowing there are no runs means
   // reading every saved one, so the read happens only while the hint is
   // owed: an account that has met the guide and not seen this hint.
@@ -438,6 +463,21 @@ export default function Run() {
   const [panelExpandRequest, setPanelExpandRequest] = useState(0);
   /** How much of the map the run panel covers, in px. */
   const [panelCover, setPanelCover] = useState(0);
+  /** The panel is off its full height, and its figures with it. */
+  const [panelLowered, setPanelLowered] = useState(false);
+  /** The live run's basemap can't load, for the line that says so. */
+  const [mapUnavailable, setMapUnavailable] = useState(false);
+  /** The height Finding GPS's sheet had, which the run panel grows from. */
+  const [riseFrom, setRiseFrom] = useState(0);
+  const onSearchCover = useCallback((px: number) => {
+    setPanelCover(px);
+    setRiseFrom(px);
+  }, []);
+  // Grown once: unlocking the screen brings the panel back in its place.
+  const onPanelCover = useCallback((px: number) => {
+    setPanelCover(px);
+    setRiseFrom(0);
+  }, []);
   const unlockButtonRef = useRef<HTMLButtonElement>(null);
   const lastLockTapRef = useRef(0);
   useEffect(() => {
@@ -528,25 +568,12 @@ export default function Run() {
   // Legacy/unverifiable work history must never become measured work pace.
   const resumedRef = useRef(false);
   const [snapshotWriteFailed, setSnapshotWriteFailed] = useState(false);
-  const [continuedWithoutCoaching, setContinuedWithoutCoaching] =
-    useState(false);
-  const recoveryNotice = (
-    <>
-      {snapshotWriteFailed && (
-        <Banner
-          variant="neutral"
-          description="Latest progress couldn’t be saved for recovery. Recording continues; keep this run open."
-          className="w-full bg-stage-raised border-stage-muted/20 [&_.text-muted-foreground]:text-stage-muted"
-        />
-      )}
-      {continuedWithoutCoaching && (
-        <Banner
-          variant="neutral"
-          description="Continuing without coaching. Your recorded progress is kept."
-          className="w-full bg-stage-raised border-stage-muted/20 [&_.text-muted-foreground]:text-stage-muted"
-        />
-      )}
-    </>
+  const recoveryNotice = snapshotWriteFailed && (
+    <Banner
+      variant="neutral"
+      description="Latest progress couldn’t be saved for recovery. Recording continues; keep this run open."
+      className="w-full bg-stage-raised border-stage-muted/20 [&_.text-muted-foreground]:text-stage-muted"
+    />
   );
   // Fast-launch arc: `forceModal` is the "Customize" / "More options" escape
   // hatch that drops from the launch card / tile picker into the full config
@@ -565,10 +592,10 @@ export default function Run() {
   const todayCatalogueRace = useMemo(() => {
     const goal = profile?.raceGoal;
     if (!goal?.eventSpaceId) return null;
-    const isRaceDay = goal.targetDate === localDateString();
+    const isRaceDay = goal.targetDate === launchToday;
     const isRaceUrl = searchParams.get("type") === "race";
     return isRaceDay || isRaceUrl ? goal : null;
-  }, [profile?.raceGoal, searchParams]);
+  }, [profile?.raceGoal, searchParams, launchToday]);
   const ghostOffer = useLiveGhostOffer({
     uid: runnerUid,
     enabled: phase === "waiting" && launchPlace === "outdoor",
@@ -845,6 +872,10 @@ export default function Run() {
     () => sessionSegmentsFor(runConfig, unit, cueSeed),
     [runConfig, unit, cueSeed]
   );
+  const timedEfforts =
+    runConfig?.activityType === "intervals" &&
+    !!sessionSegments?.some((step) => step.type === "recovery") &&
+    sessionSegments.every((step) => step.target.kind === "duration");
   const player = useSessionPlayer(
     sessionSegments,
     requiresManualDistance(runConfig) ? "manual" : "gps"
@@ -858,21 +889,19 @@ export default function Run() {
       ? "manual"
       : "gps";
     const distance = mode === "manual" ? 0 : totalDistance(resumePrompt.points);
-    const checkpoint = segments
-      ? validateSessionPlayerCheckpoint(
-          resumePrompt.playerCheckpoint,
-          segments,
-          resumePrompt.accumulatedSeconds,
-          distance,
-          mode
-        )
-      : null;
     return {
       segments,
       mode,
       distance,
-      checkpoint,
-      fallback: !!segments?.length && !checkpoint,
+      place: segments?.length
+        ? resumePlace(
+            resumePrompt.playerCheckpoint,
+            segments,
+            resumePrompt.accumulatedSeconds,
+            distance,
+            mode
+          )
+        : null,
     };
   }, [resumePrompt, unit, cueSeed]);
   const { start: startSessionPlayer, tick: tickSessionPlayer } = player;
@@ -912,6 +941,8 @@ export default function Run() {
     // A run adjusted for heat shows its eased band (heatAdjustment.ts).
     const type = runConfig?.activityType;
     if (type !== "intervals" && type !== "tempo") return undefined;
+    // F3: the first hard session back goes by feel.
+    if (runConfig?.byFeel) return undefined;
     // Run24 (4): no pace on a time trial, an interval-type session. Its
     // step refuses the band itself (`noPace`); this holds for a trial
     // started before its steps said so, resumed.
@@ -927,6 +958,7 @@ export default function Run() {
     return table ? resolveSessionPaces(type, table).band : undefined;
   }, [
     runConfig?.activityType,
+    runConfig?.byFeel,
     runConfig?.heatAdjustment,
     runConfig?.planMetadata,
     profile?.runFitness,
@@ -944,12 +976,23 @@ export default function Run() {
   // post-mount — the URL is read once when Run.tsx mounts, matching
   // pre-B1 behaviour (useSearchParams is stable across renders for
   // the lifetime of the route).
-  const urlTemplateId = searchParams.get("template");
+  /* A card pins the run it starts. One that was the day's own when the page
+     opened goes with that day, or with its week, and the page reads today's
+     plan as the card does by then; a run pinned from another day (a missed
+     one) stays. */
+  const pinnedId = searchParams.get("scheduledRunId");
+  const pinnedDayOver =
+    launchToday !== openedOn &&
+    pinnedId !== null &&
+    !!programState?.runDays &&
+    !programState.runDays.some((d) => d.id === pinnedId && d.date !== openedOn);
+  const urlTemplateId = pinnedDayOver ? null : searchParams.get("template");
   const urlType = searchParams.get("type");
   // P0-6: explicit scheduled-run pin from RunCTACard / Week tab /
   // missed-day flow. Resolved by computePlanMetadata into the
   // planned context regardless of today's date.
-  const urlScheduledRunId = searchParams.get("scheduledRunId");
+  const urlScheduledRunId = pinnedDayOver ? null : pinnedId;
+  const todayDayIndex = parseLocalDate(launchToday).getDay();
   const runFitness = profile?.runFitness;
   const raceGoal = profile?.raceGoal;
   const planDecision = useMemo(() => {
@@ -966,8 +1009,8 @@ export default function Run() {
     const result = computePlanMetadata({
       displayUnit: unit,
       profileRunMode,
-      todayDayIndex: new Date().getDay(),
-      todayDate: localDateString(),
+      todayDayIndex,
+      todayDate: launchToday,
       runPlan: programState?.runPlan,
       runDays: programState?.runDays,
       urlTemplateId,
@@ -998,9 +1041,7 @@ export default function Run() {
     // startable. Helper restricts to `planned` only.
     const todayDay = programState?.runDays?.find(
       (d) =>
-        (d.date
-          ? d.date === localDateString()
-          : d.dayIndex === new Date().getDay()) &&
+        (d.date ? d.date === launchToday : d.dayIndex === todayDayIndex) &&
         isScheduledRunStartable(getScheduledRunStatus(d))
     );
     if (
@@ -1024,9 +1065,27 @@ export default function Run() {
         strip: null as ProgramContextStrip | null,
       };
     }
+    // F3: the first hard session back from three weeks off has no pace to
+    // hit, unless it is a tempo at the runner's own goal pace.
+    const prefill = result.prefill as Partial<RunConfig>;
+    const pinnedDay = result.metadata.matchedPlanExact
+      ? programState?.runDays?.find(
+          (d) => d.id === result.metadata.scheduledRunId
+        )
+      : undefined;
+    const byFeel =
+      pinnedWorkPace(prefill.segments) === null &&
+      firstHardBack(
+        {
+          runPlan: programState?.runPlan,
+          runDays: programState?.runDays,
+          runWeekHistory: programState?.runWeekHistory,
+        },
+        pinnedDay
+      );
     return {
       metadata: result.metadata,
-      prefill: result.prefill as Partial<RunConfig>,
+      prefill: byFeel ? { ...withoutPaceTargets(prefill), byFeel } : prefill,
       strip: deriveStrip(result.metadata, programState?.runPlan, unit),
     };
   }, [
@@ -1035,6 +1094,9 @@ export default function Run() {
     profileRunMode,
     programState?.runPlan,
     programState?.runDays,
+    programState?.runWeekHistory,
+    launchToday,
+    todayDayIndex,
     urlTemplateId,
     urlType,
     urlScheduledRunId,
@@ -1095,6 +1157,8 @@ export default function Run() {
     () => prescriptivePaceTableFromFitness(profile?.runFitness ?? null),
     [profile?.runFitness]
   );
+  /** What easy running asks of this runner (F2). */
+  const easyAdvice = easyRunAdvice(paceTable);
   // RUN-04: the tile picker's "Repeat <type>" recognition row — non-null when
   // the user's two most recent volume-eligible runs share a direct-launch type.
   const repeatType = useLastRunType();
@@ -1151,7 +1215,7 @@ export default function Run() {
         ? returnRunWhy(
             day,
             programState?.runDays,
-            programState?.runPlan?.comingBack,
+            returnSpokenOf(programState?.runPlan),
             unit
           )
         : null,
@@ -1159,12 +1223,11 @@ export default function Run() {
   }, [
     planDecision.metadata.scheduledRunId,
     programState?.runDays,
-    programState?.runPlan?.comingBack,
+    programState?.runPlan,
     unit,
   ]);
   // Run24 (3): a plan with no race date's weeks, for the pinned run's
   // reason in the plan's terms.
-  const launchToday = useLocalDateKey();
   const rollingContexts = useRollingSessionContexts({
     profile,
     programState,
@@ -1227,13 +1290,14 @@ export default function Run() {
         : null,
     [launchWorkout, heat.weather, measuredMaxHr, hrLive]
   );
+  const plannedByFeel = planDecision.prefill.byFeel === true;
   const heatPrefill = useMemo(() => {
     if (!heatOffer || !launchWorkout) return null;
     const result = computePlanMetadata({
       displayUnit: unit,
       profileRunMode,
-      todayDayIndex: new Date().getDay(),
-      todayDate: localDateString(),
+      todayDayIndex,
+      todayDate: launchToday,
       runPlan: programState?.runPlan,
       runDays: programState?.runDays,
       urlTemplateId,
@@ -1248,14 +1312,18 @@ export default function Run() {
     // The same session as the plan's, or nothing to adjust.
     if (result.metadata.actualTemplateId !== launchWorkout.id) return null;
     const prefill = result.prefill as Partial<RunConfig>;
+    if (plannedByFeel) return { ...withoutPaceTargets(prefill), byFeel: true };
     return heatOffer.effortOnly ? withoutPaceTargets(prefill) : prefill;
   }, [
     heatOffer,
+    plannedByFeel,
     launchWorkout,
     unit,
     profileRunMode,
     programState?.runPlan,
     programState?.runDays,
+    launchToday,
+    todayDayIndex,
     urlTemplateId,
     urlType,
     urlScheduledRunId,
@@ -1285,9 +1353,10 @@ export default function Run() {
             ),
           } as const);
     }
-    if (!paceTable) return null;
+    // F2: a run that goes by feel has no easy pace to ease.
+    if (!paceTable || easyRunAdvice(paceTable) === "by_feel") return null;
     const eased = heatEasedPaceTable(paceTable, heatOffer);
-    return eased
+    return eased && easyRunAdvice(eased) !== "by_feel"
       ? ({ kind: "easyLimit", pace: paceLabel(eased.easy[0], unit) } as const)
       : ({ kind: "none" } as const);
   }, [heatOffer, launchWorkout, planDecision.prefill, paceTable, unit]);
@@ -1464,7 +1533,7 @@ export default function Run() {
       identityRef.current = identityStartedAt(identityRef.current, at);
   }, []);
   /** A GPS run's clock starts, once: on its first good fix, at the tap of
-   *  Start with that fix in hand, or on Start anyway. */
+   *  Start with that fix in hand, or on Start now. */
   const startGpsClock = (at: number) => {
     if (recordingStartedAtRef.current !== null) return;
     stampRunStart(at);
@@ -1477,7 +1546,7 @@ export default function Run() {
      GPS starts its clock now. A GPS run's clock starts on a fix within
      GPS_START_ACCURACY_M (gpsStart.ts, Run25 call 2): one in hand from the
      run screen's watch starts it now; without one the run waits on
-     "Finding GPS" for it, or for Start anyway. */
+     "Finding GPS" for it, or for Start now. */
   const handleGo = (at: number) => {
     if (!runConfig) return;
     if (requiresManualDistance(runConfig)) {
@@ -1632,7 +1701,7 @@ export default function Run() {
     );
   };
 
-  /* Start anyway, on "Finding GPS": the clock starts at the tap, and the
+  /* Start now, on "Finding GPS": the clock starts at the tap, and the
      trace takes the first fix the reading gate passes, so distance counts
      from there. Not offered while location is refused, where no fix will
      come and the run would record none. */
@@ -1765,6 +1834,7 @@ export default function Run() {
   // phase is waiting/acquiring/finished). The write itself
   // is best-effort — writeStoredRun returns false on quota / private
   // mode but never throws.
+  const lastSnapshotAtRef = useRef(0);
   const writeSnapshot = useCallback(
     (
       phaseOverride?: "active" | "paused",
@@ -1797,6 +1867,7 @@ export default function Run() {
           : {}),
         ...(manualLapAnchors.length > 0 ? { manualLapAnchors } : {}),
       };
+      lastSnapshotAtRef.current = snapshot.lastWriteAt;
       const saved = writeStoredRun(uid, snapshot);
       // A boolean state bails out on repeated failures/successes. Updating a
       // timestamp here would itself re-render and schedule another write.
@@ -1883,6 +1954,15 @@ export default function Run() {
     return () => clearInterval(id);
   }, [phase, timer.isRunning, player.checkpoint, runConfig, profile?.uid]);
 
+  // With the phone locked, iOS may hold that interval back while fixes still
+  // arrive, so a new point writes too once a write is overdue. While the
+  // interval keeps time it never is.
+  useEffect(() => {
+    if (phase !== "active" || gps.pointsVersion === 0) return;
+    if (Date.now() - lastSnapshotAtRef.current >= SNAPSHOT_OVERDUE_MS)
+      latestWriteSnapshot();
+  }, [phase, gps.pointsVersion]);
+
   // visibilitychange→hidden: write immediately so a backgrounded tab
   // that the OS may suspend at any moment has the freshest possible
   // snapshot persisted. Distinct from useRunVisibility's onHidden
@@ -1917,52 +1997,21 @@ export default function Run() {
           : null
       );
       setManualLapAnchors(resumePrompt.manualLapAnchors ?? []);
-      const coachingRestored = !!(
-        resumeCoaching?.checkpoint &&
-        resumeCoaching.segments &&
+      const place = resumeCoaching?.place;
+      resumedRef.current = !place?.exact;
+      if (place && resumeCoaching.segments) {
         player.restore(
-          resumeCoaching.checkpoint,
+          place.checkpoint,
           resumeCoaching.segments,
           resumePrompt.accumulatedSeconds,
           resumeCoaching.distance,
           resumeCoaching.mode
-        )
-      );
-      resumedRef.current = !coachingRestored;
-      const fallback = !!resumeCoaching?.segments?.length && !coachingRestored;
-      setContinuedWithoutCoaching(fallback);
-      if (coachingRestored) {
+        );
         // Restored state arrives on mount; it must not replay its step cue or
         // completion announcement. A subsequent real transition still speaks.
-        segmentIndexRef.current = resumeCoaching!.checkpoint!.index;
+        segmentIndexRef.current = place.checkpoint.index;
       }
-      if (fallback) {
-        const activityType =
-          requiresManualDistance(resumePrompt.config) &&
-          !isTreadmillRun(resumePrompt.config)
-            ? "manual"
-            : "freerun";
-        setRunConfig({
-          ...resumePrompt.config,
-          activityType,
-          ...(isTreadmillRun(resumePrompt.config)
-            ? { place: "treadmill" as const }
-            : {}),
-          segments: undefined,
-          intervals: undefined,
-          guidedWorkout: undefined,
-          target: { type: "none" },
-          paceAlerts: false,
-          // Preserve the planned slot; the existing boundary records an
-          // uncoached continuation as modified rather than an exact session.
-          planMetadata: finalisePlanMetadata(
-            resumePrompt.config.planMetadata,
-            activityType
-          ),
-        });
-      } else {
-        setRunConfig(resumePrompt.config);
-      }
+      setRunConfig(resumePrompt.config);
       startedAtRef.current = resumePrompt.startedAt;
       recordingStartedAtRef.current = resumePrompt.recordingStartedAt ?? null;
       // Nothing before the app closed was kept: the restored trace's hold
@@ -2065,9 +2114,8 @@ export default function Run() {
 
   /* Resume on Home's or Train's In progress strip (`?resume=1`) carries on
      with the stored run as soon as it is read, rather than asking again
-     here. A run whose coaching could not be restored keeps the chooser,
-     which says what is lost. The flag comes off the address once read, so
-     Back to this page never resumes twice. */
+     here. The flag comes off the address once read, so Back to this page
+     never resumes twice. */
   const resumeRequested = searchParams.get(RESUME_PARAM) === "1";
   const resumeFromStrip = useEffectEvent(() => {
     handleResumeFromPrompt().catch((err) =>
@@ -2089,16 +2137,23 @@ export default function Run() {
     );
     // A one-shot reaction to the address, consumed above so it cannot
     // repeat; the stored run is read outside React.
-    if (resumePrompt && !resumeCoaching?.fallback) resumeFromStrip();
+    if (resumePrompt) resumeFromStrip();
   }, [
     resumeRequested,
     phase,
     profileUid,
     resumePrompt,
-    resumeCoaching,
     resumeState,
     setSearchParams,
   ]);
+
+  /* Whether the phone has a place for the runner at all, however rough. */
+  const located = gps.currentPoint !== null || gps.warmPoint !== null;
+  const lastTrace = useLastRunTrace(
+    user?.uid,
+    phase === "acquiring" && !located
+  );
+  const lastStart = lastTrace?.[0] ?? null;
 
   // Count seconds spent in acquiring phase
   useEffect(() => {
@@ -2222,7 +2277,10 @@ export default function Run() {
       hr.bpm != null && !adjustedForHeat
         ? easyHeartRateCeiling(hr.maxHr, hr.maxHrSource === "measured")
         : 0;
-    if (!hrGoverns && !runWalkSession && judgingEasy) {
+    // F2: nor on a run whose easy band could only be walked. It goes by
+    // feel, heart rate included, with talking as its target.
+    const easyByFeel = easyRunAdvice(easyTable) === "by_feel";
+    if (!hrGoverns && !runWalkSession && judgingEasy && !easyByFeel) {
       if (hr.bpm != null && easyHrCeiling > 0) {
         audioCues.checkEasyHeartRate(hr.bpm, easyHrCeiling, seconds);
       } else if (easyFastEdge) {
@@ -2686,7 +2744,15 @@ export default function Run() {
       finalDistance
     );
     const lapSplits =
-      manualLapSplits.length > 0 ? manualLapSplits : structuredLapSplits;
+      manualLapSplits.length > 0
+        ? manualLapSplits
+        : routeQuality && structuredLapSplits.length > 0
+          ? markWorkGaps(
+              structuredLapSplits,
+              gps.getPoints().map(movingClockMs),
+              recordingStartedAtRef.current
+            )
+          : structuredLapSplits;
 
     const finish: StoredRunFinish = {
       finishedAt,
@@ -2694,6 +2760,7 @@ export default function Run() {
       distance: finalDistance,
       elapsed: moving.seconds,
       splits: calculateSplits(points, SPLIT_LAP_IS_METRIC),
+      mileSplits: calculateSplits(points, lapMetresFor("mi")),
       elevationGain: totalElevationGain(points),
       intervalData:
         runConfig?.activityType === "intervals"
@@ -2704,6 +2771,11 @@ export default function Run() {
         resumedRef.current || requiresManualDistance(runConfig)
           ? null
           : player.workPortion(clockAtFinish, gps.distance),
+      // F3: the hills in that work, which the summary judges a tempo by.
+      workHills:
+        resumedRef.current || requiresManualDistance(runConfig)
+          ? null
+          : hillsOver(points, player.workRanges(gps.distance)),
       ...(lapSplits.length > 0 ? { lapSplits } : {}),
     };
     const previousRevision = watchRevisionRef.current;
@@ -2723,7 +2795,9 @@ export default function Run() {
       points.length < 2
     ) {
       toast(
-        "GPS never locked on. Your time is saved, with no route or distance."
+        isRoughLocation(gps.gpsAccuracy)
+          ? "Your phone gave only a rough location. Your time is saved, with no route or distance."
+          : "GPS never locked on. Your time is saved, with no route or distance."
       );
     }
     if (heartRateEligible && identityRef.current && user?.uid)
@@ -2756,11 +2830,11 @@ export default function Run() {
         points,
         distance: finish.distance,
         elapsed: finish.elapsed,
-        /* The stored record stays metric like every other saved quantity —
-           an imperial reader's mile laps are recomputed from the trace at
-           display (splitsForDisplay), so flipping the preference never
-           rewrites a run. */
+        /* Cut in both units here, from the full trace: the saved route is
+           thinned and its zones are cut out, so it cannot be cut again,
+           and flipping the preference never rewrites a run. */
         splits: finish.splits,
+        mileSplits: finish.mileSplits,
         elevationGain: finish.elevationGain,
         runConfig: runConfig ? configAtFinish(runConfig) : runConfig,
         intervalData: finish.intervalData,
@@ -2771,6 +2845,7 @@ export default function Run() {
         // unverifiable resume (`resumedRef`) or when only the final whole-run distance
         // is known. Manual step completion is not a measured work distance.
         workPortion: finish.workPortion,
+        workHills: finish.workHills,
         lapSplits: finish.lapSplits,
       },
     });
@@ -3021,12 +3096,13 @@ export default function Run() {
     return (
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- keyboard and assistive technology unlock through the focused Unlock run controls button inside
       <div
+        id="main-content"
         className="fixed inset-0 z-50 flex flex-col items-center touch-manipulation select-none pl-[var(--safe-left)] pr-[var(--safe-right)]"
         style={{ backgroundColor: THEME.bg }}
         onClick={handleLockSurfaceClick}
         onDoubleClick={unlockScreen}
       >
-        {(snapshotWriteFailed || continuedWithoutCoaching) && (
+        {recoveryNotice && (
           <div className="absolute left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] space-y-2 px-4">
             {recoveryNotice}
           </div>
@@ -3085,6 +3161,24 @@ export default function Run() {
     ? treadmillDistance
     : gps.distance;
 
+  /* The wall clock, read while drawing on purpose: the run's own clock
+     draws this page again every second, so the time since the last fix is
+     at most a second old. */
+  // eslint-disable-next-line react-hooks/purity -- see above
+  const drawnAt = Date.now();
+
+  const paceZone =
+    (runConfig?.activityType === "tempo" ||
+      runConfig?.activityType === "intervals") &&
+    judgingPace &&
+    barPace !== null
+      ? {
+          currentPace: clockHeld ? 0 : (currentRollingPaceSec ?? 0),
+          targetPace: barPace,
+          tolerance: 15,
+        }
+      : null;
+
   /* Single derivation reused by RunBottomSheet's End-dialog (which
      swaps Discard to primary for sub-threshold runs to default the
      misclick path toward not-saving) and the dialog's discard branch
@@ -3132,6 +3226,7 @@ export default function Run() {
        beneath it (the setup screens follow the theme, the run is always
        dark). fullScreenSafeArea.test.ts holds the padding. */
     <div
+      id="main-content"
       className={`fixed inset-0 z-50 flex flex-col pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]${phase === "waiting" ? " bg-background" : ""}`}
       style={phase === "waiting" ? undefined : { backgroundColor: THEME.bg }}
     >
@@ -3167,8 +3262,11 @@ export default function Run() {
               // the gesture so audio primes). Customise drops to the full modal.
               <RunLaunchCard
                 workout={launchWorkout}
+                coachVoice={coachVoice}
+                voiceEnabled={profile?.audioCues !== false}
                 racePace={launchRacePace}
                 timedForNow={launchTimedLongRun}
+                easyAdvice={easyAdvice}
                 purpose={
                   runSessionPresentation({
                     type: launchWorkout.type,
@@ -3183,7 +3281,9 @@ export default function Run() {
                     racePace: launchRacePace?.kind,
                     inRecovery: launchInRecovery,
                     rolling: launchRolling,
-                    returning: launchReturning,
+                    returning: plannedByFeel
+                      ? FIRST_HARD_BACK_WHY
+                      : launchReturning,
                   }).purpose
                 }
                 prefill={planDecision.prefill}
@@ -3347,211 +3447,17 @@ export default function Run() {
         {phase === "countdown" && (
           <StartCountdown
             seconds={countdown.seconds ?? 1}
+            note={
+              easyAdvice !== "run" &&
+              (runConfig?.activityType === "easy" ||
+                runConfig?.activityType === "long") &&
+              !runWalkSession
+                ? WALK_BREAKS_AT_START
+                : null
+            }
             onSkip={countdown.skip}
           />
         )}
-
-        {phase === "acquiring" &&
-          (() => {
-            const acc = gps.gpsAccuracy;
-            const quality = gps.signalQuality;
-            const locationDenied = gps.permissionState === "denied";
-            const { lit: bars, colour: barColor } = gpsSignalBars(quality);
-            return (
-              <div
-                className="flex-1 min-h-0 overflow-y-auto px-[24px] py-6"
-                style={{ background: THEME.bg }}
-              >
-                <div className="min-h-full flex flex-col items-center justify-center">
-                  {/* Signal rings */}
-                  <div className="relative size-28 flex items-center justify-center mb-8">
-                    <div
-                      className="absolute inset-0 rounded-full border-2 motion-safe:animate-ping"
-                      style={{
-                        borderColor: `${THEME.running}30`,
-                        animationDuration: "2s",
-                      }}
-                    />
-                    <div
-                      className="absolute inset-3 rounded-full border-2 motion-safe:animate-ping"
-                      style={{
-                        borderColor: `${THEME.running}40`,
-                        animationDuration: "2s",
-                        animationDelay: "0.4s",
-                      }}
-                    />
-                    <div
-                      className="absolute inset-6 rounded-full border-2 motion-safe:animate-ping"
-                      style={{
-                        borderColor: `${THEME.running}50`,
-                        animationDuration: "2s",
-                        animationDelay: "0.8s",
-                      }}
-                    />
-                    <div
-                      className="size-14 rounded-full flex items-center justify-center"
-                      style={{
-                        background: `${THEME.running}1F`,
-                        border: `2px solid ${THEME.running}`,
-                      }}
-                    >
-                      <svg
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke={THEME.running}
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <circle cx="12" cy="12" r="3" />
-                        <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-                      </svg>
-                    </div>
-                  </div>
-
-                  {/* Signal bars + accuracy */}
-                  <div className="flex items-end gap-1 mb-4">
-                    {[1, 2, 3, 4].map((i) => (
-                      <div
-                        key={i}
-                        style={{
-                          width: 8,
-                          height: 6 + i * 5,
-                          borderRadius: 3,
-                          background:
-                            i <= bars ? barColor : "rgba(255,255,255,0.1)",
-                          transition: "background 0.3s",
-                        }}
-                      />
-                    ))}
-                    <p className="text-micro ml-2 font-mono text-stage-muted">
-                      {acc ? `\u00B1${Math.round(acc)} m` : "---"}
-                    </p>
-                  </div>
-
-                  {/* A refusal is not a search: no signal will arrive until
-                  location is turned back on, so it gets its own words.
-                  Otherwise the run is waiting for the fix its clock starts
-                  on (Run25 call 2). */}
-                  <p className="text-white font-semibold text-lg mb-1">
-                    {locationDenied
-                      ? "Location is off for Tropos"
-                      : "Finding GPS"}
-                  </p>
-                  <p className="text-sm text-center max-w-[260px] text-stage-muted">
-                    {locationDenied
-                      ? isNativePlatform()
-                        ? "Turn it on in Settings to track this run with GPS, or track it without GPS."
-                        : "Allow location for this site in your browser’s settings to track this run with GPS, or track it without GPS."
-                      : quality === "weak" || quality === "searching"
-                        ? "Move to an open area away from buildings"
-                        : "Getting an accurate signal…"}
-                  </p>
-                  {locationDenied ? (
-                    isNativePlatform() && (
-                      <div className="mt-4 w-full">
-                        <Button
-                          variant="ghost"
-                          fullWidth
-                          onClick={() => void openLocationSettings()}
-                          className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
-                        >
-                          Open settings
-                        </Button>
-                      </div>
-                    )
-                  ) : gps.error ? (
-                    <p
-                      className="text-xs mt-2 text-center max-w-[280px]"
-                      style={{ color: HUD_DESTRUCTIVE }}
-                    >
-                      Can’t get a GPS signal right now. Move outside, or track
-                      without GPS below.
-                    </p>
-                  ) : null}
-
-                  <div className="mt-8 flex flex-col items-center gap-3 w-full">
-                    {!locationDenied && (
-                      /* Run25 call 2: the clock starts now rather than on a
-                     good fix; the run still records GPS, and its distance
-                     counts from the first fix the reading gate passes.
-                     Not while location is refused, where none will come:
-                     that run is Track without GPS's, which records a time
-                     and asks for the distance. A run started anyway that
-                     never finds a fix finishes as any unlocked GPS run
-                     does, with the finish's "GPS never locked on" and the
-                     validity rule's verdict on its distance. */
-                      <div className="w-full">
-                        <Button
-                          variant="sport"
-                          size="lg"
-                          fullWidth
-                          onClick={handleStartAnyway}
-                          className="rounded-2xl"
-                        >
-                          Start anyway
-                        </Button>
-                        <p className="text-xs text-center mt-2 text-stage-muted">
-                          Your run starts by itself when GPS finds you.
-                        </p>
-                      </div>
-                    )}
-                    {(acquiringSeconds >= 15 ||
-                      !!gps.error ||
-                      locationDenied) && (
-                      /* Manual distance entry (TreadmillMode): a real time now,
-                     the distance typed in after. With location refused it
-                     is the way to run and the one filled button; beside
-                     Start anyway it is the quieter choice. */
-                      <div className="w-full">
-                        {locationDenied ? (
-                          <Button
-                            variant="sport"
-                            size="lg"
-                            fullWidth
-                            onClick={handleSwitchToManual}
-                            className="rounded-2xl"
-                          >
-                            Track without GPS
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="ghost"
-                            fullWidth
-                            onClick={handleSwitchToManual}
-                            className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
-                          >
-                            Track without GPS
-                          </Button>
-                        )}
-                        <p className="text-xs text-center mt-2 text-stage-muted">
-                          Record time now and enter distance after.
-                        </p>
-                      </div>
-                    )}
-                    <Button
-                      variant="ghost"
-                      fullWidth
-                      onClick={handleMoveToTreadmill}
-                      className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
-                    >
-                      On a treadmill
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      fullWidth
-                      onClick={handleCancelAcquiring}
-                      className="min-h-11 text-sm text-white/70 hover:bg-white/10 hover:text-white"
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
 
         {(phase === "active" || phase === "paused") &&
           requiresManualDistance(runConfig) && (
@@ -3559,7 +3465,7 @@ export default function Run() {
               className="flex-1 min-h-0 overflow-y-auto text-white"
               style={{ backgroundColor: THEME.bg }}
             >
-              {(snapshotWriteFailed || continuedWithoutCoaching) && (
+              {recoveryNotice && (
                 <div className="px-4 pt-3 space-y-2">{recoveryNotice}</div>
               )}
               <TreadmillMode
@@ -3604,7 +3510,9 @@ export default function Run() {
             </div>
           )}
 
-        {(phase === "active" || phase === "paused") &&
+        {/* One map from Finding GPS to the end of the run (§14bc): what is
+          over it changes with the phase, and it is never loaded again. */}
+        {(phase === "acquiring" || phase === "active" || phase === "paused") &&
           isOutdoorGpsRun(runConfig) && (
             <div
               className="fixed inset-0 z-50 text-white"
@@ -3627,32 +3535,63 @@ export default function Run() {
                 } as CSSProperties
               }
             >
-              <div className="absolute top-[calc(var(--safe-top)+0.75rem)] left-[calc(var(--safe-left)+1rem)] z-30">
-                <GpsSignalChip
-                  accuracy={gps.gpsAccuracy}
-                  isTracking={gps.isTracking}
-                  pointCount={gps.points.length}
-                  signalQuality={gps.signalQuality}
-                />
-              </div>
+              {/* With no place yet the map is where the last run started,
+                  and faded: it is not where the runner is known to be. With
+                  none to go by there is no map, where it opened on London. */}
+              {(located || lastStart) && (
+                <div
+                  className={cn(
+                    "part-in absolute inset-0 motion-safe:transition-[opacity,filter] motion-safe:duration-500",
+                    !located && "opacity-40 grayscale"
+                  )}
+                >
+                  <RunMap
+                    points={gps.points}
+                    openAt={lastStart}
+                    pointsVersion={gps.pointsVersion}
+                    currentPoint={gps.currentPoint}
+                    place={gps.currentPoint ? null : gps.warmPoint}
+                    controls={phase !== "acquiring"}
+                    ghostPoint={liveGhostSnap?.ghostPoint ?? null}
+                    onMapTap={() => setPanelExpandRequest((n) => n + 1)}
+                    interactive={true}
+                    liveControls={true}
+                    coveredBottom={panelCover}
+                    onTilesUnavailable={
+                      phase === "acquiring" ? undefined : setMapUnavailable
+                    }
+                    distanceMarkers={true}
+                    markerUnit={unit}
+                    targetRoute={targetRoute ?? undefined}
+                    height="h-full"
+                    className="absolute inset-0"
+                  />
+                </div>
+              )}
 
-              <RunMap
-                points={gps.points}
-                pointsVersion={gps.pointsVersion}
-                currentPoint={gps.currentPoint}
-                ghostPoint={liveGhostSnap?.ghostPoint ?? null}
-                onMapTap={() => setPanelExpandRequest((n) => n + 1)}
-                interactive={true}
-                liveControls={true}
-                coveredBottom={panelCover}
-                distanceMarkers={true}
-                markerUnit={unit}
-                targetRoute={targetRoute ?? undefined}
-                height="h-full"
-                className="absolute inset-0"
-              />
+              <AnimatePresence>
+                {phase === "acquiring" && (
+                  <FindingGps
+                    accuracy={gps.gpsAccuracy}
+                    quality={gps.signalQuality}
+                    located={located}
+                    seconds={acquiringSeconds}
+                    denied={gps.permissionState === "denied"}
+                    failed={!!gps.error}
+                    native={isNativePlatform()}
+                    onStartNow={handleStartAnyway}
+                    onTreadmill={handleMoveToTreadmill}
+                    onNoGps={handleSwitchToManual}
+                    onOpenSettings={() => void openLocationSettings()}
+                    onCancel={handleCancelAcquiring}
+                    onCoverChange={onSearchCover}
+                  />
+                )}
+              </AnimatePresence>
 
-              {/* Top-centre nav aid + run status banners, in ONE flow stack.
+              {phase !== "acquiring" && (
+                <>
+                  {/* Top-centre nav aid + run status banners, in ONE flow stack.
                 Each of these used to be its own absolutely-positioned element
                 at a hand-picked `top-*`, which collided in two ways on a real
                 device: `autoPaused` and `bgGapBanner` shared `top-20`, so any
@@ -3679,194 +3618,193 @@ export default function Run() {
                 cause, both symptoms. `inset-x-0` + `items-center` centres
                 the same way while letting each pill size to its content.
 
-                Clear of the left GPS indicator + the tempo/interval
-                PaceZoneBar at top-10. When following a route the route
-                guidance supersedes the generic back-to-start aid. */}
-              <div className="pointer-events-none absolute left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] z-30 flex flex-col items-center gap-1.5 px-4 [&>*]:pointer-events-auto">
-                {recoveryNotice}
-                {targetRoute ? (
-                  <RouteFollowChip
-                    targetRoute={targetRoute}
-                    currentPoint={gps.currentPoint}
-                  />
-                ) : (
-                  <BackToStartChip
-                    points={gps.points}
-                    currentPoint={gps.currentPoint}
-                  />
-                )}
-                {(targetRoute || activeGhost) && (
-                  <GhostDeltaChip
-                    targetRoute={targetRoute ?? []}
-                    currentPoint={gps.currentPoint}
-                    elapsedSec={timer.elapsed}
-                    liveGhost={
-                      activeGhost && liveGhostSnap
-                        ? {
-                            onRoute: liveGhostSnap.onRoute,
-                            gapSec: liveGhostSnap.gapSec,
-                            choice: activeGhost.choice,
-                          }
-                        : ghostOffer.fromFollowRun
-                          ? { onRoute: false, gapSec: null, choice: "best" }
-                          : null
-                    }
-                  />
-                )}
-
-                {autoPaused && (
-                  <div
-                    className="max-w-full rounded-2xl border border-white/15 bg-stage-raised/90 px-3 py-2 text-center backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <p className="text-xs font-medium text-balance text-stage-foreground">
-                      Auto-paused · start moving to resume
-                    </p>
-                  </div>
-                )}
-
-                {bgGapBanner && (
-                  <div
-                    className="max-w-full rounded-2xl border border-white/15 bg-stage-raised/90 px-4 py-2 text-center backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <p className="text-xs font-medium text-balance text-stage-foreground">
-                      {bgGapBanner}
-                    </p>
-                  </div>
-                )}
-
-                {showBgGrantNote && (
-                  <RunBackgroundGrantNote
-                    onOpenSettings={openLocationSettings}
-                    onDismiss={dismissBgGrantNote}
-                  />
-                )}
-
-                {(() => {
-                  /* GPS-loss banner: no fix has ARRIVED for 8s during an
-               active run.
-               
-               It reads `lastFixAt`, which until 2026-08-13 meant "the
-               last fix we recorded into the trail" — a different
-               question. `isValidReading` rejects fixes within 1m of the
-               previous one, so standing still froze the field and this
-               banner latched on and stayed for the rest of the run,
-               beside an accuracy chip reading ±6m. `lastFixAt` is now
-               stamped on arrival, so this asks about reception and the
-               1m jitter filter goes on doing its own job.
-               timer.elapsed re-renders this component every second
-               so the comparison stays current without a separate
-               interval. The treadmill case is already excluded by
-               the parent JSX block at the start of this section. */
-                  if (phase !== "active") return null;
-                  if (gps.lastFixAt === null) return null; // pre-first-fix; covered by 'Acquiring GPS'
-                  /* Reading the wall clock during render is flagged as
-               impure by react-hooks/purity. The render is bounded by
-               the per-second timer.elapsed re-render, so staleness is
-               at most ~1s — the banner will appear / refresh on the
-               next tick. The dependency on Date.now() is intentional. */
-                  // eslint-disable-next-line react-hooks/purity -- see above
-                  const now = Date.now();
-                  // Phase B3: suppress for 5s after a Resume so the cold-
-                  // start GPS window doesn't render a false-positive banner
-                  // against the stale lastFixAt of the restored trail.
-                  if (now < gapBannerSuppressUntil) return null;
-                  const gapSeconds = (now - gps.lastFixAt) / 1000;
-                  if (gapSeconds < 8) return null;
-                  return (
-                    <div
-                      className="max-w-full rounded-2xl border border-white/15 bg-stage-raised/90 px-4 py-2 text-center backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
-                      role="status"
-                      aria-live="polite"
-                    >
-                      <p className="text-xs font-medium text-balance text-stage-foreground">
-                        GPS recovering · last fix{" "}
-                        <span className="font-mono tabular-nums">
-                          {Math.round(gapSeconds)}s
-                        </span>{" "}
-                        ago
-                      </p>
+                The GPS chip opens the stack, for the same reason: beside it
+                the banners started under it on a narrow phone, and at larger
+                text so did the way back to the start. That chip is in the
+                middle of the row while there is room, moves over for a
+                longer "Weak GPS ±35 m", and takes the next line when
+                neither fits. When following a route the route guidance
+                supersedes the generic back-to-start aid. */}
+                  <div className="pointer-events-none absolute left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] z-30 flex flex-col items-center gap-1.5 px-4 [&>*]:pointer-events-auto">
+                    {/* The row is as wide as the screen; a touch beside its
+                        chips is the map's, whose credit is up there too. */}
+                    <div className="pointer-events-none! flex w-full flex-wrap items-center gap-1.5">
+                      <div className="flex min-w-max flex-1">
+                        <GpsSignalChip
+                          accuracy={gps.gpsAccuracy}
+                          isTracking={gps.isTracking}
+                          pointCount={gps.points.length}
+                          signalQuality={gps.signalQuality}
+                        />
+                      </div>
+                      {targetRoute ? (
+                        <RouteFollowChip
+                          targetRoute={targetRoute}
+                          currentPoint={gps.currentPoint}
+                        />
+                      ) : (
+                        <BackToStartChip
+                          points={gps.points}
+                          currentPoint={gps.currentPoint}
+                        />
+                      )}
+                      <div className="flex-1" />
                     </div>
-                  );
-                })()}
-              </div>
+                    {/* In the panel, over the figures, while that is up. */}
+                    {panelLowered && paceZone && paceZone.currentPace > 0 && (
+                      <div className="w-full rounded-xl bg-stage/85 px-4 py-3">
+                        <PaceZoneBar {...paceZone} />
+                      </div>
+                    )}
+                    {recoveryNotice}
+                    {(targetRoute || activeGhost) && (
+                      <GhostDeltaChip
+                        targetRoute={targetRoute ?? []}
+                        currentPoint={gps.currentPoint}
+                        elapsedSec={timer.elapsed}
+                        liveGhost={
+                          activeGhost && liveGhostSnap
+                            ? {
+                                onRoute: liveGhostSnap.onRoute,
+                                gapSec: liveGhostSnap.gapSec,
+                                choice: activeGhost.choice,
+                              }
+                            : ghostOffer.fromFollowRun
+                              ? { onRoute: false, gapSec: null, choice: "best" }
+                              : null
+                        }
+                      />
+                    )}
 
-              <RunBottomSheet
-                onCoverChange={setPanelCover}
-                expandRequest={panelExpandRequest}
-                elapsed={timer.elapsed}
-                distance={currentDistance}
-                points={gps.points}
-                pointsVersion={gps.pointsVersion}
-                formatTime={timer.formatTime}
-                onPause={handlePause}
-                onLock={() => setLocked(true)}
-                isPaused={phase === "paused"}
-                paceHeld={clockHeld}
-                onResume={handleResume}
-                onStop={() => {
-                  haptic("finish");
-                  finishRun();
-                }}
-                onLap={!sessionSegments ? handleManualLap : undefined}
-                manualLapCount={manualLapAnchors.length}
-                /* Sub-threshold runs route home immediately — there's
+                    {autoPaused && (
+                      <div
+                        className="max-w-full rounded-2xl border border-white/15 bg-stage-raised/90 px-3 py-2 text-center backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
+                        role="status"
+                        aria-live="polite"
+                      >
+                        <p className="text-xs font-medium text-balance text-stage-foreground">
+                          Auto-paused · start moving to resume
+                        </p>
+                      </div>
+                    )}
+
+                    {bgGapBanner && (
+                      <div
+                        className="max-w-full rounded-2xl border border-white/15 bg-stage-raised/90 px-4 py-2 text-center backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
+                        role="status"
+                        aria-live="polite"
+                      >
+                        <p className="text-xs font-medium text-balance text-stage-foreground">
+                          {bgGapBanner}
+                        </p>
+                      </div>
+                    )}
+
+                    {showBgGrantNote && (
+                      <RunBackgroundGrantNote
+                        onOpenSettings={openLocationSettings}
+                        onDismiss={dismissBgGrantNote}
+                      />
+                    )}
+
+                    <GpsLossNotice
+                      /* Never found is not lost: the chip says "Acquiring
+                         GPS", however many rough fixes came before Start
+                         now. For 5 s after a Resume the restored trail's
+                         last fix is stale, not a gap (Phase B3). */
+                      lastFixAt={
+                        phase === "active" &&
+                        gps.points.length > 0 &&
+                        drawnAt >= gapBannerSuppressUntil
+                          ? gps.lastFixAt
+                          : null
+                      }
+                      now={drawnAt}
+                    />
+
+                    {/* Last, as the least of them, and on the left, under the
+                        GPS chip: the map's own buttons are on the right. */}
+                    {mapUnavailable && (
+                      <p
+                        className="pointer-events-none! self-start rounded-full bg-black/70 px-3 py-1.5 text-white/90 backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-black"
+                        style={{ fontSize: hudTextSize(12), lineHeight: 1.5 }}
+                      >
+                        Map unavailable
+                      </p>
+                    )}
+                  </div>
+
+                  <RunBottomSheet
+                    // From the height Finding GPS had, on the same map.
+                    riseFrom={reducedMotion ? 0 : riseFrom}
+                    onCoverChange={onPanelCover}
+                    onLoweredChange={setPanelLowered}
+                    expandRequest={panelExpandRequest}
+                    elapsed={timer.elapsed}
+                    distance={currentDistance}
+                    points={gps.points}
+                    pointsVersion={gps.pointsVersion}
+                    formatTime={timer.formatTime}
+                    onPause={handlePause}
+                    onLock={() => setLocked(true)}
+                    isPaused={phase === "paused"}
+                    paceHeld={clockHeld}
+                    onResume={handleResume}
+                    onStop={() => {
+                      haptic("finish");
+                      finishRun();
+                    }}
+                    onLap={!sessionSegments ? handleManualLap : undefined}
+                    manualLapCount={manualLapAnchors.length}
+                    /* Sub-threshold runs route home immediately — there's
                nothing meaningful to lose. Valid runs hit the
                ConfirmDialog "Discard this run?" gate before tearing
                down GPS / timer / wake-lock. */
-                onDiscard={() => {
-                  if (invalidReasonNow() !== null) {
-                    haptic("medium");
-                    timer.pause();
-                    gps.stop();
-                    wakeLock.release();
-                    // Phase B3: clear the persisted snapshot so a
-                    // discarded sub-threshold run doesn't reappear in
-                    // the chooser on next /run open.
-                    if (profile?.uid)
-                      discardStoredSession(profile.uid, identityRef.current);
-                    navigate("/");
-                  } else {
-                    haptic("warning");
-                    setShowDiscardConfirm(true);
-                  }
-                }}
-                isInvalid={isInvalid}
-                intervalDisplay={
-                  sessionSegments ? (
-                    <IntervalStepShell
-                      player={player}
-                      band={intervalBand}
-                      onSkip={() => {
-                        haptic();
-                        player.skip(clockSeconds(), gps.distance);
-                      }}
-                    />
-                  ) : undefined
-                }
-                name={coachedRun?.name}
-                weightKg={profile?.weightKg || 70}
-                uid={user?.uid}
-                bpm={hr.bpm}
-                hrZone={hr.zone}
-                paceZone={
-                  (runConfig?.activityType === "tempo" ||
-                    runConfig?.activityType === "intervals") &&
-                  judgingPace &&
-                  barPace !== null
-                    ? {
-                        currentPace: clockHeld
-                          ? 0
-                          : (currentRollingPaceSec ?? 0),
-                        targetPace: barPace,
-                        tolerance: 15,
+                    onDiscard={() => {
+                      if (invalidReasonNow() !== null) {
+                        haptic("medium");
+                        timer.pause();
+                        gps.stop();
+                        wakeLock.release();
+                        // Phase B3: clear the persisted snapshot so a
+                        // discarded sub-threshold run doesn't reappear in
+                        // the chooser on next /run open.
+                        if (profile?.uid)
+                          discardStoredSession(
+                            profile.uid,
+                            identityRef.current
+                          );
+                        navigate("/");
+                      } else {
+                        haptic("warning");
+                        setShowDiscardConfirm(true);
                       }
-                    : null
-                }
-              />
+                    }}
+                    isInvalid={isInvalid}
+                    timedEfforts={timedEfforts && !player.isComplete}
+                    intervalDisplay={
+                      sessionSegments ? (
+                        <IntervalStepShell
+                          player={player}
+                          timedEfforts={timedEfforts}
+                          paused={clockHeld}
+                          band={intervalBand}
+                          onSkip={() => {
+                            haptic();
+                            player.skip(clockSeconds(), gps.distance);
+                          }}
+                        />
+                      ) : undefined
+                    }
+                    name={coachedRun?.name}
+                    weightKg={profile?.weightKg || 70}
+                    uid={user?.uid}
+                    bpm={hr.bpm}
+                    hrZone={hr.zone}
+                    paceZone={paceZone}
+                  />
+                </>
+              )}
             </div>
           )}
         {/* Phase B3: chooser overlays everything while we have a
@@ -3883,14 +3821,6 @@ export default function Run() {
             distanceMeters={totalDistance(resumePrompt.points)}
             startedAt={resumePrompt.startedAt}
             onResume={handleResumeFromPrompt}
-            recoveryNote={
-              resumeCoaching?.fallback
-                ? "Your recorded progress is kept. Session guidance couldn’t be restored. Continue without coaching."
-                : undefined
-            }
-            resumeLabel={
-              resumeCoaching?.fallback ? "Continue without coaching" : undefined
-            }
             onStartNew={handleStartNewFromPrompt}
             onDiscard={handleDiscardFromPrompt}
             onBack={leaveSetup}

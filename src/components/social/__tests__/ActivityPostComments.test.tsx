@@ -54,11 +54,12 @@ const H = vi.hoisted(() => ({
   comments: [] as Record<string, unknown>[],
   getComments: vi.fn(),
   addComment: vi.fn(),
+  deleteComment: vi.fn(),
 }));
 vi.mock("@/lib/socialApi", () => ({
   getComments: H.getComments,
   addComment: H.addComment,
-  deleteComment: vi.fn(),
+  deleteComment: H.deleteComment,
   toggleCommentReaction: vi.fn(),
   isPermissionDenied: (e: { code?: string }) => e?.code === "permission-denied",
   reportContent: vi.fn(),
@@ -78,6 +79,7 @@ beforeEach(() => {
     hasMore: false,
   }));
   H.addComment.mockResolvedValue(undefined);
+  H.deleteComment.mockResolvedValue(undefined);
 });
 
 function renderComments(
@@ -131,7 +133,8 @@ describe("ActivityPostComments", () => {
       "Me",
       "Great pace",
       "author",
-      undefined
+      undefined,
+      { clientId: expect.any(String) }
     );
     expect(onCountChange).toHaveBeenCalledWith(1);
   });
@@ -177,5 +180,29 @@ describe("ActivityPostComments", () => {
     H.getComments.mockRejectedValue({ code: "permission-denied" });
     const { onUnavailable } = renderComments();
     await vi.waitFor(() => expect(onUnavailable).toHaveBeenCalled());
+  });
+
+  it("lets you delete anyone's comment on your own post, and only there", async () => {
+    const { unmount } = renderComments();
+    await screen.findByText("Strong finish");
+    const options = () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: "More options for Ann’s comment" })
+      );
+    options();
+    expect(
+      screen.getByRole("button", { name: "Report comment" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete comment" })).toBeNull();
+    unmount();
+
+    renderComments({ activityAuthorId: "me" });
+    await screen.findByText("Strong finish");
+    options();
+    fireEvent.click(screen.getByRole("button", { name: "Delete comment" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    });
+    expect(H.deleteComment).toHaveBeenCalledWith("a1", "c1");
   });
 });

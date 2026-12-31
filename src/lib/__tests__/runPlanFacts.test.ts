@@ -7,6 +7,7 @@
  * Dates are this week's, from the clock, so the suite reads the same in
  * any time zone and on any day.
  */
+import { ranAllOn } from "@/test/ladderRuns";
 import { describe, expect, it } from "vitest";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import {
@@ -100,7 +101,7 @@ describe("runPlanFacts — the planned day a run counted for", () => {
       programState: { runDays: [planned("rd-easy", 2, "easy_30")] },
       raceGoal: null,
     });
-    expect(facts).toEqual({ day: null, plan: null });
+    expect(facts).toMatchObject({ day: null, plan: null });
   });
 
   it("names no day when an earlier run that day already filled it", () => {
@@ -131,6 +132,47 @@ describe("runPlanFacts — the planned day a run counted for", () => {
         raceGoal: null,
       }).day
     ).toBeNull();
+  });
+});
+
+describe("runPlanFacts — what is still to do", () => {
+  const programState = {
+    runDays: [
+      planned("rd-easy", 2, "easy_30"),
+      planned("rd-hard", 4, "sharpener_5k"),
+    ],
+  };
+  const left = (args: Partial<Parameters<typeof runPlanFacts>[0]> = {}) =>
+    runPlanFacts({
+      run: finished(2),
+      earlierRuns: [],
+      programState,
+      raceGoal: null,
+      ...args,
+    }).left;
+
+  it("drops the day this run did, or one before it", () => {
+    expect([...left()!]).toEqual(["rd-hard"]);
+    expect([...left({ earlierRuns: [earlier("morning", 2)] })!]).toEqual([
+      "rd-hard",
+    ]);
+  });
+
+  it("drops a day ticked off by hand, and one skipped", () => {
+    const manualCompletions = { "rd-hard": { completedAt: new Date() } };
+    expect(
+      left({ programState: { ...programState, manualCompletions } })!.size
+    ).toBe(0);
+    const [easy, hard] = programState.runDays;
+    expect(
+      left({
+        programState: { runDays: [easy, { ...hard, status: "skipped" }] },
+      })!.size
+    ).toBe(0);
+  });
+
+  it("is not known while the history is not", () => {
+    expect(left({ earlierRuns: null })).toBeNull();
   });
 });
 
@@ -203,7 +245,7 @@ describe("runPlanFacts — the race plan's week it finished", () => {
       },
       raceGoal: RACE.raceGoal,
     });
-    expect(facts).toEqual({ day: null, plan: null });
+    expect(facts).toMatchObject({ day: null, plan: null });
   });
 
   it("names no week for a plan with no length to count: no race goal", () => {
@@ -263,8 +305,8 @@ describe("runPlanFinished — the run that finished its plan", () => {
       counts: true,
       ...starter,
       programState: starter.programState as never,
-      earlierRunDays,
-      runDay,
+      earlierRuns: earlierRunDays && ranAllOn(...earlierRunDays),
+      run: ranAllOn(runDay)[0],
       ...over,
     });
 
@@ -274,8 +316,8 @@ describe("runPlanFinished — the run that finished its plan", () => {
         goalRace: true,
         profile: null,
         programState: null,
-        earlierRunDays: null,
-        runDay: day(5),
+        earlierRuns: null,
+        run: ranAllOn(day(5))[0],
         counts: true,
       })
     ).toBe(true);

@@ -73,6 +73,24 @@ describe("weightRow", () => {
     expect(row.series?.length).toBe(3);
   });
 
+  it("under hide-the-number, does not send a wandering weight up", () => {
+    const wandering = points([
+      ["2026-08-01", 80],
+      ["2026-09-01", 80],
+      ["2026-09-20", 80.2],
+    ]);
+    const detail = (hideNumber: boolean) =>
+      weightRow({
+        points: wandering,
+        sinceKey: "2026-08-29",
+        unit: "kg",
+        hideNumber,
+      })!.detail;
+    expect(detail(true)).toMatch(/^Steady since /);
+    // The figure is said as it is.
+    expect(detail(false)).toMatch(/^Up 0\.2\u00A0kg since /);
+  });
+
   it("reads a flat trend as steady", () => {
     const row = weightRow({
       points: points([
@@ -141,10 +159,10 @@ describe("nutritionRows", () => {
   it("gives calories and protein against their targets", () => {
     const [calories, protein] = nutritionRows(base);
     expect(calories.label).toBe("Calories");
-    expect(calories.detail).toMatch(/^Daily average · target\u00A02.200$/);
+    expect(calories.detail).toMatch(/^Daily average, target\u00A02.200$/);
     expect(calories.value).toMatch(/^1.790$/);
     expect(calories.unit).toBe("kcal");
-    expect(protein.detail).toBe("Daily average · target\u00A0163\u00A0g");
+    expect(protein.detail).toBe("Daily average, target\u00A0163\u00A0g");
     expect(protein.value).toBe("125");
     expect(protein.unit).toBe("g");
     expect(calories.page).toBe("food");

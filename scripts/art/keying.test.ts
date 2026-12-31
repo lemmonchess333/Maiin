@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { backdropOf, floorOf } from "./keying";
+import { FORM_ART_CUTOUTS } from "../../src/lib/formArtCutouts.data";
+import { backdropOf, floorOf, groundOf, groundOfCard } from "./keying";
 
 const W = 120;
 const H = 100;
@@ -89,4 +92,36 @@ describe("floorOf", () => {
     expect(at(mask, 60, 30)).toBe(0);
     expect(at(mask, 10, 30)).toBe(1);
   });
+});
+
+describe("groundOf", () => {
+  it("finds where a drawing stands, off centre", () => {
+    // Arms reaching right over the page, feet on the left.
+    const w = 40;
+    const h = 40;
+    const rgba = new Uint8Array(w * h * 4);
+    const fill = (x0: number, x1: number, y0: number, y1: number) => {
+      for (let y = y0; y < y1; y++)
+        rgba.fill(255, (y * w + x0) * 4, (y * w + x1) * 4);
+    };
+    fill(4, 40, 0, 10);
+    fill(4, 16, 10, 38);
+    expect(groundOf(rgba, w, h)).toEqual({ floorX: 0.25, floorW: 0.3 });
+    // A back foot a little higher on the page stands on the floor too.
+    fill(24, 32, 30, 36);
+    expect(groundOf(rgba, w, h)).toEqual({ floorX: 0.45, floorW: 0.7 });
+  });
+
+  it("is what the manifest holds for every card as it ships", async () => {
+    // A card cut again without this leaves its shadow under the old feet.
+    const off: string[] = [];
+    for (const [id, card] of Object.entries(FORM_ART_CUTOUTS)) {
+      const ground = await groundOfCard(
+        readFileSync(resolve(import.meta.dirname, "../../public", card.src))
+      );
+      if (ground.floorX !== card.floorX || ground.floorW !== card.floorW)
+        off.push(id);
+    }
+    expect(off).toEqual([]);
+  }, 60_000);
 });

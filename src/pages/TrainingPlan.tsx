@@ -7,17 +7,9 @@ import {
 } from "react";
 import { goalDayName } from "@/lib/raceGoalEntry";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import {
-  CalendarRange,
-  Check,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Dumbbell,
-  Footprints,
-  RotateCcw,
-  Route,
-} from "lucide-react";
+import { CalendarCog, CalendarRange, Check, ChevronRight } from "lucide-react";
+import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
+import { BackButton } from "@/components/ui/BackButton";
 import PageShell from "@/components/ui/PageShell";
 import { SettingsRow } from "@/components/settings/SettingsList";
 import { Button } from "@/components/ui/Button";
@@ -33,12 +25,22 @@ import SessionCommandCard from "@/components/program/SessionCommandCard";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import ScheduleLayoutSheet from "@/components/program/ScheduleLayoutSheet";
 import InProgressStrip from "@/components/session/InProgressStrip";
+import { canUndoMove, type UndoRunMove } from "@/lib/runMoveUndo";
 import MoveRunSheet from "@/components/program/plan/MoveRunSheet";
-import WeekRhythmStrip from "@/components/program/plan/WeekRhythmStrip";
+import RunPauseBanner from "@/components/program/RunPauseBanner";
+import LadderWeeksAhead from "@/components/program/LadderWeeksAhead";
+import { ladderAhead } from "@/features/program/ladderAhead";
+import {
+  ADJUST_WEEK_PATH,
+  AHEAD_WHILE_PAUSED,
+  liftsWait,
+} from "@/lib/runPause";
 import WeekResetCard, {
   type WeekResetOutcome,
 } from "@/components/program/plan/WeekResetCard";
 import { formArtCutoutUrl, sessionLeadArt } from "@/lib/formArtCutouts";
+import type { RunTemplate } from "@/lib/workoutTemplates";
+import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
 import { haptic } from "@/lib/haptic";
 import { blockOfferBlockedByRace } from "@/features/program/blockOfferGate";
 import { useAuth } from "@/lib/auth";
@@ -55,7 +57,7 @@ import {
   weekCountLabel,
 } from "@/lib/trainingPlanWorkspace";
 import { buildWeekRhythm } from "@/lib/hybridTrainingPath";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import {
   formatDayMonth,
@@ -67,8 +69,10 @@ import PlanShapeChart from "@/components/program/PlanShapeChart";
 import { planShapeCount } from "@/components/program/planShapeView";
 import { usePlanShape } from "@/features/program/usePlanShape";
 import { lighterWeeksLine, liftRulesContext } from "@/lib/liftRules";
+import { lighterWeeksScheduled } from "@/features/program/weekPrescription";
 import { raceDistanceLabel } from "@/lib/runProgrammeViewModel";
 import { cn } from "@/lib/utils";
+import { useMondayLiftLine } from "@/features/program/useMondayLiftLine";
 import { sessionDayContext } from "@/features/program/sessionDay";
 import {
   isLiftSessionOpen,
@@ -88,6 +92,7 @@ import {
   runInProgress,
   storedRunName,
 } from "@/lib/sessionsInFlight";
+import { isRunDayComplete } from "@/lib/scheduledRunCompletion";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
 import {
@@ -130,6 +135,7 @@ export default function TrainingPlan() {
     readiness,
     refreshProgram,
     moveRunDay,
+    carryRunToMonday,
     refreshRunSchedule,
     regenerateProgram,
     recentLayoff,
@@ -140,6 +146,11 @@ export default function TrainingPlan() {
     keepTrainingBlockFocus,
   } = useProgram();
   const todayKey = useLocalDateKey();
+  const mondayLift = useMondayLiftLine(programState, profile, todayKey);
+  const pause = programState?.runPlan?.pause;
+  // D2: with an illness the lifts wait, so the next one is named, not offered.
+  const waits = liftsWait(pause);
+  const ladder = ladderAhead(pause, profile?.raceGoal?.targetDate, todayKey);
   // The plan's weeks (owner, 29 November 2026), as Train's strip draws
   // them: laid out at once, their figures once the page has painted.
   const planShapeView = usePlanShape({
@@ -190,6 +201,7 @@ export default function TrainingPlan() {
   const [notice, setNotice] = useState<{
     text: string;
     queued: boolean;
+    undo?: UndoRunMove | null;
     uid: string;
   } | null>(null);
   const outboxVersion = useSyncExternalStore(
@@ -218,13 +230,10 @@ export default function TrainingPlan() {
       }),
     [todayKey, profile, programState, workouts, claims.runs, claims.claimMap]
   );
-  const weekRhythm = useMemo(() => buildWeekRhythm(model.days), [model.days]);
-  const [focusedDateKey, setFocusedDateKey] = useState<string | null>(null);
-  const dayRowRefs = useRef<Record<string, HTMLLIElement | null>>({});
-  const handleSelectRhythmDay = (dateKey: string) => {
-    setFocusedDateKey((prev) => (prev === dateKey ? null : dateKey));
-    dayRowRefs.current[dateKey]?.scrollIntoView({ block: "nearest" });
-  };
+  const spacing = useMemo(
+    () => buildWeekRhythm(model.days).spacingInsight,
+    [model.days]
+  );
   const unfinished = resumableWorkout(
     inFlight.drafts,
     programState,
@@ -284,6 +293,11 @@ export default function TrainingPlan() {
         (!runStrip || (!!activeRunId && item.runDay?.id !== activeRunId))
     )
     .flatMap((item) => (item.runDay ? [item.runDay] : []));
+  const doneRunIds = new Set(
+    [...claims.claimMap.keys()].filter((id) =>
+      isRunDayComplete(id, claims.claimMap)
+    )
+  );
   const firstDate = model.days[0]?.dateKey ?? model.weekKey;
   const lastDate = model.days[6]?.dateKey ?? firstDate;
 
@@ -300,10 +314,60 @@ export default function TrainingPlan() {
       );
     }
   }
-  function handleResult(outcome: ProgramOutcome, text: string) {
+  const undoingRef = useRef(false);
+  const [undoing, setUndoing] = useState(false);
+  const [undoError, setUndoError] = useState("");
+  const snapshot = {
+    todayKey,
+    runs: programState?.runDays ?? [],
+    logged: claims.runs,
+    layout: profile?.weekSchedule ?? [],
+    doneIds: doneRunIds,
+  };
+  const receipt = visibleNotice?.undo;
+  const undoAllowed =
+    receipt &&
+    canEdit &&
+    eligibleRuns.some((r) => r.id === receipt.id) &&
+    canUndoMove(receipt, snapshot);
+
+  async function undoMove() {
+    if (!receipt || !undoAllowed || undoingRef.current) return;
+    undoingRef.current = true;
+    setUndoing(true);
+    setUndoError("");
+    try {
+      const result = await moveRunDay(
+        receipt.id,
+        receipt.day,
+        receipt.expected
+      );
+      if (result.status === "applied" || result.status === "queued") {
+        handleResult(result, "Run moved back to its previous day");
+      } else {
+        setUndoError(
+          (result.status === "declined" && result.reason) ||
+            "Couldn’t move the run back. Check your week and try again."
+        );
+      }
+    } catch {
+      setUndoError("Couldn’t move the run back. Try again.");
+    } finally {
+      undoingRef.current = false;
+      setUndoing(false);
+    }
+  }
+
+  function handleResult(
+    outcome: ProgramOutcome,
+    text: string,
+    undo?: UndoRunMove | null
+  ) {
     if (outcome.status === "applied" || outcome.status === "queued") {
+      setUndoError("");
       setNotice({
         text,
+        undo,
         queued: outcome.status === "queued",
         uid: user?.uid ?? "",
       });
@@ -347,13 +411,11 @@ export default function TrainingPlan() {
         </Link>
       }
       eyebrow={
-        <Link
+        <BackButton
           to={backTo}
-          className="inline-flex min-h-[44px] items-center gap-0.5 -ml-2 px-2"
-        >
-          <ChevronLeft className="size-4" aria-hidden="true" />
-          {backTo === "/review" ? "Review" : "Train"}
-        </Link>
+          label={backTo === "/review" ? "Review" : "Train"}
+          quiet
+        />
       }
       /* While the plan is checked, the header's line says so. The words
          were a row of their own above the page, which closed up when the
@@ -377,13 +439,30 @@ export default function TrainingPlan() {
             waitingToSync
               ? `${visibleNotice.text}. This change will be confirmed when you reconnect.`
               : visibleNotice.queued
-                ? settledMove?.kind === "moveRunDay" &&
+                ? (settledMove?.kind === "moveRunDay" ||
+                    settledMove?.kind === "carryRunToMonday") &&
                   settledMove.result === "declined"
                   ? "A pending run change could not be applied. Review the current week."
                   : "Pending changes checked. Review the updated week."
                 : `${visibleNotice.text}.`
           }
-          onDismiss={() => setNotice(null)}
+          action={
+            receipt && (
+              <div>
+                {(undoAllowed || undoing) && (
+                  <Button
+                    variant="ghost"
+                    loading={undoing}
+                    onClick={() => void undoMove()}
+                  >
+                    Undo
+                  </Button>
+                )}
+                {undoError && <span role="alert">{undoError}</span>}
+              </div>
+            )
+          }
+          onDismiss={undoing ? undefined : () => setNotice(null)}
           dismissLabel="Dismiss plan update"
         />
       )}
@@ -462,8 +541,13 @@ export default function TrainingPlan() {
                  taller when it turned up and pushed the week down. */
               primaryActionLabel="Start workout"
               primaryActionDisabled={readiness !== "ready"}
-              onPrimaryAction={() =>
-                navigate(`/program?tab=lift&day=${model.nextLiftIndex}&start=1`)
+              onPrimaryAction={
+                waits
+                  ? undefined
+                  : () =>
+                      navigate(
+                        `/program?tab=lift&day=${model.nextLiftIndex}&start=1`
+                      )
               }
             />
           ) : pendingFinish ? (
@@ -472,7 +556,15 @@ export default function TrainingPlan() {
               description="Your finished workout is waiting to sync. Your lifting order will update when it is confirmed."
             />
           ) : null}
-          {planShapeView.outline && !resetMode && (
+          {pause && !resetMode && (
+            <RunPauseBanner
+              pause={pause}
+              today={todayKey}
+              description={ladder && <LadderWeeksAhead ahead={ladder} />}
+              onAsk={() => navigate(ADJUST_WEEK_PATH)}
+            />
+          )}
+          {planShapeView.outline && !ladder && !resetMode && (
             <section className="space-y-2">
               <SectionHeading>
                 {planShapeCount(planShapeView.outline)}
@@ -489,13 +581,24 @@ export default function TrainingPlan() {
                     ]}
                   />
                 )}
-              <Card size="compact" tone="flat">
+              {programState.runPlan?.pause && !ladder && (
+                <p className="text-sm text-muted-foreground">
+                  {AHEAD_WHILE_PAUSED}
+                </p>
+              )}
+              <Card tone="flat">
                 <PlanShapeChart
                   outline={planShapeView.outline}
                   shape={planShapeView.shape}
                   unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
+                  /* Only a plan that has lighter weeks says them, as in
+                     setup: "schedules none" reads under the rules sheet's
+                     own heading, which this card does not have. */
                   rule={
-                    programState.workouts.length > 0
+                    lighterWeeksScheduled(
+                      profile?.experience,
+                      programState.workouts.length
+                    )
                       ? lighterWeeksLine(
                           liftRulesContext(programState, profile?.experience)
                         )
@@ -531,7 +634,10 @@ export default function TrainingPlan() {
                     : "none"
               }
               expressTarget={
-                canEdit && !sessionBusy && model.nextLiftIndex !== null
+                canEdit &&
+                !sessionBusy &&
+                !waits &&
+                model.nextLiftIndex !== null
                   ? `/program?day=${model.nextLiftIndex}&express=1`
                   : null
               }
@@ -587,7 +693,7 @@ export default function TrainingPlan() {
                 eligibleRuns.length > 0 && moveCanSettle ? (
                   <Button
                     variant="ghost"
-                    className="text-running-strong"
+                    className="-mr-[16px] text-running-strong"
                     disabled={!canEdit}
                     onClick={() => setMove({})}
                   >
@@ -619,12 +725,12 @@ export default function TrainingPlan() {
                 ].filter((item): item is string => item !== null)}
               />
             )}
-            <WeekRhythmStrip
-              model={weekRhythm}
-              focusedDateKey={focusedDateKey}
-              onSelectDay={handleSelectRhythmDay}
-              held={rowsHeld}
-            />
+            {/* The week is drawn once, in the list below. Only what the
+                list cannot say for itself stands over it: two hard runs on
+                neighbouring days. */}
+            {!rowsHeld && spacing?.tone === "warn" && (
+              <Banner variant="warning" description={spacing.text} />
+            )}
             {/* Under 14em of card (large text on a phone) the day's date
                 goes above its sessions rather than beside them: beside, the
                 date column grows with the text and leaves a session's words
@@ -635,10 +741,9 @@ export default function TrainingPlan() {
               tone="flat"
               className="overflow-hidden @container"
             >
-              <ol className="divide-y divide-border/50">
+              <ol>
                 {model.days.map((day, idx) => {
                   const isLast = idx === model.days.length - 1;
-                  const isFocused = focusedDateKey === day.dateKey;
                   const activeItems = day.activities.filter((a) => !a.notDone);
                   const hasLift = activeItems.some((a) => a.kind === "lift");
                   const hasRun = activeItems.some((a) => a.kind === "run");
@@ -652,22 +757,18 @@ export default function TrainingPlan() {
                   const doubleNodeStyle =
                     !isRestNode && isDouble
                       ? {
-                          backgroundImage: `conic-gradient(${THEME.lifting} 0deg 180deg, ${THEME.running} 180deg 360deg)`,
+                          backgroundImage: `conic-gradient(${dataColour("lifting")} 0deg 180deg, ${dataColour("running")} 180deg 360deg)`,
                         }
                       : undefined;
 
                   return (
                     <li
                       key={day.dateKey}
-                      ref={(el) => {
-                        dayRowRefs.current[day.dateKey] = el;
-                      }}
+                      /* The line between two days starts at their words, so
+                         it does not cut the rail that joins them. */
                       className={cn(
-                        "flex gap-2.5 px-3 py-2.5 transition-colors @max-[14em]:flex-col @max-[14em]:gap-1",
-                        day.isToday && "bg-muted",
-                        isFocused &&
-                          !day.isToday &&
-                          "bg-muted/60 ring-1 ring-inset ring-border"
+                        "row-divider flex gap-2.5 px-3 py-2.5 [--row-start:5.5rem] @max-[14em]:flex-col @max-[14em]:gap-1 @max-[14em]:[--row-start:0.75rem]",
+                        day.isToday && "bg-muted"
                       )}
                       aria-current={day.isToday ? "date" : undefined}
                     >
@@ -784,7 +885,7 @@ export default function TrainingPlan() {
                               {/* A lift is its main exercise's drawing,
                                   as in Train's list, so push, pull and
                                   legs are told apart before their names
-                                  are read. */}
+                                  are read, and a run is the runner. */}
                               <span
                                 className={cn(
                                   "flex size-12 shrink-0 items-center justify-center @max-[14em]:hidden",
@@ -797,17 +898,25 @@ export default function TrainingPlan() {
                                 )}
                               >
                                 {activity.kind === "run" ? (
-                                  <Footprints
-                                    className="size-5"
-                                    aria-hidden="true"
+                                  <img
+                                    src={runPoseUrl(
+                                      runPoseFor(
+                                        activity.runDay?.type as
+                                          RunTemplate["type"] | undefined
+                                      )
+                                    )}
+                                    alt=""
+                                    draggable={false}
+                                    decoding="async"
+                                    className="exercise-drawing size-12 object-contain"
                                   />
                                 ) : activity.leadExercise ? (
                                   <ExerciseThumb
                                     exerciseId={activity.leadExercise}
                                   />
                                 ) : (
-                                  <Dumbbell
-                                    className="size-5"
+                                  <LiftIcon
+                                    className="size-6"
                                     aria-hidden="true"
                                   />
                                 )}
@@ -829,15 +938,18 @@ export default function TrainingPlan() {
                                   </span>
                                 )}
                               </span>
-                              {activity.completed ? (
-                                <CheckCircle2
+                              {/* The rail ticks a done day. Where large
+                                  text hides the rail, the row does. */}
+                              {activity.completed && (
+                                <Check
                                   className={cn(
-                                    "size-[16px] shrink-0 text-muted-foreground",
+                                    "hidden size-[16px] shrink-0 text-muted-foreground @max-[14em]:block",
                                     rowsHeld && "invisible"
                                   )}
-                                  aria-label="Completed"
+                                  aria-hidden="true"
                                 />
-                              ) : moveOffer ? null : (
+                              )}
+                              {moveOffer ? null : (
                                 <ChevronRight
                                   className={cn(
                                     "size-[16px] shrink-0 text-muted-foreground",
@@ -851,6 +963,10 @@ export default function TrainingPlan() {
                           const label = [
                             activity.title,
                             activity.meta || (quiet ? "not done" : null),
+                            activity.completed &&
+                            !/completed|done/i.test(activity.meta)
+                              ? "done"
+                              : null,
                             formatWeekday(parseLocalDate(day.dateKey)),
                           ]
                             .filter(Boolean)
@@ -894,7 +1010,7 @@ export default function TrainingPlan() {
                               {row}
                               <Button
                                 variant="ghost"
-                                className="shrink-0 text-running-strong"
+                                className="-mr-[12px] shrink-0 text-running-strong"
                                 onClick={() =>
                                   setMove({ id: activity.runDay?.id })
                                 }
@@ -920,7 +1036,11 @@ export default function TrainingPlan() {
                               {evidenceFailed ? (
                                 "Activity unavailable"
                               ) : (
-                                <Held on={evidencePending}>Rest day</Held>
+                                <Held on={evidencePending}>
+                                  {day.restsForRace
+                                    ? "Rest before your race"
+                                    : "Rest day"}
+                                </Held>
                               )}
                             </p>
                             {evidenceFailed && (
@@ -976,12 +1096,10 @@ export default function TrainingPlan() {
             </Card>
           </section>
           <section className="space-y-2" aria-label="Programme setup">
-            <SectionHeading size="compact" className="px-1">
-              Plan settings
-            </SectionHeading>
-            <ul className="@container rounded-xl bg-card overflow-hidden divide-y divide-border/40 surface-flat">
+            <SectionHeading size="compact">Plan settings</SectionHeading>
+            <ul className="@container rounded-xl bg-card overflow-hidden surface-flat">
               <SettingsRow
-                icon={RotateCcw}
+                icon={CalendarCog}
                 label="Usual weekly layout"
                 disabled={
                   sessionBusy ||
@@ -990,44 +1108,18 @@ export default function TrainingPlan() {
                 }
                 onClick={() => setLayout(true)}
               />
-              <li>
-                <Link
-                  to="/settings/lift-plan"
-                  onClick={() => haptic("light")}
-                  className="w-full px-[16px] py-3 min-h-[52px] flex items-center gap-3 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-safe:transition-[transform,background-color] motion-safe:active:scale-[0.99]"
-                >
-                  <Dumbbell
-                    className="size-[18px] shrink-0 text-lifting @max-[14em]:hidden"
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
-                    Lift plan
-                  </span>
-                  <ChevronRight
-                    className="size-[16px] text-muted-foreground shrink-0"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/settings/run-plan"
-                  onClick={() => haptic("light")}
-                  className="w-full px-[16px] py-3 min-h-[52px] flex items-center gap-3 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-safe:transition-[transform,background-color] motion-safe:active:scale-[0.99]"
-                >
-                  <Route
-                    className="size-[18px] shrink-0 text-running @max-[14em]:hidden"
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
-                    Run plan
-                  </span>
-                  <ChevronRight
-                    className="size-[16px] text-muted-foreground shrink-0"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </li>
+              <SettingsRow
+                icon={LiftIcon}
+                tone="lifting"
+                label="Lift plan"
+                to="/settings/lift-plan"
+              />
+              <SettingsRow
+                icon={RunIcon}
+                tone="running"
+                label="Run plan"
+                to="/settings/run-plan"
+              />
               {programState.workouts.length > 0 &&
                 typeof startTrainingBlock === "function" &&
                 (programState.trainingBlock ||
@@ -1054,7 +1146,7 @@ export default function TrainingPlan() {
                 )}
             </ul>
             {sessionBusy && (
-              <p className="px-1 text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Finish or resolve your current session before changing the usual
                 week.
               </p>
@@ -1125,7 +1217,13 @@ export default function TrainingPlan() {
           blocked={!canEdit}
           goalDay={goalDayName(profile.raceGoal)}
           onClose={() => setMove(null)}
+          days={model.days}
           onMove={moveRunDay}
+          doneIds={doneRunIds}
+          longRunOffer={claims.longRunOffer}
+          mondayLift={mondayLift}
+          lastWeeks={programState.runWeekHistory}
+          onCarry={carryRunToMonday}
           onResult={handleResult}
         />
       )}

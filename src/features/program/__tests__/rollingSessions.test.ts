@@ -9,10 +9,7 @@
  * base before a race far away is the same run (`rollingPlan.test.ts`).
  */
 import { describe, expect, it } from "vitest";
-import {
-  generateRollingPlan,
-  type RunDifficultyPreset,
-} from "../runScheduler";
+import { generateRollingPlan, type RunDifficultyPreset } from "../runScheduler";
 import { ROLLING_GOALS, ROLLING_SPECS, type RollingGoal } from "../rollingPlan";
 import { newRunnerUntil, NEW_RUNNER_WEEKS } from "../newRunner";
 import type { ScheduledRunDay } from "../programTypes";
@@ -252,7 +249,7 @@ describe("a plan with no race date's light weeks (Run24 (5))", () => {
     }
   });
 
-  it("hold strides on two run days, and under gentler, which keeps to the tempo's first rung", () => {
+  it("hold strides on two run days, and under gentler a session every other week, on the tempo's first rung", () => {
     for (const goal of ROLLING_GOALS) {
       const twoDays = plan(goal, { runDays: 2 }).flatMap(sessions);
       expect(
@@ -262,16 +259,24 @@ describe("a plan with no race date's light weeks (Run24 (5))", () => {
       const gentler = plan(goal, { difficulty: "gentler" }).flatMap(sessions);
       expect(
         gentler.every((r) =>
-          ["tempo_20", "cruise_3x8", "progression_40"].includes(r.templateId)
+          [...LIGHT, "tempo_20", "cruise_3x8", "progression_40"].includes(
+            r.templateId
+          )
         ),
         goal
       ).toBe(true);
     }
-    // A goal with tempos still holds them under gentler, in turn.
+    // B8: a goal's sessions still come round under gentler, in turn, one
+    // every other week.
+    const gentler = plan("build_10k", { difficulty: "gentler", weeks: 12 });
+    expect(gentler.map((week) => sessions(week).length)).toEqual([
+      1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0,
+    ]);
     expect(
-      plan("build_10k", { difficulty: "gentler" })
+      gentler
         .flatMap(sessions)
         .map((r) => r.templateId)
+        .filter((id) => !LIGHT.includes(id))
         .slice(0, 3)
     ).toEqual(["tempo_20", "cruise_3x8", "progression_40"]);
   });

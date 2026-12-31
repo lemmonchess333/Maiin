@@ -284,6 +284,42 @@ describe("useWeekPulse — the week the account began", () => {
   });
 });
 
+describe("useWeekPulse — a first workout on a rest day, in the week they joined", () => {
+  it("gives the total Home gives beside the week's days", async () => {
+    // Joined Tuesday, a rest day, and lifted: Wednesday and Friday still
+    // hold the other two, so the week is three and not the two days left.
+    mockProfile = {
+      weekSchedule: [
+        { day: 0, type: "rest" },
+        { day: 1, type: "lift" },
+        { day: 2, type: "rest" },
+        { day: 3, type: "lift" },
+        { day: 4, type: "rest" },
+        { day: 5, type: "lift" },
+        { day: 6, type: "rest" },
+      ],
+      createdAt: { toMillis: () => NOW.getTime() - 86_400_000 },
+    };
+    const lift = (dayName: string, done = false) => ({
+      dayName,
+      dayType: "full",
+      exercises: [],
+      completed: done,
+      ...(done && { completedWorkoutId: "in" }),
+    });
+    seedFirestore({
+      "users/u1/workouts/in": { date: IN_WEEK, exercises: [] },
+      "users/u1/programState/current": {
+        liftWeekKey: "2026-07-13",
+        workouts: [lift("A", true), lift("B"), lift("C")],
+      },
+    });
+    const { result } = renderHook(() => useWeekPulse());
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(result.current?.lifts).toMatchObject({ done: 1, planned: 3 });
+  });
+});
+
 describe("useWeekPulse — a session begun on Sunday night, reviewed after midnight", () => {
   /** Mon 20 Jul 2026, 00:30: the week of the 13th has just ended. */
   const MONDAY_NIGHT = new Date(2026, 6, 20, 0, 30, 0);

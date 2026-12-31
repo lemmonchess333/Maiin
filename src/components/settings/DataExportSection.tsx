@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Download } from "lucide-react";
+import { Fragment, useState } from "react";
+import { Download, Ruler } from "lucide-react";
+import { Toggle } from "@/components/ui/Toggle";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
 import { toast } from "@/lib/toast";
 import { shareFile } from "@/lib/shareFile";
@@ -20,13 +21,25 @@ interface DataExportSectionProps {
   emailsLive?: boolean;
 }
 
-const EXPORTS = [
+const EXPORTS: readonly {
+  label: string;
+  key: "workouts" | "runs" | "meals" | "bodyweight" | "backup";
+  name: string;
+  description?: string;
+}[] = [
   { label: "Export workouts", key: "workouts", name: "Workouts" },
   { label: "Export runs", key: "runs", name: "Runs" },
   { label: "Export meals", key: "meals", name: "Meals" },
   { label: "Export bodyweight", key: "bodyweight", name: "Bodyweight" },
-  { label: "Export all data", key: "all", name: "All data" },
-] as const;
+  {
+    label: "Export a Tropos backup",
+    key: "backup",
+    name: "Backup",
+    // What `BACKUP_KINDS` holds, and what a person could take it to hold.
+    description:
+      "One file with your workouts, runs, cross-training, food, weight, water, routines, custom exercises, saved intervals, routes, shoes and weekly check-ins. Photos, goals, your plan and your posts aren’t in it",
+  },
+];
 
 /**
  * Hand an export to the person and say how it went. On the iPhone that is
@@ -59,6 +72,9 @@ export default function DataExportSection({
   emailsLive = EMAIL_UPDATES_LIVE,
 }: DataExportSectionProps) {
   const [exporting, setExporting] = useState<string | null>(null);
+  /** The account whose next backup takes the tape measurements with it. */
+  const [includeFor, setIncludeFor] = useState<string | null>(null);
+  const includeMeasurements = !!user && user.uid === includeFor;
   /* The email answers are part of the person's data (App1 Q55): when, how
      and to which words they said yes or no. Offered once the emails can be
      chosen, or whenever a record exists. Built from the profile already
@@ -67,49 +83,79 @@ export default function DataExportSection({
 
   return (
     <SettingsGroup title="Export">
-      {EXPORTS.map(({ label, key, name }) => (
-        <SettingsRow
-          key={key}
-          icon={Download}
-          label={label}
-          value={exporting === key ? "Exporting…" : undefined}
-          chevron={false}
-          disabled={exporting !== null}
-          onClick={async () => {
-            if (!user) return;
-            setExporting(key);
-            try {
-              const exp = await import("@/lib/export");
-              if (key === "all") {
-                const json = await exp.exportAllDataJSON(user.uid);
-                await deliver(
-                  exp.jsonFile(
-                    json,
-                    `tropos-all-data-${localDateString()}.json`
-                  ),
-                  name
-                );
-              } else {
-                let csv: string;
-                if (key === "workouts")
-                  csv = await exp.exportWorkoutsCSV(user.uid);
-                else if (key === "runs")
-                  csv = await exp.exportRunsCSV(user.uid);
-                else if (key === "meals")
-                  csv = await exp.exportMealsCSV(user.uid);
-                else csv = await exp.exportBodyweightCSV(user.uid);
-                await deliver(
-                  exp.csvFile(csv, `tropos-${key}-${localDateString()}.csv`),
-                  name
-                );
+      {EXPORTS.map(({ label, key, name, description }) => (
+        <Fragment key={key}>
+          {key === "backup" && (
+            <SettingsRow
+              icon={Ruler}
+              tone="body"
+              label="Include tape measurements"
+              description="In your next Tropos backup only. Anyone with the file can read them."
+              trailing={
+                <Toggle
+                  label="Include tape measurements"
+                  checked={includeMeasurements}
+                  disabled={!user || exporting !== null}
+                  onChange={() =>
+                    setIncludeFor(
+                      includeMeasurements ? null : (user?.uid ?? null)
+                    )
+                  }
+                />
               }
-            } catch (err) {
-              toast.error("Couldn’t export your data. Try again.");
-              logger.error(err);
-            }
-            setExporting(null);
-          }}
-        />
+            />
+          )}
+          <SettingsRow
+            icon={Download}
+            label={label}
+            description={description}
+            value={exporting === key ? "Exporting…" : undefined}
+            chevron={false}
+            disabled={exporting !== null}
+            onClick={async () => {
+              if (!user) return;
+              if (key === "backup") setIncludeFor(null);
+              setExporting(key);
+              try {
+                const exp = await import("@/lib/export");
+                if (key === "backup") {
+                  const json = await exp.exportBackupJson(user.uid, {
+                    includeMeasurements,
+                  });
+                  await deliver(
+                    exp.jsonFile(
+                      json,
+                      `tropos-backup-${localDateString()}.json`
+                    ),
+                    name
+                  );
+                } else {
+                  let csv: string;
+                  if (key === "workouts")
+                    csv = await exp.exportWorkoutsCSV(user.uid);
+                  else if (key === "runs")
+                    csv = await exp.exportRunsCSV(user.uid);
+                  else if (key === "meals")
+                    csv = await exp.exportMealsCSV(user.uid);
+                  else csv = await exp.exportBodyweightCSV(user.uid);
+                  await deliver(
+                    exp.csvFile(csv, `tropos-${key}-${localDateString()}.csv`),
+                    name
+                  );
+                }
+              } catch (err) {
+                // A backup is read from the server, so it is never half of one.
+                toast.error(
+                  key === "backup"
+                    ? "Couldn’t export your backup. Check your connection and try again."
+                    : "Couldn’t export your data. Try again."
+                );
+                logger.error(err);
+              }
+              setExporting(null);
+            }}
+          />
+        </Fragment>
       ))}
       {emailChoices && (
         <SettingsRow

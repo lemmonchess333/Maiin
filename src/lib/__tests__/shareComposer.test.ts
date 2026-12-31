@@ -1,7 +1,9 @@
 // @vitest-environment jsdom — needs DOM/storage APIs; the rest of this directory runs in the fast node environment (audit batch 2).
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
+  closeCompose,
   compose,
+  composeSettled,
   resolveCompose,
   enqueueShare,
   cancelQueuedShare,
@@ -49,8 +51,17 @@ describe("compose / resolveCompose", function () {
       visibility: "followers",
       caption: "",
     });
+    // It stays while the post goes out, and closes once that has settled.
     expect(listener).toHaveBeenLastCalledWith(
-      expect.objectContaining({ open: false, uid: null })
+      expect.objectContaining({ open: true, sending: "followers", sent: false })
+    );
+    composeSettled(true);
+    expect(listener).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: true, sent: true })
+    );
+    closeCompose();
+    expect(listener).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: false, uid: null, sending: null })
     );
     stop();
   });
@@ -73,7 +84,7 @@ describe("compose / resolveCompose", function () {
   });
 
   it("saves nothing on this device: the default lives on the account", async function () {
-    // The sheet saves "Make this my default" through AuthProvider. A
+    // The sheet saves "Every run from now on" through AuthProvider. A
     // singleton that still wrote a device answer would bring back a second
     // copy for one phone to act on.
     const first = compose(UID, RUN_PREVIEW);
@@ -92,6 +103,136 @@ describe("compose / resolveCompose", function () {
 describe("offline queue", function () {
   const UID_A = "user-a";
   const UID_B = "user-b";
+
+  it("does not confirm a queued post if storage refused the write", () => {
+    const write = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+    try {
+      expect(() => enqueueShare(UID_A, { type: "run" })).toThrow();
+    } finally {
+      write.mockRestore();
+    }
+    expect(getQueueLength()).toBe(0);
+  });
+
+  it("can still withdraw the last post when the device only allows removal", async () => {
+    const source = { kind: "run" as const, id: "full" };
+    enqueueShare(UID_A, {}, source);
+    const write = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+    try {
+      await expect(withdrawQueuedShare(UID_A, source)).resolves.toEqual({
+        status: "cancelled",
+      });
+    } finally {
+      write.mockRestore();
+    }
+    expect(getQueueLength()).toBe(0);
+  });
+
+  it.each(["getItem", "setItem"] as const)(
+    "does not confirm Undo or drain the post on reconnect if %s failed",
+    async (method) => {
+      const source = { kind: "run" as const, id: method };
+      enqueueShare(UID_A, { held: true }, source);
+      enqueueShare(UID_A, { mine: true }, { ...source, kind: "workout" });
+      enqueueShare(UID_B, { theirs: true }, source);
+      const blocked = vi
+        .spyOn(Storage.prototype, method)
+        .mockImplementation(() => {
+          throw new DOMException("unavailable", "SecurityError");
+        });
+      try {
+        await expect(withdrawQueuedShare(UID_A, source)).rejects.toThrow();
+      } finally {
+        blocked.mockRestore();
+      }
+      const post = vi.fn().mockResolvedValue("other-post");
+      await drainQueue(UID_A, post);
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenCalledWith(
+        { mine: true },
+        { ...source, kind: "workout" }
+      );
+      expect(getQueueLength(UID_B)).toBe(1);
+      await expect(withdrawQueuedShare(UID_A, source)).resolves.toEqual({
+        status: "cancelled",
+      });
+      await drainQueue(UID_A, post);
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(getQueueLength(UID_A)).toBe(0);
+      await drainQueue(UID_B, post);
+      expect(post).toHaveBeenLastCalledWith({ theirs: true }, source);
+    }
+  );
+
+  it("preserves unreadable entries instead of replacing the queue", () => {
+    localStorage.setItem("tropos.share.queue", "[");
+    expect(() => enqueueShare(UID_A, {})).toThrow();
+    expect(localStorage.getItem("tropos.share.queue")).toBe("[");
+  });
+
+  it("only claims the active account's item, even with equal queue ids", async () => {
+    const data = [UID_A, UID_B].map((uid) => ({
+      id: "same",
+      uid,
+      payload: { uid },
+      queuedAt: 1,
+    }));
+    localStorage.setItem("tropos.share.queue", JSON.stringify(data));
+    const post = vi.fn().mockResolvedValue("post");
+    await drainQueue(UID_A, post);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith({ uid: UID_A }, undefined);
+    expect(getQueueLength(UID_B)).toBe(1);
+  });
+
+  it("does not send when the device cannot persist the claim", async () => {
+    enqueueShare(UID_A, { authorId: UID_A });
+    enqueueShare(UID_B, { authorId: UID_B });
+    const post = vi.fn().mockResolvedValue("post");
+    const blocked = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+    try {
+      await expect(drainQueue(UID_A, post)).rejects.toThrow();
+    } finally {
+      blocked.mockRestore();
+    }
+    expect(post).not.toHaveBeenCalled();
+    expect(getQueueLength()).toBe(2);
+    await drainQueue(UID_A, post);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(getQueueLength(UID_B)).toBe(1);
+  });
+
+  it("settles a waiting Undo even when a failed post cannot be requeued", async () => {
+    const source = { kind: "run" as const, id: "lost-write" };
+    enqueueShare(UID_A, {}, source);
+    let undo: ReturnType<typeof withdrawQueuedShare> | undefined;
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    try {
+      const drain = drainQueue(UID_A, async () => {
+        undo = withdrawQueuedShare(UID_A, source);
+        write.mockImplementation(() => {
+          throw new Error("full");
+        });
+        throw new Error("offline");
+      });
+      await expect(drain).rejects.toThrow();
+    } finally {
+      write.mockRestore();
+    }
+    await expect(undo).resolves.toEqual({ status: "unknown" });
+  });
 
   it("enqueueShare appends payloads and getQueueLength reflects them", function () {
     enqueueShare(UID_A, { type: "workout", workoutName: "Push Day" });
@@ -364,6 +505,9 @@ describe("offline queue", function () {
 });
 
 describe("subscribeShareComposer", function () {
+  // The last answer's post is not settled here: close its sheet.
+  beforeEach(closeCompose);
+
   it("calls the listener immediately with the current (closed) state", function () {
     const seen: { open: boolean }[] = [];
     const unsub = subscribeShareComposer((s) => seen.push({ open: s.open }));

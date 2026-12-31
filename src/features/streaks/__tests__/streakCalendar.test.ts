@@ -1,24 +1,27 @@
 /**
- * The streak sheet's month (Mob1 call 4): logged days, covered days and
- * the rest, each with the words a screen reader says, and the one line of
- * reassurance after a covered day.
+ * The streak page's month (Mob1 call 4): logged days, the plan's rest days,
+ * days off that are covered and the others, each with the words a screen
+ * reader says; the line of dates under the count; and what a chosen day
+ * was.
  */
 import { describe, it, expect } from "vitest";
 import {
-  coveredDayLine,
+  dayWords,
   earliestStreakMonth,
   monthOf,
+  streakDatesLine,
   streakMonth,
   streakReadFrom,
 } from "../streakCalendar";
 
 const TODAY = "2026-10-27"; // a Tuesday
+const KEPT_NONE = { rest: [], off: [] };
 
 describe("streakMonth", () => {
   const month = streakMonth(
     monthOf(TODAY),
     new Set(["2026-10-24", "2026-10-26", "2026-10-27"]),
-    ["2026-10-25"],
+    { rest: ["2026-10-25"], off: ["2026-10-22"] },
     TODAY
   );
   const day = (date: number) => month.days[date - 1];
@@ -30,14 +33,18 @@ describe("streakMonth", () => {
     expect(month.leadingBlanks).toBe(3);
   });
 
-  it("marks logged, covered and nothing-logged days, in en-GB words", () => {
+  it("tells a rest day of the plan from a day off, and both from nothing logged", () => {
     expect(day(24)).toMatchObject({
       state: "logged",
       label: "Saturday 24 October, logged",
     });
     expect(day(25)).toMatchObject({
-      state: "covered",
-      label: "Sunday 25 October, covered",
+      state: "rest",
+      label: "Sunday 25 October, rest day",
+    });
+    expect(day(22)).toMatchObject({
+      state: "off",
+      label: "Thursday 22 October, day off",
     });
     expect(day(23)).toMatchObject({
       state: "none",
@@ -57,8 +64,22 @@ describe("streakMonth", () => {
     });
   });
 
+  it("gives a meal priority over a hold", () => {
+    const calendar = streakMonth(
+      monthOf(TODAY),
+      new Set([TODAY]),
+      {
+        ...KEPT_NONE,
+        held: [TODAY, "2026-10-26"],
+      },
+      TODAY
+    );
+    expect(calendar.days[26].state).toBe("logged");
+    expect(calendar.days[25].state).toBe("held");
+  });
+
   it("says nothing about today before anything is logged: no at-risk day", () => {
-    const quiet = streakMonth(monthOf(TODAY), new Set(), [], TODAY);
+    const quiet = streakMonth(monthOf(TODAY), new Set(), KEPT_NONE, TODAY);
     expect(quiet.days[26]).toMatchObject({
       state: "ahead",
       label: "Tuesday 27 October, today",
@@ -84,7 +105,7 @@ describe("earliestStreakMonth", () => {
     const july = streakMonth(
       earliestStreakMonth(TODAY, 90),
       new Set(["2026-07-30"]),
-      [],
+      KEPT_NONE,
       TODAY,
       readFrom
     );
@@ -97,20 +118,91 @@ describe("earliestStreakMonth", () => {
   });
 });
 
-describe("coveredDayLine", () => {
-  it("says yesterday's rest day is covered, in Streak1's words", () => {
-    expect(coveredDayLine(["2026-10-26"], 12, TODAY)).toBe(
-      "Yesterday’s rest day is covered. Still on a 12-day streak."
+describe("streakDatesLine", () => {
+  const line = (
+    streak: number,
+    over: {
+      todayKept?: boolean;
+      off?: string[];
+      held?: string[];
+      todayKey?: string;
+    } = {}
+  ) =>
+    streakDatesLine({
+      streak,
+      todayKept: true,
+      off: [],
+      todayKey: TODAY,
+      ...over,
+    })?.replace(/\u00A0/g, " ");
+
+  it("runs from the first day to today, naming a month once", () => {
+    expect(line(24)).toBe("4–27 October");
+    expect(line(40)).toBe("18 September – 27 October");
+    expect(line(400)).toBe("23 September 2025 – 27 October 2026");
+  });
+
+  it("is open-ended while today is: a last day of yesterday would say it ended", () => {
+    expect(line(23, { todayKept: false })).toBe("Since 4 October");
+    expect(line(1, { todayKept: false })).toBe("Since 26 October");
+  });
+
+  it("says a streak of one day began today", () => {
+    expect(line(1)).toBe("Started today");
+  });
+
+  it("preserves the actual start date when unlogged days are held", () => {
+    const held = ["2026-10-25", "2026-10-26"];
+    expect(line(2, { held })).toBe("24–27 October");
+    expect(line(1, { held, todayKept: false })).toBe("Since 24 October");
+    expect(line(1, { held: [...held, TODAY] })).toBe("Streak on hold");
+  });
+
+  it("reassures about yesterday, after the fact and for that day alone", () => {
+    expect(line(12, { off: ["2026-10-26"] })).toBe("Yesterday was covered");
+    expect(line(12, { off: ["2026-10-20"] })).toBe("16–27 October");
+  });
+
+  it("has nothing to say with no streak", () => {
+    expect(line(0)).toBeUndefined();
+  });
+});
+
+describe("dayWords", () => {
+  const words = (
+    state: Parameters<typeof dayWords>[0]["state"],
+    isToday = false,
+    streak = 12
+  ) => dayWords({ state, isToday }, streak);
+
+  it("leaves a logged day to what was logged", () => {
+    expect(words("logged")).toBeNull();
+  });
+
+  it("gives a rest day and a day off their own reasons", () => {
+    expect(words("rest")).toBe(
+      "Your plan’s rest day. It keeps your streak going."
+    );
+    expect(words("off")).toBe(
+      "Nothing logged. One day off in any seven is covered."
+    );
+    expect(words("none")).toBe("Nothing logged.");
+  });
+
+  it("calls today open, or the way to start, and never at risk", () => {
+    expect(words("ahead", true)).toBe("Nothing logged yet.");
+    expect(words("ahead", true, 0)).toBe(
+      "Log a workout, a run or a meal and your streak starts."
     );
   });
 
-  it("names an older covered day by its date", () => {
-    expect(coveredDayLine(["2026-10-20", "2026-10-13"], 15, TODAY)).toBe(
-      "Tuesday 20 October was a rest day, and it’s covered."
+  it("says what today makes of a streak that missed yesterday", () => {
+    expect(dayWords({ state: "ahead", isToday: true }, 0, 5)).toBe(
+      "Log a lift, run or meal today to reach 5 days."
     );
-  });
-
-  it("is nothing without a covered day", () => {
-    expect(coveredDayLine([], 12, TODAY)).toBeNull();
+    // Today's words alone: the missed day keeps its own.
+    expect(dayWords({ state: "none", isToday: false }, 0, 5)).toBe(
+      "Nothing logged."
+    );
   });
 });

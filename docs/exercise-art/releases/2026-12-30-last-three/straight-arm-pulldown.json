@@ -1,0 +1,142 @@
+{
+  "exerciseId": "straight-arm-pulldown",
+  "version": "anatomy-v3-2026-12-30-last-three-v1",
+  "width": 928,
+  "height": 1152,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-30T21:45:00+00:00",
+  "reference": {
+    "path": "form-frames/straight-arm-pulldown/1.webp",
+    "sha256": "94a77d8613f957cedc319495bedf81d6e3dfdad98d2cee783e307fbe481076ef"
+  },
+  "cueSha256": "e665f569e7f76c1807763a0cfd34c53f0aebb2f0c067d39563046e10ed5c8c0c",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/straight-arm-pulldown/1.webp",
+      "sha256": "94a77d8613f957cedc319495bedf81d6e3dfdad98d2cee783e307fbe481076ef",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/straight-arm-pulldown/2026-12-30-side/1.webp",
+        "sha256": "d7bf943bd5cf4da5e93b991a55e3674e21713b1587f8dcf11015ce5acfea7d18"
+      }
+    },
+    {
+      "path": "form-frames/straight-arm-pulldown/2.webp",
+      "sha256": "94a77d8613f957cedc319495bedf81d6e3dfdad98d2cee783e307fbe481076ef",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/straight-arm-pulldown/2026-12-30-side/1.webp",
+        "sha256": "d7bf943bd5cf4da5e93b991a55e3674e21713b1587f8dcf11015ce5acfea7d18"
+      }
+    },
+    {
+      "path": "form-frames/straight-arm-pulldown/3.webp",
+      "sha256": "b0fb03ad9255c79c53dac8f0bd84cec45af2ceaf1972ae771b463e0bf99fcec3",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/straight-arm-pulldown/2026-12-30-side/3.webp",
+        "sha256": "adec7b49a007792cd596be258b6d0ecc311e498c781e86e9dfed3b9ea4eb423a"
+      }
+    },
+    {
+      "path": "form-frames/straight-arm-pulldown/4.webp",
+      "sha256": "b12e5c1c66ffc665d346cfc7b3fd941185bea8436172154db2f0aa33494a4946",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/straight-arm-pulldown/2026-12-30-side/4.webp",
+        "sha256": "b2cfb3ba0fc68f4e6316a59ab27bfc787ed5b231f2448613b740f74835c704e4"
+      }
+    },
+    {
+      "path": "form-frames/straight-arm-pulldown/5.webp",
+      "sha256": "b0fb03ad9255c79c53dac8f0bd84cec45af2ceaf1972ae771b463e0bf99fcec3",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/straight-arm-pulldown/2026-12-30-side/3.webp",
+        "sha256": "adec7b49a007792cd596be258b6d0ecc311e498c781e86e9dfed3b9ea4eb423a"
+      }
+    },
+    {
+      "path": "form-frames/straight-arm-pulldown/6.webp",
+      "sha256": "94a77d8613f957cedc319495bedf81d6e3dfdad98d2cee783e307fbe481076ef",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/straight-arm-pulldown/2026-12-30-side/1.webp",
+        "sha256": "d7bf943bd5cf4da5e93b991a55e3674e21713b1587f8dcf11015ce5acfea7d18"
+      }
+    }
+  ],
+  "changes": [
+    "Drawn from the side in place of from behind, so that both hands, the grips, the cables and the arms' arc show.",
+    "The weights rise by what the cables pay out.",
+    "The waist and stomach carry the light purple of a helping muscle, as the exercise lists Core."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings, their moving parts set in code: the machine is an illustration, not a named product.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Other ones are good.",
+    "context": "Said on 30 December 2026 of the three videos the owner had been sent, the T-bar row apart. The purple at the waist was added after that and shown to the owner in a second video. The set goes live only when the owner has this change merged."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-strict-review/straight-arm-pulldown.json",
+  "provenance": {
+    "method": "The figure and the machine by an image model, then the arms, the hands, the cables and the weights placed in code at each position",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24/straight-arm-pulldown.json"
+  }
+}

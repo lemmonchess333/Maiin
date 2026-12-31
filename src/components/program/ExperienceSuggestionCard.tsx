@@ -40,9 +40,9 @@ export default function ExperienceSuggestionCard({
   /** programState.weekNumber + goal — the promotion gates' inputs. */
   context?: ExperienceDetectionContext;
   /** True while a week-level notice (the recovery reduction or a deload
-   *  recommendation) is on the page: advice waits its turn, one at a time
-   *  (`programNotices`). The suggestion comes back once that notice has
-   *  gone; nothing is dismissed. */
+   *  recommendation) is on the page, or a race is near
+   *  (`levelSuggestionWaits`): advice waits its turn, one at a time. The
+   *  suggestion comes back once that has gone; nothing is dismissed. */
   suppressed?: boolean;
 }) {
   const { profile, updateProfile } = useAuth();
@@ -89,10 +89,12 @@ export default function ExperienceSuggestionCard({
           {suggestion.evidence.slice(0, 3).map((e) => (
             <div
               key={e.exerciseId}
-              className="flex items-baseline justify-between gap-3 rounded-lg bg-muted px-3 py-2 chip-edge"
+              className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-lg bg-muted px-3 py-2 chip-edge"
             >
-              <span className="text-sm text-foreground truncate">{e.name}</span>
-              <span className="text-xs font-mono tabular-nums text-muted-foreground shrink-0">
+              <span className="min-w-0 text-sm text-foreground text-balance">
+                {e.name}
+              </span>
+              <span className="text-xs font-mono text-muted-foreground shrink-0">
                 {e.sessions} sessions · {Math.round(e.spanDays / 7)} wks · Est.
                 max {withSign(e.deltaPct, String(Math.abs(e.deltaPct)))}%
               </span>

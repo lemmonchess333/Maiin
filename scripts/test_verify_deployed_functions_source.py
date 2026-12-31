@@ -99,6 +99,24 @@ class ReadBackRetryTest(unittest.TestCase):
 
 
 class ChallengeSourceTargetsTest(unittest.TestCase):
+    def test_setup_and_plan_writes_check_the_release_sanitiser(self):
+        targets = verifier.source_targets()
+        self.assertIn("lib/healthConsent.js", targets["completeOnboarding"])
+        for name in ("completeOnboarding", "configurePlan", "applyProgramCommand"):
+            with self.subTest(function=name):
+                self.assertIn("lib/programStateSanitizer.js", targets[name])
+                self.assertEqual(len(targets[name]), len(set(targets[name])))
+
+    def test_all_badge_writers_check_the_private_streak_code_and_retries(self):
+        targets = verifier.source_targets()
+        for name in ("onRunCreated", "onWorkoutCreated", "onMealWritten",
+                     "onWaterLogWritten", "onDailyNutritionWritten",
+                     "onStreakWritten", "onProgramStateWritten"):
+            with self.subTest(function=name):
+                self.assertTrue({"index.js", "lib/badgeAwards.js"}.issubset(targets[name]))
+                self.assertEqual(len(targets[name]), len(set(targets[name])))
+                self.assertIn(name, verifier.RETRY_REQUIRED)
+
     def test_profile_name_moderation_reads_back_its_filter_and_retry_guard(self):
         paths = verifier.source_targets()["onPublicProfileWritten"]
         self.assertTrue({"index.js", "package-lock.json", "lib/objectionableText.js",
@@ -166,6 +184,30 @@ class ChallengeSourceTargetsTest(unittest.TestCase):
         for name in ("sharedCard", "sharedCardPage", "publicPostPage"):
             with self.subTest(function=name):
                 self.assertEqual(len(targets[name]), len(set(targets[name])))
+
+    def test_moderation_callables_read_back_who_may_use_them(self):
+        targets = verifier.source_targets()
+        for name in ("listPendingReports", "resolveReport", "liftRestriction",
+                     "readReportedActivityMedia", "listModerators", "setModerator"):
+            with self.subTest(function=name):
+                self.assertIn("adminAuth.js", targets[name])
+                self.assertEqual(len(targets[name]), len(set(targets[name])))
+        for name in ("resolveReport", "listModerators", "setModerator"):
+            with self.subTest(function=name):
+                self.assertIn("lib/moderators.js", targets[name])
+
+    def test_a_moderators_decision_reads_back_what_it_does_after_it(self):
+        targets = verifier.source_targets()
+        for name in ("resolveReport", "decideHiddenContent", "removeProfileIdentity",
+                     "hourlyHeldPostSweep"):
+            with self.subTest(function=name):
+                self.assertTrue({"lib/moderationHold.js", "lib/decisionFinish.js",
+                                 "lib/decisionNotices.js", "lib/hiddenPostLinks.js",
+                                 "lib/keptReports.js"}.issubset(targets[name]))
+                self.assertEqual(len(targets[name]), len(set(targets[name])))
+        for name in ("onActivityDeleted", "onReportAuthorityDeleted"):
+            with self.subTest(function=name):
+                self.assertIn("lib/keptReports.js", targets[name])
 
     def test_plan_group_counts_read_back_their_one_writer(self):
         targets = verifier.source_targets()
@@ -256,7 +298,8 @@ class ChallengeSourceTargetsTest(unittest.TestCase):
         targets = verifier.source_targets()
         expected = {
             "onActivityCreated": {"index.js", "package-lock.json", "lib/socialFanout.js", "lib/feedIndex.js",
-                                  "lib/discoveryHidden.js"},
+                                  "lib/discoveryHidden.js", "lib/heldPosts.js", "profanityFilter.js"},
+            "hourlyHeldPostSweep": {"index.js", "lib/heldPosts.js", "lib/socialFanout.js", "profanityFilter.js"},
             "onGoalSpaceEventCreated": {"index.js", "package-lock.json", "rateLimiter.js", "lib/socialFanout.js"},
             "onFollowerCreated": {"index.js", "package-lock.json", "lib/socialFanout.js",
                                   "lib/followBackfill.js", "lib/feedIndex.js"},
@@ -266,6 +309,17 @@ class ChallengeSourceTargetsTest(unittest.TestCase):
             with self.subTest(function=name):
                 self.assertTrue(artifacts.issubset(targets[name]))
                 self.assertEqual(len(targets[name]), len(set(targets[name])))
+
+    def test_everything_that_shows_a_route_reads_back_the_rules_that_cut_it(self):
+        targets = verifier.source_targets()
+        for name in ("onActivityCreated", "hourlyHeldPostSweep", "publishSpacePostCallable",
+                     "uploadPhoto", "onRunUpdated", "onPrivacyZoneWritten", "onRouteEndsHidden"):
+            with self.subTest(function=name):
+                self.assertIn("lib/sharedRoute.js", targets[name])
+                self.assertEqual(len(targets[name]), len(set(targets[name])))
+        for name in ("onPrivacyZoneWritten", "onRouteEndsHidden"):
+            self.assertIn("lib/sharedRoutePosts.js", targets[name])
+            self.assertIn(name, verifier.RETRY_REQUIRED)
 
     def test_post_deletion_reads_back_its_route_map_and_photo_cleanup(self):
         paths = verifier.source_targets()["onActivityDeleted"]

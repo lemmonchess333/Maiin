@@ -6,9 +6,6 @@
  */
 import { useState } from "react";
 import { lbToKg } from "@/lib/weightUnits";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   render,
@@ -23,6 +20,7 @@ import type { ActivityLevel } from "@/lib/tdee";
 import {
   buildActivityLevelPersistPayload,
   type GoalWeightPlan,
+  resolveGoalWeightPlan,
 } from "@/lib/goalWeightPlan";
 import { calculateTDEE } from "@/lib/tdee";
 import {
@@ -45,8 +43,14 @@ const training = vi.hoisted(() => ({ planned: null as unknown }));
 vi.mock("@/hooks/usePlannedTraining", () => ({
   usePlannedTraining: () => ({ planned: training.planned, pending: false }),
 }));
+/** The pace "Keep this pace" was answered on, null while it is read. */
+const low = vi.hoisted(() => ({ kept: 0 as number | null }));
+vi.mock("@/hooks/useLowTargetOffer", () => ({
+  useLowTargetKept: () => ({ kept: low.kept, setKept: vi.fn() }),
+}));
 afterEach(() => {
   training.planned = null;
+  low.kept = 0;
 });
 
 const DEFAULT_TDEE: TDEEResult = {
@@ -337,6 +341,16 @@ describe("NutritionSection — whose activity level it is (G1)", () => {
       buildActivityLevelPersistPayload(RUNNER as never, "moderate", "plan")
         .payload
     );
+  });
+
+  it("leaves a decrease to Food and retains the manual choices", () => {
+    setup({ ...RUNNER, activityLevel: "active" }, "active");
+    expect(
+      screen.queryByRole("button", { name: "Use my plan’s level" })
+    ).toBeNull();
+    expect(
+      screen.getByRole("radio", { name: /^Moderate/ })
+    ).toBeInTheDocument();
   });
 
   it("a level picked here is the person's from then on", async () => {
@@ -672,17 +686,43 @@ describe("NutritionSection — target drift notice", () => {
     renderDrift({});
     const notice = screen.getByText(/Your body has changed since this target/);
     expect(notice.textContent).toContain("\u22120.33 kg/wk"); // what it now is
-    expect(notice.textContent).toContain("\u22120.50 kg/wk"); // what was picked
+    // What was picked, as the pace picker on this screen says it.
+    expect(notice.textContent).toContain("not the 0.5 kg a week you picked");
   });
 
   it("uses pounds for both drift paces and the recalculation action", () => {
     renderDrift({ preferredWeightUnit: "lbs" });
     const notice = screen.getByText(/Your body has changed since this target/);
     expect(notice.textContent).toContain("\u22120.73 lb/wk");
-    expect(notice.textContent).toContain("\u22121.10 lb/wk");
+    expect(notice.textContent).toContain("not the 1 lb a week you picked");
     expect(
       screen.getByRole("button", { name: "Recalculate for 172.0 lb" })
     ).toBeInTheDocument();
+  });
+
+  it("ends the status line with the target in use when the sum is not it", () => {
+    /* The sum is worked out for today's body; Food and Home count down from
+       the stored one, so the two screens disagreed about one number. */
+    renderDrift({});
+    const status = screen.getByText(/^Formula estimate/);
+    expect(status.textContent).toContain(`In use now: ${group(HELD)} kcal.`);
+    expect(document.getElementById("calorie-targets")!.textContent).toContain(
+      group(driftedTdee.targetCalories)
+    );
+  });
+
+  it("names no second target when the sum is the one in use, or the person's own", () => {
+    renderDrift({ targetCalories: driftedTdee.targetCalories });
+    expect(screen.queryByText(/In use now/)).toBeNull();
+    cleanup();
+    renderDrift({ customCalorieTarget: 1900 });
+    expect(screen.queryByText(/In use now/)).toBeNull();
+  });
+
+  it("calls a pace of nothing a steady weight, not 0.00 kg", () => {
+    renderDrift({ weeklyRateKg: 0 });
+    const notice = screen.getByText(/Your body has changed since this target/);
+    expect(notice.textContent).toContain("not the steady weight you picked");
   });
 
   it("offers a recalculation that fires the owner's persist recipe", () => {
@@ -792,32 +832,6 @@ describe("NutritionSection — target drift notice", () => {
   });
 });
 
-describe("the adapting status line is wired to the learned target", () => {
-  /* A reachability check, and it exists because a mutation found the gap:
-     `adaptiveCalorieStatusLabel`'s second parameter is OPTIONAL, so deleting
-     the argument at this call site compiles cleanly, every unit test of the
-     label keeps passing, and the line silently goes back to claiming the
-     formula figure above it is the adapted one.
-
-     Asserted against the source rather than a render because the branch only
-     appears for a profile whose adaptive layer has engaged — which needs
-     `adaptiveCapState.lastAppliedAt` seeded past the warmup gate, a fixture
-     this file's harness does not build. The wire-up is the thing that broke;
-     this is what holds it. */
-  const src = readFileSync(
-    resolve(dirname(fileURLToPath(import.meta.url)), "../NutritionSection.tsx"),
-    "utf8"
-  )
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/\/\/[^\n]*/g, " ");
-
-  it("passes adaptiveCapState.lastApplied into the label", () => {
-    expect(src).toMatch(
-      /adaptiveCalorieStatusLabel\([\s\S]{0,200}?adaptiveCapState\?\.lastApplied/
-    );
-  });
-});
-
 /**
  * Three-surface consistency: a target the split cannot fund is named in
  * the same sentence here, on Home and on Food (macroInfeasibility.ts). And
@@ -864,7 +878,7 @@ describe("NutritionSection — manual target naming and the infeasible notice", 
 
   it("keeps the goal's offset label when no override is set", () => {
     renderWith({}, { ...DEFAULT_TDEE, deficit: 550 });
-    expect(screen.getByText("Lean Bulk offset")).toBeInTheDocument();
+    expect(screen.getByText("Lean bulk offset")).toBeInTheDocument();
     expect(screen.queryByText("Paused by manual target")).toBeNull();
   });
 
@@ -943,7 +957,7 @@ describe("NutritionSection — body-weight units", () => {
     expect(screen.getByText("168.7")).toBeInTheDocument();
     expect(screen.getByText("lb target")).toBeInTheDocument();
     expect(
-      screen.getByRole("radio", { name: /Steady 1.10 lb\/wk/ })
+      screen.getByRole("radio", { name: "Steady 1 lb" })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Raise goal weight" }));
     expect(screen.getByText("169.7")).toBeInTheDocument();
@@ -951,7 +965,7 @@ describe("NutritionSection — body-weight units", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lower goal weight" }));
     expect(screen.getByText("168.7")).toBeInTheDocument();
     expect(onGoal).toHaveBeenLastCalledWith(lbToKg(168.7));
-    fireEvent.click(screen.getByRole("radio", { name: /Fast 1.65 lb\/wk/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Fast 1.5 lb" }));
     expect(onRate).toHaveBeenCalledWith(0.75);
   });
 
@@ -963,7 +977,7 @@ describe("NutritionSection — body-weight units", () => {
     expect(onGoal).toHaveBeenLastCalledWith(77);
     fireEvent.click(screen.getByRole("button", { name: "Lower goal weight" }));
     expect(onGoal).toHaveBeenLastCalledWith(76.5);
-    fireEvent.click(screen.getByRole("radio", { name: /Fast 0.75 kg\/wk/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Fast 0.75 kg" }));
     expect(onRate).toHaveBeenCalledWith(0.75);
   });
 
@@ -1138,5 +1152,118 @@ describe("NutritionSection — BMI 18.5 calorie-deficit guard (legal audit 6.4)"
     expect(
       screen.getByRole("link", { name: /Support from Beat/i })
     ).toHaveAttribute("href", "https://www.beateatingdisorders.org.uk/");
+  });
+});
+
+describe("NutritionSection: a target under what the body uses at rest", () => {
+  /** Losing half a kilo a week with little training: 1,272 against 1,325. */
+  const LOW = {
+    uid: "u-1",
+    displayName: "T",
+    weightKg: 62,
+    heightCm: 165,
+    age: 33,
+    sex: "female",
+    activityLevel: "light",
+    goalWeightKg: 56,
+    weeklyRateKg: -0.5,
+    program: { goal: "cut", currentPhase: "base" },
+    targetCalories: 1272,
+  };
+  const FACT = /less than your body uses at rest, by our estimate/;
+
+  function renderLow(over: Partial<UserProfile> = {}, rate = 0.5) {
+    const setWeeklyRateKg = vi.fn();
+    const targetCalories = over.targetCalories ?? LOW.targetCalories;
+    render(
+      <NutritionSection
+        profile={{ ...LOW, ...over } as UserProfile}
+        age={33}
+        setAge={vi.fn()}
+        activityLevel={(over.activityLevel ?? "light") as ActivityLevel}
+        setActivityLevel={vi.fn()}
+        currentKg={62}
+        goalWeightKg={56}
+        setGoalWeightKg={vi.fn()}
+        weeklyRateKg={rate}
+        setWeeklyRateKg={setWeeklyRateKg}
+        goalPlan={resolveGoalWeightPlan({
+          currentKg: 62,
+          targetKg: 56,
+          rateKgPerWeek: rate,
+          heightCm: 165,
+        })}
+        tdee={{ ...DEFAULT_TDEE, tdee: 1822, targetCalories, deficit: -550 }}
+        updateProfile={vi.fn(async () => ({ ok: true }) as UpdateProfileResult)}
+        inline
+      />
+    );
+    return setWeeklyRateKg;
+  }
+
+  it("says it, and one tap picks the slower pace", () => {
+    const setWeeklyRateKg = renderLow();
+    expect(screen.getByText(FACT)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Lose 0.25 kg a week" })
+    );
+    expect(setWeeklyRateKg).toHaveBeenCalledWith(0.25);
+  });
+
+  it("is not a warning: no alert, and not in the warning colour", () => {
+    renderLow();
+    const line = screen.getByText(FACT);
+    expect(line.closest("[role=alert]")).toBeNull();
+    expect(line.className).not.toMatch(/warning|danger|error|destructive/);
+  });
+
+  it("says nothing of a pace kept on Food, or before that is known", () => {
+    for (const kept of [0.5, 0.75, null]) {
+      low.kept = kept;
+      renderLow();
+      expect(screen.queryByText(FACT)).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Lose 0.25 kg a week" })
+      ).toBeNull();
+      cleanup();
+    }
+    low.kept = 0.25;
+    renderLow();
+    expect(screen.getByText(FACT)).toBeInTheDocument();
+  });
+
+  it("counts the plan's training, in its own words", () => {
+    training.planned = {
+      runs: 3,
+      runKm: 35,
+      liftDays: 3,
+      sessionMinutes: 60,
+    };
+    renderLow({ activityLevel: "active", targetCalories: 1736 });
+    expect(
+      screen.getByText(
+        "After your planned training, your daily target leaves less than your body uses at rest, by our estimate. Losing weight more slowly gives you more to eat."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing where the target is over it", () => {
+    renderLow({ targetCalories: 1547, weeklyRateKg: -0.25 }, 0.25);
+    expect(screen.queryByText(FACT)).toBeNull();
+  });
+
+  it("says the fact alone where no slower pace is left", () => {
+    renderLow(
+      {
+        activityLevel: "sedentary",
+        weeklyRateKg: -0.25,
+        targetCalories: 1315,
+      },
+      0.25
+    );
+    expect(screen.getByText(FACT)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Lose .* a week$/ })
+    ).toBeNull();
   });
 });

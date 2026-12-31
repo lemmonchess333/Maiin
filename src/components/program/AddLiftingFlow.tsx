@@ -16,7 +16,7 @@
  * answers kept.
  */
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import SectionLabel from "@/components/ui/SectionLabel";
 import WeekPreview from "@/components/onboarding/WeekPreview";
@@ -32,6 +32,7 @@ import {
   LIFT_KIT_QUESTION,
   LIFT_LIMITS_QUESTION,
 } from "@/lib/liftingQuestions";
+import { AccountChangedError } from "@/lib/accountCall";
 import { sportChange, type LiftingAnswers } from "@/lib/sportChange";
 import { buildPlan } from "@/features/program/planBuilder";
 import {
@@ -47,6 +48,7 @@ import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { ProgramReadiness } from "@/features/program/useProgram";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
+import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { resolveLiftUnit } from "@/lib/liftLoad";
 import type { UserProfile } from "@/lib/auth";
 import { toast } from "@/lib/toast";
@@ -224,6 +226,7 @@ export default function AddLiftingFlow({
       }
       toast.success("Lifting added");
     } catch (err) {
+      if (err instanceof AccountChangedError) return;
       logger.error("[AddLiftingFlow] save failed:", err);
       const rejection = planSaveRejection(
         err,
@@ -245,14 +248,14 @@ export default function AddLiftingFlow({
       <div className="space-y-2">
         <SectionLabel>
           Add lifting ·{" "}
-          <span className="font-mono tabular-nums">
+          <span className="font-mono">
             {index + 1} of {STEPS.length}
           </span>
         </SectionLabel>
         <h2
           ref={headingRef}
           tabIndex={-1}
-          className="text-h2 leading-tight tracking-tight font-extrabold focus:outline-none"
+          className="text-h2 font-extrabold focus:outline-none"
         >
           {heading.title}
         </h2>
@@ -272,6 +275,7 @@ export default function AddLiftingFlow({
               schedule={plan.weekSchedule}
               workouts={plan.programState.workouts}
               runDays={plan.programState.runDays}
+              unit={resolveDistanceUnit(profile.preferredDistanceUnit)}
               draft
             />
           )}
@@ -343,7 +347,7 @@ export default function AddLiftingFlow({
             <Button
               variant="secondary"
               disabled={saving}
-              leftIcon={<ArrowLeft className="size-4" />}
+              leftIcon={<ChevronLeft className="size-4" />}
               onClick={() => go(STEPS[index - 1])}
             >
               Back

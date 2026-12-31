@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { useShoes } from "@/hooks/useShoes";
-import { Check, ChevronDown, Footprints, Plus } from "lucide-react";
+import { Check, ChevronDown, Plus } from "lucide-react";
+import { ShoeIcon } from "@/components/icons/TroposIcons";
 import { useNavigate } from "react-router-dom";
 import { storedKmLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
-import { useUidForStorageKey } from "@/lib/auth";
 import {
   SHOE_ROLE_LABEL,
   recommendedShoeForActivity,
-  useShoeRoles,
 } from "@/lib/shoeRotation";
 import type { ActivityType } from "@/types/run";
 import { haptic } from "@/lib/haptic";
@@ -33,16 +32,13 @@ export default function ShoeSelector({
   activityType = null,
 }: Props) {
   const unit = useDistanceUnit();
-  const storageUid = useUidForStorageKey();
   const { activeShoes, defaultShoe, loading } = useShoes();
-  const { roles } = useShoeRoles(storageUid);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
   const recommended = recommendedShoeForActivity(
     activeShoes,
     defaultShoe,
-    roles,
     activityType
   );
 
@@ -57,7 +53,13 @@ export default function ShoeSelector({
     ) {
       onSelect(recommended.shoeId);
     }
-  }, [loading, selectedShoeId, recommended?.matchedRole, recommended?.shoeId, onSelect]);
+  }, [
+    loading,
+    selectedShoeId,
+    recommended?.matchedRole,
+    recommended?.shoeId,
+    onSelect,
+  ]);
 
   if (loading) return null;
 
@@ -76,11 +78,11 @@ export default function ShoeSelector({
           "h-auto min-h-[48px] flex-wrap justify-between gap-x-3 gap-y-1 text-left font-normal",
           isRow
             ? "rounded-none px-4 py-3"
-            : "rounded-xl border border-border/50 bg-card p-3 surface-flat dark:border-transparent"
+            : "rounded-xl border border-transparent bg-card p-3 surface-flat"
         )}
       >
         <span className="flex min-w-[min(100%,8em)] flex-1 items-center gap-3">
-          <Footprints
+          <ShoeIcon
             className="size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
@@ -105,7 +107,7 @@ export default function ShoeSelector({
   const selectedDistance = selected
     ? storedKmLabel(selected.totalKm, unit)
     : null;
-  const selectedRole = selected ? roles[selected.id] : undefined;
+  const selectedRole = selected?.role;
 
   return (
     <>
@@ -127,11 +129,11 @@ export default function ShoeSelector({
           "h-auto min-h-[48px] justify-between gap-3 text-left font-normal",
           isRow
             ? "rounded-none px-4 py-3"
-            : "rounded-xl border border-border/50 bg-card p-3 surface-flat dark:border-transparent"
+            : "rounded-xl border border-transparent bg-card p-3 surface-flat"
         )}
       >
         <span className="flex min-w-0 flex-1 items-center gap-3">
-          <Footprints
+          <ShoeIcon
             className="size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
@@ -166,10 +168,10 @@ export default function ShoeSelector({
         description="Choose the pair to log mileage on for this run."
       >
         <div className="space-y-3 px-4 pb-6 pt-3">
-          <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/50 bg-card surface-flat dark:border-transparent">
+          <div className="overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
             {activeShoes.map((shoe) => {
               const isSelected = shoe.id === selected?.id;
-              const role = roles[shoe.id];
+              const { role } = shoe;
               return (
                 <Button
                   key={shoe.id}
@@ -181,8 +183,8 @@ export default function ShoeSelector({
                     setOpen(false);
                   }}
                   className={cn(
-                    "h-auto min-h-[52px] justify-between gap-3 rounded-none px-4 py-3 text-left font-normal",
-                    isSelected && "bg-running/8"
+                    "row-divider h-auto min-h-[52px] justify-between gap-3 rounded-none [--row-start:16px] px-4 py-3 text-left font-normal",
+                    isSelected && "bg-muted"
                   )}
                 >
                   <span className="min-w-0 flex-1">
@@ -199,7 +201,7 @@ export default function ShoeSelector({
                   </span>
                   {isSelected && (
                     <Check
-                      className="size-4 shrink-0 text-running-strong"
+                      className="size-4 shrink-0 text-primary"
                       aria-hidden="true"
                     />
                   )}

@@ -131,6 +131,28 @@ describe("weekAheadView", () => {
     expect(days[5]).toMatchObject({ lift: false, run: null });
   });
 
+  it("names the time trial an easy run offers, until the run is done", () => {
+    const offers = runDay({
+      id: "thu",
+      date: "2026-10-29",
+      dayIndex: 4,
+      templateId: "easy_40",
+      trainingBasis: {
+        originalTemplateId: "time_trial_5k",
+        confirmedAt: WEEK,
+        reason: "trialOffer",
+      },
+    });
+    const thursday = (run: ScheduledRunDay) =>
+      view(profile(), programme({ runDays: [run] })).days.find(
+        (d) => d.dateKey === "2026-10-29"
+      )?.run?.name;
+    expect(thursday(offers)).toBe("Easy 40 or 5K time trial");
+    expect(
+      thursday({ ...offers, completed: true, status: "completed_exact" })
+    ).toBe("Easy 40");
+  });
+
   it("names a long run in the reader's unit", () => {
     const v = weekAheadView({
       todayKey: TODAY,
@@ -159,6 +181,56 @@ describe("weekAheadView", () => {
     );
     expect(v.runs).toBe(3);
     expect(v.days.filter((d) => d.run).length).toBe(3);
+  });
+
+  it("marks a run taken out of a crowded week, so the ones left match the count (D1)", () => {
+    const s = programme();
+    s.runDays![1] = {
+      ...s.runDays![1],
+      status: "skipped",
+      skipReason: "crowded",
+    };
+    const v = view(profile(), s);
+    expect(v.days[3].run).toMatchObject({
+      name: "20 Min Tempo",
+      notThisWeek: true,
+    });
+    expect(v.runs).toBe(2);
+    expect(v.days.filter((d) => d.run && !d.run.notThisWeek)).toHaveLength(2);
+  });
+
+  describe("with the runs off (D2)", () => {
+    const paused = (kind: "ill" | "stopped" | "sore", since: string) =>
+      programme({
+        ...(kind !== "sore" && { runDays: [] }),
+        runPlan: { pause: { kind, since, askedWeek: WEEK } },
+      } as unknown as Partial<ProgramState>);
+
+    it("an illness: nothing planned from the day it was said, and why", () => {
+      const all = view(profile(), paused("ill", WEEK));
+      expect([all.lifts, all.runs]).toEqual([null, null]);
+      expect(all.days.some((d) => d.lift || d.run)).toBe(false);
+      expect(all.runsOff?.title).toBe("Rest until you’re better");
+
+      // Said on the Wednesday: Monday's lift was the plan's, and is counted.
+      const later = view(profile(), paused("ill", TODAY));
+      expect(later.days.map((d) => d.lift).indexOf(true)).toBe(0);
+      expect(later.days.filter((d) => d.lift)).toHaveLength(1);
+      expect(later.lifts).toBe(1);
+    });
+
+    it("it hurts to run: the lifts stay, the runs go, and why", () => {
+      const v = view(profile(), paused("stopped", WEEK));
+      expect([v.lifts, v.runs]).toEqual([3, null]);
+      expect(v.days.filter((d) => d.lift)).toHaveLength(3);
+      expect(v.days.some((d) => d.run)).toBe(false);
+      expect(v.runsOff?.title).toBe("Your runs are off");
+    });
+
+    it("says nothing of it while there are runs, easy or not", () => {
+      expect(view(profile(), paused("sore", WEEK)).runsOff).toBeNull();
+      expect(view().runsOff).toBeNull();
+    });
   });
 
   it("puts a moved run on the date the plan holds it, not its weekday", () => {

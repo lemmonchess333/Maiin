@@ -13,6 +13,7 @@
 import {
   addLocalDays,
   localDateString,
+  localWeekKey,
   parseLocalDate,
   rollingWindowStart,
 } from "./dateHelpers";
@@ -27,6 +28,7 @@ import {
 } from "./liftProgress";
 import {
   performedSetsByMuscle,
+  musclesWithNoTarget,
   performedWeeklyVolume,
   volumeWeekKeys,
   type MuscleWeekVolume,
@@ -39,6 +41,7 @@ import {
   type SummaryBin,
   type SummaryGranularity,
 } from "./periodSummary";
+import { liftsMoved, type LiftsMoved } from "./progressStory";
 import { runEvidenceDate } from "./runExecutionEvidence";
 import { type EffortRun, type FastestEffort } from "./runEfforts";
 import { rankedEfforts, topEfforts } from "./runPlacings";
@@ -185,15 +188,56 @@ export function liftFigures(
   };
 }
 
+/** The weeks Progress's Lifting row draws its shape over. */
+export const WEEKLY_SETS_WEEKS = 8;
+
+/**
+ * Working sets in each of the last full weeks, oldest first: the shape of
+ * the row that says how many muscles are on target. The week under way is
+ * left out, since a Tuesday's total always looks like a drop, and so are
+ * weeks from before the first session.
+ */
+export function weeklySetCounts(
+  workouts: readonly RangeWorkout[],
+  todayKey: string
+): number[] {
+  const thisWeek = localWeekKey(parseLocalDate(todayKey));
+  const byWeek = new Map<string, number>();
+  let first: string | null = null;
+  for (const w of workouts) {
+    if (w.date > todayKey) continue;
+    const week = localWeekKey(parseLocalDate(w.date));
+    if (first === null || week < first) first = week;
+    const sets = (w.exercises ?? []).reduce(
+      (sum, ex) => sum + workingSetCount(ex),
+      0
+    );
+    byWeek.set(week, (byWeek.get(week) ?? 0) + sets);
+  }
+  const out: number[] = [];
+  for (let ago = WEEKLY_SETS_WEEKS; ago > 0; ago -= 1) {
+    const week = localDateString(
+      addLocalDays(parseLocalDate(thisWeek), -7 * ago)
+    );
+    if (first !== null && week >= first) out.push(byWeek.get(week) ?? 0);
+  }
+  return out;
+}
+
 export interface LiftingPageFigures {
   /** Each main lift's progress over the range. */
   progress: LiftProgressRow[];
+  /** How the lifts moved in the last four weeks, whatever the range: the
+   *  story's own count (`liftsMoved`). */
+  moved: LiftsMoved;
   /** Working sets in the range. */
   sets: number;
   /** The whole weeks the sets per muscle are averaged over. */
   muscleWeeks: number;
   /** Sets a week per muscle against the bands for the person's focus. */
   muscles: MuscleWeekVolume[];
+  /** The muscles those weeks judge nothing of (`musclesWithNoTarget`). */
+  musclesNoTarget: JudgementMuscle[];
   /** The weeks judged hold only the person's first full week: the ranges
    *  are settling, and nothing is called below (Hist7 call 3). Read from
    *  every session, not the range's, so a short range is not a first
@@ -242,15 +286,18 @@ export function liftingPageFigures(
         firstSessionKey,
       }).length
     : 0;
+  const muscles = performedWeeklyVolume(completedWorkouts, {
+    weekKeys,
+    primaryGoal,
+    targets,
+  });
   return {
     progress: liftProgress(completedWorkouts, { sinceKey, today }),
+    moved: liftsMoved(completedWorkouts, todayKey),
     sets,
     muscleWeeks: weekKeys.length,
-    muscles: performedWeeklyVolume(completedWorkouts, {
-      weekKeys,
-      primaryGoal,
-      targets,
-    }),
+    muscles,
+    musclesNoTarget: musclesWithNoTarget(muscles),
     muscleFirstWeek: weekKeys.length > 0 && fullWeeksEver < 2,
     musclesSoFar:
       weekKeys.length === 0 ? performedSetsByMuscle(completedWorkouts) : [],
@@ -350,9 +397,15 @@ export function nutritionFigures(
 
   const byDate = foodDayTotals(inWindow);
   const prevByDate = foodDayTotals(inPrevious);
-  const loggedDays = Object.values(byDate);
   const prevLoggedDays = Object.values(prevByDate);
   const sortedDates = Object.keys(byDate).sort((a, b) => a.localeCompare(b));
+
+  /* Today is still being eaten. Before dinner it is half a day, and every
+     average and line ended in it as a drop. It counts as a day logged; the
+     figures leave it out until it is over, unless it is all there is. */
+  const over = sortedDates.filter((d) => d < range.todayKey);
+  const counted = over.length > 0 ? over : sortedDates;
+  const loggedDays = counted.map((d) => byDate[d]);
 
   const daysLogged = sortedDates.length;
   const prevDaysLogged = prevLoggedDays.length;
@@ -389,10 +442,10 @@ export function nutritionFigures(
       prevDaysLogged >= 7 &&
       daysLogged / days >= 0.6 &&
       prevDaysLogged / range.rangeDays >= 0.6,
-    caloriesSparkline: sortedDates.map((d) => byDate[d].cal),
-    proteinSparkline: sortedDates.map((d) => byDate[d].prot),
-    carbsSparkline: sortedDates.map((d) => byDate[d].carbs),
-    fatSparkline: sortedDates.map((d) => byDate[d].fat),
+    caloriesSparkline: counted.map((d) => byDate[d].cal),
+    proteinSparkline: counted.map((d) => byDate[d].prot),
+    carbsSparkline: counted.map((d) => byDate[d].carbs),
+    fatSparkline: counted.map((d) => byDate[d].fat),
   };
 }
 
@@ -403,11 +456,20 @@ type RecordRun = RunRecord &
   EffortRun & { id: string; date?: string };
 
 /** A row on the PRs tab's running cards. */
+export interface BestPrint {
+  meters: number;
+  seconds: number;
+  previousSeconds?: number;
+}
+
 export interface RunRecordRow {
+  print?: BestPrint;
   label: string;
   value: string;
   /** "13 Sept": the day the run belongs to. */
   date: string;
+  /** The same day as a key ("2026-09-13"), to put rows in order by. */
+  dayKey?: string;
   /** A record set in the last week that is also a personal best. */
   isNew: boolean;
   /** The run that holds the record, which the row opens. */
@@ -470,6 +532,7 @@ function recordRows<R extends RecordRun>(
     runEvidenceDate(run) >= newSinceKey &&
     (!allTime || isAllTimeRecord(allTime, kind, run));
   const day = (run: R) => formatDayMonth(parseLocalDate(runEvidenceDate(run)));
+  const heldBy = (run: R) => ({ runId: run.id, dayKey: runEvidenceDate(run) });
   const { bestPace, bestSustainedPace, longest } = records;
 
   /* Neither pace row is a race result, and the labels do not claim one:
@@ -485,7 +548,7 @@ function recordRows<R extends RecordRun>(
         : "--",
       date: bestPace ? day(bestPace) : "",
       isNew: bestPace ? isNew(bestPace, "bestPace") : false,
-      ...(bestPace ? { runId: bestPace.id } : {}),
+      ...(bestPace ? heldBy(bestPace) : {}),
     },
   ];
   /* Only when a different run holds it (`selectRunRecords`): a short blast
@@ -496,7 +559,7 @@ function recordRows<R extends RecordRun>(
       value: `${paceMinSec(bestSustainedPace.avgPace, unit)} ${paceUnitLabel(unit)}`,
       date: day(bestSustainedPace),
       isNew: isNew(bestSustainedPace, "bestSustainedPace"),
-      runId: bestSustainedPace.id,
+      ...heldBy(bestSustainedPace),
     });
   }
   /* The fastest 1K, 5K and 10K (App1 Q15): the times a finish screen
@@ -514,20 +577,40 @@ function recordRows<R extends RecordRun>(
           allTimeEfforts.some(
             (held) => held.meters === effort.meters && held.run === effort.run
           )),
-      runId: effort.run.id,
+      ...heldBy(effort.run),
     });
-    const runnersUp = topThreeFrom
+    const ranked = topThreeFrom
       ? rankedEfforts(topThreeFrom, effort.meters)
-          .filter((ranked) => ranked.run !== effort.run)
-          .slice(0, 2)
-          .map((ranked, index): RunnerUpRow => ({
-            place: index === 0 ? 2 : 3,
-            label: EFFORT_NAMES[effort.meters] ?? "",
-            value: finishTimeLabel(ranked.seconds),
-            date: day(ranked.run),
-            runId: ranked.run.id,
-          }))
       : [];
+    if (topThreeFrom) {
+      // A runner-up from a later day wasn't the previous record. Where
+      // same-day ordering is unknown, leave the comparison off the print.
+      const date = runEvidenceDate(effort.run);
+      const prior = ranked.find((other) => runEvidenceDate(other.run) < date);
+      const ambiguous = ranked.some(
+        (other) =>
+          other.run !== effort.run && runEvidenceDate(other.run) === date
+      );
+      rows[rows.length - 1].print = {
+        meters: effort.meters,
+        seconds: effort.seconds,
+        ...(!ambiguous &&
+        prior &&
+        Math.round(prior.seconds) > Math.round(effort.seconds)
+          ? { previousSeconds: prior.seconds }
+          : {}),
+      };
+    }
+    const runnersUp = ranked
+      .filter((ranked) => ranked.run !== effort.run)
+      .slice(0, 2)
+      .map((ranked, index): RunnerUpRow => ({
+        place: index === 0 ? 2 : 3,
+        label: EFFORT_NAMES[effort.meters] ?? "",
+        value: finishTimeLabel(ranked.seconds),
+        date: day(ranked.run),
+        runId: ranked.run.id,
+      }));
     if (runnersUp.length > 0) rows[rows.length - 1].runnersUp = runnersUp;
   }
   if (includeLongest) {
@@ -536,7 +619,7 @@ function recordRows<R extends RecordRun>(
       value: longest ? distanceLabel(longest.distance, unit) : "--",
       date: longest ? day(longest) : "",
       isNew: longest ? isNew(longest, "longest") : false,
-      ...(longest ? { runId: longest.id } : {}),
+      ...(longest ? heldBy(longest) : {}),
     });
   }
   return rows;

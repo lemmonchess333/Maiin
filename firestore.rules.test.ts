@@ -33,6 +33,7 @@ import {
   getDocsFromServer,
   collection,
   setDoc,
+  updateDoc,
   deleteDoc,
   deleteField,
   serverTimestamp,
@@ -3465,6 +3466,35 @@ suite(
         await assertSucceeds(nameMap(ownerDb, "PRIV", ownMap("PRIV")));
       });
 
+      it("takes no map once the server has cut the post's route", async () => {
+        await seedRun("R1", { routeMapOff: true });
+        const ownerDb = env.authenticatedContext(OWNER_UID).firestore();
+        await assertFails(nameMap(ownerDb, "R1", ownMap()));
+        // Nor may the author take the mark off, or change the route or what
+        // it says of its ends, once it is posted.
+        const post = doc(ownerDb, "activities", "R1");
+        await assertFails(updateDoc(post, { routeMapOff: deleteField() }));
+        await assertFails(updateDoc(post, { routePreview: ROUTE.slice(1) }));
+        await assertFails(updateDoc(post, { routeEnds: "shown" }));
+      });
+
+      it("a create says of its route's ends that they are hidden or shown", async () => {
+        const ownerDb = env
+          .authenticatedContext(OWNER_UID, VERIFIED)
+          .firestore();
+        const create = (id: string, extra: Record<string, unknown>) =>
+          setDoc(
+            doc(ownerDb, "activities", id),
+            makeValidActivity({ routePreview: ROUTE, ...extra })
+          );
+        await assertSucceeds(create("E1", { routeEnds: "hidden" }));
+        await assertSucceeds(create("E2", { routeEnds: "shown" }));
+        await assertFails(create("E3", { routeEnds: "maybe" }));
+        await assertFails(create("E4", { routeEnds: { shown: true } }));
+        // The server's own mark is not the author's to set.
+        await assertFails(create("E5", { routeMapOff: true }));
+      });
+
       it("a create may carry only the post's own map, of a route it shares", async () => {
         const ownerDb = env
           .authenticatedContext(OWNER_UID, VERIFIED)
@@ -4272,6 +4302,71 @@ suite("firestore.rules — users/{uid} create self-grant guard", () => {
   // ── Earned badges are the server's (App1 Q33, lib/badgeAwards.js).
   //    The app writes the streak's figures to streaks/data and nothing
   //    else there; each refusal is paired with the write it does make. ──
+  it("keeps a recovery pause through a legacy Monday rollover and accepts an explicit return", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore(), "users", OWNER_UID),
+        {
+          healthDataConsent: { at: Timestamp.now(), version: 2 },
+        },
+        { merge: true }
+      );
+    });
+    const db = env.authenticatedContext(OWNER_UID).firestore();
+    const plan = doc(db, "users", OWNER_UID, "programState", "current");
+    const pause = { kind: "ill", since: "2026-12-27", askedWeek: "2026-12-21" };
+    const week = { weekKey: "2026-12-28" };
+    const oldStamp = Timestamp.fromMillis(1);
+    await assertSucceeds(
+      setDoc(plan, { runPlan: { pause }, planTransitionAt: oldStamp })
+    );
+    // A full replacement and a merge carrying the last transition both fail.
+    await assertFails(setDoc(plan, { runPlan: week }));
+    await assertFails(
+      setDoc(plan, { runPlan: week, planTransitionAt: oldStamp })
+    );
+    await assertFails(
+      setDoc(plan, { runPlan: deleteField() }, { merge: true })
+    );
+    await assertSucceeds(setDoc(plan, { runPlan: { ...week, pause } }));
+    await assertSucceeds(
+      setDoc(plan, { runPlan: week, planTransitionAt: serverTimestamp() })
+    );
+    // After recovery, ordinary changes still work.
+    await assertSucceeds(setDoc(plan, { runPlan: { ...week, next: 2 } }));
+  });
+
+  it("blocks a legacy streak and profile batch after the counts become private", async () => {
+    const db = env.authenticatedContext(OWNER_UID).firestore();
+    const streak = doc(db, "users", OWNER_UID, "streaks", "data");
+    const profile = doc(db, "users", OWNER_UID, "public", "profile");
+    const privateStreak = { currentStreak: 21, writtenAt: serverTimestamp() };
+    await assertSucceeds(setDoc(streak, { currentStreak: 3, privateStreak }));
+    await assertSucceeds(setDoc(profile, { currentStreak: 3 }));
+    const legacy = writeBatch(db);
+    legacy.set(streak, { currentStreak: 0 }, { merge: true });
+    legacy.set(profile, { currentStreak: 21 }, { merge: true });
+    await assertFails(legacy.commit());
+    expect((await getDocFromServer(profile)).data()?.currentStreak).toBe(3);
+    await assertFails(setDoc(streak, { currentStreak: 0 }));
+    await assertFails(
+      setDoc(streak, { privateStreak: { currentStreak: 0 } }, { merge: true })
+    );
+    await assertSucceeds(
+      setDoc(
+        streak,
+        {
+          currentStreak: 4,
+          privateStreak: { ...privateStreak, currentStreak: 22 },
+        },
+        { merge: true }
+      )
+    );
+    expect(
+      (await getDocFromServer(streak)).data()?.privateStreak.currentStreak
+    ).toBe(22);
+  });
+
   it("owner writes the streak's figures to streaks/data — succeeds", async () => {
     const ownerDb = env.authenticatedContext(OWNER_UID).firestore();
     await assertSucceeds(

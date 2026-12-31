@@ -9,12 +9,15 @@
  *     (default-ON), Block author (default-OFF).
  *     Submit disabled only if all three are unchecked.
  *   - 500-char freeform note with live counter.
- *   - Hide + Block take effect immediately on Submit; Report queues
- *     for admin review separately.
+ *   - Hide + Block take effect on Submit, in the same commit as the
+ *     report (functions/lib/reportFiling.js); an admin reviews it later.
  *
  * Block author is opt-in (default off) because it's heavier than
  * Report — the reporter has to explicitly opt in to severing the
  * relationship.
+ *
+ * Once the report is in, ReportReceived says so: here, in place of the
+ * form, or wherever `onReceived` takes it.
  *
  * The form is the whole of the report UI, without a frame: ReportModal
  * puts it in a centred dialog, and the comment sheets put it in place of
@@ -22,10 +25,13 @@
  * first tap as a tap outside itself and closes).
  */
 import { useState } from "react";
+import { PRESS_CARD, optionTile } from "@/components/ui/buttonClasses";
+import { OptionMark } from "@/components/ui/OptionMark";
 import SectionLabel from "@/components/ui/SectionLabel";
 import {
   blockUser,
   reportContent,
+  reportRefusal,
   type ReportCategory,
   type ReportTargetType,
 } from "../../lib/socialApi";
@@ -34,12 +40,20 @@ import { useHiddenActivities } from "@/hooks/useHiddenActivities";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import { toast } from "@/lib/toast";
 import { REPORT_CATEGORY_OPTIONS as CATEGORIES } from "@/lib/reportCategories";
-import { Flag, Check } from "lucide-react";
+import type { ReportReceipt } from "@/lib/reportReceipt";
+import { Flag } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
+import ReportReceived from "./ReportReceived";
 
 const FREEFORM_MAX = 500;
+
+/** "User blocked · hidden from your feed." */
+function sentence(parts: string[]): string {
+  const line = parts.join(" · ");
+  return `${line.charAt(0).toUpperCase()}${line.slice(1)}.`;
+}
 
 /** What the form calls the thing being reported. The target type is a
  *  storage key, not copy: "space_post" read as "Report space_post". */
@@ -60,8 +74,11 @@ export interface ReportFormProps {
    *  the profile IS the user. ActivityCard / comment surfaces pass
    *  the content author's uid. */
   targetAuthorUid?: string;
-  /** Called on Cancel, and after a submit that went through. */
+  /** Called on Cancel, on Done, and after a submit with no report in it. */
   onClose: () => void;
+  /** Shows the confirmation somewhere that outlives this form. Without it
+   *  the confirmation takes the form's place. */
+  onReceived?: (uid: string, receipt: ReportReceipt) => void;
   /** Id for the heading, so a frame can name itself by it. */
   headingId?: string;
 }
@@ -71,6 +88,7 @@ export default function ReportForm({
   targetId,
   targetAuthorUid,
   onClose,
+  onReceived,
   headingId,
 }: ReportFormProps) {
   const uid = useUid();
@@ -85,6 +103,7 @@ export default function ReportForm({
   const [doHide, setDoHide] = useState(true);
   const [doBlock, setDoBlock] = useState(false);
   const [sending, setSending] = useState(false);
+  const [received, setReceived] = useState<ReportReceipt | null>(null);
 
   const activeCategory = CATEGORIES.find((c) => c.value === category) ?? null;
   // Submit disabled if no category picked OR nothing checked OR
@@ -103,43 +122,71 @@ export default function ReportForm({
 
   async function handleSubmit() {
     if (!uid || !category) return;
+    const wantsBlock = doBlock && blockAvailable;
+    const done: string[] = [];
+    // Why the report was not filed, when sending it again would not help.
+    let refused: string | null = null;
+    let filed = false;
+    let blocked = false;
+    let hidden = false;
     setSending(true);
     try {
-      // Run the three actions independently so a failure in one
-      // doesn't block the others. Block takes precedence (heaviest);
-      // Report queues to admin; Hide is the person's own list.
-      if (doBlock && blockAvailable && targetAuthorUid) {
-        await blockUser(uid, targetAuthorUid);
-        // Every surface reading the block list drops them now, not on
-        // the next load (S4a pin 5: a block takes effect on next render).
-        addBlocked(targetAuthorUid);
-      }
       if (doReport) {
         // Packet 14: callable-only; the server resolves the target author.
         // targetAuthorUid stays a prop for the local block action, but is
-        // NEVER sent to the report — the server derives it.
-        await reportContent({
-          targetType,
-          targetId,
-          category,
-          subReason: subReason ?? undefined,
-          freeformNote: freeform.trim() || undefined,
-          hideFromFeed: effectiveHide,
-          blockAuthor: doBlock && blockAvailable,
-        });
+        // NEVER sent to the report — the server derives it. It hides and
+        // blocks in the same commit, so a report that did not get through
+        // left neither behind, and sending it again is always safe.
+        try {
+          ({ blocked, hidden } = await reportContent({
+            targetType,
+            targetId,
+            category,
+            subReason: subReason ?? undefined,
+            freeformNote: freeform.trim() || undefined,
+            hideFromFeed: effectiveHide,
+            blockAuthor: wantsBlock,
+          }));
+          filed = true;
+        } catch (e) {
+          refused = reportRefusal(e);
+          if (!refused) throw e;
+        }
+      }
+      // What was asked for without a report, or beside one the server
+      // refused: neither waits on it.
+      if (wantsBlock && targetAuthorUid) {
+        if (!blocked) await blockUser(uid, targetAuthorUid);
+        // Every surface reading the block list drops them now, not on
+        // the next load (S4a pin 5: a block takes effect on next render).
+        addBlocked(targetAuthorUid);
+        done.push("user blocked");
       }
       if (effectiveHide) {
         // Kept in the account, so it stays hidden on every device and
         // Settings → Social & privacy → Hidden posts can show it again.
-        hide(targetId, targetAuthorUid);
+        if (!hidden) hide(targetId, targetAuthorUid);
+        done.push("hidden from your feed");
       }
-      // Success messaging — adapt copy to what actually fired.
-      const parts: string[] = [];
-      if (doReport) parts.push("Report submitted");
-      if (doBlock && blockAvailable) parts.push("user blocked");
-      if (effectiveHide) parts.push("hidden from your feed");
-      haptic("success");
-      toast.success(parts.length > 0 ? parts.join(" · ") + "." : "Done.");
+      if (refused) {
+        haptic("error");
+        toast.error(done.length > 0 ? `${sentence(done)} ${refused}` : refused);
+      } else {
+        haptic("success");
+        if (filed) {
+          const receipt = {
+            targetType,
+            category,
+            subReason,
+            alsoDone: done.length > 0 ? sentence(done) : null,
+          };
+          if (!onReceived) {
+            setReceived(receipt);
+            return;
+          }
+          onReceived(uid, receipt);
+        } else toast.success(sentence(done));
+      }
       onClose();
     } catch {
       haptic("error");
@@ -148,6 +195,15 @@ export default function ReportForm({
       setSending(false);
     }
   }
+
+  if (received)
+    return (
+      <ReportReceived
+        receipt={received}
+        onClose={onClose}
+        headingId={headingId}
+      />
+    );
 
   return (
     <div>
@@ -162,8 +218,9 @@ export default function ReportForm({
         </h3>
       </div>
 
-      {/* Category picker (top-level) */}
-      <fieldset className="mt-4 space-y-2">
+      {/* Category picker (top-level). A fieldset is as wide as its longest
+          word unless told otherwise, and large text cut it off. */}
+      <fieldset className="mt-4 min-w-0 space-y-2">
         <legend className="text-sm text-muted-foreground">
           Why are you reporting this {noun}?
         </legend>
@@ -186,14 +243,15 @@ export default function ReportForm({
                   setSubReason(null);
                 }}
                 className={cn(
-                  "w-full min-h-11 text-left px-3 py-2.5 rounded-lg text-sm border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                  "motion-safe:transition-colors",
-                  isSelected
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border/50 bg-muted chip-edge text-muted-foreground hover:bg-muted/80 dark:border-transparent"
+                  optionTile(isSelected, "card"),
+                  "flex w-full min-h-[48px] items-center justify-between gap-[12px] text-left px-[14px] py-2.5 rounded-xl text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  "motion-safe:transition-colors"
                 )}
               >
-                {c.label}
+                <span className="min-w-0 hyphens-auto break-words">
+                  {c.label}
+                </span>
+                <OptionMark picked={isSelected} />
               </button>
             );
           })}
@@ -204,7 +262,7 @@ export default function ReportForm({
           that have sub-reasons. "Other" deliberately has none — the
           freeform note covers the unstructured case. */}
       {activeCategory && activeCategory.subReasons.length > 0 ? (
-        <fieldset className="mt-3 space-y-2">
+        <fieldset className="mt-3 min-w-0 space-y-2">
           <SectionLabel as="legend">More specifically</SectionLabel>
           <div
             role="radiogroup"
@@ -228,7 +286,7 @@ export default function ReportForm({
                     "motion-safe:transition-colors",
                     isSelected
                       ? "bg-primary-strong text-primary-foreground"
-                      : "bg-muted chip-edge text-muted-foreground"
+                      : "bg-muted chip-edge text-foreground"
                   )}
                 >
                   {sr}
@@ -257,7 +315,7 @@ export default function ReportForm({
             rows={3}
             maxLength={FREEFORM_MAX}
           />
-          <p className="text-caption text-muted-foreground text-right mt-0.5 font-mono tabular-nums">
+          <p className="text-caption font-mono text-muted-foreground text-right mt-0.5">
             {freeform.length} / {FREEFORM_MAX}
           </p>
         </div>
@@ -291,7 +349,7 @@ export default function ReportForm({
         </div>
       ) : null}
 
-      <div className="flex gap-2 mt-4">
+      <div className="flex flex-wrap gap-2 mt-4">
         <Button onClick={onClose} variant="secondary" className="flex-1">
           Cancel
         </Button>
@@ -332,24 +390,11 @@ function ActionCheckbox({
         onChange(!checked);
       }}
       className={cn(
-        "w-full min-h-11 flex items-start gap-3 px-3 py-2.5 rounded-lg border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-        "motion-safe:transition motion-safe:active:scale-[0.99]",
-        checked
-          ? "border-primary/30 bg-primary/5"
-          : "border-border/50 bg-card hover:bg-muted/30 surface-flat dark:border-transparent"
+        "w-full min-h-[48px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        PRESS_CARD,
+        optionTile(checked, "card")
       )}
     >
-      <span
-        className={cn(
-          "mt-0.5 size-4 rounded shrink-0 inline-flex items-center justify-center border",
-          checked
-            ? "bg-primary-strong border-primary-strong text-primary-foreground"
-            : "border-border"
-        )}
-        aria-hidden="true"
-      >
-        {checked ? <Check className="size-3" strokeWidth={3} /> : null}
-      </span>
       <span className="flex-1 min-w-0">
         <span className="block text-sm font-medium text-foreground">
           {label}
@@ -358,6 +403,7 @@ function ActionCheckbox({
           {description}
         </span>
       </span>
+      <OptionMark picked={checked} />
     </button>
   );
 }

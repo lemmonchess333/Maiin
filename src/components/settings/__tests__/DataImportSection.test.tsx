@@ -7,10 +7,14 @@ const mocks = vi.hoisted(() => ({
   importWorkoutsCsv: vi.fn(),
   importBodyweightCsv: vi.fn(),
   importNutritionCsv: vi.fn(),
-  importFullBackupJson: vi.fn(),
+  restoreBackup: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  navigate: vi.fn(),
 }));
+
+vi.mock("react-router-dom", () => ({ useNavigate: () => mocks.navigate }));
+vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 vi.mock("@/lib/gpxImport", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/gpxImport")>();
@@ -54,8 +58,7 @@ vi.mock("@/lib/jsonArchiveImport", async (importOriginal) => {
     await importOriginal<typeof import("@/lib/jsonArchiveImport")>();
   return {
     ...actual,
-    importFullBackupJson: (...args: unknown[]) =>
-      mocks.importFullBackupJson(...args),
+    restoreBackup: (...args: unknown[]) => mocks.restoreBackup(...args),
   };
 });
 
@@ -71,7 +74,14 @@ import { GpxImportError } from "@/lib/gpxImport";
 import { WorkoutCsvImportError } from "@/lib/workoutCsvImport";
 import { BodyweightCsvImportError } from "@/lib/bodyweightCsvImport";
 import { NutritionCsvImportError } from "@/lib/nutritionCsvImport";
-import { JsonArchiveImportError } from "@/lib/jsonArchiveImport";
+import {
+  JsonArchiveImportError,
+  type ParsedBackup,
+} from "@/lib/jsonArchiveImport";
+import { AccountChangedError } from "@/lib/accountCall";
+import { BACKUP_VERSION, MAX_BACKUP_BYTES } from "@/lib/backupFormat";
+import { UnclearDateOrderError } from "@/lib/importResult";
+import { ImportConnectionError } from "@/lib/importExisting";
 import DataImportSection from "../DataImportSection";
 
 const USER = { uid: "u-1" } as User;
@@ -83,20 +93,14 @@ beforeEach(() => {
 describe("DataImportSection", () => {
   it("renders GPX/TCX run, lifting CSV, weight CSV, nutrition CSV, and backup JSON import actions", () => {
     render(<DataImportSection user={USER} />);
+    expect(screen.getByRole("button", { name: /^Runs/ })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /import gpx or tcx run/i })
+      screen.getByRole("button", { name: /^Workouts/ })
     ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Weight/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Food/ })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /import lifting csv/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /import weight csv/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /import nutrition csv/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /import backup json/i })
+      screen.getByRole("button", { name: /^Tropos backup/ })
     ).toBeInTheDocument();
   });
 
@@ -213,12 +217,19 @@ describe("DataImportSection", () => {
     fireEvent.change(input, { target: { files } });
 
     await waitFor(() => expect(mocks.importRunFile).toHaveBeenCalledTimes(3));
-    await waitFor(() =>
-      expect(mocks.toastSuccess).toHaveBeenCalledWith("Imported 3 runs")
-    );
+    expect(await screen.findByText("of 3 files imported")).toBeInTheDocument();
+    expect(
+      await screen.findByText("They’re in your history now.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/skipped/)).toBeNull();
+    expect(
+      await screen.findByRole("button", { name: "Import more" })
+    ).toBeInTheDocument();
+    // The sheet says it, so no toast says it again.
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
   });
 
-  it("skips invalid or oversized files in a multi-file batch and reports the summary", async () => {
+  it("names each file that was left out, and why", async () => {
     mocks.importRunFile
       .mockResolvedValueOnce({
         runId: "gpx-1",
@@ -229,7 +240,10 @@ describe("DataImportSection", () => {
         hasHeartRate: false,
       })
       .mockRejectedValueOnce(
-        new GpxImportError("GPX_INVALID_XML", "Invalid GPX")
+        new GpxImportError(
+          "GPX_NOT_A_RUN",
+          "This file is a bike ride. Only runs can be imported."
+        )
       )
       .mockResolvedValueOnce({
         runId: "gpx-2",
@@ -261,14 +275,109 @@ describe("DataImportSection", () => {
     });
 
     await waitFor(() => expect(mocks.importRunFile).toHaveBeenCalledTimes(3));
+    expect(await screen.findByText("2 files skipped")).toBeInTheDocument();
+    expect(screen.getByText("bad.gpx")).toBeInTheDocument();
+    expect(
+      screen.getByText("This file is a bike ride. Only runs can be imported.")
+    ).toBeInTheDocument();
+    expect(screen.getByText("huge.gpx")).toBeInTheDocument();
+    expect(
+      screen.getByText("This file is too large to import.")
+    ).toBeInTheDocument();
+    // A bike ride is still a bike ride the second time.
+    expect(screen.queryByRole("button", { name: /again/ })).toBeNull();
+
+    // The history opens on the days the runs were run, not on the last 30.
+    fireEvent.click(
+      await screen.findByRole("button", { name: "See your runs" })
+    );
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      "/history/sessions?from=2026-10-12&to=2026-10-13&sport=runs"
+    );
+  });
+
+  it("tries again only the files whose reason can pass", async () => {
+    const run = (date: string) => ({
+      runId: date,
+      name: "Run",
+      distance: 5000,
+      duration: 1500,
+      date,
+      hasHeartRate: false,
+    });
+    mocks.importRunFile
+      .mockResolvedValueOnce(run("2026-10-12"))
+      .mockRejectedValueOnce(
+        new GpxImportError("GPX_PRIVACY_ZONES_UNAVAILABLE", "x")
+      )
+      .mockRejectedValueOnce(
+        new GpxImportError(
+          "GPX_ALREADY_SAVED",
+          "This run is already in your history."
+        )
+      )
+      .mockResolvedValueOnce(run("2026-10-14"));
+    const { container } = render(<DataImportSection user={USER} />);
+    fireEvent.change(
+      container.querySelector('input[data-import-kind="gpx"]')!,
+      {
+        target: {
+          files: ["one", "two", "three"].map(
+            (name) => new File([name], `${name}.gpx`)
+          ),
+        },
+      }
+    );
+    expect(await screen.findByText("2 files skipped")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Couldn’t check your privacy zones. Check your connection."
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Try 1 file again" })
+    );
+    expect(await screen.findByText("1 file skipped")).toBeInTheDocument();
+    expect(mocks.importRunFile).toHaveBeenCalledTimes(4);
+    expect(mocks.importRunFile.mock.calls[3][1]).toBe("two");
+    // The run that was there already is not a failure, and is not retried.
+    expect(
+      screen.getByText("This run is already in your history.")
+    ).toBeInTheDocument();
+  });
+
+  it("says how it went in a toast when the sheet was put away first", async () => {
+    let finish = (_: unknown) => {};
+    mocks.importRunFile
+      .mockRejectedValueOnce(
+        new GpxImportError("GPX_NO_TIMESTAMPS", "No timestamps.")
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+      );
+    const { container } = render(<DataImportSection user={USER} />);
+    fireEvent.change(
+      container.querySelector('input[data-import-kind="gpx"]')!,
+      {
+        target: {
+          files: [new File(["a"], "a.gpx"), new File(["b"], "b.gpx")],
+        },
+      }
+    );
+    await waitFor(() => expect(mocks.importRunFile).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("button", { name: "Close sheet" }));
+    finish({ date: "2026-10-12" });
     await waitFor(() =>
       expect(mocks.toastSuccess).toHaveBeenCalledWith(
-        "Imported 2 runs (2 skipped)"
+        "Imported 1 run (1 skipped)",
+        { action: expect.objectContaining({ label: "Details" }) }
       )
     );
   });
 
-  it("shows an error toast when every file in a multi-file run batch fails", async () => {
+  it("says nothing was added when every file was turned away", async () => {
     mocks.importRunFile.mockRejectedValue(
       new GpxImportError("GPX_INVALID_XML", "Invalid GPX")
     );
@@ -287,17 +396,19 @@ describe("DataImportSection", () => {
       },
     });
 
-    await waitFor(() =>
-      expect(mocks.toastError).toHaveBeenCalledWith(
-        "Couldn’t import any of these run files."
-      )
-    );
+    expect(await screen.findByText("Nothing was added.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "See your runs" })).toBeNull();
+    expect(
+      await screen.findByRole("button", { name: "Choose other files" })
+    ).toBeInTheDocument();
   });
 
   it("imports a selected lifting CSV file and reports workout count", async () => {
     mocks.importWorkoutsCsv.mockResolvedValue({
       source: "hevy",
       importedCount: 3,
+      newCount: 3,
+      alreadyHere: 0,
       totalSets: 42,
       earliestDate: "2026-10-01",
       latestDate: "2026-10-12",
@@ -347,7 +458,8 @@ describe("DataImportSection", () => {
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith(
-        "Couldn’t recognise this CSV format. Export workouts from Hevy, Strong or Tropos and try again."
+        "Couldn’t recognise this CSV format. Export workouts from Hevy, Strong or Tropos and try again.",
+        { duration: 10_000 }
       )
     );
   });
@@ -355,6 +467,8 @@ describe("DataImportSection", () => {
   it("imports a selected weight CSV file and reports weigh-in count", async () => {
     mocks.importBodyweightCsv.mockResolvedValue({
       importedCount: 14,
+      newCount: 14,
+      alreadyHere: 0,
       earliestDate: "2026-10-01",
       latestDate: "2026-10-14",
     });
@@ -402,56 +516,130 @@ describe("DataImportSection", () => {
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith(
-        "No valid weigh-ins were found in this CSV file."
+        "No valid weigh-ins were found in this CSV file.",
+        { duration: 10_000 }
       )
     );
   });
 
-  it("restores a selected backup JSON file and reports total record count", async () => {
-    mocks.importFullBackupJson.mockResolvedValue({
-      workouts: 4,
-      runs: 3,
-      meals: 12,
-      bodyweight: 7,
-      totalItems: 26,
-    });
-
-    const { container } = render(
-      <DataImportSection user={USER} weightKg={78} />
+  function pickBackup(body: object) {
+    const { container } = render(<DataImportSection user={USER} />);
+    const file = new File(
+      [JSON.stringify({ schemaVersion: BACKUP_VERSION, ...body })],
+      "backup.json",
+      { type: "application/json" }
     );
-    const input = container.querySelector(
-      'input[data-import-kind="archive-json"]'
-    ) as HTMLInputElement;
-    const file = new File(['{"schemaVersion":1}'], "backup.json", {
-      type: "application/json",
-    });
-    fireEvent.change(input, { target: { files: [file] } });
-
-    await waitFor(() =>
-      expect(mocks.importFullBackupJson).toHaveBeenCalledWith(
-        "u-1",
-        '{"schemaVersion":1}',
-        expect.objectContaining({
-          weightKg: 78,
-          onProgress: expect.any(Function),
-        })
-      )
+    fireEvent.change(
+      container.querySelector('input[data-import-kind="archive-json"]')!,
+      { target: { files: [file] } }
     );
+  }
+  const waterLog = [
+    { id: "2024-02-01", ml: 2100 },
+    { id: "2024-02-02", ml: 1900 },
+  ];
+  const measurements = [{ date: "2024-02-01", cm: { Waist: 88.5 } }];
+  const restoreButton = () => screen.findByRole("button", { name: "Restore" });
+
+  it("shows what a backup holds, and restores it only once told to", async () => {
+    mocks.restoreBackup.mockResolvedValue({
+      restored: 26,
+      alreadyHere: 140,
+      unread: 0,
+    });
+    pickBackup({ waterLog });
+
+    const button = await restoreButton();
+    expect(screen.getByText("Days of water")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(mocks.restoreBackup).not.toHaveBeenCalled();
+    fireEvent.click(button);
+
     await waitFor(() =>
       expect(mocks.toastSuccess).toHaveBeenCalledWith(
-        "Restored 26 records from backup"
+        "Restored 26 records from your backup",
+        { description: "140 were already here.", duration: 10_000 }
       )
+    );
+    const [uid, backup, options] = mocks.restoreBackup.mock.calls[0];
+    expect(uid).toBe("u-1");
+    expect(
+      (backup as ParsedBackup).kinds.find(
+        ({ kind }) => kind.collection === "waterLog"
+      )?.records.size
+    ).toBe(2);
+    expect(options).toMatchObject({ includeMeasurements: false });
+  });
+
+  it("leaves tape measurements out unless the person agrees, and never shows one", async () => {
+    mocks.restoreBackup.mockResolvedValue({
+      restored: 2,
+      alreadyHere: 0,
+      unread: 0,
+      notAgreed: 1,
+    });
+    pickBackup({ waterLog, measurements, includeMeasurements: true });
+    const button = await restoreButton();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.queryByText(/88\.5/)).not.toBeInTheDocument();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(mocks.toastSuccess).toHaveBeenCalledWith(
+        "Restored 2 records from your backup",
+        {
+          description: "Your tape measurements were left out.",
+          duration: 10_000,
+        }
+      )
+    );
+    expect(mocks.restoreBackup.mock.calls[0][2]).toMatchObject({
+      includeMeasurements: false,
+    });
+  });
+
+  it("waits for the agreement when measurements are all a backup holds", async () => {
+    mocks.restoreBackup.mockResolvedValue({
+      restored: 1,
+      alreadyHere: 0,
+      unread: 0,
+    });
+    pickBackup({ measurements });
+    expect(await restoreButton()).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(await restoreButton());
+    await waitFor(() => expect(mocks.restoreBackup).toHaveBeenCalledOnce());
+    expect(mocks.restoreBackup.mock.calls[0][2]).toMatchObject({
+      includeMeasurements: true,
+    });
+  });
+
+  it("says nothing when another account signed in during the restore", async () => {
+    mocks.restoreBackup.mockRejectedValue(new AccountChangedError());
+    pickBackup({ waterLog });
+    fireEvent.click(await restoreButton());
+    await waitFor(() => expect(mocks.restoreBackup).toHaveBeenCalled());
+    // The row has its own words back once the restore has settled.
+    expect(
+      await screen.findByText(/JSON exported from Tropos/)
+    ).toBeInTheDocument();
+    expect(mocks.toastError).not.toHaveBeenCalled();
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("says why a restore stopped", async () => {
+    mocks.restoreBackup.mockRejectedValue(
+      new JsonArchiveImportError("MEASUREMENTS_FAILED", "Couldn’t finish.")
+    );
+    pickBackup({ waterLog });
+    fireEvent.click(await restoreButton());
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith("Couldn’t finish.", {
+        duration: 10_000,
+      })
     );
   });
 
-  it("surfaces JsonArchiveImportError messages directly to the user", async () => {
-    mocks.importFullBackupJson.mockRejectedValue(
-      new JsonArchiveImportError(
-        "ARCHIVE_INVALID_JSON",
-        "This file isn’t a valid JSON backup."
-      )
-    );
-
+  it("says why a file is not a backup", async () => {
     const { container } = render(<DataImportSection user={USER} />);
     const input = container.querySelector(
       'input[data-import-kind="archive-json"]'
@@ -461,14 +649,18 @@ describe("DataImportSection", () => {
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith(
-        "This file isn’t a valid JSON backup."
+        "This file isn’t a valid JSON backup.",
+        { duration: 10_000 }
       )
     );
+    expect(mocks.restoreBackup).not.toHaveBeenCalled();
   });
 
   it("imports a selected nutrition CSV file and reports meal count", async () => {
     mocks.importNutritionCsv.mockResolvedValue({
       importedCount: 8,
+      newCount: 8,
+      alreadyHere: 0,
       earliestDate: "2026-10-18",
       latestDate: "2026-10-21",
     });
@@ -515,7 +707,136 @@ describe("DataImportSection", () => {
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith(
-        "No valid meal entries were found in this CSV."
+        "No valid meal entries were found in this CSV.",
+        { duration: 10_000 }
+      )
+    );
+  });
+
+  /** Picks a file for one of the hidden inputs. */
+  const pick = (container: HTMLElement, kind: string, name: string) =>
+    fireEvent.change(
+      container.querySelector(`input[data-import-kind="${kind}"]`)!,
+      { target: { files: [new File(["Date,Weight\n"], name)] } }
+    );
+
+  it("says when a file held more than it took, and keeps that up long enough to read", async () => {
+    mocks.importWorkoutsCsv.mockResolvedValue({
+      importedCount: 500,
+      newCount: 740,
+      alreadyHere: 12,
+    });
+    const { container } = render(<DataImportSection user={USER} />);
+    pick(container, "workout-csv", "hevy.csv");
+    await waitFor(() =>
+      expect(mocks.toastSuccess).toHaveBeenCalledWith(
+        "Imported the latest 500 of 740 workouts",
+        {
+          description:
+            "Import the file again for the rest. 12 were already here.",
+          duration: 10_000,
+        }
+      )
+    );
+  });
+
+  it.each([
+    ["weight-csv", mocks.importBodyweightCsv, "Imported 1 weigh-in"],
+    ["nutrition-csv", mocks.importNutritionCsv, "Imported 1 meal"],
+  ])(
+    "asks which day a date is when the %s file and the phone can’t say, and imports with the answer",
+    async (kind, importer, done) => {
+      importer
+        .mockRejectedValueOnce(
+          new UnclearDateOrderError("03/04/2026", {
+            dmy: "2026-04-03",
+            mdy: "2026-03-04",
+          })
+        )
+        .mockResolvedValueOnce({
+          importedCount: 1,
+          newCount: 1,
+          alreadyHere: 0,
+        });
+      const { container } = render(<DataImportSection user={USER} />);
+      pick(container, kind, "file.csv");
+
+      const sheet = await screen.findByRole("dialog");
+      expect(sheet).toHaveTextContent("The file has the date 03/04/2026.");
+      expect(mocks.toastError).not.toHaveBeenCalled();
+      expect(importer).toHaveBeenCalledOnce();
+      expect(
+        screen.getByRole("button", { name: "3 April 2026" })
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "4 March 2026" }));
+
+      await waitFor(() =>
+        expect(importer).toHaveBeenLastCalledWith(
+          "u-1",
+          "Date,Weight\n",
+          expect.objectContaining({ dateOrder: "mdy" })
+        )
+      );
+      await waitFor(() =>
+        expect(mocks.toastSuccess).toHaveBeenCalledWith(done)
+      );
+    }
+  );
+
+  it("imports nothing when that question is closed", async () => {
+    mocks.importBodyweightCsv.mockRejectedValueOnce(
+      new UnclearDateOrderError("03/04/2026", {
+        dmy: "2026-04-03",
+        mdy: "2026-03-04",
+      })
+    );
+    const { container } = render(<DataImportSection user={USER} />);
+    pick(container, "weight-csv", "file.csv");
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(sheet).toHaveAttribute("data-state", "closed"));
+    // It still says what it asked while it slides away.
+    expect(sheet).toHaveTextContent("3 April 2026");
+    expect(mocks.importBodyweightCsv).toHaveBeenCalledOnce();
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("says to check the connection when it could not see what is here", async () => {
+    mocks.importNutritionCsv.mockRejectedValue(
+      new ImportConnectionError("Check your connection and try again.")
+    );
+    const { container } = render(<DataImportSection user={USER} />);
+    pick(container, "nutrition-csv", "meals.csv");
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith(
+        "Check your connection and try again.",
+        { duration: 10_000 }
+      )
+    );
+  });
+
+  it("turns a backup away at the size the restore does, before reading it", async () => {
+    const { container } = render(<DataImportSection user={USER} />);
+    const input = container.querySelector(
+      'input[data-import-kind="archive-json"]'
+    )!;
+    const file = (size: number) => {
+      const big = new File(["{}"], "backup.json");
+      Object.defineProperty(big, "size", { value: size });
+      return big;
+    };
+    fireEvent.change(input, {
+      target: { files: [file(MAX_BACKUP_BYTES + 1)] },
+    });
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      "This backup file is too large to import."
+    );
+    // At the size itself it is read, and found to hold nothing.
+    fireEvent.change(input, { target: { files: [file(MAX_BACKUP_BYTES)] } });
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenLastCalledWith(
+        "This file isn’t a Tropos backup.",
+        { duration: 10_000 }
       )
     );
   });

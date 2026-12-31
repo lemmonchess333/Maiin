@@ -1,36 +1,19 @@
 import { useId, useRef } from "react";
-import { Check } from "lucide-react";
 import Button from "@/components/ui/Button";
+import OptionMark from "@/components/ui/OptionMark";
+import { optionTile } from "@/components/ui/buttonClasses";
 import ChoiceArt, {
   type ChoiceArtSpec,
 } from "@/components/onboarding/ChoiceArt";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
-export type ChoiceRadioTone = "lifting" | "running" | "neutral";
-
 export interface ChoiceRadioOption<T extends string> {
   value: T;
   label: string;
   desc?: string;
   art?: ChoiceArtSpec;
-  tone?: ChoiceRadioTone;
 }
-
-const TONE: Record<ChoiceRadioTone, { selected: string; accent: string }> = {
-  lifting: {
-    selected: "bg-card border-primary ring-1 ring-primary",
-    accent: "text-lifting",
-  },
-  running: {
-    selected: "bg-card border-running ring-1 ring-running",
-    accent: "text-running",
-  },
-  neutral: {
-    selected: "bg-card border-foreground ring-1 ring-foreground",
-    accent: "text-foreground",
-  },
-};
 
 /**
  * Single-select choice cards backed by Tropos's drawn `ChoiceArt` and the
@@ -41,16 +24,16 @@ const TONE: Record<ChoiceRadioTone, { selected: string; accent: string }> = {
  */
 export default function ChoiceRadioGroup<T extends string>({
   ariaLabel,
+  pills = false,
   options,
   value,
   onChange,
-  tone = "lifting",
 }: {
   ariaLabel: string;
+  pills?: boolean;
   options: readonly ChoiceRadioOption<T>[];
   value: T | null | undefined;
   onChange: (next: T) => void;
-  tone?: ChoiceRadioTone;
 }) {
   const groupId = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -91,19 +74,25 @@ export default function ChoiceRadioGroup<T extends string>({
   }
 
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className="space-y-3">
+    <div
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className={pills ? "flex flex-wrap gap-2" : "space-y-3"}
+    >
       {options.map((option, index) => {
         const selected = index === selectedIndex;
-        const toneClasses = TONE[option.tone ?? tone];
         const optionId = `${groupId}-${option.value}`;
         return (
-          <div key={option.value} className="@container">
+          <div
+            key={option.value}
+            className={pills ? "max-w-full" : "@container"}
+          >
             <Button
               ref={(el) => {
                 refs.current[index] = el;
               }}
-              variant="outline"
-              fullWidth
+              variant={pills ? (selected ? "neutral" : "secondary") : "ghost"}
+              fullWidth={!pills}
               role="radio"
               aria-checked={selected}
               aria-labelledby={`${optionId}-label`}
@@ -111,45 +100,48 @@ export default function ChoiceRadioGroup<T extends string>({
               tabIndex={index === tabbable ? 0 : -1}
               onClick={() => select(index)}
               onKeyDown={(e) => onKeyDown(e, index)}
-              className={cn(
-                "h-auto justify-start gap-3 p-[16px] rounded-2xl text-left whitespace-normal",
-                selected
-                  ? toneClasses.selected
-                  : "bg-card surface-flat dark:border-transparent"
-              )}
+              className={
+                pills
+                  ? "h-auto min-h-11 px-3 py-2 whitespace-normal"
+                  : cn(
+                      "h-auto justify-start gap-3 p-[16px] rounded-2xl text-left whitespace-normal hover:bg-card",
+                      optionTile(selected, "page")
+                    )
+              }
             >
-              {option.art && (
+              {!pills && option.art && (
                 <span
-                  className={cn(
-                    "shrink-0 @max-[15em]:hidden",
-                    toneClasses.accent
-                  )}
+                  className="shrink-0 @max-[15em]:hidden"
                   aria-hidden="true"
                 >
                   <ChoiceArt art={option.art} />
                 </span>
               )}
-              <span className="flex-1 min-w-0 break-words hyphens-auto">
+              <span className="flex-1 min-w-0 break-words @max-[15em]:hyphens-auto">
                 <span
                   id={`${optionId}-label`}
-                  className="block text-base font-semibold"
+                  className={
+                    pills
+                      ? "block text-sm font-semibold"
+                      : "block text-base font-semibold"
+                  }
                 >
                   {option.label}
                 </span>
                 {option.desc && (
                   <span
                     id={`${optionId}-desc`}
-                    className="block mt-1 text-sm font-normal text-muted-foreground"
+                    className={
+                      pills
+                        ? "sr-only"
+                        : "block mt-1 text-sm font-normal text-muted-foreground"
+                    }
                   >
                     {option.desc}
                   </span>
                 )}
               </span>
-              <span className="w-[16px] shrink-0" aria-hidden="true">
-                {selected && (
-                  <Check className={cn("size-[16px]", toneClasses.accent)} />
-                )}
-              </span>
+              {!pills && <OptionMark picked={selected} />}
             </Button>
           </div>
         );

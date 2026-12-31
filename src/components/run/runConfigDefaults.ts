@@ -137,6 +137,9 @@ export interface RunConfig {
    * any other day, and when the weather could not be read.
    */
   hotDay?: boolean;
+  /** F3: the first hard session back from three weeks off (`firstHardBack`),
+   *  set with no pace: the run shows no band, and its pace is not judged. */
+  byFeel?: boolean;
   /**
    * Eng3 call 4: the air temperature and dew point the run started in
    * (`runStartWeather`), so a time trial run on a hot day sets first paces
@@ -210,7 +213,7 @@ export const ACTIVITY_TYPES: ActivityTypeOption[] = [
     type: "freerun",
     label: "Free",
     name: "Free run",
-    icon: "Footprints",
+    icon: "person-standing",
     cardDescription: "Run at your own pace",
     cardChip: "Outdoor GPS",
     chooserDescription: "Run at your own pace",
@@ -221,7 +224,7 @@ export const ACTIVITY_TYPES: ActivityTypeOption[] = [
     type: "easy",
     label: "Easy",
     name: "Easy run",
-    icon: "PersonStanding",
+    icon: "person-standing",
     cardDescription: "Conversational pace",
     cardChip: "Outdoor GPS",
     chooserDescription: "Conversational pace",
@@ -232,7 +235,7 @@ export const ACTIVITY_TYPES: ActivityTypeOption[] = [
     type: "tempo",
     label: "Tempo",
     name: "Tempo run",
-    icon: "Zap",
+    icon: "zap",
     cardDescription: "Sustained effort",
     cardChip: "Outdoor GPS",
     chooserDescription: "Sustained effort",
@@ -243,7 +246,7 @@ export const ACTIVITY_TYPES: ActivityTypeOption[] = [
     type: "intervals",
     label: "Intervals",
     name: "Intervals",
-    icon: "RefreshCw",
+    icon: "refresh-cw",
     cardDescription: "Repeats + rest",
     cardChip: "Outdoor GPS",
     chooserDescription: "Repeats + rest",
@@ -254,7 +257,7 @@ export const ACTIVITY_TYPES: ActivityTypeOption[] = [
     type: "long",
     label: "Long",
     name: "Long run",
-    icon: "Route",
+    icon: "route",
     cardDescription: "Distance-focused",
     cardChip: "Outdoor GPS",
     chooserDescription: "Distance-focused",
@@ -265,7 +268,7 @@ export const ACTIVITY_TYPES: ActivityTypeOption[] = [
     type: "race",
     label: "Race",
     name: "Race",
-    icon: "Flag",
+    icon: "flag",
     cardDescription: "Race effort",
     cardChip: "Outdoor GPS",
     chooserDescription: "Race effort",
@@ -490,6 +493,7 @@ export function heatSwapConfig(config: RunConfig, minutes: number): RunConfig {
     intervals: _intervals,
     segments: _segments,
     guidedWorkout: _guided,
+    byFeel: _byFeel,
     ...rest
   } = withoutCoachedRun(config);
   return {

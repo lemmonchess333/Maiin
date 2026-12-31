@@ -16,6 +16,7 @@ import { crashReportingStatus, sendTestCrash } from "@/lib/crashReporting";
 import { formatPerfReport, getPerfSnapshot } from "@/lib/perfReport";
 import { subscribePerfSnapshot } from "@/lib/perfTelemetry";
 import { toast } from "@/lib/toast";
+import BootSteps from "@/components/BootSteps";
 import Button from "@/components/ui/Button";
 import { useUid } from "@/lib/auth";
 import { collection, query, orderBy, limit, getDocs } from "firebase/firestore";
@@ -64,6 +65,8 @@ interface CrashRow {
   section?: string;
   type?: string;
   timestamp?: number;
+  /** The last things the app did before it (bootTrace.ts). */
+  steps?: string[];
 }
 
 async function readRecentCrashes(uid: string): Promise<CrashRow[]> {
@@ -81,6 +84,7 @@ async function readRecentCrashes(uid: string): Promise<CrashRow[]> {
         stack?: string;
         type?: string;
         timestamp?: number;
+        steps?: string[];
         context?: { componentStack?: string; section?: string };
       };
       return {
@@ -91,6 +95,7 @@ async function readRecentCrashes(uid: string): Promise<CrashRow[]> {
         section: data.context?.section,
         type: data.type,
         timestamp: data.timestamp,
+        steps: data.steps,
       };
     });
   } catch {
@@ -304,10 +309,13 @@ export default function Diagnostics() {
   };
 
   return (
-    <div className="min-h-screen bg-background pl-[calc(var(--safe-left)+1rem)] pr-[calc(var(--safe-right)+1rem)] pt-[calc(var(--safe-top)+3rem)] pb-24">
+    <div
+      id="main-content"
+      className="min-h-screen bg-background pl-[calc(var(--safe-left)+1rem)] pr-[calc(var(--safe-right)+1rem)] pt-[calc(var(--safe-top)+3rem)] pb-24"
+    >
       <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground break-words">
+          <h1 className="text-h1 font-extrabold text-foreground break-words">
             Diagnostics
           </h1>
           <Link
@@ -365,6 +373,13 @@ export default function Diagnostics() {
           >
             Copy speed report
           </Button>
+        </section>
+
+        <section className="bg-card rounded-2xl p-4 space-y-1">
+          <p className="text-xs font-semibold text-muted-foreground mb-1">
+            Steps since start
+          </p>
+          <BootSteps />
         </section>
 
         <section className="bg-card rounded-2xl p-4 space-y-1">
@@ -492,6 +507,11 @@ export default function Diagnostics() {
                         .split("\n")
                         .slice(0, 4)
                         .join("\n")}
+                    </p>
+                  )}
+                  {c.steps && (
+                    <p className="text-muted-foreground break-all whitespace-pre-wrap">
+                      {c.steps.join("\n")}
                     </p>
                   )}
                 </div>

@@ -28,8 +28,9 @@
  *
  * Schema is versioned (`v: 2`); a bump invalidates every existing
  * entry on the next read, so a format change ships without a migration
- * script. The 6-hour cutoff discards an
- * abandoned active run; a finished review remains recoverable for seven days.
+ * script. A run cut off (the app killed, the battery flat) can be resumed
+ * for six hours. After that it reads as a finished run waiting for review
+ * (`cutOff`), and a run waiting for review is kept for seven days.
  *
  * Write path is best-effort: every storage op goes through `localStore`,
  * which never throws, so a quota-exceeded or private-mode environment
@@ -39,6 +40,7 @@
  * Absent storage (SSR / Node tests) simply reads as "nothing stored".
  */
 
+import type { RunHills } from "./workHills";
 import type { GPSPoint, Split } from "./gps";
 import type { RouteQuality } from "./routeQuality";
 import {
@@ -51,7 +53,13 @@ import {
   parseRunSessionIdentity,
   type RunSessionIdentity,
 } from "./runSessionIdentity";
-import { readString, remove, writeJson } from "@/lib/localStore";
+import {
+  readString,
+  readStringChecked,
+  remove,
+  writeJson,
+  writeString,
+} from "@/lib/localStore";
 import {
   parseSessionPlayerCheckpoint,
   type SessionPlayerCheckpoint,
@@ -95,12 +103,11 @@ export function runResumeChunkKey(uid: string, i: number): string {
   return `${runResumeKey(uid)}:pts:${i}`;
 }
 
-/** Max age before a stored run silently discards on read. Six hours
- *  comfortably exceeds any plausible interrupted-run gap (marathon
- *  finishers do not pause for 6h) while keeping ancient sessions out
- *  of the prompt rotation. */
+/** How long a run under way can be carried on with, from its last write.
+ *  Six hours exceeds any plausible gap within one run (marathon finishers
+ *  do not pause for 6h). Past it the run is over and waits for review. */
 export const RUN_RESUME_MAX_AGE_MS = 6 * 60 * 60 * 1000;
-/** A finished run can wait for review after the app is relaunched. */
+/** A run can wait for review after the app is relaunched. */
 export const RUN_FINISHED_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Small finish data kept beside the chunked trace until review or discard. */
@@ -110,10 +117,14 @@ export interface StoredRunFinish {
   distance: number;
   elapsed: number;
   splits: Split[];
+  /** The same run cut into miles, for a reader who runs in them. */
+  mileSplits: Split[];
   elevationGain: number;
   intervalData?: RunConfig["intervals"];
   routeQuality: RouteQuality | null;
   workPortion: { seconds: number; meters: number } | null;
+  /** F3: the hills in the session's work (`hillsOver`). */
+  workHills?: RunHills | null;
   lapSplits?: RunLapSplit[];
 }
 
@@ -150,6 +161,11 @@ export interface StoredRun {
   phase: "active" | "paused" | "finished";
   /** Present exactly when Finish has produced a recoverable review. */
   finish?: StoredRunFinish;
+  /** Set on read, never stored: the run was left under way too long ago to
+   *  carry on with, so it reads as finished at its last write, without a
+   *  `finish` (`finishOfCutOffRun` works one out from its trail). Says
+   *  whether its clock was going then. */
+  cutOff?: "moving" | "paused";
   /** Undefined on legacy snapshots; null means optional coaching was invalid. */
   playerCheckpoint?: SessionPlayerCheckpoint | null;
   /** Optional raw manual/treadmill input, in the unit the runner typed. */
@@ -179,14 +195,61 @@ interface StoredMeta {
   manualLapAnchors?: unknown;
 }
 
+const round = (value: number, places: number) =>
+  Number.isFinite(value)
+    ? Math.round(value * 10 ** places) / 10 ** places
+    : value;
+
+/** A point as the store keeps it, to what a phone's GPS can tell: 11 cm of
+ *  position, a tenth of a metre of height. In full precision a point took
+ *  230 characters and a run past about 80 km filled the web view's 5 MB. */
+function storedPoint(point: GPSPoint): GPSPoint {
+  return {
+    ...point,
+    lat: round(point.lat, 6),
+    lon: round(point.lon, 6),
+    rawLat: round(point.rawLat, 6),
+    rawLon: round(point.rawLon, 6),
+    accuracy: round(point.accuracy, 1),
+    altitude: point.altitude === null ? null : round(point.altitude, 1),
+    speed: point.speed === null ? null : round(point.speed, 2),
+    timestamp: Math.round(point.timestamp),
+    ...(point.pausedMs !== undefined
+      ? { pausedMs: Math.round(point.pausedMs) }
+      : {}),
+  };
+}
+
 function chunkCountFor(pointCount: number): number {
   return Math.ceil(pointCount / RUN_RESUME_CHUNK_SIZE);
 }
 
+/**
+ * The stored run as it stands `now`: a run under way that nobody came back
+ * to within six hours is over. It is kept as a run waiting for review, not
+ * deleted: the phone died at 50 minutes, and the 50 minutes are still here.
+ * Null once it is past what a review is kept for.
+ */
+function runStateAt(
+  meta: StoredMeta,
+  now: number
+): Pick<StoredRun, "phase" | "isRunning" | "cutOff"> | null {
+  const age = now - meta.lastWriteAt;
+  if (age > RUN_FINISHED_MAX_AGE_MS) return null;
+  if (meta.phase === "finished" || age <= RUN_RESUME_MAX_AGE_MS)
+    return { phase: meta.phase, isRunning: meta.isRunning };
+  return {
+    phase: "finished",
+    isRunning: false,
+    cutOff: meta.isRunning ? "moving" : "paused",
+  };
+}
+
 /** Best-effort read of the raw meta record (no age/version gating) —
  *  used by the write path to decide same-run vs fresh. */
-function readMetaRaw(uid: string): StoredMeta | null {
-  const raw = readString(runResumeKey(uid));
+function readMetaRaw(uid: string): StoredMeta | null | undefined {
+  const raw = readStringChecked(runResumeKey(uid));
+  if (raw === undefined) return undefined;
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -213,6 +276,7 @@ function readMetaRaw(uid: string): StoredMeta | null {
 export function writeStoredRun(uid: string, snapshot: StoredRun): boolean {
   if (!uid) return false;
   const prior = readMetaRaw(uid);
+  if (prior === undefined) return false;
   const newCount = snapshot.points.length;
   const newChunks = chunkCountFor(newCount);
 
@@ -247,7 +311,8 @@ export function writeStoredRun(uid: string, snapshot: StoredRun): boolean {
       i * RUN_RESUME_CHUNK_SIZE,
       (i + 1) * RUN_RESUME_CHUNK_SIZE
     );
-    if (!writeJson(runResumeChunkKey(uid, i), slice)) return false;
+    if (!writeJson(runResumeChunkKey(uid, i), slice.map(storedPoint)))
+      return false;
   }
   // In the same-run path a shrink is impossible (guarded above), so
   // there are never stale trailing chunks to remove here.
@@ -291,7 +356,7 @@ export function writeStoredRun(uid: string, snapshot: StoredRun): boolean {
  *   - no stored entry
  *   - JSON malformed
  *   - schema version mismatch
- *   - older than RUN_RESUME_MAX_AGE_MS
+ *   - older than RUN_FINISHED_MAX_AGE_MS
  *   - missing required fields (defensive)
  *   - a points chunk is missing / corrupt (partial trail is not a safe
  *     recovery — discard the whole run rather than resume a gap)
@@ -324,11 +389,8 @@ export function readStoredRun(
     clearStoredRun(uid);
     return null;
   }
-  const maxAge =
-    parsed.phase === "finished"
-      ? RUN_FINISHED_MAX_AGE_MS
-      : RUN_RESUME_MAX_AGE_MS;
-  if (now - parsed.lastWriteAt > maxAge) {
+  const state = runStateAt(parsed, now);
+  if (!state) {
     clearStoredRun(uid);
     return null;
   }
@@ -350,7 +412,9 @@ export function readStoredRun(
   // makes the trail non-contiguous → unsafe to resume → discard.
   const points: GPSPoint[] = [];
   for (let i = 0; i < parsed.chunkCount; i++) {
-    const chunkRaw = readString(runResumeChunkKey(uid, i));
+    const chunkRaw = readStringChecked(runResumeChunkKey(uid, i));
+    // A transient read failure is not evidence that the trail has a gap.
+    if (chunkRaw === undefined) return null;
     if (chunkRaw === null) {
       clearStoredRun(uid);
       return null;
@@ -405,10 +469,9 @@ export function readStoredRun(
       ? { recordingStartedAt: parsed.recordingStartedAt }
       : {}),
     accumulatedSeconds: parsed.accumulatedSeconds,
-    isRunning: parsed.isRunning,
+    ...state,
     points,
     lastWriteAt: parsed.lastWriteAt,
-    phase: parsed.phase,
     ...(finish ? { finish } : {}),
     ...(parsed.playerCheckpoint !== undefined
       ? {
@@ -440,9 +503,8 @@ export function readStoredRunSummary(
   if (!uid) return null;
   const meta = readMetaRaw(uid);
   if (!meta || meta.v !== RUN_RESUME_SCHEMA_VERSION) return null;
-  const maxAge =
-    meta.phase === "finished" ? RUN_FINISHED_MAX_AGE_MS : RUN_RESUME_MAX_AGE_MS;
-  if (now - meta.lastWriteAt > maxAge) return null;
+  const state = runStateAt(meta, now);
+  if (!state) return null;
   const identity =
     meta.identity === undefined
       ? null
@@ -465,9 +527,8 @@ export function readStoredRunSummary(
       ? { recordingStartedAt: meta.recordingStartedAt }
       : {}),
     accumulatedSeconds: meta.accumulatedSeconds,
-    isRunning: meta.isRunning,
+    ...state,
     lastWriteAt: meta.lastWriteAt,
-    phase: meta.phase,
     ...(finish ? { finish } : {}),
     ...(manualDistanceDraft ? { manualDistanceDraft } : {}),
   };
@@ -486,9 +547,39 @@ export function storedRunSignature(uid: string): string {
  * sweeps forward defensively (bounded) so orphan chunks from a corrupt
  * meta can't linger.
  */
-export function clearStoredRun(uid: string): void {
+export function clearStoredRun(
+  uid: string,
+  review?: {
+    identity?: RunSessionIdentity | null;
+    finishedAt?: number;
+    legacySignature?: string;
+  }
+): void {
   if (!uid) return;
   const meta = readMetaRaw(uid);
+  // An old review can still be open in another tab after this account
+  // starts a new run. Only clear the review's own checkpoint and trail.
+  if (review) {
+    if (!meta) return;
+    if (review.identity || meta.identity !== undefined) {
+      if (
+        review.identity?.uid !== uid ||
+        parseRunSessionIdentity(meta.identity, uid)?.sessionId !==
+          review.identity.sessionId
+      )
+        return;
+    } else if (meta.phase === "finished") {
+      if (
+        review.finishedAt === undefined ||
+        parseStoredRunFinish(meta.finish)?.finishedAt !== review.finishedAt
+      )
+        return;
+    } else if (
+      !review.legacySignature ||
+      review.legacySignature !== storedRunSignature(uid)
+    )
+      return;
+  }
   remove(runResumeKey(uid));
   const known = meta?.chunkCount ?? 0;
   // Remove the known chunks, then keep sweeping until the first gap so
@@ -501,6 +592,48 @@ export function clearStoredRun(uid: string): void {
     remove(key);
   }
   if (meta) announceClear();
+}
+
+/**
+ * Saves a run with its own stored copy out of the way, for a save the store
+ * had no room for: on a very long run that copy is what fills it, and the
+ * run being saved is in memory. The copy goes back if the save fails again,
+ * so nothing is lost by trying. Another run's copy is never moved.
+ */
+export function saveWithoutStoredCopy(
+  uid: string,
+  runId: string,
+  save: () => void
+): boolean {
+  const meta = readMetaRaw(uid);
+  const identity = parseRunSessionIdentity(meta?.identity, uid);
+  // Never evict an unidentified legacy draft to make room for a different run.
+  if (!meta || identity?.runId !== runId) return false;
+  const copy: [string, string][] = [];
+  for (const key of [
+    ...Array.from({ length: meta.chunkCount }, (_, i) =>
+      runResumeChunkKey(uid, i)
+    ),
+    runResumeKey(uid),
+  ]) {
+    const value = readStringChecked(key);
+    // Never free a copy we cannot fully restore if the save fails.
+    if (value == null) return false;
+    copy.push([key, value]);
+  }
+  // A full store can still re-set an unchanged value. A read-only one
+  // may allow removal but refuse every attempt to put the draft back.
+  const original = copy[copy.length - 1][1];
+  if (!writeString(runResumeKey(uid), original)) return false;
+  clearStoredRun(uid, { identity });
+  try {
+    save();
+    return true;
+  } catch {
+    // The chunks, then the record that names them, as they were written.
+    for (const [key, value] of copy) writeString(key, value);
+    return false;
+  }
 }
 
 /* A stored run going away is announced: saved, discarded or expired. The
@@ -583,6 +716,9 @@ function parseStoredRunFinish(value: unknown): StoredRunFinish | null {
       : undefined;
   return {
     ...(value as StoredRunFinish),
+    mileSplits: Array.isArray(finish.mileSplits)
+      ? (finish.mileSplits as Split[])
+      : [],
     ...(parsedLaps && parsedLaps.length > 0 ? { lapSplits: parsedLaps } : {}),
   };
 }

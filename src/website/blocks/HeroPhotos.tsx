@@ -16,7 +16,7 @@ const NOTHING =
 export default function HeroPhotos() {
   return (
     <>
-      <WelcomePhotos />
+      <WelcomePhotos website />
       <div className="home-hero-strip" aria-hidden="true">
         {WELCOME_PHOTOS.map((photo) => (
           <picture key={photo.src}>

@@ -4,12 +4,10 @@ import {
   chartWaitLine,
   comparisonStartKey,
   exerciseProgressReading,
-  liftProgressReading,
   rangeChangeReading,
 } from "../historyReadings";
 import { historyRange } from "../historyFigures";
 import { addLocalDays, localDateString } from "../dateHelpers";
-import type { LiftProgressRow } from "../liftProgress";
 import { formatDayMonth } from "@/utils/formatters";
 
 /**
@@ -200,75 +198,6 @@ describe("comparisonStartKey", () => {
   });
 });
 
-function row(
-  name: string,
-  direction: LiftProgressRow["direction"],
-  holding = false
-): LiftProgressRow {
-  const set = { date: keyOf(3), weight: 60, reps: 8 };
-  return {
-    exerciseId: name,
-    name,
-    sessions: 4,
-    first: { ...set, date: keyOf(20) },
-    latest: set,
-    series: [1, 2, 3, 4],
-    direction,
-    newBest: null,
-    holding: holding ? { best: set, sessionsSince: 3 } : null,
-  } as LiftProgressRow;
-}
-
-describe("liftProgressReading", () => {
-  it("counts the lifts whose top set went up, out of all of them", () => {
-    expect(
-      liftProgressReading(
-        [
-          row("Bench Press", "up"),
-          row("Squat", "up", true),
-          row("Row", "level"),
-        ],
-        "Last 30 days"
-      )
-    ).toBe("Your top set went up on 1 of 3 lifts in the last 30 days.");
-  });
-
-  it("states a stretch with none up as the number down, or held", () => {
-    expect(
-      liftProgressReading(
-        [row("Bench Press", "down"), row("Row", "level")],
-        "Last 3 months"
-      )
-    ).toBe("Your top set went down on 1 of 2 lifts in the last 3 months.");
-    expect(
-      liftProgressReading(
-        [row("Bench Press", "level"), row("Row", "up", true)],
-        "Last 7 days"
-      )
-    ).toBe("Your top set held level on both lifts in the last 7 days.");
-    expect(
-      liftProgressReading(
-        [
-          row("Bench Press", "level"),
-          row("Row", "level"),
-          row("Squat", "down", true),
-        ],
-        "Last 7 days"
-      )
-    ).toBe("Your top set held level on all 3 lifts in the last 7 days.");
-  });
-
-  it("reads one lift without 'of 1'", () => {
-    expect(
-      liftProgressReading([row("Bench Press", "up")], "Last 30 days")
-    ).toBe("Your top set went up in the last 30 days.");
-  });
-
-  it("is null with no lift to read", () => {
-    expect(liftProgressReading([], "Last 30 days")).toBeNull();
-  });
-});
-
 describe("exerciseProgressReading", () => {
   const p = (daysAgo: number, value: number) => ({
     date: keyOf(daysAgo),
@@ -278,9 +207,9 @@ describe("exerciseProgressReading", () => {
   it("is the latest point against the first in the range", () => {
     expect(
       exerciseProgressReading([p(60, 150), p(30, 160), p(2, 165)], "kg", NOW)
-    ).toBe(`Up 15${NBSP}kg since ${day(addLocalDays(NOW, -60))}.`);
+    ).toBe(`Up 15${NBSP}kg since ${day(addLocalDays(NOW, -60))}`);
     expect(exerciseProgressReading([p(20, 12), p(2, 10)], "reps", NOW)).toBe(
-      `Down 2${NBSP}reps since ${day(addLocalDays(NOW, -20))}.`
+      `Down 2${NBSP}reps since ${day(addLocalDays(NOW, -20))}`
     );
   });
 
@@ -292,7 +221,7 @@ describe("exerciseProgressReading", () => {
       exerciseProgressReading([p(20, 1000), p(2, 2400)], "kg", NOW)
     ).toMatch(/^Up 1\.4k\u00A0kg since/);
     expect(exerciseProgressReading([p(20, 140), p(2, 140)], "kg", NOW)).toBe(
-      `Level with ${day(addLocalDays(NOW, -20))}.`
+      `The same as ${day(addLocalDays(NOW, -20))}`
     );
   });
 

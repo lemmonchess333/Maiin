@@ -426,3 +426,62 @@ describe("ShareCardSheet, a card's own page (Soc17)", () => {
     expect(sources).toEqual({ workoutId: "w1" });
   });
 });
+
+describe("ShareCardSheet — the weekly print (§14bf)", () => {
+  const week: ShareCardSheetData = {
+    template: "recap",
+    recapTitle: "My week",
+    handle: "Alex",
+    date: "14–20 Dec",
+    sessionsCount: 2,
+    distanceKm: 5,
+    totalVolumeKg: 0,
+    week: [
+      { day: 1, sport: "lift", minutes: 45 },
+      { day: 5, sport: "run", minutes: 28 },
+    ],
+  };
+  const open = (data = week) =>
+    render(<ShareCardSheet open onOpenChange={() => {}} data={data} />);
+  const toggles = () =>
+    screen
+      .getAllByRole("button", { pressed: true })
+      .map((button) => button.textContent);
+
+  it("can hide the minutes, and offers only the figures the week has", () => {
+    open();
+    expect(toggles()).toEqual(["Minutes", "Sessions", "Run"]);
+    fireEvent.click(screen.getByRole("button", { name: "Minutes" }));
+    expect(toggles()).toEqual(["Sessions", "Run"]);
+    // One figure always stays; the minutes are not one of them.
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sessions" }));
+    expect(toggles()).toEqual(["Sessions"]);
+  });
+
+  it("has no minutes to hide on a month's card, or a week without times", () => {
+    open({ ...week, week: undefined });
+    expect(toggles()).toEqual(["Sessions", "Run", "Lift"]);
+    cleanup();
+    open({ ...week, week: [{ day: 1, sport: "lift", minutes: null }] });
+    expect(toggles()).toEqual(["Sessions", "Run"]);
+  });
+
+  it("sends its page neither the sessions nor their minutes", async () => {
+    storeSharedCard.mockResolvedValue(true);
+    generateShareImage.mockResolvedValue(new File(["x"], "card.png"));
+    shareImageFile.mockResolvedValue("shared");
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Minutes" }));
+    // The calls that keep a card's copy arrive after the sheet opens.
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    await waitFor(() => expect(storeSharedCard).toHaveBeenCalled());
+    const [, card] = storeSharedCard.mock.calls[0];
+    expect(card).toMatchObject({ recapTitle: "My week", sessionsCount: 2 });
+    expect(card).not.toHaveProperty("week");
+    expect(JSON.stringify(card)).not.toMatch(/minutes|45|28/);
+  });
+});

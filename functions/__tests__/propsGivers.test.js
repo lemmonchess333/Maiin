@@ -93,6 +93,13 @@ describe("toggleKudos keeps the newest givers on the post", () => {
     ]);
   });
 
+  it("names someone the word filter would refuse the same way", async () => {
+    const db = seeded();
+    db.data.set("users/bo/public/profile", { displayName: "shit" });
+    await give(db, "bo");
+    expect(names(db)).toEqual(["Athlete"]);
+  });
+
   it("takes a giver off when they take their props back", async () => {
     const db = seeded();
     await give(db, "ann");

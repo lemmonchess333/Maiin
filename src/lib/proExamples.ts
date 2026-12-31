@@ -10,6 +10,7 @@
  */
 import {
   applyWeeklyCap,
+  capStateToKeep,
   resolveAdaptiveTarget,
   type CapState,
 } from "@/lib/adaptiveTarget";
@@ -19,7 +20,8 @@ import {
   tierFromDayType,
   type DayIntensity,
 } from "@/lib/dayIntensity";
-import { goalCalorieOffset } from "@/lib/goalWeightPlan";
+import { knownRestingBurn } from "@/lib/foodAfterTraining";
+import { learnedGoalOffset } from "@/lib/goalWeightPlan";
 import { liftProgress, type TopSet } from "@/lib/liftProgress";
 import { getAdjustedTargets, programForNutrition } from "@/lib/phaseNutrition";
 import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
@@ -77,7 +79,8 @@ export function targetExample({
     isPro: false,
     isManualOverride: false,
     formulaTarget: formula,
-    goalOffset: goalCalorieOffset(profile),
+    goalOffset: learnedGoalOffset(profile),
+    restingBurn: knownRestingBurn(profile),
     intakeByDay: intakeByDay.filter(counts),
     weighIns: weighIns.filter(counts),
     loaded,
@@ -94,7 +97,10 @@ export function targetExample({
         : weeksToPersonal(
             formula,
             view.personalTarget,
-            profile.adaptiveCapState ?? null,
+            capStateToKeep(
+              profile.adaptiveCapState ?? null,
+              knownRestingBurn(profile)
+            ),
             now
           ),
     gathered: view.warmupFraction,

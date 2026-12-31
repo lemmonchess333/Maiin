@@ -3,8 +3,12 @@
  * says it from, in the person's own units.
  */
 import { describe, expect, it } from "vitest";
-import { progressStory, type StoryInput } from "../progressStory";
-import { storyWords, type StoryUnits } from "../progressStoryWords";
+import { liftsMoved, progressStory, type StoryInput } from "../progressStory";
+import {
+  liftsMovedLine,
+  storyWords,
+  type StoryUnits,
+} from "../progressStoryWords";
 import {
   account,
   daysOn,
@@ -32,8 +36,11 @@ function tell(over: Partial<StoryInput>, units: Partial<StoryUnits> = {}) {
     coloured: words.headline.filter((p) => p.sport).map((p) => p.text),
     evidence: plain(words.evidence),
     rows: words.rows.map((r) =>
-      plain(`${r.name} | ${r.detail} | ${r.from ? `${r.from} → ` : ""}${r.to}`)
+      plain(
+        `${r.name} | ${r.detail} | ${r.from ? `${r.from} → ` : ""}${r.to}${r.unit ? ` ${r.unit}` : ""}`
+      )
     ),
+    rowsTitle: words.rowsTitle,
     hrefs: words.rows.map((r) => r.href),
   };
 }
@@ -272,4 +279,150 @@ it("never sets the person beside anyone else", () => {
   ];
   for (const { headline, evidence } of all)
     expect(`${headline} ${evidence}`).not.toMatch(/%|people|average|others/i);
+});
+
+describe("told from one list, because the other didn't load", () => {
+  const easy = (from: number, to: number, pace: number) =>
+    daysOn(from, to, [1, 3, 5]).map((n) => ran(n, 6, pace));
+
+  it("says what the lifts are doing, and leaves the runs out of it", () => {
+    const { headline, coloured, evidence } = tell({
+      workouts: [
+        ...daysOn(83, 28, [1, 3, 5]).map((n) =>
+          lifted(n, [
+            ["Bench Press", 60, 8],
+            ["Barbell Row", 50, 8],
+          ])
+        ),
+        ...daysOn(27, 0, [1, 3, 5]).map((n) =>
+          lifted(n, [
+            ["Bench Press", 65, 8],
+            ["Barbell Row", 55, 8],
+          ])
+        ),
+      ],
+      missing: "runs",
+    });
+    expect(headline).toBe("You’re getting stronger this month");
+    expect(coloured).toEqual(["stronger"]);
+    expect(evidence).toBe("Both lifts went up in the last 4 weeks.");
+  });
+
+  it("says what the runs are doing, and leaves the lifts out of it", () => {
+    const { headline, coloured, evidence } = tell({
+      runs: [...easy(83, 28, 370), ...easy(27, 0, 358)],
+      missing: "workouts",
+    });
+    expect(headline).toBe("Your easy pace has improved");
+    expect(coloured).toEqual(["improved"]);
+    expect(evidence).toBe(
+      "12 easy runs in 4 weeks, against 12 in the 4 before."
+    );
+  });
+});
+
+describe("the heading over the rows", () => {
+  const lifts = (now: number) => [
+    ...daysOn(83, 28, [1, 3, 5]).map((n) =>
+      lifted(n, [
+        ["Bench Press", 60, 8],
+        ["Barbell Row", 50, 8],
+      ])
+    ),
+    ...daysOn(27, 0, [1, 3, 5]).map((n) =>
+      lifted(n, [
+        ["Bench Press", now, 8],
+        ["Barbell Row", now, 8],
+      ])
+    ),
+  ];
+
+  it("says What went up only over rows that did", () => {
+    expect(tell({ workouts: lifts(65) }).rowsTitle).toBe("What went up");
+    expect(tell({ workouts: lifts(45) }).rowsTitle).toBe("Then and now");
+  });
+
+  it("names where someone left off, and what a first week holds", () => {
+    expect(
+      tell({ workouts: [lifted(30, [["Bench Press", 60, 8]])] }).rowsTitle
+    ).toBe("Last time");
+    expect(
+      tell({ workouts: [lifted(1, [["Bench Press", 60, 8]])] }).rowsTitle
+    ).toBe("So far");
+  });
+});
+
+describe("the Lifting page's line", () => {
+  const THREE = [1, 3, 5];
+  const SETS = (bench: number, row: number, squat: number): Sets => [
+    ["Bench Press", bench, 8],
+    ["Barbell Row", row, 8],
+    ["Barbell Squat", squat, 5],
+  ];
+  const twoMonths = (now: Sets) => [
+    ...daysOn(55, 28, THREE).map((n) => lifted(n, SETS(60, 50, 80))),
+    ...daysOn(27, 1, THREE).map((n) => lifted(n, now)),
+  ];
+  const line = (workouts: ReturnType<typeof twoMonths>) =>
+    liftsMovedLine(liftsMoved(workouts, storyDay(0)))?.replace(
+      /\u00A0/g,
+      " "
+    ) ?? null;
+
+  it("gives the headline's count and says it is of best sets, an easy day since or not", () => {
+    const up = twoMonths(SETS(65, 55, 80));
+    const easy = [...up, lifted(0, SETS(40, 30, 50))];
+    for (const workouts of [up, easy]) {
+      expect(line(workouts)).toBe(
+        "Your best sets went up on 2 of 3 lifts in the last 4 weeks."
+      );
+      const story = progressStory(account({ workouts }))!;
+      expect(
+        storyWords(story, {
+          lift: "kg",
+          distance: "km",
+          bodyWeight: "kg",
+          todayKey: storyDay(0),
+        }).evidence.replace(/\u00A0/g, " ")
+      ).toBe("2 of 3 lifts went up in the last 4 weeks.");
+    }
+  });
+
+  it("says how many came down when none went up, and when all held", () => {
+    expect(line(twoMonths(SETS(50, 50, 80)))).toBe(
+      "Your best sets came down on 1 of 3 lifts in the last 4 weeks."
+    );
+    expect(line(twoMonths(SETS(60, 50, 80)))).toBe(
+      "Your best sets held on all 3 lifts in the last 4 weeks."
+    );
+  });
+
+  it("says one lift, and two, as people do", () => {
+    const only = (now: number, n: number) =>
+      twoMonths(SETS(now, now - 10, 80)).map((w) => ({
+        ...w,
+        exercises: w.exercises?.slice(0, n),
+      }));
+    expect(line(only(65, 1))).toBe(
+      "Your best set went up in the last 4 weeks."
+    );
+    expect(line(only(65, 2))).toBe(
+      "Your best sets went up on both lifts in the last 4 weeks."
+    );
+    expect(line(only(50, 1))).toBe(
+      "Your best set came down in the last 4 weeks."
+    );
+  });
+
+  it("sets a first month beside its own first sessions, and waits before that", () => {
+    const first = [
+      lifted(20, SETS(60, 50, 80)),
+      lifted(13, SETS(60, 50, 80)),
+      lifted(3, SETS(65, 55, 85)),
+    ];
+    expect(line(first)).toBe(
+      "Your best sets went up on all 3 lifts since you first did them."
+    );
+    expect(line(first.slice(0, 2))).toBeNull();
+  });
 });

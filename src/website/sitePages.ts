@@ -43,7 +43,7 @@ export const SITE_PAGES: readonly SitePage[] = [
     path: "/",
     title: "Tropos: your training and food, planned together",
     description:
-      "Tropos plans your lifting and running week and works out a daily calorie target to match. An iPhone app, free on the App Store.",
+      "Tropos plans your lifting and running week and works out a daily calorie target to match. An iPhone app.",
     image: "/og/home.jpg",
     inSitemap: true,
   },
@@ -52,7 +52,7 @@ export const SITE_PAGES: readonly SitePage[] = [
     path: "/lifting",
     title: "Lifting · Tropos",
     description:
-      "A lifting plan for 2 to 6 days a week. Each session starts from what you lifted last time, with a drawn form guide for every exercise.",
+      "A lifting plan for 2 to 6 days a week. Each session starts from what you lifted last time, with over 150 drawn exercises.",
     image: "/og/lifting.jpg",
     inSitemap: true,
   },

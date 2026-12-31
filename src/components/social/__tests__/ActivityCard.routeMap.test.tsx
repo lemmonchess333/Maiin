@@ -11,15 +11,26 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import ActivityCard from "../ActivityCard";
 import type { FeedItem } from "../../../hooks/useSocialFeed";
 import { ROUTE_MAP_CSS_SIZE } from "@/lib/routeMapGeometry";
+import { mediaServer } from "@/test/activityMedia";
 
 vi.mock("../../../lib/auth", () => ({
   useAuth: () => ({ user: { uid: "viewer" }, profile: null }),
+  useUid: () => "viewer",
 }));
+vi.mock("@/lib/activityMedia", async (original) =>
+  (await import("@/test/activityMedia")).answeredMedia(await original())
+);
 vi.mock("../../../lib/socialApi", () => ({
   giveHighFive: vi.fn(),
   getKudosList: vi.fn(async () => []),
@@ -73,26 +84,31 @@ function post(activity: Record<string, unknown>): FeedItem {
   } as FeedItem;
 }
 
-function renderCard(extra: Record<string, unknown> = {}) {
-  return render(
+/** The card, once the map it asked for has come or been refused. */
+async function renderCard(extra: Record<string, unknown> = {}) {
+  const view = render(
     <MemoryRouter>
       <ActivityCard feedItem={post(extra)} />
     </MemoryRouter>
   );
+  await act(async () => {});
+  return view;
 }
 
 const mapImage = (container: HTMLElement) =>
   container.querySelector("img[data-route-map]") as HTMLImageElement | null;
 
 afterEach(() => {
+  // First, or the theme going back asks for one more map.
+  cleanup();
   document.documentElement.classList.remove("dark");
+  mediaServer.reset();
 });
 
 describe("a run card with a map image", () => {
-  it("shows the drawn route until the image is in, then the image in its place", () => {
-    const { container } = renderCard();
+  it("shows the drawn route until the image is in, then the image in its place", async () => {
+    const { container } = await renderCard();
     const image = mapImage(container)!;
-    expect(image.getAttribute("loading")).toBe("lazy");
     // Loading: the drawing is what is on screen and what is read out.
     expect(image.className).toMatch(/opacity-0/);
     expect(screen.getByRole("img", { name: "Run route map" }).tagName).toBe(
@@ -111,24 +127,41 @@ describe("a run card with a map image", () => {
     ).toBeTruthy();
   });
 
-  it("fades in, and not for someone who asked for less motion", () => {
-    const { container } = renderCard();
+  it("fades in, and not for someone who asked for less motion", async () => {
+    const { container } = await renderCard();
     expect(mapImage(container)!.className).toMatch(
       /transition-opacity.*motion-reduce:transition-none/
     );
   });
 
   it("shows the theme on screen's image, and follows the theme when it flips", async () => {
-    const { container } = renderCard();
-    expect(mapImage(container)!.getAttribute("src")).toBe(ROUTE_MAP.light);
+    const { container } = await renderCard();
+    expect(mapImage(container)!.getAttribute("src")).toBe("blob:light");
     await act(async () => {
       document.documentElement.classList.add("dark");
     });
-    expect(mapImage(container)!.getAttribute("src")).toBe(ROUTE_MAP.dark);
+    expect(mapImage(container)!.getAttribute("src")).toBe("blob:dark");
   });
 
-  it("keeps the drawn route when the image will not load", () => {
-    const { container } = renderCard();
+  it("asks the server for the map, and never draws the stored link", async () => {
+    const { container } = await renderCard();
+    expect(mediaServer.asked).toEqual([
+      expect.objectContaining({ kind: "map", id: "light" }),
+    ]);
+    expect(container.innerHTML).not.toContain("firebasestorage");
+  });
+
+  it("keeps the drawn route when the map is refused, or is not an image", async () => {
+    mediaServer.refused.add("light");
+    const refused = await renderCard();
+    expect(mapImage(refused.container)).toBeNull();
+    expect(screen.getByRole("img", { name: "Run route map" }).tagName).toBe(
+      "svg"
+    );
+    refused.unmount();
+
+    mediaServer.reset();
+    const { container } = await renderCard();
     fireEvent.error(mapImage(container)!);
     expect(mapImage(container)).toBeNull();
     expect(screen.getByRole("img", { name: "Run route map" }).tagName).toBe(
@@ -136,8 +169,8 @@ describe("a run card with a map image", () => {
     );
   });
 
-  it("keeps the distance in a row under the map, never over it", () => {
-    const { container } = renderCard();
+  it("keeps the distance in a row under the map, never over it", async () => {
+    const { container } = await renderCard();
     const image = mapImage(container)!;
     fireEvent.load(image);
     const box = image.parentElement as HTMLElement;
@@ -152,8 +185,8 @@ describe("a run card with a map image", () => {
     }
   });
 
-  it("draws the map in a box of the image's own ratio, so nothing is cropped", () => {
-    const { container } = renderCard();
+  it("draws the map in a box of the image's own ratio, so nothing is cropped", async () => {
+    const { container } = await renderCard();
     const box = mapImage(container)!.parentElement as HTMLElement;
     const ratio = box.className.match(/aspect-\[(\d+)\/(\d+)\]/);
     expect(ratio).toBeTruthy();
@@ -169,12 +202,16 @@ describe("a run card with a map image", () => {
     ["a map that is not a web address", { light: "javascript:x", dark: "x" }],
     [
       "a map hosted on an external tracking origin",
-      { light: "https://evil.example/light.jpg", dark: "https://evil.example/dark.jpg" },
+      {
+        light: "https://evil.example/light.jpg",
+        dark: "https://evil.example/dark.jpg",
+      },
     ],
     [
       "a map hosted in another Firebase project bucket",
       {
-        light: "https://firebasestorage.googleapis.com/v0/b/other-project.appspot.com/o/route-maps%2Fu%2Fp%2Flight.jpg?alt=media",
+        light:
+          "https://firebasestorage.googleapis.com/v0/b/other-project.appspot.com/o/route-maps%2Fu%2Fp%2Flight.jpg?alt=media",
         dark: "https://firebasestorage.googleapis.com/v0/b/other-project.appspot.com/o/route-maps%2Fu%2Fp%2Fdark.jpg?alt=media",
       },
     ],
@@ -185,8 +222,8 @@ describe("a run card with a map image", () => {
         dark: ROUTE_MAP.dark,
       },
     ],
-  ])("keeps the drawn hero for a post with %s", (_case, routeMap) => {
-    const { container } = renderCard({ routeMap });
+  ])("keeps the drawn hero for a post with %s", async (_case, routeMap) => {
+    const { container } = await renderCard({ routeMap });
     expect(mapImage(container)).toBeNull();
     expect(screen.getByRole("img", { name: "Run route map" }).tagName).toBe(
       "svg"

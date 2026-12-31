@@ -36,11 +36,13 @@ export { RECENT_RUN_SCAN_LIMIT };
 /**
  * Saved runs as layoff detection reads them: each dated by its Lift3 day,
  * with the fields `isVolumeEligible` judges and what was run, so a race
- * block's pace is read from the runner's own running (`runsAtOwnPace`). The
- * one mapping, shared by this read and Home's run return.
+ * block's pace is read from the runner's own running (`runsAtOwnPace`), and
+ * those that say which planned run each one filled (`doneRunIds`). The one
+ * mapping, shared by this read and Home's run return.
  */
 export function datedRuns(saved: readonly SavedRun[]): DatedRun[] {
   return saved.map((run) => ({
+    id: run.id,
     date: run.day,
     distance: run.distance,
     duration: run.duration,
@@ -48,14 +50,17 @@ export function datedRuns(saved: readonly SavedRun[]): DatedRun[] {
     savedAnyway: run.savedAnyway === true,
     ...(run.activityType ? { activityType: run.activityType } : {}),
     ...(run.templateId ? { templateId: run.templateId } : {}),
+    ...(run.avgPace ? { avgPace: run.avgPace } : {}),
+    ...(run.scheduledRunId ? { scheduledRunId: run.scheduledRunId } : {}),
     ...(run.workPacePinned ? { workPacePinned: true } : {}),
+    ...(run.ranAll ? { ranAll: run.ranAll } : {}),
   }));
 }
 
 /**
  * What the plan reads of the recent runs: how long the runner has been away,
- * and the runs themselves, dated. A starter week is weighed by the days they
- * fall on (`nextStarterStage`), and a running starting point climbs from
+ * and the runs themselves, dated. A starter week is weighed by the ones
+ * run in full (`nextStarterStage`), and a running starting point climbs from
  * what they say was done (`runningClimb`). `runs` is null when they could
  * not be read, so a starter's stage holds rather than read a week as empty,
  * and a start climbs by the calendar.

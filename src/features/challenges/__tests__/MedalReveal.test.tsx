@@ -82,6 +82,15 @@ function renderGate(held = false) {
  *  beat (under a loaded run) finds no listener yet. */
 const SEALED = "New gold medal. Tap the seal to break it open";
 async function sealed() {
+  // Firestore must register the surface, then the coordinator chooses it
+  // after its 400 ms settle window. Only then does the lazy import start.
+  await act(async () => {});
+  await act(async () => {
+    await new Promise((done) => setTimeout(done, 410));
+  });
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
   const dialog = await screen.findByRole(
     "dialog",
     { name: SEALED },

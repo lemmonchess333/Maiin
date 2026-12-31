@@ -22,7 +22,7 @@ const KNOWN = [
   {
     test: /: not authorized$/,
     code: "failed-precondition",
-    message: "You can only delete your own comments.",
+    message: "You can only delete your own comments and comments on your posts.",
   },
   {
     test: new RegExp(`: text must be 1-${MAX_COMMENT_LENGTH} chars$`),

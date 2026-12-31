@@ -17,8 +17,8 @@
  * corrupting a user's program. Nested values pass through untouched: the
  * engine reads specific fields, and the realistic abuse vector is top-level
  * field injection + doc bloat (the latter bounded by MAX_PROGRAM_STATE_BYTES).
- * The one exception is a retired key (RETIRED_PROGRAM_STATE_KEYS below),
- * which is deleted silently wherever it sits on the list.
+ * Retired keys and the one-write pause transition timestamp are consumed
+ * without reporting a dropped key.
  *
  * Keep PROGRAM_STATE_KEYS in lockstep with the ProgramState interface — a
  * new top-level field there must be added here in the same commit, or the CF
@@ -46,6 +46,17 @@ const PROGRAM_STATE_KEYS = new Set([
   "nextWorkoutOverride",
   "manualCompletions",
   "pendingFellBehindPrompt",
+  // D3: the race the person said they will run easy, by its date. The app
+  // alone writes it, and no function reads it.
+  "easyRaceOn",
+  // D2: the stretches the plan held no runs, for the streak's rest days, and
+  // the run weekdays of the weeks gone by it gave no run on. The app
+  // writes both, and the server `runsOff` where it ends a plan that holds a
+  // pause (runsOff.js). The league reads `runsOff`, and the pause itself, only to
+  // keep a week's planned sessions from falling (`weekLostRuns`,
+  // leagues.js); nothing it writes says why.
+  "runsOff",
+  "restedRunDays",
   "primaryGoal",
   // Lift4 (5): the session length the plan was fitted to. Listed before
   // the client writes it, for the reason trainingBlock's entry gives.
@@ -92,6 +103,17 @@ const PROGRAM_STATE_KEYS = new Set([
   // The race just run, kept through the week after it by the client's
   // rollover and plan saves (`afterRace.ts`), and listed for the same reason.
   "raceRun",
+  // Its opposite: the race the plan left as not run, until the week after it
+  // is over (`raceSaidSince`).
+  "raceUnrun",
+  // The race the person is recovering from, where a save took the run plan
+  // away inside its recovery (`buildPlan`), so the next race booked keeps
+  // its easy weeks. Listed for the same reason.
+  "recoveringFrom",
+  // The person took the plan's calf raise out for good, so days built again
+  // leave it out (`calfRaise.ts`). Written by the lift commands and by the
+  // client's saves; unlisted, removing one would be refused.
+  "calfRaiseOut",
   // P6 soft delete: the single-slot stash the `restoreExercise` undo reads.
   // Unlisted, `removeExercise` would write a key the sanitiser drops — and
   // `applyProgramCommand` REJECTS on any dropped key, so every removal would
@@ -187,7 +209,7 @@ const MAX_PROGRAM_STATE_BYTES = 900000;
  * @returns {{ value: *, dropped: string[] }} sanitised copy + dropped
  *   top-level keys. Non-object input is returned unchanged with no drops —
  *   the caller's shape check / validatePlanPayload rejects it separately.
- *   A retired key is never in `dropped`.
+ *   Retired keys and the pause transition stamp are never in `dropped`.
  */
 function sanitizeProgramState(programState) {
   if (
@@ -200,6 +222,10 @@ function sanitizeProgramState(programState) {
   const value = {};
   const dropped = [];
   for (const key of Object.keys(programState)) {
+    // Firestore rules checked the server timestamp when the client resumed
+    // training. It is only valid for that write. Never copy it to a new
+    // write or reject the next programme command for seeing it.
+    if (key === "planTransitionAt") continue;
     if (RETIRED_PROGRAM_STATE_KEYS.has(key)) continue;
     if (PROGRAM_STATE_KEYS.has(key)) {
       value[key] = withoutRetiredSubkeys(key, programState[key]);

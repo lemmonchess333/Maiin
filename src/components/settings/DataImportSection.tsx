@@ -1,17 +1,81 @@
-import { useRef, useState } from "react";
-import { Dumbbell, FileJson, Scale, Upload, Utensils } from "lucide-react";
+import {
+  BodyWeightIcon,
+  FoodIcon,
+  LiftIcon,
+  RunIcon,
+} from "@/components/icons/TroposIcons";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { FileJson } from "lucide-react";
 import type { User } from "firebase/auth";
+import { ChoiceSheet } from "@/components/ui/ChoiceSheet";
+import BackupRestoreSheet from "./BackupRestoreSheet";
+import RunImportSheet from "./RunImportSheet";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
+import { AccountChangedError } from "@/lib/accountCall";
+import { parseLocalDate } from "@/lib/dateHelpers";
+import { haptic } from "@/lib/haptic";
+import {
+  importedRunsPath,
+  importOneRunFile,
+  MAX_RUN_FILE_BYTES,
+  tallyRunFiles,
+  type RunFileResult,
+} from "@/lib/runFileImport";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
+import type { BulkImportProgress } from "@/lib/bulkImportWrite";
+import {
+  ImportError,
+  importMessage,
+  MEALS,
+  restoreMessage,
+  UnclearDateOrderError,
+  WEIGH_INS,
+  WORKOUTS,
+  type DateOrder,
+} from "@/lib/importResult";
 import type { DistanceUnit } from "@/lib/distanceUnits";
+import type { ParsedBackup } from "@/lib/jsonArchiveImport";
 import type { BodyWeightUnit } from "@/lib/weightUnits";
+import { formatDayMonthYearLong } from "@/utils/formatters";
 
-const MAX_GPX_BYTES = 15 * 1024 * 1024;
 const MAX_CSV_BYTES = 10 * 1024 * 1024;
 const MAX_WEIGHT_CSV_BYTES = 5 * 1024 * 1024;
 const MAX_NUTRITION_CSV_BYTES = 10 * 1024 * 1024;
-const MAX_ARCHIVE_JSON_BYTES = 25 * 1024 * 1024;
+/** As `MAX_BACKUP_BYTES`, which loads with the restore. */
+const MAX_ARCHIVE_JSON_BYTES = 150 * 1024 * 1024;
+
+/** A file whose dates could be read either way, waiting for the answer. */
+interface DateQuestion {
+  written: string;
+  readings: Record<DateOrder, string>;
+  answer: (order: DateOrder) => void;
+}
+
+interface ImportToast {
+  title: string;
+  description?: string;
+}
+
+/** One kind of file: how it is read, and the words around it. */
+interface FileImport {
+  verb: "Importing" | "Checking";
+  maxBytes: number;
+  tooLarge: string;
+  failed: string;
+  setStatus: (status: string | null) => void;
+  /** Reads the file's text into the account, and answers with the toast to
+   *  end on, or with none where there is a question to put first. */
+  add: (
+    uid: string,
+    text: string,
+    options: {
+      dateOrder?: DateOrder;
+      onProgress: (progress: BulkImportProgress) => void;
+    }
+  ) => Promise<ImportToast | null>;
+}
 
 interface DataImportSectionProps {
   user: User | null;
@@ -37,6 +101,30 @@ export default function DataImportSection({
   const [weightStatus, setWeightStatus] = useState<string | null>(null);
   const [nutritionStatus, setNutritionStatus] = useState<string | null>(null);
   const [archiveStatus, setArchiveStatus] = useState<string | null>(null);
+  /** The backup that was picked, waiting to be restored by its account. */
+  const [preview, setPreview] = useState<{
+    uid: string;
+    backup: ParsedBackup;
+  } | null>(null);
+  /** Each run file of the last import and what came of it. */
+  const [runResults, setRunResults] = useState<RunFileResult[]>([]);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  /** Kept once it is answered, so the sheet still reads as it slides away. */
+  const [dateQuestion, setDateQuestion] = useState<DateQuestion | null>(null);
+  const [askingDate, setAskingDate] = useState(false);
+  const sheetOpenRef = useRef(false);
+  /** This page is on screen. */
+  const hereRef = useRef(false);
+  useEffect(() => {
+    sheetOpenRef.current = sheetOpen;
+  }, [sheetOpen]);
+  useEffect(() => {
+    hereRef.current = true;
+    return () => {
+      hereRef.current = false;
+    };
+  }, []);
+  const navigate = useNavigate();
   const gpxInputRef = useRef<HTMLInputElement>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
   const weightInputRef = useRef<HTMLInputElement>(null);
@@ -59,7 +147,7 @@ export default function DataImportSection({
 
     if (files.length === 1) {
       const [file] = files;
-      if (file.size > MAX_GPX_BYTES) {
+      if (file.size > MAX_RUN_FILE_BYTES) {
         toast.error("This file is too large to import.");
         return;
       }
@@ -98,312 +186,364 @@ export default function DataImportSection({
       return;
     }
 
-    setGpxStatus(formatProgress("Importing", 0, files.length));
+    setSheetOpen(true);
+    await importRuns(files.map((file) => ({ file, outcome: null })));
+  };
+
+  /** Reads every file with no answer yet, one after another: all of them
+   *  the first time, and the ones worth another go after that. */
+  const importRuns = async (start: RunFileResult[]) => {
+    if (!user) return;
+    let results = start;
+    setRunResults(results);
+    setGpxStatus(formatProgress("Importing", 0, results.length));
     try {
-      const { GpxImportError, importRunFile } = await import("@/lib/gpxImport");
-      let imported = 0;
-      let skipped = 0;
-
-      for (let i = 0; i < files.length; i += 1) {
-        const file = files[i];
-        setGpxStatus(formatProgress("Importing", i + 1, files.length));
-        if (file.size > MAX_GPX_BYTES) {
-          skipped += 1;
-          continue;
-        }
-        try {
-          const xml = await file.text();
-          await importRunFile(user.uid, xml, {
-            weightKg,
-            maxHr: maxHeartRate ?? undefined,
-            age,
-          });
-          imported += 1;
-        } catch (err) {
-          skipped += 1;
-          if (!(err instanceof GpxImportError)) {
-            logger.error(err);
-          }
-        }
+      for (let i = 0; i < results.length; i += 1) {
+        if (results[i].outcome) continue;
+        setGpxStatus(formatProgress("Importing", i + 1, results.length));
+        const outcome = await importOneRunFile(user.uid, results[i].file, {
+          weightKg,
+          maxHr: maxHeartRate ?? undefined,
+          age,
+        });
+        results = results.map((result, at) =>
+          at === i ? { ...result, outcome } : result
+        );
+        setRunResults(results);
       }
-
-      if (imported === 0) {
-        toast.error("Couldn’t import any of these run files.");
-      } else {
-        const unit = imported === 1 ? "run" : "runs";
-        const suffix = skipped > 0 ? ` (${skipped} skipped)` : "";
-        toast.success(`Imported ${imported} ${unit}${suffix}`);
-      }
-    } catch (err) {
-      toast.error("Couldn’t import these run files. Try again.");
-      logger.error(err);
     } finally {
       setGpxStatus(null);
     }
+    const { added, left } = tallyRunFiles(results);
+    if (hereRef.current && sheetOpenRef.current) {
+      haptic(added > 0 ? "success" : "warning");
+      return;
+    }
+    /* The sheet was put away, or the page left, while the files were being
+       read: say how it went, with the way back to which and why. */
+    const action =
+      hereRef.current && left.length > 0
+        ? { label: "Details", onClick: () => setSheetOpen(true) }
+        : undefined;
+    if (added === 0)
+      toast.error("Couldn’t import any of these run files.", { action });
+    else
+      toast.success(
+        `Imported ${added} ${added === 1 ? "run" : "runs"}${left.length > 0 ? ` (${left.length} skipped)` : ""}`,
+        { action }
+      );
   };
 
-  const handleCsvChange = async (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || !user) return;
+  const sayDone = ({ title, description }: ImportToast) => {
+    // More to read than "Imported 42 meals", so longer to read it in.
+    if (description) toast.success(title, { description, duration: 10_000 });
+    else toast.success(title);
+  };
 
-    if (file.size > MAX_CSV_BYTES) {
-      toast.error("This file is too large to import.");
+  const sayFailed = (kind: FileImport, err: unknown) => {
+    // The next account did not ask for this one's file.
+    if (err instanceof AccountChangedError) return;
+    if (err instanceof ImportError) {
+      // Says why, a sentence a reason, so it is up as long as a result.
+      toast.error(err.message, { duration: 10_000 });
+    } else {
+      toast.error(kind.failed);
+      logger.error(err);
+    }
+  };
+
+  const readFile = async (
+    file: File,
+    kind: FileImport,
+    dateOrder?: DateOrder
+  ) => {
+    if (!user) return;
+    if (file.size > kind.maxBytes) {
+      toast.error(kind.tooLarge);
       return;
     }
 
-    setCsvStatus("Importing…");
+    kind.setStatus(`${kind.verb}…`);
     try {
-      const csvText = await file.text();
-      const { WorkoutCsvImportError, importWorkoutsCsv } =
-        await import("@/lib/workoutCsvImport");
+      const text = await file.text();
       try {
-        const result = await importWorkoutsCsv(user.uid, csvText, {
+        const done = await kind.add(user.uid, text, {
+          ...(dateOrder ? { dateOrder } : {}),
+          onProgress: ({ written, total }) =>
+            kind.setStatus(formatProgress(kind.verb, written, total)),
+        });
+        if (done) sayDone(done);
+      } catch (err) {
+        if (err instanceof UnclearDateOrderError) {
+          setDateQuestion({
+            written: err.written,
+            readings: err.readings,
+            answer: (order) => void readFile(file, kind, order),
+          });
+          setAskingDate(true);
+        } else sayFailed(kind, err);
+      }
+    } catch (err) {
+      toast.error("Couldn’t read this file. Try again.");
+      logger.error(err);
+    } finally {
+      kind.setStatus(null);
+    }
+  };
+
+  const onPick =
+    (kind: FileImport) => (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (file) void readFile(file, kind);
+    };
+
+  const csv = {
+    verb: "Importing",
+    tooLarge: "This file is too large to import.",
+    failed: "Couldn’t import this CSV file. Try again.",
+  } as const;
+
+  const workoutCsv: FileImport = {
+    ...csv,
+    maxBytes: MAX_CSV_BYTES,
+    setStatus: setCsvStatus,
+    add: async (uid, text, options) => {
+      const { importWorkoutsCsv } = await import("@/lib/workoutCsvImport");
+      return importMessage(
+        WORKOUTS,
+        await importWorkoutsCsv(uid, text, {
+          ...options,
           weightKg,
           defaultWeightUnit: liftWeightUnit,
-          onProgress: ({ written, total }) =>
-            setCsvStatus(formatProgress("Importing", written, total)),
-        });
-        const unit = result.importedCount === 1 ? "workout" : "workouts";
-        toast.success(`Imported ${result.importedCount} ${unit}`);
-      } catch (err) {
-        if (err instanceof WorkoutCsvImportError) {
-          toast.error(err.message);
-        } else {
-          toast.error("Couldn’t import this CSV file. Try again.");
-          logger.error(err);
-        }
-      }
-    } catch (err) {
-      toast.error("Couldn’t read this file. Try again.");
-      logger.error(err);
-    } finally {
-      setCsvStatus(null);
-    }
+        })
+      );
+    },
   };
 
-  const handleWeightCsvChange = async (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || !user) return;
-
-    if (file.size > MAX_WEIGHT_CSV_BYTES) {
-      toast.error("This file is too large to import.");
-      return;
-    }
-
-    setWeightStatus("Importing…");
-    try {
-      const csvText = await file.text();
-      const { BodyweightCsvImportError, importBodyweightCsv } =
-        await import("@/lib/bodyweightCsvImport");
-      try {
-        const result = await importBodyweightCsv(user.uid, csvText, {
+  const weightCsv: FileImport = {
+    ...csv,
+    maxBytes: MAX_WEIGHT_CSV_BYTES,
+    setStatus: setWeightStatus,
+    add: async (uid, text, options) => {
+      const { importBodyweightCsv } = await import("@/lib/bodyweightCsvImport");
+      return importMessage(
+        WEIGH_INS,
+        await importBodyweightCsv(uid, text, {
+          ...options,
           defaultWeightUnit: bodyWeightUnit,
-          onProgress: ({ written, total }) =>
-            setWeightStatus(formatProgress("Importing", written, total)),
-        });
-        const unit = result.importedCount === 1 ? "weigh-in" : "weigh-ins";
-        toast.success(`Imported ${result.importedCount} ${unit}`);
-      } catch (err) {
-        if (err instanceof BodyweightCsvImportError) {
-          toast.error(err.message);
-        } else {
-          toast.error("Couldn’t import this CSV file. Try again.");
-          logger.error(err);
-        }
-      }
-    } catch (err) {
-      toast.error("Couldn’t read this file. Try again.");
-      logger.error(err);
-    } finally {
-      setWeightStatus(null);
-    }
+        })
+      );
+    },
   };
 
-  const handleNutritionCsvChange = async (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || !user) return;
-
-    if (file.size > MAX_NUTRITION_CSV_BYTES) {
-      toast.error("This file is too large to import.");
-      return;
-    }
-
-    setNutritionStatus("Importing…");
-    try {
-      const csvText = await file.text();
-      const { NutritionCsvImportError, importNutritionCsv } =
-        await import("@/lib/nutritionCsvImport");
-      try {
-        const result = await importNutritionCsv(user.uid, csvText, {
-          onProgress: ({ written, total }) =>
-            setNutritionStatus(formatProgress("Importing", written, total)),
-        });
-        const unit = result.importedCount === 1 ? "meal" : "meals";
-        toast.success(`Imported ${result.importedCount} ${unit}`);
-      } catch (err) {
-        if (err instanceof NutritionCsvImportError) {
-          toast.error(err.message);
-        } else {
-          toast.error("Couldn’t import this CSV file. Try again.");
-          logger.error(err);
-        }
-      }
-    } catch (err) {
-      toast.error("Couldn’t read this file. Try again.");
-      logger.error(err);
-    } finally {
-      setNutritionStatus(null);
-    }
+  const nutritionCsv: FileImport = {
+    ...csv,
+    maxBytes: MAX_NUTRITION_CSV_BYTES,
+    setStatus: setNutritionStatus,
+    add: async (uid, text, options) => {
+      const { importNutritionCsv } = await import("@/lib/nutritionCsvImport");
+      return importMessage(MEALS, await importNutritionCsv(uid, text, options));
+    },
   };
 
-  const handleArchiveJsonChange = async (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || !user) return;
+  const backup: FileImport = {
+    verb: "Checking",
+    tooLarge: "This backup file is too large to import.",
+    failed: "Couldn’t restore this backup file. Try again.",
+    maxBytes: MAX_ARCHIVE_JSON_BYTES,
+    setStatus: setArchiveStatus,
+    add: async (uid, text) => {
+      const { parseBackupJson } = await import("@/lib/jsonArchiveImport");
+      setPreview({ uid, backup: parseBackupJson(text) });
+      return null;
+    },
+  };
 
-    if (file.size > MAX_ARCHIVE_JSON_BYTES) {
-      toast.error("This backup file is too large to import.");
-      return;
-    }
-
+  const restore = async (includeMeasurements: boolean) => {
+    if (!preview || preview.uid !== user?.uid) return;
+    setPreview(null);
     setArchiveStatus("Restoring…");
     try {
-      const jsonText = await file.text();
-      const { JsonArchiveImportError, importFullBackupJson } =
-        await import("@/lib/jsonArchiveImport");
-      try {
-        const result = await importFullBackupJson(user.uid, jsonText, {
-          weightKg,
-          onProgress: ({ written, total }) =>
-            setArchiveStatus(formatProgress("Restoring", written, total)),
-        });
-        const unit = result.totalItems === 1 ? "record" : "records";
-        toast.success(`Restored ${result.totalItems} ${unit} from backup`);
-      } catch (err) {
-        if (err instanceof JsonArchiveImportError) {
-          toast.error(err.message);
-        } else {
-          toast.error("Couldn’t restore this backup file. Try again.");
-          logger.error(err);
-        }
-      }
+      const { restoreBackup } = await import("@/lib/jsonArchiveImport");
+      sayDone(
+        restoreMessage(
+          await restoreBackup(preview.uid, preview.backup, {
+            includeMeasurements,
+            onProgress: ({ written, total }) =>
+              setArchiveStatus(formatProgress("Restoring", written, total)),
+          })
+        )
+      );
     } catch (err) {
-      toast.error("Couldn’t read this file. Try again.");
-      logger.error(err);
+      sayFailed(backup, err);
     } finally {
       setArchiveStatus(null);
     }
   };
 
   return (
-    <SettingsGroup title="Import">
-      <input
-        ref={gpxInputRef}
-        type="file"
-        multiple
-        data-import-kind="gpx"
-        accept=".gpx,.tcx,application/gpx+xml,application/vnd.garmin.tcx+xml,application/xml,text/xml"
-        className="hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={handleGpxChange}
+    <>
+      <SettingsGroup title="Import">
+        <input
+          ref={gpxInputRef}
+          type="file"
+          multiple
+          data-import-kind="gpx"
+          accept=".gpx,.tcx,application/gpx+xml,application/vnd.garmin.tcx+xml,application/xml,text/xml"
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={handleGpxChange}
+        />
+        <input
+          ref={csvInputRef}
+          type="file"
+          data-import-kind="workout-csv"
+          accept=".csv,text/csv,text/plain"
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={onPick(workoutCsv)}
+        />
+        <input
+          ref={weightInputRef}
+          type="file"
+          data-import-kind="weight-csv"
+          accept=".csv,text/csv,text/plain"
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={onPick(weightCsv)}
+        />
+        <input
+          ref={nutritionInputRef}
+          type="file"
+          data-import-kind="nutrition-csv"
+          accept=".csv,text/csv,text/plain"
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={onPick(nutritionCsv)}
+        />
+        <input
+          ref={archiveInputRef}
+          type="file"
+          data-import-kind="archive-json"
+          accept=".json,application/json"
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={onPick(backup)}
+        />
+        <SettingsRow
+          icon={RunIcon}
+          tone="running"
+          label="Runs"
+          description={
+            gpxStatus ??
+            "GPX or TCX files from Strava, Garmin, Coros or other apps"
+          }
+          chevron={false}
+          disabled={gpxStatus !== null || !user}
+          onClick={() => gpxInputRef.current?.click()}
+        />
+        <SettingsRow
+          icon={LiftIcon}
+          tone="lifting"
+          label="Workouts"
+          description={csvStatus ?? "CSV from Hevy, Strong or Tropos"}
+          chevron={false}
+          disabled={csvStatus !== null || !user}
+          onClick={() => csvInputRef.current?.click()}
+        />
+        <SettingsRow
+          icon={BodyWeightIcon}
+          tone="body"
+          label="Weight"
+          description={
+            weightStatus ?? "CSV from Happy Scale, Withings, Renpho or Tropos"
+          }
+          chevron={false}
+          disabled={weightStatus !== null || !user}
+          onClick={() => weightInputRef.current?.click()}
+        />
+        <SettingsRow
+          icon={FoodIcon}
+          tone="nutrition"
+          label="Food"
+          description={
+            nutritionStatus ??
+            "CSV from MyFitnessPal, Cronometer, Lose It! or Tropos"
+          }
+          chevron={false}
+          disabled={nutritionStatus !== null || !user}
+          onClick={() => nutritionInputRef.current?.click()}
+        />
+        <SettingsRow
+          icon={FileJson}
+          label="Tropos backup"
+          description={
+            archiveStatus ??
+            "JSON exported from Tropos. Adds only what isn’t here already"
+          }
+          chevron={false}
+          disabled={archiveStatus !== null || !user}
+          onClick={() => archiveInputRef.current?.click()}
+        />
+      </SettingsGroup>
+      {preview && preview.uid === user?.uid && (
+        <BackupRestoreSheet
+          backup={preview.backup}
+          onClose={() => setPreview(null)}
+          onRestore={(includeMeasurements) => void restore(includeMeasurements)}
+        />
+      )}
+      <ChoiceSheet
+        open={askingDate}
+        onClose={() => setAskingDate(false)}
+        title="Which day is this?"
+        description={
+          dateQuestion
+            ? `The file has the date ${dateQuestion.written}. Pick what it means and the rest are read the same way.`
+            : undefined
+        }
+        choices={(["dmy", "mdy"] as const).map((order) => ({
+          id: order,
+          label: dateQuestion
+            ? formatDayMonthYearLong(
+                parseLocalDate(dateQuestion.readings[order])
+              )
+            : "",
+          variant: "secondary" as const,
+          onSelect: async () => dateQuestion?.answer(order),
+        }))}
+        logTag="importDates"
       />
-      <input
-        ref={csvInputRef}
-        type="file"
-        data-import-kind="workout-csv"
-        accept=".csv,text/csv,text/plain"
-        className="hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={handleCsvChange}
+      <RunImportSheet
+        open={sheetOpen}
+        results={runResults}
+        importing={gpxStatus !== null}
+        onClose={() => setSheetOpen(false)}
+        onSeeRuns={() => {
+          setSheetOpen(false);
+          const path = importedRunsPath(runResults);
+          if (path) navigate(path);
+        }}
+        onChooseFiles={() => {
+          setSheetOpen(false);
+          gpxInputRef.current?.click();
+        }}
+        onTryAgain={() =>
+          void importRuns(
+            runResults.map((result) =>
+              result.outcome?.state === "skipped" && result.outcome.again
+                ? { ...result, outcome: null }
+                : result
+            )
+          )
+        }
       />
-      <input
-        ref={weightInputRef}
-        type="file"
-        data-import-kind="weight-csv"
-        accept=".csv,text/csv,text/plain"
-        className="hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={handleWeightCsvChange}
-      />
-      <input
-        ref={nutritionInputRef}
-        type="file"
-        data-import-kind="nutrition-csv"
-        accept=".csv,text/csv,text/plain"
-        className="hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={handleNutritionCsvChange}
-      />
-      <input
-        ref={archiveInputRef}
-        type="file"
-        data-import-kind="archive-json"
-        accept=".json,application/json"
-        className="hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={handleArchiveJsonChange}
-      />
-      <SettingsRow
-        icon={Upload}
-        label="Import GPX or TCX runs"
-        description="Add one or more runs from Strava, Garmin, Coros or other apps"
-        value={gpxStatus ?? undefined}
-        chevron={false}
-        disabled={gpxStatus !== null || !user}
-        onClick={() => gpxInputRef.current?.click()}
-      />
-      <SettingsRow
-        icon={Dumbbell}
-        label="Import lifting CSV"
-        description="Add workouts from Hevy, Strong or Tropos"
-        value={csvStatus ?? undefined}
-        chevron={false}
-        disabled={csvStatus !== null || !user}
-        onClick={() => csvInputRef.current?.click()}
-      />
-      <SettingsRow
-        icon={Scale}
-        label="Import weight CSV"
-        description="Add weigh-ins from Happy Scale, Withings, Renpho or Tropos"
-        value={weightStatus ?? undefined}
-        chevron={false}
-        disabled={weightStatus !== null || !user}
-        onClick={() => weightInputRef.current?.click()}
-      />
-      <SettingsRow
-        icon={Utensils}
-        label="Import nutrition CSV"
-        description="Add meals from MyFitnessPal, Cronometer, Lose It! or Tropos"
-        value={nutritionStatus ?? undefined}
-        chevron={false}
-        disabled={nutritionStatus !== null || !user}
-        onClick={() => nutritionInputRef.current?.click()}
-      />
-      <SettingsRow
-        icon={FileJson}
-        label="Import backup JSON"
-        description="Restore workouts, runs, meals and weight from a Tropos backup"
-        value={archiveStatus ?? undefined}
-        chevron={false}
-        disabled={archiveStatus !== null || !user}
-        onClick={() => archiveInputRef.current?.click()}
-      />
-    </SettingsGroup>
+    </>
   );
 }

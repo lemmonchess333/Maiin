@@ -6,11 +6,14 @@ import {
   nutritionFigures,
   periodSummaryFigures,
   runRecordRows,
+  weeklySetCounts,
   type RunRecordRow,
 } from "../historyFigures";
 import { addLocalDays, localDateString, parseLocalDate } from "../dateHelpers";
 import type { Workout, WorkoutExercise } from "../savedWorkouts";
 import { formatDayMonth } from "@/utils/formatters";
+import { MUSCLE_GROUPS } from "../reviewWeek";
+import { liftsMoved } from "../progressStory";
 import { runPlacings } from "../runPlacings";
 
 /**
@@ -271,6 +274,40 @@ describe("liftingPageFigures", () => {
     });
   });
 
+  it("names the muscle no target was judged of, as the review counts it", () => {
+    // A week with no room for abs has no floor for them, and none were done.
+    const none = { mv: 0, low: 0, high: 20 };
+    const page = liftingPageFigures([workout(9, [bench(100)])], range30(), {
+      bins: [],
+      targets: new Map([["Abs", none]]),
+    });
+    expect(page.muscles.map((m) => m.muscle)).not.toContain("Abs");
+    expect(page.musclesNoTarget).toEqual(["Abs"]);
+    expect(page.muscles.length + page.musclesNoTarget.length).toBe(
+      MUSCLE_GROUPS
+    );
+  });
+
+  it("counts the lifts up over four weeks, whatever range is chosen", () => {
+    // Progress has no range to choose, and its count is this one.
+    const workouts = [
+      workout(80, [bench(100)]),
+      workout(45, [bench(100)]),
+      workout(40, [bench(100)]),
+      workout(12, [bench(105)]),
+      workout(5, [bench(105)]),
+    ];
+    for (const days of [7, 30, 90]) {
+      const { moved } = liftingPageFigures(
+        workouts,
+        historyRange(days, { now: NOW }),
+        { bins: [] }
+      );
+      expect(moved).toEqual(liftsMoved(workouts, key(0)));
+      expect(moved.changes).toMatchObject([{ direction: "up" }]);
+    }
+  });
+
   it("settles over the person's first full week, and only theirs", () => {
     // The first session on Monday the 7th: one full week, the first.
     const first = liftingPageFigures([workout(9), workout(2)], range30(), {
@@ -340,9 +377,20 @@ describe("nutritionFigures", () => {
       ],
       range30()
     );
-    expect(figures.avgCalories).toBe(1900);
+    // Today's 2,000 so far is a day logged and in no figure yet.
+    expect(figures.daysLogged).toBe(2);
+    expect(figures.avgCalories).toBe(1800);
     expect(figures.prevAvgCalories).toBe(3000);
-    expect(figures.caloriesSparkline).toEqual([1800, 2000]);
+    expect(figures.caloriesSparkline).toEqual([1800]);
+  });
+
+  it("counts today when it is the only day there is", () => {
+    const figures = nutritionFigures(
+      [{ date: key(0), totalCalories: 1400 }],
+      range30()
+    );
+    expect(figures.avgCalories).toBe(1400);
+    expect(figures.caloriesSparkline).toEqual([1400]);
   });
 
   it("counts and averages food days only: a day short of 800 kcal is neither", () => {
@@ -550,8 +598,10 @@ describe("runRecordRows", () => {
     ).toEqual([
       {
         label: "Fastest 1K",
+        print: { meters: 1000, seconds: 270, previousSeconds: 300 },
         value: "4:30",
         date: formatDayMonth(parseLocalDate(key(3))),
+        dayKey: key(3),
         isNew: true,
         runId: "recent",
         // Your top three (Run29): the 2nd under it, a row of its own.
@@ -567,8 +617,10 @@ describe("runRecordRows", () => {
       },
       {
         label: "Fastest 5K",
+        print: { meters: 5000, seconds: 1450, previousSeconds: 1500 },
         value: "24:10",
         date: formatDayMonth(parseLocalDate(key(3))),
+        dayKey: key(3),
         isNew: true,
         runId: "recent",
         runnersUp: [
@@ -583,8 +635,10 @@ describe("runRecordRows", () => {
       },
       {
         label: "Fastest 10K",
+        print: { meters: 10000, seconds: 3000 },
         value: "50:00",
         date: formatDayMonth(parseLocalDate(key(40))),
+        dayKey: key(40),
         isNew: false,
         runId: "old",
       },
@@ -846,4 +900,36 @@ it("keeps future outdoor and indoor runs out of records", () => {
   );
   expect(runRecordRows(future, range30(), "km").hasAnyRecent).toBe(false);
   expect(runRecordRows(future, range30(), "km").hasAnyIndoor).toBe(false);
+});
+
+describe("weeklySetCounts, the shape of Progress's Lifting row", () => {
+  // Monday 14 September starts the week of NOW, two days before it.
+  const three = exercise("Bench Press", [
+    [100, 5],
+    [100, 5],
+    [60, 8, "warmup"],
+  ]);
+
+  it("counts the working sets of each full week, oldest first, and leaves this week out", () => {
+    const counts = weeklySetCounts(
+      [
+        workout(1, [three]), // this week
+        workout(3, [three]), // last week
+        workout(5, [three]),
+        workout(17, [three]), // three weeks ago
+      ],
+      key(0)
+    );
+    // The empty week between is a week not trained, so it is drawn.
+    expect(counts).toEqual([2, 0, 4]);
+  });
+
+  it("starts at the first session, and goes back eight weeks at most", () => {
+    expect(weeklySetCounts([], key(0))).toEqual([]);
+    expect(weeklySetCounts([workout(1, [three])], key(0))).toEqual([]);
+    const long = Array.from({ length: 20 }, (_, week) =>
+      workout(3 + week * 7, [three])
+    );
+    expect(weeklySetCounts(long, key(0))).toHaveLength(8);
+  });
 });

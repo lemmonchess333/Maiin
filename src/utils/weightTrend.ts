@@ -1,3 +1,4 @@
+import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import {
   addLocalDays,
   localDateString,
@@ -7,50 +8,35 @@ import {
 } from "@/lib/dateHelpers";
 import { attestedWeeklyRateKg } from "@/lib/goalWeightPlan";
 import { computeDataConfidence } from "@/lib/dataConfidence";
-export interface WeightTrend {
-  current: number;
-  avg7d: number;
-  delta: number;
-  direction: "up" | "down" | "stable";
-  sparkline: number[];
-}
 
-export function calcWeightTrend(
-  entries: { date: string; weight: number }[]
-): WeightTrend | null {
-  if (entries.length === 0) return null;
+/** Movement of the trend under this prints as nothing beside a weight. */
+export const STEADY_KG = 0.05;
 
-  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
-  const current = sorted[sorted.length - 1].weight;
-  const latestDate = sorted[sorted.length - 1].date;
+const DAY_MS = 86_400_000;
 
-  // CALENDAR-day windows, not entry-count slices. slice(-7) averaged the
-  // last 7 LOG ENTRIES — for a weekly logger that "7-day avg" silently
-  // spanned ~7 weeks, and the delta/direction derived from it were
-  // mislabelled. Anchor to the latest entry's local date and window by
-  // date-string comparison (entries carry local "YYYY-MM-DD" keys).
-  const dayKeyBefore = (dateKey: string, days: number): string => {
-    const d = new Date(dateKey + "T12:00:00");
-    d.setDate(d.getDate() - days);
-    return localDateString(d);
-  };
-  const cutoff7 = dayKeyBefore(latestDate, 6); // latest day + 6 before = 7 days
-  const cutoff30 = dayKeyBefore(latestDate, 29);
+/** Whole days between two "YYYY-MM-DD" days. */
+export const daysBetween = (from: string, to: string) =>
+  Math.round(
+    (parseLocalDate(to).getTime() - parseLocalDate(from).getTime()) / DAY_MS
+  );
 
-  const last7 = sorted.filter((e) => e.date >= cutoff7);
-  const avg7d =
-    Math.round(
-      (last7.reduce((sum, e) => sum + e.weight, 0) / last7.length) * 10
-    ) / 10;
-  const delta = Math.round((current - avg7d) * 10) / 10;
-
-  return {
-    current,
-    avg7d,
-    delta,
-    direction: Math.abs(delta) < 0.2 ? "stable" : delta > 0 ? "up" : "down",
-    sparkline: sorted.filter((e) => e.date >= cutoff30).map((e) => e.weight),
-  };
+/**
+ * Which way the trend went, where words are all that is said of it. A steady
+ * weight wanders: 0.2 kg over the week between a daily weigher's first and
+ * last points, more between points weeks apart, which share fewer weigh-ins,
+ * and no more than 0.6 kg however far apart. Less than that is steady. These
+ * are Tropos heuristics: with half a kilo of swing from day to day, a steady
+ * weight reads as steady four times in five however often it is weighed.
+ */
+export function trendDirection(
+  changeKg: number,
+  days: number
+): "up" | "down" | "flat" {
+  const wander = Math.min(0.6, Math.max(0.2, (0.15 * days) / 7));
+  // Both to the tenth the trend is held to.
+  if (Math.round(Math.abs(changeKg) * 10) < Math.round(wander * 10))
+    return "flat";
+  return changeKg > 0 ? "up" : "down";
 }
 
 /**
@@ -67,6 +53,11 @@ export function calcWeightTrend(
  * rather than tracking day-to-day noise. Used by both Renpho and
  * Happy Scale at similar α values, per their published methodology.
  *
+ * It is a day's step, so a weigh-in after a gap moves the trend by as many
+ * steps as days went by. Taken once per weigh-in, the trend of someone who
+ * weighs weekly showed 0.3 kg of the 1.8 they lost in three weeks, and had
+ * them kilos from a goal they had passed.
+ *
  * Empty input returns []; single entry returns that entry as both
  * actual and trend (no smoothing possible).
  */
@@ -81,14 +72,62 @@ export function calculateEMA(
   );
 
   let trend = sorted[0].weight;
-  return sorted.map((w) => {
-    trend = trend + factor * (w.weight - trend);
+  return sorted.map((w, i) => {
+    const days = i === 0 ? 1 : daysBetween(sorted[i - 1].date, w.date);
+    const step = 1 - (1 - factor) ** Math.max(1, days);
+    trend = trend + step * (w.weight - trend);
     return {
       date: w.date,
       actual: w.weight,
       trend: Math.round(trend * 10) / 10,
     };
   });
+}
+
+/** The weigh-ins Home's weight tile draws a line across. */
+const TILE_WEIGH_INS = 7;
+
+export interface TileTrend {
+  /** The trend at each of the last weigh-ins, in kg, oldest first. */
+  line: number[];
+  /** The last less the first, in kg. */
+  changeKg: number;
+  direction: "up" | "down" | "flat";
+  from: string;
+  to: string;
+}
+
+/**
+ * What Home's weight tile says beside the last weigh-in: the line, the change
+ * across it and which way that is, all three from the trend Progress draws.
+ *
+ * They were read off the weigh-ins themselves, and one morning's water
+ * outweighs a week's change. Someone losing 0.4 kg a week was told they were
+ * up on a quarter of days, in words where the figure is hidden because it
+ * upsets them, and someone who weighs in weekly always read "Steady", since
+ * the average it was held against was that same weigh-in. The change is what
+ * the figure prints; the direction is for the words, and lets a weight that
+ * only wanders read as steady (`trendDirection`).
+ *
+ * Null for fewer than two weigh-ins, which have no direction.
+ */
+export function tileTrend(
+  weighIns: readonly { date: string; weight: number }[]
+): TileTrend | null {
+  // Smoothed over all of them, then cut: a trend started at the first one
+  // drawn would sit on it.
+  const points = calculateEMA([...weighIns]).slice(-TILE_WEIGH_INS);
+  if (points.length < 2) return null;
+  const first = points[0];
+  const last = points[points.length - 1];
+  const changeKg = last.trend - first.trend;
+  return {
+    line: points.map((p) => p.trend),
+    changeKg,
+    direction: trendDirection(changeKg, daysBetween(first.date, last.date)),
+    from: first.date,
+    to: last.date,
+  };
 }
 
 /**
@@ -123,6 +162,35 @@ export function userGoalWeightKg(
     return undefined;
   if (attestedWeeklyRateKg(profile) === null) return undefined;
   return goal;
+}
+
+/**
+ * Whether the trend is at the goal the user set, or past it, the way they
+ * were going. The gap to the goal has no sign of its own: someone who set
+ * 54 kg and is at 51 was told they had 3 kg to go, and more each week.
+ */
+export function goalWeightMet(
+  profile: Parameters<typeof userGoalWeightKg>[0],
+  trendKg: number
+): boolean {
+  const goal = userGoalWeightKg(profile);
+  const rate = attestedWeeklyRateKg(profile);
+  if (goal === undefined || rate === null || !Number.isFinite(trendKg))
+    return false;
+  // Under half a tenth left prints as nothing left.
+  return (rate < 0 ? trendKg - goal : goal - trendKg) < STEADY_KG;
+}
+
+/** The rate the person set, in signed kg a week, until the trend has met the
+ *  goal it was for. */
+export function rateToGoal(
+  profile: Parameters<typeof userGoalWeightKg>[0],
+  points: readonly { trend: number }[]
+): number | null {
+  const last = points[points.length - 1];
+  return last && goalWeightMet(profile, last.trend)
+    ? null
+    : attestedWeeklyRateKg(profile);
 }
 
 export interface GoalProjection {
@@ -175,11 +243,10 @@ export function projectGoalDate(args: {
   const eta = addLocalDays(measuredOn, Math.round(daysToGoal));
   if (eta < today) return null;
   const remainingDays = Math.round((eta.getTime() - today.getTime()) / DAY_MS);
-  const dateLabel = eta.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: eta.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-  });
+  const dateLabel =
+    eta.getFullYear() !== now.getFullYear()
+      ? formatDayMonthYear(eta)
+      : formatDayMonth(eta);
   return { date: dateLabel, weeks: Math.round(remainingDays / 7) };
 }
 
@@ -189,8 +256,6 @@ export const RATE_WINDOW_DAYS = 28;
 
 /** Under this many kg a week the trend reads as holding. */
 export const STEADY_RATE_KG = 0.05;
-
-const DAY_MS = 86_400_000;
 
 /**
  * How fast the trend weight is moving, in kg a week: from the trend at the
@@ -213,11 +278,7 @@ export function recentWeeklyRate(
     if (p.date > cutoff) break;
     from = p;
   }
-  const spanDays = Math.round(
-    (parseLocalDate(last.date).getTime() -
-      parseLocalDate(from.date).getTime()) /
-      DAY_MS
-  );
+  const spanDays = daysBetween(from.date, last.date);
   if (spanDays <= 0) return null;
   return {
     kgPerWeek: ((last.trend - from.trend) / spanDays) * 7,
@@ -237,10 +298,9 @@ export function currentWeightRate(
   points: readonly { date: string; trend: number }[]
 ): { kgPerWeek: number; fromDate: string; toDate: string } | null {
   if (points.length < 2) return null;
-  const windowDays = Math.round(
-    (parseLocalDate(points[points.length - 1].date).getTime() -
-      parseLocalDate(points[0].date).getTime()) /
-      DAY_MS
+  const windowDays = daysBetween(
+    points[0].date,
+    points[points.length - 1].date
   );
   const { hasProjection } = computeDataConfidence({
     pointsInWindow: points.length,

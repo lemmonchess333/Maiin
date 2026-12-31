@@ -48,6 +48,7 @@ import {
 import type { Circuit as CircuitShape } from "@/features/circuit/circuitTypes";
 import { useAudioCues } from "@/hooks/useAudioCues";
 import { useRunTimer } from "@/hooks/useRunTimer";
+import { useScreenFocus } from "@/hooks/useScreenFocus";
 import { useSessionPlayer } from "@/hooks/useSessionPlayer";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { createWorkoutCompletionId } from "@/hooks/useWorkoutDraft";
@@ -504,7 +505,15 @@ export default function Circuit() {
     }
   };
 
-  if (!circuit || phase === "picking")
+  const picking = !circuit || phase === "picking";
+  const finishing =
+    phase === "finish" ||
+    phase === "discarding" ||
+    phase === "saving" ||
+    phase === "saved";
+  useScreenFocus(picking ? "picker" : finishing ? "finish" : "runner");
+
+  if (picking)
     return (
       <CircuitPicker
         offers={offers}
@@ -517,12 +526,7 @@ export default function Circuit() {
       />
     );
 
-  if (
-    phase === "finish" ||
-    phase === "discarding" ||
-    phase === "saving" ||
-    phase === "saved"
-  )
+  if (finishing)
     return (
       <>
         <CircuitFinish
@@ -564,7 +568,9 @@ export default function Circuit() {
 
   const index = Math.max(0, Math.min(steps.length - 1, player.state.index));
   const step = steps[index];
-  const nextWorkStep = steps.slice(index + 1).find((s) => s.kind === "work");
+  // The move after the one on screen: a rest already shows the next one.
+  const workAhead = steps.slice(index + 1).filter((s) => s.kind === "work");
+  const moveAfter = workAhead[step.kind === "work" ? 0 : 1];
   const secondsLeft = Math.max(
     0,
     Math.ceil(step.seconds - player.state.phaseElapsed)
@@ -580,7 +586,7 @@ export default function Circuit() {
         }
         paused={phase !== "running"}
         voice={voice}
-        upNext={nextWorkStep?.move.name ?? null}
+        moveAfter={moveAfter?.move.name ?? null}
         onPause={pause}
         onResume={resume}
         onSkip={() => {

@@ -1,8 +1,10 @@
 /**
- * The weekly recap as cards (DS3): the week in numbers, its best moment
- * when a new best was set, and the week ahead. Everything the single
- * scroll carried is still here, one card at a time.
+ * The weekly recap as cards (DS3): the week by its name, with its numbers
+ * and its sessions, its best moment when a new best was set, the muscles
+ * its lifts worked, and the week ahead. Everything the single scroll
+ * carried is still here, one card at a time.
  */
+import { groupText } from "@/test/localeGrouping";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import {
   act,
@@ -13,12 +15,13 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import type { UserProfile } from "@/lib/auth";
 import { DistanceUnitContext } from "@/hooks/useDistanceUnit";
 
 let mockProfile: Partial<UserProfile> | null = null;
 let mockReview: unknown = null;
+let mockWeek: unknown = null;
 let mockLoading = false;
 let mockFailed = false;
 const mockRetry = vi.fn();
@@ -33,7 +36,8 @@ vi.mock("@/hooks/useWeeklyReview", () => ({
   useWeeklyReview: () => ({
     loading: mockLoading,
     review: mockReview,
-    weekKey: "2026-W27",
+    week: mockWeek,
+    weekKey: "2026-06-29",
     failed: mockFailed,
     retry: mockRetry,
   }),
@@ -85,17 +89,53 @@ const BEST = {
   previous: { weight: 77.5, reps: 8, date: "2026-06-11" },
 };
 
-/** The reviewed week's seven days as the view model draws them: a lift on
- *  Monday, a run on Tuesday, both on Thursday, the rest days bare. */
-const WEEK_DAYS = [
-  { day: "2026-06-29", lift: 0.8, run: null, beforeStart: false },
-  { day: "2026-06-30", lift: null, run: 0.6, beforeStart: false },
-  { day: "2026-07-01", lift: null, run: null, beforeStart: false },
-  { day: "2026-07-02", lift: 0.5, run: 0.5, beforeStart: false },
-  { day: "2026-07-03", lift: null, run: null, beforeStart: false },
-  { day: "2026-07-04", lift: null, run: null, beforeStart: false },
-  { day: "2026-07-05", lift: null, run: null, beforeStart: false },
-];
+/** The reviewed week's own sessions, as the hook hands them on: the two
+ *  lifts and two runs `normal()` counts. */
+const WEEK_HELD = {
+  name: { title: "Week nine", kicker: "Last week", number: 9 },
+  workouts: [
+    savedWorkout("w1", "2026-06-29", "Push"),
+    savedWorkout("w2", "2026-07-02", "Pull"),
+  ],
+  runs: [
+    savedRun("r1", "2026-06-30", 4800),
+    savedRun("r2", "2026-07-02", 6200),
+  ],
+};
+
+/** A saved lift: three sets of bench press, or of a row on Pull. */
+function savedWorkout(id: string, date: string, title: string) {
+  const row = title === "Pull";
+  return {
+    id,
+    date,
+    notes: `${title} — Programme Week 9`,
+    exercises: [
+      {
+        exerciseId: row ? "barbell-row" : "bench-press",
+        exerciseName: row ? "Barbell Row" : "Bench Press",
+        category: row ? "Back" : "Chest",
+        sets: [1, 2, 3].map((setNumber) => ({
+          setNumber,
+          reps: 8,
+          weightKg: 60,
+          completed: true,
+        })),
+      },
+    ],
+  };
+}
+
+function savedRun(id: string, day: string, distance: number) {
+  return {
+    id,
+    day,
+    distance,
+    duration: 1800,
+    activityType: "easy",
+    completedAt: new Date(`${day}T08:00:00`),
+  };
+}
 
 function normal(overrides: Record<string, unknown> = {}) {
   return {
@@ -111,7 +151,7 @@ function normal(overrides: Record<string, unknown> = {}) {
       runs: { count: 2, km: 11, longestKm: 6.2, planned: null },
       prsHit: 1,
       best: BEST,
-      days: WEEK_DAYS,
+      ofPlanned: null,
       moreThanWeekBefore: null,
     },
     nutrition: {
@@ -160,6 +200,7 @@ afterEach(() => {
   cleanup();
   mockProfile = null;
   mockReview = null;
+  mockWeek = null;
   mockLoading = false;
   mockFailed = false;
   mockRetry.mockClear();
@@ -190,7 +231,59 @@ describe("WeeklyReview — a review that could not be read", () => {
   });
 });
 
+/** One of the opening page's three figures, by what it counts. */
+const figure = (label: string) =>
+  screen
+    .getAllByRole("term")
+    .find((term) => term.textContent === label)!
+    .closest("div")!
+    .querySelector("dd")!;
+/** The card of that name. A sentence's figures are set in a face of their
+ *  own, so a sentence is read from its card. */
+const card = (name: string) =>
+  screen.getByRole("group", { name: new RegExp(`^${name},`) });
+/** Each slide's one large figure, with what it counts. */
+const heroes = () =>
+  [...document.querySelectorAll("[data-recap-hero]")].map((el) =>
+    el.textContent?.trim()
+  );
+/** The ruled row of that name. */
+const row = (name: string) => screen.getByText(name).closest("li")!;
+
 describe("WeeklyReview — the recap as cards", () => {
+  it("restores the scrolled session list after a delayed return, only for that visit", async () => {
+    mockReview = normal();
+    mockWeek = WEEK_HELD;
+    function Detail() {
+      const navigate = useNavigate();
+      return <button onClick={() => navigate(-1)}>Back to my week</button>;
+    }
+    const trip = () => (
+      <MemoryRouter initialEntries={["/", "/review"]}>
+        <Routes>
+          <Route path="/review" element={<WeeklyReview />} />
+          <Route path="/run/r2" element={<Detail />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender, unmount } = render(trip());
+    card("Your week").scrollTop = 399;
+    const list = screen.getByRole("list", { name: "Your sessions" });
+    fireEvent.click(within(list).getAllByRole("link").at(-1)!);
+    mockLoading = true;
+    fireEvent.click(await screen.findByText("Back to my week"));
+    await waitFor(() =>
+      expect(screen.queryByText("Back to my week")).toBeNull()
+    );
+    mockLoading = false;
+    rerender(trip());
+    expect(card("Your week").scrollTop).toBe(399);
+    expect(mockDismiss).not.toHaveBeenCalled();
+    unmount();
+    renderRecap();
+    expect(card("Your week").scrollTop).toBe(0);
+  });
+
   it("tells the week in three cards when a new best was set", () => {
     mockReview = normal();
     renderRecap();
@@ -212,19 +305,216 @@ describe("WeeklyReview — the recap as cards", () => {
     ).toBeInTheDocument();
   });
 
-  it("gives the week's numbers big, each over what it counts", () => {
+  it("opens on the week's name, what was done and its three figures", () => {
     mockReview = normal();
+    mockWeek = WEEK_HELD;
     renderRecap();
-    /* The figure over its own words: a bare "4" also matched a day of the
-       week ahead's strip wherever today made that day the 4th (Auckland
-       and Kiritimati on 29 November 2026). */
-    const sessions = screen.getByText("sessions, 2 of 3 lifts and 2 runs");
-    expect(sessions.previousElementSibling?.textContent).toBe("4");
+    expect(
+      screen.getByRole("heading", { name: "Week nine" })
+    ).toBeInTheDocument();
+    expect(card("Your week")).toHaveTextContent("2 lifts and 2 runs");
+    expect(figure("sessions")).toHaveTextContent("4");
+    expect(figure("kg lifted")).toHaveTextContent(groupText(13280));
+    expect(figure("km run")).toHaveTextContent("11.0");
+    expect(row("Longest run")).toHaveTextContent("Longest run6.2 km");
+    expect(row("Food logged")).toHaveTextContent("5 of 7 days");
+  });
+
+  it("counts the sessions out of the week's planned ones", () => {
+    mockReview = normal({
+      training: { ...normal().training, ofPlanned: 6 },
+    });
+    renderRecap();
+    expect(figure("of 6 sessions")).toHaveTextContent("4");
+  });
+
+  it("leaves out the longest run of a week with one", () => {
+    mockReview = normal({
+      training: {
+        ...normal().training,
+        runs: { count: 1, km: 6.2, longestKm: 6.2, planned: null },
+      },
+    });
+    renderRecap();
+    expect(screen.queryByText("Longest run")).toBeNull();
+    expect(card("Your week")).toHaveTextContent("2 lifts and 1 run");
+  });
+
+  it("names a joining week by its days, and what was done in them", () => {
+    mockReview = normal({ firstDays: { count: 3, start: "2026-07-03" } });
+    mockWeek = {
+      ...WEEK_HELD,
+      name: { title: "Week one", kicker: "Your first week", number: 1 },
+    };
+    renderRecap();
+    expect(card("Your week")).toHaveTextContent(
+      "Week one2 lifts and 2 runs in your first 3 days"
+    );
+  });
+
+  it("opens each session from its row with actual metrics, Monday first", () => {
+    mockReview = normal();
+    mockWeek = WEEK_HELD;
+    renderRecap();
+    const covers = [
+      ...card("Your week").querySelectorAll(".review-covers img"),
+    ];
+    expect(covers.map((img) => img.parentElement?.dataset.coverSport)).toEqual([
+      "lift",
+      "run",
+      "lift",
+    ]);
+    const strip = [...card("What you worked").querySelectorAll("a img")];
+    expect(strip.map((img) => img.getAttribute("src"))).toEqual(
+      covers.map((img) => img.getAttribute("src"))
+    );
+    expect(strip.map((img) => img.closest("a")?.getAttribute("href"))).toEqual([
+      "/workout/w1",
+      "/run/r1",
+      "/workout/w2",
+    ]);
+    expect(strip[1].closest("a")).toHaveTextContent("4.8 km");
+    const tiles = within(
+      screen.getByRole("list", { name: "Your sessions" })
+    ).getAllByRole("link");
+    expect(tiles.map((tile) => tile.getAttribute("href"))).toEqual([
+      "/workout/w1",
+      "/run/r1",
+      // Both on Thursday: the lift, then the run, as they are counted.
+      "/workout/w2",
+      "/run/r2",
+    ]);
+    // Heard as it reads, so a voice command can name it.
+    expect(tiles[0]).toHaveTextContent("Mon Push");
+    expect(tiles[0]).toHaveTextContent(`${groupText(1440)} kg`);
+    expect(tiles[1]).toHaveTextContent("Tue Easy run");
+    expect(tiles[1]).toHaveTextContent("4.8 km");
+    expect(tiles[2]).toHaveTextContent("Thu Pull");
+    expect(tiles[3]).toHaveTextContent("6.2 km");
+    expect(tiles.every((tile) => tile.querySelector("img") === null)).toBe(
+      true
+    );
+  });
+
+  it("gives a session with no weight to add up no figure, never 0 kg", () => {
+    const pushUps = savedWorkout("w1", "2026-06-29", "Push");
+    const circuit = savedWorkout("w2", "2026-07-02", "Pull");
+    mockReview = normal();
+    mockWeek = {
+      ...WEEK_HELD,
+      workouts: [
+        {
+          ...pushUps,
+          exercises: pushUps.exercises.map((e) => ({
+            ...e,
+            sets: e.sets.map((set) => ({ ...set, weightKg: 0 })),
+          })),
+        },
+        { ...circuit, exercises: [] },
+      ],
+    };
+    renderRecap();
+    const list = screen.getByRole("list", { name: "Your sessions" });
+    expect(within(list).getAllByRole("link")).toHaveLength(4);
+    expect(list).toHaveTextContent("Mon Push");
+    expect(list).not.toHaveTextContent(/kg/);
+    expect(list).toHaveTextContent("4.8 km");
+  });
+
+  it("leaves the weight out of a week whose lifts moved none", () => {
+    mockReview = normal();
+    const { unmount } = renderRecap();
     expect(screen.getByText("kg lifted")).toBeInTheDocument();
-    expect(screen.getByText("11.0")).toBeInTheDocument();
-    expect(screen.getByText("km run, longest 6.2 km")).toBeInTheDocument();
-    expect(screen.getByText("5 of 7")).toBeInTheDocument();
-    expect(screen.getByText("days with food logged")).toBeInTheDocument();
+    unmount();
+
+    const base = normal();
+    mockReview = {
+      ...base,
+      training: {
+        ...base.training,
+        lifts: { done: 2, planned: 3, tonnageKg: 0 },
+      },
+    };
+    renderRecap();
+    expect(screen.queryByText("kg lifted")).not.toBeInTheDocument();
+    expect(screen.getByText("km run")).toBeInTheDocument();
+  });
+
+  /* The header lies on a photograph with a dark shade under it. With
+     sessions the page has their photo cards and no photograph, so the shade
+     lay on the bare page and the cards scrolled through the header. */
+  it("keeps the photograph's header for a week with no sessions to show", () => {
+    mockReview = normal();
+    mockWeek = WEEK_HELD;
+    const first = () => screen.getByRole("group", { name: /^Your week, 1 / });
+    const { unmount } = renderRecap();
+    expect(first().querySelector(".photo-hero")).toBeNull();
+    expect(first().querySelector("[data-on-photo]")).toBeNull();
+    expect(document.documentElement.dataset.cover).toBeUndefined();
+    unmount();
+
+    mockWeek = { ...WEEK_HELD, workouts: [], runs: [] };
+    renderRecap();
+    expect(first().querySelector(".photo-hero")).not.toBeNull();
+    expect(first().querySelector("[data-on-photo]")).not.toBeNull();
+    expect(document.documentElement.dataset.cover).toBe("top");
+  });
+
+  it("shows a week with food in it and no training on its plain page", () => {
+    mockReview = normal({ training: null, headline: null });
+    mockWeek = { ...WEEK_HELD, workouts: [], runs: [] };
+    renderRecap();
+    expect(
+      screen.getByRole("heading", { name: "Your week" })
+    ).toBeInTheDocument();
+    expect(row("Food logged")).toHaveTextContent("5 of 7 days");
+    expect(
+      screen.queryByRole("button", { name: "Share your week" })
+    ).toBeNull();
+    expect(slides()).toEqual(["Your week, 1 of 2", "The week ahead, 2 of 2"]);
+  });
+
+  /* Owner, 26 December 2026: the muscles the week's lifts worked have a
+     page of their own, between its best moment and the week ahead. */
+  it("gives the muscles the week worked a page, named by what did the most", () => {
+    mockReview = normal();
+    mockWeek = WEEK_HELD;
+    renderRecap();
+    expect(slides()).toEqual([
+      "Your week, 1 of 4",
+      "Best moment, 2 of 4",
+      "What you worked, 3 of 4",
+      "The week ahead, 4 of 4",
+    ]);
+    const page = screen.getByRole("group", { name: /^What you worked,/ });
+    expect(within(page).getByRole("heading").textContent).toMatch(
+      /^You worked \d+ of 14 muscle groups$/
+    );
+    expect(page).toHaveTextContent(/did the most, with 3 sets/);
+    expect(within(page).getByRole("img").getAttribute("aria-label")).toMatch(
+      /^Main work: .*chest.*\. Helping: /
+    );
+    // The page before it names it; it names the one after.
+    expect(
+      screen.getByRole("button", { name: "What you worked" })
+    ).toBeInTheDocument();
+    expect(
+      within(page).getByRole("button", { name: "The week ahead" })
+    ).toBeInTheDocument();
+  });
+
+  it("has no muscles page in a week of runs alone", () => {
+    mockReview = normal({
+      training: {
+        ...normal().training,
+        lifts: null,
+        prsHit: null,
+        best: null,
+      },
+    });
+    mockWeek = { ...WEEK_HELD, workouts: [] };
+    renderRecap();
+    expect(slides()).toEqual(["Your week, 1 of 2", "The week ahead, 2 of 2"]);
   });
 
   it("says a new calorie target in the words Food uses, only in its week", () => {
@@ -252,7 +542,7 @@ describe("WeeklyReview — the recap as cards", () => {
     try {
       mockReview = normal();
       renderRecap();
-      const lifted = screen.getByText("kg lifted").previousElementSibling!;
+      const lifted = figure("kg lifted");
       expect(lifted.textContent).toBe("0");
       await waitFor(() =>
         expect(lifted.textContent).toBe((13280).toLocaleString())
@@ -303,18 +593,16 @@ describe("WeeklyReview — the recap as cards", () => {
     });
     renderRecap();
     expect(screen.getByText("Down")).toBeInTheDocument();
-    expect(screen.getByText("weight trend this week")).toBeInTheDocument();
-    expect(screen.queryByText(/kg, weight trend/)).toBeNull();
+    expect(row("Weight trend")).not.toHaveTextContent(/\d|kg/);
   });
 
-  /* The plan's week at the recap's size, then its days (App1 Q36). */
-  it("ends on the week ahead: its figure, then each day", () => {
+  /* What the plan holds, then its days, a tap away (App1 Q36). */
+  it("ends on the week ahead: what it plans, then each day", () => {
     mockProfile = { weekSchedule: LIFT_WEEK } as Partial<UserProfile>;
     mockReview = normal();
     renderRecap();
-    expect(
-      screen.getByText("lifts planned").previousElementSibling?.textContent
-    ).toBe("3");
+    expect(card("The week ahead")).toHaveTextContent("3 lifts this week");
+    fireEvent.click(screen.getByRole("button", { name: "See all seven days" }));
     expect(
       within(screen.getByRole("list", { name: "Your week" })).getAllByRole(
         "listitem"
@@ -368,7 +656,7 @@ describe("WeeklyReview — the recap as cards", () => {
     expect(
       screen.getByRole("heading", { name: "The week ahead" })
     ).toBeInTheDocument();
-    expect(screen.getByText("lifts planned")).toBeInTheDocument();
+    expect(heroes()).toEqual(["3 lifts"]);
     expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Looks good" })).toBeNull();
   });
@@ -462,7 +750,22 @@ describe("WeeklyReview — sharing the week", () => {
       sessionsCount: 4,
       distanceKm: 11,
       totalVolumeKg: 13280,
+      // Last week by the time it is shared: never "This week".
+      recapTitle: "My week",
+      week: [],
     });
+  });
+
+  it("hands the card the week's sessions, for the weekly print", async () => {
+    mockReview = normal();
+    mockWeek = WEEK_HELD;
+    renderRecap();
+    fireEvent.click(screen.getByRole("button", { name: "Share your week" }));
+    const sheet = await screen.findByTestId("share-sheet");
+    const { week } = JSON.parse(sheet.textContent ?? "{}");
+    expect(week).toHaveLength(
+      WEEK_HELD.workouts.length + WEEK_HELD.runs.length
+    );
   });
 
   it("offers nothing to share for a quiet week", () => {
@@ -474,75 +777,8 @@ describe("WeeklyReview — sharing the week", () => {
   });
 });
 
-/* The recap leads with the week's seven days (owner, 29 November 2026):
-   Home's week as the first slide's picture, above its counts. */
-describe("WeeklyReview — the week's seven days lead", () => {
-  const week = () => screen.getByRole("list", { name: "Week of 29 June" });
-
-  it("draws the seven days above the counts, each read out", () => {
-    mockReview = normal();
-    renderRecap();
-    const days = within(week()).getAllByRole("listitem");
-    expect(days).toHaveLength(7);
-    const heard = days.map((li) => li.querySelector(".sr-only")?.textContent);
-    expect(heard).toEqual([
-      "Monday 29 June, completed lift",
-      "Tuesday 30 June, completed run",
-      "Wednesday 1 July, rest day",
-      "Thursday 2 July, completed lift and completed run",
-      "Friday 3 July, rest day",
-      "Saturday 4 July, rest day",
-      "Sunday 5 July, rest day",
-    ]);
-    const sessions = screen.getByText("sessions, 2 of 3 lifts and 2 runs");
-    expect(
-      week().compareDocumentPosition(sessions) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
-  });
-
-  it("draws lifts purple and runs coral, both on a day with both, a rest day a short mark", () => {
-    mockReview = normal();
-    renderRecap();
-    const [mon, tue, wed, thu] = within(week()).getAllByRole("listitem");
-    const bars = (li: HTMLElement) =>
-      [...li.querySelectorAll("[data-bar]")].map((b) =>
-        b.getAttribute("data-bar")
-      );
-    expect(bars(mon)).toEqual(["lift"]);
-    expect(bars(tue)).toEqual(["run"]);
-    expect(bars(wed)).toEqual(["none"]);
-    // The run stands on the lift.
-    expect(bars(thu)).toEqual(["run", "lift"]);
-    expect(mon.querySelector("[data-bar='lift']")).toHaveClass("bg-lifting");
-    expect(tue.querySelector("[data-bar='run']")).toHaveClass("bg-running");
-    expect(wed.querySelector("[data-bar='none']")).toHaveClass("h-1.5");
-    expect(
-      (mon.querySelector("[data-bar='lift']") as HTMLElement).style.height
-    ).toBe("80%");
-  });
-
-  it("raises the bars once, a day after the day before, and none under Reduce Motion", () => {
-    mockReview = normal();
-    const reduced = renderRecap();
-    expect(document.querySelector(".ds-bar-rise")).toBeNull();
-    reduced.unmount();
-
-    motionPref.reduce = false;
-    try {
-      renderRecap();
-      const rising = [...week().querySelectorAll<HTMLElement>(".ds-bar-rise")];
-      expect(rising.map((b) => b.style.animationDelay)).toEqual([
-        "200ms",
-        "260ms",
-        "380ms",
-        "380ms",
-      ]);
-    } finally {
-      motionPref.reduce = true;
-    }
-  });
-
+/* The week against the one before it (§14n rule 47), and its page's foot. */
+describe("WeeklyReview — the week before, and the foot", () => {
   it("says how many more sessions than the week before, on a week up", () => {
     mockReview = normal({
       training: { ...normal().training, moreThanWeekBefore: 2 },
@@ -592,19 +828,10 @@ describe("WeeklyReview — the week's seven days lead", () => {
     );
     expect(foot).toHaveTextContent("You trained more than your usual week.");
     // Under the counts, so they scroll beneath it.
-    const sessions = screen.getByText("sessions, 2 of 3 lifts and 2 runs");
+    const sessions = screen.getAllByRole("term")[0];
     expect(
       sessions.compareDocumentPosition(foot!) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-  });
-
-  it("keeps the slide as it was when the days were not read", () => {
-    mockReview = normal({ training: { ...normal().training, days: [] } });
-    renderRecap();
-    expect(screen.queryByRole("list", { name: /^Week of / })).toBeNull();
-    expect(
-      screen.getByText("sessions, 2 of 3 lifts and 2 runs")
-    ).toBeInTheDocument();
   });
 
   it("renders a fastest 5K running PB on the Best moment slide", () => {

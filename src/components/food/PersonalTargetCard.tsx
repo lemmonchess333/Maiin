@@ -1,3 +1,4 @@
+import { keepHyphens } from "@/utils/formatters";
 import { useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -5,7 +6,8 @@ import Card from "@/components/ui/Card";
 import IconButton from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
 import { track } from "@/lib/paywallAnalytics";
-import { applyWeeklyCap } from "@/lib/adaptiveTarget";
+import { applyWeeklyCap, capStateToKeep } from "@/lib/adaptiveTarget";
+import { knownRestingBurn } from "@/lib/foodAfterTraining";
 import { personalTargetWords } from "@/lib/personalTargetWords";
 import { useAuth } from "@/lib/auth";
 import { isCheckoutTrialEligible } from "@/lib/subscription";
@@ -70,7 +72,9 @@ export default function PersonalTargetCard({
           icon={<X className="size-4" aria-hidden="true" />}
         />
       </div>
-      <p className="mt-1 text-sm text-foreground text-pretty">{words.line}</p>
+      <p className="mt-1 text-sm text-foreground text-pretty">
+        {keepHyphens(words.line)}
+      </p>
       <p className="mt-1 text-xs text-muted-foreground text-pretty">
         {words.pro}
       </p>
@@ -116,7 +120,10 @@ export function PersonalTargetOffer({
         applyWeeklyCap({
           rawLearned: personalTarget,
           formulaTarget: currentTarget,
-          prev: profile?.adaptiveCapState ?? null,
+          prev: capStateToKeep(
+            profile?.adaptiveCapState ?? null,
+            profile ? knownRestingBurn(profile) : null
+          ),
           now: new Date(),
         }).applied
       }

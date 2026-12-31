@@ -36,9 +36,11 @@
  * nothing until it is posted, and offline the button is off and says why.
  */
 import { Suspense, useEffect, useId, useRef, useState } from "react";
-import { Camera, Check, Clock, EyeOff, Globe, Users } from "lucide-react";
+import { Camera, Check, Clock } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import AnswerRows from "@/components/ui/AnswerRows";
+import FinishSaid from "@/components/workout/FinishSaid";
+import { AUDIENCE_ANSWERS, DONT_SHARE } from "@/components/social/shareAnswers";
 import { useAuth } from "@/lib/auth";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
@@ -49,7 +51,6 @@ import { lazyRetry } from "@/lib/lazyRetry";
 import { knownPostPhotos, type PostPhoto } from "@/lib/postPhotos";
 import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
-import { THEME } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import {
   answerShareQuestion,
@@ -71,14 +72,21 @@ type Note = "verify" | "failed" | "removed" | "cancelled";
 type RowState =
   | { kind: "ask" }
   | { kind: "posting"; visibility: ShareVisibility }
-  | { kind: "live"; outcome: LiveShareOutcome; undoing?: boolean }
+  | {
+      kind: "live";
+      outcome: LiveShareOutcome;
+      undoing?: boolean;
+      undoFailed?: boolean;
+    }
   | { kind: "held"; note?: Note }
   /** The one-off sheet is open. */
-  | { kind: "sheet" };
+  | { kind: "sheet" }
+  /** Its answer is given and its post is on its way. */
+  | { kind: "sending"; visibility: ShareVisibility };
 
 const AUDIENCE: Record<ShareVisibility, string> = {
   followers: "with your followers",
-  public: "publicly",
+  public: "with everyone",
 };
 
 const NOTE: Record<Note, string> = {
@@ -121,8 +129,11 @@ function initialState(
 function statusText(state: RowState): string {
   switch (state.kind) {
     case "posting":
+    case "sending":
       return `Sharing ${AUDIENCE[state.visibility]}`;
     case "live":
+      if (state.undoFailed)
+        return "Couldn’t undo sharing. Try again before leaving.";
       return state.outcome.status === "posted"
         ? `Shared ${AUDIENCE[state.outcome.visibility]}`
         : `Will share ${AUDIENCE[state.outcome.visibility]} when you’re back online`;
@@ -252,20 +263,29 @@ function ShareRow({
       setState({ kind: "held", note });
     } catch (err) {
       logger.warn("[SessionShareRow] undo failed:", err);
-      toast.error("Couldn’t remove the post. Try again.");
-      setState({ kind: "live", outcome });
+      // A queued Undo needs an actionable warning next to the retry, not a
+      // toast that vanishes while the post is still pending.
+      if (outcome.status === "posted")
+        toast.error("Couldn’t remove the post. Try again.");
+      setState({
+        kind: "live",
+        outcome,
+        undoFailed: outcome.status === "queued",
+      });
     } finally {
       actionRef.current = false;
     }
   };
 
   const shareOnce = async () => {
-    if (actionRef.current || state.kind === "sheet") return;
+    if (actionRef.current) return;
     actionRef.current = true;
     haptic("light");
     setState({ kind: "sheet" });
     try {
-      const outcome = await action.post();
+      const outcome = await action.post(undefined, (visibility) =>
+        setState({ kind: "sending", visibility })
+      );
       setState(
         outcome.status === "declined"
           ? gate.needsVerification
@@ -289,57 +309,36 @@ function ShareRow({
 
   const text = statusText(state);
   const live = state.kind === "live" ? state : null;
-  const inRow = state.kind === "posting" || live !== null;
+  const sending = state.kind === "posting" || state.kind === "sending";
+  const inRow = sending || live !== null;
   const note = state.kind === "held" && !!state.note;
 
   return (
     <div className="space-y-2">
       {/* The status line is ONE element that stays mounted in every state,
           so a screen reader announces each change ("Sharing…", "Shared",
-          "Removed from the feed"). A live region that mounts with its text
-          already in it is often not read out. With nothing to show it is
-          visually hidden, and first, so it never adds a gap. */}
-      <div
-        className={
-          inRow ? "flex items-center gap-2 min-h-11" : note ? "" : "sr-only"
+          "Removed from the feed"). With nothing to show it is visually
+          hidden, and first, so it never adds a gap. */}
+      <FinishSaid
+        status
+        look={inRow ? "pill" : note ? "note" : "hidden"}
+        icon={live?.outcome.status === "posted" ? Check : Clock}
+        done={live?.outcome.status === "posted"}
+        action={
+          live && (
+            <Button
+              variant="ghost"
+              loading={live.undoing}
+              onClick={() => void undo()}
+              aria-label="Undo sharing"
+            >
+              Undo
+            </Button>
+          )
         }
       >
-        {live &&
-          (live.outcome.status === "posted" ? (
-            <Check
-              className="size-4 shrink-0"
-              style={{ color: THEME.success }}
-              aria-hidden
-            />
-          ) : (
-            <Clock
-              className="size-4 shrink-0 text-muted-foreground"
-              aria-hidden
-            />
-          ))}
-        <p
-          role="status"
-          className={
-            live
-              ? "flex-1 min-w-0 text-sm text-foreground"
-              : note
-                ? "text-xs text-muted-foreground"
-                : "text-sm text-muted-foreground"
-          }
-        >
-          {state.kind === "posting" ? `${text}…` : text}
-        </p>
-        {live && (
-          <Button
-            variant="ghost"
-            loading={live.undoing}
-            onClick={() => void undo()}
-            aria-label="Undo sharing"
-          >
-            Undo
-          </Button>
-        )}
-      </div>
+        {sending ? `${text}…` : text}
+      </FinishSaid>
 
       {live && live.outcome.status === "posted" && !live.undoing && (
         <FinishPostPhotos
@@ -350,55 +349,29 @@ function ShareRow({
       )}
 
       {state.kind === "ask" && (
-        // The card's own fill, flat (§14s): the answers are secondary
-        // buttons, whose fill is the muted tone, so a muted card would
-        // hide them.
-        <Card
-          as="section"
-          size="compact"
-          tone="flat"
-          aria-labelledby={headingId}
-          className="space-y-2"
-        >
+        <section aria-labelledby={headingId} className="space-y-3">
           <div>
             <h3
               id={headingId}
-              className="text-sm font-semibold text-foreground"
+              className="text-base font-semibold text-foreground"
             >
               Share sessions automatically?
             </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-sm text-muted-foreground mt-0.5">
               Applies to {appliesTo} from now on. Change it any time in
               Settings, under Social & privacy.
             </p>
           </div>
-          <div className="space-y-2">
-            <Button
-              fullWidth
-              variant="secondary"
-              onClick={() => answer("followers")}
-              leftIcon={<Users className="size-4 shrink-0" aria-hidden />}
-            >
-              Share with followers
-            </Button>
-            <Button
-              fullWidth
-              variant="secondary"
-              onClick={() => answer("public")}
-              leftIcon={<Globe className="size-4 shrink-0" aria-hidden />}
-            >
-              Share publicly
-            </Button>
-            <Button
-              fullWidth
-              variant="secondary"
-              onClick={() => answer("never")}
-              leftIcon={<EyeOff className="size-4 shrink-0" aria-hidden />}
-            >
-              Don’t share
-            </Button>
-          </div>
-        </Card>
+          <AnswerRows
+            label="Share sessions automatically?"
+            answers={[
+              AUDIENCE_ANSWERS.followers,
+              AUDIENCE_ANSWERS.public,
+              { ...DONT_SHARE, sub: "They stay in your history" },
+            ]}
+            onPick={(id) => answer(id as ShareDefault)}
+          />
+        </section>
       )}
 
       {(state.kind === "held" || state.kind === "sheet") && (
@@ -437,7 +410,7 @@ function FinishPostPhotos({
   return (
     <div className="space-y-2">
       <Button
-        variant="secondary"
+        variant="ghost"
         fullWidth
         leftIcon={<Camera className="size-4 shrink-0" aria-hidden />}
         disabled={!isOnline}
@@ -456,8 +429,7 @@ function FinishPostPhotos({
       ) : (
         count > 0 && (
           <p className="text-xs text-muted-foreground">
-            <span className="font-mono tabular-nums">{count}</span>{" "}
-            {count === 1 ? "photo" : "photos"} on the post
+            {count} {count === 1 ? "photo" : "photos"} on the post
           </p>
         )
       )}

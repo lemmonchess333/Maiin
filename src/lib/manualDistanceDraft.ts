@@ -1,3 +1,4 @@
+import { decimalPoint } from "./decimalText";
 import { distanceToMetres, type DistanceUnit } from "./distanceUnits";
 
 /** An editable input, not measured run distance. Canonical saved runs use metres. */
@@ -23,12 +24,13 @@ export function parseManualDistanceDraft(
   return { version: 1, raw: draft.raw, unit: draft.unit };
 }
 
-/** Complete decimal/scientific numbers only; partial typing stays editable. */
+/** Complete decimal/scientific numbers only, with either decimal mark;
+ *  partial typing stays editable. */
 export function manualDistanceMetres(
   raw: string,
   unit: DistanceUnit
 ): number | null {
-  const text = raw.trim();
+  const text = decimalPoint(raw);
   if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) {
     return null;
   }

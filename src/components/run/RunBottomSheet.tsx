@@ -22,9 +22,11 @@ import {
   HUD_DESTRUCTIVE,
   HUD_SECONDARY,
   heroFontSize,
+  hudTextSize,
 } from "./runHudTypography";
 import { haptic } from "../../lib/haptic";
 import { readString, writeString } from "@/lib/localStore";
+import { RUN_CONTROLS_VAR } from "@/lib/toastClearance";
 import { projectAndSnap, rubberBand } from "../../lib/sheetSnap";
 import {
   rollingPaceSeconds,
@@ -45,7 +47,7 @@ import {
 } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { type ZoneNumber } from "../../lib/hrZones";
-import { Lock, Pause, Play, RotateCw } from "lucide-react";
+import { Lock, Pause, Pin, Play, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { RunControlButton } from "@/components/ui/RunControlButton";
 import HoldToFinishButton from "./HoldToFinishButton";
@@ -63,7 +65,7 @@ const ZONE_COLOR: Record<ZoneNumber, string> = {
   1: THEME.teal,
   2: THEME.success,
   3: THEME.amberLight,
-  4: THEME.warning,
+  4: THEME.hrZoneHard,
   5: THEME.hrZoneMax,
 };
 
@@ -85,6 +87,12 @@ interface RunBottomSheetProps {
   /** How much of the screen's foot the panel covers once it settles, in px,
    *  so the map keeps the runner in the part still showing. */
   onCoverChange?: (px: number) => void;
+  /** Whether it is at either of its lower stops, which leave out the pace
+   *  gauge: the page then keeps that with what else it has over the map. */
+  onLoweredChange?: (lowered: boolean) => void;
+  /** The height, in px, of the sheet this one takes over from (Finding
+   *  GPS): the panel grows from there instead of being there at once. */
+  riseFrom?: number;
   /** Bumped by a tap on the map: the panel rises to full. */
   expandRequest?: number;
   elapsed: number;
@@ -116,6 +124,8 @@ interface RunBottomSheetProps {
      getInvalidRunReason; the dialog never re-derives. */
   isInvalid?: boolean;
   intervalDisplay?: ReactNode;
+  /** The current timed effort already owns the large clock. */
+  timedEfforts?: boolean;
   /** The guided run's name, a line over the big figure. */
   name?: string;
   weightKg: number;
@@ -129,8 +139,8 @@ interface RunBottomSheetProps {
    */
   bpm?: number | null;
   hrZone?: 0 | ZoneNumber | null;
-  /** Target pace zone for tempo/interval runs: docks inside the expanded
-   *  cockpit sheet and floats over the map when lowered. */
+  /** Target pace zone for tempo/interval runs, drawn while the panel is up;
+   *  the page draws it over the map once lowered (`onLoweredChange`). */
   paceZone?: {
     currentPace: number;
     targetPace: number;
@@ -239,7 +249,8 @@ function SplitSparkline({
               </div>
               <span
                 style={{
-                  ...HUD_CAPTION,
+                  /* A bar's number, as wide as its bar: it keeps its size. */
+                  fontSize: 14,
                   lineHeight: 1,
                   fontWeight: isBest ? 700 : 500,
                   color: isBest ? "rgba(255,255,255,0.9)" : HUD_SECONDARY.color,
@@ -266,7 +277,7 @@ function SplitSparkline({
             </div>
             <span
               style={{
-                ...HUD_CAPTION,
+                fontSize: 14,
                 lineHeight: 1,
                 fontWeight: 700,
                 color: THEME.running,
@@ -344,14 +355,15 @@ export function SplitsList({
           <div
             key={s.km}
             className="flex items-center justify-between"
-            style={{ height: 32 }}
+            style={{ minHeight: 32 }}
           >
-            <p style={{ ...HUD_SECONDARY, width: 44 }}>
+            {/* Widths in em: room for "km 12" at any text size. */}
+            <p style={{ ...HUD_SECONDARY, width: "3.4em" }}>
               {u} {s.km}
             </p>
             <p
               style={{
-                fontSize: 15,
+                fontSize: hudTextSize(15),
                 fontWeight: 700,
                 color: isBest ? THEME.running : "rgba(255,255,255,0.85)",
                 fontVariantNumeric: "tabular-nums",
@@ -362,9 +374,9 @@ export function SplitsList({
             </p>
             <p
               style={{
-                fontSize: 12,
+                fontSize: hudTextSize(12),
                 fontWeight: 600,
-                width: 52,
+                width: "4.4em",
                 textAlign: "right",
                 color:
                   delta === null
@@ -414,9 +426,9 @@ function KmProgress({
       <p
         style={{
           ...HUD_SECONDARY,
-          /* Room for "100 km" at 13px tabular (~46px), so the bar does not
-             move as the count gains a digit. */
-          width: 48,
+          /* Room for "100 km" in tabular figures, so the bar does not move
+             as the count gains a digit. */
+          width: "3.7em",
           fontVariantNumeric: "tabular-nums",
         }}
       >
@@ -439,7 +451,7 @@ function KmProgress({
       <p
         style={{
           ...HUD_SECONDARY,
-          width: 48,
+          width: "3.7em",
           textAlign: "right",
           fontVariantNumeric: "tabular-nums",
         }}
@@ -451,6 +463,13 @@ function KmProgress({
 }
 
 // ── One figure under the big one ──────────────────────────────────────────────
+/** A caption on the lowered panel, whose height is a share of the screen's:
+ *  one line's height at every text size, so larger text keeps the bar's. */
+const LOWERED_CAPTION = { ...HUD_CAPTION, lineHeight: "20px" } as const;
+
+/** What a pace reads while there is none. */
+const NO_PACE = "--:--";
+
 /** Every figure under the big one is drawn by this, at one size, with its
  *  word beneath: no tile, no box. In px, so three still fit across 320px:
  *  "1:23:45" is the widest. */
@@ -527,6 +546,8 @@ function FigureText({
 // ── Main component ────────────────────────────────────────────────────────────
 export default function RunBottomSheet({
   onCoverChange,
+  onLoweredChange,
+  riseFrom = 0,
   expandRequest = 0,
   elapsed,
   distance,
@@ -544,6 +565,7 @@ export default function RunBottomSheet({
   manualLapCount = 0,
   isInvalid = false,
   intervalDisplay,
+  timedEfforts = false,
   name,
   weightKg,
   uid,
@@ -602,8 +624,13 @@ export default function RunBottomSheet({
   const handleRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   /** The expanded view's own height, handle included; null until measured. */
   const [contentH, setContentH] = useState<number | null>(null);
+  /** Its row of buttons and Pause; null until measured. */
+  const [footH, setFootH] = useState<number | null>(null);
+  /** The lowered bar's, handle included; 0 until it is first shown. */
+  const [barH, setBarH] = useState(0);
   useLayoutEffect(() => {
     const content = contentRef.current;
     const foot = footRef.current;
@@ -614,6 +641,7 @@ export default function RunBottomSheet({
         foot.offsetHeight +
         (handleRef.current?.offsetHeight ?? 0);
       if (content.offsetHeight > 0) setContentH(h);
+      setFootH(foot.offsetHeight);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -621,10 +649,23 @@ export default function RunBottomSheet({
     observer.observe(foot);
     return () => observer.disconnect();
   }, [isExpanded]);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!bar || typeof ResizeObserver === "undefined") return;
+    const measure = () =>
+      setBarH(bar.offsetHeight + (handleRef.current?.offsetHeight ?? 0));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [isExpanded]);
   const snapTops = useMemo(
     () =>
       SNAPS.map((s, i) => {
         const tallest = s * vh;
+        // A short phone's 13% cut the bar's captions and Pause off, and
+        // larger text more of them.
+        if (i === 0) return vh - Math.max(tallest, barH);
         // Never shorter than the splits view under it.
         return (
           vh -
@@ -633,20 +674,40 @@ export default function RunBottomSheet({
             : tallest)
         );
       }),
-    [vh, contentH]
+    [vh, contentH, barH]
   );
-  const top = useMotionValue(snapTops[snapIdx]);
-  // The first measurement places the panel; only later ones move it.
-  const placedRef = useRef(false);
+  const top = useMotionValue(riseFrom > 0 ? vh - riseFrom : snapTops[snapIdx]);
+  // The first measurement places the panel; only later ones move it. One
+  // that rises from another sheet is moved by every one.
+  const placedRef = useRef(riseFrom > 0);
   useLayoutEffect(() => {
     if (placedRef.current || contentH === null) return;
     placedRef.current = true;
     top.jump(snapTops[snapIdx]);
   }, [contentH, snapIdx, snapTops, top]);
   const covered = Math.round(vh - snapTops[snapIdx]);
+  /* Not before the open panel is measured: it stands at its tallest until
+     then, and the map would start for the top of the screen and come back. */
+  const measuring =
+    snapIdx === 2 && contentH === null && typeof ResizeObserver !== "undefined";
   useEffect(() => {
-    onCoverChange?.(covered);
-  }, [covered, onCoverChange]);
+    if (!measuring) onCoverChange?.(covered);
+  }, [covered, measuring, onCoverChange]);
+  useEffect(() => {
+    onLoweredChange?.(!isExpanded);
+  }, [isExpanded, onLoweredChange]);
+  /* A toast stands clear of the run's buttons: above the foot while the
+     panel is open, above the whole panel while it is lowered, when Pause is
+     on its top edge. */
+  const toastFloor = snapIdx === 2 ? footH : covered;
+  useLayoutEffect(() => {
+    if (toastFloor === null) return;
+    const root = document.documentElement.style;
+    root.setProperty(RUN_CONTROLS_VAR, `${toastFloor}px`);
+    return () => {
+      root.removeProperty(RUN_CONTROLS_VAR);
+    };
+  }, [toastFloor]);
   const draggingRef = useRef(false);
   const dragStartY = useRef(0);
   const dragStartTop = useRef(0);
@@ -732,7 +793,7 @@ export default function RunBottomSheet({
   };
 
   const pace =
-    distance < 10 ? "--:--" : paceMinSec((elapsed / distance) * 1000, unit);
+    distance < 10 ? NO_PACE : paceMinSec((elapsed / distance) * 1000, unit);
   const trailKey = pointsVersion ?? points.length;
   /* Rolling 30s pace = "what am I doing right now" — the live signal
      runners actually want during a run. The all-time average lags
@@ -746,7 +807,7 @@ export default function RunBottomSheet({
     [points, trailKey]
   );
   const livePaceS = isPaused || paceHeld ? null : rawRollingPaceS;
-  const livePace = livePaceS === null ? "--:--" : paceMinSec(livePaceS, unit);
+  const livePace = livePaceS === null ? NO_PACE : paceMinSec(livePaceS, unit);
   const calories = estimateRunCalories(distance, weightKg);
   const elevation = useMemo(
     () => totalElevationGain(points),
@@ -810,7 +871,19 @@ export default function RunBottomSheet({
               type="button"
               data-motion-driven
               data-testid="live-split-banner"
-              aria-label={`Dismiss ${distanceUnitLabel(unit)} ${splitBanner.split.km} split`}
+              /* The split itself, then what a tap does: the region reads
+                 out this label, not the text inside. */
+              aria-label={`${[
+                `${distanceUnitLabel(unit)} ${splitBanner.split.km}`,
+                `${paceMinSec(splitBanner.split.paceSeconds, unit)} ${paceUnitLabel(unit)}`,
+                splitBanner.isFastest
+                  ? "fastest"
+                  : splitBanner.deltaS
+                    ? `${Math.abs(splitBanner.deltaS)} s ${splitBanner.deltaS < 0 ? "faster" : "slower"}`
+                    : null,
+              ]
+                .filter(Boolean)
+                .join(", ")}. Dismiss`}
               onClick={() => setSplitBanner(null)}
               initial={
                 reducedMotion ? false : { opacity: 0, y: -16, scale: 0.96 }
@@ -857,19 +930,6 @@ export default function RunBottomSheet({
           )}
         </AnimatePresence>
       </div>
-
-      {/* When lowered to map/splits view, keep the target pace gauge floating
-          at the top of the map. When expanded, it docks cleanly inside the
-          cockpit right above the hero metric. */}
-      {!isExpanded && paceZone && (
-        <div className="fixed top-[calc(var(--safe-top)+2.5rem)] left-[calc(var(--safe-left)+1rem)] right-[calc(var(--safe-right)+1rem)] z-50 rounded-xl bg-stage/85 px-4 py-3">
-          <PaceZoneBar
-            currentPace={paceZone.currentPace}
-            targetPace={paceZone.targetPace}
-            tolerance={paceZone.tolerance}
-          />
-        </div>
-      )}
 
       {/* No layer over the map when the panel is lowered: the map takes
           pans and pinches, as Strava's and Nike Run Club's do mid-run
@@ -992,7 +1052,7 @@ export default function RunBottomSheet({
                       key: "last-split",
                       value: lastSplit
                         ? paceMinSec(lastSplit.paceSeconds, unit)
-                        : "--:--",
+                        : NO_PACE,
                       caption: unit === "mi" ? "Last mile" : "Last km",
                     },
                   ]),
@@ -1018,7 +1078,7 @@ export default function RunBottomSheet({
                 >
                   <div
                     ref={contentRef}
-                    className="flex flex-col gap-[20px] px-[20px] pb-[8px] pt-[4px]"
+                    className={`flex flex-col ${timedEfforts ? "gap-2" : "gap-[20px]"} px-[20px] pb-[8px] pt-[4px]`}
                   >
                     {intervalDisplay}
                     {paceZone && (
@@ -1055,7 +1115,9 @@ export default function RunBottomSheet({
                             hero.key === "time" ? "run-hud-time" : undefined
                           }
                           style={{
-                            fontSize: heroFontSize(hero.value),
+                            fontSize: timedEfforts
+                              ? 36
+                              : heroFontSize(hero.value),
                             fontWeight: 700,
                             fontVariantNumeric: "tabular-nums",
                             fontFamily: "var(--font-figure)",
@@ -1097,6 +1159,13 @@ export default function RunBottomSheet({
                             }}
                           />
                         )}
+                        {/* The big figure is the one pinned: a tap on any
+                            of the first three below pins that instead. */}
+                        <Pin
+                          className="size-[14px]"
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
                         <span>{hero.caption}</span>
                       </p>
                     </m.div>
@@ -1104,33 +1173,46 @@ export default function RunBottomSheet({
                     {/* Every other figure, two rows of three at one size. The
                       ones that can be the big figure are buttons. */}
                     <div className="grid grid-cols-3 gap-y-[16px]">
-                      {secondaryMetrics.map((mItem) => (
-                        <Button
-                          key={mItem.key}
-                          type="button"
-                          variant="ghost"
-                          data-testid={`run-metric-tile-${mItem.key}`}
-                          aria-label={`Pin ${mItem.pinLabel} as main figure`}
-                          onClick={() => pinHeroMetric(mItem.key)}
-                          className="h-auto min-h-11 flex-col items-center justify-center gap-0 rounded-xl p-0 text-center font-normal hover:bg-white/10 focus-visible:ring-running"
-                        >
-                          <FigureText
-                            value={mItem.value}
-                            caption={
-                              mItem.key === "distance"
-                                ? distanceUnitLabel(unit)
-                                : mItem.key === "pace"
-                                  ? `Pace ${paceUnitLabel(unit)}`
-                                  : mItem.caption
-                            }
-                            dim={mItem.key === "time" && isPaused}
-                            testId={
-                              mItem.key === "time" ? "run-hud-time" : undefined
-                            }
-                            zoneColour={mItem.key === "hr" ? zoneColour : null}
-                          />
-                        </Button>
-                      ))}
+                      {secondaryMetrics.map((mItem) => {
+                        const caption =
+                          mItem.key === "distance"
+                            ? distanceUnitLabel(unit)
+                            : mItem.key === "pace"
+                              ? `Pace ${paceUnitLabel(unit)}`
+                              : mItem.caption;
+                        /* The figure first, as it is drawn: a label takes
+                           the place of the text inside the button, and one
+                           that said only what a tap does hid the number. */
+                        const reads =
+                          mItem.value === NO_PACE
+                            ? `${caption}, no reading`
+                            : `${mItem.value} ${caption}`;
+                        return (
+                          <Button
+                            key={mItem.key}
+                            type="button"
+                            variant="ghost"
+                            data-testid={`run-metric-tile-${mItem.key}`}
+                            aria-label={`${reads}. Pin ${mItem.pinLabel} as main figure`}
+                            onClick={() => pinHeroMetric(mItem.key)}
+                            className="h-auto min-h-11 flex-col items-center justify-center gap-0 rounded-xl p-0 text-center font-normal hover:bg-white/10 focus-visible:ring-running"
+                          >
+                            <FigureText
+                              value={mItem.value}
+                              caption={caption}
+                              dim={mItem.key === "time" && isPaused}
+                              testId={
+                                mItem.key === "time"
+                                  ? "run-hud-time"
+                                  : undefined
+                              }
+                              zoneColour={
+                                mItem.key === "hr" ? zoneColour : null
+                              }
+                            />
+                          </Button>
+                        );
+                      })}
                       {plainFigures.map((figure) => (
                         <div
                           key={figure.key}
@@ -1239,7 +1321,11 @@ export default function RunBottomSheet({
         {/* ── COLLAPSED BAR ── (both lower snaps: alone at compact, the
             glance row above the splits list at the middle detent) */}
         {!isExpanded && (
-          <div className="flex items-center justify-between px-5 py-3 flex-shrink-0">
+          <div
+            ref={barRef}
+            data-sheet-bar
+            className="flex items-center justify-between px-5 py-3 flex-shrink-0"
+          >
             <div className="text-center">
               <p
                 style={{
@@ -1252,13 +1338,7 @@ export default function RunBottomSheet({
               >
                 {formatTime(elapsed)}
               </p>
-              <p
-                style={{
-                  ...HUD_CAPTION,
-                }}
-              >
-                {isPaused ? "Paused" : "Time"}
-              </p>
+              <p style={LOWERED_CAPTION}>{isPaused ? "Paused" : "Time"}</p>
             </div>
             <div className="text-center">
               <p
@@ -1272,13 +1352,7 @@ export default function RunBottomSheet({
               >
                 {distanceValue(distance, unit, 2)}
               </p>
-              <p
-                style={{
-                  ...HUD_CAPTION,
-                }}
-              >
-                {distanceUnitLabel(unit)}
-              </p>
+              <p style={LOWERED_CAPTION}>{distanceUnitLabel(unit)}</p>
             </div>
             <div className="text-center">
               <p
@@ -1292,13 +1366,7 @@ export default function RunBottomSheet({
               >
                 {livePace}
               </p>
-              <p
-                style={{
-                  ...HUD_CAPTION,
-                }}
-              >
-                {paceUnitLabel(unit)}
-              </p>
+              <p style={LOWERED_CAPTION}>{paceUnitLabel(unit)}</p>
             </div>
             <RunControlButton
               aria-label={isPaused ? "Resume run" : "Pause run"}
@@ -1362,7 +1430,7 @@ export default function RunBottomSheet({
         >
           <h3
             id={stopTitleId}
-            className="text-lg font-bold text-white text-center mb-4"
+            className="text-h3 font-bold text-white text-center mb-4"
           >
             Finish run?
           </h3>

@@ -2,7 +2,7 @@
  * Per-surface state for the verified-email gate on public writes.
  *
  * `needsVerification` mirrors `needsEmailVerification(user)`; `recheck` is
- * the "I have verified" action. It reloads the Auth user — the SDK does not
+ * the "I’ve verified" action. It reloads the Auth user — the SDK does not
  * notice a verification made in another tab or on another device — and then
  * forces an ID-token refresh, because the Firestore SDK reuses a cached
  * token until it expires: without the refresh the rules would keep seeing

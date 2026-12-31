@@ -25,9 +25,10 @@ vi.mock("framer-motion", () => {
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 import FoodSuggestionsDropdown, {
+  type OnlineSearch,
   type QuickAddSection,
-  type OFFResult,
 } from "../FoodSuggestionsDropdown";
+import type { OFFResult } from "@/lib/offSearch";
 import type { QuickAddItem } from "@/lib/quickAddOrder";
 
 function makePantry(over: Partial<PantrySuggestion> = {}): PantrySuggestion {
@@ -46,26 +47,28 @@ function makePantry(over: Partial<PantrySuggestion> = {}): PantrySuggestion {
   };
 }
 
+/** A row's own button, from its food's name: "+ Log" is another beside it. */
+const row = (name: string) => screen.getByText(name).closest("button")!;
+
 describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
-  it("renders the 'Your pantry' header + items at the top when pantryResults is non-empty", () => {
+  it("heads the person's own foods 'Yours', at the top", () => {
     render(
       <FoodSuggestionsDropdown
         suggestions={[]}
         offResults={[]}
         pantryResults={[makePantry({ name: "Greek yoghurt" })]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
+        onEditPantryPortion={vi.fn()}
         onLogManually={vi.fn()}
       />
     );
-    expect(screen.getByText(/your pantry/i)).toBeInTheDocument();
+    expect(screen.getByText("Yours")).toBeInTheDocument();
     expect(screen.getByText("Greek yoghurt")).toBeInTheDocument();
   });
 
-  it("does NOT render the 'Your pantry' header when pantryResults is empty", () => {
+  it("names neither group when none of the matches is the person's own", () => {
     render(
       <FoodSuggestionsDropdown
         suggestions={[
@@ -80,18 +83,18 @@ describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
         ]}
         offResults={[]}
         pantryResults={[]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
+        onEditPantryPortion={vi.fn()}
         onLogManually={vi.fn()}
       />
     );
-    expect(screen.queryByText(/your pantry/i)).toBeNull();
+    expect(screen.queryByText("Yours")).toBeNull();
+    expect(screen.queryByText("More")).toBeNull();
   });
 
-  it("fires onSelectPantry with the picked item", () => {
+  it("logs the picked food from its Log button", () => {
     const onSelectPantry = vi.fn();
     const oats = makePantry({ id: "oats", name: "Oats" });
     render(
@@ -99,15 +102,14 @@ describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
         suggestions={[]}
         offResults={[]}
         pantryResults={[oats]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={onSelectPantry}
+        onEditPantryPortion={vi.fn()}
         onLogManually={vi.fn()}
       />
     );
-    fireEvent.click(screen.getByText("Oats"));
+    fireEvent.click(screen.getByRole("button", { name: "Log Oats" }));
     expect(onSelectPantry).toHaveBeenCalledWith(oats);
   });
 
@@ -126,11 +128,10 @@ describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
         ]}
         offResults={[]}
         pantryResults={[makePantry({ id: "oats", name: "Oats" })]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
+        onEditPantryPortion={vi.fn()}
         onLogManually={vi.fn()}
       />
     );
@@ -154,11 +155,10 @@ describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
           makePantry({ id: "b", name: "Bread" }),
           makePantry({ id: "c", name: "Cheese" }),
         ]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
+        onEditPantryPortion={vi.fn()}
         onLogManually={vi.fn()}
       />
     );
@@ -191,11 +191,10 @@ function renderOff(offResults: OFFResult[]) {
       suggestions={[]}
       offResults={offResults}
       pantryResults={[]}
-      offEmpty={false}
-      offSearchQuery="granola"
       onSelectSuggestion={vi.fn()}
       onSelectOff={vi.fn()}
       onSelectPantry={vi.fn()}
+      onEditPantryPortion={vi.fn()}
       onLogManually={vi.fn()}
     />
   );
@@ -243,6 +242,7 @@ function renderQuickAdd(quickAdd: Partial<QuickAddSection> = {}) {
     asExamples: false,
     adding: null,
     onAdd: vi.fn(),
+    onEditPortion: vi.fn(),
     onRemove: vi.fn(),
     ...quickAdd,
   };
@@ -252,11 +252,10 @@ function renderQuickAdd(quickAdd: Partial<QuickAddSection> = {}) {
       offResults={[]}
       pantryResults={[]}
       quickAdd={section}
-      offEmpty={false}
-      offSearchQuery={null}
       onSelectSuggestion={vi.fn()}
       onSelectOff={vi.fn()}
       onSelectPantry={vi.fn()}
+      onEditPantryPortion={vi.fn()}
       onLogManually={vi.fn()}
     />
   );
@@ -279,12 +278,19 @@ describe("FoodSuggestionsDropdown — empty-focus Log again (wave2 D)", () => {
         makeItem({ name: "Protein Shake", portionSize: "1 bottle", cal: 250 }),
       ],
     });
-    const row = screen.getByRole("button", { name: /protein shake/i });
-    expect(row).toHaveAccessibleName(
-      `Protein Shake 1 bottle · 250 ${CALORIE_UNIT} Log`
+    expect(row("Protein Shake")).toHaveAccessibleName(
+      `Protein Shake 1 bottle\u00A0· 250 ${CALORIE_UNIT} Change how much`
     );
-    expect(row.querySelector("img")).toHaveAttribute("aria-hidden", "true");
-    expect(row.lastElementChild).toHaveTextContent(/^Log$/);
+    expect(row("Protein Shake").querySelector("img")).toHaveAttribute(
+      "aria-hidden",
+      "true"
+    );
+    expect(
+      screen.getByRole("button", { name: "Log Protein Shake" })
+    ).toHaveTextContent(/^Log$/);
+    expect(
+      screen.getByText("Tap a food to change how much")
+    ).toBeInTheDocument();
   });
 
   it("frames seeded items as 'Examples' for cold-start accounts", () => {
@@ -320,12 +326,12 @@ describe("FoodSuggestionsDropdown — empty-focus Log again (wave2 D)", () => {
           asExamples: true,
           adding: null,
           onAdd: vi.fn(),
+          onEditPortion: vi.fn(),
         }}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
+        onEditPantryPortion={vi.fn()}
         onLogManually={onLogManually}
       />
     );
@@ -337,20 +343,24 @@ describe("FoodSuggestionsDropdown — empty-focus Log again (wave2 D)", () => {
     expect(onLogManually).toHaveBeenCalledTimes(1);
   });
 
-  it("tap fires onAdd with the item (instant-log semantics)", () => {
+  it("Log saves the item there and then, and the row opens how much", () => {
     const onAdd = vi.fn();
     const item = makeItem({ name: "Oats" });
-    renderQuickAdd({ items: [item], onAdd });
-    fireEvent.click(screen.getByRole("button", { name: /oats/i }));
+    const { onEditPortion } = renderQuickAdd({ items: [item], onAdd });
+    fireEvent.click(row("Oats"));
+    expect(onEditPortion).toHaveBeenCalledWith(item);
+    expect(onAdd).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Log Oats" }));
     expect(onAdd).toHaveBeenCalledWith(item);
   });
 
   it("rows are disabled while a save is in flight (adding non-null)", () => {
     const onAdd = vi.fn();
     renderQuickAdd({ adding: "oats", onAdd });
-    const row = screen.getByRole("button", { name: /oats/i });
-    expect(row).toBeDisabled();
-    fireEvent.click(row);
+    const log = screen.getByRole("button", { name: "Log Oats" });
+    expect(row("Oats")).toBeDisabled();
+    expect(log).toBeDisabled();
+    fireEvent.click(log);
     expect(onAdd).not.toHaveBeenCalled();
   });
 
@@ -361,11 +371,10 @@ describe("FoodSuggestionsDropdown — empty-focus Log again (wave2 D)", () => {
         offResults={[]}
         pantryResults={[makePantry({ name: "Greek yoghurt" })]}
         quickAdd={null}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
+        onEditPantryPortion={vi.fn()}
         onLogManually={vi.fn()}
       />
     );
@@ -385,24 +394,24 @@ describe("FoodSuggestionsDropdown quick-add — long-press → remove (ported fr
 
   it("fires onRemove after 500ms hold on a favourite-backed row", () => {
     const onRemove = vi.fn();
-    const onAdd = vi.fn();
+    const onEditPortion = vi.fn();
     renderQuickAdd({
       items: [makeItem({ favouriteId: "oats" })],
       onRemove,
-      onAdd,
+      onEditPortion,
     });
-    const row = screen.getByRole("button", { name: /oats/i });
-    fireEvent.pointerDown(row, { clientX: 100, clientY: 100 });
+    const held = row("Oats");
+    fireEvent.pointerDown(held, { clientX: 100, clientY: 100 });
     vi.advanceTimersByTime(500);
     expect(onRemove).toHaveBeenCalledWith("oats", "Oats");
-    expect(onAdd).not.toHaveBeenCalled();
+    expect(onEditPortion).not.toHaveBeenCalled();
   });
 
   it("does NOT fire on a row without a favouriteId (recents/defaults)", () => {
     const onRemove = vi.fn();
     renderQuickAdd({ items: [makeItem({ favouriteId: undefined })], onRemove });
-    const row = screen.getByRole("button", { name: /oats/i });
-    fireEvent.pointerDown(row, { clientX: 100, clientY: 100 });
+    const held = row("Oats");
+    fireEvent.pointerDown(held, { clientX: 100, clientY: 100 });
     vi.advanceTimersByTime(600);
     expect(onRemove).not.toHaveBeenCalled();
   });
@@ -410,9 +419,9 @@ describe("FoodSuggestionsDropdown quick-add — long-press → remove (ported fr
   it("cancels the long-press when the finger drifts > 10px (scroll intent)", () => {
     const onRemove = vi.fn();
     renderQuickAdd({ items: [makeItem({ favouriteId: "oats" })], onRemove });
-    const row = screen.getByRole("button", { name: /oats/i });
-    fireEvent.pointerDown(row, { clientX: 100, clientY: 100 });
-    fireEvent.pointerMove(row, { clientX: 130, clientY: 100 });
+    const held = row("Oats");
+    fireEvent.pointerDown(held, { clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(held, { clientX: 130, clientY: 100 });
     vi.advanceTimersByTime(600);
     expect(onRemove).not.toHaveBeenCalled();
   });
@@ -420,58 +429,61 @@ describe("FoodSuggestionsDropdown quick-add — long-press → remove (ported fr
   it("cancels the long-press on early release (pointerUp before 500ms)", () => {
     const onRemove = vi.fn();
     renderQuickAdd({ items: [makeItem({ favouriteId: "oats" })], onRemove });
-    const row = screen.getByRole("button", { name: /oats/i });
-    fireEvent.pointerDown(row, { clientX: 100, clientY: 100 });
+    const held = row("Oats");
+    fireEvent.pointerDown(held, { clientX: 100, clientY: 100 });
     vi.advanceTimersByTime(300);
-    fireEvent.pointerUp(row);
+    fireEvent.pointerUp(held);
     vi.advanceTimersByTime(300);
     expect(onRemove).not.toHaveBeenCalled();
   });
 
   it("suppresses the trailing click after a long-press (ghost-click guard)", () => {
     const onRemove = vi.fn();
-    const onAdd = vi.fn();
+    const onEditPortion = vi.fn();
     renderQuickAdd({
       items: [makeItem({ favouriteId: "oats" })],
       onRemove,
-      onAdd,
+      onEditPortion,
     });
-    const row = screen.getByRole("button", { name: /oats/i });
-    fireEvent.pointerDown(row, { clientX: 100, clientY: 100 });
+    const held = row("Oats");
+    fireEvent.pointerDown(held, { clientX: 100, clientY: 100 });
     vi.advanceTimersByTime(500);
-    fireEvent.click(row);
+    fireEvent.click(held);
     expect(onRemove).toHaveBeenCalledTimes(1);
-    expect(onAdd).not.toHaveBeenCalled();
+    expect(onEditPortion).not.toHaveBeenCalled();
   });
 
   it("swallows the click after a long hold held on past the window, counted from the lift", () => {
     const onRemove = vi.fn();
-    const onAdd = vi.fn();
+    const onEditPortion = vi.fn();
     renderQuickAdd({
       items: [makeItem({ favouriteId: "oats" })],
       onRemove,
-      onAdd,
+      onEditPortion,
     });
-    const row = screen.getByRole("button", { name: /oats/i });
-    fireEvent.pointerDown(row, { clientX: 100, clientY: 100 });
+    const held = row("Oats");
+    fireEvent.pointerDown(held, { clientX: 100, clientY: 100 });
     vi.advanceTimersByTime(500);
     expect(onRemove).toHaveBeenCalledTimes(1);
     // The finger stays down well past the window, then lifts.
     vi.advanceTimersByTime(800);
     fireEvent.pointerUp(window);
-    fireEvent.click(row);
-    expect(onAdd).not.toHaveBeenCalled();
-    // A tap once the window has passed still logs.
+    fireEvent.click(held);
+    expect(onEditPortion).not.toHaveBeenCalled();
+    // A tap once the window has passed still opens it.
     vi.advanceTimersByTime(400);
-    fireEvent.click(row);
-    expect(onAdd).toHaveBeenCalledTimes(1);
+    fireEvent.click(held);
+    expect(onEditPortion).toHaveBeenCalledTimes(1);
   });
 
-  it("calls onAdd on a normal tap (no long-press)", () => {
-    const onAdd = vi.fn();
-    renderQuickAdd({ items: [makeItem({ favouriteId: "oats" })], onAdd });
-    fireEvent.click(screen.getByRole("button", { name: /oats/i }));
-    expect(onAdd).toHaveBeenCalledTimes(1);
+  it("opens how much on a normal tap (no long-press)", () => {
+    const onEditPortion = vi.fn();
+    renderQuickAdd({
+      items: [makeItem({ favouriteId: "oats" })],
+      onEditPortion,
+    });
+    fireEvent.click(row("Oats"));
+    expect(onEditPortion).toHaveBeenCalledTimes(1);
   });
 
   it("preventDefault on contextmenu for favourite rows, no-op otherwise", () => {
@@ -481,8 +493,8 @@ describe("FoodSuggestionsDropdown quick-add — long-press → remove (ported fr
         makeItem({ name: "Toast", key: "toast", favouriteId: undefined }),
       ],
     });
-    const oats = screen.getByRole("button", { name: /oats/i });
-    const toastRow = screen.getByRole("button", { name: /toast/i });
+    const oats = row("Oats");
+    const toastRow = row("Toast");
 
     const oatsEvent = new MouseEvent("contextmenu", {
       bubbles: true,
@@ -501,128 +513,125 @@ describe("FoodSuggestionsDropdown quick-add — long-press → remove (ported fr
 });
 
 /**
- * Four look-alike rows, four different outcomes.
- *
- * A pantry row and a local-DB row render identically and do opposite
- * things: one saves a meal on the spot, the other only types the name
- * into the input. Verified against Food.tsx's handlers, not assumed —
- * handlePantrySelect and handleQuickMealAdd both save, while
- * handleSuggestionSelect calls setNlInput and handleOFFSelect opens
- * ServingSizeDrawer. These pin the VERB against the handler each row
- * actually calls, so a future rewiring cannot leave the label behind.
+ * Rows that look alike, and what each one's tap does: a "+ Log" saves a meal
+ * on the spot, a chevron opens how much, and an arrow only fills the box.
+ * Verified against Food.tsx's handlers, not assumed. These pin the end of
+ * the row against the handler it calls, so a rewiring cannot leave the sign
+ * behind (§14bd).
  */
 describe("FoodSuggestionsDropdown — each row says what tapping it does", () => {
-  it("a local database match says Select, and only fills the input", () => {
+  const porridge = {
+    name: "Porridge",
+    serving: "1 bowl",
+    calories: 180,
+    protein: 6,
+    carbs: 30,
+    fat: 3,
+  };
+  const match = (suggestionsFill: boolean) => {
     const onSelectSuggestion = vi.fn();
     render(
       <FoodSuggestionsDropdown
-        suggestions={[
-          {
-            name: "Porridge",
-            serving: "1 bowl",
-            calories: 180,
-            protein: 6,
-            carbs: 30,
-            fat: 3,
-          } as any,
-        ]}
+        suggestions={[porridge]}
+        suggestionsFill={suggestionsFill}
         offResults={[]}
         pantryResults={[]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={onSelectSuggestion}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
+        onEditPantryPortion={vi.fn()}
         onLogManually={vi.fn()}
       />
     );
+    return onSelectSuggestion;
+  };
+  const logs = () => screen.queryByRole("button", { name: /^Log / });
+  const signs = () => ({
+    opens: document.querySelector(".lucide-chevron-right") !== null,
+    fills: document.querySelector(".lucide-arrow-up-left") !== null,
+  });
 
-    expect(screen.getByText("Select")).toBeInTheDocument();
-    expect(screen.queryByText("Log")).not.toBeInTheDocument();
-    // The portion and calorie detail the row already carried survives.
+  it("a food the app knows opens how much, and logs nothing by itself", () => {
+    const onSelectSuggestion = match(false);
+    expect(row("Porridge")).toHaveAccessibleName(/Choose portion$/);
+    expect(signs()).toEqual({ opens: true, fills: false });
+    expect(logs()).toBeNull();
     expect(screen.getByText(/1 bowl/)).toBeInTheDocument();
     expect(
       screen.getByText(new RegExp(`180 ${CALORIE_UNIT}`))
     ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("Porridge"));
-    expect(onSelectSuggestion).toHaveBeenCalledTimes(1);
+    fireEvent.click(row("Porridge"));
+    expect(onSelectSuggestion).toHaveBeenCalledWith(porridge);
   });
 
-  it("a pantry match says Log — it commits a meal, unlike its identical-looking neighbour", () => {
+  it("the same food in a longer meal only finishes the words", () => {
+    match(true);
+    expect(row("Porridge")).toHaveAccessibleName(/Fill in the box$/);
+    expect(signs()).toEqual({ opens: false, fills: true });
+    expect(logs()).toBeNull();
+  });
+
+  it("a saved food logs from its button, and its row changes how much", () => {
     const onSelectPantry = vi.fn();
+    const onEditPantryPortion = vi.fn();
     render(
       <FoodSuggestionsDropdown
         suggestions={[]}
         offResults={[]}
         pantryResults={[makePantry()]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={onSelectPantry}
+        onEditPantryPortion={onEditPantryPortion}
         onLogManually={vi.fn()}
       />
     );
-
-    expect(screen.getByText("Log")).toBeInTheDocument();
-    expect(screen.queryByText("Select")).not.toBeInTheDocument();
+    // Logging food is orange wherever it appears (Food10, Polish3 call 3).
+    expect(logs()).toHaveClass("text-nutrition-strong");
+    expect(signs()).toEqual({ opens: false, fills: false });
     expect(screen.getByText(/1 bowl/)).toBeInTheDocument();
     expect(
-      screen.getByText(new RegExp(`200 ${CALORIE_UNIT}`))
+      screen.getByText("Tap a food to change how much")
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Oats"));
+    fireEvent.click(row("Oats"));
+    expect(onEditPantryPortion).toHaveBeenCalledTimes(1);
+    expect(onSelectPantry).not.toHaveBeenCalled();
+    fireEvent.click(logs()!);
     expect(onSelectPantry).toHaveBeenCalledTimes(1);
   });
 
-  it("a database result says Choose portion, and no longer shows a Plus", () => {
-    /* The Plus icon was the one affordance pointing at the wrong
-       outcome: it reads "log this", but the tap opens the serving
-       drawer. Pinning its ABSENCE is the half that stops it coming
-       back alongside the label. */
+  it("an online result opens how much, and shows no plus", () => {
+    /* A plus reads "log this", but the tap opens the serving drawer. */
     renderOff([makeOff()]);
-
-    expect(screen.getByText("Choose portion")).toBeInTheDocument();
+    expect(row("Granola")).toHaveAccessibleName(/Choose portion$/);
     expect(document.querySelector(".lucide-plus")).toBeNull();
+    expect(signs().opens).toBe(true);
     expect(
       screen.getByText(new RegExp(`400 ${CALORIE_UNIT}`))
     ).toBeInTheDocument();
     expect(screen.getByText(/per 100g/)).toBeInTheDocument();
   });
 
-  it("a Quick Add row says Log, but an EXAMPLE row says Select", () => {
+  it("a food to log again logs, but an EXAMPLE only fills the box", () => {
     /* handleQuickMealAdd returns early with setNlInput for an example
-       item — the same section renders both, so one label for the
-       section would be wrong half the time. */
+       item — the same section renders both. */
     renderQuickAdd({ items: [makeItem()], asExamples: false });
-    expect(screen.getByText("Log")).toBeInTheDocument();
+    expect(logs()).not.toBeNull();
     expect(screen.getByText(/1 bowl/)).toBeInTheDocument();
 
     cleanup();
 
     /* makeItem() builds its object field-by-field rather than
        spreading, so `example` has to be set on the result. */
-    renderQuickAdd({
-      items: [{ ...makeItem(), example: true }],
-      asExamples: true,
-    });
-    expect(screen.getByText("Select")).toBeInTheDocument();
-    expect(screen.queryByText("Log")).not.toBeInTheDocument();
-  });
-
-  /* Logging food is orange wherever it appears (Food10, Polish3 call 3):
-     a row that logs says so in the food colour, and a row that only
-     fills the box stays grey. */
-  it("says Log in the food colour, and Select in the row's grey", () => {
-    renderQuickAdd({ items: [makeItem()], asExamples: false });
-    expect(screen.getByText("Log")).toHaveClass("text-nutrition-strong");
-    cleanup();
-    renderQuickAdd({
-      items: [{ ...makeItem(), example: true }],
-      asExamples: true,
-    });
-    expect(screen.getByText("Select")).toHaveClass("text-muted-foreground");
+    const example = { ...makeItem(), example: true };
+    const section = renderQuickAdd({ items: [example], asExamples: true });
+    expect(logs()).toBeNull();
+    expect(signs().fills).toBe(true);
+    expect(screen.queryByText("Tap a food to change how much")).toBeNull();
+    fireEvent.click(row("Oats"));
+    expect(section.onAdd).toHaveBeenCalledWith(example);
+    expect(section.onEditPortion).not.toHaveBeenCalled();
   });
 });
 
@@ -652,11 +661,10 @@ describe("FoodSuggestionsDropdown — the Open Food Facts credit", () => {
         ]}
         offResults={[]}
         pantryResults={[makePantry({ name: "Greek yoghurt" })]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
+        onEditPantryPortion={vi.fn()}
         onLogManually={vi.fn()}
       />
     );
@@ -668,8 +676,8 @@ describe("FoodSuggestionsDropdown — the Open Food Facts credit", () => {
   });
 });
 
-describe("FoodSuggestionsDropdown — recipes and My foods & recipes", () => {
-  it("labels recipe rows and wires the pantry portion edit button", () => {
+describe("FoodSuggestionsDropdown — recipes and My foods and recipes", () => {
+  it("labels recipe rows, and opens how much from the row", () => {
     const onEditPantryPortion = vi.fn();
     const chilli = makePantry({
       id: "chilli",
@@ -682,8 +690,6 @@ describe("FoodSuggestionsDropdown — recipes and My foods & recipes", () => {
         suggestions={[]}
         offResults={[]}
         pantryResults={[chilli]}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
@@ -693,12 +699,12 @@ describe("FoodSuggestionsDropdown — recipes and My foods & recipes", () => {
     );
     expect(screen.getByText(/Recipe · 1 serving/)).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "Change portion for Beef chilli" })
+      screen.getByRole("button", { name: /^Beef chilli\b.*Change how much$/ })
     );
     expect(onEditPantryPortion).toHaveBeenCalledWith(chilli);
   });
 
-  it("places My foods & recipes above Quick add when onOpenMyFoods is supplied", () => {
+  it("places My foods and recipes above Quick add when onOpenMyFoods is supplied", () => {
     const onOpenMyFoods = vi.fn();
     render(
       <FoodSuggestionsDropdown
@@ -710,19 +716,19 @@ describe("FoodSuggestionsDropdown — recipes and My foods & recipes", () => {
           asExamples: false,
           adding: null,
           onAdd: vi.fn(),
+          onEditPortion: vi.fn(),
         }}
-        offEmpty={false}
-        offSearchQuery={null}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
+        onEditPantryPortion={vi.fn()}
         onOpenMyFoods={onOpenMyFoods}
         onLogManually={vi.fn()}
       />
     );
     const buttons = screen.getAllByRole("button");
     const myFoodsBtn = screen.getByRole("button", {
-      name: /My foods & recipes/i,
+      name: /My foods and recipes/i,
     });
     const quickAddBtn = screen.getByRole("button", {
       name: /^Quick add\b/,
@@ -736,48 +742,103 @@ describe("FoodSuggestionsDropdown — recipes and My foods & recipes", () => {
   });
 });
 
-describe("FoodSuggestionsDropdown — the online search failed", () => {
+describe("FoodSuggestionsDropdown: the online search", () => {
   const show = (
-    offFailure: "failed" | "retrying",
-    pantryResults: PantrySuggestion[],
-    onRetryOff = vi.fn()
+    state: OnlineSearch["state"],
+    over: { offResults?: OFFResult[]; pantryResults?: PantrySuggestion[] } = {}
   ) => {
+    const onSearch = vi.fn();
+    const onLogManually = vi.fn();
     render(
       <FoodSuggestionsDropdown
         suggestions={[]}
         offResults={[]}
-        pantryResults={pantryResults}
-        offFailure={offFailure}
-        onRetryOff={onRetryOff}
-        offEmpty={false}
-        offSearchQuery="oats"
+        pantryResults={[]}
+        online={{ query: "hobnobs", state, onSearch }}
         onSelectSuggestion={vi.fn()}
         onSelectOff={vi.fn()}
         onSelectPantry={vi.fn()}
+        onEditPantryPortion={vi.fn()}
+        onLogManually={onLogManually}
+        {...over}
+      />
+    );
+    return { onSearch, onLogManually };
+  };
+
+  it("is offered under the foods found, and asks only when it is tapped", () => {
+    const { onSearch } = show("ready", { pantryResults: [makePantry()] });
+    expect(screen.getByText("Oats")).toBeInTheDocument();
+    expect(onSearch).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Search online for “hobnobs”" })
+    );
+    expect(onSearch).toHaveBeenCalledOnce();
+  });
+
+  it("says it is searching, and does not ask twice", () => {
+    const { onSearch } = show("searching");
+    const button = screen.getByRole("button", { name: "Searching online…" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    // Disabled for real, it would drop the focus and close the list.
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(onSearch).not.toHaveBeenCalled();
+  });
+
+  it("gives way to what it found", () => {
+    show("found", { offResults: [makeOff({ name: "Hobnobs" })] });
+    expect(screen.getByText("Hobnobs")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /search online/i })).toBeNull();
+  });
+
+  it("says when nothing was found, with the form as the way on", () => {
+    const { onLogManually } = show("none");
+    expect(screen.getByText("No matches online")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Log manually/ }));
+    expect(onLogManually).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["failed", "Couldn’t search online."],
+    ["busy", "Too many searches. Try again in a minute."],
+  ] as const)("%s is said in words, with both ways on", (state, words) => {
+    const { onSearch, onLogManually } = show(state);
+    expect(screen.getByText(words)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onSearch).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Log manually" }));
+    expect(onLogManually).toHaveBeenCalledOnce();
+  });
+});
+
+describe("FoodSuggestionsDropdown: a meal the phone can read", () => {
+  it("is offered to be logged, with its calories", () => {
+    /* The list said "No matches found" over "beans on toast", which Send
+       logged. */
+    const onLogTyped = vi.fn();
+    render(
+      <FoodSuggestionsDropdown
+        suggestions={[]}
+        offResults={[]}
+        pantryResults={[]}
+        typedMeal={{ name: "Beans, Toast", calories: 242 }}
+        onLogTyped={onLogTyped}
+        online={{ query: "beans on toast", state: "ready", onSearch: vi.fn() }}
+        onSelectSuggestion={vi.fn()}
+        onSelectOff={vi.fn()}
+        onSelectPantry={vi.fn()}
+        onEditPantryPortion={vi.fn()}
         onLogManually={vi.fn()}
       />
     );
-    return onRetryOff;
-  };
-
-  it("says so under the foods it found, with Retry", () => {
-    const onRetryOff = show("failed", [makePantry()]);
-    expect(screen.getByText("Oats")).toBeInTheDocument();
+    expect(screen.queryByText(/no matches/i)).toBeNull();
     expect(
-      screen.getByText("Couldn’t search online for more.")
+      screen.getByText(new RegExp(`242 ${CALORIE_UNIT}`))
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(onRetryOff).toHaveBeenCalledOnce();
-  });
-
-  it("holds Retry while it is searching again", () => {
-    show("retrying", [makePantry()]);
-    expect(screen.getByText("Searching online…")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Retry" })).toBeDisabled();
-  });
-
-  it("leaves it to the page's toast when no foods were found", () => {
-    show("failed", []);
-    expect(screen.queryByText("Couldn’t search online for more.")).toBeNull();
+    // Words read back, with one thing to do: no button round the words.
+    expect(screen.getByText("Beans, Toast").closest("button")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Log Beans, Toast" }));
+    expect(onLogTyped).toHaveBeenCalledOnce();
   });
 });

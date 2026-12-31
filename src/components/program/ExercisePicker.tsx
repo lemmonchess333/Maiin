@@ -1,3 +1,9 @@
+import { cn } from "@/lib/utils";
+import {
+  FIELD_EDGE,
+  FIELD_FOCUS_RING,
+  PRESS_ROUND,
+} from "@/components/ui/buttonClasses";
 import {
   DURATION_BASE,
   DURATION_SLOW,
@@ -13,7 +19,6 @@ import {
   useCallback,
   useDeferredValue,
   memo,
-  Fragment,
   Suspense,
 } from "react";
 import { createPortal } from "react-dom";
@@ -24,22 +29,25 @@ import { lazyRetry } from "@/lib/lazyRetry";
 import { Spinner } from "@/components/ui/Spinner";
 import { EXERCISE_CATEGORIES, getExercisesByCategory } from "@/lib/exercises";
 import type { Exercise } from "@/lib/exercises";
-import { cn } from "@/lib/utils";
-import { THEME } from "@/lib/theme";
 import { Search, X, Plus, Check, ArrowLeftRight, Pencil } from "lucide-react";
 import { m, AnimatePresence } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { haptic } from "@/lib/haptic";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
+import PickedTray from "@/components/program/PickedTray";
 import { useWorkouts } from "@/hooks/useWorkouts";
+import { recentExercises } from "@/lib/recentExercises";
 import { useUidForStorageKey } from "@/lib/auth";
 import {
+  CUSTOM_EXERCISES_MAX,
   isCustomExerciseId,
   useCustomExercises,
   type CustomExercise,
 } from "@/lib/customExercises";
-import SectionLabel from "@/components/ui/SectionLabel";
+import SectionHeading from "@/components/ui/SectionHeading";
+import { FilterChip } from "@/components/ui/FilterChip";
+import { SelectPlate } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import { toast } from "@/lib/toast";
@@ -56,12 +64,15 @@ const EQUIPMENT_FILTERS = [
   { label: "Bodyweight", match: "Bodyweight" },
 ] as const;
 type EquipmentFilterLabel = (typeof EQUIPMENT_FILTERS)[number]["label"];
+const EQUIPMENT_LABELS = EQUIPMENT_FILTERS.map(({ label }) => label);
 const ExerciseFormContent = lazyRetry(
   () => import("@/components/ExerciseFormContent")
 );
 const CreateExerciseSheet = lazyRetry(
   () => import("@/components/program/CreateExerciseSheet")
 );
+
+const CLEARED_TOAST_ID = "picker-selection-cleared";
 
 function initialCategoryFor(exerciseId?: string): string {
   return (
@@ -153,6 +164,8 @@ export default function ExercisePicker({
   }>({ open: false });
   const navigate = useNavigate();
   const searchRef = useRef<HTMLInputElement>(null);
+  /** "Selection cleared" is up, with its Undo. */
+  const clearedToast = useRef(false);
   const progressPromptRef = useRef<HTMLParagraphElement>(null);
   const progressActionRef = useRef<HTMLButtonElement>(null);
   const hadProgressPrompt = useRef(false);
@@ -180,6 +193,15 @@ export default function ExercisePicker({
 
   useEffect(() => {
     if (open) searchRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  /* Its Undo is for the picks of this opening, so it goes with the picker. */
+  useEffect(() => {
+    if (!open) return;
+    return () => {
+      if (clearedToast.current) toast.dismiss(CLEARED_TOAST_ID);
+      clearedToast.current = false;
+    };
   }, [open]);
 
   useEffect(() => {
@@ -232,49 +254,98 @@ export default function ExercisePicker({
 
   /* Recently used — the modern-picker feature (Hevy/Strong): the six
      most recent distinct exercises from logged workouts lead the list
-     when browsing All. workouts arrive newest-first. */
+     when browsing All. */
   const { workouts } = useWorkouts();
-  const recentExercises = useMemo(() => {
-    const seen = new Set<string>();
-    const out: Exercise[] = [];
-    for (const w of workouts) {
-      for (const ex of w.exercises) {
-        if (seen.has(ex.exerciseId)) continue;
-        seen.add(ex.exerciseId);
-        const meta = allExercises.find((e) => e.id === ex.exerciseId);
-        if (meta) out.push(meta);
-        if (out.length >= 6) return out;
-      }
-    }
-    return out;
-  }, [workouts, allExercises]);
+  const recent = useMemo(
+    () => recentExercises(workouts, allExercises, 6),
+    [workouts, allExercises]
+  );
 
-  const sections = useMemo<PickerSection[]>(() => {
-    const all: PickerSection = {
-      id: "all",
-      title: normalizedSearchQuery
-        ? `Results · ${filteredExercises.length}`
-        : `${selectedCategory === "All" ? "All" : selectedCategory} · ${filteredExercises.length} exercises`,
-      rows: filteredExercises,
-    };
-    const browsingAll =
-      !normalizedSearchQuery &&
-      selectedCategory === "All" &&
-      selectedEquipment === "Any kit";
-    return browsingAll && recentExercises.length > 0
-      ? [{ id: "recent", title: "Recent", rows: recentExercises }, all]
-      : [all];
-  }, [
-    filteredExercises,
-    normalizedSearchQuery,
-    recentExercises,
-    selectedCategory,
-    selectedEquipment,
-  ]);
+  /* What a replacement most often is: the same muscle, and a compound for a
+     compound. The group's whole list, in catalogue order, asked the person
+     to find it. */
+  const current = pickAction
+    ? allExercises.find((e) => e.id === currentExerciseId)
+    : undefined;
+  const browsing =
+    !normalizedSearchQuery &&
+    selectedEquipment === "Any kit" &&
+    selectedCategory === initialCategoryFor(currentExerciseId);
+  const closest = useMemo(() => {
+    if (!current || !browsing) return [];
+    /* The catalogue's own equal swaps, then a compound for a compound. */
+    const score = (e: Exercise) =>
+      (current.alternatives?.includes(e.id) ? 2 : 0) +
+      (e.mechanic === current.mechanic ? 1 : 0);
+    return allExercises
+      .filter(
+        (e) =>
+          e.id !== current.id &&
+          (e.muscleGroup === current.muscleGroup ||
+            current.alternatives?.includes(e.id))
+      )
+      .sort((a, b) => score(b) - score(a))
+      .slice(0, 4);
+  }, [allExercises, browsing, current]);
+  /* The exercise being replaced is named by the sheet and is not offered as
+     its own replacement; a search still finds it, marked "Current". */
+  const listed = useMemo(() => {
+    if (!current || normalizedSearchQuery) return filteredExercises;
+    const above = new Set(closest.map((e) => e.id));
+    return filteredExercises.filter(
+      (e) => e.id !== current.id && !above.has(e.id)
+    );
+  }, [closest, current, filteredExercises, normalizedSearchQuery]);
 
-  const newlySelectedCount = useMemo(() => {
-    return [...selectedIds].filter((id) => !preExistingIds.has(id)).length;
-  }, [selectedIds, preExistingIds]);
+  const sections = useMemo<PickerSection[]>(
+    () =>
+      [
+        {
+          id: "recent",
+          title: "Recent",
+          rows:
+            !normalizedSearchQuery &&
+            selectedCategory === "All" &&
+            selectedEquipment === "Any kit"
+              ? recent.filter((e) => e.id !== current?.id)
+              : [],
+        },
+        {
+          id: "closest",
+          title: `Closest to ${current?.name ?? ""}`,
+          rows: closest,
+        },
+        {
+          id: "all",
+          title: normalizedSearchQuery
+            ? listed.length === 1
+              ? "1 result"
+              : `${listed.length} results`
+            : `${selectedCategory === "All" ? "All exercises" : selectedCategory} (${listed.length})`,
+          rows: listed,
+        },
+      ].filter((section) => section.rows.length > 0),
+    [
+      closest,
+      current,
+      listed,
+      normalizedSearchQuery,
+      recent,
+      selectedCategory,
+      selectedEquipment,
+    ]
+  );
+
+  /* In the order they were ticked: the tray shows them so, and they are
+     added so. */
+  const picked = useMemo(() => {
+    const byId = new Map(allExercises.map((e) => [e.id, e]));
+    return [...selectedIds].flatMap((id) => {
+      const exercise = preExistingIds.has(id) ? undefined : byId.get(id);
+      return exercise ? [exercise] : [];
+    });
+  }, [allExercises, selectedIds, preExistingIds]);
+  const newlySelectedCount = picked.length;
   const batchCount =
     saving && selectedIds.size > 0 ? pendingCount : newlySelectedCount;
 
@@ -341,13 +412,14 @@ export default function ExercisePicker({
   );
   const toggleRow = useLatestCallback(toggleSelection);
 
-  const handleAddSelected = async (includeId?: string) => {
+  const handleAddSelected = async (include?: Exercise) => {
     if (savingRef.current) return;
-    const newlySelected = allExercises.filter(
-      (e) =>
-        (selectedIds.has(e.id) || e.id === includeId) &&
-        !preExistingIds.has(e.id)
-    );
+    const newlySelected =
+      include &&
+      !preExistingIds.has(include.id) &&
+      !picked.some((e) => e.id === include.id)
+        ? [...picked, include]
+        : picked;
     if (newlySelected.length === 0) {
       onClose();
       return;
@@ -436,10 +508,51 @@ export default function ExercisePicker({
     navigate(`/history/exercise/${encodeURIComponent(name)}`);
   };
 
-  const cancelSearch = () => {
-    setSearchQuery("");
-    searchRef.current?.blur();
+  /* Close asks before it drops two picks or more, so this gives them back:
+     it is one tap, beside the list. */
+  const clearSelection = () => {
+    haptic("light");
+    setShowDiscardConfirm(false);
+    setSelectedIds(new Set());
+    if (newlySelectedCount < 2) return;
+    const cleared = selectedIds;
+    clearedToast.current = true;
+    toast("Selection cleared", {
+      id: CLEARED_TOAST_ID,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (savingRef.current) return;
+          haptic("light");
+          setSelectedIds((prev) => new Set([...cleared, ...prev]));
+        },
+      },
+    });
   };
+
+  const clearSearch = () => {
+    setSearchQuery("");
+    searchRef.current?.focus({ preventScroll: true });
+  };
+
+  /* Said when nothing matches. The kit stays on through a search, so it can
+     be what hides an exercise the library has: it is named, and a copy of
+     that exercise is not offered. */
+  const inLibrary = allExercises.find(
+    (e) => e.name.toLowerCase() === normalizedSearchQuery
+  );
+  const canCreate = allowCustom && !inLibrary;
+  const kitHides =
+    selectedEquipment !== "Any kit" &&
+    inLibrary?.equipment !==
+      EQUIPMENT_FILTERS.find((item) => item.label === selectedEquipment)?.match;
+  const nothingFound = kitHides
+    ? `The kit is set to ${selectedEquipment}. Try Any kit${canCreate ? ", or create it as a custom exercise" : ""}`
+    : canCreate
+      ? "Try a different search term or create it as a custom exercise"
+      : selectedCategory !== "All"
+        ? "Try a different search term or muscle group"
+        : "Try a different search term";
 
   return createPortal(
     <AnimatePresence>
@@ -536,9 +649,10 @@ export default function ExercisePicker({
               )}
             </AnimatePresence>
 
-            {/* Search bar */}
-            <div className="px-4 pb-2 flex items-center gap-2">
-              <div className="relative flex-1">
+            {/* The search, and the kit beside it: as a row of chips the kit
+                took a row from the list. The two part at large text. */}
+            <div className="px-4 pb-2 flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[min(100%,9rem)] flex-1">
                 <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input
                   ref={searchRef}
@@ -553,82 +667,51 @@ export default function ExercisePicker({
                   }}
                   placeholder="Search exercises…"
                   aria-label="Search exercises"
-                  className="w-full pl-9 pr-4 h-11 text-sm text-foreground placeholder:text-muted-foreground bg-muted rounded-xl border-none focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className={cn(
+                    "h-[44px] w-full text-ellipsis rounded-xl bg-card pl-9 text-base text-foreground placeholder:text-muted-foreground dark:border-transparent dark:bg-muted",
+                    searchQuery ? "pr-11" : "pr-2",
+                    FIELD_EDGE,
+                    FIELD_FOCUS_RING
+                  )}
                 />
-              </div>
-              <AnimatePresence>
                 {searchQuery && (
-                  <m.div
-                    data-motion-driven
-                    initial={motionSafe({ opacity: 0, width: 0 })}
-                    animate={{ opacity: 1, width: "auto" }}
-                    exit={motionSafe({ opacity: 0, width: 0 })}
-                    transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
-                    className="shrink-0 overflow-hidden"
-                  >
-                    <Button variant="ghost" onClick={cancelSearch}>
-                      Cancel
-                    </Button>
-                  </m.div>
+                  <IconButton
+                    aria-label="Clear search"
+                    icon={<X className="size-4" />}
+                    onClick={clearSearch}
+                    className="absolute inset-y-0 right-0 text-muted-foreground"
+                  />
                 )}
-              </AnimatePresence>
+              </div>
+              {/* It narrows a search too, so it stays up through one. */}
+              <SelectPlate
+                aria-label="Filter by equipment"
+                value={selectedEquipment}
+                options={EQUIPMENT_LABELS}
+                onChange={setSelectedEquipment}
+                filled={selectedEquipment !== "Any kit"}
+              />
             </div>
 
             {/* Filter pills */}
             <div
               data-no-page-swipe
-              className="flex overflow-x-auto gap-2 px-4 pb-2"
+              className="flex shrink-0 overflow-x-auto gap-2 px-4 pb-2"
               style={{ scrollbarWidth: "none" }}
             >
               {ALL_CATEGORIES.map((cat) => (
-                <button
-                  type="button"
+                <FilterChip
                   key={cat}
+                  picked={selectedCategory === cat}
+                  ticked
                   onClick={() => setSelectedCategory(cat)}
-                  aria-pressed={selectedCategory === cat}
-                  className={cn(
-                    "h-11 px-4 rounded-full text-small whitespace-nowrap transition-colors shrink-0",
-                    selectedCategory === cat
-                      ? "font-semibold text-segment-selected-foreground bg-segment-selected"
-                      : "font-medium bg-muted text-muted-foreground"
-                  )}
                 >
                   {cat}
-                </button>
+                </FilterChip>
               ))}
             </div>
 
-            {/* Equipment filter chips */}
-            <div
-              role="group"
-              aria-label="Filter by equipment"
-              data-no-page-swipe
-              className="flex overflow-x-auto gap-2 px-4 pb-2"
-              style={{ scrollbarWidth: "none" }}
-            >
-              {EQUIPMENT_FILTERS.map(({ label }) => (
-                <Button
-                  variant="outline"
-                  size="md"
-                  key={label}
-                  onClick={() => setSelectedEquipment(label)}
-                  aria-pressed={selectedEquipment === label}
-                  className={cn(
-                    "min-h-11 rounded-full px-3.5 text-xs whitespace-nowrap shrink-0",
-                    selectedEquipment === label
-                      ? "font-semibold border-transparent bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90"
-                      : "font-medium text-muted-foreground"
-                  )}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-
-            {/* Exercise list — card rows (lift-arc redesign): anatomy
-                tile per category, tokenized lifting-tint selection,
-                Recent section first when browsing All. */}
-            <div className="flex-1 overflow-y-auto min-h-0 px-4 pb-28">
+            <div className="flex-1 space-y-4 overflow-y-auto min-h-0 px-4 pb-28 pt-2">
               <PickerSections
                 sections={sections}
                 isSelected={isSelected}
@@ -642,6 +725,8 @@ export default function ExercisePicker({
                 onPick={pickRow}
                 onToggle={toggleRow}
                 onOpen={setDetail}
+                canClear={newlySelectedCount > 0 && !saving}
+                onClear={pickAction ? undefined : clearSelection}
               />
               {filteredExercises.length === 0 && (
                 <div className="space-y-3">
@@ -650,13 +735,9 @@ export default function ExercisePicker({
                     drawIn={false}
                     icon={Search}
                     headline="No exercises found"
-                    sub={
-                      allowCustom
-                        ? "Try a different search term or create it as a custom exercise"
-                        : "Try a different search term or equipment filter"
-                    }
+                    sub={nothingFound}
                   />
-                  {allowCustom && (
+                  {canCreate && (
                     <Button
                       variant="secondary"
                       fullWidth
@@ -689,6 +770,11 @@ export default function ExercisePicker({
                   transition={SPRING_SNAP}
                   className="px-4 pt-4 pb-[calc(1rem+var(--safe-bottom))] border-t border-border"
                 >
+                  <PickedTray
+                    picked={picked}
+                    onRemove={toggleRow}
+                    disabled={saving}
+                  />
                   <Button
                     variant="primary"
                     fullWidth
@@ -792,7 +878,7 @@ export default function ExercisePicker({
                             if (preExistingIds.has(detail.id)) {
                               toggleSelection(detail.id);
                             } else {
-                              void handleAddSelected(detail.id);
+                              void handleAddSelected(detail);
                             }
                             return;
                           }
@@ -860,6 +946,10 @@ export default function ExercisePicker({
                 defaultCategory={
                   selectedCategory === "All" ? undefined : selectedCategory
                 }
+                full={
+                  !creatorState.editing &&
+                  customExercises.length >= CUSTOM_EXERCISES_MAX
+                }
                 onSave={(input) => {
                   if (creatorState.editing) {
                     return updateCustom(creatorState.editing.id, input);
@@ -921,7 +1011,9 @@ function firstRows(sections: PickerSection[]): PickerSection[] {
   });
 }
 
-/** The picker's list: Recent leads when browsing All.
+/** The picker's list: one card of rows a section, as every list in the app
+ *  is; each row was a card of its own. Recent leads when browsing All, and
+ *  what stands closest leads a swap.
  *
  *  The library is over 150 rows. The sheet opens on the first of them and
  *  the rest follow once it is up, and a letter typed shows in the field
@@ -935,6 +1027,8 @@ function PickerSections({
   onPick,
   onToggle,
   onOpen,
+  canClear,
+  onClear,
 }: {
   sections: PickerSection[];
   isSelected: (id: string) => boolean;
@@ -945,12 +1039,48 @@ function PickerSections({
   onPick: (exercise: Exercise) => void;
   onToggle: (id: string) => void;
   onOpen: (exercise: Exercise) => void;
+  /** A tick has been made here. Its room beside the first heading is kept
+   *  without one, so the first tick does not move the list. */
+  canClear: boolean;
+  /** Takes every tick made here off again; absent in a swap. */
+  onClear?: () => void;
 }) {
   const drawn = useDeferredValue(sections, firstRows(sections));
-  return drawn.map((section) => (
-    <Fragment key={section.id}>
-      <SectionLabel className="pt-1 pb-2">{section.title}</SectionLabel>
-      <div className={cn("space-y-2", section.id === "recent" && "mb-4")}>
+  const first = useRef<HTMLElement>(null);
+  return drawn.map((section, i) => (
+    <section
+      key={section.id}
+      ref={i === 0 ? first : undefined}
+      tabIndex={i === 0 ? -1 : undefined}
+      aria-label={i === 0 ? section.title : undefined}
+      className="space-y-2"
+    >
+      <SectionHeading
+        size="compact"
+        action={
+          i === 0 && onClear ? (
+            /* Above the card of rows, which paints over the foot of its
+               tap area otherwise and took the tap. */
+            <button
+              type="button"
+              onClick={(e) => {
+                /* The button goes with the last tick. A keyboard on it is
+                   handed the list, not dropped to the top of the page. */
+                if (e.currentTarget === document.activeElement)
+                  first.current?.focus({ preventScroll: true });
+                onClear();
+              }}
+              style={{ visibility: canClear ? undefined : "hidden" }}
+              className="relative z-[1] rounded-md text-sm font-semibold text-muted-foreground before:absolute before:inset-x-0 before:-inset-y-[12px] before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              Clear selection
+            </button>
+          ) : undefined
+        }
+      >
+        {section.title}
+      </SectionHeading>
+      <div className="@container overflow-hidden rounded-xl bg-card surface-flat">
         {section.rows.map((exercise) => (
           <ExerciseRow
             key={exercise.id}
@@ -965,14 +1095,14 @@ function PickerSections({
           />
         ))}
       </div>
-    </Fragment>
+    </section>
   ));
 }
 
 /** One picker row: the exercise's picture (`ExerciseThumb`, as on Train's
  *  list, so the drawing where there is one and the category's muscles
- *  where there is not), name and meta, and a lifting-tinted selection
- *  state. Tapping the picture or the name opens the exercise's form. With
+ *  where there is not), name and meta, and a circle that fills once
+ *  it is picked. Tapping the picture or the name opens the exercise's form. With
  *  a `pickAction` the circle does that action rather than ticking. */
 const ExerciseRow = memo(function ExerciseRow({
   exercise,
@@ -997,10 +1127,8 @@ const ExerciseRow = memo(function ExerciseRow({
   return (
     <div
       className={cn(
-        "ds-cv-exercise-row w-full flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl border transition-colors min-h-[64px]",
-        isSelected
-          ? "bg-lifting/8 border-lifting/40"
-          : "bg-card border-border/40 surface-flat dark:border-transparent"
+        "ds-cv-exercise-row row-divider flex min-h-[64px] w-full items-center gap-2 py-1.5 pl-3 pr-1.5 [--row-start:4.5rem]",
+        isSelected && "bg-lifting/15"
       )}
     >
       {/* Body → detail sheet (owner request 2026-09-02: tap to SEE it). */}
@@ -1010,21 +1138,25 @@ const ExerciseRow = memo(function ExerciseRow({
         aria-label={`${exercise.name} details`}
         className="flex-1 min-w-0 flex items-center gap-3 text-left min-h-[44px] active:opacity-80"
       >
-        <ExerciseThumb exerciseId={exercise.id} />
+        {/* At the largest text sizes the name needs the picture's room: it
+            was squeezed to nothing between the picture and the circle. */}
+        <span className="shrink-0 @max-[11rem]:hidden">
+          <ExerciseThumb exerciseId={exercise.id} />
+        </span>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-foreground truncate">
+          <p className="line-clamp-3 text-balance text-sm font-semibold text-foreground">
             {exercise.name}
           </p>
-          <p className="text-micro text-muted-foreground truncate mt-0.5">
+          <p className="line-clamp-2 text-xs text-muted-foreground">
             {exercise.muscleGroup} · {exercise.equipment}
           </p>
         </div>
       </button>
       {/* Trailing circle → select/unselect. Keeps the checkbox role the
           batch-add flow is built on; the 44px target is the button, the
-          32px circle is its visual. */}
+          32px circle is its visual; both in px, so larger text is the name's. */}
       {isCurrent ? (
-        <span className="w-16 shrink-0 text-center text-micro font-semibold text-muted-foreground">
+        <span className="w-16 shrink-0 text-center text-xs font-medium text-muted-foreground">
           Current
         </span>
       ) : pickAction ? (
@@ -1032,10 +1164,13 @@ const ExerciseRow = memo(function ExerciseRow({
           type="button"
           aria-label={`${pickAction}: ${exercise.name}`}
           onClick={() => onPick(exercise)}
-          className="size-11 shrink-0 flex items-center justify-center rounded-full active:scale-[0.97] transition-transform"
+          className={cn(
+            "size-[44px] shrink-0 flex items-center justify-center rounded-full",
+            PRESS_ROUND
+          )}
         >
-          <span className="size-8 rounded-full border-[1.5px] border-border flex items-center justify-center">
-            <ArrowLeftRight className="size-4 text-muted-foreground" />
+          <span className="flex size-[32px] items-center justify-center rounded-full bg-muted dark:border-[1.5px] dark:border-control-edge dark:bg-transparent">
+            <ArrowLeftRight className="size-[16px] text-foreground" />
           </span>
         </button>
       ) : (
@@ -1046,18 +1181,18 @@ const ExerciseRow = memo(function ExerciseRow({
           aria-label={exercise.name}
           onClick={() => onToggle(exercise.id)}
           disabled={isRemoving}
-          className="size-11 shrink-0 flex items-center justify-center rounded-full active:scale-[0.97] transition-transform"
+          className={cn(
+            "size-[44px] shrink-0 flex items-center justify-center rounded-full",
+            PRESS_ROUND
+          )}
         >
           {isSelected ? (
-            <span
-              className="size-8 rounded-full flex items-center justify-center"
-              style={{ backgroundColor: THEME.lifting }}
-            >
-              <Check className="size-4 text-white" />
+            <span className="flex size-[32px] items-center justify-center rounded-full bg-lifting-fill text-white">
+              <Check className="size-[16px]" strokeWidth={3} />
             </span>
           ) : (
-            <span className="size-8 rounded-full border-[1.5px] border-border flex items-center justify-center">
-              <Plus className="size-4 text-muted-foreground" />
+            <span className="flex size-[32px] items-center justify-center rounded-full bg-muted dark:border-[1.5px] dark:border-control-edge dark:bg-transparent">
+              <Plus className="size-[16px] text-foreground" />
             </span>
           )}
         </button>

@@ -17,7 +17,7 @@
  *     title row.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { useState } from "react";
+import { Activity, useState } from "react";
 import {
   render,
   screen,
@@ -269,6 +269,29 @@ describe("BottomSheet — keyboard avoidance", () => {
     const el = sheetEl();
     expect(el.style.bottom).toBe("");
     expect(el.style.maxHeight).toBe("");
+  });
+});
+
+describe("BottomSheet — on a tab that is kept but hidden", () => {
+  it("leaves the next page clear, and is itself again on the way back", async () => {
+    const page = (mode: "visible" | "hidden", open: boolean) => (
+      <Activity mode={mode}>
+        <BottomSheet open={open} onOpenChange={() => {}} title="Quick start">
+          <p>Empty workout</p>
+        </BottomSheet>
+      </Activity>
+    );
+    const view = render(page("visible", true));
+    expect(screen.getByText("Empty workout")).toBeInTheDocument();
+    view.rerender(page("hidden", true));
+    await waitFor(() =>
+      expect(screen.queryByText("Empty workout")).not.toBeInTheDocument()
+    );
+    view.rerender(page("visible", false));
+    await act(async () => {});
+    expect(screen.queryByText("Empty workout")).not.toBeInTheDocument();
+    view.rerender(page("visible", true));
+    expect(await screen.findByText("Empty workout")).toBeInTheDocument();
   });
 });
 

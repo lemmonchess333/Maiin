@@ -21,7 +21,10 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 import ShoesManager from "../ShoesManager";
+import { Timestamp } from "firebase/firestore";
 import { toast } from "@/lib/toast";
+import { savedRunDoc } from "@/test/sessionFixtures";
+import { parseLocalDate } from "@/lib/dateHelpers";
 import {
   failNextFirestore,
   readDoc,
@@ -125,12 +128,17 @@ it("refuses a replace-at below the floor, and writes nothing", async () => {
   await screen.findByText("No shoes added yet");
   openAddForm("Pegasus 41", "-100");
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() =>
-    expect(toast.error).toHaveBeenCalledWith(
-      "Replace at needs to be at least 50 km."
-    )
+  // Under the field it is about, and gone once the figure is changed.
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Enter at least 50 km."
   );
+  expect(screen.getByLabelText("Replace at")).toBeInvalid();
+  expect(toast.error).not.toHaveBeenCalled();
   expect(addedShoes()).toEqual([]);
+  fireEvent.change(screen.getByLabelText("Replace at"), {
+    target: { value: "500" },
+  });
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("writes one shoe for a double tap on Save", async () => {
@@ -174,4 +182,74 @@ it("requires confirmation before retiring and reports a rejected retireShoe writ
     )
   );
   expect(unfiredFailures()).toEqual([]);
+});
+
+it("brings a retired pair back into use, and says it can when retiring", async () => {
+  seedFirestore({
+    "users/u1/shoes/a": {
+      name: "Pegasus 41",
+      brand: "Nike",
+      retired: true,
+      totalKm: 412.4,
+      maxKm: 600,
+    },
+  });
+  render(<ShoesManager />);
+  const row = (await screen.findByText("Pegasus 41")).closest("li")!;
+  expect(row).toHaveTextContent("412 km");
+  failNextFirestore("updateDoc", { code: "unavailable" });
+  fireEvent.click(screen.getByRole("button", { name: "Use Pegasus 41 again" }));
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      "Couldn’t bring the shoe back. Try again."
+    )
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Use Pegasus 41 again" }));
+  expect(await screen.findByTitle("Retire shoe")).toBeInTheDocument();
+  expect(readDoc("users/u1/shoes/a")).toMatchObject({
+    retired: false,
+    totalKm: 412.4,
+  });
+  expect(screen.queryByText("Retired")).toBeNull();
+  fireEvent.click(screen.getByTitle("Retire shoe"));
+  expect(
+    within(screen.getByRole("alertdialog")).getByText(
+      /You can use them again whenever you like/
+    )
+  ).toBeInTheDocument();
+});
+
+it.each([
+  [
+    2,
+    "Recalculated mileage from 1 run. 2 older runs had no shoe saved, so they weren’t counted.",
+  ],
+  [
+    1,
+    "Recalculated mileage from 1 run. 1 older run had no shoe saved, so it wasn’t counted.",
+  ],
+  [0, "Recalculated mileage from 1 run."],
+])("says which runs a recalculation left out (%i)", async (older, message) => {
+  seedFirestore({
+    "users/u1/shoes/a": {
+      name: "A",
+      isDefault: true,
+      addedAt: Timestamp.fromDate(parseLocalDate("2026-06-10")),
+    },
+    "users/u1/runs/after": savedRunDoc("2026-06-11", {
+      distance: 5000,
+      duration: 1500,
+    }),
+    ...Object.fromEntries(
+      Array.from({ length: older }, (_, i) => [
+        `users/u1/runs/before${i}`,
+        savedRunDoc("2025-02-01", { distance: 8000, duration: 2400 }),
+      ])
+    ),
+  });
+  render(<ShoesManager />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Recalculate from your runs" })
+  );
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith(message));
 });

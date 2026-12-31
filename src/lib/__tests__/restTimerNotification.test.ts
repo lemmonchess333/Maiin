@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * restTimerNotification — the lock-screen half of the in-lift rest timer.
  *
@@ -163,4 +164,18 @@ describe("cancelRestEndNotification", () => {
   it("is a no-op when nothing is pending", async () => {
     await expect(cancelRestEndNotification()).resolves.toBeUndefined();
   });
+});
+
+it("a private rest notification has no exercise name or spoken load", async () => {
+  const { setHideLiftDetails } = await import("@/lib/liveActivitySetting");
+  setHideLiftDetails(true);
+  try {
+    await scheduleRestEndNotification(50, "Deadlift", "spoken-90kg.caf");
+    expect(notificationsFake.at(REST_NOTIFICATION_ID)).toMatchObject({
+      body: "Time for your next set.",
+      sound: "default",
+    });
+  } finally {
+    setHideLiftDetails(false);
+  }
 });

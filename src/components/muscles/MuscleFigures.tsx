@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
  * region (`muscleMapRegions.ts`). One picture to a screen reader, named by
  * `label`; the card's sentence and rows say what it shows. `full` is a
  * card's figures with their captions, `hero` the pair Progress opens on:
- * close together, no captions.
+ * close together, no captions. `page` is that pair as large as a page of
+ * its own takes (the weekly review's).
  */
 export default function MuscleFigures({
   regions,
@@ -18,7 +19,7 @@ export default function MuscleFigures({
 }: {
   regions: ReadonlyMap<string, AnatomyMuscleState>;
   label: string;
-  size?: "full" | "hero";
+  size?: "full" | "hero" | "page";
   testIdPrefix?: string;
 }) {
   return (
@@ -37,11 +38,17 @@ export default function MuscleFigures({
             muscles={regions}
             testId={`${testIdPrefix}-${side}`}
             className={cn(
-              "w-auto @max-[240px]:h-[224px]",
-              size === "hero" ? "h-[300px]" : "h-[320px]"
+              "w-auto",
+              // Progress's pair leaves the four rows under it on the
+              // first screen (owner, 26 December 2026, §14bb).
+              size === "hero"
+                ? "h-[206px]"
+                : size === "page"
+                  ? "h-[min(46svh,400px,104vw)]"
+                  : "h-[320px] @max-[240px]:h-[224px]"
             )}
           />
-          {size !== "hero" && (
+          {size === "full" && (
             <span
               aria-hidden="true"
               className="text-micro font-medium text-muted-foreground"

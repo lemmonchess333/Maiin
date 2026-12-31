@@ -4,20 +4,15 @@ import {
   formatBodyWeightDelta,
   resolveBodyWeightUnit,
 } from "@/lib/weightUnits";
-import {
-  Scale,
-  ArrowRight,
-  ArrowDown,
-  ArrowUp,
-  Minus,
-  Plus,
-} from "lucide-react";
+import { ArrowRight, ArrowDown, ArrowUp, Minus, Plus } from "lucide-react";
+import { BodyWeightIcon } from "@/components/icons/TroposIcons";
 import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 
 export type WeightTrendDirection = "down" | "up" | "flat" | null;
 
-/** Compact 7-day SVG sparkline in neutral chrome (DS10). */
+/** Compact SVG sparkline in neutral chrome (DS10). */
 function WeightSparkline({ points }: { points: readonly number[] }) {
   const width = 52;
   const height = 16;
@@ -43,7 +38,8 @@ function WeightSparkline({ points }: { points: readonly number[] }) {
       <polyline
         fill="none"
         stroke="hsl(var(--muted-foreground))"
-        strokeOpacity={0.65}
+        // 3:1 on the card in light, where 65% of this grey was 2.8:1.
+        className="[stroke-opacity:0.75] dark:[stroke-opacity:0.65]"
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -96,9 +92,9 @@ export default function WeightTile({
   /* Trend direction derived from logged weight history. null = we
      have a weight but not enough history to call a direction. */
   weightTrend?: WeightTrendDirection;
-  /** Up to the last 7 chronological kg weigh-ins for the mini trend line. */
+  /** The trend at each of the last weigh-ins (up to 7), in kg, oldest first. */
   sparklinePoints?: readonly number[];
-  /** Net kg change across the sparkline window (latest minus oldest). */
+  /** The trend's change across that line, in kg: the last less the first. */
   deltaKg?: number | null;
   /** Compact span label for deltaKg, e.g. "7d", "3w", "2mo". */
   deltaPeriod?: string | null;
@@ -146,6 +142,11 @@ export default function WeightTile({
     !!lastWeight &&
     !!sparklinePoints &&
     sparklinePoints.length >= 2;
+  /* With no line to draw yet, the foot of the tile is the way to log: every
+     new account sees it, and 56 px of it was blank beside the Water tile's
+     two sizes. With two weigh-ins the line takes the foot and the plus
+     stands at the top, as Water's does. */
+  const showLogPill = !pending && !showSparkline;
   const baseDelta =
     showSparkline && deltaKg !== null && Number.isFinite(deltaKg)
       ? Math.abs(deltaKg) < 0.05
@@ -158,18 +159,22 @@ export default function WeightTile({
   /* Each label starts with the tile's words in the order they are drawn
      ("Weight 75.4 kg, Logged today"): Voice Control is spoken to with
      the words on the screen, so all of them are in the name, first
-     (WCAG 2.5.3, Label in Name). A visible sync line is one of them. */
+     (WCAG 2.5.3, Label in Name). A visible sync line is one of them, and
+     so are the pill's own words, before it. */
   const sync = syncStatus ? `, ${syncStatus}` : "";
+  const act = showLogPill
+    ? `. Log weight${sync}`
+    : `${sync}. Tap to log weight.`;
   const formattedSpokenWeight = stoneParts
     ? lastWeight
     : `${lastWeight} ${weightUnitDisplay}`;
   const weightAriaLabel = pending
     ? "Weight loading."
     : !lastWeight
-      ? `Weight, ${lastWeightDate}${sync}. Not yet logged.`
+      ? `Weight. ${lastWeightDate}${act}`
       : hidden
-        ? `Weight, ${trendPhrase}, ${lastWeightDate}${sync}. Tap to log weight.`
-        : `Weight ${formattedSpokenWeight}, ${lastWeightDate}${sync}. Tap to log weight.`;
+        ? `Weight, ${trendPhrase}, ${lastWeightDate}${act}`
+        : `Weight ${formattedSpokenWeight}, ${lastWeightDate}${act}`;
   return (
     /* home-declutter pyramid: this component lives in the RIGHT column
        of the water/weight duo. h-full lets the weight tile stretch to
@@ -191,18 +196,27 @@ export default function WeightTile({
         aria-label={weightAriaLabel}
         className="relative p-3 rounded-xl text-left transition-transform motion-safe:active:scale-[0.97] bg-card surface-flat h-full flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
-        <span
-          aria-hidden="true"
-          className="absolute top-3 right-3 @max-[9em]:hidden size-8 rounded-full bg-muted text-foreground border border-border chip-edge dark:border-transparent inline-flex items-center justify-center shrink-0"
+        {showSparkline && (
+          <span
+            aria-hidden="true"
+            className="absolute top-3 right-3 @max-[9em]:hidden size-8 rounded-full bg-muted text-foreground chip-edge inline-flex items-center justify-center shrink-0"
+          >
+            <Plus className="size-4" />
+          </span>
+        )}
+        <div
+          className={cn(
+            "flex items-center gap-2 mb-1.5",
+            showSparkline && "pr-10 @max-[9em]:pr-0"
+          )}
         >
-          <Plus className="size-4" />
-        </span>
-        <div className="flex items-center gap-2 mb-1.5 pr-10 @max-[9em]:pr-0">
-          <Scale
+          <BodyWeightIcon
             className="size-3.5 shrink-0 text-muted-foreground @max-[9em]:hidden"
             aria-hidden="true"
           />
-          <SectionLabel>Weight</SectionLabel>
+          <SectionLabel className="text-sm font-semibold text-foreground">
+            Weight
+          </SectionLabel>
         </div>
         {/* Spaces in the text between the tile's words, so they read as
             words, as the name does; the flex boxes draw nothing for
@@ -219,19 +233,17 @@ export default function WeightTile({
                 className="size-4 flex-shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <p className="text-lg font-bold leading-snug text-foreground">
-                {trendPhrase}
-              </p>
+              <p className="text-h3 font-bold text-foreground">{trendPhrase}</p>
             </div>
           ) : stoneParts ? (
             <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
-              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums tracking-tight">
+              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
                 {stoneParts.stone}
               </span>{" "}
               <span className="text-sm font-medium text-muted-foreground">
                 st
               </span>{" "}
-              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums tracking-tight">
+              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
                 {stoneParts.pounds}
               </span>{" "}
               <span className="text-sm font-medium text-muted-foreground">
@@ -240,7 +252,7 @@ export default function WeightTile({
             </div>
           ) : (
             <div className="flex flex-wrap items-baseline gap-x-1 gap-y-1">
-              <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums tracking-tight">
+              <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
                 {lastWeight ? lastWeight : "\u2014"}
               </p>{" "}
               {lastWeight && (
@@ -261,7 +273,7 @@ export default function WeightTile({
           )}
           {showSparkline && (
             <div className="mt-auto pt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <span className="@max-[10em]:hidden">
+              <span className="@max-[9.4em]:hidden">
                 <WeightSparkline points={sparklinePoints} />
               </span>
               {deltaText && (
@@ -273,6 +285,14 @@ export default function WeightTile({
                 </span>
               )}
             </div>
+          )}{" "}
+          {/* A span: the whole tile is the button it belongs to. */}
+          {showLogPill && (
+            <span className="mt-auto pt-3">
+              <span className="flex min-h-11 w-full items-center justify-center rounded-full bg-muted px-2 text-center text-sm font-semibold text-foreground chip-edge">
+                Log weight
+              </span>
+            </span>
           )}
         </div>{" "}
         <span

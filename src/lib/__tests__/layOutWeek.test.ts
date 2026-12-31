@@ -812,12 +812,17 @@ describe("the week after a race, looked at from race day", () => {
     const sunday = shift(MON, 6);
     const legs = session("Legs", { completed: true }, true);
     const upper = session("Upper", { skipped: true });
-    const opening = (distance: string) => {
+    const opening = (
+      distance: string,
+      pause?: { kind: "stopped"; since: string; askedWeek: string },
+      runs: LayOutWeekInput["runs"] = []
+    ) => {
       const programState = plan([legs, upper], {
         raceWeek: "race",
         runPlan: {
           mode: "race_prep",
           raceGoal: { distance, targetDate: sunday },
+          ...(pause ? { pause } : {}),
         },
       });
       const week = layOutWeek({
@@ -826,7 +831,7 @@ describe("the week after a race, looked at from race day", () => {
         profile: profile(),
         programState,
         workouts: [],
-        runs: [],
+        runs,
         claimMap: new Map(),
       });
       return liftsOpeningNextWeek(week, profile(), programState).map(
@@ -835,6 +840,15 @@ describe("the week after a race, looked at from race day", () => {
     };
     expect(opening("marathon")).toEqual(["Upper", "Legs"]);
     expect(opening("10k")).toEqual(["Legs", "Upper"]);
+    // The runs were off and none was saved: the race wasn't run, and the
+    // plan's own order opens the week. With a run saved that day, it was.
+    const off = { kind: "stopped", since: MON, askedWeek: MON } as const;
+    expect(opening("marathon", off)).toEqual(["Legs", "Upper"]);
+    expect(
+      opening("marathon", off, [
+        { id: "r", day: sunday, distance: 42_300, duration: 15_000 },
+      ])
+    ).toEqual(["Upper", "Legs"]);
   });
 });
 
@@ -884,6 +898,39 @@ describe("a race", () => {
     expect(dayOf(w, WED).rest).toBe("race");
     expect(dayOf(w, FRI).rest).toBe("race");
     expect(w.liftsDone).toBe(false);
+  });
+
+  it("a race on a Wednesday: the lift day after it is not rest before it", () => {
+    const w = week({
+      today: TUE,
+      programState: racePlan(
+        [doneOn(A, MON), { ...B, skipped: true }, { ...C, skipped: true }],
+        {
+          raceWeek: "race",
+          runPlan: {
+            mode: "race_prep",
+            raceGoal: { distance: "10k", targetDate: WED },
+          } as ProgramState["runPlan"],
+        }
+      ),
+      workouts: [saved(MON)],
+    });
+    expect(dayOf(w, MON).restsForRace).toBe(false);
+    expect(dayOf(w, WED).restsForRace).toBe(true);
+    expect(dayOf(w, FRI).restsForRace).toBe(false);
+    expect(dayOf(w, FRI).rest).toBe("rest");
+  });
+
+  it("a run on a lift day the app rests: the lift still rests for the race", () => {
+    const w = week({
+      today: TUE,
+      programState: racePlan(
+        [doneOn(A, MON), { ...B, skipped: true }, { ...C, skipped: true }],
+        { raceWeek: "race", runDays: [runDay(WED)] }
+      ),
+      workouts: [saved(MON)],
+    });
+    expect(dayOf(w, WED)).toMatchObject({ restsForRace: true, rest: null });
   });
 
   it("race week counts only the lifts it asks for (the owner's call)", () => {
@@ -1049,6 +1096,62 @@ describe("the counts are trainingWeek's", () => {
   });
 });
 
+describe("the week an account began, with a first workout on a rest day", () => {
+  /** Joined on Tuesday, a rest day, and did the first lift that day. */
+  const joined = (today: string, marks: WorkoutDay[], days: string[]) =>
+    week({
+      today,
+      profile: profile({ createdAt: createdOn(TUE) }),
+      programState: plan(marks),
+      workouts: days.map((d) => saved(d)),
+    });
+
+  it("counts the sessions its days show, from the first to the last", () => {
+    const first = joined(TUE, [doneOn(A, TUE), B, C], [TUE]);
+    expect(lifts(first)).toMatchObject({
+      [TUE]: ["A done"],
+      [WED]: ["B planned"],
+      [FRI]: ["C planned"],
+    });
+    expect(first.count.lifts).toEqual({ done: 1, planned: 3 });
+    const last = joined(
+      FRI,
+      [doneOn(A, TUE), doneOn(B, WED), doneOn(C, FRI)],
+      [TUE, WED, FRI]
+    );
+    // It read "Lifts 3 of 2".
+    expect(last.count.lifts).toEqual({ done: 3, planned: 3 });
+  });
+
+  it("keeps one total all week, with a lift missed", () => {
+    const counts = (marks: WorkoutDay[], days: string[], on: string[]) =>
+      on.map((today) => joined(today, marks, days).count.lifts);
+    // Wednesday's lift missed: the total went down to 2 on Thursday.
+    expect(
+      counts([doneOn(A, TUE), B, C], [TUE], [TUE, WED, THU, FRI, SAT, SUN])
+    ).toEqual(Array(6).fill({ done: 1, planned: 3 }));
+    // Friday's missed: Saturday said "Lifts 2 of 2", a week finished.
+    expect(
+      counts(
+        [doneOn(A, TUE), doneOn(B, WED), C],
+        [TUE, WED],
+        [WED, THU, FRI, SAT, SUN]
+      )
+    ).toEqual(Array(5).fill({ done: 2, planned: 3 }));
+  });
+
+  it("asks for the lift days left until then, and for no workout outside the plan", () => {
+    expect(joined(TUE, [A, B, C], []).count.lifts).toEqual({
+      done: 0,
+      planned: 2,
+    });
+    expect(joined(TUE, [A, B, C], [TUE]).count.lifts).toEqual({
+      done: 1,
+      planned: 2,
+    });
+  });
+});
+
 describe("Home's card names the lift the week lays on today", () => {
   /** Home's card on `today`, from the same plan and sessions. */
   const homeLift = (input: LayOutWeekInput) =>
@@ -1200,6 +1303,59 @@ describe("a leg day sliding onto the long run's eve", () => {
         TUE
       )
     ).toBe(1);
+  });
+
+  it("slides an overdue lower day clear of a fast run, and respects a manual pick", () => {
+    const scheduled = runDay(THU, { type: "tempo", templateId: "tempo_20" });
+    const workouts = [doneOn(upperA, MON), lowerA, upperB, lowerB];
+    const both = layoutOf("run", "lift", "lift", "rest", "both", "run", "lift");
+    const which = (run: ScheduledRunDay, extra: Partial<ProgramState> = {}) => {
+      const state = plan(workouts, { runDays: [run], ...extra });
+      const person = profile({ weekSchedule: both });
+      const w = week({
+        today: THU,
+        profile: person,
+        programState: state,
+        workouts: [saved(MON)],
+      });
+      expect(w.next?.index).toBe(
+        nextPlanLiftIndex(state, person, THU, [saved(MON)])
+      );
+      expect(planIndices(w)).toEqual([0, 1, 2, 3]);
+      return w.next?.index;
+    };
+    expect(which(scheduled)).toBe(2);
+    expect(which({ ...scheduled, userOverride: "easy_30" })).toBe(1);
+    expect(
+      which({ ...scheduled, status: "skipped", skipReason: "crowded" })
+    ).toBe(1);
+    expect(which(scheduled, { nextWorkoutOverride: 1 })).toBe(1);
+    expect(which(scheduled, { raceWeek: "after" })).toBe(1);
+  });
+
+  it("uses a saved hard run yesterday for a delayed lift, never an unrun interval", () => {
+    const person = profile({ weekSchedule: FOUR });
+    const state = plan([doneOn(upperA, MON), lowerA, upperB, lowerB], {
+      runDays: [runDay(WED, { type: "intervals", templateId: "fartlek_30" })],
+    });
+    const which = (recorded: SavedRun[]) => {
+      const w = week({
+        today: THU,
+        profile: person,
+        programState: state,
+        workouts: [saved(MON)],
+        runs: recorded,
+      });
+      expect(
+        nextPlanLiftIndex(state, person, THU, [saved(MON)], recorded)
+      ).toBe(w.next?.index);
+      return w.next?.index;
+    };
+    const hard = savedRun(WED, { activityType: "tempo" });
+    expect(which([hard])).toBe(2);
+    expect(which([])).toBe(1);
+    expect(which([{ ...hard, isInvalid: true }])).toBe(1);
+    expect(which([{ ...hard, activityType: "easy" }])).toBe(1);
   });
 
   it("leaves a leg day on its own planned day, as the plan made it", () => {

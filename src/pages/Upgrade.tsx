@@ -40,15 +40,14 @@
  *   - Returning from a Stripe round-trip shows a status banner and
  *     clears `?checkout=...` from the URL.
  */
+import { keepHyphens } from "@/utils/formatters";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useSubscription, isCheckoutTrialEligible } from "@/lib/subscription";
 import { cn } from "@/lib/utils";
 import {
-  ArrowLeft,
   Check,
   Crown,
-  Sparkles,
   CheckCircle2,
   AlertCircle,
   XCircle,
@@ -80,6 +79,7 @@ import PlanPricesPending from "@/components/paywall/PlanPricesPending";
 import { useProCheckout } from "@/hooks/useProCheckout";
 import TrialDetails from "@/components/TrialDetails";
 import { runningTrial } from "@/lib/subscriptionTrial";
+import { storePlanLine } from "@/lib/storeSubscription";
 import TrialTimeline from "@/components/TrialTimeline";
 import { useProPlanPrices } from "@/hooks/useProPlanPrices";
 import {
@@ -93,7 +93,8 @@ import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import IconButton from "@/components/ui/IconButton";
-import StepDetails from "@/components/StepDetails";
+import BackButton from "@/components/ui/BackButton";
+import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import PlanPicker from "@/components/paywall/PlanPicker";
 import RenewalDisclosure from "@/components/paywall/RenewalDisclosure";
@@ -196,6 +197,10 @@ export default function Upgrade() {
   // A store trial in progress (Sub1, STATUS 2026-10-06): the Pro card says
   // when it ends and offers the phone reminder.
   const storeTrial = runningTrial(profile?.subscriptionTrial, new Date());
+  const storePlan = storePlanLine(profile, new Date());
+  const planLine = storePlan && (
+    <p className="text-sm text-foreground">{storePlan}</p>
+  );
   const [searchParams, setSearchParams] = useSearchParams();
   const from = searchParams.get("from");
   const source = sourceFromParam(from);
@@ -240,7 +245,8 @@ export default function Upgrade() {
     selectedPlan
   );
 
-  const { loading, error, notice, startCheckout } = useProCheckout();
+  const { loading, error, notice, startCheckout, sayNotRestored } =
+    useProCheckout();
 
   const platform: "web" | "ios" = isNativeIOS() ? "ios" : "web";
 
@@ -257,8 +263,8 @@ export default function Upgrade() {
       const result = await restorePurchases(user?.uid);
       if (result.success) {
         toast.success("Purchases restored");
-      } else if (result.error) {
-        toast.error(result.error);
+      } else {
+        sayNotRestored(result);
       }
     } catch {
       toast.error("Couldn’t restore purchases. Try again.");
@@ -425,8 +431,19 @@ export default function Upgrade() {
   const examples = useProExamples(canBuy);
   const perMonth = selected ? perMonthLabel(selected) : null;
 
+  const noticeBox = notice ? (
+    <p
+      role="status"
+      className="text-xs text-foreground bg-muted rounded-lg px-3 py-2"
+    >
+      {notice}
+    </p>
+  ) : null;
+
   const footer = (
     <div className="space-y-1">
+      {/* What Restore came to, on the page with no buy button to say it by. */}
+      {shownBeat === "offer" && noticeBox}
       {platform === "ios" && onSale ? (
         <p className="text-micro text-muted-foreground text-center">
           Already purchased?{" "}
@@ -445,15 +462,13 @@ export default function Upgrade() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 compact-type">
       {/* Header: back on the plans beat, close on the offer beat. */}
       <header className="flex items-center justify-between min-h-11">
         {shownBeat === "plans" ? (
-          <IconButton
+          <BackButton
             onClick={() => setBeat("offer")}
             aria-label="Back to the Pro overview"
-            className="-ml-2"
-            icon={<ArrowLeft className="size-5 text-foreground" />}
           />
         ) : (
           <span aria-hidden="true" />
@@ -513,6 +528,7 @@ export default function Upgrade() {
               You’re a Pro member via the App Store
             </p>
           </div>
+          {planLine}
           <p className="text-sm text-muted-foreground">
             Manage your subscription in your Apple Account. Apple doesn’t let us
             cancel or refund App Store subscriptions on your behalf.
@@ -525,7 +541,8 @@ export default function Upgrade() {
             className={cn(
               "w-full flex items-center justify-center gap-2 min-h-[44px] mt-1 rounded-xl",
               "bg-muted chip-edge text-foreground text-sm font-semibold",
-              "hover:bg-muted/80 active:scale-[0.98] transition-transform duration-150"
+              "hover:bg-muted/80",
+              PRESS_BUTTON
             )}
           >
             <ExternalLink className="size-4" aria-hidden="true" />
@@ -542,6 +559,7 @@ export default function Upgrade() {
               You’re a Pro member on the web
             </p>
           </div>
+          {planLine}
           <p className="text-sm text-muted-foreground">
             Manage your subscription at troposfit.com. This account isn’t billed
             through the App Store.
@@ -558,6 +576,7 @@ export default function Upgrade() {
               You’re on Pro
             </p>
           </div>
+          {planLine}
           <p className="text-sm text-muted-foreground">
             Full access to all features.
           </p>
@@ -592,7 +611,7 @@ export default function Upgrade() {
       {isInTrial && (
         <Card tone="flat" className="space-y-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-foreground" aria-hidden="true" />
+            <Crown className="size-4 text-foreground" aria-hidden="true" />
             <p className="text-sm font-medium text-foreground">
               Full Pro access
             </p>
@@ -628,12 +647,12 @@ export default function Upgrade() {
                   ref={beatHeadingRef}
                   tabIndex={-1}
                   id="pro-offer-heading"
-                  className="text-h1 font-extrabold tracking-tight text-foreground leading-tight text-balance focus:outline-none"
+                  className="text-h1 font-extrabold text-foreground text-balance focus:outline-none"
                 >
                   {heading}
                 </h1>
                 <p className="text-sm text-muted-foreground max-w-[340px] mx-auto leading-relaxed">
-                  {sub}
+                  {keepHyphens(sub)}
                 </p>
               </div>
 
@@ -691,7 +710,7 @@ export default function Upgrade() {
                     />
                     <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
                       <Check
-                        className="size-4 text-success-strong"
+                        className="size-4 text-primary"
                         strokeWidth={3}
                         aria-hidden="true"
                       />
@@ -757,7 +776,7 @@ export default function Upgrade() {
               ref={beatHeadingRef}
               tabIndex={-1}
               id="pro-plans-heading"
-              className="text-h1 font-extrabold leading-tight tracking-tight text-foreground focus:outline-none"
+              className="text-h1 font-extrabold text-foreground focus:outline-none"
             >
               Choose your plan
             </h1>
@@ -789,14 +808,7 @@ export default function Upgrade() {
               {error}
             </p>
           ) : null}
-          {notice ? (
-            <p
-              role="status"
-              className="text-xs text-foreground bg-muted rounded-lg px-3 py-2"
-            >
-              {notice}
-            </p>
-          ) : null}
+          {noticeBox}
 
           {/* Sub1a trial transparency — what actually happens, before the ask. */}
           {withTrial ? <TrialTimeline plan={selected} /> : null}
@@ -831,7 +843,6 @@ export default function Upgrade() {
             platform={platform}
             withTrial={withTrial}
           />
-          <StepDetails failed={!!error} waiting={loading} />
 
           {footer}
 

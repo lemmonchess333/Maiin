@@ -4,7 +4,7 @@
  * History. A row that has nothing true to say is left out rather than
  * shown with a dash.
  */
-import type { AnalyticsPage } from "@/components/analytics/AnalyticsGoDeeper";
+import type { AnalyticsPage } from "@/components/analytics/analyticsPages";
 import type { WeightTrendPoint } from "@/hooks/useBodyweightTrend";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { finishTimeLabel } from "@/lib/runLabels";
@@ -14,8 +14,9 @@ import {
   formatWeightInUnit,
   type BodyWeightUnit,
 } from "@/lib/weightUnits";
-import { THEME } from "@/lib/theme";
+import { THEME, dataColour } from "@/lib/theme";
 import { formatDayMonth, keepTogether } from "@/utils/formatters";
+import { daysBetween, STEADY_KG, trendDirection } from "@/utils/weightTrend";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 
 export interface TrendRow {
@@ -41,9 +42,6 @@ const PREDICTION_SOURCE: Record<string, string> = {
   race: "From a race result",
   estimate: "Estimated",
 };
-
-/** Movement under this is scale noise, and reads as steady. */
-const STEADY_KG = 0.05;
 
 export function weightRow({
   points,
@@ -74,9 +72,10 @@ export function weightRow({
     const change = last.trend - base.trend;
     // The detail wraps under the label: each figure keeps its unit.
     const since = keepTogether(formatDayMonth(parseLocalDate(base.date)));
-    if (Math.abs(change) < STEADY_KG) detail = `Steady since ${since}`;
-    else if (hideNumber)
-      detail = `Trending ${change < 0 ? "down" : "up"} since ${since}`;
+    const way = trendDirection(change, daysBetween(base.date, last.date));
+    if (hideNumber ? way === "flat" : Math.abs(change) < STEADY_KG)
+      detail = `Steady since ${since}`;
+    else if (hideNumber) detail = `Trending ${way} since ${since}`;
     else if (unit === "st")
       detail = `${change < 0 ? "Down" : "Up"} ${keepTogether(
         formatBodyWeightDelta(change, "st", 1)
@@ -98,7 +97,8 @@ export function weightRow({
         : formatWeightInUnit(last.trend, unit),
     unit: hideNumber || unit === "st" ? undefined : unit,
     series: base ? inRange.map((p) => p.trend) : undefined,
-    color: "hsl(var(--muted-foreground))",
+    // Teal is the body's, as its row's icon is (§14ba).
+    color: dataColour("teal"),
     page: "body",
   };
 }
@@ -137,7 +137,7 @@ export function nutritionRows({
       label: "Calories",
       detail:
         targetCalories > 0
-          ? `Daily average · ${keepTogether(
+          ? `Daily average, ${keepTogether(
               `target ${formatCalories(targetCalories)}`
             )}`
           : "Daily average",
@@ -154,7 +154,7 @@ export function nutritionRows({
       label: "Protein",
       detail:
         targetProtein > 0
-          ? `Daily average · ${keepTogether(
+          ? `Daily average, ${keepTogether(
               `target ${Math.round(targetProtein)} g`
             )}`
           : "Daily average",
@@ -183,7 +183,7 @@ export function predictionRow({
     label: "10K prediction",
     detail: (source && PREDICTION_SOURCE[source]) || "Estimated",
     value: finishTimeLabel(tenKSeconds),
-    color: THEME.running,
+    color: dataColour("running"),
     page: "running",
   };
 }

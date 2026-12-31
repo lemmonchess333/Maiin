@@ -89,7 +89,7 @@ it("retains corrections after failure, retries the same revision and accepts onl
   });
   fireEvent.click(screen.getByRole("button", { name: "Save corrections" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Connection lost");
-  expect(screen.getByLabelText("Set 1 weight (kg)")).toHaveValue(50);
+  expect(screen.getByLabelText("Set 1 weight (kg)")).toHaveValue("50");
   expect(onSaved).not.toHaveBeenCalled();
   let finish!: () => void;
   h.save.mockImplementationOnce(
@@ -180,7 +180,7 @@ it("in lb, shows and asks in lb and saves kg; an untouched weight keeps its kg (
     />
   );
   // A kg set read in lb.
-  expect(screen.getByLabelText("Set 1 weight (lb)")).toHaveValue(132.3);
+  expect(screen.getByLabelText("Set 1 weight (lb)")).toHaveValue("132.3");
   fireEvent.change(screen.getByLabelText("Set 2 weight (lb)"), {
     target: { value: "300" },
   });
@@ -194,6 +194,44 @@ it("in lb, shows and asks in lb and saves kg; an untouched weight keeps its kg (
   expect(first.weightKg).toBe(60);
   expect(second.weightKg).toBeCloseTo(136.08, 2);
   expect(h.save.mock.calls[0][6]).toBe("lbs");
+});
+
+it("reads a weight typed with a decimal comma as the half kilo it is", async () => {
+  h.save.mockResolvedValue(undefined);
+  const onSaved = vi.fn();
+  render(
+    <CorrectWorkoutSheet
+      uid="u1"
+      workout={
+        {
+          id: "lift",
+          revision: 1,
+          durationMinutes: 40,
+          exercises: [
+            {
+              exerciseId: "bench",
+              exerciseName: "Bench",
+              sets: [{ reps: 8, weightKg: 70 }],
+            },
+          ],
+        } as Workout
+      }
+      unit="kg"
+      onClose={vi.fn()}
+      onSaved={onSaved}
+    />
+  );
+  const weight = screen.getByLabelText("Set 1 weight (kg)");
+  // A number box drops the comma on a phone in English: 72,5 became 725.
+  expect(weight).toHaveAttribute("type", "text");
+  expect(weight).toHaveAttribute("inputmode", "decimal");
+  fireEvent.change(weight, { target: { value: "72,5" } });
+  // Nothing but a number goes in, as the number box saw to.
+  fireEvent.change(weight, { target: { value: "72,5kg" } });
+  expect(weight).toHaveValue("72,5");
+  fireEvent.click(screen.getByRole("button", { name: "Save corrections" }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(h.save.mock.calls[0][5].exercises[0].sets[0].weightKg).toBe(72.5);
 });
 
 it("shows a measured clock in whole minutes and stays clean until something changes", async () => {

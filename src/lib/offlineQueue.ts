@@ -8,9 +8,15 @@ import {
   runTransaction,
 } from "firebase/firestore";
 import { logger } from "@/lib/logger";
-import { isAvailable, readJson, remove, writeJson } from "@/lib/localStore";
+import {
+  isAvailable,
+  readStoredArray,
+  remove,
+  writeJson,
+} from "@/lib/localStore";
 import { captureError } from "@/lib/errorReporting";
 import { stripUndefined } from "@/lib/firestoreGuards";
+import { healthWorkoutIdOf } from "@/lib/healthRunRecord";
 import {
   commitWorkoutCompletion,
   type ProgrammeCompletionContext,
@@ -108,17 +114,29 @@ function decode(value: unknown): unknown {
 
 const QUEUE_KEY = "tropos_offline_queue";
 
-function getQueue(): QueuedWrite[] {
-  const parsed = readJson<unknown>(QUEUE_KEY, null);
-  if (!Array.isArray(parsed)) return [];
+function readQueue(): QueuedWrite[] | undefined {
+  const parsed = readStoredArray(QUEUE_KEY);
   // Every queued write names the account that queued it: anything
   // else in the store could never be flushed under the right session.
-  return parsed.filter(
+  return parsed?.filter(
     (item): item is QueuedWrite =>
       item != null &&
       typeof item === "object" &&
       typeof (item as { uid?: unknown }).uid === "string"
   );
+}
+
+/** Read-only views tolerate inaccessible storage. Mutations must never
+ *  overwrite earlier saves, including ones belonging to another account. */
+function getQueue(): QueuedWrite[] {
+  return readQueue() ?? [];
+}
+
+function queueForUpdate(): QueuedWrite[] {
+  const queue = readQueue();
+  if (!queue)
+    throw new Error("Couldn’t read earlier saves on this phone. Try again.");
+  return queue;
 }
 
 function saveQueue(queue: QueuedWrite[]) {
@@ -175,7 +193,7 @@ export function queueWrite(
   docId?: string,
   merge?: boolean
 ) {
-  const queue = getQueue();
+  const queue = queueForUpdate();
   queue.push({
     id: crypto.randomUUID(),
     uid,
@@ -188,6 +206,9 @@ export function queueWrite(
   saveQueue(queue);
 }
 
+/** Only a refused write might benefit from making room on the device. */
+export class QueueWriteError extends Error {}
+
 /** Accept locally before attempting sync. The caller can close immediately,
  * including when the browser says online but the server is unreachable. */
 export function queueDurableWrite(
@@ -197,7 +218,7 @@ export function queueDurableWrite(
   data: Record<string, unknown>,
   merge = false
 ) {
-  const queue = getQueue();
+  const queue = queueForUpdate();
   queue.push({
     id: crypto.randomUUID(),
     uid,
@@ -210,7 +231,7 @@ export function queueDurableWrite(
   });
   // Strict persistence: no quota shedding and no success on unavailable storage.
   if (!writeJson(QUEUE_KEY, queue))
-    throw new Error(
+    throw new QueueWriteError(
       "Couldn’t save on this phone. Free device storage and retry."
     );
   notifyQueue();
@@ -230,7 +251,7 @@ export function queueDurableWritesBatch(
   }[]
 ) {
   if (entries.length === 0) return;
-  const queue = getQueue();
+  const queue = queueForUpdate();
   const now = Date.now();
   for (const entry of entries) {
     queue.push({
@@ -251,7 +272,21 @@ export function queueDurableWritesBatch(
   notifyQueue();
 }
 
-export function pendingDocumentWrites(uid: string, collectionPath: string) {
+/** One write to a document this phone still has to send. */
+export interface PendingWrite {
+  /** The queue's own name for it: a document can have several. */
+  key: string;
+  id: string;
+  merge?: boolean;
+  data: Record<string, unknown>;
+  /** The server turned it down for good; it leaves only by being discarded. */
+  refused: boolean;
+}
+
+export function pendingDocumentWrites(
+  uid: string,
+  collectionPath: string
+): PendingWrite[] {
   return getQueue()
     .filter(
       (item) =>
@@ -260,10 +295,71 @@ export function pendingDocumentWrites(uid: string, collectionPath: string) {
         item.durable
     )
     .map((item) => ({
+      key: item.id,
       id: item.docId!,
       merge: item.merge,
       data: decode(item.data) as Record<string, unknown>,
+      refused: item.refused === true,
     }));
+}
+
+/** One change this account still has to send, as the sheet that names them
+ *  reads it (`unsynced.ts`). `target` is the document it is for. */
+export interface QueuedChange {
+  id: string;
+  target: string;
+  collectionPath: string;
+  merge: boolean;
+  data: Record<string, unknown>;
+  queuedAt: number;
+  failed: boolean;
+  /** No retry can save it (`refusedForGood`): the person may discard it. */
+  refused: boolean;
+}
+
+/** The day's own counts (`logs`) go up beside the meal or the session they
+ *  count. Nobody made them, so nobody is told they are waiting. */
+function theirs(uid: string): QueuedWrite[] {
+  return getQueue().filter(
+    (item) => item.uid === uid && !item.collectionPath.endsWith("/logs")
+  );
+}
+const targetOf = (item: QueuedWrite) =>
+  `${item.collectionPath}/${item.docId ?? item.id}`;
+
+/** What this account still has to send, in the order it was made. */
+export function queuedChanges(uid: string): QueuedChange[] {
+  return theirs(uid).map((item) => ({
+    id: item.id,
+    target: targetOf(item),
+    collectionPath: item.collectionPath,
+    merge: item.merge === true,
+    data: decode(item.data) as Record<string, unknown>,
+    queuedAt: item.timestamp,
+    failed: item.failed === true,
+    refused: item.durable === true && item.refused === true,
+  }));
+}
+
+/**
+ * How many things this account did that it does not have yet, by why: not
+ * sent yet, tried and not landed, or refused for good. A run or a meal is
+ * one however many changes to it are queued, counted by its worst.
+ */
+export function unsyncedCounts(uid: string): {
+  waiting: number;
+  failed: number;
+  refused: number;
+} {
+  const worst = new Map<string, number>();
+  for (const item of theirs(uid)) {
+    const level = item.durable && item.refused ? 2 : item.failed ? 1 : 0;
+    const target = targetOf(item);
+    worst.set(target, Math.max(worst.get(target) ?? 0, level));
+  }
+  const count = (level: number) =>
+    [...worst.values()].filter((l) => l === level).length;
+  return { waiting: count(0), failed: count(1), refused: count(2) };
 }
 
 export function hasQueuedWorkoutCompletion(
@@ -295,7 +391,7 @@ function retainWorkoutCompletion(
   data: Record<string, unknown>,
   programme?: ProgrammeCompletionContext
 ): string {
-  const queue = getQueue();
+  const queue = queueForUpdate();
   const existing = queue.find(
     (item) =>
       item.uid === uid && item.docId === workoutId && item.workoutCompletion
@@ -355,22 +451,22 @@ export async function commitRecoverableWorkoutCompletion(
     );
   } catch (error) {
     if (retained) {
-      const latest = getQueue().map((item) =>
+      const latest = readQueue()?.map((item) =>
         item.uid === uid && item.id === retained
           ? { ...item, failed: true, refused: refusedForGood(error) }
           : item
       );
-      if (writeJson(QUEUE_KEY, latest)) notifyQueue();
+      if (latest && writeJson(QUEUE_KEY, latest)) notifyQueue();
     }
     throw error;
   }
   if (retained) {
     // Subtract from the latest queue; another save may have arrived while
     // this transaction was out. A failed cleanup is safe to replay.
-    const latest = getQueue().filter(
+    const latest = readQueue()?.filter(
       (item) => item.uid !== uid || item.id !== retained
     );
-    if (writeJson(QUEUE_KEY, latest)) notifyQueue();
+    if (latest && writeJson(QUEUE_KEY, latest)) notifyQueue();
   }
   return committed;
 }
@@ -387,9 +483,9 @@ export function queueWorkoutCompletion(
   const id = retainWorkoutCompletion(uid, workoutId, data, programme);
   const settled = new Promise<"synced" | "failed">((resolve) => {
     const unsubscribe = subscribeQueuedWrites(() => {
-      const pending = getQueue().find(
-        (item) => item.uid === uid && item.id === id
-      );
+      const queue = readQueue();
+      if (!queue) return;
+      const pending = queue.find((item) => item.uid === uid && item.id === id);
       if (!pending || pending.failed) {
         unsubscribe();
         resolve(pending ? "failed" : "synced");
@@ -405,49 +501,13 @@ export function getQueueLength(uid?: string): number {
   return uid ? queue.filter((q) => q.uid === uid).length : queue.length;
 }
 
-export function getFailedWorkoutCompletionCount(uid: string): number {
-  return getQueue().filter(
-    (item) => item.uid === uid && item.workoutCompletion && item.failed
-  ).length;
-}
-
-/** Failed runs share the existing account-scoped retry surface. */
-export function getFailedRunSaveCount(uid: string): number {
-  return new Set(
-    getQueue()
-      .filter(
-        (item) =>
-          item.uid === uid &&
-          item.collectionPath === `users/${uid}/runs` &&
-          item.durable &&
-          item.failed
-      )
-      .map((item) => item.docId)
-  ).size;
-}
-
-/** Count meals, even when more than one queued edit belongs to a meal. */
-export function getFailedMealSaveCount(uid: string): number {
-  return new Set(
-    getQueue()
-      .filter(
-        (item) =>
-          item.uid === uid &&
-          item.collectionPath === `users/${uid}/meals` &&
-          item.durable &&
-          item.failed
-      )
-      .map((item) => item.docId)
-  ).size;
-}
-
 /**
  * A refusal no retry can change: the rules turned the write down
  * (`permission-denied`), or Firestore cannot store what was sent
  * (`invalid-argument`). Anything else (offline, a timeout, a token being
  * refreshed, a contended transaction) can land on a later flush.
  */
-function refusedForGood(e: unknown): boolean {
+export function refusedForGood(e: unknown): boolean {
   const code = (e as { code?: unknown } | null)?.code;
   return code === "permission-denied" || code === "invalid-argument";
 }
@@ -481,9 +541,9 @@ async function withCrossTabQueueLock<T>(
 
 /** Immediately retire a single item id from the latest stored queue so a
  *  mid-flush tab close cannot replay already-landed writes on restart. */
-function retireQueueItem(id: string) {
-  const current = getQueue();
-  const next = current.filter((entry) => entry.id !== id);
+function retireQueueItem(uid: string, id: string) {
+  const current = queueForUpdate();
+  const next = current.filter((entry) => entry.uid !== uid || entry.id !== id);
   if (next.length !== current.length) {
     saveQueue(next);
   }
@@ -515,12 +575,6 @@ function refusedDocuments(queue: QueuedWrite[], uid: string): Set<string> {
   );
 }
 
-/** Sessions and meals that will not save however often they are retried:
- *  the ones the person can discard. */
-export function getRefusedSaveCount(uid: string): number {
-  return refusedDocuments(getQueue(), uid).size;
-}
-
 /**
  * Remove what was refused for good, with every change queued behind it to
  * the same document: applied on its own, a meal's Undo would create a meal
@@ -528,12 +582,21 @@ export function getRefusedSaveCount(uid: string): number {
  * finished-session draft, which would otherwise wait for a save that
  * cannot come. Chained behind any flush in flight, so the two never see
  * different queues. Resolves to the number of records discarded.
+ *
+ * `target` (`QueuedChange`) discards that one and leaves the rest.
  */
-export function discardRefusedSaves(uid: string): Promise<number> {
+export function discardRefusedSaves(
+  uid: string,
+  target?: string
+): Promise<number> {
   const run = () =>
     withCrossTabQueueLock(uid, async () => {
-      const queue = getQueue();
-      const refused = refusedDocuments(queue, uid);
+      const queue = queueForUpdate();
+      const every = refusedDocuments(queue, uid);
+      const refused =
+        target === undefined
+          ? every
+          : new Set([target].filter((one) => every.has(one)));
       if (refused.size === 0) return 0;
       const discarded = queue.filter(
         (item) =>
@@ -622,12 +685,29 @@ async function flushQueueOnce(db: Firestore, uid: string): Promise<number> {
             item.collectionPath === `users/${uid}/workouts`
               ? (await import("./liftRecordsCache")).invalidateLiftRecords
               : null;
+          // A run added from Apple Health (Run31) that the person has
+          // removed since, here or on another phone, stays removed: its id
+          // is the workout's, so the account's note of it names this add.
+          const workoutId =
+            item.collectionPath === `users/${uid}/runs`
+              ? healthWorkoutIdOf(item.docId)
+              : null;
           await runTransaction(db, async (transaction) => {
             const current = await transaction.get(docRef);
+            const health = workoutId
+              ? await transaction.get(
+                  doc(db, "users", uid, "settings", "healthKit")
+                )
+              : null;
             if (auth.currentUser?.uid !== uid)
               throw new Error("Sign in again to sync your changes.");
             // An ambiguous acknowledgement must not overwrite later diary edits.
             if (current.exists()) return;
+            if (
+              workoutId &&
+              Object.hasOwn(health?.data()?.runImportRemoved ?? {}, workoutId)
+            )
+              return;
             transaction.set(docRef, payload);
             invalidateRecords?.(transaction, uid);
           });
@@ -664,7 +744,7 @@ async function flushQueueOnce(db: Firestore, uid: string): Promise<number> {
       // Checkpoint immediately by subtracting this single id from the latest
       // stored queue so items queued mid-flush stay intact and a tab close
       // cannot replay already-landed items.
-      retireQueueItem(item.id);
+      retireQueueItem(uid, item.id);
       flushed++;
     } catch (e) {
       captureError(
@@ -675,19 +755,19 @@ async function flushQueueOnce(db: Firestore, uid: string): Promise<number> {
       const forGood = refusedForGood(e);
       if (item.durable) {
         // Kept, and shown as needing attention: the person's record.
-        const latest = getQueue().map((entry) =>
-          entry.id === item.id
+        const latest = readQueue()?.map((entry) =>
+          entry.uid === uid && entry.id === item.id
             ? { ...entry, failed: true, refused: forGood }
             : entry
         );
-        if (writeJson(QUEUE_KEY, latest)) notifyQueue();
+        if (latest && writeJson(QUEUE_KEY, latest)) notifyQueue();
         // Preserve create → undo ordering across a failed reconnect: a
         // write that may land later holds back everything behind it.
         if (!forGood) break;
         if (target) refused.add(target);
       } else if (forGood) {
         // A best-effort write no flush can land, retried on every one.
-        retireQueueItem(item.id);
+        retireQueueItem(uid, item.id);
       } else if (target) {
         waiting.add(target);
       }

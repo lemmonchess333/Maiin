@@ -23,6 +23,14 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:4173/Maiin/",
     trace: "on-first-retry",
+    // A theme on purpose: with none picked the app follows the phone, and
+    // Playwright's own default is a phone in light. The specs were written
+    // against dark; one that wants light sets it (colorScheme, a seeded
+    // `darkMode: false`, or the class).
+    colorScheme: "dark",
+    // Setup starts distances on the phone's own unit, and Playwright's own
+    // phone is a US one, in miles. The specs were written in kilometres.
+    locale: "en-GB",
     // Local browser override. The agent sandbox ships a Chromium build
     // that does not match the revision Playwright expects, so a spec run
     // there dies at launch with "Executable doesn't exist". Twenty-eight

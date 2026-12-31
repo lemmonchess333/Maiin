@@ -1,3 +1,4 @@
+import { easingBackFrom } from "./recoveryRace";
 import type { UserProfile } from "@/lib/auth";
 import {
   addLocalDays,
@@ -43,6 +44,29 @@ export function raceAwaitsItsEnding(
     !!runPlan &&
     dateKey > profile.raceGoal.targetDate &&
     !isInRecoveryOn(runPlan, dateKey)
+  );
+}
+
+/**
+ * Whether a race plan goes on without its race: the race has been and gone
+ * with the person on the run and walk ladder, or off their runs with a bone
+ * injury someone is looking after. The race's own ending left them two weeks
+ * with no run planned, then free running, and the ladder they were told to
+ * follow gone half way through. The rollover makes it a plan with no race
+ * date instead (`withoutItsRace`), and the server's sweep leaves it to that
+ * (`outlivesTheRace`, `functions/lib/raceReconciliation.js`).
+ */
+export function goesOnWithoutRace(
+  runPlan: ProgramState["runPlan"],
+  profile: Pick<UserProfile, "runMode" | "raceGoal">,
+  dateKey: string
+): boolean {
+  const pause = runPlan?.pause;
+  return (
+    !!pause &&
+    (pause.kind === "ladder" ||
+      (pause.kind === "stopped" && pause.bone === true)) &&
+    raceAwaitsItsEnding(runPlan, profile, dateKey)
   );
 }
 
@@ -128,6 +152,8 @@ export function weekRolloverAnchor(
   profile: Pick<UserProfile, "runMode" | "raceGoal">
 ): { side: "run" | "lift"; weekKey: string } | null {
   const runWeek = runWeekKeyOf(state);
+  const weekAfter =
+    runWeek && localDateString(addLocalDays(parseLocalDate(runWeek), 7));
   if (isStarterPlanRunning(state, profile) && runWeek)
     return { side: "run", weekKey: runWeek };
   // Run24 (3): a plan with no race date follows its runs, as a race's does.
@@ -136,11 +162,9 @@ export function weekRolloverAnchor(
   if (
     profile.runMode === "race_prep" &&
     runWeek &&
-    !raceAwaitsItsEnding(
-      state.runPlan,
-      profile,
-      localDateString(addLocalDays(parseLocalDate(runWeek), 7))
-    )
+    weekAfter &&
+    (!raceAwaitsItsEnding(state.runPlan, profile, weekAfter) ||
+      goesOnWithoutRace(state.runPlan, profile, weekAfter))
   )
     return { side: "run", weekKey: runWeek };
   return state.liftWeekKey
@@ -177,6 +201,10 @@ export function raceWeekNeedsBuilding(
 ): boolean {
   if (profile.runMode !== "race_prep" || !profile.raceGoal) return false;
   if (!state.runDays) return true;
+  // D2: a paused week holds the runs the pause left it, none included.
+  if (state.runPlan?.pause) return false;
+  const thisWeek = localWeekKey(parseLocalDate(today));
+  const emptyWeek = state.runPlan?.emptyRunWeekKey;
   const raceAhead =
     raceIsInFuture(profile.raceGoal, today) &&
     !isInRecoveryOn(state.runPlan, today);
@@ -185,12 +213,20 @@ export function raceWeekNeedsBuilding(
   if (
     raceAhead &&
     state.runDays.length === 0 &&
-    state.runPlan?.phase !== "recovery"
+    state.runPlan?.phase !== "recovery" &&
+    // The week off after a marathon has none, and is built already: this
+    // one, or the next where the race was booked with no run day left in
+    // this one (a Sunday marathon, the same evening).
+    !(
+      !!emptyWeek &&
+      emptyWeek >= thisWeek &&
+      easingBackFrom(state.runPlan, emptyWeek)
+    )
   )
     return true;
   return (
     raceAhead &&
-    state.runDays[0]?.weekKey === localWeekKey(parseLocalDate(today)) &&
+    state.runDays[0]?.weekKey === thisWeek &&
     areRaceRunDaysStale({
       runDays: state.runDays,
       raceGoal: profile.raceGoal,

@@ -27,6 +27,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   streak: 0,
+  pickUp: null as { was: number; will: number } | null,
+  isPro: true,
   profile: null as any,
   programState: null as any,
   workouts: [] as Array<{ id: string; date: string; exercises: unknown[] }>,
@@ -42,6 +44,10 @@ const h = vi.hoisted(() => ({
   unclaimedByDate: new Map(),
   /* Every saved run, as the claim hook reads them. */
   runs: [] as Array<Record<string, unknown>>,
+  /* Sunday's long run, as the claim hook offers it (D4). */
+  longRunOffer: null as unknown,
+  carryRunToMonday: vi.fn(async () => undefined),
+  undoCarriedRun: vi.fn(async () => undefined),
   refreshProfile: vi.fn(async () => undefined),
   refreshWorkouts: vi.fn(),
   refreshMeals: vi.fn(),
@@ -110,6 +116,7 @@ vi.mock("framer-motion", () => {
     domAnimation: {},
     domMax: {},
     AnimatePresence: ({ children }: any) => children,
+    usePresence: () => [true, null],
     useReducedMotion: () => true,
     useMotionValue: (v: any) => makeMotionValue(v),
     useTransform: (mv: any, fn: (v: any) => any) =>
@@ -129,9 +136,14 @@ vi.mock("@/lib/auth", () => ({
     refreshProfile: h.refreshProfile,
   }),
   useUid: () => "u1",
+  useUidForStorageKey: () => "u1",
 }));
 vi.mock("@/lib/subscription", () => ({
-  useSubscription: () => ({ isPro: true, isInTrial: false, trialDaysLeft: 0 }),
+  useSubscription: () => ({
+    isPro: h.isPro,
+    isInTrial: false,
+    trialDaysLeft: 0,
+  }),
   isCheckoutTrialEligible: () => false,
 }));
 vi.mock("@/hooks/useWorkouts", () => ({
@@ -201,6 +213,8 @@ vi.mock("@/features/program/useHomeProgram", () => ({
     restoreRunDay: vi.fn(),
     restoreWorkoutDay: vi.fn(),
     moveRunDay: vi.fn(),
+    carryRunToMonday: h.carryRunToMonday,
+    undoCarriedRun: h.undoCarriedRun,
     dismissFellBehindPrompt: vi.fn(),
     realignRacePlan: vi.fn(),
   }),
@@ -208,6 +222,7 @@ vi.mock("@/features/program/useHomeProgram", () => ({
 vi.mock("@/hooks/useClaimMapForProgram", () => ({
   useClaimMapForProgram: () => ({
     claimMap: h.claimMap,
+    longRunOffer: h.longRunOffer,
     unclaimedByDate: h.unclaimedByDate,
     runs: h.runs,
     today: "",
@@ -219,9 +234,11 @@ vi.mock("@/features/streaks/useStreaks", () => ({
   STREAK_WINDOW_DAYS: 90,
   useStreaks: () => ({
     currentStreak: h.streak,
+    pickUp: h.pickUp,
     activeDates: new Set<string>(),
     bridgedDates: [],
     restDates: [],
+    heldDates: [],
     coversRestDays: false,
     newBadge: null,
     dismissNewBadge: vi.fn(),
@@ -429,17 +446,17 @@ function renderHome() {
   );
 }
 
-/** The week's count ("1 of 2 sessions this week"): the line above the
- *  segments, which the page says once. A week with one discipline says its lifts or runs here and nowhere else
- *  (Trim1 call 1). */
+/** The week's count ("1 of 2 sessions"): beside the card's heading, which
+ *  the page says once. A week with one discipline says its lifts or runs here
+ *  and nowhere else (Trim1 call 1). */
 function weekCount(): string {
-  expect(screen.getAllByText(/sessions? this\s+week/)).toHaveLength(1);
-  const line = screen.getByText(/sessions? this\s+week/);
+  const [line, ...others] = document.querySelectorAll("[data-week-count]");
+  expect(others).toHaveLength(0);
   return (line.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
-/** A part of the line under the segments, as read ("Food logged 1 of 7
- *  days"); null when the week does not list it. */
+/** A part of the line under the segments, as read ("Food logged on 1
+ *  day"); null when the week does not list it. */
 function weekPart(key: "lifts" | "runs" | "food"): string | null {
   const part = document.querySelector(`[data-week-part="${key}"]`);
   return part ? (part.textContent ?? "").replace(/\s+/g, " ").trim() : null;
@@ -467,6 +484,8 @@ const WEDNESDAY = new Date(2026, 8, 30, 12, 0, 0);
 
 beforeEach(() => {
   h.streak = 0;
+  h.pickUp = null;
+  h.isPro = true;
   h.profile = profileWith({});
   h.programState = programStateWith();
   h.workouts = [];
@@ -478,6 +497,7 @@ beforeEach(() => {
   h.claimMap = new Map();
   h.unclaimedByDate = new Map();
   h.runs = [];
+  h.longRunOffer = null;
 });
 
 afterEach(() => {
@@ -486,8 +506,7 @@ afterEach(() => {
 });
 
 describe("Home — tells the launch animation when its content is in", () => {
-  // LaunchSplash sets its mark down on Home's header only once this is
-  // there, so it reveals today's session and food, not their placeholders.
+  const training = () => document.querySelector('[data-launch-home="ready"]');
   const ready = () => document.querySelector("[data-page-ready]");
 
   it("once the meals and the programme have loaded", () => {
@@ -499,12 +518,148 @@ describe("Home — tells the launch animation when its content is in", () => {
     h.mealsLoading = true;
     renderHome();
     expect(ready()).toBeNull();
+    expect(training()?.querySelector("[data-brand-mark]")).toBeTruthy();
   });
 
   it("not while the programme is loading", () => {
     h.programLoading = true;
     renderHome();
     expect(ready()).toBeNull();
+    expect(training()).toBeNull();
+  });
+});
+
+describe("Home — a free run already run today", () => {
+  it("is the day's card, done, and opens on a tap with another still to start", () => {
+    pinClock(WEDNESDAY);
+    h.profile = {
+      ...profileWith({}),
+      runMode: "freeform",
+      weeklyWorkoutsTarget: 0,
+    };
+    renderHome();
+    expect(screen.getByRole("button", { name: "Start run" })).toBeVisible();
+
+    cleanup();
+    const today = localDateString(WEDNESDAY);
+    h.runs = [
+      { id: "r1", day: today, date: today, distance: 7900, duration: 2760 },
+    ];
+    renderHome();
+    expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Start another run" })
+    ).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "View your 7.9 km run" })
+    );
+    expect(screen.getByTestId("location")).toHaveTextContent("/run/r1");
+  });
+
+  it("on a treadmill with no distance typed in, is done and asks for no other", () => {
+    pinClock(WEDNESDAY);
+    h.profile = {
+      ...profileWith({}),
+      runMode: "freeform",
+      weeklyWorkoutsTarget: 0,
+    };
+    const today = localDateString(WEDNESDAY);
+    h.runs = [
+      {
+        id: "r1",
+        day: today,
+        date: today,
+        distance: 0,
+        duration: 1800,
+        place: "treadmill",
+        isInvalid: true,
+        savedAnyway: true,
+      },
+    ];
+    renderHome();
+    expect(
+      screen.getByRole("button", { name: "Start another run" })
+    ).toBeVisible();
+    expect(screen.queryByText(/run and it counts here/)).toBeNull();
+  });
+});
+
+describe("Home — Sunday's long run (D4)", () => {
+  const long = runDay(SUNDAY, {
+    id: "long",
+    templateId: "long_12k",
+    type: "long",
+  });
+  const MONDAY = addLocalDays(SUNDAY, 1);
+  const press = (name: string) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    });
+
+  it("offers it on Monday, and not on a plan that waits on Pro", async () => {
+    pinClock(MONDAY);
+    h.longRunOffer = {
+      run: long,
+      when: "today",
+      comesOut: runDay(MONDAY),
+      lighter: [],
+      alreadyRun: false,
+    };
+    const plan = (distance: string) =>
+      programStateWith({
+        runDays: [runDay(MONDAY)],
+        runPlan: {
+          mode: "race_prep",
+          raceGoal: { distance, targetDate: "2026-12-06" },
+          totalWeeks: 14,
+          currentWeek: 3,
+        },
+      });
+    h.programState = plan("10k");
+    const open = renderHome();
+    await press("Do Sunday’s long run today");
+    expect(h.carryRunToMonday).toHaveBeenCalledWith("long");
+    open.unmount();
+    h.isPro = false;
+    h.profile = {
+      ...profileWith({}),
+      raceGoal: { distance: "marathon", targetDate: "2026-12-06" },
+    };
+    h.programState = plan("marathon");
+    renderHome();
+    expect(screen.queryByText("Sunday’s long run")).toBeNull();
+  });
+
+  it("says on Sunday that it is tomorrow, with the way back", async () => {
+    pinClock(SUNDAY);
+    h.profile = profileWith({ 1: "lift", 4: "lift" });
+    const legs = (dayName: string) => ({
+      ...workoutDay(dayName),
+      exercises: [{ exerciseId: "squat", movementCategory: "knee_dominant" }],
+    });
+    h.programState = programStateWith({
+      workouts: [
+        legs("Full Body — Squat Focus"),
+        legs("Full Body — Deadlift Focus"),
+      ],
+      runDays: [
+        {
+          ...long,
+          date: localDateString(MONDAY),
+          dayIndex: 1,
+          carried: { from: localDateString(SUNDAY) },
+        },
+      ],
+    });
+    renderHome();
+    expect(screen.getByText("Your long run is tomorrow")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Monday’s lift stays: Full Body A, which works your legs\.$/
+      )
+    ).toBeInTheDocument();
+    await press("Move it back to today");
+    expect(h.undoCarriedRun).toHaveBeenCalledWith("long");
   });
 });
 
@@ -529,6 +684,20 @@ describe("Home — the date follows the clock", () => {
     expect(
       screen.queryByText(formatShortWeekdayDayMonth(lateSunday))
     ).toBeNull();
+  });
+
+  /* At large text on a narrow phone a two-figure streak left the mark on a
+     line of its own above the date. */
+  it("keeps the mark and the date on one line", () => {
+    const { container } = renderHome();
+    const mark = container.querySelector("[data-brand-mark]")!;
+    expect(mark).toHaveClass("h-[22px]", "text-foreground");
+    const together = mark.parentElement!;
+    expect(together.className.split(" ")).toContain("whitespace-nowrap");
+    expect(together.className).not.toContain("flex-wrap");
+    expect(together.textContent).toContain(
+      formatShortWeekdayDayMonth(new Date())
+    );
   });
 
   it("shows the new day's food once the app comes back after midnight", () => {
@@ -566,7 +735,7 @@ describe("Home — the date follows the clock", () => {
     ];
     pinClock(lateSunday);
     renderHome();
-    expect(weekCount()).toBe("1 of 2 sessions this week");
+    expect(weekCount()).toBe("1 of 2 sessions");
 
     act(() => {
       vi.setSystemTime(new Date(2026, 8, 28, 0, 0, 30));
@@ -574,7 +743,7 @@ describe("Home — the date follows the clock", () => {
     });
 
     // The new week has no session in it yet.
-    expect(weekCount()).toBe("0 of 2 sessions this week");
+    expect(weekCount()).toBe("0 of 2 sessions");
   });
 });
 
@@ -607,7 +776,7 @@ describe("Home — the week's runs, as every screen counts them", () => {
       },
     ];
     renderHome();
-    expect(weekCount()).toBe("1 of 2 sessions this week");
+    expect(weekCount()).toBe("1 of 2 sessions");
   });
 
   it("shows a free runner's runs with no target to count against", () => {
@@ -616,7 +785,7 @@ describe("Home — the week's runs, as every screen counts them", () => {
     h.profile = profileWith({ 2: "run", 4: "run" });
     h.runs = [{ id: "r1", day: tuesday(), distance: 5000, duration: 1800 }];
     renderHome();
-    expect(weekCount()).toBe("1 session this week");
+    expect(weekCount()).toBe("1 session");
   });
 });
 
@@ -639,7 +808,7 @@ describe("Home — the week counts every day with food logged", () => {
     h.meals = [];
     h.mealsLoading = false;
     renderHome();
-    expect(weekPart("food")).toBe("Food logged 0 of 7 days");
+    expect(weekPart("food")).toBe("No food logged yet");
   });
 
   it("has no food count while the meals are still loading", () => {
@@ -677,7 +846,7 @@ describe("Home — the week counts every day with food logged", () => {
       { id: "m4", date: wednesday(), calories: 300 },
     ];
     renderHome();
-    expect(weekPart("food")).toBe("Food logged 3 of 7 days");
+    expect(weekPart("food")).toBe("Food logged on 3 days");
   });
 });
 
@@ -796,8 +965,8 @@ describe("Home — a new account's first days", () => {
       createdAt: { toMillis: () => WEDNESDAY.getTime() },
     };
     renderHome();
-    expect(weekCount()).toBe("0 of 1 session this week");
-    expect(weekPart("food")).toBe("Food logged 0 of 5 days");
+    expect(weekCount()).toBe("0 of 1 session");
+    expect(weekPart("food")).toBe("No food logged yet");
   });
 });
 
@@ -839,13 +1008,68 @@ describe("Home — the streak flame (Mob1 call 4)", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "4-day streak, show the days" })
     );
-    const sheet = await screen.findByRole("dialog", { name: "4-day streak" });
+    const page = await screen.findByRole("dialog", { name: "Your streak" });
     expect(
-      within(sheet).getByRole("list", { name: "September 2026" })
+      within(page).getByRole("list", { name: "September 2026" })
     ).toBeInTheDocument();
     expect(
-      within(sheet).getByRole("link", { name: "See your badges" })
+      within(page).getByRole("link", { name: /^See your badges/ })
     ).toHaveAttribute("href", "/user/u1?badges=all");
+  });
+});
+
+describe("Home — the morning after a missed day", () => {
+  beforeEach(() => {
+    pinClock(WEDNESDAY);
+    h.pickUp = { was: 3, will: 5 };
+    h.profile = profileWith({ 1: "lift", 3: "lift", 5: "run" });
+    h.programState = programStateWith({
+      workouts: [workoutDay("Pull — Lat Focus")],
+    });
+  });
+
+  it("keeps the streak's number, and says what today makes of it", async () => {
+    renderHome();
+    const row = screen.getByRole("button", {
+      name: /^Keep your 3-\u2060day streak/,
+    });
+    expect(row).toHaveTextContent(/today to reach 5\sdays\./);
+    // The week is said once more, small: the row has the card's figure.
+    expect(screen.getByText("This week").parentElement).toHaveTextContent(
+      /^This week\s*0 of \d sessions?$/
+    );
+    expect(weekPart("food")).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: "3-day streak, log today to keep it, show the days",
+      })
+    ).toBeInTheDocument();
+    fireEvent.click(row);
+    expect(
+      await screen.findByRole("dialog", { name: "Your streak" })
+    ).toBeInTheDocument();
+  });
+
+  it("offers the easier session under the name, once", () => {
+    renderHome();
+    const hero = document.querySelector<HTMLElement>("[data-hero]")!;
+    fireEvent.click(
+      within(hero).getByRole("button", { name: /^Go easier today/ })
+    );
+    expect(screen.getByTestId("location")).toHaveTextContent("easier");
+  });
+
+  it("is an ordinary day again once today has a session", () => {
+    h.workouts = [
+      {
+        id: "w1",
+        date: localDateString(WEDNESDAY),
+        exercises: [],
+      },
+    ];
+    renderHome();
+    expect(document.querySelector("[data-home-moment]")).toBeNull();
+    expect(weekPart("food")).toBe("No food logged yet");
   });
 });
 

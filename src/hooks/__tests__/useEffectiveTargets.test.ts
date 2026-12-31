@@ -140,7 +140,9 @@ describe("useEffectiveTargets — live program-phase wiring", () => {
 
 describe("useEffectiveTargets — race taper (the only forward calorie move)", () => {
   beforeEach(() => {
-    // no programState doc — legacy fallback branch
+    // No programState doc: the fallback branch. In another order, one is left
+    // here by the describe before, and on a Tuesday its plan fuels this one.
+    resetFirestore();
   });
 
   const reconciles = (t: {

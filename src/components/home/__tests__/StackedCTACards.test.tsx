@@ -1,7 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { RUN } from "@/test/journeyScreens";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 // Mock framer-motion to render plain divs, preserving key/children
@@ -76,6 +82,7 @@ import type {
 } from "@/lib/todaySession";
 import { liftTargets, runStartTarget } from "@/lib/todaySession";
 import { heroKicker } from "@/lib/homeHero";
+import { DAYLIGHT, restPhoto } from "@/lib/homePhotos";
 
 /* The cards draw what `todaySession` decided; which card a day gets, and
    in what order a rest day's offers win, is tested there
@@ -161,6 +168,38 @@ describe("StackedCTACards", function () {
     localStorage.clear();
   });
 
+  it("names the plan's weight as the lifter's own plates make it", function () {
+    const workout = {
+      ...PUSH,
+      exercises: [
+        {
+          name: "Barbell row",
+          exerciseId: "barbell-row",
+          sets: 3,
+          reps: 8,
+          weight: 78,
+        },
+      ],
+    };
+    const card = (smallPlates: boolean) => (
+      <MemoryRouter>
+        <StackedCTACards
+          unit="km"
+          liftUnit="lbs"
+          smallPlates={smallPlates}
+          session={liftDay({ workout })}
+          navigate={vi.fn()}
+          todayKey="2026-09-27"
+          lastSetsOf={() => undefined}
+        />
+      </MemoryRouter>
+    );
+    const { container, rerender } = render(card(false));
+    expect(container).toHaveTextContent("Barbell row 170 lb × 8");
+    rerender(card(true));
+    expect(container).toHaveTextContent("Barbell row 172.5 lb × 8");
+  });
+
   describe("card ordering", function () {
     /* DS4: one hero, the session's name as its heading, and the day's
        second session as a compact card under it ("Also today"). */
@@ -202,7 +241,9 @@ describe("StackedCTACards", function () {
       expect(hero).toHaveTextContent("Start workout");
       expect(hero.className).toContain("bg-foreground");
       expect(hero.className).toContain("w-full");
-      expect(compact).toHaveTextContent("Start run");
+      // Its card has named the run already; its name for a voice still does.
+      expect(compact).toHaveTextContent("Start");
+      expect(compact).toHaveAccessibleName("Start run");
       expect(compact.className).toContain("bg-running/10");
       expect(compact.className).not.toContain("bg-running-fill");
       expect(compact.className).not.toContain("w-full");
@@ -325,10 +366,11 @@ describe("StackedCTACards", function () {
       expect(screen.queryByText("Log your first meal")).not.toBeInTheDocument();
     });
 
-    it("stands a rest day on a photograph of people resting", function () {
+    it("stands a rest day on its own daylight photograph", function () {
       const { container } = renderCards(restDay());
-      expect(container.querySelector("img")?.getAttribute("src")).toMatch(
-        /home-rest-/
+      expect(container.querySelector("img")).toHaveAttribute(
+        "src",
+        DAYLIGHT[restPhoto("2026-09-27")].src
       );
     });
   });
@@ -575,6 +617,31 @@ describe("Today cards — every part that is not Start opens the day", function 
     expect(navigate).toHaveBeenCalledExactlyOnceWith("/program?day=1");
   });
 
+  it("keeps a finished session's status inside a small phone at large text", function () {
+    // Padding that grew with the text put the chip's end at the screen's
+    // edge, at 320 px and twice the size.
+    renderCards(liftDay({ index: 1, isStartable: false, status: "completed" }));
+    expect(screen.getByText("Completed").parentElement).toHaveClass(
+      "px-[16px]"
+    );
+    cleanup();
+    renderCards(runDay({ runDay: plannedRun, completed: true }));
+    expect(screen.getByText("Completed").parentElement).toHaveClass(
+      "px-[16px]"
+    );
+  });
+
+  it("keeps the race day's words off the pill's round end at large text", function () {
+    // "Start your half marathon" is three lines at 320 px and twice the
+    // size: the icon and its gap stay as they are, and the right side grows.
+    renderCards(runDay({ startLabel: "Start your half marathon" }));
+    const start = screen.getByRole("button", {
+      name: "Start your half marathon",
+    });
+    expect(start).toHaveClass("gap-[8px]", "pr-4");
+    expect(start.querySelector("svg")).toHaveClass("size-[16px]", "shrink-0");
+  });
+
   it("a tap on a skipped run's status opens the run in Train", function () {
     const navigate = vi.fn();
     renderCards(runDay({ runDay: skippedRun }), navigate);
@@ -626,13 +693,17 @@ describe("rest day — tomorrow's session", function () {
     expect(navigate).toHaveBeenCalledExactlyOnceWith("/program?day=3");
   });
 
-  it("offers nothing to open when tomorrow is rest too", function () {
+  it("offers just the optional breathing guide when tomorrow is rest too", async function () {
     renderCards(restDay({ kind: "rest", tomorrow: null }));
     expect(
       screen.getByRole("heading", { name: "Rest day" })
     ).toBeInTheDocument();
     expect(screen.queryByText("Tomorrow")).toBeNull();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /Take a minute/ }));
+    expect(
+      await screen.findByRole("dialog", { name: "Take a minute" })
+    ).toBeInTheDocument();
   });
 
   it("names a race plan's next session beyond tomorrow by its day", function () {
@@ -667,6 +738,32 @@ describe("rest day — what else it can offer", function () {
       screen.getByRole("heading", { name: "Free run" })
     ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Rest day" })).toBeNull();
+  });
+
+  it("shows a free runner's run as done once it is, and opens it", function () {
+    const navigate = vi.fn();
+    const done = { target: "/run/r1", distanceM: 7900, duration: 2760 };
+    // On a rest day, and on a run day with nothing of a plan on it.
+    for (const session of [
+      restDay({ kind: "free-run", startTarget: runStartTarget(null), done }),
+      runDay({ runDay: null, completed: true, done }),
+    ]) {
+      renderCards(session, navigate);
+      expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", { name: "View your 7.9 km run" })
+      );
+      expect(navigate).toHaveBeenLastCalledWith("/run/r1");
+      cleanup();
+    }
+    expect(navigate).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts a race by its name, not as a run", function () {
+    renderCards(runDay({ startLabel: "Start your 10K" }));
+    expect(
+      screen.getByRole("button", { name: "Start your 10K" })
+    ).toBeInTheDocument();
   });
 
   it("gives a free run the week's distance as its line", function () {
@@ -767,8 +864,51 @@ describe("StackedCTACards — a session under way", function () {
     expect(
       screen.queryByRole("button", { name: "Start workout" })
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Resume Push" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume workout" }));
     expect(navigate).toHaveBeenCalledWith("/program?day=0&resume=1");
+  });
+
+  it("says the set the workout goes back to, and how far through it is", function () {
+    renderCards(
+      liftDay({
+        index: 0,
+        inProgress: {
+          ...pushUnderWay,
+          totalSets: 16,
+          elapsedSeconds: 1104,
+          next: {
+            name: "Bench Press",
+            exerciseId: "bench-press",
+            repUnit: "reps",
+            weight: 60,
+            reps: 8,
+            place: "Set 3 of 4",
+          },
+        },
+      })
+    );
+    const hero = screen.getByRole("group", { name: "Push in progress" });
+    expect(hero).toHaveTextContent("Bench Press · 60 kg × 8");
+    expect(hero).toHaveTextContent("Set 3 of 4");
+    expect(hero).toHaveTextContent("4/16 sets · 18:24");
+    expect(screen.getByText("In progress")).toBeInTheDocument();
+    // What to know before it starts has gone: its minutes, and last time.
+    expect(document.querySelector("[data-hero]")).not.toHaveTextContent(
+      /about \d+ min|last time/
+    );
+  });
+
+  it("offers to finish a workout with every set done", function () {
+    renderCards(
+      liftDay({
+        index: 0,
+        inProgress: { ...pushUnderWay, sets: 16, totalSets: 16 },
+      })
+    );
+    expect(screen.getByText("Every set done")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Finish workout" })
+    ).toBeInTheDocument();
   });
 
   it("offers Resume on the run card instead of Start", function () {
@@ -777,8 +917,18 @@ describe("StackedCTACards — a session under way", function () {
     expect(
       screen.queryByRole("button", { name: "Start run" })
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Resume Free run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume run" }));
     expect(navigate).toHaveBeenCalledWith("/run?resume=1");
+  });
+
+  it("asks for a finished run nobody has saved to be reviewed", function () {
+    renderCards(
+      runDay({ inProgress: { ...runUnderWay, reviewPending: true } })
+    );
+    expect(screen.getByText("not saved yet")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Review & save" })
+    ).toBeInTheDocument();
   });
 
   it("leads the stack with a routine's workout, whose Resume opens its page", function () {
@@ -811,6 +961,65 @@ describe("StackedCTACards — a session under way", function () {
     expect(
       screen.getByRole("button", { name: "Start workout" })
     ).toBeInTheDocument();
+  });
+
+  it("says under the hero what the plan is doing while something hurts, and opens the question (D2)", () => {
+    const navigate = vi.fn();
+    const { container } = renderCards(
+      {
+        ...restDay(),
+        pause: {
+          title: "Your runs are off",
+          body: "Running comes back when you say so.",
+          off: true,
+          target: "/program?tab=run&adjust=1",
+          action: "How is it?",
+        },
+      },
+      navigate
+    );
+    expect(
+      screen.getByText("Running comes back when you say so.")
+    ).toBeInTheDocument();
+    expect(container.firstElementChild?.lastElementChild).toContainElement(
+      screen.getByText("Your runs are off")
+    );
+    // The rest day suggests no walk to someone it hurts to run.
+    expect(screen.queryByText(/A walk/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "How is it?" }));
+    expect(navigate).toHaveBeenCalledWith("/program?tab=run&adjust=1");
+  });
+
+  it("says whether to race on a solid card over the hero's photograph", () => {
+    const race = {
+      title: "Your race is on Sunday",
+      body: "Your runs are off, so the plan has you skip it.",
+      off: true,
+      race: true as const,
+      target: "/program?tab=run",
+      action: "Your race",
+    };
+    const banner = (pause: TodaySession["pause"]) => {
+      const { container, unmount } = renderCards({ ...restDay(), pause });
+      const classes = [
+        ...(container.querySelector("[role=status]")?.classList ?? []),
+      ];
+      const isFirst = container.firstElementChild?.firstElementChild?.contains(
+        container.querySelector("[role=status]")
+      );
+      unmount();
+      return { classes, isFirst };
+    };
+    const over = banner(race);
+    expect(over.isFirst).toBe(true);
+    // The card's surface, whose contrast tokenContrast.test.ts holds: a wash
+    // let the photograph through under dark text.
+    expect(over.classes).toContain("bg-card");
+    expect(over.classes.filter((name) => /^bg-.*\/\d/.test(name))).toEqual([]);
+    // Under the hero it stands on the page, as every other banner does.
+    expect(banner({ ...race, race: undefined }).classes).not.toContain(
+      "bg-card"
+    );
   });
 
   it("leads the stack with a session that is not today's card", function () {

@@ -29,6 +29,7 @@
 
 import { type Page, expect } from "@playwright/test";
 import { SAVE_PLAN, SETUP } from "../../src/test/journeyScreens";
+import { HEALTH_DATA_CONSENT_VERSION } from "../../src/lib/healthConsent";
 import type { OnboardingDraft } from "../../src/lib/onboardingDraft";
 /* The draft's key, owner and version from the one module of the draft's
    that reads no `import.meta.env`, which Playwright's Node has none of. */
@@ -45,14 +46,14 @@ export const TEST_USER = {
 };
 
 /**
- * Signed out, the welcome's "Get started" opens setup's first question
+ * Signed out, the welcome's "Build my week" opens setup's first question
  * before any account (A6): the account is made at setup's end, on Save
  * your plan. Just after an account is deleted the app opens on the
  * sign-in form, whose own "Get started" does the same.
  */
 export async function openSetup(page: Page): Promise<void> {
   const getStarted = page
-    .getByRole("button", { name: "Get started", exact: true })
+    .getByRole("button", { name: /^(Build my week|Get started)$/ })
     .first();
   await expect(getStarted).toBeVisible({ timeout: 20_000 });
   await getStarted.click();
@@ -93,7 +94,7 @@ export const SIGNED_OUT_REVIEW: OnboardingDraft = {
   bodyAnswered: true,
   displayName: "Save tester",
   trainingActivity: "lifting",
-  healthConsentVersion: 1,
+  healthConsentVersion: HEALTH_DATA_CONSENT_VERSION,
 };
 
 /** Signed out, straight to Save your plan: setup's answers planted at its

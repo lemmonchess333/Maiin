@@ -30,26 +30,28 @@ export default function SpaceFeedPost({
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2">
-        <Link
-          to={spacePath}
-          className="inline-flex min-h-11 items-center min-w-0 text-sm font-semibold text-foreground hover:text-foreground/80 transition-colors"
-        >
-          <span className="truncate">{spaceName}</span>
-        </Link>
-        <Link
-          to={postPath}
-          className="inline-flex min-h-11 items-center text-xs font-medium text-muted-foreground hover:text-foreground transition-colors shrink-0"
-          aria-label={`Open post in ${spaceName}`}
-        >
-          Open post
-        </Link>
-      </div>
       <SpacePostCard
         spaceId={spaceId}
         postId={postId}
         post={post}
         onRemoved={onRemoved}
+        spaceContext={
+          <div className="flex flex-wrap items-center gap-x-2 text-xs">
+            <Link
+              to={spacePath}
+              className="inline-flex min-h-11 min-w-0 items-center break-words font-medium text-foreground hover:underline"
+            >
+              {spaceName}
+            </Link>
+            <Link
+              to={postPath}
+              className="inline-flex min-h-11 items-center text-muted-foreground hover:text-foreground hover:underline"
+              aria-label={`Open post in ${spaceName}`}
+            >
+              Open post
+            </Link>
+          </div>
+        }
         liked={likes.liked.has(postId)}
         likeDelta={likes.deltas[postId] ?? 0}
         onToggleLike={uid ? () => likes.toggle(postId) : undefined}
@@ -60,6 +62,7 @@ export default function SpaceFeedPost({
         <SpaceCommentSheet
           spaceId={spaceId}
           postId={postId}
+          postAuthorId={post.authorId}
           open
           onOpenChange={(open) => {
             if (!open) setCommentsOpen(false);

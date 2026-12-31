@@ -6,22 +6,25 @@
  * credit goes top-right; every other run map keeps the bottom-left clear
  * (RunDetail's Replay button sits bottom-right).
  */
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   options: [] as { style?: string; attributionControl?: unknown }[],
   corners: [] as string[],
   moves: [] as { padding?: { bottom: number } }[],
+  failTiles: () => {},
 }));
 vi.mock("maplibre-gl", () => ({
   setWorkerUrl: vi.fn(),
   AttributionControl: class {},
   Map: class {
+    painter = {};
     constructor(options: { style?: string; attributionControl?: unknown }) {
       state.options.push(options);
     }
-    on() {
+    on(event: string, listener: () => void) {
+      if (event === "error") state.failTiles = listener;
       return this;
     }
     once() {
@@ -74,6 +77,28 @@ it("draws the light style on a light map", () => {
 it("puts the live run's credit top-right, clear of the sheet", () => {
   render(<RunMap points={[]} currentPoint={null} interactive liveControls />);
   expect(state.corners).toEqual(["top-right"]);
+});
+
+it("leaves the missing map's note to a page that says it", () => {
+  const tell = vi.fn();
+  const { rerender } = render(
+    <RunMap
+      points={[]}
+      currentPoint={null}
+      interactive
+      liveControls
+      onTilesUnavailable={tell}
+    />
+  );
+  expect(tell).toHaveBeenLastCalledWith(false);
+  act(() => state.failTiles());
+  expect(tell).toHaveBeenLastCalledWith(true);
+  expect(screen.queryByText(/^Map .*unavailable/)).toBeNull();
+  // Any other map says it itself, and what to do about it.
+  rerender(<RunMap points={[]} currentPoint={null} />);
+  expect(
+    screen.getByText("Map tiles unavailable. Check your connection.")
+  ).toBeInTheDocument();
 });
 
 it("keeps the runner in the part of the map the run's panel leaves", () => {

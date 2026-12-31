@@ -27,7 +27,11 @@ vi.mock("@/lib/auth", () => ({
     refreshProfile: h.refresh,
   }),
 }));
-vi.mock("@/lib/firebase", () => ({ db: {}, functions: {} }));
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  functions: {},
+  auth: { currentUser: { uid: "email-setup" } },
+}));
 vi.mock("firebase/firestore");
 vi.mock("firebase/functions", () => ({
   httpsCallable: () => h.complete,
@@ -50,6 +54,7 @@ import {
   saveOnboardingDraft,
   type OnboardingDraft,
 } from "@/lib/onboardingDraft";
+import { HEALTH_DATA_CONSENT_VERSION } from "@/lib/healthConsent";
 
 /** A lifter at the review. */
 const draft: OnboardingDraft = {
@@ -76,7 +81,7 @@ const draft: OnboardingDraft = {
   trainingActivity: "lifting",
   displayName: "Test athlete",
   // Agreed to storing health details (Priv1), or setup reopens on that.
-  healthConsentVersion: 1,
+  healthConsentVersion: HEALTH_DATA_CONSENT_VERSION,
 };
 
 const LABEL = "Email me my weekly review, and a note if I stop";

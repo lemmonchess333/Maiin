@@ -1,5 +1,5 @@
+import { useIsPresent } from "framer-motion";
 import { Button } from "./Button";
-import { SECONDARY_ON_CARD_EDGE } from "./buttonClasses";
 import { Dialog } from "./Dialog";
 import { haptic } from "@/lib/haptic";
 import { useEffect, useRef, type Ref } from "react";
@@ -15,6 +15,8 @@ interface ConfirmDialogProps {
   onCancel: () => void;
   /** Lift the dialog above a bottom sheet (z-50) it is confirming for. */
   overSheet?: boolean;
+  /** Ignore a second tap landing on a newly opened confirmation. */
+  underFinger?: boolean;
   /** Surface tone — pass "dark" on always-dark stages (run HUD, treadmill). */
   tone?: "light" | "dark";
 }
@@ -40,6 +42,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   overSheet = false,
+  underFinger = false,
   tone = "light",
 }: ConfirmDialogProps) {
   return (
@@ -60,6 +63,7 @@ export function ConfirmDialog({
         cancelLabel={cancelLabel}
         confirmLabel={confirmLabel}
         destructive={destructive}
+        underFinger={underFinger}
         tone={tone}
       />
     </Dialog>
@@ -98,10 +102,13 @@ export function ConfirmDialogActions({
   cancelRef?: Ref<HTMLButtonElement>;
   underFinger?: boolean;
 }) {
+  // The dialog stays mounted as it leaves. A cancelled question must
+  // stop accepting taps, and reopening it needs a fresh double-tap guard.
+  const present = useIsPresent();
   const shownAt = useRef(0);
   useEffect(() => {
-    shownAt.current = performance.now();
-  }, []);
+    if (present) shownAt.current = performance.now();
+  }, [present]);
   /* The two share a row while each label fits on one line, and stack
      full width when they do not, as an iOS alert does. A flex item's
      floor is its longest word, so "Review completed work" broke over
@@ -111,7 +118,7 @@ export function ConfirmDialogActions({
   const cancelClass =
     tone === "dark"
       ? "min-w-fit flex-1 bg-white/10 text-stage-foreground border border-white/15 hover:bg-white/15 hover:text-stage-foreground"
-      : `min-w-fit flex-1 ${SECONDARY_ON_CARD_EDGE}`;
+      : "min-w-fit flex-1";
   const confirmClass =
     tone === "dark" && !destructive
       ? "min-w-fit flex-1 bg-stage-foreground text-stage hover:bg-stage-foreground/90"
@@ -133,7 +140,7 @@ export function ConfirmDialogActions({
         onClick={() => {
           if (
             underFinger &&
-            performance.now() - shownAt.current < DOUBLE_TAP_MS
+            (!present || performance.now() - shownAt.current < DOUBLE_TAP_MS)
           )
             return;
           haptic(destructive ? "medium" : "light");

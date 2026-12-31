@@ -1,4 +1,5 @@
 import type {
+  ScheduledRunDay,
   DayRole,
   Experience,
   GoalProfile,
@@ -10,6 +11,15 @@ import type {
   WorkoutDay,
 } from "./programTypes";
 import type { LiftUnit } from "@/lib/liftLoad";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
+import { countedHardRun } from "@/lib/hybridGuidance";
+import { isLongScheduledRun } from "@/lib/runSpacing";
+import type { RunRecord } from "@/lib/runStatsEligibility";
+import { plannedQualityRunDays } from "./runPlacement";
 import {
   generateInstanceId,
   loweringOf,
@@ -24,9 +34,11 @@ import {
   raceLiftWeek,
   type RaceBlockWeek,
 } from "./weekPrescription";
-import { loadsTheLegs } from "./easierToday";
+import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
+import { weeklyVolumeByMuscle } from "./volumeModel";
 import { easedBack, legBackIn, nextOnTheWayBack } from "./easedBack";
 import { effortCueFor } from "./effortCue";
+import { withCalfRaise, withoutCalfRaise } from "./calfRaise";
 import { restingFrom } from "./fullLoad";
 import {
   isEasierStep,
@@ -79,7 +91,6 @@ import {
   lowCostAlternative,
   orderForAdjacency,
   sessionsBeforeLongRuns,
-  sessionsBeforeQualityRuns,
   surplusExposures,
 } from "./overlapModel";
 import { applyComplexityGate, offerableTo } from "./experienceModel";
@@ -98,15 +109,19 @@ import {
 import { nextUpIndex } from "./nextUpCursor";
 import {
   layAfterRace,
+  raceNotRun,
   raceRunBefore,
-  raceRunStands,
-  raceWeekWithoutRace,
+  raceSaidSince,
+  raceStands,
+  raceUnrunInto,
   stepsBackIn,
   legFreeAfter,
   liftDatesOf,
   withLightLegs,
   withPlacesBack,
 } from "./afterRace";
+import { layBeforeRace } from "./beforeRace";
+import { opensAroundCarried, withLiftsAroundCarried } from "./carriedLifts";
 import { deloadIsThisWeeks, easeIsThisWeeks } from "./reductionWeek";
 import { buildsNoPullDay, type PullUps } from "./programLabels";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
@@ -2178,7 +2193,14 @@ export function generateProgram(
    * (`seedStartingLoads`). Built by the caller from the saved workouts
    * (`lastLoadFor` over `lastSetsByExercise`). Absent: the profile's guess.
    */
-  fromSets?: (exercise: ProgramExercise, reps: number) => number | null
+  fromSets?: (exercise: ProgramExercise, reps: number) => number | null,
+  /**
+   * What a runner's calf raise has to respect in a plan built again
+   * (`withCalfRaise`): that the person took it out, and which of the week's
+   * lift days come while the legs are off after a race, as places in the
+   * week. Absent: neither.
+   */
+  calfRaise?: { tookOut?: boolean; legsOff?: ReadonlySet<number> }
 ): { splitType: SplitType; workouts: WorkoutDay[] } {
   // 0 lift days → run-only athlete, return empty workouts
   if (weeklyTarget <= 0) {
@@ -2540,6 +2562,10 @@ export function generateProgram(
   // end of the day's order (each slot's `rank`) while it runs over, and sets back
   // on the lifts it keeps while there is time left. No weekly ceiling takes
   // a set or a lift from a built plan; the Weekly volume card reports them.
+  // One the person took out stays out, before the days are sized, so the
+  // time it would have had goes to the lifts they kept.
+  if (calfRaise?.tookOut) workouts = withoutCalfRaise(workouts);
+  const drafted = workouts;
   workouts = sizeSessionsToTime(
     workouts,
     sessionMinutes ?? Number.POSITIVE_INFINITY,
@@ -2564,6 +2590,36 @@ export function generateProgram(
     qualityRunDays,
     rotationsOnly: true,
   });
+  // A runner's week keeps a calf raise (`calfRaise.ts`): once the days are in
+  // their order, so it can pass over those the legs are off.
+  if (
+    weekSchedule?.some((day) => day.type === "run" || day.type === "both") &&
+    calfRaise?.tookOut !== true
+  )
+    workouts = withCalfRaise(workouts, drafted, {
+      minutes: sessionMinutes ?? Number.POSITIVE_INFINITY,
+      experience,
+      unit: loadCtx?.unit ?? "kg",
+      legsOff: calfRaise?.legsOff,
+      unloaded: (ex) =>
+        applyRoleTable(
+          [
+            {
+              ...drafted[0],
+              exercises: [
+                swapExerciseIdentity(
+                  ex,
+                  { id: "single-leg-calf-raise" },
+                  loadCtx
+                ),
+              ],
+            },
+          ],
+          primaryGoal,
+          experience,
+          limits?.injuries
+        )[0].exercises[0],
+    });
 
   // Backlog #5: stamp the steady-state volume anchor AFTER balancing and
   // seeding — advanceWeek derives each week's sets from baseSets.
@@ -3391,6 +3447,19 @@ export function shouldAdvanceWeek(workouts: WorkoutDay[]): boolean {
 }
 
 /**
+ * Whether "Start next week" is open: every lift of the week done or skipped,
+ * and never in race week (`layOutWeek`'s `liftsDone`). The app itself skips
+ * the lifts left from two days before a race, so everyone who lifts was
+ * offered the button before theirs, and a tap took the plan into recovery
+ * from a race not yet run, with squats to do. The rollover moves race week on.
+ */
+export function canStartNextWeek(
+  state: Pick<ProgramState, "workouts" | "raceWeek">
+): boolean {
+  return state.raceWeek !== "race" && shouldAdvanceWeek(state.workouts);
+}
+
+/**
  * Each week starts from the plan's own sets: every lift is set back to its
  * `baseSets` anchor (stamped here on a plan that predates it), so a lighter
  * week's cut lasts that week and nothing compounds. Leaving a lighter week
@@ -3530,7 +3599,7 @@ function keepRefitCuts(
 }
 
 export function advanceWeek(
-  state: ProgramState,
+  left: ProgramState,
   experience?: Experience,
   /**
    * D1: local week key the rolled-into week belongs to. Stamped onto
@@ -3570,8 +3639,22 @@ export function advanceWeek(
      *  (`plannedQualityRunDays` on the run days the rollover just built),
      *  so the reorder weighs the quality runs that week holds. */
     qualityRunDays?: readonly number[];
+    /** The coming week's actual schedule. No guessed weekend run in a
+     *  recovery week or on a day the person took off. */
+    nextRunDays?: readonly ScheduledRunDay[];
+    /** The week's runs, where Sunday's long run is done on its Monday: its
+     *  lifts are ordered around it (`carriedLifts.ts`). */
+    carriedRunDays?: readonly ScheduledRunDay[];
+    /** The saved runs, null or absent when they weren't read: whether the
+     *  race of the week left was run (`raceNotRun`). */
+    recentRuns?: readonly RunRecord[] | null;
   } = {}
 ): ProgramState {
+  /* The race judged as its week was left, where a run of it was saved after
+     (`raceSaidSince`): the week after it was due, so its own next is too. */
+  const said = raceSaidSince(left, options.recentRuns);
+  const { raceWeek: _said, raceRun: _run, raceUnrun: _unrun, ...own } = left;
+  const state: ProgramState = said ? { ...own, ...said } : left;
   /* Did the week being rolled OUT of actually happen?
      `liftWeekKey` tracks where the user is in TIME; `weekNumber` tracks where
      they are in the TRAINING BLOCK. Those are different things, and conflating
@@ -3600,25 +3683,24 @@ export function advanceWeek(
      weeks later (Lift4 (9), and the lifting handoff's lighter-week
      precedence table). An untrained one holds the number, as any week
      does. Without a calendar cycle, or with a race plan placing the
-     lighter weeks, the number carries on. */
-  const raced = nextWeekKey ? raceRunBefore(state, nextWeekKey) : null;
-  // A race skipped, or moved to a later date, leaves nothing to recover from:
-  // the plan is back the week after race week, or goes on to the race's new
-  // date. Race week was the lighter week, so it ends a cycle as one taken
-  // from Train does.
-  const noRace =
-    !!nextWeekKey &&
-    state.raceWeek === "race" &&
-    raceWeekWithoutRace(state, nextWeekKey);
+     lighter weeks, the number carries on. The final weeks of a race that
+     was not run, or was moved to a later date (`raceNotRun`), have no week
+     after it: the plan is back, or goes on to the race's new date. They were
+     lighter weeks too, so they count the same way. */
+  const runs = options.recentRuns;
+  const isRaceNotRun = raceNotRun(state, runs);
+  const raced = nextWeekKey ? raceRunBefore(state, nextWeekKey, runs) : null;
   const raceWeek = raceLiftWeek(
     nextRaceWeek,
-    noRace ? undefined : state.raceWeek,
+    isRaceNotRun ? undefined : state.raceWeek,
     raced !== null
   );
   const takenLighter =
     weekWasTrained &&
     state.currentPhase === "deload" &&
-    (deloadIsThisWeeks(state) || noRace) &&
+    // A week after a race that the race's late run made one (or a race not
+    // run after all) didn't end the cycle as it was entered.
+    (isRaceNotRun || deloadIsThisWeeks(state) || state.raceWeek === "after") &&
     !nextRaceWeek &&
     lighterWeeksScheduled(experience, state.workouts.length);
   const cycleEnd =
@@ -3743,7 +3825,8 @@ export function advanceWeek(
      two or three weeks after the first this week is its taper or its race
      week, whose fewer sets stay. One a week after it leaves no week after,
      so its race week takes the step. */
-  const lastRace = raceRunStands(state) ?? raced;
+  const lastRace =
+    raceStands(state, state.raceRun, runs) ?? raceStands(state, raced, runs);
   const legsBack =
     (state.raceWeek === "after" && stepsBackIn(lastRace?.distance)) ||
     (state.raceWeek === "race" &&
@@ -3797,38 +3880,71 @@ export function advanceWeek(
   if (upNext > 0) {
     workouts = [...workouts.slice(upNext), ...workouts.slice(0, upNext)];
   }
-  /* Pgm9 STATUS (owner): the rollover's reorder, with two fixes. Where
-     the week has a lift on the eve of the long run or of a real quality
-     run, a rotated week is ordered as setup orders one, its opening
-     session kept first (Lift4 (11)): leg sets off those eves, and two leg
-     days kept off consecutive days where another order allows it
-     (`orderForAdjacency`'s back-to-back cost), which weighing the eves
-     alone gave away. A week finished as planned is not rotated and keeps
-     its order (Lift13: a plan the person has keeps its order); a week
-     with no lift on a run's eve keeps the rotation, as it always did. */
+  // Said on the Sunday, before the week's runs are known to order it by.
+  const besideCarried = workouts[opensAroundCarried(workouts)];
+  // Keep the opening lift the person still has to do. Even a finished
+  // week can acquire a new clash as the running block introduces faster
+  // sessions. Settle the ordinary order first, even when Sunday's run
+  // moves to Monday. The temporary carry below must start from the same
+  // order that Undo restores, including when Monday already has an upper day.
   const schedule = options.weekSchedule;
-  const backToBacks = options.backToBacks === true;
+  const nextRuns = options.nextRunDays;
   if (
     schedule &&
-    raceWeek !== "race" &&
-    upNext > 0 &&
-    (sessionsBeforeLongRuns(schedule, workouts.length, backToBacks).length >
-      0 ||
-      sessionsBeforeQualityRuns(
-        schedule,
-        workouts.length,
-        options.qualityRunDays,
-        backToBacks
-      ).length > 0)
+    (upNext > 0 || nextRuns) &&
+    raceWeek === null &&
+    !legsBack &&
+    easingLeft <= 0
   ) {
-    workouts = orderForAdjacency(workouts, schedule, backToBacks, {
-      pinFirst: true,
-      qualityRunDays: options.qualityRunDays,
+    const sunday =
+      nextWeekKey &&
+      localDateString(addLocalDays(parseLocalDate(nextWeekKey), -1));
+    const hardRunOnSunday =
+      !!sunday &&
+      !!options.recentRuns?.some(
+        (run) => run.date === sunday && countedHardRun(run)
+      );
+    // A rotation still protects the regular long-run slot in a build
+    // that hasn't reached its first long run. A taken-out, swapped or
+    // moved session never inherits that guess.
+    const longRunDays = nextRuns
+      ?.filter(isLongScheduledRun)
+      .map((run) => run.dayIndex);
+    const keepRegularSlot =
+      upNext > 0 &&
+      sessionsBeforeLongRuns(schedule, workouts.length, options.backToBacks)
+        .length > 0 &&
+      !!nextRuns?.length &&
+      !longRunDays?.length &&
+      nextRuns.every(
+        (run) =>
+          !run.userOverride && run.status === "planned" && !run.movedFromDate
+      );
+    workouts = orderForAdjacency(workouts, schedule, options.backToBacks, {
+      pinFirst: upNext >= 0 || !nextRuns,
+      onlyForRunClash: !keepRegularSlot,
+      qualityRunDays: nextRuns
+        ? plannedQualityRunDays(nextRuns)
+        : options.qualityRunDays,
+      longRunDays: keepRegularSlot ? undefined : longRunDays,
+      hardRunOnSunday,
     });
   }
   if (raceWeek === "race") {
     workouts = raceWeekSession(
       workouts,
+      state.settings?.smallPlates === true,
+      state.settings?.loadUnit ?? "kg",
+      state.nextWorkoutOverride === undefined && !options.carriedRunDays
+    );
+  }
+  // The week before race week, where the race falls early in it: light legs
+  // in the sessions within five days of the race.
+  if (raceWeek === "taper" && nextWeekKey) {
+    workouts = layBeforeRace(
+      workouts,
+      liftDatesOf(nextWeekKey, schedule),
+      state.runPlan,
       state.settings?.smallPlates === true,
       state.settings?.loadUnit ?? "kg"
     );
@@ -3844,6 +3960,7 @@ export function advanceWeek(
       : legsBack && raceWeek !== "race"
         ? lastRace
         : null;
+  const raceUnrun = raceUnrunInto(state, isRaceNotRun);
   if (raceWeek === "after" && nextWeekKey) {
     workouts = layAfterRace(
       workouts,
@@ -3852,6 +3969,19 @@ export function advanceWeek(
       state.settings?.smallPlates === true,
       state.settings?.loadUnit ?? "kg"
     );
+  }
+
+  if (options.carriedRunDays && nextWeekKey && raceWeek !== "after") {
+    workouts = withLiftsAroundCarried(
+      {
+        workouts,
+        runDays: [...options.carriedRunDays],
+        ...(raceWeek ? { raceWeek } : {}),
+      },
+      nextWeekKey,
+      schedule ?? [],
+      workouts.indexOf(besideCarried)
+    ).workouts;
   }
 
   // The retired keys a stored plan may carry (App1 Q24: the fatigue
@@ -3868,6 +3998,7 @@ export function advanceWeek(
     easingBack: _easing,
     raceWeek: _lastRaceWeek,
     raceRun: _lastRaceRun,
+    raceUnrun: _lastRaceUnrun,
     deloadSnapshot: _lighterWeek,
     easeSnapshot,
     ...kept
@@ -3888,6 +4019,7 @@ export function advanceWeek(
           ? { raceWeek: "build" as const }
           : {}),
     ...(raceRun ? { raceRun } : {}),
+    ...(raceUnrun ? { raceUnrun } : {}),
     weekNumber: nextWeek,
     // Both of these key off the RESOLVED flag, not the raw prescription.
     // Keying the phase off `prescription.deload` would label a week "deload"
@@ -4010,19 +4142,46 @@ export function withRaceLegTrim(
 }
 
 /**
- * Race week's lifting (Lift4 (10)): one short session, the first of the
- * week's days still to do (the week's first, from a rollover), with nothing
- * heavy for the legs; the other days still to do are skipped, and a day
- * done stays as it was. Its sets are already halved (`applyDeload`), and
+ * Race week's lifting (Lift4 (10)): one short session with nothing heavy
+ * for the legs. Keep the first pending session unless this is a new week
+ * with a lower-only opener and no explicit choice. The other pending days
+ * are skipped and a day done stays done. Sets are halved (`applyDeload`), and
  * each leg lift comes down to half its weight (`withLightLegs`).
  */
 export function raceWeekSession(
   workouts: WorkoutDay[],
   smallPlates: boolean,
-  unit: LiftUnit
+  unit: LiftUnit,
+  preferUpper = false
 ): WorkoutDay[] {
   const toDo = (day: WorkoutDay) => !day.completed && day.skipped !== true;
-  const session = workouts.findIndex(toDo);
+  let session = workouts.findIndex(toDo);
+  // A new race week has just one short lift. Prefer upper or mixed to
+  // lower-only, without changing the split order for the following week.
+  // A race added midweek and the person's "Make this next" keep their pick.
+  if (
+    preferUpper &&
+    session >= 0 &&
+    ["legs", "lower"].includes(workouts[session].dayType)
+  ) {
+    // Within the same group take the day covering the most of the
+    // major upper-body muscles. A tie keeps the first available day.
+    const groups = ["Chest", "Back", "Shoulders"];
+    let best = -1;
+    workouts.forEach((day, index) => {
+      if (!toDo(day) || !day.exercises.length) return;
+      const upper = !isLowerBodyDay(day);
+      if (!upper && day.dayType !== "full_body") return;
+      const coverage = weeklyVolumeByMuscle([day]).filter(
+        ({ muscle, sets }) => sets > 0 && groups.includes(muscle)
+      ).length;
+      const score = (upper ? groups.length + 1 : 0) + coverage;
+      if (score > best) {
+        best = score;
+        session = index;
+      }
+    });
+  }
   return workouts.map((day, index) =>
     index !== session
       ? toDo(day)

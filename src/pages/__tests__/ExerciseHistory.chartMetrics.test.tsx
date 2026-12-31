@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { addLocalDays, localDateString } from "@/lib/dateHelpers";
+import { groupTextRe } from "@/test/localeGrouping";
 
 const h = vi.hoisted(() => ({
   workouts: [] as unknown[],
@@ -29,7 +30,7 @@ vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("framer-motion", () => {
   const div = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
-    m: { div },
+    m: { div, header: div },
     motion: { div },
     AnimatePresence: ({ children }: { children?: ReactNode }) => (
       <>{children}</>
@@ -37,9 +38,21 @@ vi.mock("framer-motion", () => {
     useReducedMotion: () => false,
   };
 });
+/* The chart as what it is given, with a button a session standing in for a
+   finger on the line. */
 vi.mock("@/components/analytics/ExerciseProgressChart", () => ({
-  default: (props: unknown) => (
-    <output data-testid="exercise-chart">{JSON.stringify(props)}</output>
+  default: (props: {
+    data: { id: string }[];
+    onChoose: (index: number) => void;
+  }) => (
+    <>
+      <output data-testid="exercise-chart">{JSON.stringify(props)}</output>
+      {props.data.map((point, i) => (
+        <button key={point.id} onClick={() => props.onChoose(i)}>
+          {`point ${point.id}`}
+        </button>
+      ))}
+    </>
   ),
 }));
 
@@ -97,12 +110,15 @@ async function open(name = "Bench Press") {
 function chart() {
   return JSON.parse(screen.getByTestId("exercise-chart").textContent ?? "{}");
 }
-function select(metric: string) {
-  const label = metric === "1RM" ? "Est. 1RM" : metric;
-  fireEvent.click(
-    screen.queryByRole("radio", { name: label }) ??
-      screen.getByRole("button", { name: metric })
-  );
+/** The row under the chart holds the all-time bests, and picks what the
+ *  chart draws. */
+const METRIC_NAME = {
+  "1RM": /^Best est\. max /,
+  "Max weight": /^Heaviest /,
+  Volume: /^Most volume /,
+};
+function select(metric: keyof typeof METRIC_NAME) {
+  fireEvent.click(screen.getByRole("radio", { name: METRIC_NAME[metric] }));
 }
 
 describe("charts older than 3 months are Pro (whole-app grill Q84)", () => {
@@ -147,20 +163,22 @@ describe("exercise chart metric records", () => {
     ]);
   });
 
-  it("counts every matching exercise entry and marks volume records independently of estimated strength", async () => {
+  it("counts every matching exercise entry and marks the one volume best apart from estimated strength", async () => {
     await open();
     select("Volume");
     expect(chart().data.map((p: { value: number }) => p.value)).toEqual([
       450, 760, 1237.5,
     ]);
+    // One gold point, on the best that stands: a session that was the best
+    // on its day and has been passed since is not one.
     expect(chart().data.map((p: { isPR: boolean }) => p.isPR)).toEqual([
-      true,
-      true,
+      false,
+      false,
       true,
     ]);
     select("1RM");
     expect(chart().data.map((p: { isPR: boolean }) => p.isPR)).toEqual([
-      true,
+      false,
       false,
       true,
     ]);
@@ -184,7 +202,7 @@ describe("exercise chart metric records", () => {
     ];
     await open("Push-Ups");
     expect(chart().data.map((p: { isPR: boolean }) => p.isPR)).toEqual([
-      true,
+      false,
       false,
       true,
     ]);
@@ -205,7 +223,7 @@ describe("exercise chart metric records", () => {
       40, 35, 45,
     ]);
     expect(chart().data.map((p: { isPR: boolean }) => p.isPR)).toEqual([
-      true,
+      false,
       false,
       true,
     ]);
@@ -223,9 +241,10 @@ describe("exercise chart metric records", () => {
     await open();
     select("Max weight");
     // 90 kg three days ago, 82.5 kg yesterday; the 120-day-old session
-    // is outside the 3-month range.
+    // is outside the 3-month range. In the first days of January the
+    // earlier one was last year, and says so.
     expect(screen.getByTestId("chart-reading").textContent).toMatch(
-      /^Down 7\.5\skg since \d{1,2}\s\w{3,4}\.$/
+      /^Down 7\.5\skg since \d{1,2}\s\w{3,4}(\s\d{4})?$/
     );
   });
 
@@ -234,15 +253,135 @@ describe("exercise chart metric records", () => {
     const group = screen.getByRole("radiogroup", {
       name: "Progression metric",
     });
-    const estimate = within(group).getByRole("radio", { name: "Est. 1RM" });
+    const estimate = within(group).getByRole("radio", {
+      name: METRIC_NAME["1RM"],
+    });
     expect(estimate).toHaveAttribute("aria-checked", "true");
     estimate.focus();
     fireEvent.keyDown(estimate, { key: "End" });
-    const volume = within(group).getByRole("radio", { name: "Volume" });
+    const volume = within(group).getByRole("radio", {
+      name: METRIC_NAME.Volume,
+    });
     expect(volume).toHaveFocus();
     expect(volume).toHaveAttribute("aria-checked", "true");
-    await waitFor(() =>
-      expect(chart().data.every((p: { isPR: boolean }) => p.isPR)).toBe(true)
+    await waitFor(() => expect(chart().metricLabel).toBe("Volume"));
+  });
+
+  it("leads with the latest session's figure for the chosen metric, and keeps the bests in the row", async () => {
+    await open();
+    select("Max weight");
+    expect(screen.getByTestId("exercise-figure")).toHaveTextContent(
+      new RegExp(`^${groupTextRe(82.5)} kg$`)
     );
+    // 100 kg, 120 days ago: outside the range, and still the heaviest.
+    expect(
+      screen.getByRole("radio", { name: "Heaviest 100 kg" })
+    ).toBeChecked();
+  });
+
+  it("offers only loads the bar can take for a share of the best max", async () => {
+    h.workouts = [session("one", 3, 80, 8), session("two", 1, 80, 8)];
+    await open();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Weights for your level" })
+    );
+    // An 80 kg set of 8 is a 101.3 kg max: 95% of it is 96.27 kg, which no
+    // pair of plates makes.
+    const loads = screen
+      .getAllByText(/^\d+(\.\d+)? kg$/)
+      .map((node) => parseFloat(node.textContent ?? ""));
+    expect(loads).toEqual(
+      expect.arrayContaining([95, 90, 85, 80, 75, 70, 65, 60])
+    );
+    expect(loads.every((load) => load % 2.5 === 0)).toBe(true);
+  });
+});
+
+/* The figure, the line under it and the row under the chart are always the
+   lit session's, and it stays lit once the finger lifts (owner, 26 December
+   2026, §14bb). */
+describe("the session the page is showing", () => {
+  const pick = (id: string) =>
+    fireEvent.click(screen.getByRole("button", { name: `point ${id}` }));
+  const figureText = () => screen.getByTestId("exercise-figure").textContent;
+  const under = () => screen.getByTestId("chosen-session");
+
+  it("is the latest until another is chosen, and offers no way back to it", async () => {
+    await open();
+    select("Max weight");
+    expect(under()).toHaveAttribute("href", "/workout/latest");
+    expect(chart().chosen).toBe(2);
+    expect(screen.queryByRole("button", { name: "Latest" })).toBeNull();
+  });
+
+  it("carries the choice to the figure, its line and the workout it opens", async () => {
+    await open();
+    select("Max weight");
+    pick("volume");
+    expect(figureText()).toMatch(/^95\skg$/);
+    expect(screen.getByTestId("chart-reading").textContent).toMatch(
+      /^Up 5\skg since /
+    );
+    // Four sets over two entries of the lift, said once.
+    expect(under()).toHaveAttribute("href", "/workout/volume");
+    expect(under()).toHaveTextContent("4 sets · 95 kg × 2");
+    fireEvent.click(screen.getByRole("button", { name: "Latest" }));
+    expect(screen.getByTestId("exercise-figure")).toHaveTextContent(
+      new RegExp(`^${groupTextRe(82.5)} kg$`)
+    );
+    expect(screen.queryByRole("button", { name: "Latest" })).toBeNull();
+  });
+
+  it("keeps the choice when what is measured changes", async () => {
+    await open();
+    pick("reps");
+    select("Volume");
+    expect(chart().chosen).toBe(0);
+    expect(under()).toHaveAttribute("href", "/workout/reps");
+    // The first in the range has nothing before it to be set beside.
+    expect(screen.queryByTestId("chart-reading")).toBeNull();
+    expect(screen.getByText("The first in this range")).toBeInTheDocument();
+  });
+
+  it("goes back to the latest when the range no longer holds it", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    pick("old");
+    expect(under()).toHaveAttribute("href", "/workout/old");
+    fireEvent.click(screen.getByRole("radio", { name: "1M" }));
+    expect(under()).toHaveAttribute("href", "/workout/latest");
+    expect(screen.queryByRole("button", { name: "Latest" })).toBeNull();
+  });
+
+  it("says Best beside the figure on the session that holds it", async () => {
+    await open();
+    select("Volume");
+    const best = () =>
+      screen.getByTestId("exercise-figure").parentElement!.textContent;
+    expect(best()).toMatch(/Best$/);
+    pick("reps");
+    expect(best()).not.toMatch(/Best/);
+  });
+
+  it("tells one session apart from another on the same day", async () => {
+    h.workouts = [session("morning", 2, 60, 8), session("evening", 2, 70, 8)];
+    (h.workouts[1] as { createdAt: Date }).createdAt = new Date(
+      (h.workouts[0] as { createdAt: Date }).createdAt.getTime() + 36e5
+    );
+    await open();
+    pick("morning");
+    expect(under()).toHaveAttribute("href", "/workout/morning");
+  });
+
+  it("starts the line from one session, and calls it no best", async () => {
+    h.workouts = [session("one", 3, 60, 7)];
+    await open();
+    expect(
+      screen.getByText("One session so far. Your next one starts the line.")
+    ).toBeInTheDocument();
+    expect(under()).toHaveAttribute("href", "/workout/one");
+    expect(
+      screen.getByTestId("exercise-figure").parentElement
+    ).not.toHaveTextContent("Best");
   });
 });

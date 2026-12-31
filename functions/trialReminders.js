@@ -9,6 +9,10 @@
 // Resend to the address the person signs in with, and marks the record
 // `reminderEmailedAt`. A later sync of the same trial keeps the mark.
 //
+// Once a day the same run also re-reads RevenueCat for accounts whose
+// renewal was never heard of (`repairRenewals`): it has the key, the read
+// and the deletion check already.
+//
 // 1st-gen, like every export here: firebase-functions/v1.
 const functions = require("firebase-functions/v1");
 const { defineSecret } = require("firebase-functions/params");
@@ -143,6 +147,79 @@ async function runSweep(deps) {
   return outcomes;
 }
 
+/** The hour, UTC, whose run also looks for renewals never heard of. */
+const RENEWAL_CHECK_HOUR_UTC = 4;
+/** How far back it looks: past an outage nobody noticed for weeks. A
+ *  renewal heard of moves its date on, so what is left here is people whose
+ *  Pro ended in the last month. */
+const RENEWAL_LOOKBACK_MS = 30 * 24 * 3_600_000;
+const RENEWAL_TIME_LIMIT_MS = 180_000;
+
+/**
+ * RevenueCat tells the webhook of a renewal, and stops trying after about
+ * 80 minutes. One it could not deliver leaves the account's end date in the
+ * past, which reads as Free, while the record still says Pro and renewing.
+ * Read RevenueCat again for each of those. An account whose Pro did end
+ * reads as ended after it, so none is read again the next day.
+ */
+async function repairRenewals(deps) {
+  const {
+    db,
+    nowMs,
+    logger,
+    clock = Date.now,
+    timeLimitMs = RENEWAL_TIME_LIMIT_MS,
+  } = deps;
+  const started = clock();
+  const counts = { "renewals:read": 0, "renewals:error": 0 };
+  const snapshot = await db
+    .collection("users")
+    .where(
+      "revenueCat.expiresAt",
+      ">=",
+      new Date(nowMs - RENEWAL_LOOKBACK_MS).toISOString()
+    )
+    .where("revenueCat.expiresAt", "<=", new Date(nowMs).toISOString())
+    .get();
+  for (const doc of snapshot.docs) {
+    const record = doc.data().revenueCat;
+    if (record.entitlementActive !== true || record.willRenew !== true)
+      continue;
+    if (clock() - started > timeLimitMs) {
+      logger.warn("trialReminderSweep: renewals left for tomorrow");
+      break;
+    }
+    try {
+      if (!(await deps.shouldProceed(db, doc.id))) continue;
+      await deps.refresh(doc.id);
+      counts["renewals:read"] += 1;
+    } catch (err) {
+      counts["renewals:error"] += 1;
+      logger.warn("trialReminderSweep: renewal not read", {
+        uid: doc.id,
+        error: redact(err && (err.code || err.message)),
+      });
+    }
+  }
+  return counts;
+}
+
+/** The hour's reminders, then once a day the renewals. The renewals can't
+ *  fail the run: its reminders have gone by then. */
+async function runHour(deps) {
+  const outcomes = await runSweep(deps);
+  if (new Date(deps.nowMs).getUTCHours() !== RENEWAL_CHECK_HOUR_UTC)
+    return outcomes;
+  try {
+    return { ...outcomes, ...(await repairRenewals(deps)) };
+  } catch (err) {
+    deps.logger.error("trialReminderSweep: renewals not checked", {
+      error: redact(err && err.message),
+    });
+    return { ...outcomes, "renewals:error": 1 };
+  }
+}
+
 /** The address the person signs in with, or null when there is none. */
 async function authEmail(uid) {
   try {
@@ -194,7 +271,7 @@ exports.trialReminderSweep = functions
     // each outcome; a failed one is recorded as failed (lib/jobRuns.js).
     jobRuns.recordJobRun(admin.firestore(), "trialReminderSweep", async () => {
       try {
-        const outcomes = await runSweep(productionDeps(Date.now()));
+        const outcomes = await runHour(productionDeps(Date.now()));
         functions.logger.log("trialReminderSweep: done", outcomes);
         return outcomes;
       } catch (err) {
@@ -208,8 +285,11 @@ exports.trialReminderSweep = functions
 
 exports._internals = {
   LOOKBACK_MS,
+  RENEWAL_CHECK_HOUR_UTC,
+  RENEWAL_LOOKBACK_MS,
   SEND_WITHOUT_REFRESH_MS,
   remindOne,
+  runHour,
   runSweep,
   redact,
 };

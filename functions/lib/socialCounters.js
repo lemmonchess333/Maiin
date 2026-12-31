@@ -24,11 +24,14 @@
  * `subscriptionReconciliation.js` pattern from prior PRs).
  */
 
+const { createHash } = require("node:crypto");
+const { isBlockedBetweenInTransaction } = require("./blockGuard");
 const {
-  assertCanInteractWithActivity,
+  assertCanInteractWithActivity, notAccessible,
 } = require("./activityAccess");
 const { refusedAddError } = require("./restriction");
 const { publicPhotoUrl, profilePhotoUrl } = require("./publicPhotoUrl");
+const { carriedName } = require("./identityResync");
 const { MAX_DISPLAY_NAME_LENGTH } = require("../profileSanitizer");
 const { MAX_COMMENT_LENGTH } = require("./commentLimit");
 
@@ -40,18 +43,15 @@ const RECENT_PROPS_MAX = 3;
 /**
  * One giver as a post names them: their public name and photo, copied as
  * every social write copies its author's (identityResync carries a new
- * one to these, as it does to comments). Read inside the toggle's
- * transaction.
+ * one to these, as it does to comments), and never a name the word filter
+ * refuses. Read inside the toggle's transaction.
  */
 async function propsGiver(txn, firestore, uid) {
   const profile = await txn.get(
     firestore.collection("users").doc(uid).collection("public").doc("profile")
   );
   const data = (profile.exists && profile.data()) || {};
-  const name =
-    typeof data.displayName === "string" && data.displayName.trim()
-      ? data.displayName.trim().slice(0, MAX_DISPLAY_NAME_LENGTH)
-      : "Athlete";
+  const name = carriedName(data.displayName) || "Athlete";
   const photo = publicPhotoUrl(data.photoURL);
   return { uid, name, ...(photo ? { photoURL: photo } : {}) };
 }
@@ -101,6 +101,7 @@ async function toggleKudos({
   serverTimestamp,
   // A restricted account may take props back but not give them (S4e).
   refuseAdd = false,
+  giveOnly = false,
 }) {
   if (!firestore || !uid || !activityId) {
     throw new Error("toggleKudos: firestore, uid, activityId required");
@@ -116,17 +117,20 @@ async function toggleKudos({
     // Enforce the parent activity's visibility (public / owner / accepted
     // follower) INSIDE the txn — a former follower or stranger must not kudos
     // content they can no longer view. Also covers the non-existent-activity
-    // integrity case (throws activity-not-accessible).
-    const activity = await assertCanInteractWithActivity({
-      tx: txn,
-      firestore,
-      activityRef,
-      uid,
-    });
-
-    const kudosSnap = await txn.get(kudosRef);
+    // integrity case (throws activity-not-accessible). What giving needs is
+    // read alongside, and used only once the gate has let them through.
+    const [activity, kudosSnap, giver] = await Promise.all([
+      assertCanInteractWithActivity({ tx: txn, firestore, activityRef, uid }),
+      txn.get(kudosRef),
+      propsGiver(txn, firestore, uid),
+    ]);
     const givers = storedGivers(activity);
     if (kudosSnap.exists) {
+      // A retry after a lost acknowledgement must never undo the original
+      // props or increment the count again. Keep legacy toggle callers intact.
+      if (giveOnly) {
+        return { kudosed: true, alreadyGiven: true, activityAuthorId: activity.authorId };
+      }
       let kept = givers.filter((g) => g.uid !== uid);
       /* Taking props back from a post that named you: the next newest
          giver takes the place, so the names still match the count. */
@@ -158,7 +162,6 @@ async function toggleKudos({
       return { kudosed: false, activityAuthorId: activity.authorId };
     }
     if (refuseAdd) throw refusedAddError();
-    const giver = await propsGiver(txn, firestore, uid);
     txn.set(kudosRef, { createdAt: serverTimestamp() });
     txn.update(activityRef, {
       kudosCount: increment(1),
@@ -201,6 +204,8 @@ async function addComment({
   activityId,
   text,
   authorName,
+  clientId,
+  parentCommentId,
   increment,
   serverTimestamp,
 }) {
@@ -222,39 +227,53 @@ async function addComment({
     .doc(activityId)
     .collection("items");
 
-  // commentsRef.doc() generates a new ID client-side-style; we use
-  // it inside the txn so the same ID applies to both writes.
-  const commentRef = commentsRef.doc();
+  if (clientId !== undefined && (typeof clientId !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(clientId))) throw new Error("Invalid comment request.");
+  if (parentCommentId !== undefined && (typeof parentCommentId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(parentCommentId))) throw notAccessible();
+  // An opaque retry key cannot claim another author's id. Older clients
+  // continue to get server-generated ids. Only the first write counts.
+  const commentRef = clientId
+    ? commentsRef.doc(createHash("sha256").update(JSON.stringify([activityId, uid, clientId])).digest("hex"))
+    : commentsRef.doc();
 
-  let activityAuthorId;
-  await firestore.runTransaction(async (txn) => {
+  return firestore.runTransaction(async (txn) => {
     // Same visibility gate as kudos — a stranger/former-follower must not be
     // able to comment on (and notify the author of) content they can't view.
-    const activity = await assertCanInteractWithActivity({
-      tx: txn,
-      firestore,
-      activityRef,
-      uid,
-    });
-    activityAuthorId = activity.authorId;
+    // The rest is read alongside, and used only once the gate has let them by.
+    const [activity, previous, parent, photo] = await Promise.all([
+      assertCanInteractWithActivity({ tx: txn, firestore, activityRef, uid }),
+      clientId ? txn.get(commentRef) : null,
+      parentCommentId ? txn.get(commentsRef.doc(parentCommentId)) : null,
+      profilePhotoUrl(txn, firestore, uid),
+    ]);
+    const activityAuthorId = activity.authorId;
+    if (previous && previous.exists) {
+      const old = previous.data();
+      if (old.authorId !== uid || old.text !== trimmed || old.parentCommentId !== parentCommentId) throw notAccessible();
+      return { commentId: commentRef.id, activityAuthorId, alreadyPosted: true };
+    }
+    if (parent) {
+      const writer = parent.exists && parent.data().authorId;
+      if (!writer || await isBlockedBetweenInTransaction(txn, firestore, writer, uid)) throw notAccessible();
+    }
     const data = {
+      ...(parentCommentId ? { parentCommentId } : {}),
       authorId: uid,
       authorName: name,
       text: trimmed,
       createdAt: serverTimestamp(),
     };
-    const photo = await profilePhotoUrl(txn, firestore, uid);
     if (photo) data.authorPhotoURL = photo;
     txn.set(commentRef, data);
     txn.update(activityRef, { commentCount: increment(1) });
+    return { commentId: commentRef.id, activityAuthorId };
   });
-
-  return { commentId: commentRef.id, activityAuthorId };
 }
 
 /**
- * Delete a comment. Caller must be the comment author. Atomically
- * removes the doc and decrements commentCount.
+ * Delete a comment: its own author may, and so may the author of the post it
+ * is on, who has to be able to take a comment off their own post. Atomically
+ * removes the doc and decrements commentCount. A report of it has its
+ * words already (reportedCopy.js).
  */
 async function deleteComment({
   firestore,
@@ -280,7 +299,7 @@ async function deleteComment({
     // otherwise keeps a callable path to delete their old comment (and
     // decrement the counter) on an activity they can no longer see. Gate on
     // parent access FIRST — all reads before any write.
-    await assertCanInteractWithActivity({
+    const activity = await assertCanInteractWithActivity({
       tx: txn,
       firestore,
       activityRef,
@@ -294,7 +313,7 @@ async function deleteComment({
       throw new Error(`deleteComment: comment ${commentId} not found`);
     }
     const data = commentSnap.data();
-    if (!data || data.authorId !== uid) {
+    if (!data || (data.authorId !== uid && activity.authorId !== uid)) {
       throw new Error("deleteComment: not authorized");
     }
     txn.delete(commentRef);

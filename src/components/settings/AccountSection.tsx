@@ -17,6 +17,7 @@ import {
 } from "@/lib/reauth";
 import { friendlyAuthError, isSignInCancelled } from "@/lib/authErrors";
 import { modalReducer, initialModalState } from "./accountDeletionReducer";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import AccordionSection from "@/components/AccordionSection";
 import type { User } from "firebase/auth";
 import { Spinner } from "@/components/ui/Spinner";
@@ -25,6 +26,7 @@ import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth";
 import { isAppleRelayEmail } from "@/lib/appleRelay";
 import { DELETE_ACCOUNT_ANCHOR } from "@/lib/healthConsent";
+import { signOutDescription } from "@/lib/unsavedOnSignOut";
 
 /** Apple manage-subscriptions deep-link. Works on iOS (opens
  *  Settings → Apple ID → Subscriptions) and on web (opens the
@@ -37,6 +39,8 @@ const APPLE_MANAGE_SUBSCRIPTIONS_URL =
  *  Billing, Paddle, a Stripe purchase sent to RevenueCat), as
  *  functions/lib/revenueCatEntitlement.js maps them to "stripe". */
 const WEB_STORES = ["rc_billing", "paddle", "stripe"];
+/** And for one made in the App Store. */
+const APPLE_STORES = ["app_store", "mac_app_store"];
 
 interface AccountSectionProps {
   user: User | null;
@@ -105,9 +109,16 @@ function AccountSectionContent({
   // Apple has no admin-cancellation API, we surface a pre-deletion
   // warning + deep-link so the user knows billing continues until
   // they cancel via App Store settings.
+  // One already cancelled there (the App Store's own record says it won't
+  // renew) charges nothing more, so there is nothing to warn of. A record
+  // that is missing or can't say still warns.
   const hasAppleSubscription =
-    !!profile?.appleOriginalTransactionId ||
-    profile?.subscriptionSource === "ios_iap";
+    (!!profile?.appleOriginalTransactionId ||
+      profile?.subscriptionSource === "ios_iap") &&
+    !(
+      APPLE_STORES.includes(profile?.revenueCat?.store ?? "") &&
+      profile?.revenueCat?.willRenew === false
+    );
   const [showAppleWarning, setShowAppleWarning] = useState(false);
   // A subscription bought on the website (RevenueCat Billing): deleting the
   // account does not cancel it, and Tropos has no way to from here, so it
@@ -182,6 +193,9 @@ function AccountSectionContent({
     setDeleteError(null);
     setShowDeleteModal(true);
   };
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  // Read as the question opens: what signing out deletes from this phone.
+  const [signOutNote, setSignOutNote] = useState("");
   const safeSignOut = async () => {
     if (signingOutRef.current) return;
     if (user && activeUser.current?.uid !== user.uid) return;
@@ -218,7 +232,14 @@ function AccountSectionContent({
       ),
       purgeFoodPhotos(user.uid),
       Promise.resolve().then(() => {
-        removeKeysForUid(user.uid);
+        // These three queues store the account ID on each row, not in
+        // the key. Other accounts may still have unsynced work here.
+        const cleared = removeKeysForUid(user.uid, [
+          "tropos_offline_queue",
+          "tropos.share.queue",
+          "tropos.program.commandOutbox",
+        ]);
+        if (!cleared) throw new Error("Incomplete local account cleanup");
       }),
     ]);
     cleanup.forEach((result) => {
@@ -432,7 +453,11 @@ function AccountSectionContent({
             label="Sign out"
             chevron={false}
             disabled={busy}
-            onClick={() => void safeSignOut()}
+            onClick={() => {
+              haptic("light");
+              setSignOutNote(user ? signOutDescription(user.uid) : "");
+              setConfirmingSignOut(true);
+            }}
           />
         </SettingsGroup>
 
@@ -444,7 +469,7 @@ function AccountSectionContent({
         <div id={DELETE_ACCOUNT_ANCHOR} className="pt-6">
           <SettingsGroup>
             <SettingsRow
-              tone="destructive"
+              destructive
               label="Delete account"
               disabled={busy || accountDeleted}
               onClick={() => {
@@ -466,6 +491,18 @@ function AccountSectionContent({
         </div>
       </AccordionSection>
 
+      <ConfirmDialog
+        open={confirmingSignOut}
+        title="Sign out?"
+        description={signOutNote}
+        confirmLabel="Sign out"
+        onConfirm={() => {
+          setConfirmingSignOut(false);
+          void safeSignOut();
+        }}
+        onCancel={() => setConfirmingSignOut(false)}
+      />
+
       {/* P0b — Apple-subscription pre-deletion warning. Surfaces
           only when the profile carries `appleOriginalTransactionId`.
           Required by Apple's "Offering account deletion" guidance
@@ -475,7 +512,7 @@ function AccountSectionContent({
         open={showAppleWarning}
         onClose={() => setShowAppleWarning(false)}
         title="Cancel your App Store subscription first"
-        description="Tropos can’t cancel your iOS subscription for you, because Apple bills your account directly. Open subscription settings to cancel before deleting your account, or delete anyway and continue to be charged until you cancel."
+        description="Tropos can’t cancel your iOS subscription for you, because Apple bills your account directly. Open subscription settings to cancel before deleting your account, or delete anyway and continue to be charged until you cancel. If you’ve already cancelled, you won’t be charged again."
         role="alertdialog"
       >
         {/* All three on the primitive. They were three bespoke class
@@ -641,8 +678,9 @@ function AccountSectionContent({
                 This permanently deletes your account, workouts, meals, runs,
                 photos, and public social content. Limited billing and safety
                 records are retained for their stated periods in our privacy
-                policy. This cannot be undone. Export anything you want to keep
-                first.
+                policy. This cannot be undone. To keep your history, export a
+                Tropos backup first. It doesn’t hold your photos, goals, plan or
+                posts, so save any progress photos you want to your phone.
               </p>
               {busy && (
                 <p role="status" className="text-sm text-muted-foreground">

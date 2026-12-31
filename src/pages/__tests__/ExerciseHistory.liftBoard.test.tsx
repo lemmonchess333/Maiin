@@ -25,6 +25,7 @@ const H = vi.hoisted(() => ({
   workouts: [] as unknown[],
 }));
 
+vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({
   db: {},
   functions: {},
@@ -37,6 +38,7 @@ vi.mock("firebase/functions", () => ({
 }));
 vi.mock("@/lib/auth", () => ({
   useUid: () => "me",
+  useUidForStorageKey: () => "me",
   useAuth: () => ({ profile: { displayName: "Me" } }),
 }));
 vi.mock("@/hooks/useBlockedUsers", () => ({

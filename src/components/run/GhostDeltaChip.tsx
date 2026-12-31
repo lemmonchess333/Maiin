@@ -83,7 +83,9 @@ export default function GhostDeltaChip({
   return (
     <div
       className="flex items-center gap-1 rounded-full bg-black/55 px-3 py-1 text-xs text-white backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-black"
-      role="status"
+      /* One thing to touch and hear. Not a live region: the gap moves by
+         the second. */
+      role="img"
       aria-label={ariaLabel}
     >
       {ahead ? (

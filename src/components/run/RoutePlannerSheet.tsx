@@ -16,7 +16,8 @@
  */
 import { useEffect, useId, useRef, useState } from "react";
 import type { Feature } from "geojson";
-import * as maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
+import { createMap, removeMap } from "@/lib/createMap";
 import "@/lib/maplibreWorker";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Undo2, Trash2, LocateFixed, X } from "lucide-react";
@@ -81,7 +82,7 @@ export default function RoutePlannerSheet({
 
     let map: maplibregl.Map;
     try {
-      map = new maplibregl.Map({
+      map = createMap({
         container: containerRef.current,
         style: basemapStyle(darkMode),
         center: initialCenter
@@ -94,7 +95,7 @@ export default function RoutePlannerSheet({
     } catch {
       // This setState stays in the effect. The outcome belongs to the
       // external system: MapLibre can only be built on the committed
-      // container, and a WebGL failure throws right here, so no render can
+      // container, and createMap throws a WebGL failure here, so no render can
       // know it first.
       // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
       setMapUnavailable(true);
@@ -163,7 +164,7 @@ export default function RoutePlannerSheet({
 
     return () => {
       removeCredit();
-      map.remove();
+      removeMap(map);
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- init once per open; style swaps remount via `open`
@@ -264,7 +265,7 @@ export default function RoutePlannerSheet({
                 : "Tap the map to drop points along your route."}
             </p>
           </div>
-          <p className="shrink-0 font-figure text-lg font-extrabold tabular-nums text-running-strong">
+          <p className="shrink-0 font-figure text-h3 font-extrabold tabular-nums text-running-strong">
             {distanceLabel2(distanceM, unit)}
           </p>
         </div>
@@ -278,7 +279,9 @@ export default function RoutePlannerSheet({
           {mapUnavailable && (
             <div
               role="status"
-              className="absolute inset-0 flex items-center justify-center bg-muted p-6 text-center text-foreground"
+              /* Opaque in light too, where `bg-muted` is a 12% fill: a map that
+                 half loaded showed through the words. */
+              className="absolute inset-0 flex items-center justify-center bg-[hsl(var(--muted))] p-6 text-center text-foreground"
             >
               Map unavailable
             </div>

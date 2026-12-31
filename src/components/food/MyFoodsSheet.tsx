@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   BookOpen,
+  ChevronRight,
   Pencil,
   Plus,
   Search,
@@ -10,7 +11,6 @@ import {
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import IconButton from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
@@ -100,63 +100,73 @@ export default function MyFoodsSheet({
       onOpenChange={(next) => {
         if (!next && !loggingId) onClose();
       }}
-      title="My foods & recipes"
-      description="Custom foods and recipes you saved to your pantry."
+      title="My foods and recipes"
+      description="Save a food or recipe once, then log it in one tap."
       dismissible={!loggingId}
       maxHeight="max-h-[85dvh]"
     >
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-4">
-        <div className="grid grid-cols-2 gap-2">
+        {/* Side by side until larger text needs each its own line. */}
+        <div className="flex flex-wrap gap-3">
           <Button
             variant="secondary"
-            fullWidth
+            size="lg"
+            className="min-w-fit flex-1 basis-0"
             disabled={loggingId !== null}
             onClick={() => {
               haptic("light");
               onCreateCustomFood();
             }}
           >
-            <Plus className="size-4" aria-hidden="true" />
+            <Plus className="size-[19px]" aria-hidden="true" />
             New food
           </Button>
           <Button
             variant="secondary"
-            fullWidth
+            size="lg"
+            className="min-w-fit flex-1 basis-0"
             disabled={loggingId !== null}
             onClick={() => {
               haptic("light");
               onCreateRecipe();
             }}
           >
-            <BookOpen className="size-4" aria-hidden="true" />
+            <BookOpen className="size-[19px]" aria-hidden="true" />
             New recipe
           </Button>
         </div>
 
         {onOpenGroceryList && (
-          <Button
-            variant="ghost"
-            fullWidth
-            disabled={loggingId !== null}
-            onClick={() => {
-              haptic("light");
-              onOpenGroceryList();
-            }}
-            className="justify-between rounded-xl bg-muted/50 px-3"
-          >
-            <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
+          <Card size="compact" tone="flat" padded={false}>
+            <button
+              type="button"
+              disabled={loggingId !== null}
+              onClick={() => {
+                haptic("light");
+                onOpenGroceryList();
+              }}
+              className="flex min-h-11 w-full items-center gap-[14px] rounded-xl px-[16px] py-3.5 text-left transition-opacity active:opacity-80 disabled:opacity-60"
+            >
               <ShoppingBag
-                className="size-4 text-muted-foreground"
+                className="size-[22px] shrink-0 text-nutrition-strong"
                 aria-hidden="true"
               />
-              Grocery list
-            </span>
-            <span className="font-mono text-xs tabular-nums text-muted-foreground">
-              {resolvedGroceryCount > 0
-                ? `${resolvedGroceryCount} to buy`
-                : "Build from recipes"}
-            </span>
-          </Button>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold text-foreground">
+                  Grocery list
+                </span>{" "}
+                <span className="block text-xs text-muted-foreground">
+                  {resolvedGroceryCount > 0
+                    ? `${resolvedGroceryCount} to buy`
+                    : "Made from your recipes"}
+                </span>
+              </span>
+              <ChevronRight
+                className="size-[20px] shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </button>
+          </Card>
         )}
 
         {keptFoods.length >= 4 && (
@@ -184,21 +194,15 @@ export default function MyFoodsSheet({
               onRetry ? { label: "Try again", onClick: onRetry } : undefined
             }
           />
-        ) : keptFoods.length === 0 ? (
-          <Card tone="flat">
-            <EmptyState
-              compact
-              icon={BookOpen}
-              headline="No saved foods or recipes yet"
-              sub="Create a homemade recipe from ingredients or save a custom food you eat often. They stay in your pantry permanently."
-            />
-          </Card>
-        ) : visible.length === 0 ? (
+        ) : /* With nothing kept there is nothing to list: the sheet's own
+               line says what it is for, and the two buttons above are how
+               to start. */
+        keptFoods.length === 0 ? null : visible.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
             No saved foods match &ldquo;{filter.trim()}&rdquo;.
           </p>
         ) : (
-          <div className="@container rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+          <div className="@container overflow-hidden rounded-2xl bg-card surface-flat">
             {visible.map((food) => {
               const subtitle = food.recipe
                 ? `Recipe · ${formatRecipeSummary(food.recipe)}`
@@ -206,16 +210,16 @@ export default function MyFoodsSheet({
               return (
                 <div
                   key={food.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-3"
+                  className="row-divider flex flex-wrap items-center justify-between gap-2 px-4 py-3 [--row-start:16px]"
                 >
                   <div className="min-w-[10rem] flex-1 space-y-1">
-                    <p className="text-sm font-medium text-foreground break-words">
+                    <p className="text-base font-medium text-foreground break-words">
                       {food.name}
                     </p>
                     <p className="text-xs text-muted-foreground break-words">
                       {subtitle}
                     </p>
-                    <p className="text-xs text-muted-foreground font-mono tabular-nums break-words">
+                    <p className="text-xs text-muted-foreground break-words">
                       {formatCalories(food.calories)} {CALORIE_UNIT} · P{" "}
                       {formatMacro(food.protein)}g · C {formatMacro(food.carbs)}
                       g · F {formatMacro(food.fat)}g

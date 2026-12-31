@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState, useId } from "react";
 import * as maplibregl from "maplibre-gl";
+import { createMap, removeMap } from "@/lib/createMap";
 import "@/lib/maplibreWorker";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Plus, Minus, LocateFixed, Compass } from "lucide-react";
@@ -11,6 +12,7 @@ import { routePaceColor, routePaceRatios } from "./routePace";
 import { lapMetresFor, type DistanceUnit } from "@/lib/distanceUnits";
 import { addBasemapCredit, basemapStyle, dressBasemap } from "@/lib/basemap";
 import { haptic } from "@/lib/haptic";
+import { circleData, zoomForCircle, type MapCircle } from "@/lib/mapCircle";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import {
   lapShares,
@@ -91,6 +93,12 @@ interface RunMapProps {
    */
   coveredBottom?: number;
   /**
+   * Told whether the basemap can't load, by a parent that says so itself:
+   * the live run, in line with its GPS chip and banners, which this map's
+   * own note ran under. Without it the map draws the note.
+   */
+  onTilesUnavailable?: (unavailable: boolean) => void;
+  /**
    * Numbered waypoints at each whole lap along the route: each kilometre,
    * or each mile for a runner who reads miles (`markerUnit`), so the
    * numbers match the splits listed under the map. Append-only: new
@@ -149,7 +157,30 @@ interface RunMapProps {
    *  route was at the same moment, drawn as a faded dot on the line. Null
    *  or absent draws nothing. */
   ghostPoint?: { lat: number; lon: number } | null;
+  /**
+   * Before the run has a point: where the phone thinks it is and how sure
+   * it is, in metres (Finding GPS, DESIGN_DECISIONS §14bc). A circle to the
+   * map's own scale, easing from one reading to the next, round a dot that
+   * breathes. The first `currentPoint` takes over from it on the same map:
+   * the circle closes on the dot, which pulses once.
+   */
+  place?: { lat: number; lon: number; accuracy: number } | null;
+  /** Where the map opens while it has no point and no place of its own:
+   *  the last run's start. Its first real place is then jumped to. */
+  openAt?: { lat: number; lon: number } | null;
+  /** The live run's on-map buttons. Off while it waits for GPS, where the
+   *  map is only looked at; the map itself stays the same one. */
+  controls?: boolean;
 }
+
+/** The largest the accuracy circle is drawn, and the closest the map comes
+ *  to it: from about 45 m down the map stands still and the circle is what
+ *  tightens. */
+const PLACE_RADIUS_PX = 84;
+const PLACE_ZOOM = 16.5;
+/** The live run's own zoom, which the first point brings the map to. */
+const RUN_ZOOM = 16;
+const PLACE_EASE_MS = 550;
 
 export default function RunMap({
   points,
@@ -163,6 +194,7 @@ export default function RunMap({
   replayIndex,
   liveControls = false,
   coveredBottom = 0,
+  onTilesUnavailable,
   distanceMarkers = false,
   onMapTap,
   pointsVersion,
@@ -175,6 +207,9 @@ export default function RunMap({
   drawIn = false,
   focusPoint = null,
   ghostPoint = null,
+  place = null,
+  openAt = null,
+  controls = true,
 }: RunMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   /* The draw-in (`drawIn`): the route as an SVG over the map while it
@@ -218,6 +253,9 @@ export default function RunMap({
   // line still draws on the dark canvas; we surface a plain note rather than
   // leaving a silent blank map.
   const [tilesUnavailable, setTilesUnavailable] = useState(false);
+  useEffect(() => {
+    onTilesUnavailable?.(tilesUnavailable);
+  }, [onTilesUnavailable, tilesUnavailable]);
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const coneRef = useRef<HTMLDivElement | null>(null);
   const startMarkerRef = useRef<maplibregl.Marker | null>(null);
@@ -227,6 +265,12 @@ export default function RunMap({
   // Numbered km waypoints, indexed by km-1 (kmMarkersRef[0] = the 1km mark).
   // Append-only: distance only grows live, and static routes compute once.
   const kmMarkersRef = useRef<maplibregl.Marker[]>([]);
+  /* The accuracy circle as it is drawn now, null for none, and whether the
+     map has been anywhere real: its first place is jumped to, never flown
+     to from the default one. */
+  const placeRef = useRef<MapCircle | null>(null);
+  const placeMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const placedRef = useRef(false);
   // The lap the markers above were placed on; a different one starts over.
   const markerLapRef = useRef<number | null>(null);
 
@@ -243,13 +287,17 @@ export default function RunMap({
       ? [currentPoint.lon, currentPoint.lat]
       : points.length > 0
         ? [points[0].lon, points[0].lat]
-        : [-0.09, 51.505];
+        : place
+          ? [place.lon, place.lat]
+          : openAt
+            ? [openAt.lon, openAt.lat]
+            : [-0.09, 51.505];
 
-    const map = new maplibregl.Map({
+    const map = createMap({
       container: containerRef.current,
       style: basemapStyle(darkMode),
       center: initialCenter,
-      zoom: 16,
+      zoom: RUN_ZOOM,
       // Off here so the credit can be placed: addBasemapCredit adds it.
       attributionControl: false,
       interactive: interactive,
@@ -331,6 +379,24 @@ export default function RunMap({
           "line-color": THEME.running,
           "line-width": 5,
           "line-opacity": 0.95,
+        },
+      });
+
+      map.addSource("place", { type: "geojson", data: circleData(null) });
+      map.addLayer({
+        id: "place-fill",
+        type: "fill",
+        source: "place",
+        paint: { "fill-color": THEME.running, "fill-opacity": 0.2 },
+      });
+      map.addLayer({
+        id: "place-ring",
+        type: "line",
+        source: "place",
+        paint: {
+          "line-color": THEME.running,
+          "line-width": 2,
+          "line-opacity": 0.8,
         },
       });
 
@@ -460,12 +526,15 @@ export default function RunMap({
       map.off("zoomstart", onUserGesture);
       map.off("rotatestart", onUserGesture);
       removeCredit();
-      map.remove();
+      removeMap(map);
       mapRef.current = null;
       // Null the marker refs too — they pointed at markers the removed map
       // owned. Without this, a re-init (theme/mode change) would try to
       // setLngLat on a dead marker instead of creating a fresh one.
       markerRef.current = null;
+      placeMarkerRef.current = null;
+      placeRef.current = null;
+      placedRef.current = false;
       coneRef.current = null;
       startMarkerRef.current = null;
       endMarkerRef.current = null;
@@ -654,7 +723,7 @@ export default function RunMap({
         if (!markerRef.current) {
           const outer = document.createElement("div");
           outer.style.cssText =
-            "position:relative;width:30px;height:30px;display:flex;align-items:center;justify-content:center;";
+            "position:relative;z-index:3;width:30px;height:30px;display:flex;align-items:center;justify-content:center;";
           // Heading cone — hidden until we actually have a bearing so it
           // doesn't point a misleading direction while stationary.
           const cone = document.createElement("div");
@@ -700,8 +769,17 @@ export default function RunMap({
             // heading-up rotates to travel bearing; north-up pins to 0.
             bearing: headingUpRef.current ? headingRef.current : 0,
             padding: cameraPadding(coveredRef.current),
-            duration: 500,
+            duration: placeRef.current && reduceMotionRef.current ? 0 : 500,
+            // From Finding GPS, whose map is as close as its circle is small.
+            ...(placeRef.current ? { zoom: RUN_ZOOM } : {}),
           });
+        }
+        // Found: one pulse, out from the dot (`gps-found`).
+        if (placeRef.current && !reduceMotionRef.current) {
+          const pulse = document.createElement("span");
+          pulse.className = "gps-found";
+          pulse.addEventListener("animationend", () => pulse.remove());
+          markerRef.current.getElement?.().appendChild(pulse);
         }
       }
 
@@ -1036,6 +1114,102 @@ export default function RunMap({
       .addTo(map);
   }, [focusPoint, interactive, paceColored, darkMode, liveControls]);
 
+  /* Where the phone thinks it is before the run has a point (`place`). The
+     circle eases from the reading it had, and the camera keeps it whole in
+     the middle of what shows. When the run's first point arrives it closes
+     on the dot, whose place the run's own marker has just taken. */
+  const placeLat = place?.lat;
+  const placeLon = place?.lon;
+  const placeAccuracy = place?.accuracy;
+  useEffect(() => {
+    const map = mapRef.current;
+    const from = placeRef.current;
+    if (!map) return;
+    const to: MapCircle | null =
+      placeLat !== undefined &&
+      placeLon !== undefined &&
+      placeAccuracy !== undefined
+        ? { lat: placeLat, lon: placeLon, radiusM: placeAccuracy }
+        : null;
+    if (!to && !from) return;
+
+    if (to) {
+      const lngLat: [number, number] = [to.lon, to.lat];
+      if (placeMarkerRef.current) placeMarkerRef.current.setLngLat(lngLat);
+      else {
+        const el = document.createElement("div");
+        el.className = "gps-place";
+        el.dataset.testid = "run-map-place";
+        placeMarkerRef.current = new maplibregl.Marker({ element: el })
+          .setLngLat(lngLat)
+          .addTo(map);
+      }
+      const view = {
+        center: lngLat,
+        zoom: zoomForCircle(to, PLACE_RADIUS_PX, PLACE_ZOOM),
+        padding: cameraPadding(coveredRef.current),
+      };
+      if (!placedRef.current) map.jumpTo(view);
+      else if (followingRef.current)
+        map.easeTo({
+          ...view,
+          duration: reduceMotionRef.current ? 0 : PLACE_EASE_MS,
+        });
+      placedRef.current = true;
+    } else {
+      placeMarkerRef.current?.remove();
+      placeMarkerRef.current = null;
+    }
+
+    const start = from ?? { ...(to as MapCircle), radiusM: 0 };
+    const end = to ?? { ...start, radiusM: 0 };
+    const draw = (circle: MapCircle | null) => {
+      placeRef.current = circle;
+      const source = map.getSource("place") as
+        maplibregl.GeoJSONSource | undefined;
+      source?.setData(circleData(circle));
+    };
+    let frame = 0;
+    const play = () => {
+      if (reduceMotionRef.current) {
+        draw(to);
+        return;
+      }
+      const began = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, Math.max(0, now - began) / PLACE_EASE_MS);
+        const k = 1 - (1 - t) ** 3;
+        const between = (a: number, b: number) => a + (b - a) * k;
+        if (t === 1) draw(to);
+        else {
+          draw({
+            lat: between(start.lat, end.lat),
+            lon: between(start.lon, end.lon),
+            radiusM: between(start.radiusM, end.radiusM),
+          });
+          frame = requestAnimationFrame(step);
+        }
+      };
+      frame = requestAnimationFrame(step);
+    };
+    // Known at once to the first point, however soon it comes.
+    if (to && !from) placeRef.current = start;
+    if (map.getSource("place")) play();
+    else map.once("load", play);
+    return () => {
+      cancelAnimationFrame(frame);
+      map.off("load", play);
+    };
+  }, [
+    placeLat,
+    placeLon,
+    placeAccuracy,
+    interactive,
+    paceColored,
+    darkMode,
+    liveControls,
+  ]);
+
   // The ghost during Replay (Run32): a faded dot, moved in place as the
   // replay steps, under the scrubbed marker.
   const ghostLat = ghostPoint?.lat;
@@ -1192,7 +1366,7 @@ export default function RunMap({
           </g>
         </svg>
       )}
-      {liveControls && (
+      {liveControls && controls && (
         // On-map control stack (right edge, clear of the top GPS pills and the
         // bottom stats sheet). Glass zoom +/- always; Recenter appears only
         // once follow has been suspended by a hand gesture. The run is dark in
@@ -1251,26 +1425,26 @@ export default function RunMap({
         </div>
       )}
 
-      {tilesUnavailable && (
+      {tilesUnavailable && !onTilesUnavailable && (
         // Centred, width-constrained pill rather than a full-width top bar.
         // The old `inset-x-2 top-2` strip spanned the whole top edge and
         // painted over the top-left back button on RunDetail (audit #3c).
         // max-w reserves ~8rem (2× a top-4 size-11 corner control) so the
-        // pill can never sit under a corner button in any consumer; in the
-        // active-run map it lines up with the existing centred GPS pills.
+        // pill can never sit under a corner button in any consumer.
         // `--map-overlay-top` is set by a map that runs under the status bar
-        // (the live run's); anywhere else the pill sits 0.5rem down.
+        // (Finding GPS's) or under a row of buttons; anywhere else the pill
+        // sits 0.5rem down.
         // Under 20rem of map (larger text on the phone) the reserve leaves
         // a word no room, and lower down the live run's sheet covers the
         // map. So the pill says only "Map unavailable", on one line, at the
         // map's own size (1em: MapLibre sets this element to 12px, and its
         // credit uses the same) with px padding, at the top right: clear of
-        // the top-left back button and GPS chip at any text size, and no
-        // consumer puts a control top right. The long copy names the map
-        // alone: a live run has its own GPS chip, and a finished run opened
-        // from history has no GPS to report. Wide-first. The query is in rem,
-        // not em: a container query's em is the container's own 12px, so
-        // 20em never matched.
+        // the top-left back button at any text size. A saved run's page has
+        // controls top right too, and sets the variable to start under them.
+        // The long copy names the map alone: a finished run opened from
+        // history has no GPS to report. Wide-first. The query is in rem, not
+        // em: a container query's em is the container's own 12px, so 20em
+        // never matched.
         <div className="absolute top-[var(--map-overlay-top,0.5rem)] left-1/2 -translate-x-1/2 z-10 w-max max-w-[calc(100%-8rem)] @max-[20rem]:left-auto @max-[20rem]:right-2 @max-[20rem]:translate-x-0 @max-[20rem]:max-w-none @max-[20rem]:whitespace-nowrap @max-[20rem]:px-[12px] @max-[20rem]:py-[8px] @max-[20rem]:text-[1em] rounded-lg bg-black/70 px-3 py-2 text-center text-xs text-white/90 backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-black">
           <span className="@max-[20rem]:hidden">
             Map tiles unavailable. Check your connection.

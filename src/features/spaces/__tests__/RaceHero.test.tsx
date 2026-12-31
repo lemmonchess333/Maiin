@@ -18,7 +18,13 @@
  * Every date is derived from the clock.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { addLocalDays, localDateString } from "@/lib/dateHelpers";
 
@@ -46,6 +52,8 @@ vi.mock("../raceEventOverrides", async (importOriginal) => ({
 }));
 
 import RaceHero from "../RaceHero";
+import { raceCoverOrigin, releaseRaceCover } from "../raceCover";
+import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 import {
   deferReads,
   failNextFirestore,
@@ -88,6 +96,8 @@ const groupLine = () => screen.queryByText(/on Tropos are training for it/);
 
 beforeEach(() => {
   resetFirestore();
+  localStorage.clear();
+  __resetRememberedHeightsForTests();
   h.raceGoal = null;
   h.overrides = {};
 });
@@ -105,6 +115,27 @@ describe("the race hero", () => {
       screen.getByText("Manchester Marathon", { selector: "p" })
     ).toBeInTheDocument();
     expect(link.textContent).toContain("Manchester");
+    expect(link.querySelector(".race-ticket-stub")).toHaveTextContent(
+      "Marathon"
+    );
+  });
+
+  it("hands the tapped photo's position to that destination only once", async () => {
+    trainingFor(63);
+    renderHero();
+    const link = await hero();
+    const cover = link.querySelector("img")!;
+    const source = cover.getAttribute("src");
+    const rect = new DOMRect(16, 112, 358, 192);
+    vi.spyOn(cover, "getBoundingClientRect").mockReturnValue(rect);
+    fireEvent.click(link);
+    expect(raceCoverOrigin(source)).toBeNull();
+    Object.defineProperty(cover, "naturalWidth", { value: 720 });
+    fireEvent.click(link);
+    expect(raceCoverOrigin("/elsewhere.webp")).toBeNull();
+    expect(raceCoverOrigin(source)).toBe(rect);
+    releaseRaceCover(rect);
+    expect(raceCoverOrigin(source)).toBeNull();
   });
 
   it.each([
@@ -156,6 +187,52 @@ describe("the race hero", () => {
     expect(groupLine()).toBeNull();
     await waitFor(() => expect(releaseRead()).toBe(true));
     await waitFor(() => expect(groupLine()).not.toBeNull());
+  });
+
+  it("waits for the count at the height it had with the group's line, so nothing under it moves", async () => {
+    // A 320 px phone: the group's line is one more than the banner holds.
+    const drawn = vi
+      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        const asked = parseFloat(this.style.minHeight) || 228;
+        return Math.max(
+          asked,
+          /are training for it/.test(this.textContent ?? "") ? 261 : 228
+        );
+      });
+    let grown = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          grown = callback;
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    trainingFor(63);
+    seedFirestore({ [COHORT]: { count: 240, updatedAt: new Date() } });
+    const { unmount } = renderHero();
+    // The first time it has nothing to go by.
+    expect((await hero()).style.minHeight).toBe("");
+    await waitFor(() => expect(groupLine()).not.toBeNull());
+    grown();
+    unmount();
+
+    // The app opened again, with the count still on its way.
+    __resetRememberedHeightsForTests();
+    deferReads();
+    renderHero();
+    expect(groupLine()).toBeNull();
+    expect(screen.getByTestId("race-hero").offsetHeight).toBe(261);
+    await waitFor(() => expect(releaseRead()).toBe(true));
+    await waitFor(() => expect(groupLine()).not.toBeNull());
+    expect(screen.getByTestId("race-hero").offsetHeight).toBe(261);
+    // Read, the card is as tall as its words ask and no taller.
+    expect(screen.getByTestId("race-hero").style.minHeight).toBe("");
+    drawn.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it("counts the weeks from the viewer's own today, across a clock change", async () => {

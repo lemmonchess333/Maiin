@@ -90,6 +90,12 @@ const CATEGORY_BY_TYPE = Object.freeze({
   space_post_comment: "spaces",
   invite_joined: "invites",
   league_result: "leagues",
+  // What became of the person's own post: they are always told.
+  post_kept_private: null,
+  // What a moderator did about something of theirs: they are always told.
+  moderation_decision: null,
+  // The answer to a report they made: one quiet row, and no push.
+  report_outcome: null,
 });
 
 /** The switch for a notification type, or null when it has none. */

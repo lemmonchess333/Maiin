@@ -1,7 +1,12 @@
+import { FIRST_HARD_BACK_LINE } from "@/lib/returnRunWhy";
 import { useState, type ReactNode } from "react";
 import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
 import type { RacePaceWork } from "@/lib/racePace";
+import type { EasyRunAdvice } from "@/lib/runPaces";
 import RunAbout from "./RunAbout";
+import RecoveryCuePreview from "./RecoveryCuePreview";
+import type { CoachVoice } from "@/lib/coachVoice";
+import { segmentsFromIntervals } from "@/lib/runSegments";
 import RunPurpose from "./RunPurpose";
 import RunLaunchShell, { type LaunchPlace } from "./RunLaunchShell";
 import HeatPanel, {
@@ -24,7 +29,7 @@ import Button from "@/components/ui/Button";
 import ShoeSelector from "./ShoeSelector";
 import { paceMinSec } from "@/lib/runLabels";
 import { haptic } from "@/lib/haptic";
-import { formatDuration } from "@/utils/formatters";
+import { intervalSummary } from "@/lib/plannedRun";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   distanceIn,
@@ -44,6 +49,8 @@ interface RunLaunchCardProps {
   /** C1: the first long run of a person whose pace isn't known yet, by time
    *  (`isTimedLongRun`). */
   timedForNow?: boolean;
+  /** What easy running asks of this runner (`easyRunAdvice`). */
+  easyAdvice?: EasyRunAdvice;
   /** Resolved prefill — carries the pace/distance/interval target to display. */
   prefill: Partial<RunConfig>;
   /** Programme context (phase / week) — null for structured-today non-race. */
@@ -92,26 +99,15 @@ interface RunLaunchCardProps {
   } | null;
   /** Run32 step 2 pre-start ghost offer ("Race your best"), shown outdoors. */
   ghostOffer?: ReactNode;
-}
-
-/** Compact interval summary, e.g. "5 × 1K" or "6 × 3 min". */
-function intervalSummary(intervals: RunConfig["intervals"]): string | null {
-  if (!intervals) return null;
-  const { reps, workDistance, workDuration } = intervals;
-  if (workDistance) {
-    const unit =
-      workDistance >= 1000 ? `${workDistance / 1000}K` : `${workDistance} m`;
-    return `${reps} × ${unit}`;
-  }
-  if (workDuration)
-    return `${reps} × ${formatDuration(workDuration, { seconds: true })}`;
-  return `${reps} ${reps === 1 ? "rep" : "reps"}`;
+  coachVoice?: CoachVoice | null;
+  voiceEnabled?: boolean;
 }
 
 export default function RunLaunchCard({
   workout,
   racePace = null,
   timedForNow = false,
+  easyAdvice,
   prefill,
   strip,
   isExtra,
@@ -132,6 +128,8 @@ export default function RunLaunchCard({
   paceRange = null,
   readiness = null,
   ghostOffer = null,
+  coachVoice,
+  voiceEnabled = true,
 }: RunLaunchCardProps) {
   const unit = useDistanceUnit();
   const [localPlace, setLocalPlace] = useState<LaunchPlace>("outdoor");
@@ -139,7 +137,11 @@ export default function RunLaunchCard({
   const handlePlaceChange = onPlaceChange ?? setLocalPlace;
 
   const name = runSessionName(workout, racePace, unit);
-  const about = runSessionAbout(workout, { racePace, timedForNow });
+  const about = runSessionAbout(workout, {
+    racePace,
+    timedForNow,
+    easyAdvice,
+  });
 
   const target = prefill.target;
   // Primary metric shown next to the name: distance or a timed target.
@@ -157,6 +159,11 @@ export default function RunLaunchCard({
       ? `${paceMinSec(target.value, unit)} ${paceUnitLabel(unit)}`
       : null;
   const intervals = intervalSummary(prefill.intervals);
+  const steps = prefill.segments?.length
+    ? prefill.segments
+    : prefill.intervals
+      ? segmentsFromIntervals(prefill.intervals, unit)
+      : [];
   /* Run21 (2): a long run's race-pace finish, which its name and lines
      only name, with its size and pace before the run starts. Labelled as
      the run's own segment is, in the reader's unit. */
@@ -192,7 +199,9 @@ export default function RunLaunchCard({
       onHelp={onHelp}
     >
       <div className="space-y-3">
-        <div className="rounded-2xl border border-border/50 bg-card p-4 surface-flat dark:border-transparent">
+        {/* On the sheet itself: a card here was a card inside a card, and
+            the run you picked yourself has none. */}
+        <div>
           <div className="flex items-center gap-2">
             <RunTemplateIcon
               icon={workout.icon}
@@ -203,24 +212,24 @@ export default function RunLaunchCard({
             </p>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h1 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground text-balance">
+          <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h1 className="text-h1 font-extrabold text-foreground text-balance">
               {name}
             </h1>
             {distanceKm != null && (
-              <span className="shrink-0 font-mono text-xl font-bold tabular-nums text-running">
+              <span className="shrink-0 text-xl font-bold text-running-strong">
                 {compactDistance(distanceKm)}
               </span>
             )}
             {distanceKm == null && timeMin != null && (
-              <span className="shrink-0 font-mono text-xl font-bold tabular-nums text-running">
+              <span className="shrink-0 text-xl font-bold text-running-strong">
                 {timeMin} min
               </span>
             )}
           </div>
 
           {(paceLabel || intervals || racePaceLine) && (
-            <p className="text-sm font-mono tabular-nums text-muted-foreground mt-3">
+            <p className="text-sm text-muted-foreground mt-2">
               {[intervals, paceLabel, racePaceLine]
                 .filter(Boolean)
                 .join("  ·  ")}
@@ -231,6 +240,7 @@ export default function RunLaunchCard({
                 With no pace to prescribe (Run20 (1)) it is how a quality
                 session is held; a second effort line beside it said the same
                 thing twice. */}
+            {prefill.byFeel && `${FIRST_HARD_BACK_LINE} `}
             {about.feel}
             {workout.config.strides &&
               ` ${workout.estimatedDuration} min in all, strides included.`}
@@ -259,7 +269,7 @@ export default function RunLaunchCard({
           <div
             role="note"
             aria-label="Readiness"
-            className="rounded-2xl border border-border/50 bg-card p-4 space-y-2 surface-flat dark:border-transparent"
+            className="rounded-2xl border border-transparent bg-card p-4 space-y-2 surface-flat"
           >
             <div className="space-y-1">
               <p className="text-sm font-semibold text-foreground">
@@ -271,7 +281,7 @@ export default function RunLaunchCard({
               </p>
             </div>
             <Button
-              variant="outline"
+              variant="secondary"
               fullWidth
               onClick={() => {
                 haptic("light");
@@ -291,6 +301,14 @@ export default function RunLaunchCard({
           activityType={workout.type}
         />
 
+        {workout.type === "intervals" && (
+          <RecoveryCuePreview
+            segments={steps}
+            voice={coachVoice}
+            enabled={voiceEnabled}
+            showRhythm
+          />
+        )}
         <div className="space-y-2 pt-1">
           <Button
             variant="sport"
@@ -301,7 +319,6 @@ export default function RunLaunchCard({
               haptic("light");
               onStart();
             }}
-            className="text-lg"
             data-guide-anchor="first-run"
           >
             {effectivePlace === "treadmill"

@@ -29,7 +29,7 @@ export const CHART_TOOLTIP_STYLE = {
  * Between a series' name and its value in a tooltip row that Recharts
  * draws itself ("Fitness: 6"). Its own default is " : ", a space before
  * the colon, which no other line in the app writes; the charts that draw
- * their own rows write "Trend: 70.2 kg" and "Estimated gap: +200 cal".
+ * their own rows write "Trend: 70.2 kg".
  */
 export const CHART_TOOLTIP_SEPARATOR = ": ";
 
@@ -59,3 +59,18 @@ export const CHART_AXIS_TICK = {
   fontSize: 11,
   fill: "hsl(var(--muted-foreground))",
 } as const;
+
+/**
+ * The one y axis. `interval: 0` prints every step the scale chose: by
+ * default Recharts measures an 11px label at the page's 24px line height,
+ * finds it does not fit, moves the top one off its line and hides the next,
+ * so an axis read 0, 30, 60, 120. A chart that uses this leaves
+ * `CHART_TOP_ROOM` above, where the top label stands half over its line.
+ */
+export const CHART_Y_AXIS_PROPS = {
+  tick: CHART_AXIS_TICK,
+  axisLine: false,
+  tickLine: false,
+  interval: 0,
+} as const;
+export const CHART_TOP_ROOM = 8;

@@ -61,10 +61,6 @@ function renderSection(removeZone: (id: string) => Promise<void>) {
       privacyZones={[ZONE]}
       addZone={vi.fn().mockResolvedValue(undefined)}
       removeZone={removeZone}
-      newZoneName=""
-      setNewZoneName={vi.fn()}
-      newZoneRadius={200}
-      setNewZoneRadius={vi.fn()}
     />
   );
 }
@@ -74,6 +70,18 @@ beforeEach(() => {
   toastError.mockClear();
 });
 afterEach(cleanup);
+
+it("says what each zone takes out, and opens the map to add one", async () => {
+  renderSection(vi.fn().mockResolvedValue(undefined));
+  expect(
+    screen.getByRole("region", { name: "Privacy zones" })
+  ).toHaveTextContent("HomeEverything within 200 m");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Add a zone" }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Hide everything within"
+  );
+});
 
 describe("PrivacySection — privacy zone deletion", () => {
   it("the trash action is named for the zone and is a 44px target", () => {
@@ -94,7 +102,9 @@ describe("PrivacySection — privacy zone deletion", () => {
     expect(removeZone).not.toHaveBeenCalled();
     expect(screen.getByText("Remove privacy zone?")).toBeInTheDocument();
     expect(
-      screen.getByText(/will stop hiding route starts and ends/i)
+      screen.getByText(
+        "Runs you save from now on keep the part inside Home. What it took out of runs already saved doesn’t come back."
+      )
     ).toBeInTheDocument();
   });
 

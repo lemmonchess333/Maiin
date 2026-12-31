@@ -2,7 +2,7 @@
 
 Do these in order. Each step says where to click and how to tell it worked.
 The sources are `docs/iap/revenuecat-setup.md`, `docs/LAUNCH_TODO.md` §19,
-`docs/app-store/listing.md` ("Before submitting") and
+`docs/app-store/submission-pack.md` ("Before submitting") and
 `docs/qa/pre-launch-backlog.md`.
 
 Two facts you'll use many times:
@@ -40,8 +40,9 @@ where):
 | Name                      | Value                                                                     |
 | ------------------------- | ------------------------------------------------------------------------- |
 | `REVENUECAT_SANDBOX_UIDS` | `<your uid>,<demo uid>` (comma, no spaces)                                |
-| `ADMIN_UIDS`              | `<your uid>` (opens the moderation page for you)                          |
+| `ADMIN_UIDS`              | `<your uid>` (makes you the owner: you alone add and remove moderators)   |
 | `MODERATION_ALERT_EMAIL`  | the inbox report alerts should reach, e.g. your own email                 |
+| `MODERATION_PAGE_URL`     | leave unset: alerts then link to the preview's moderation page            |
 | `RESEND_FROM`             | `Tropos <no-reply@troposfit.com>` (**only after Part 2.1 says Verified**) |
 | `PUBLIC_APP_BASE_URL`     | `https://troposfit.com/` (only once Part 3 works; skip it until then)     |
 
@@ -60,6 +61,11 @@ it. The `ADMIN_UIDS` variable now covers it.
    `https://lemmonchess333.github.io/Maiin/admin/moderation`. You should see
    "All clear. No pending reports." If it says "Not authorised", the uid in
    `ADMIN_UIDS` is wrong.
+
+To add a moderator, use the app: Settings → Support & legal → Moderation
+queue → Moderators. Type their email address, check the name and photo, then
+Make moderator. It works at once. Never add them to `ADMIN_UIDS`, which would
+make them an owner.
 
 ---
 
@@ -160,8 +166,9 @@ These steps are what's left.
 - [ ] Entitlement named exactly `pro`, with both products attached.
 - [ ] Offering `default` with a **Monthly** package → the monthly product and
       an **Annual** package → the yearly product. Mark it Current.
-- [ ] Project settings → transfer behaviour: **Keep with original App User
-      ID** (do not transfer).
+- [ ] Project settings → transfer behaviour: **Transfer if there are no
+      active subscriptions**, and to a new App User ID in the sandbox
+      (launch list, console check 18).
 - [ ] Copy the **public** Apple SDK key (starts `appl_`).
 - [ ] The App Store app's settings → **Apple Server to Server notification
       settings** → **Apply in App Store Connect**, Version 2. This sets both
@@ -192,8 +199,8 @@ These steps are what's left.
    Firestore → `users/<your uid>` should show `subscriptionTier: "pro"` and
    `subscriptionSource: "ios_iap"`, and an AI food scan should work straight
    away.
-3. Sign in as a third account that is _not_ on the list and buy again. The
-   purchase sheet completes but the account stays free. That is correct.
+3. Sign in as a second, new account and buy again. Pro turns on there too:
+   since 14 December every account's App Store sandbox purchase counts.
 4. Wait about 5 minutes (a sandbox month is short). Your account should go
    back to free.
 5. With a US sandbox tester, the paywall's prices should all be in **$**, not
@@ -203,8 +210,8 @@ These steps are what's left.
 
 ## Part 5 — The rest before you press Submit
 
-1. **Version number.** App Store Connect's version is 1.0 but builds are
-   stamped 1.2.0. Rename the App Store version to **1.2.0**.
+1. **Version number.** Rename App Store Connect's version to the one in
+   `package.json`, which every build is stamped with.
 2. **Firestore kill-switch**: no longer needed ahead of time. The deletion
    executor reads the string `"false"` as a pause as well as the boolean, so
    the field can be added on the day; the README's incident runbook has the
@@ -222,7 +229,8 @@ These steps are what's left.
    secret (`firebase functions:secrets:destroy MAPBOX_DIRECTIONS_TOKEN`) and
    close the account. Still to do: audit plans saved by older builds.
 5. **App Store Connect listing**: paste the text from
-   `docs/app-store/listing.md`, including:
+   `docs/app-store/submission-pack.md`, in the order the launch list gives
+   (`docs/qa/launch-list.md`), including:
    - Support URL `https://troposfit.com/support` and the Privacy/Terms links
      (only once Part 3 works);
    - Review notes with the **demo account email and password** from 1.1, and

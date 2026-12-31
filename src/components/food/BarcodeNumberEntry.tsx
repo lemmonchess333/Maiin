@@ -61,7 +61,7 @@ export default function BarcodeNumberEntry({ onLookUp, onCancel }: Props) {
         onSubmit={submit}
         className="m-auto w-full max-w-[340px] rounded-3xl border border-white/10 bg-stage-raised p-[20px] text-stage-foreground"
       >
-        <h2 id={titleId} className="text-lg font-semibold">
+        <h2 id={titleId} className="text-h3 font-semibold">
           Type the barcode number
         </h2>
         <p
@@ -88,7 +88,7 @@ export default function BarcodeNumberEntry({ onLookUp, onCancel }: Props) {
             setText(e.target.value);
             setProblem(null);
           }}
-          className="mt-4 h-12 w-full rounded-xl border border-white/15 bg-black/40 px-4 font-figure text-lg tabular-nums tracking-wide text-white placeholder:text-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className="mt-4 h-12 w-full rounded-xl border border-white/15 bg-black/40 px-4 font-figure text-h3 tabular-nums tracking-wide text-white placeholder:text-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         />
         <div className="mt-5 flex flex-wrap gap-2">
           <Button

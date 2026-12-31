@@ -1,5 +1,6 @@
 import badge from "@/assets/app-store/download-on-the-app-store-black.svg";
 import { APP_STORE_URL } from "@/lib/publicLinks";
+import { BEFORE_RELEASE } from "@/website/switches";
 
 /**
  * The website's one way on: Apple's "Download on the App Store" badge,
@@ -30,8 +31,19 @@ export const APPLE_CREDIT =
   "Apple, the Apple logo, and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc.";
 
 /** The badge with its clear space above and below it. Beside it there is
- *  nothing: the page's margin on its left, the empty row on its right. */
+ *  nothing: the page's margin on its left, the empty row on its right.
+ *  Until the app is out, a line in its place (Apple allows the badge only
+ *  for an app people can get). */
 export default function AppStoreBadge() {
+  if (BEFORE_RELEASE)
+    return (
+      <p
+        className="text-base font-semibold"
+        style={{ paddingBlock: BADGE_CLEAR_SPACE_PX }}
+      >
+        Not on the App Store yet
+      </p>
+    );
   return (
     <div style={{ paddingBlock: BADGE_CLEAR_SPACE_PX }}>
       <a

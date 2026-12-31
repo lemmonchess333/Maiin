@@ -11,7 +11,7 @@ import { haptic } from "@/lib/haptic";
 import {
   X,
   Image as ImageIcon,
-  RefreshCw,
+  SwitchCamera,
   Camera,
   CameraOff,
   Flashlight,
@@ -26,7 +26,6 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Spinner";
 import ScanProButton from "@/components/food/ScanProButton";
 import BarcodeNumberEntry from "@/components/food/BarcodeNumberEntry";
-import StepDetails from "@/components/StepDetails";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import {
@@ -137,7 +136,10 @@ export type ScanFailureKind =
   | "offline"
   /* A barcode the food database does not have. The scanner resolves on
      F2d's choice, Describe it or Type details, instead of a toast. */
-  | "barcode-not-found";
+  | "barcode-not-found"
+  /* The database has the product and none of its figures: the same choice,
+     with typing them first. */
+  | "barcode-no-nutrition";
 
 /**
  * Photo scanning is not on this account's tier (a free account: its
@@ -414,6 +416,9 @@ export default function FoodCameraModal({
   /* Bumped to restart the live barcode reader after it was stopped for a
      picked photo that turned out to hold no code. */
   const [barcodeRun, setBarcodeRun] = useState(0);
+  /* The web reader did not start. The line stops, since nothing is being
+     read, and the way to try again stands where the words say it. */
+  const [readerFailed, setReaderFailed] = useState(false);
   const [cameraState, setCameraState] = useState<CameraState>("idle");
   /* Native VisionKit live barcode state. Web builds initialize synchronously
      to "fallback" so no extra render or effect runs. Native iOS resolves
@@ -806,6 +811,7 @@ export default function FoodCameraModal({
           return;
         }
 
+        setReaderFailed(false);
         stopZXingRef.current = () => {
           try {
             controls.stop();
@@ -815,8 +821,10 @@ export default function FoodCameraModal({
         };
       } catch (e: unknown) {
         logger.error(e);
-        if (!cancelled)
-          setBarcodeHint("Couldn’t start the scanner. Try again.");
+        if (!cancelled) {
+          setBarcodeHint("Couldn’t start the scanner.");
+          setReaderFailed(true);
+        }
       }
     };
 
@@ -1051,6 +1059,11 @@ export default function FoodCameraModal({
           title: "No match for this barcode",
           sub: "Describe it, or type the details from the pack.",
         },
+        /* `failureDetail` is the product's name here. */
+        "barcode-no-nutrition": {
+          title: "No nutrition for this product",
+          sub: `${failureDetail ?? "This product"} is in the food database without its figures. Type them from the pack.`,
+        },
       }[failure]
     : null;
 
@@ -1158,8 +1171,16 @@ export default function FoodCameraModal({
       label: "Scan again",
     },
   ];
+  /* The product is known, so it is the pack's figures that are missing:
+     typing them leads. */
+  if (failure === "barcode-no-nutrition")
+    notFoundButtons.sort(
+      (a, b) => Number(b.key === "details") - Number(a.key === "details")
+    );
   const actionButtons =
-    failure === "barcode-not-found" ? notFoundButtons : failureButtons;
+    failure === "barcode-not-found" || failure === "barcode-no-nutrition"
+      ? notFoundButtons
+      : failureButtons;
 
   const failureActions = (
     <div className="flex w-full max-w-[300px] flex-col gap-2">
@@ -1245,8 +1266,10 @@ export default function FoodCameraModal({
       <span className="sr-only" role="alert" data-testid="scan-live-alert">
         {failureCopy ? `${failureCopy.title}. ${failureCopy.sub}` : ""}
       </span>
+      {/* Centred by its children's margins, not `justify-center`, which at
+          large text ran a tall panel off the top, out of a scroll's reach. */}
       {overlayUp && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 overflow-y-auto bg-black/85 px-8 pt-[calc(var(--safe-top)+4rem)] pb-[calc(1.5rem+var(--safe-bottom))]">
+        <div className="absolute inset-0 z-20 flex flex-col items-center gap-6 overflow-y-auto [&>:first-child]:mt-auto [&>:last-child]:mb-auto bg-black/85 px-8 pt-[calc(var(--safe-top)+4rem)] pb-[calc(1.5rem+var(--safe-bottom))]">
           {preview && tab !== "barcode" ? (
             <>
               {/* Ambient backdrop — the photo's own colours flood the
@@ -1275,7 +1298,7 @@ export default function FoodCameraModal({
                 <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/25 to-black/60" />
               </div>
               <m.div
-                className="relative w-full max-w-[340px] aspect-[4/5]"
+                className="relative mt-auto w-full max-w-[340px] aspect-[4/5]"
                 data-testid="scan-frame"
                 initial={reducedMotion ? false : { opacity: 0, scale: 1.045 }}
                 animate={
@@ -1403,13 +1426,6 @@ export default function FoodCameraModal({
                     </p>
                     <p className="text-sm text-white/75">{failureCopy.sub}</p>
                   </div>
-                  {/* On the iPhone, what the scan did and how long it
-                      took, for a failure nothing else can inspect. */}
-                  <StepDetails
-                    failed={failure === "error"}
-                    waiting={false}
-                    onDark
-                  />
                   {failureActions}
                 </m.div>
               ) : (
@@ -1485,11 +1501,6 @@ export default function FoodCameraModal({
                 </p>
                 <p className="text-sm text-white/75">{failureCopy.sub}</p>
               </div>
-              <StepDetails
-                failed={failure === "error"}
-                waiting={false}
-                onDark
-              />
               {failureActions}
             </div>
           ) : (
@@ -1813,7 +1824,7 @@ export default function FoodCameraModal({
               {/* Barcode mode has no shutter, so something has to say it is
                 looking: a line crossing the frame. It is the live screen's
                 one moving thing, and it holds still under reduced motion. */}
-              {tab === "barcode" && !barcodeFound && (
+              {tab === "barcode" && !barcodeFound && !readerFailed && (
                 <div
                   aria-hidden
                   data-testid="barcode-scan-line"
@@ -2062,7 +2073,21 @@ export default function FoodCameraModal({
                    buttons beside it (large text on a narrow phone) it is
                    the keyboard alone, as MacroFactor's is, and keeps its
                    name for a screen reader. */
-                <div className="@container flex min-h-[72px] min-w-0 flex-1 items-center justify-center px-2">
+                <div className="@container flex min-h-[72px] min-w-0 flex-1 flex-wrap items-center justify-center gap-2 px-2">
+                  {readerFailed && (
+                    <Button
+                      variant="primary"
+                      className="whitespace-nowrap rounded-full bg-stage-foreground text-stage hover:bg-stage-foreground/90"
+                      onClick={() => {
+                        haptic("light");
+                        setReaderFailed(false);
+                        setBarcodeHint(BARCODE_HINT);
+                        setBarcodeRun((n) => n + 1);
+                      }}
+                    >
+                      Try again
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     leftIcon={<Keyboard className="size-4 shrink-0" />}
@@ -2090,7 +2115,7 @@ export default function FoodCameraModal({
                     p === "environment" ? "user" : "environment"
                   );
                 }}
-                icon={<RefreshCw className="size-5" />}
+                icon={<SwitchCamera className="size-5" />}
                 className="rounded-full bg-black/50 text-white hover:bg-black/60 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
                 aria-label="Flip camera"
               />

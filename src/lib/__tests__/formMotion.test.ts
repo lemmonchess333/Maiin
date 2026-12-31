@@ -15,6 +15,7 @@ import {
   frameAtTime,
   frameTime,
   getFormMotion,
+  heldBeat,
   placeOf,
   type FormMotion,
 } from "../formMotion";
@@ -42,6 +43,34 @@ function videoSize(src: string): [number, number] {
   return [clip.width, clip.height];
 }
 
+/** Lifts whose one rep is a chain of movements, and how long the chain may
+ *  take. Hurried into four seconds they could not be followed. */
+const LONG_REPS: Readonly<Record<string, number>> = {
+  "man-maker": 5,
+  "muscle-ups": 5,
+  "sled-push-pull": 7,
+  "turkish-get-up": 7,
+  "zottman-curl": 6,
+};
+
+/** Holds: the figure breathes at the pace of a calm breath, twice while the
+ *  six steps pass or, in one that is got into first, for as long as it is
+ *  watched. */
+const HOLD_SECONDS = 9;
+const HOLDS: ReadonlySet<string> = new Set([
+  "l-sit",
+  "plank",
+  "side-plank",
+  "superman-hold",
+  "weighted-plank",
+]);
+/** The holds that begin somewhere else, and the step each is held on. */
+const HELD_ON: Readonly<Record<string, string>> = {
+  "l-sit": "Hold",
+  plank: "Hold and breathe",
+  "superman-hold": "Hold",
+};
+
 describe("form motion", () => {
   it.each(Object.keys(FORM_MOTION))(
     "%s: six steps once round a clip that ships, over its drawings",
@@ -66,14 +95,52 @@ describe("form motion", () => {
       expect(box.width / box.height).toBeCloseTo(width / height, 1);
       // A controlled rep, whichever way it is kept.
       expect(frames / motion.fps).toBeGreaterThan(3);
-      expect(frames / motion.fps).toBeLessThan(4);
+      expect(frames / motion.fps).toBeLessThan(
+        HOLDS.has(id) ? HOLD_SECONDS : (LONG_REPS[id] ?? 4)
+      );
     }
   );
 
-  it("keeps the deadlift on its drawings: its clip is from the front", () => {
+  it("gets into a hold once and stays there", () => {
+    // A hold that went round and round would look like reps of getting up.
+    const breathing = Object.keys(FORM_MOTION).filter(
+      (id) => getFormMotion(id)!.breath
+    );
+    expect(breathing.sort()).toEqual(Object.keys(HELD_ON).sort());
+    for (const id of breathing) {
+      const motion = getFormMotion(id)!;
+      const step = heldBeat(motion)!;
+      expect(getFormBeats(id)![step].label).toBe(HELD_ON[id]);
+      // In and out, at the pace of a calm breath.
+      expect(motion.breath! / motion.fps).toBeCloseTo(4.2);
+      const clip = JSON.parse(
+        readFileSync(`docs/exercise-art/motion/${id}/clip.json`, "utf8")
+      );
+      expect(clip.frames).toBe(motion.frames + motion.breath!);
+      expect(clip.breath).toBe(motion.breath);
+    }
+    expect(heldBeat(getFormMotion("side-plank"))).toBeNull();
+    expect(heldBeat(null)).toBeNull();
+  });
+
+  it("counts every frame of a hold's breath as the held step", () => {
+    const hold = { ...MOTION, breath: 40, beats: [12, 18, 28, 0, 5, 8] };
+    for (const frame of [0, 34, 50, 73]) {
+      expect(placeOf(hold, frame)).toBe(3);
+      expect(beatOf(hold, frame)).toBe(3);
+      expect(frameAtTime(hold, frameTime(hold, frame))).toBe(frame);
+    }
+    // Its end is the end of a breath, not the way down.
+    expect(frameAtTime(hold, 74 / 20)).toBe(73);
+    expect(beatOf(hold, 5)).toBe(4);
+  });
+
+  it("plays the deadlift from behind, as its drawings are", () => {
+    // Its flipbook, which Home and the Lock Screen use, is from the front.
     expect(HERO_MOTION["form-art/deadlift.webp"]).toBeDefined();
-    expect(getFormMotion("deadlift")).toBeNull();
-    expect(getFormMotion("plank")).toBeNull();
+    expect(getFormMotion("deadlift")!.picture.kind).toBe("video");
+    // An exercise someone made has no drawings, and nothing to play.
+    expect(getFormMotion("one-of-my-own")).toBeNull();
   });
 
   it("hands back the same object each time, so a player never restarts", () => {

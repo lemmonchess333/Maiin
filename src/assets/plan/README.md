@@ -126,3 +126,11 @@ Reveal uses the single dark-lit barbell cover (`lift-get-stronger-cover.webp`).
 The retired choice-card and mismatched lifting-cover `.webp` files were
 removed; their historical entries remain in `sources-2026-11-30.json` and
 `sources-2026-12-03.json`.
+
+## Welcome back after a break from running
+
+`return-mottolone.webp` shows the path at Pianoro del Mottolone in Arquà
+Petrarca, Italy. [Edoardo Bortoli](https://unsplash.com/photos/a-winding-path-leads-to-misty-mountains-at-sunrise-QmfwLDVgcps)
+describes the winter fog at sunset. The sheet loads the bundled photograph.
+`sources-2026-12-31.json` records the location, [Unsplash License](https://unsplash.com/license)
+and download details.

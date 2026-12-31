@@ -24,8 +24,8 @@
  *   - primary   the run's coral: Resume, the go
  */
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
-import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { PRESS_BUTTON } from "./buttonClasses";
 
 export type RunControlVariant = "neutral" | "filled" | "primary";
 export type RunControlSize = "sm" | "lg";
@@ -50,7 +50,7 @@ const BASE_BUTTON = [
   "relative flex w-full items-center justify-center gap-[6px] overflow-hidden",
   "rounded-xl border px-[8px] font-bold leading-none",
   "select-none",
-  "active:scale-[0.97] transition-transform duration-150",
+  PRESS_BUTTON,
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-stage",
   "disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none",
 ].join(" ");
@@ -67,7 +67,9 @@ function variantStyle(variant: RunControlVariant): React.CSSProperties {
   switch (variant) {
     case "primary":
       return {
-        background: THEME.running,
+        // The coral made for white text: on `--running` the word was
+        // 3.58:1, and this is 4.5:1 or more in both themes.
+        background: "hsl(var(--running-fill))",
         borderColor: "transparent",
         color: "white",
       };

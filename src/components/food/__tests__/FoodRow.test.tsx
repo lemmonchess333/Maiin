@@ -288,27 +288,29 @@ describe("FoodRow — swipe branch (motion path)", function () {
     expect(row).toHaveAttribute("data-swipe-card");
   });
 
-  it("exposes a single Delete action with the row body as the edit target", function () {
-    /* Option A redesign: swipe reveals ONE red Delete; editing happens
-       by tapping the row body (which carries role=button + the Edit
-       aria-label). No separate in-swipe Edit button anymore. */
+  it("shows the + and the bin without a swipe, and one Delete to a reader", function () {
+    /* The swipe's red Delete is a finger's way to the same thing, so it is
+       out of the reading order and the tab order (§14bd). */
     reducedMotionMock.mockReturnValueOnce(false);
-    render(
+    const { container } = render(
       <FoodRow
         group={baseGroup}
         isOpen={false}
         onOpenChange={noop}
         onDelete={vi.fn()}
         onEdit={vi.fn()}
+        onRepeat={vi.fn()}
       />
     );
-    expect(screen.getByLabelText("Delete Chicken salad")).toBeInTheDocument();
-    const editTarget = screen.getByRole("button", { name: /^Chicken salad\b/ });
-    expect(editTarget).toHaveAttribute("role", "button");
-    expect(editTarget).toHaveAttribute("tabindex", "0");
+    expect(
+      screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))
+    ).toEqual([null, "Log another Chicken salad", "Delete Chicken salad"]);
+    const panel = container.querySelector("[data-delete-panel]");
+    expect(panel).toHaveAttribute("aria-hidden", "true");
+    expect(panel).toHaveAttribute("tabindex", "-1");
   });
 
-  it("invokes onEdit when the row body receives Enter", function () {
+  it("opens the entry from its words, which are a button", function () {
     reducedMotionMock.mockReturnValueOnce(false);
     const onEdit = vi.fn();
     render(
@@ -320,12 +322,7 @@ describe("FoodRow — swipe branch (motion path)", function () {
         onEdit={onEdit}
       />
     );
-    fireEvent.keyDown(
-      screen.getByRole("button", { name: /^Chicken salad\b/ }),
-      {
-        key: "Enter",
-      }
-    );
+    fireEvent.click(screen.getByRole("button", { name: /^Chicken salad\b/ }));
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
 });
@@ -350,8 +347,8 @@ describe("FoodRow — the thumbnail column (Pol1)", function () {
       photoSrc: "data:image/jpeg;base64,AAAA",
     });
     const img = container.querySelector("img[data-food-photo]")!;
-    // 48 pt, the inner radius of a card (DS4, §14m rules 20 and 25).
-    expect(img).toHaveClass("size-12", "rounded-lg");
+    // 48 pt, rounded as the tiles beside it (DS4 rule 25; §14bd).
+    expect(img).toHaveClass("size-12", "rounded-xl");
     expect(container.querySelector("[data-food-art]")).toBeNull();
     expect(img).not.toHaveClass("h-44");
     // The name is beside it: the picture is not read out.

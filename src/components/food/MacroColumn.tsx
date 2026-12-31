@@ -1,6 +1,7 @@
 import { DURATION_BASE, EASE_DRAWER, EASE_OUT } from "@/lib/motion";
-import { useEffect, useRef, type ComponentType, type SVGProps } from "react";
+import { useEffect, useRef } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
+import { MACRO_ICON } from "@/components/icons/macroIcons";
 import { SkeletonText } from "@/components/LoadingSkeleton";
 import {
   m,
@@ -23,27 +24,18 @@ import type { CalorieRingMode } from "./CalorieRing";
 
 export type MacroColumnKey = "protein" | "carbs" | "fat";
 
-// Accepts lucide-react icons and our own custom SVG icons (e.g. Avocado)
-// via a shared shape. Both export a component that takes SVG props,
-// className, and strokeWidth.
-type IconComponent = ComponentType<
-  SVGProps<SVGSVGElement> & { strokeWidth?: number | string }
->;
+/** Every macro's bar is the one food orange, the calorie wheel's: words and
+ *  marks tell the three apart (DESIGN_GUIDE section 2). */
+const FILL = "hsl(var(--nutrition))";
 
 interface MacroColumnProps {
   macroKey: MacroColumnKey;
   /** Optional 0-based column index for the left-to-right mode-flip ripple. */
   swapIndex?: number;
-  Icon: IconComponent;
   consumed: number;
   target: number;
   /** The macro's name, as said: "Protein". */
   label: string;
-  /** The macro's colour, for its bar (and icon fallback). */
-  color: string;
-  /** Optional AA-contrast colour override for the macro glyph icon (e.g.
-   *  `useMacroPalette().icon.*` so yellow Carbs icons clear 3:1+ on light cards). */
-  iconColor?: string;
   /** Display mode — "left" shows remaining, "eaten" shows what's logged */
   mode: CalorieRingMode;
   /** Forward-compat tap hook (no-op for phase 1) */
@@ -61,10 +53,11 @@ interface MacroColumnProps {
    * figure with its word beside it, then a thin bar. Three of them make
    * one row under the calorie wheel.
    *
-   * "tile" is the centred form on a card. "compact" is that tile at
-   * the size Home's food card draws it, on a tinted tile beside the calorie ring: a smaller
-   * icon and number, the 12px labels unchanged, and a bar track that
-   * shows on the tint.
+   * "compact" is the row a size down, for Home's food card, beside the
+   * calorie ring (§14bd): the same line, so the two pages' macros read
+   * alike. It was centred, with "left" on a line of its own.
+   *
+   * "tile" is the centred form on a card.
    */
   size?: "tile" | "compact" | "row";
   /** When the calorie wheel beside/above already states "kcal logged",
@@ -82,16 +75,16 @@ type MacroSize = NonNullable<MacroColumnProps["size"]>;
 const figureClass = (size: MacroSize) =>
   cn(
     "font-extrabold font-figure tabular-nums leading-none tracking-tight text-foreground whitespace-nowrap",
-    size === "row"
-      ? "text-xl"
-      : size === "compact"
-        ? "text-xl mt-1.5"
-        : "text-2xl mt-2"
+    size === "tile"
+      ? "text-2xl mt-2"
+      : size === "row"
+        ? "text-xl"
+        : "text-xl max-[389px]:text-base"
   );
 const unitClass = (size: MacroSize) =>
   cn(
     "font-sans font-medium tracking-normal text-muted-foreground",
-    size === "tile" ? "text-base" : "text-sm"
+    size === "tile" ? "text-base" : size === "compact" ? "text-xs" : "text-sm"
   );
 const WORD_CLASS = "text-xs text-muted-foreground mt-0.5 lowercase";
 /** How far left a full-width fill sits to show `share` (0 to 1) of it. */
@@ -101,15 +94,26 @@ const barClass = (size: MacroSize) =>
     "relative w-full rounded-full overflow-hidden",
     /* The row's bar sits at the column's foot, so the three stay in line
        when one figure is long enough to put its word on a second line. */
-    size === "row"
-      ? "h-1 mt-auto"
-      : size === "compact"
-        ? "h-1.5 mt-2"
-        : "h-1.5 mt-2.5"
+    size === "tile" ? "h-1.5 mt-2.5" : "h-1 mt-auto"
   );
 const iconClass = (size: MacroSize) =>
-  size === "row" ? "size-4" : size === "compact" ? "size-5" : "size-6";
-const nameClass = (size: MacroSize) => (size === "compact" ? "mt-1.5" : "mt-2");
+  size === "row" ? "size-4" : size === "compact" ? "size-[14px]" : "size-6";
+/** Under 390 px Home's three lines have no room for a mark beside the name:
+ *  with three-figure grams left it cut "Protein" to "Prot…". */
+const iconRoomClass = (size: MacroSize) =>
+  size === "compact" && "max-[389px]:hidden";
+/** The line's name, over its figure. */
+const nameClass = (size: MacroSize) =>
+  cn(
+    "flex min-w-0 items-center font-semibold text-foreground",
+    size === "compact" ? "gap-1 text-xs" : "gap-1.5 text-sm"
+  );
+const LINE_CLASS = "flex flex-wrap items-baseline gap-x-1";
+const lineWordClass = (size: MacroSize) =>
+  cn(
+    "text-muted-foreground lowercase whitespace-nowrap",
+    size === "compact" ? "text-xs" : "text-sm"
+  );
 
 /**
  * A tile's place while the day's meals are read: the tile's own lines in
@@ -122,6 +126,39 @@ export function MacroColumnPlaceholder({
   label: string;
   size?: Exclude<MacroSize, "row">;
 }) {
+  const grey = "ds-skeleton bg-muted dark:bg-muted/60";
+  if (size === "compact")
+    return (
+      <div
+        role="group"
+        aria-label={`${label} loading`}
+        className="flex w-full min-w-0 flex-1 flex-col"
+      >
+        <div aria-hidden="true" className="contents">
+          <span className={nameClass(size)}>
+            <span
+              className={cn(
+                grey,
+                "shrink-0 rounded",
+                iconClass(size),
+                iconRoomClass(size)
+              )}
+            />
+            <SkeletonText>{label}</SkeletonText>
+          </span>
+          <span className={cn(LINE_CLASS, "mt-0.5 pb-1.5")}>
+            <span className={figureClass(size)}>
+              <SkeletonText>00</SkeletonText>
+              <span className={cn(unitClass(size), "invisible")}>g</span>
+            </span>
+            <span className={lineWordClass(size)}>
+              <SkeletonText>left</SkeletonText>
+            </span>
+          </span>
+          <div className={cn(barClass(size), grey)} />
+        </div>
+      </div>
+    );
   return (
     <div
       role="group"
@@ -129,12 +166,7 @@ export function MacroColumnPlaceholder({
       className="flex min-w-0 flex-1 flex-col items-center text-center"
     >
       <div aria-hidden="true" className="contents">
-        <span
-          className={cn(
-            "ds-skeleton rounded-md bg-muted dark:bg-muted/60",
-            iconClass(size)
-          )}
-        />
+        <span className={cn(grey, "rounded-md", iconClass(size))} />
         <div className="flex flex-col items-center">
           <p className={figureClass(size)}>
             <SkeletonText>00</SkeletonText>
@@ -144,13 +176,8 @@ export function MacroColumnPlaceholder({
             <SkeletonText>left</SkeletonText>
           </p>
         </div>
-        <div
-          className={cn(
-            barClass(size),
-            "ds-skeleton bg-muted dark:bg-muted/60"
-          )}
-        />
-        <SectionLabel className={nameClass(size)}>
+        <div className={cn(barClass(size), grey)} />
+        <SectionLabel className="mt-2">
           <SkeletonText>{label}</SkeletonText>
         </SectionLabel>
       </div>
@@ -161,12 +188,9 @@ export function MacroColumnPlaceholder({
 export default function MacroColumn({
   macroKey,
   swapIndex,
-  Icon,
   consumed,
   target,
   label,
-  color,
-  iconColor,
   mode,
   onTap = () => {},
   numberDurationSec = 0.6,
@@ -175,8 +199,9 @@ export default function MacroColumn({
   size = "tile",
   showTargetWhenLogged = false,
 }: MacroColumnProps) {
-  const compact = size === "compact";
-  const row = size === "row";
+  /* Read from the left, the figure and its word on one line. */
+  const row = size !== "tile";
+  const Icon = MACRO_ICON[macroKey];
   const framerReduce = useFramerReducedMotion();
   const reduce = framerReduce === true;
   const settled = reduce || !drawIn;
@@ -257,8 +282,6 @@ export default function MacroColumn({
   // made the hero read as a failure state even though "over carbs by 10g"
   // isn't a failure. Over-target is communicated by the "over" label + the
   // tertiary "X / Yg" row + the overshoot overlay. No red, no amber.
-  const overColor = color;
-
   // Pulse-once-on-cross: compare current consumed against previous, fire a
   // one-shot opacity pulse via an imperative animate() call on a MotionValue.
   // No setState → avoids react-hooks/set-state-in-effect lint rule.
@@ -363,18 +386,15 @@ export default function MacroColumn({
       the Nutrition colour lives strictly on the progress bar below. */
   const icon = (
     <m.span
-      className="relative inline-flex shrink-0 items-center justify-center"
+      className={cn(
+        "relative inline-flex shrink-0 items-center justify-center",
+        iconRoomClass(size)
+      )}
       style={{ scale: iconScale }}
     >
       <Icon
+        filled
         className={cn("relative text-muted-foreground", iconClass(size))}
-        style={
-          iconColor && iconColor !== "hsl(var(--muted-foreground))"
-            ? { color: iconColor }
-            : undefined
-        }
-        strokeWidth={2}
-        aria-hidden="true"
       />
     </m.span>
   );
@@ -433,19 +453,15 @@ export default function MacroColumn({
       data-macro-bar=""
       className={cn(barClass(size), "transition-opacity duration-300")}
       style={{
-        /* A compact tile sits on Home's card beside the calorie ring,
-           so its track is the ring's grey groove (CalorieRing's
-           COLOR_TRACK): one grey for "not yet" across the card. The
-           row sits on the page under the wheel and takes the same
-           groove; it is 4px of line, not a channel cut into a card,
-           so it has no inner shadow. */
-        background:
-          compact || row
-            ? "hsl(var(--muted-foreground) / 0.2)"
-            : "hsl(var(--muted))",
+        /* A line's track is the calorie wheel's grey groove beside it
+           (CalorieRing's COLOR_TRACK): one grey for "not yet". It is 4px
+           of line, not a channel cut into a card, so it has no inner
+           shadow. */
+        background: row
+          ? "hsl(var(--muted-foreground) / 0.2)"
+          : "hsl(var(--muted))",
         boxShadow: row ? undefined : "inset 0 1px 2px rgb(0 0 0 / 0.06)",
-        opacity:
-          barFillPct === 0 && overshootPct === 0 && !compact && !row ? 0.4 : 1,
+        opacity: barFillPct === 0 && overshootPct === 0 && !row ? 0.4 : 1,
       }}
     >
       {/* Each layer is the track's full width, slid in from the left
@@ -453,8 +469,13 @@ export default function MacroColumn({
           width redrew the tile every frame while Food's wheel was
           drawing in beside it. */}
       <m.div
-        className="h-full w-full rounded-full progress-fill-sheen"
-        style={{ background: overColor, opacity: pulseOpacity }}
+        className={cn(
+          "h-full w-full rounded-full",
+          // A 4px line has no room for a highlight; the wheel and the
+          // week bars beside it carry none.
+          !row && "progress-fill-sheen"
+        )}
+        style={{ background: FILL, opacity: pulseOpacity }}
         initial={{ x: settled ? slid(barFillPct) : "-100%" }}
         animate={{ x: slid(barFillPct) }}
         transition={{
@@ -467,9 +488,12 @@ export default function MacroColumn({
           rather than racing the base bar. */}
       {isOver && (
         <m.div
-          className="absolute inset-0 rounded-full progress-fill-sheen"
+          className={cn(
+            "absolute inset-0 rounded-full",
+            !row && "progress-fill-sheen"
+          )}
           style={{
-            background: overColor,
+            background: FILL,
             filter: "brightness(0.65) saturate(1.2)",
             opacity: pulseOpacity,
           }}
@@ -493,7 +517,7 @@ export default function MacroColumn({
       data-macro={macroKey}
       onClick={onTap}
       /* Starts with the tile's words in the order they are drawn
-         ("78g left Protein", or "Protein 78g left" as a row): Voice
+         ("Protein 78g left", or "78g left Protein" on the tile): Voice
          Control is spoken to with the words on the screen, so every one
          of them is in the name, first (WCAG 2.5.3, Label in Name). The
          figure is the one `AnimatedNumber` settles on. Then what a
@@ -533,7 +557,7 @@ export default function MacroColumn({
               colour on its icon alone (Food7). 14px, the size of the
               page's other names; the tile's 12px caption under a bar was
               the smallest text on the screen's first third. */}
-          <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
+          <span className={nameClass(size)}>
             {icon}
             <span className="min-w-0 truncate">{label}</span>
           </span>
@@ -554,9 +578,9 @@ export default function MacroColumn({
             className="mt-0.5 pb-1.5"
           >
             {(swapped) => (
-              <span className="flex flex-wrap items-baseline gap-x-1">
+              <span className={LINE_CLASS}>
                 {figure(swapped)}{" "}
-                <span className="text-sm text-muted-foreground lowercase whitespace-nowrap">
+                <span className={lineWordClass(size)}>
                   <InlineNumerals>{displayLabel}</InlineNumerals>
                 </span>
               </span>
@@ -566,7 +590,7 @@ export default function MacroColumn({
         </>
       ) : (
         <>
-          {icon}
+          {icon}{" "}
           {/* The figure and its word snap together directionally on the
               left and logged switch, in step with the wheel (`SwapFade`). */}
           <SwapFade
@@ -591,11 +615,8 @@ export default function MacroColumn({
             )}
           </SwapFade>{" "}
           {bar}
-          {/* Macro label — intentionally muted (same tone as the
-              `X / Yg` ratio line above) so the card's colour identity is
-              carried by the icon + big number + progress bar, not duplicated
-              four times. The label is a caption, not a headline. */}
-          <SectionLabel className={nameClass(size)}>{label}</SectionLabel>
+          {/* The tile's name is a caption, in the grey of the lines above. */}
+          <SectionLabel className="mt-2">{label}</SectionLabel>
         </>
       )}
     </button>

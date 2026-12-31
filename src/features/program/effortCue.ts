@@ -75,6 +75,10 @@ export function effortCueFor(
   };
 }
 
+/** The effort ratings a set can be given, on the row under it and where a
+ *  done set is corrected. */
+export const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+
 /**
  * The numeric RPE scale translated into the same reserve currency, so the
  * words and the chips (behind the showRPE toggle) never diverge. Mapping

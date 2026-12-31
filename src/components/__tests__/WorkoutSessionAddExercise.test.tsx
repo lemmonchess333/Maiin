@@ -141,16 +141,20 @@ const lift = (over: Partial<ProgramExercise>) =>
     ...over,
   }) as ProgramExercise;
 
-/** Start fresh deletes the kept sets, so it is asked twice; a second tap in
- *  the first moment does nothing. */
+/** Discard deletes the kept sets, so it is asked twice. */
 function startFresh() {
-  fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard workout…" }));
+  confirmAfterReading("Delete and start fresh");
+}
+
+function confirmAfterReading(name: string) {
   const read = performance.now() + 1000;
   const clock = vi.spyOn(performance, "now").mockReturnValue(read);
-  fireEvent.click(
-    screen.getByRole("button", { name: "Delete and start fresh" })
-  );
-  clock.mockRestore();
+  try {
+    fireEvent.click(screen.getByRole("button", { name }));
+  } finally {
+    clock.mockRestore();
+  }
 }
 
 function openSession(exercises?: ProgramExercise[]) {
@@ -210,7 +214,7 @@ const activeRow = () => {
 
 /** The weight field of the set in hand. */
 const weightField = () =>
-  within(activeRow()).getByRole("spinbutton", {
+  within(activeRow()).getByRole("textbox", {
     name: /weight$/,
   }) as HTMLInputElement;
 
@@ -314,7 +318,9 @@ describe("Add exercise", () => {
 
   it("a session with no exercises opens on Add exercise and grows from there", async () => {
     const complete = openSession([]);
-    expect(await screen.findByText("No exercises yet")).toBeInTheDocument();
+    expect(
+      await screen.findByText("What are you training first?")
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: WORKOUT.logSet })).toBeNull();
     await addLateralRaise();
     expect(heading()).toBe("Lateral Raise");
@@ -325,6 +331,25 @@ describe("Add exercise", () => {
     expect(data.prescription!.exercises).toHaveLength(1);
     expect(data.prescription!.progressionBaseline).toEqual([]);
     expect(data.setLogs).toHaveLength(1);
+  });
+});
+
+describe("an empty workout's first exercise", () => {
+  it("offers six to start on to someone with nothing logged, each one tap", async () => {
+    openSession([]);
+    const starts = await screen.findAllByRole("button", {
+      name: /^Add (?!ex)/,
+    });
+    expect(starts.map((row) => row.getAttribute("aria-label"))).toEqual([
+      "Add Barbell Squat",
+      "Add Bench Press",
+      "Add Barbell Row",
+      "Add Deadlift",
+      "Add Overhead Press",
+      "Add Pull-Ups",
+    ]);
+    fireEvent.click(starts[0]);
+    expect(heading()).toBe("Barbell Squat");
   });
 });
 
@@ -400,7 +425,9 @@ describe("Start fresh", () => {
     h.load.mockReturnValue(grownDraft([]));
     openSession([]);
     startFresh();
-    expect(await screen.findByText("No exercises yet")).toBeInTheDocument();
+    expect(
+      await screen.findByText("What are you training first?")
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: WORKOUT.logSet })).toBeNull();
   });
 });
@@ -408,7 +435,7 @@ describe("Start fresh", () => {
 describe("keeping a session that has grown", () => {
   it("keeps an empty workout's added exercise before any set is done", async () => {
     openSession([]);
-    await screen.findByText("No exercises yet");
+    await screen.findByText("What are you training first?");
     expect(h.save).not.toHaveBeenCalled();
     await addLateralRaise();
     await vi.waitFor(() => expect(h.save).toHaveBeenCalled());
@@ -475,7 +502,7 @@ describe("an exercise added before last time is read", () => {
     });
     deferReads();
     openSession([]);
-    await screen.findByText("No exercises yet");
+    await screen.findByText("What are you training first?");
     await addLateralRaise();
     const weight = setField("Set 1", "weight");
     const reps = setField("Set 1", "reps");
@@ -483,7 +510,7 @@ describe("an exercise added before last time is read", () => {
     fireEvent.change(reps, { target: { value: "11" } });
     resumeReads();
     await act(async () => releaseAllReads());
-    expect(weight).toHaveValue(7);
+    expect(weight).toHaveValue("7");
     expect(reps).toHaveValue(11);
   });
 
@@ -522,7 +549,7 @@ describe("an exercise added before last time is read", () => {
     await act(async () => {
       releaseAllReads();
     });
-    await vi.waitFor(() => expect(firstSet()).toHaveValue(9));
+    await vi.waitFor(() => expect(firstSet()).toHaveValue("9"));
     // The exercise follows it too, as one added after the read does.
     expect(screen.getByText(/^\d+ × .* · 9 kg$/)).toBeInTheDocument();
   });

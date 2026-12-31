@@ -28,6 +28,7 @@ import {
   waitFor,
   within,
   act,
+  renderHook,
 } from "@testing-library/react";
 
 vi.mock("@/lib/accountDeletionClient", () => ({
@@ -47,7 +48,7 @@ vi.mock("@/lib/export", () => ({
   exportRunsCSV: vi.fn(),
   exportMealsCSV: vi.fn(),
   exportBodyweightCSV: vi.fn(),
-  exportAllDataJSON: vi.fn(),
+  exportBackupJson: vi.fn(),
   csvFile: vi.fn(),
   jsonFile: vi.fn(),
 }));
@@ -69,6 +70,11 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import AccountSection from "../AccountSection";
+import { useWorkoutDraft } from "@/hooks/useWorkoutDraft";
+import {
+  RUN_RESUME_SCHEMA_VERSION,
+  writeStoredRun,
+} from "@/lib/runResumeStorage";
 import {
   reauthWithPassword,
   reauthWithGoogle,
@@ -120,12 +126,99 @@ describe("AccountSection — sign out", () => {
     const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     render(<AccountSection inline user={makeUser()} signOut={signOut} />);
     fireEvent.click(screen.getByText("Sign out"));
+    // Asked first: it stops the phone's reminders.
+    expect(signOut).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      /Reminders stop on this phone/
+    );
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Sign out",
+      })
+    );
     await waitFor(() =>
       expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toBe(
         "Signing out needs a connection, so this phone stops getting this account’s notifications. Try again when you’re online."
       )
     );
     online.mockRestore();
+  });
+
+  /* Signing out clears the phone's unsaved run and workout, and the
+     question said only that the data stays in the account. */
+  describe("with something unsaved on this phone", () => {
+    const UID = "user-abc";
+    const question = () => {
+      render(<AccountSection inline user={makeUser()} signOut={vi.fn()} />);
+      fireEvent.click(screen.getByText("Sign out"));
+      return screen.getByRole("alertdialog");
+    };
+    const saveRun = (phase: "paused" | "finished") =>
+      writeStoredRun(UID, {
+        v: RUN_RESUME_SCHEMA_VERSION,
+        config: {} as never,
+        startedAt: Date.now() - 600_000,
+        accumulatedSeconds: 540,
+        isRunning: false,
+        points: [],
+        lastWriteAt: Date.now(),
+        phase,
+        ...(phase === "finished"
+          ? {
+              finish: {
+                finishedAt: Date.now(),
+                distance: 1500,
+                elapsed: 540,
+                splits: [],
+                mileSplits: [],
+                elevationGain: 0,
+                routeQuality: null,
+                workPortion: null,
+              },
+            }
+          : {}),
+      });
+    const saveDraft = (dayIndex: number, completed: boolean) => {
+      const { result } = renderHook(() =>
+        useWorkoutDraft(UID, dayIndex, `v1|programme|e1|d${dayIndex}|Push`)
+      );
+      act(() =>
+        result.current.save({
+          dayIndex,
+          dayName: "Push",
+          setLogs: [[{ reps: 5, weight: 60, completed, type: "working" }]],
+          exerciseNotes: {},
+          elapsedSeconds: 300,
+          currentExIndex: 0,
+          completionId: `c${dayIndex}`,
+          completionCommandId: `c${dayIndex}`,
+        })
+      );
+    };
+
+    afterEach(() => localStorage.clear());
+
+    it("says a run waiting to be saved will be deleted", () => {
+      saveRun("finished");
+      expect(question()).toHaveTextContent(
+        "Your unsaved run will be deleted. The rest of your data stays in your account."
+      );
+    });
+
+    it("says a workout with a set done will be deleted, beside the run", () => {
+      saveRun("paused");
+      saveDraft(0, true);
+      expect(question()).toHaveTextContent(
+        "Your unsaved run and workout will be deleted."
+      );
+    });
+
+    it("says nothing of a workout with no set done", () => {
+      saveDraft(0, false);
+      const dialog = question();
+      expect(dialog).toHaveTextContent("Your data stays in your account.");
+      expect(dialog).not.toHaveTextContent("deleted");
+    });
   });
 });
 
@@ -223,6 +316,58 @@ describe("AccountSection: a website subscription's warning", () => {
 });
 
 describe("AccountSection — P0b Apple subscription warning", () => {
+  const appleRecord = {
+    entitlementActive: true,
+    store: "app_store",
+    period: "month",
+    willRenew: true,
+  };
+  const openDelete = (revenueCat: Record<string, unknown> | undefined) => {
+    useAuthMock.mockReturnValue({
+      user: makeUser(),
+      profile: {
+        subscriptionTier: "pro",
+        subscriptionSource: "ios_iap",
+        revenueCat,
+      },
+      loading: false,
+    });
+    renderSection();
+    fireEvent.click(screen.getByText(/Sign out or delete/i));
+    fireEvent.click(screen.getByRole("button", { name: /^Delete account$/i }));
+  };
+  const warning = () =>
+    screen.queryByText(/Cancel your App Store subscription first/i);
+
+  /* The account keeps its App Store source until the paid time ends, so
+     someone who had cancelled was told they would go on being charged. */
+  it.each(["app_store", "mac_app_store"])(
+    "says nothing of a subscription already cancelled in %s",
+    (store) => {
+      openDelete({ ...appleRecord, store, willRenew: false });
+      expect(warning()).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("alertdialog", { name: "Delete account" })
+      ).toBeInTheDocument();
+    }
+  );
+
+  it.each([
+    ["one that renews", appleRecord],
+    ["one whose renewal isn't known", { ...appleRecord, willRenew: null }],
+    ["one with no record", undefined],
+    [
+      "one whose record is another store's",
+      { ...appleRecord, store: "rc_billing", willRenew: false },
+    ],
+  ])("still warns of %s", (_label, record) => {
+    openDelete(record);
+    expect(warning()).toBeInTheDocument();
+    expect(
+      screen.getByText(/If you’ve already cancelled, you won’t be charged/)
+    ).toBeInTheDocument();
+  });
+
   it("goes straight to the DELETE-typing modal for users without an Apple subscription", () => {
     // Free user or web-only (Stripe) Pro user. No Apple warning
     // should appear; the existing typed-DELETE confirmation is
@@ -247,6 +392,22 @@ describe("AccountSection — P0b Apple subscription warning", () => {
     expect(
       screen.queryByText(/Cancel your App Store subscription first/i)
     ).not.toBeInTheDocument();
+  });
+
+  it("names the export that keeps their history, and what it does not hold, before anything goes", () => {
+    useAuthMock.mockReturnValue({
+      user: makeUser(),
+      profile: {},
+      loading: false,
+    });
+    renderSection();
+    fireEvent.click(screen.getByText(/Sign out or delete/i));
+    fireEvent.click(screen.getByRole("button", { name: /^Delete account$/i }));
+    const dialog = screen.getByRole("alertdialog", { name: "Delete account" });
+    expect(dialog).toHaveTextContent(
+      "To keep your history, export a Tropos backup first. It doesn’t hold your photos, goals, plan or posts, so save any progress photos you want to your phone."
+    );
+    expect(dialog).not.toHaveTextContent(/anything you want/);
   });
 
   it("progresses to the DELETE-typing confirmation when the user taps 'Delete anyway'", async () => {
@@ -400,6 +561,95 @@ function submitDeletion() {
     ).getByRole("button", { name: "Delete account" })
   );
 }
+
+describe("AccountSection shared queues on this phone", () => {
+  const queues = [
+    "tropos_offline_queue",
+    "tropos.share.queue",
+    "tropos.program.commandOutbox",
+  ];
+  const mine = { uid: "user-abc", id: "same", data: { note: "mine" } };
+  const other = { uid: "user-abc-2", id: "same", data: { note: "keep" } };
+  const both = JSON.stringify([mine, other, { ...mine, id: "later" }]);
+  beforeEach(() => {
+    for (const key of queues) localStorage.setItem(key, both);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it.each(queues)("removes only the deleted account from %s", async (key) => {
+    const { signOut } = openConfirm();
+    submitDeletion();
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+    expect(localStorage.getItem(key)).toBe(JSON.stringify([other]));
+  });
+
+  it("removes a last item, leaves other owners alone and warns about unreadable data", async () => {
+    localStorage.setItem(queues[0], JSON.stringify([mine]));
+    localStorage.setItem(queues[1], "{incomplete");
+    const another = JSON.stringify([other], null, 2);
+    localStorage.setItem(queues[2], another);
+    const { signOut } = openConfirm();
+    submitDeletion();
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+    expect(localStorage.getItem(queues[0])).toBeNull();
+    expect(localStorage.getItem(queues[1])).toBe("{incomplete");
+    expect(localStorage.getItem(queues[2])).toBe(another);
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining("couldn’t be cleared"),
+      expect.anything()
+    );
+    expect(deleteAccount).toHaveBeenCalledOnce();
+  });
+
+  it("a refused queue rewrite still clears the others and never repeats the deletion", async () => {
+    const original = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key,
+      value
+    ) {
+      if (key === queues[0])
+        throw new DOMException("Read only", "SecurityError");
+      original.call(this, key, value);
+    });
+    const { signOut } = openConfirm();
+    submitDeletion();
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+    expect(localStorage.getItem(queues[0])).toBe(both);
+    expect(localStorage.getItem(queues[1])).toBe(JSON.stringify([other]));
+    expect(localStorage.getItem(queues[2])).toBe(JSON.stringify([other]));
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining("couldn’t be cleared"),
+      expect.anything()
+    );
+    expect(deleteAccount).toHaveBeenCalledOnce();
+  });
+
+  it("retains the queues on ordinary sign-out", async () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    render(<AccountSection inline user={makeUser()} signOut={signOut} />);
+    fireEvent.click(screen.getByText("Sign out"));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Sign out",
+      })
+    );
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+    for (const key of queues) expect(localStorage.getItem(key)).toBe(both);
+    expect(deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("does not purge queues for an unconfirmed deletion", async () => {
+    vi.mocked(deleteAccount).mockRejectedValueOnce(new Error("unavailable"));
+    openConfirm();
+    submitDeletion();
+    await screen.findByRole("alert");
+    for (const key of queues) expect(localStorage.getItem(key)).toBe(both);
+  });
+});
 
 describe("AccountSection deletion recovery", () => {
   it("reopens with an enabled confirmation after a cleanup failure and cancel", async () => {

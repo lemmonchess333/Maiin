@@ -31,6 +31,37 @@ export interface UseBodySignals {
 }
 
 /**
+ * Whether this phone has asked Health for sleep and heart, and the asking:
+ * what Settings needs, without reading a month of nights to show a row.
+ */
+export function useBodySignalsAccess(enabled: boolean): {
+  asked: boolean;
+  canConnect: boolean;
+  connect: () => Promise<void>;
+} {
+  const uid = useUid();
+  const native = isNativePlatform();
+  const key = uid ? scopedKey(BODY_SIGNALS_ASKED_KEY, uid) : null;
+  // Kept by account: Apple's sheet can be answered after another account
+  // has signed in, and that answer is not theirs.
+  const [answers, setAnswers] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (!key) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- an answer given on another page
+    setAnswers((now) => ({ ...now, [key]: readString(key) === "1" }));
+  }, [key]);
+  const asked = !!key && (answers[key] ?? readString(key) === "1");
+  const connect = useCallback(async () => {
+    if (!native || !enabled || !key) return;
+    const status = await requestBodySignalsReadPermission();
+    if (status !== "granted") return;
+    writeString(key, "1");
+    setAnswers((now) => ({ ...now, [key]: true }));
+  }, [native, enabled, key, setAnswers]);
+  return { asked, canConnect: native && enabled && !asked, connect };
+}
+
+/**
  * Sleep and heart from Apple Health for readiness (whole-app grill Q39-Q44,
  * Q76 as recommended: these are Pro). Read on the phone from Health's own
  * record each time Home opens on a new day; nothing is stored or sent.
@@ -39,20 +70,11 @@ export interface UseBodySignals {
  * this reads nothing and asks nothing.
  */
 export function useBodySignals(enabled: boolean): UseBodySignals {
-  const uid = useUid();
   const today = useLocalDateKey();
   const native = isNativePlatform();
-  const key = uid ? scopedKey(BODY_SIGNALS_ASKED_KEY, uid) : null;
-  const [asked, setAsked] = useState(() =>
-    key ? readString(key) === "1" : false
-  );
+  const { asked, canConnect, connect } = useBodySignalsAccess(enabled);
   const [signals, setSignals] = useState<BodySignals | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- another account's flag
-    setAsked(key ? readString(key) === "1" : false);
-  }, [key]);
 
   useEffect(() => {
     if (!native || !enabled || !asked) return;
@@ -99,17 +121,9 @@ export function useBodySignals(enabled: boolean): UseBodySignals {
     };
   }, [native, enabled, asked, today, refreshTick]);
 
-  const connect = useCallback(async () => {
-    if (!native || !enabled) return;
-    const status = await requestBodySignalsReadPermission();
-    if (status !== "granted") return;
-    if (key) writeString(key, "1");
-    setAsked(true);
-  }, [native, enabled, key]);
-
   return {
     signals: native && enabled && asked ? signals : null,
-    canConnect: native && enabled && !asked,
+    canConnect,
     connect,
   };
 }

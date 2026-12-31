@@ -4,6 +4,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { RunControlButton } from "@/components/ui/RunControlButton";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { awaitsDecimals } from "@/lib/decimalText";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import {
   manualDistanceMetres,
@@ -61,6 +62,8 @@ export default function TreadmillMode({
   const minimum = Math.ceil(distanceIn(50, unit) * 100) / 100;
   const maximum = Math.floor(distanceIn(100000, unit) * 100) / 100;
   const distanceValid = distanceMetres !== null;
+  const outOfRange =
+    distance !== "" && !distanceValid && !awaitsDecimals(distance);
 
   /* Mode-aware copy. Treadmill users read distance off the
      machine display; manual users (GPS-fallback "Track without
@@ -154,14 +157,14 @@ export default function TreadmillMode({
             }
             placeholder="0.00"
             aria-describedby="treadmill-distance-help treadmill-distance-unit"
-            aria-invalid={distance !== "" && !distanceValid ? true : undefined}
+            aria-invalid={outOfRange || undefined}
             /* min-w-0: keeps the field shrink-safe inside narrow viewports. */
             className="w-full min-w-0 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-center font-figure text-2xl tabular-nums text-white placeholder:text-white/30 focus-visible:border-white/50 focus-visible:outline-none"
           />
           {/* Inline validation: empty input shows the helper copy
               (so the user knows what to do); below-floor input shows
               the validation copy (so they know what to fix). */}
-          {distance && !distanceValid ? (
+          {outOfRange ? (
             <p id="treadmill-distance-help" className="text-sm text-white/70">
               Distance must be between {minimum} {unitLabel} and {maximum}{" "}
               {unitLabel}.

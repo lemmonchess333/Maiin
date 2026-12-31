@@ -23,10 +23,15 @@ import { MemoryRouter } from "react-router-dom";
 import ActivityCard from "../ActivityCard";
 import type { FeedItem } from "../../../hooks/useSocialFeed";
 import type { PostPhoto } from "@/lib/postPhotos";
+import { mediaServer } from "@/test/activityMedia";
 
 vi.mock("../../../lib/auth", () => ({
   useAuth: () => ({ user: { uid: "viewer" }, profile: null }),
+  useUid: () => "viewer",
 }));
+vi.mock("@/lib/activityMedia", async (original) =>
+  (await import("@/test/activityMedia")).answeredMedia(await original())
+);
 vi.mock("../../../lib/socialApi", () => ({
   giveHighFive: vi.fn(),
   getKudosList: vi.fn(async () => []),
@@ -77,15 +82,18 @@ function post(
   } as FeedItem;
 }
 
-function renderCard(
+/** The card, once every photo it asked for has come or been refused. */
+async function renderCard(
   activity: Record<string, unknown>,
   type: "run" | "workout" = "run"
 ) {
-  return render(
+  const view = render(
     <MemoryRouter>
       <ActivityCard feedItem={post(activity, type)} />
     </MemoryRouter>
   );
+  await act(async () => {});
+  return view;
 }
 
 const grid = (container: HTMLElement) =>
@@ -95,14 +103,58 @@ const tiles = (container: HTMLElement) =>
 
 afterEach(() => {
   document.body.style.overflow = "";
+  mediaServer.reset();
 });
 
 describe("a post's photos on its card", () => {
-  it("draws none when the post has none, or none of a photo's shape", () => {
-    expect(grid(renderCard({}).container)).toBeNull();
-    expect(
-      grid(renderCard({ photos: [{ id: "x", url: "javascript:1" }] }).container)
-    ).toBeNull();
+  it("leads a feed run with the author's attachment and keeps saving independent of props", async () => {
+    const toggle = vi.fn();
+    const { container } = render(
+      <MemoryRouter>
+        <ActivityCard
+          feedItem={post({
+            photos: photos(1),
+            activityTitle: "Sunday 5K",
+            distance: 5000,
+            duration: 1485,
+            avgPace: 297,
+          })}
+          fresh
+          bookmarked={false}
+          onBookmark={toggle}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("New post")).toBeInTheDocument();
+    expect(screen.getByText("Sunday 5K")).toBeInTheDocument();
+    expect(screen.getByText(/4:57.*24:45/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(grid(container)!).getByRole("img")).toHaveAttribute(
+        "src",
+        "blob:Photo00001"
+      )
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save post" }));
+    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Give props" })).toBeEnabled();
+  });
+  it("draws none when the post has none, or none of a photo's shape", async () => {
+    expect(grid((await renderCard({})).container)).toBeNull();
+    const odd = await renderCard({
+      photos: [{ id: "x", url: "javascript:1" }],
+    });
+    expect(grid(odd.container)).toBeNull();
+    expect(mediaServer.asked).toEqual([]);
+  });
+
+  it("asks the server for each photo, and never draws the stored link", async () => {
+    const { container } = await renderCard({ photos: photos(2) });
+    expect(mediaServer.asked).toEqual([
+      { activityId: "p1", kind: "photo", id: "Photo00001" },
+      { activityId: "p1", kind: "photo", id: "Photo00002" },
+    ]);
+    expect(container.innerHTML).not.toContain("firebasestorage");
+    expect(container.innerHTML).not.toContain("token=");
   });
 
   it.each([
@@ -116,8 +168,8 @@ describe("a post's photos on its card", () => {
     ],
   ])(
     "lays out %i photo(s) in its own grid, each box a fixed ratio",
-    (count, gridClass, tileClasses) => {
-      const { container } = renderCard({ photos: photos(count) });
+    async (count, gridClass, tileClasses) => {
+      const { container } = await renderCard({ photos: photos(count) });
       const box = grid(container)!;
       expect(box.dataset.postPhotos).toBe(String(count));
       expect(box.className).toContain(gridClass);
@@ -130,7 +182,6 @@ describe("a post's photos on its card", () => {
         for (const cls of tileClasses[i].split(" ").filter(Boolean))
           expect(tile.className).toContain(cls);
         const img = tile.querySelector("img")!;
-        expect(img).toHaveAttribute("loading", "lazy");
         expect(img).toHaveAttribute("decoding", "async");
         expect(img.className).toMatch(/object-cover/);
         expect(img).toHaveAttribute("width", String(photos(count)[i].w));
@@ -143,8 +194,8 @@ describe("a post's photos on its card", () => {
     }
   );
 
-  it("sits under the session's numbers and before its moments, on a lift's card too", () => {
-    const { container } = renderCard(
+  it("sits under the session's numbers and before its moments, on a lift's card too", async () => {
+    const { container } = await renderCard(
       {
         photos: photos(2),
         totalVolume: 4200,
@@ -168,21 +219,35 @@ describe("a post's photos on its card", () => {
     );
   });
 
-  it("leaves a quiet tile, not a broken image, when a photo fails to load", () => {
-    const { container } = renderCard({ photos: photos(2) });
-    const img = tiles(container)[1].querySelector("img")!;
-    fireEvent.error(img);
-    expect(tiles(container)[1].querySelector("img")).toBeNull();
-    expect(tiles(container)[1]).toHaveAccessibleName(
-      "Photo 2 of 2 from Maya Chen’s run"
+  it("leaves a quiet tile, not a broken image, when a photo is refused or is not one", async () => {
+    mediaServer.refused.add("Photo00001");
+    const { container } = await renderCard({ photos: photos(2) });
+    fireEvent.error(tiles(container)[1].querySelector("img")!);
+    tiles(container).forEach((tile, i) => {
+      expect(tile.querySelector("img")).toBeNull();
+      expect(tile.querySelector("svg")).not.toBeNull();
+      expect(tile).toHaveAccessibleName(
+        `Photo ${i + 1} of 2 from Maya Chen’s run`
+      );
+    });
+  });
+
+  it("names a photo while it is on its way, and shows no fault", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <ActivityCard feedItem={post({ photos: photos(1) })} />
+      </MemoryRouter>
     );
+    const [tile] = tiles(container);
+    expect(tile).toHaveAccessibleName("Photo 1 of 1 from Maya Chen’s run");
+    expect(tile.querySelector("img, svg")).toBeNull();
   });
 });
 
 describe("the full-screen viewer", () => {
   // The viewer loads on the press, so it arrives a moment after the tap.
   const open = async (index: number, count = 3) => {
-    const view = renderCard({ photos: photos(count) });
+    const view = await renderCard({ photos: photos(count) });
     const tile = tiles(view.container)[index];
     tile.focus();
     fireEvent.click(tile);
@@ -198,7 +263,9 @@ describe("the full-screen viewer", () => {
     expect(viewer()).toHaveAttribute("aria-modal", "true");
     expect(within(viewer()).getByText("2 of 3")).toBeInTheDocument();
     expect(shown()).toHaveAttribute("alt", "Photo 2 of 3 from Maya Chen’s run");
-    expect(shown()).toHaveAttribute("src", photo(2).url);
+    expect(shown()).toHaveAttribute("src", "blob:Photo00002");
+    // The photo its tile already had: nothing more was asked for.
+    expect(mediaServer.asked).toHaveLength(3);
     expect(shown().className).toMatch(/object-contain/);
     // Over everything, on the dark stage, below the status bar.
     expect(viewer().className).toMatch(/fixed inset-0/);
@@ -338,6 +405,7 @@ describe("the full-screen viewer", () => {
         </div>
       </MemoryRouter>
     );
+    await act(async () => {});
     fireEvent.click(tiles(view.container)[0]);
     await screen.findByRole("dialog");
     const stage = shown().parentElement!;
@@ -371,6 +439,13 @@ describe("the full-screen viewer", () => {
       within(viewer()).getByRole("button", { name: "Close photos" })
     );
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says a photo that cannot be shown is one, by its name", async () => {
+    mediaServer.refused.add("Photo00001");
+    await open(0, 1);
+    expect(shown()).toHaveAccessibleName("Photo 1 of 1 from Maya Chen’s run");
+    expect(shown().querySelector("svg")).not.toBeNull();
   });
 
   it("has no arrows for a single photo", async () => {

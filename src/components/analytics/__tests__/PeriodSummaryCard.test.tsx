@@ -89,6 +89,68 @@ function card(
   );
 }
 
+/* Progress said "0 km run" and called a count of lifts "sessions" when the
+   runs didn't load (owner, 26 December 2026, §14bb). */
+describe("PeriodSummaryCard when a list didn't load", () => {
+  const without = (metrics: string[]) =>
+    FIGURES.map((f) =>
+      metrics.includes(f.metric) ? { ...f, value: null } : f
+    );
+
+  it("draws the figure that loaded, and says what the others need", () => {
+    const { container } = card({
+      figures: without(["sessions", "distance"]),
+      missing: "runs",
+    });
+    expect(
+      screen.getByText(
+        "Sessions and distance need your runs, which couldn’t load."
+      )
+    ).toBeInTheDocument();
+    const [sessions, volume, distance] = screen.getAllByRole("radio");
+    expect(volume).toBeChecked();
+    expect(container.querySelector("[data-metric]")).toHaveAttribute(
+      "data-metric",
+      "volume"
+    );
+    for (const lost of [sessions, distance]) {
+      expect(lost).toBeDisabled();
+      expect(lost).toHaveTextContent("–");
+      expect(lost).toHaveAccessibleName(/^Not loaded:/);
+      expect(lost).not.toHaveTextContent("0");
+      // Nor a change on a figure that isn't there.
+      expect(lost).not.toHaveTextContent(/Up|Down/);
+    }
+  });
+
+  it("does the same without the workouts, and keeps the arrows off the dashes", () => {
+    card({ figures: without(["sessions", "volume"]), missing: "workouts" });
+    expect(
+      screen.getByText(
+        "Sessions and weight lifted need your workouts, which couldn’t load."
+      )
+    ).toBeInTheDocument();
+    const distance = screen.getAllByRole("radio")[2];
+    expect(distance).toBeChecked();
+    fireEvent.keyDown(distance, { key: "ArrowRight" });
+    expect(distance).toBeChecked();
+  });
+
+  it("draws no chart and compares with nothing when neither loaded", () => {
+    const { container } = card({
+      figures: without(["sessions", "volume", "distance"]),
+      missing: "both",
+    });
+    expect(
+      screen.getByText(
+        "These need your workouts and runs, which couldn’t load."
+      )
+    ).toBeInTheDocument();
+    expect(container.querySelector("[data-metric]")).toBeNull();
+    expect(screen.queryByText(/Compared with/)).toBeNull();
+  });
+});
+
 describe("PeriodSummaryCard", () => {
   it("heads the card with the window and what it is compared with", () => {
     card();
@@ -103,7 +165,7 @@ describe("PeriodSummaryCard", () => {
   it("shows each figure over the word that says what it counts", () => {
     card();
     for (const f of FIGURES) {
-      expect(screen.getByText(f.value)).toBeInTheDocument();
+      expect(screen.getByText(f.value!)).toBeInTheDocument();
       expect(screen.getByText(f.unit)).toBeInTheDocument();
     }
   });

@@ -13,12 +13,18 @@
  *   - Block checkbox only renders when targetAuthorUid is supplied
  *     and isn't the current user
  *   - Freeform note enforces the 500-char cap
+ *   - A report that went through hands its receipt on, for App to show
+ *     (what it says is ReportReceived.test.tsx)
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-const reportContentMock = vi.fn(async () => undefined);
+// What the server did beside filing the report; nothing, unless a test says.
+const reportContentMock = vi.fn(async () => ({
+  hidden: false,
+  blocked: false,
+}));
 const blockUserMock = vi.fn(async () => undefined);
 vi.mock("../../../lib/socialApi", async () => {
   const actual = await vi.importActual<typeof import("../../../lib/socialApi")>(
@@ -32,6 +38,9 @@ vi.mock("../../../lib/socialApi", async () => {
       blockUserMock(...(args as Parameters<typeof blockUserMock>)),
   };
 });
+
+const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 const hideMock = vi.fn();
 vi.mock("@/hooks/useHiddenActivities", () => ({
@@ -58,16 +67,33 @@ vi.mock("@/hooks/useBlockedUsers", () => ({
 }));
 
 import ReportModal from "../ReportModal";
+import { closeReportReceipt, useReportReceipt } from "@/lib/reportReceipt";
+
+/** What App would be drawing, for the account in the test. */
+function Receipt() {
+  const receipt = useReportReceipt("u-self");
+  return <output data-testid="receipt">{JSON.stringify(receipt)}</output>;
+}
+const receipt = () =>
+  JSON.parse(screen.getByTestId("receipt").textContent ?? "null");
 
 function renderWith(node: React.ReactElement) {
-  return render(<MemoryRouter>{node}</MemoryRouter>);
+  return render(
+    <MemoryRouter>
+      {node}
+      <Receipt />
+    </MemoryRouter>
+  );
 }
 
 beforeEach(() => {
+  closeReportReceipt();
   reportContentMock.mockClear();
   blockUserMock.mockClear();
   hideMock.mockClear();
   addBlockedMock.mockClear();
+  toastMock.success.mockClear();
+  toastMock.error.mockClear();
 });
 
 describe("ReportModal — what it calls the thing being reported", () => {
@@ -310,6 +336,14 @@ describe("ReportModal — submit orchestration", () => {
     expect(blockUserMock).not.toHaveBeenCalled();
     expect(hideMock).toHaveBeenCalledWith("act-1", "u-other");
     expect(onClose).toHaveBeenCalled();
+    expect(receipt()).toEqual({
+      targetType: "activity",
+      category: "other",
+      subReason: null,
+      alsoDone: "Hidden from your feed.",
+    });
+    // One answer, not a toast as well.
+    expect(toastMock.success).not.toHaveBeenCalled();
   });
 
   it("fires blockUser when Block-author is toggled on", async () => {
@@ -351,6 +385,76 @@ describe("ReportModal — submit orchestration", () => {
     expect(addBlockedMock).not.toHaveBeenCalled();
   });
 
+  describe("a report that did not all go through", () => {
+    const submitAll = async (onClose = vi.fn()) => {
+      renderWith(
+        <ReportModal
+          targetType="activity"
+          targetId="act-1"
+          targetAuthorUid="u-other"
+          onClose={onClose}
+        />
+      );
+      fireEvent.click(screen.getByRole("radio", { name: /^Other$/i }));
+      fireEvent.click(
+        screen.getByRole("checkbox", { name: /Block this user/i })
+      );
+      await submit();
+      return onClose;
+    };
+    const submit = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /^Submit$/i }));
+      });
+
+    it("does not repeat what the server did with the report", async () => {
+      reportContentMock.mockResolvedValueOnce({ hidden: true, blocked: true });
+      const onClose = await submitAll();
+      expect(blockUserMock).not.toHaveBeenCalled();
+      expect(hideMock).not.toHaveBeenCalled();
+      expect(addBlockedMock).toHaveBeenCalledWith("u-other");
+      expect(receipt().alsoDone).toBe("User blocked · hidden from your feed.");
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it("a lost connection leaves the form open and does neither alone", async () => {
+      // A block would end the follow a followers-only post is reported by.
+      reportContentMock.mockRejectedValueOnce(
+        Object.assign(new Error(), { code: "functions/unavailable" })
+      );
+      const onClose = await submitAll();
+      expect(blockUserMock).not.toHaveBeenCalled();
+      expect(hideMock).not.toHaveBeenCalled();
+      expect(toastMock.error).toHaveBeenCalledWith(
+        "Couldn’t complete that. Try again."
+      );
+      expect(onClose).not.toHaveBeenCalled();
+      expect(receipt()).toBeNull();
+
+      // The same again, word for word, so the server can tell.
+      reportContentMock.mockResolvedValueOnce({ hidden: true, blocked: true });
+      await submit();
+      const [first, second] = reportContentMock.mock.calls as unknown[][];
+      expect(second).toEqual(first);
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it("a refused report still blocks and hides, and says which", async () => {
+      reportContentMock.mockRejectedValueOnce(
+        Object.assign(new Error(), { code: "functions/resource-exhausted" })
+      );
+      const onClose = await submitAll();
+      expect(blockUserMock).toHaveBeenCalledWith("u-self", "u-other");
+      expect(hideMock).toHaveBeenCalledWith("act-1", "u-other");
+      expect(toastMock.error).toHaveBeenCalledWith(
+        "User blocked · hidden from your feed. Too many reports. Try again later."
+      );
+      expect(toastMock.success).not.toHaveBeenCalled();
+      expect(receipt()).toBeNull();
+      expect(onClose).toHaveBeenCalled();
+    });
+  });
+
   it("skips reportContent when only Hide is checked (informant-free fast path)", async () => {
     renderWith(
       <ReportModal
@@ -369,6 +473,9 @@ describe("ReportModal — submit orchestration", () => {
     });
     expect(reportContentMock).not.toHaveBeenCalled();
     expect(hideMock).toHaveBeenCalledWith("act-1", "u-other");
+    // No report went, so none is said to have arrived.
+    expect(receipt()).toBeNull();
+    expect(toastMock.success).toHaveBeenCalledWith("Hidden from your feed.");
   });
 
   it("includes the chosen category + sub-reason in the report payload", async () => {
@@ -413,7 +520,7 @@ describe("ReportModal — the reasons the legal audit asked for", () => {
       .filter((r) => r.closest('[aria-label="Sub-reason"]'))
       .map((r) => r.textContent);
 
-  it("offers Child safety, eating disorders and illegal content under Inappropriate content", () => {
+  it("offers the harms the server and the help lines go by under Inappropriate content", () => {
     renderWith(
       <ReportModal
         targetType="activity"
@@ -427,7 +534,10 @@ describe("ReportModal — the reasons the legal audit asked for", () => {
     );
     expect(subReasons()).toEqual([
       "Sexual or explicit",
+      "Intimate image shared without consent",
       "Child safety",
+      "Someone in danger",
+      "Suicide or self-harm",
       "Hateful symbols or slurs",
       "Violent or graphic",
       "Promotes eating disorders",

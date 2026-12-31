@@ -24,7 +24,10 @@ import {
   swappedForToday,
   type SessionSwap,
 } from "@/features/program/sessionSwap";
-import { applySessionProgression } from "@/features/program/sessionCompletion";
+import {
+  applySessionProgression,
+  keptSwapStarts,
+} from "@/features/program/sessionCompletion";
 import {
   readDoc,
   resetFirestore,
@@ -218,6 +221,15 @@ describe("a swap at Finish", () => {
     expect(kept.performanceHistory).toHaveLength(1);
   });
 
+  it("remembers a calf raise swapped out for good, and only for good", () => {
+    const state = plan();
+    bench(state).exerciseId = "calf-raise";
+    const after = (keep: boolean) =>
+      applySessionProgression(state, 0, session(state, [{ index: 0, keep }]));
+    expect(after(true).calfRaiseOut).toBe(true);
+    expect(after(false)).not.toHaveProperty("calfRaiseOut");
+  });
+
   it("keeps a kept swap in an easier session too", () => {
     const state = plan();
     const next = applySessionProgression(state, 0, {
@@ -226,6 +238,42 @@ describe("a swap at Finish", () => {
     });
     expect(bench(next).exerciseId).toBe("db-bench");
     expect(bench(next).weight).toBe(30);
+  });
+});
+
+/* What Finish's question says each swap would start at (owner, 26 December
+   2026). A number of its own would drift from the plan's, so it is the
+   save's own step, asked early. */
+describe("where a kept swap would start", () => {
+  const variants = [undefined, "easier_today"] as const;
+  it.each(variants)("is what the plan then holds (%s)", (sessionVariant) => {
+    const state = plan();
+    const asked = {
+      ...session(state, [{ index: 0 }]),
+      ...(sessionVariant ? { sessionVariant } : {}),
+    };
+    const kept = {
+      ...session(state, [{ index: 0, keep: true }]),
+      ...(sessionVariant ? { sessionVariant } : {}),
+    };
+    const starts = keptSwapStarts(state, asked);
+    expect([...starts.keys()]).toEqual([0]);
+    expect(starts.get(0)).toEqual(
+      bench(applySessionProgression(state, 0, kept))
+    );
+  });
+
+  it("changes nothing by asking, and answers for each swap", () => {
+    const state = plan();
+    const before = structuredClone(state);
+    const asked = session(state, [{ index: 0 }, { index: 1, keep: false }]);
+    const starts = keptSwapStarts(state, asked);
+    expect([...starts.keys()].sort()).toEqual([0, 1]);
+    expect(state).toEqual(before);
+    expect(asked.prescription.swaps).toEqual([
+      { index: 0 },
+      { index: 1, keep: false },
+    ]);
   });
 });
 

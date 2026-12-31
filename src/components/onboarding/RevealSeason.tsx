@@ -39,7 +39,7 @@ export default function RevealSeason({
   if (!view.outline) return null;
   return (
     <section aria-label="Your season" className="space-y-2">
-      <Card size="compact" tone="flat">
+      <Card tone="flat">
         <PlanShapeChart
           outline={view.outline}
           shape={view.shape}

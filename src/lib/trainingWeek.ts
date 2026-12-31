@@ -8,7 +8,8 @@
  *
  *   - Home's "This week" (`weekSummary.ts`), both finish screens' "Your
  *     week so far" and the run finish screen's plan row (`useWeekPulse`),
- *     and the weekly review (`useWeeklyReview`): `trainingWeek`;
+ *     and the weekly review (`useWeeklyReview`): `trainingWeek`, through
+ *     the week's layout wherever its days are drawn too (`liftsBesideDays`);
  *   - a free run's hero line ("12.4 km this week", `homeHero.ts`), the
  *     Following feed's week card (`personalTrajectory.ts`), the weekly
  *     challenge's own lifts (`myWeekLifts.ts`) and Train's free-running
@@ -18,7 +19,10 @@
  *   - an anniversary's 50th and 100th session (`anniversaries.ts`):
  *     `countedSessions`, the sessions the week's done counts count, ever;
  *   - the league's planned sessions: `functions/lib/leaguePlanned.js`, a
- *     server copy pinned by leaguePlanned.cross.test.ts. The league's done
+ *     server copy pinned by leaguePlanned.cross.test.ts, but for one rule
+ *     of its own: a run taken out of a crowded week stays in it, and so do
+ *     the lifts of an illness, or a tap would raise a score among strangers
+ *     (D1, D2). The league's done
  *     count (`functions/lib/weekTally.js`) counts recorded sessions only,
  *     and weekTally.cross.test.ts pins it to `weekDone` for them.
  *
@@ -33,7 +37,8 @@
  *                  in the plan's own week, on a day of race week or one of
  *                  a race's rest days, the lifts the plan has skipped are
  *                  the ones the app rested before the race, and are not
- *                  planned (`liftsAsked`)
+ *                  planned (`liftsAsked`). Nor are the lifting days an
+ *                  illness held off (D2, `offOn`)
  *   runs done      runs that count (`isVolumeEligible`, the rule every run
  *                  total uses, so a run saved anyway counts nowhere) on a
  *                  day in the week, and planned runs marked done by hand on
@@ -41,7 +46,9 @@
  *   runs planned   the plan's run days in the week, from the start day,
  *                  and for a week the plan has rolled past, its run days
  *                  as it ended (`runWeekHistory`), so Monday's review says
- *                  what Sunday's Home said. A free runner's plan has none,
+ *                  what Sunday's Home said. A run the person took out of a
+ *                  crowded week is not one the week plans (D1,
+ *                  `isNotThisWeek`). A free runner's plan has none,
  *                  so their week is done-only (Run9a, Rev1): there is no
  *                  target to count against
  *   km             the runs that count
@@ -62,10 +69,12 @@ import {
   localDateString,
   localWeekKey,
   parseLocalDate,
+  weekPosition,
 } from "./dateHelpers";
-import { isLegacyCompleted } from "./scheduledRunStatus";
+import { isLegacyCompleted, isNotThisWeek } from "./scheduledRunStatus";
 import { beforeStart, scheduledDaysSinceStart, startDayKey } from "./startDay";
 import { resolveRunDayForDate, weekScheduleFor } from "./trainingResolver";
+import { offOn } from "./runPause";
 import { isVolumeEligible, type RunRecord } from "./runStatsEligibility";
 import { weekDays, weekRunsThatCount, type WeekRun } from "./weekRuns";
 
@@ -107,7 +116,9 @@ export interface TrainingWeekInput {
         /** The week's lifts, read for the ones skipped in race week. */
         workouts?: readonly { completed?: boolean; skipped?: boolean }[];
         raceWeek?: ProgramState["raceWeek"];
-        runPlan?: Pick<RunPlan, "mode" | "raceGoal"> | null;
+        runPlan?: Pick<RunPlan, "mode" | "raceGoal" | "pause"> | null;
+        /** The days the plan held off (`offOn`). */
+        runsOff?: ProgramState["runsOff"];
         /** The week the plan's lifts are for: its marks are that week's. */
         liftWeekKey?: string;
         /** Run weeks as they ended, read for a week the plan has rolled
@@ -286,74 +297,6 @@ function runsDoneByHand(
   );
 }
 
-/** One day of a week, as the week's counts read it. */
-export interface WeekDayTrained {
-  /** "yyyy-MM-dd". */
-  day: string;
-  /** Minutes the day's lift sessions took; null when none was saved on
-   *  it. A session saved without its time is 0. */
-  liftMinutes: number | null;
-  /** Minutes of the day's runs that count; null when none. A planned run
-   *  marked done by hand, with no run behind it, is 0. */
-  runMinutes: number | null;
-  /** A day before the account began. */
-  beforeStart: boolean;
-}
-
-/**
- * The week day by day, as `trainingWeek` counts it: each day's lifts and
- * runs done, with the minutes they took, for a picture of the week (the
- * weekly recap's bars). The sessions are the counts' own (`countedSessions`
- * and the runs marked done by hand), so the picture and the count under it
- * cannot disagree about a day. A run is on the day it was run.
- */
-export function weekDaysTrained({
-  weekKey,
-  profile = null,
-  programState = null,
-  workouts,
-  runs,
-  now = new Date(),
-}: Omit<WeekDoneInput, "workouts"> & {
-  workouts: readonly { date: string; durationMinutes?: number }[];
-}): WeekDayTrained[] {
-  const days = weekDays(weekKey);
-  const startKey = startDayKey(profile?.createdAt);
-  const inWeek = (day: string) => day >= days[0] && day <= days[6];
-  const sessions = countedSessions(
-    workouts.filter((w) => inWeek(w.date)),
-    runs.filter((run) => inWeek(run.day))
-  );
-  const runWeek = runWeekOf(weekKey, programState, now);
-  const byHand = new Set(
-    runsDoneByHand(
-      plannedRunDays(days, runWeek, startKey),
-      runWeek.manual,
-      sessions.runs
-    ).map(({ date }) => date)
-  );
-  const minutes = (value: number | undefined) =>
-    typeof value === "number" && Number.isFinite(value) && value > 0
-      ? value
-      : 0;
-  return days.map((day) => {
-    const lifts = sessions.lifts.filter((w) => w.date === day);
-    const dayRuns = sessions.runs.filter((run) => run.day === day);
-    return {
-      day,
-      liftMinutes: lifts.length
-        ? lifts.reduce((sum, w) => sum + minutes(w.durationMinutes), 0)
-        : null,
-      runMinutes: dayRuns.length
-        ? dayRuns.reduce((sum, run) => sum + minutes(run.duration) / 60, 0)
-        : byHand.has(day)
-          ? 0
-          : null,
-      beforeStart: beforeStart(day, startKey),
-    };
-  });
-}
-
 /**
  * The week's sessions done, counted as `trainingWeek` counts them, for a
  * screen that shows what was done and not the plan beside it.
@@ -377,6 +320,29 @@ export function weekDone({
   );
 }
 
+/**
+ * The days of the week whose planned run was marked done by hand and is
+ * counted so, with no run behind it: the runs a picture of the week's
+ * sessions would otherwise be short of.
+ */
+export function runDaysMarkedDone({
+  weekKey,
+  profile = null,
+  programState = null,
+  workouts,
+  runs,
+  now = new Date(),
+}: WeekDoneInput): string[] {
+  const days = weekDays(weekKey);
+  const runWeek = runWeekOf(weekKey, programState, now);
+  const inWeek = runs.filter((run) => run.day >= days[0] && run.day <= days[6]);
+  return runsDoneByHand(
+    plannedRunDays(days, runWeek, startDayKey(profile?.createdAt)),
+    runWeek.manual,
+    countedSessions(workouts, inWeek).runs
+  ).map(({ date }) => date);
+}
+
 export function trainingWeek({
   weekKey,
   profile,
@@ -388,8 +354,18 @@ export function trainingWeek({
   const days = weekDays(weekKey);
   const startKey = startDayKey(profile?.createdAt);
 
+  // A lifting day an illness held off is not one the week asks for (D2).
+  const schedule = weekScheduleFor(profile).filter(
+    ({ day }) =>
+      !offOn(
+        programState,
+        localDateString(
+          addLocalDays(parseLocalDate(weekKey), weekPosition(day))
+        )
+      ).lifts
+  );
   const liftDays = scheduledDaysSinceStart(
-    weekScheduleFor(profile),
+    schedule,
     ["lift", "both"],
     weekKey,
     startKey
@@ -399,6 +375,9 @@ export function trainingWeek({
   const done = countDone(days, workouts, runs, plannedRuns, runWeek.manual);
 
   const liftsPlanned = liftsAsked(liftDays, programState, weekKey, now);
+  const runsPlanned = plannedRuns.filter(
+    ({ runDay }) => !isNotThisWeek(runDay)
+  ).length;
   return {
     weekKey,
     lifts: {
@@ -407,10 +386,84 @@ export function trainingWeek({
     },
     runs: {
       done: done.runs,
-      planned: plannedRuns.length > 0 ? plannedRuns.length : null,
+      planned: runsPlanned > 0 ? runsPlanned : null,
       km: Math.round(done.metres / 100) / 10,
     },
   };
+}
+
+/**
+ * The week's lifts as a screen gives them beside its days (`layOutWeek`).
+ * An account begun mid-week is asked for its lift days left, and Home still
+ * offers it a first workout on a rest day: that one and the lifts laid on
+ * the days left were three sessions over a count of two, "Lifts 3 of 2" by
+ * Friday. In that week a plan's lift done over the lift days left is one
+ * more in the total, up to the plan's own. It stands from then on: read
+ * from the lifts done and still to come, it went down a day after a missed
+ * one, and "2 of 2" said the week was finished. The league keeps
+ * `trainingWeek`'s own total, so a workout on a rest day never asks anyone
+ * for more.
+ */
+export function liftsBesideDays(
+  lifts: WeekCount,
+  {
+    weekKey,
+    startKey,
+    inPlan,
+    days,
+  }: {
+    weekKey: string;
+    startKey: string | null;
+    /** The plan's lifts for the week, less the ones a race rests. */
+    inPlan: number;
+    /** The plan's lifts on each of the week's days: done, and every one. */
+    days: readonly { liftDay: boolean; done: number; laid: number }[];
+  }
+): WeekCount {
+  const beganMidWeek =
+    startKey !== null && startKey > weekKey && startKey <= weekDays(weekKey)[6];
+  if (!beganMidWeek || lifts.planned === null) return lifts;
+  const sum = (of: (day: (typeof days)[number]) => number) =>
+    days.reduce((total, day) => total + of(day), 0);
+  const over = sum((day) => Math.max(0, day.done - (day.liftDay ? 1 : 0)));
+  return {
+    ...lifts,
+    planned: Math.max(
+      lifts.planned,
+      Math.min(inPlan, lifts.planned + over),
+      // One under way on a rest day is on its day already.
+      sum((day) => day.laid)
+    ),
+  };
+}
+
+/**
+ * Whether every run the week missed is one the person set aside: skipped on
+ * the day, or cut from a crowded week (D3). The Monday check leaves those
+ * out of what the week asked for (`_plannedRunsInWeek` in
+ * functions/lib/fellBehindWeek.js), so it asks nothing about them, and the
+ * review says a quieter week. False for a week with none skipped, or whose
+ * skipped runs were made up on other days.
+ */
+export function missedOnlySkippedRuns({
+  weekKey,
+  profile,
+  programState,
+  workouts,
+  runs,
+  now = new Date(),
+}: TrainingWeekInput): boolean {
+  const days = weekDays(weekKey);
+  const runWeek = runWeekOf(weekKey, programState, now);
+  const planned = plannedRunDays(
+    days,
+    runWeek,
+    startDayKey(profile?.createdAt)
+  );
+  const kept = planned.filter(({ runDay }) => runDay.status !== "skipped");
+  if (kept.length === planned.length) return false;
+  const done = countDone(days, workouts, runs, planned, runWeek.manual).runs;
+  return done >= kept.length && done < planned.length;
 }
 
 /**

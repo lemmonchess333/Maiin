@@ -1,4 +1,6 @@
-import type { RepeatsAt } from "./runPaces";
+/** What a session's repeats are run at where it is not the interval band
+ *  (Run24 (5)): repetition pace, a 5K's or a 10K's race pace, or by feel. */
+export type RepeatsAt = "repetition" | "5k" | "10k" | "feel";
 
 export interface RunTemplate {
   id: string;
@@ -187,17 +189,32 @@ export const RETIRED_RUN_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   "long_25k",
 ]);
 
+/** A3: the long runs between the ladder's rungs, 7 and 9 km. A new
+ *  runner's first plan climbs through them (`newRunnerLongRuns`), as 2 km
+ *  more is 20 minutes more at 10:00 /km. No other plan holds one. */
+export const NEW_RUNNER_LONG_RUN_IDS: ReadonlySet<string> = new Set([
+  "long_7k",
+  "long_9k",
+]);
+
+/** The long runs off the plans' own ladder, which no fit picks for a run
+ *  that isn't one already. */
+export const OFF_LADDER_RUN_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  ...RETIRED_RUN_TEMPLATE_IDS,
+  ...NEW_RUNNER_LONG_RUN_IDS,
+]);
+
 /**
  * Run24 (5), deep dive D5: the long-run rungs that have a race-pace twin
  * (`racePaceLongTemplateId`), by race. A marathon's from 16 km, so its
- * easy running before the blocks is 8 km or more, and a half's from 14 km.
- * The rungs past them have none, so a plan that holds one keeps it plain.
+ * easy running before the blocks is 8 km or more, and a half's from 14 km
+ * to the 30 km a strong half runner's plan reaches (B6).
  */
 export const RACE_PACE_LONG_RUNGS_KM: Readonly<
   Record<RacePaceBlocks["race"], readonly number[]>
 > = {
   marathon: [16, 18, 20, 22, 24, 26, 28, 30, 32],
-  half: [14, 16, 18, 20, 22, 24],
+  half: [14, 16, 18, 20, 22, 24, 26, 28, 30],
 };
 
 /** The id of a long-run rung's race-pace twin. */
@@ -205,25 +222,44 @@ const racePaceLongId = (km: number, race: RacePaceBlocks["race"]) =>
   `long_${km}k_${race === "marathon" ? "mp" : "hmp"}`;
 
 /**
- * Run24 (5): a long run's blocks at race pace, by its distance. Blocks of
- * 3 km, about 13 to 21 minutes from a 3-hour to a 5-hour marathon, inside
- * the lock's 15 to 20; three of them in a marathon's long run from 22 km,
- * two below it and in a half's, whose pace is harder to hold; 1 km easy
- * between; and 2 km easy to finish from 18 km, 1 km under it. A Tropos
- * heuristic, conservative beside Pfitzinger's (up to 16 km at marathon pace
- * in a 29 km run).
+ * Run24 (5): a long run's blocks at race pace, by its distance, so they grow
+ * as the long run does (B6). A marathon's go from 6 km in a 16 km run to
+ * 12 km at 26 km and 16 km at 32 km: "about 5 km to 12 to 16 km" for a
+ * recreational runner (running-evidence.md, 5.16), and under Daniels' limit
+ * of 110 minutes for one run (5.6). A half's stop at 8 km, whose pace is
+ * harder to hold. 1 km is easy between them; the end is 2 km easy from 18 km
+ * up, 1 km under it. How the kilometres are cut into blocks is a Tropos
+ * heuristic.
  */
+const RACE_PACE_BLOCKS: Readonly<
+  Record<
+    RacePaceBlocks["race"],
+    readonly { fromKm: number; reps: number; blockKm: number }[]
+  >
+> = {
+  marathon: [
+    { fromKm: 32, reps: 2, blockKm: 8 },
+    { fromKm: 30, reps: 2, blockKm: 7 },
+    { fromKm: 26, reps: 3, blockKm: 4 },
+    { fromKm: 24, reps: 2, blockKm: 5 },
+    { fromKm: 22, reps: 3, blockKm: 3 },
+    { fromKm: 20, reps: 2, blockKm: 4 },
+    { fromKm: 0, reps: 2, blockKm: 3 },
+  ],
+  half: [
+    { fromKm: 20, reps: 2, blockKm: 4 },
+    { fromKm: 0, reps: 2, blockKm: 3 },
+  ],
+};
+
 function racePaceBlocksFor(
   km: number,
   race: RacePaceBlocks["race"]
 ): RacePaceBlocks {
-  return {
-    race,
-    reps: race === "marathon" && km >= 22 ? 3 : 2,
-    blockKm: 3,
-    floatKm: 1,
-    finishKm: km >= 18 ? 2 : 1,
-  };
+  const { reps, blockKm } = RACE_PACE_BLOCKS[race].find(
+    (row) => km >= row.fromKm
+  )!;
+  return { race, reps, blockKm, floatKm: 1, finishKm: km >= 18 ? 2 : 1 };
 }
 
 /** A long-run rung's race-pace twin: the same distance and minutes, so a
@@ -328,6 +364,18 @@ const BASE_RUN_TEMPLATES: RunTemplate[] = [
   // relaxed-fast accelerations, full walk-back recovery (Daniels: leg
   // speed + economy at negligible load; NOT a hard session). Duration
   // equals the base tier: strides replace a few minutes of jogging.
+  {
+    // B2: for a week whose runs are 20 minutes each, so it keeps some
+    // faster running.
+    id: "easy_20_strides",
+    name: "Easy 20 + strides",
+    type: "easy",
+    icon: "person-standing",
+    description:
+      "Conversational pace; finish with 4 \u00d7 20s strides \u2014 relaxed fast, walk back between",
+    estimatedDuration: 20,
+    config: { strides: { reps: 4, workSeconds: 20 } },
+  },
   {
     id: "easy_30_strides",
     name: "Easy 30 + strides",
@@ -678,6 +726,26 @@ const BASE_RUN_TEMPLATES: RunTemplate[] = [
       },
     },
   },
+  // B1: 20 minutes at the interval band, the most Daniels gives one session:
+  // what 1 km repeats become once each takes over 5 minutes
+  // (`sessionDose.ts`).
+  {
+    id: "5x4min",
+    name: "5×4 min Intervals",
+    type: "intervals",
+    icon: "refresh-cw",
+    description: "5 reps of 4 min hard with 3 min rest",
+    estimatedDuration: 47,
+    config: {
+      intervals: {
+        reps: 5,
+        workDuration: 240,
+        restDuration: 180,
+        warmupDuration: 600,
+        cooldownDuration: 300,
+      },
+    },
+  },
   // Run24 (5): short repeats at repetition pace, for a 5K and a 10K
   // (Daniels' R pace: quick and relaxed, with a full recovery). Their
   // minutes assume repeats at about 3:20 /km.
@@ -1018,6 +1086,16 @@ const BASE_RUN_TEMPLATES: RunTemplate[] = [
     estimatedDuration: 35,
     config: { targetDistanceKm: 6 },
   },
+  // A3: 7 and 9 km are a new runner's alone (`NEW_RUNNER_LONG_RUN_IDS`).
+  {
+    id: "long_7k",
+    name: "Long 7K",
+    type: "long",
+    icon: "route",
+    description: "Easy effort, time on feet",
+    estimatedDuration: 40,
+    config: { targetDistanceKm: 7 },
+  },
   {
     id: "long_8k",
     name: "Long 8K",
@@ -1026,6 +1104,15 @@ const BASE_RUN_TEMPLATES: RunTemplate[] = [
     description: "Easy effort, time on feet",
     estimatedDuration: 45,
     config: { targetDistanceKm: 8 },
+  },
+  {
+    id: "long_9k",
+    name: "Long 9K",
+    type: "long",
+    icon: "route",
+    description: "Easy effort, time on feet",
+    estimatedDuration: 50,
+    config: { targetDistanceKm: 9 },
   },
   {
     id: "long_10k",

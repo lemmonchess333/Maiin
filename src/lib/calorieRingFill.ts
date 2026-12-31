@@ -3,6 +3,11 @@
    place (`foodFlight.ts`). */
 /** The side of the wheel's box. */
 export const WHEEL_SIZE = 160;
+/** How wide Home draws it. Beside the macros on a phone under 390 px it gives
+ *  them 16 px, or three-figure grams put their "left" on a second line; with
+ *  the macros under it (a card under 18em) it keeps its size. */
+export const COMPACT_WHEEL_WIDTH =
+  "w-[112px] max-[389px]:w-24 @max-[18em]:w-[112px]";
 /** The width of its arc — trim 10px precision stroke inside the 160px box. */
 export const WHEEL_STROKE = 10;
 /** SVG start angle in degrees (0 = 3 o'clock, clockwise): 135° places the

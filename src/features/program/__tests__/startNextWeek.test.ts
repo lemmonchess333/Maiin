@@ -281,6 +281,60 @@ describe("Start next week moves the lifts on and leaves this week's runs (H21)",
     expect(twice.runPlan?.currentWeek).toBe(5);
   });
 
+  it("is refused in race week, the lifts before the race skipped by the app", async () => {
+    seedRunHistory(MONDAY);
+    const planned = await plannedToday(
+      raceProfile,
+      (doc) => (doc?.runDays?.length ?? 0) > 0
+    );
+    setClock(WEDNESDAY);
+    const [first, ...rested] = planned.workouts;
+    const raceWeek: ProgramState = {
+      ...planned,
+      workouts: [
+        { ...first, completed: true },
+        ...rested.map((w) => ({ ...w, skipped: true })),
+      ],
+      raceWeek: "race",
+    };
+    seedFirestore({
+      [PROGRAM]: raceWeek as unknown as Record<string, unknown>,
+    });
+    mockProfile = raceProfile();
+    const hook = renderHook(() => useProgram());
+    await waitFor(() =>
+      expect(hook.result.current.programState?.raceWeek).toBe("race")
+    );
+    const before = stored();
+    await act(async () => {
+      await hook.result.current.advanceToNextWeek();
+    });
+    expect(stored()).toEqual(before);
+
+    // The week on the server is race week too, whatever the page was drawn
+    // from: a page left open from before it is refused as it saves.
+    hook.unmount();
+    seedFirestore({
+      [PROGRAM]: liftsDone(planned) as unknown as Record<string, unknown>,
+    });
+    const stale = renderHook(() => useProgram());
+    await waitFor(() =>
+      expect(
+        stale.result.current.programState?.workouts.every((w) => w.completed)
+      ).toBe(true)
+    );
+    const tap = stale.result.current.advanceToNextWeek;
+    seedFirestore({
+      [PROGRAM]: raceWeek as unknown as Record<string, unknown>,
+    });
+    await act(async () => {
+      await tap();
+    });
+    expect(stored().weekNumber).toBe(planned.weekNumber);
+    expect(stored().raceWeek).toBe("race");
+    stale.unmount();
+  });
+
   it("runs already in next week: the lifts move into that week's place in the block", async () => {
     // No run on Sunday: a plan made on Sunday has none of this week's run
     // days left, and plans next week's runs (Run19).
@@ -399,6 +453,8 @@ describe("Start next week moves the lifts on and leaves this week's runs (H21)",
       "none",
       [MONDAY, shift(MONDAY, 1)].map((date) => ({
         date,
+        templateId: "run_nonstop_30",
+        ranAll: "all" as const,
         distance: 4000,
         duration: 1800,
         isInvalid: false,

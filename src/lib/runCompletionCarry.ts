@@ -72,7 +72,7 @@ export interface CompletionCarryResult {
  *   about.
  */
 export function carryCompletionsAcrossRegen(
-  oldRunDays: ScheduledRunDay[],
+  oldRunDays: readonly ScheduledRunDay[],
   newRunDays: ScheduledRunDay[],
   oldMap: Record<string, ManualCompletion> | undefined
 ): CompletionCarryResult {
@@ -92,6 +92,8 @@ export function carryCompletionsAcrossRegen(
         ...rd,
         status: prior.status,
         completed: prior.completed ?? rd.completed,
+        // D1: a run taken out of a crowded week stays "Not this week".
+        ...(prior.skipReason ? { skipReason: prior.skipReason } : {}),
       };
     }
     return rd;

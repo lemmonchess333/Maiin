@@ -103,15 +103,20 @@ test("a hybrid reaches Today and completes both first-week tasks", async ({
     await page
       .getByRole("button", { name: RUN.saveTreadmill, exact: true })
       .click();
-    await expect(page.getByRole("button", { name: RUN.save })).toBeVisible();
-    await page.getByRole("button", { name: RUN.save }).click();
+    // The local receipt and the server write are two different events.
+    // Check both, so a slow queue can't mask a missing receipt or vice versa.
+    const footer = page.getByTestId("summary-footer");
+    await footer.getByRole("button", { name: RUN.save, exact: true }).click();
+    const done = footer.getByRole("button", { name: RUN.done, exact: true });
+    await expect(done).toBeVisible({ timeout: 20_000 });
+    const runs = db.collection(`users/${account.uid}/runs`);
     await expect
-      .poll(
-        async () =>
-          (await db.collection(`users/${account!.uid}/runs`).get()).size
-      )
+      .poll(async () => (await runs.get()).size, {
+        timeout: 20_000,
+        message: "the locally accepted run did not sync exactly once",
+      })
       .toBe(1);
-    await page.getByRole("button", { name: RUN.done, exact: true }).click();
+    await done.click();
     await openTab(page, TABS.home);
     await expect(
       page.getByRole("heading", { name: "Your first week" }),

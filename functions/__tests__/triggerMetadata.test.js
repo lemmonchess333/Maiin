@@ -119,6 +119,15 @@ const EXPECTED = {
     schedule: "0 * * * *",
     timeoutSeconds: 540,
   },
+  // The morning email when a scheduled job failed or stopped
+  // (lib/jobWatch.js), clear of the jobs it watches.
+  dailyJobWatch: {
+    kind: "schedule",
+    maxInstances: 1,
+    secrets: ["RESEND_API_KEY"],
+    schedule: "20 6 * * *",
+    timeoutSeconds: 540,
+  },
   deleteMyAccount: {
     kind: "callable",
     maxInstances: 100,
@@ -488,6 +497,23 @@ const EXPECTED = {
     maxInstances: 100,
     secrets: [],
   },
+  // The same photos, checked before they are kept (lib/photoUpload.js), and
+  // a post's handed only to someone who may see it (lib/activityMedia.js).
+  uploadPhoto: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  readActivityMedia: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  readReportedActivityMedia: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
   screenUploadedPhoto: {
     kind: "event",
     maxInstances: 50,
@@ -511,6 +537,25 @@ const EXPECTED = {
     maxInstances: 10,
     secrets: [],
   },
+  // The moderation page's hidden posts and comments, and its Put back.
+  listHiddenContent: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
+  decideHiddenContent: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+  },
+  onReportAuthorityDeleted: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    eventType: "providers/cloud.firestore/eventTypes/document.delete",
+    resource:
+      "projects/{project}/databases/(default)/documents/reportAuthority/{reportId}",
+  },
   liftRestriction: {
     kind: "callable",
     maxInstances: 10,
@@ -519,7 +564,34 @@ const EXPECTED = {
     // rotation (2026-10-25: it read the active key only).
     secrets: ["BILLING_HMAC_SECRET", "BILLING_PREVIOUS_HMAC_SECRET"],
   },
+  // The moderation page's Remove photo and name.
+  removeProfileIdentity: {
+    kind: "callable",
+    maxInstances: 10,
+    secrets: [],
+    timeoutSeconds: 120,
+  },
+  // The owner's: who the moderators are, and adding or removing one.
+  listModerators: { kind: "callable", maxInstances: 10, secrets: [] },
+  setModerator: { kind: "callable", maxInstances: 10, secrets: [] },
   // Survey item 18: the public name held to the word filter on the server.
+  // A name, published once the word filter has read it.
+  onUserNameWritten: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    eventType: "providers/cloud.firestore/eventTypes/document.write",
+    resource: "projects/{project}/databases/(default)/documents/users/{uid}",
+  },
+  // Route start and finish hidden again: off what is already shared.
+  onRouteEndsHidden: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    timeoutSeconds: 300,
+    eventType: "providers/cloud.firestore/eventTypes/document.update",
+    resource: "projects/{project}/databases/(default)/documents/users/{uid}",
+  },
   onPublicProfileWritten: {
     kind: "event",
     maxInstances: 50,
@@ -575,6 +647,18 @@ const EXPECTED = {
     secrets: [],
   },
   // SOC-P2c — space-post like toggle (server-owned counter).
+  // A Space post, read before it is written.
+  publishSpacePostCallable: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  // An author's edit of one, read before it is written.
+  editSpacePostCallable: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
   toggleSpacePostLikeCallable: {
     kind: "callable",
     maxInstances: 100,
@@ -666,6 +750,14 @@ const EXPECTED = {
     secrets: [],
   },
   // Run27 call 10: a meet-up's reminder and its weekly repeat, each hour.
+  // Posts still held after the create trigger's day of retries.
+  hourlyHeldPostSweep: {
+    kind: "schedule",
+    maxInstances: 1,
+    secrets: [],
+    schedule: "10 * * * *",
+    timeoutSeconds: 540,
+  },
   hourlyMeetupSweep: {
     kind: "schedule",
     maxInstances: 1,
@@ -1035,5 +1127,13 @@ describe("functions trigger metadata snapshot", () => {
 
   it("analyzeFood allocates 512MB for base64 image handling", () => {
     expect(fns.analyzeFood.__endpoint.availableMemoryMb).toBe(512);
+  });
+
+  it.each([
+    "weeklyPerformanceRollup",
+    "dailyPerformanceRefresh",
+    "hourlyStreakNudge",
+  ])("%s has 1 GB, for ten people's sessions at once", (name) => {
+    expect(fns[name].__endpoint.availableMemoryMb).toBe(1024);
   });
 });

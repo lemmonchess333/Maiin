@@ -85,6 +85,17 @@ describe("ErrorState — retry button", () => {
   });
 });
 
+describe("ErrorState as a whole page", () => {
+  it("is the page's heading only where it is all the page has", () => {
+    const { rerender } = render(<ErrorState title="X" />);
+    expect(screen.queryByRole("heading")).toBeNull();
+    rerender(<ErrorState title="X" pageTitle />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "X" })
+    ).toBeInTheDocument();
+  });
+});
+
 describe("ErrorState — destructive accent", () => {
   it("the icon container uses the destructive token (Sprint 0)", () => {
     const { container } = render(<ErrorState title="X" />);

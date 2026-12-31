@@ -25,6 +25,7 @@ import { ErrorState } from "../components/ui/ErrorState";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import WorkoutSession from "../components/WorkoutSession";
+import WorkoutRise from "../components/workout/WorkoutRise";
 import { keepTitleWhole } from "@/lib/workoutLabels";
 import { recoveryFoodPath } from "@/lib/recoveryFood";
 import { haptic } from "@/lib/haptic";
@@ -61,7 +62,7 @@ function RoutineContent() {
   const liftingWeightUnit = useProfileSelector((p) => p?.liftingWeightUnit);
   const weightKg = useProfileSelector((p) => p?.weightKg);
   /* Resume on Home's or Train's In progress strip (`?resume=1`) carries on
-     with the routine's draft without asking "Resume workout?" again. Read
+     with the routine's draft without asking "Resume Push A?" again. Read
      as the page opens; the flag then comes off the address, so a reload
      or a Back to this page asks. */
   const [searchParams, setSearchParams] = useSearchParams();
@@ -256,6 +257,7 @@ function RoutineContent() {
     return (
       <div className="p-6 space-y-3 text-center">
         <ErrorState
+          pageTitle
           title="Couldn’t load this routine"
           description="Check your connection and try again."
           retry={{
@@ -282,7 +284,11 @@ function RoutineContent() {
   if (!routine || !synthDay) {
     return (
       <div className="p-6 text-center space-y-3">
-        <p className="text-sm font-semibold text-foreground">
+        <p
+          role="heading"
+          aria-level={1}
+          className="text-sm font-semibold text-foreground"
+        >
           Routine not found
         </p>
         <Button
@@ -326,19 +332,22 @@ function RoutineContent() {
   ) : undefined;
 
   return (
-    <WorkoutSession
-      day={synthDay}
-      dayIndex={ROUTINE_DAY_INDEX}
-      draftScope={routineDraftScope(routine.id)}
-      draftEpoch={ROUTINE_DRAFT_EPOCH}
-      onCompleteDay={handleCompleteRoutine}
-      onClose={() => navigate("/program")}
-      onViewWorkout={(id) =>
-        navigate(`/workout/${encodeURIComponent(id)}`, { replace: true })
-      }
-      onLogFood={() => navigate(recoveryFoodPath("lift"), { replace: true })}
-      completionExtras={templateSyncNotice}
-      resumeDraft={resumeOnOpen}
-    />
+    <WorkoutRise>
+      <WorkoutSession
+        day={synthDay}
+        dayIndex={ROUTINE_DAY_INDEX}
+        draftScope={routineDraftScope(routine.id)}
+        draftEpoch={ROUTINE_DRAFT_EPOCH}
+        onCompleteDay={handleCompleteRoutine}
+        onClose={() => navigate("/program")}
+        onViewWorkout={(id) =>
+          navigate(`/workout/${encodeURIComponent(id)}`, { replace: true })
+        }
+        onLogFood={() => navigate(recoveryFoodPath("lift"), { replace: true })}
+        completionExtras={templateSyncNotice}
+        resumeDraft={resumeOnOpen}
+        onResumeOther={(target) => navigate(target, { replace: true })}
+      />
+    </WorkoutRise>
   );
 }

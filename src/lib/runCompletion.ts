@@ -12,17 +12,24 @@
 import { collection, doc, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { localDateString } from "@/lib/dateHelpers";
-import { flushQueue, queueDurableWrite } from "@/lib/offlineQueue";
+import {
+  flushQueue,
+  queueDurableWrite,
+  QueueWriteError,
+} from "@/lib/offlineQueue";
 import {
   KEPT_ROUTE_POINTS,
   sampleRoute,
   type RouteCoordinate,
 } from "@/lib/routeSegments";
-import { clipRouteEnds, DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
-import { ROUTE_WITHHELD_NOTE } from "@/lib/privacyZones";
+import { clippedMeters, hideRouteEnds } from "@/lib/shareCard/polyline";
 import { freeformPlanMetadata } from "@/lib/runPlanMetadata";
 import { createSessionShare, type SessionShareAction } from "@/lib/sessionPost";
-import type { ActivityPreview, ShareDecision } from "@/lib/shareComposer";
+import type {
+  ActivityPreview,
+  PostRoute,
+  ShareDecision,
+} from "@/lib/shareComposer";
 import type { ActivityPost } from "@/lib/activityPost";
 import {
   runHistoryOf,
@@ -39,7 +46,11 @@ import type { RunConfig } from "@/components/run/RunSetupModal";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { distanceLabel2 } from "@/lib/runLabels";
 import { runNameOf } from "@/lib/runName";
-import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import { saveWithoutStoredCopy } from "@/lib/runResumeStorage";
+import { applyPrivacyZones, type PrivacyZone } from "@/lib/privacyZones";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
+import { formatClock } from "@/utils/formatters";
+import type { RanAll } from "@/types/run";
 import type { RunSessionIdentity } from "@/lib/runSessionIdentity";
 import type { HeartRateSummary } from "@/lib/hrZones";
 import type { GoalRaceRecord } from "@/lib/racePrediction";
@@ -70,10 +81,16 @@ export interface FinishedRun {
   calories: number;
   elevationGain: number;
   splits: Split[];
+  /** The same run cut into miles, from the full trace. Absent for a run
+   *  that never had one. */
+  mileSplits?: Split[];
   runConfig?: RunConfig | null;
   intervalData?: RunConfig["intervals"];
   notes: string;
   relativeEffort: "easier" | "matched" | "harder" | null;
+  /** "Did you run all of it?", asked of a run-walk or non-stop session.
+   *  Absent where it isn't asked. */
+  ranAll?: RanAll | null;
   /** The verdict on the session's target, if it had one. */
   paceVerdictTone: string | null;
   isInvalid: boolean;
@@ -170,6 +187,10 @@ export function runDocument(run: FinishedRun, now: Date = new Date()) {
     elevationGain: run.elevationGain,
     points: sampleRoute(run.points, KEPT_ROUTE_POINTS),
     splits: run.splits,
+    // Beside the kilometre rows, for the reader who runs in miles: the kept
+    // route is thinned and cut at the privacy zones, so neither can be made
+    // from it later.
+    ...(run.mileSplits ? { mileSplits: run.mileSplits } : {}),
     // A run saved despite invalid figures has no efforts worth naming, as
     // its finish screen named none.
     bestEfforts: run.isInvalid ? [] : run.bestEfforts,
@@ -195,6 +216,8 @@ export function runDocument(run: FinishedRun, now: Date = new Date()) {
     // RUN-03 and A6: null, not absent, when skipped or not judged, so
     // the field's shape does not split.
     relativeEffort: run.relativeEffort,
+    // Only where it was asked: null for an answer skipped.
+    ...(run.ranAll !== undefined ? { ranAll: run.ranAll } : {}),
     paceVerdictTone: run.paceVerdictTone,
     visibility: "followers" as const,
     type: "run",
@@ -248,17 +271,13 @@ export function runDocument(run: FinishedRun, now: Date = new Date()) {
   };
 }
 
-/** The route a run's post carries, and the line the share sheet shows
- *  under it. */
-export interface RunPostRoute {
-  /** The post's own copy of the route: 20 points, drawn by the card. */
-  routePreview: RouteCoordinate[];
-  /** The same shared route at the map's resolution (`ROUTE_MAP_POINTS`),
-   *  for the map image made after the post exists (`routeMapUpload.ts`).
-   *  Never written to the post: the image is what carries it. */
-  mapLine: RouteCoordinate[];
-  note: string;
-}
+/**
+ * The route a run's post carries, and what the share sheet says of it. Its
+ * `mapLine` (`ROUTE_MAP_POINTS`) is for the map image, drawn in the sheet
+ * and again for the post once it exists (`routeMapUpload.ts`). It is never
+ * written to the post: the image is what carries it.
+ */
+export type RunPostRoute = PostRoute;
 
 /** How many points of the shared route the map image draws: enough for a
  *  smooth line on a street map, where 20 cut every corner. */
@@ -277,9 +296,7 @@ export function sharedRouteTrace<T extends RouteCoordinate>(
   options: { withheld: boolean; showEnds: boolean }
 ): T[] {
   if (options.withheld) return [];
-  return options.showEnds
-    ? points.slice()
-    : clipRouteEnds(points, DEFAULT_CLIP_METERS);
+  return options.showEnds ? points.slice() : hideRouteEnds(points);
 }
 
 /** A sample of the shared trace, as the post stores points. */
@@ -298,18 +315,27 @@ function routeSample(
  * The route a post may carry (`sharedRouteTrace`), at the preview's 20
  * points and at the map's resolution. Worked out once, before any choice,
  * so the route previewed is the route posted and the route on the map.
+ *
+ * `zones` are the ones cut out of `points`. A sample's straight lines can
+ * cross a zone the trace went round, so each sample is held to them too,
+ * and the server, which cuts what it is sent by the same rule
+ * (functions/lib/sharedRoute.js), finds nothing to change.
  */
 export function runPostRoute(
   points: GPSPoint[],
-  options: { withheld: boolean; showEnds: boolean }
+  options: { withheld: boolean; showEnds: boolean; zones?: PrivacyZone[] }
 ): RunPostRoute {
   const shared = sharedRouteTrace(points, options);
+  const sample = (limit: number) =>
+    applyPrivacyZones(routeSample(shared, limit), options.zones ?? []);
   return {
-    routePreview: routeSample(shared, 20),
-    mapLine: routeSample(shared, ROUTE_MAP_POINTS),
-    note: options.withheld
-      ? ROUTE_WITHHELD_NOTE
-      : "This is the route included in your post.",
+    routePreview: sample(20),
+    mapLine: sample(ROUTE_MAP_POINTS),
+    hidden: options.withheld
+      ? "all"
+      : options.showEnds
+        ? 0
+        : clippedMeters(points),
   };
 }
 
@@ -320,17 +346,15 @@ export function runPostPreview(
   route: RunPostRoute,
   unit: DistanceUnit
 ): ActivityPreview {
-  const mins = Math.floor(run.elapsed / 60);
-  const secs = Math.round(run.elapsed % 60);
   return {
     type: "run",
     title: runNameOf(run),
-    routePreview: route.routePreview,
-    routePrivacyNote: route.note,
+    // A treadmill or typed-in run has no route to speak of.
+    ...(run.points.length > 1 ? { route } : {}),
     meta: [
       distanceLabel2(run.distance, unit),
-      `${mins}:${secs.toString().padStart(2, "0")}`,
-      run.calories ? `${Math.round(run.calories)} ${CALORIE_UNIT}` : "",
+      formatClock(run.elapsed),
+      run.calories ? `${formatCalories(run.calories)} ${CALORIE_UNIT}` : "",
     ].filter(Boolean),
   };
 }
@@ -367,6 +391,9 @@ export function runPost(
     elevationGain: run.elevationGain,
     calories: run.calories,
     routePreview: route.routePreview,
+    ...(route.routePreview.length > 0
+      ? { routeEnds: route.hidden === 0 ? "shown" : "hidden" }
+      : {}),
     ...(moments.length > 0 ? { moments } : {}),
   };
 }
@@ -424,8 +451,20 @@ export function completeRun({
   )
     throw new Error("Run identity does not match the signed-in account.");
   const id = run.identity?.runId ?? runId ?? allocateRunId(uid);
-  if (!alreadySaved)
-    queueDurableWrite(uid, `users/${uid}/runs`, id, runDocument(run, now));
+  if (!alreadySaved) {
+    const record = runDocument(run, now);
+    const queueRun = () =>
+      queueDurableWrite(uid, `users/${uid}/runs`, id, record);
+    try {
+      queueRun();
+    } catch (err) {
+      if (
+        !(err instanceof QueueWriteError) ||
+        !saveWithoutStoredCopy(uid, id, queueRun)
+      )
+        throw err;
+    }
+  }
   if (navigator.onLine) void flushQueue(db, uid).catch(() => {});
   return {
     runId: id,

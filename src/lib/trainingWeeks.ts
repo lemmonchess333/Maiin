@@ -13,7 +13,12 @@ import {
   distanceUnitLabel,
   type DistanceUnit,
 } from "./distanceUnits";
-import { abbreviateK, formatDistance, formatVolume } from "@/utils/formatters";
+import {
+  abbreviateK,
+  formatDistance,
+  formatDuration,
+  formatVolume,
+} from "@/utils/formatters";
 import { liftUnitLabel, liftVolumeIn, type LiftUnit } from "./liftLoad";
 import { T5_BARS_MIN_COUNT } from "./dataConfidence";
 import { chartWaitLine } from "./historyReadings";
@@ -45,17 +50,16 @@ export function countOf(n: number, one: string, many: string): string {
 const noun = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 /**
- * Time on the move as a figure: "12h 5m", "45m", "123h". A clock
- * ("45:12", "12h 05m") reads as one run's time and wraps in a third of a
- * phone's width; past a hundred hours the minutes are noise.
+ * Time on the move as a figure: "12 h 5 min", "45 min", "123 h", spelt as
+ * every other duration is. A clock ("45:12") reads as one run's time; past
+ * a hundred hours the minutes are noise.
  */
 export function totalTimeLabel(seconds: number): string {
   const minutes = Math.round(Math.max(0, seconds) / 60);
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h >= 100) return `${h}h`;
-  // eslint-disable-next-line tropos/unit-treatment -- a compact figure for a third of a phone's width, documented above, as formatVolume's "1.5k" is
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  if (minutes === 0) return "0 min";
+  return formatDuration(
+    (minutes >= 6000 ? Math.floor(minutes / 60) * 60 : minutes) * 60
+  );
 }
 
 export function liftingFigures({

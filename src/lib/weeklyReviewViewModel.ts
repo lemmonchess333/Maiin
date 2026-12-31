@@ -35,12 +35,15 @@
 
 import {
   calculateEMA,
+  daysBetween,
+  goalWeightMet,
+  trendDirection,
   userGoalWeightKg,
   projectGoalDate,
 } from "@/utils/weightTrend";
 import { computeDataConfidence } from "@/lib/dataConfidence";
 import { hasFoodLogged, isFoodDay } from "@/lib/foodDay";
-import type { TrainingWeek, WeekDayTrained } from "@/lib/trainingWeek";
+import type { TrainingWeek } from "@/lib/trainingWeek";
 import { parseLocalDate, localDateString } from "@/lib/dateHelpers";
 import { formatShortMonth } from "@/utils/formatters";
 
@@ -161,9 +164,9 @@ export interface WeeklyReviewData {
    * and the finish screens count them.
    */
   week: Pick<TrainingWeek, "lifts" | "runs">;
-  /** The reviewed week day by day, as its counts read it
-   *  (`weekDaysTrained`), for the recap's picture of its seven days. */
-  days?: readonly WeekDayTrained[];
+  /** Every run the reviewed week missed was skipped
+   *  (`missedOnlySkippedRuns`, D3). Absent reads as not. */
+  runsSkipped?: boolean;
   /** The week before: its Monday, by the review's own week arithmetic
    *  (the data layer's), and the sessions it counted (`trainingWeek`,
    *  lifts and runs done). Null when it could not be read. */
@@ -217,9 +220,10 @@ export interface WeeklyReview {
     prsHit: number | null;
     /** The week's biggest new best; null when none fired. */
     best: WeekBest | null;
-    /** The seven days as the recap draws them, Monday first (`recapDays`);
-     *  empty when the days were not read. */
-    days: RecapDay[];
+    /** The sessions the week planned, lifts and runs together, for "2 of 6
+     *  sessions". Null when it planned none, and when what was done is not
+     *  a part of it: all of it, or a session beyond it. */
+    ofPlanned: number | null;
     /** How the week's sessions stand against the week before's: how many
      *  more, 0 for as many. Null on a week with fewer, which says nothing
      *  (§14n rule 47, Streak1), and when there is no full week before to
@@ -245,49 +249,15 @@ export interface WeeklyReview {
   } | null;
 }
 
-/* ── The week's seven days (the recap's picture) ──────────────── */
-
-/** One day of the recap's picture: each sport's bar as a share of the
- *  picture's height, or null when the day had none of it. */
-export interface RecapDay {
-  day: string;
-  lift: number | null;
-  run: number | null;
-  /** A day before the account began. */
-  beforeStart: boolean;
-}
-
-/** The shortest a session's bar is drawn, as a share of the tallest day's:
- *  a 20-minute lift beside a 90-minute long run still reads as a bar, not
- *  a mark (a Tropos heuristic). */
-export const RECAP_BAR_FLOOR = 0.3;
-
-/**
- * The recap's bars: each day's lift and run as shares of the week's
- * longest day in minutes, so the long run stands tallest and two sessions
- * on a day stand one on the other. A session's bar is never shorter than
- * the floor; a day whose two floors would overfill keeps their proportion.
- * A session saved without its time is drawn at the floor, and a week whose
- * sessions carry no time at all draws every bar full.
- */
-export function recapDays(days: readonly WeekDayTrained[]): RecapDay[] {
-  const total = (d: WeekDayTrained) =>
-    (d.liftMinutes ?? 0) + (d.runMinutes ?? 0);
-  const longest = Math.max(0, ...days.map(total));
-  const share = (minutes: number | null) =>
-    minutes === null
-      ? null
-      : Math.max(RECAP_BAR_FLOOR, longest > 0 ? minutes / longest : 1);
-  return days.map((d) => {
-    let lift = share(d.liftMinutes);
-    let run = share(d.runMinutes);
-    if (lift !== null && run !== null && lift + run > 1) {
-      const sum = lift + run;
-      lift /= sum;
-      run /= sum;
-    }
-    return { day: d.day, lift, run, beforeStart: d.beforeStart };
-  });
+/** The week's planned sessions where the ones done are a part of them. */
+function ofPlanned({
+  lifts,
+  runs,
+}: Pick<TrainingWeek, "lifts" | "runs">): number | null {
+  const planned = (lifts.planned ?? 0) + (runs.planned ?? 0);
+  const beyond =
+    lifts.done > (lifts.planned ?? 0) || runs.done > (runs.planned ?? 0);
+  return beyond || lifts.done + runs.done >= planned ? null : planned;
 }
 
 /* ── WeekPulse ("Your week so far" — Rev1 PR2) ────────────────── */
@@ -354,6 +324,9 @@ export function verdictFor(args: {
   /** The week missed too much of its plan to be told to ease off
    *  (`easeOffFits`, false). Absent reads as not. */
   planMissed?: boolean;
+  /** Every run the week missed is one the person skipped
+   *  (`missedOnlySkippedRuns`, D3). Absent reads as not. */
+  runsSkipped?: boolean;
 }): string {
   const {
     delta,
@@ -361,7 +334,13 @@ export function verdictFor(args: {
     deloadRecommended,
     trainedMore = false,
     planMissed = false,
+    runsSkipped = false,
   } = args;
+  /* D3: skipping a run is a choice, and the plan took it as one: Monday's
+     check asks nothing about it, and neither does this. */
+  if (runsSkipped && !trainedMore && !deloadRecommended) {
+    return "A quieter week. The plan has moved on.";
+  }
   /* "2 of 6 lifts" over "a good week to ease off" said two things about
      one week (audit, 23 December 2026). More than the usual week is still
      said, since it is true and it is theirs. */
@@ -488,6 +467,7 @@ export function buildWeeklyReview(data: WeeklyReviewData): WeeklyReview | null {
             deloadRecommended: data.perf.deloadRecommended,
             trainedMore: data.perf.trainedMore === true,
             planMissed: data.perf.planMissed === true,
+            runsSkipped: data.runsSkipped === true,
           }),
     };
   }
@@ -542,7 +522,7 @@ export function buildWeeklyReview(data: WeeklyReviewData): WeeklyReview | null {
           runs: runLane,
           prsHit: data.prsHit,
           best: data.bestMoment ?? null,
-          days: recapDays(data.days ?? []),
+          ofPlanned: ofPlanned(week),
           moreThanWeekBefore,
         }
       : null;
@@ -583,8 +563,9 @@ export function buildWeeklyReview(data: WeeklyReviewData): WeeklyReview | null {
     const beforeWeek = [...series].reverse().find((p) => p.date < range.start);
     const baseline = beforeWeek ?? series[0];
     const deltaKg = Math.round((last.trend - baseline.trend) * 10) / 10;
-    const direction =
-      Math.abs(deltaKg) < 0.1 ? "stable" : deltaKg > 0 ? "up" : "down";
+    // In words only, so a weight that wanders by a tenth reads as steady.
+    const way = trendDirection(deltaKg, daysBetween(baseline.date, last.date));
+    const direction = way === "flat" ? "stable" : way;
 
     const firstDate = new Date(series[0].date);
     const lastDate = new Date(last.date);
@@ -597,7 +578,10 @@ export function buildWeeklyReview(data: WeeklyReviewData): WeeklyReview | null {
     });
     const projection = projectGoalDate({
       trendSeries: series,
-      goalWeight: userGoalWeightKg(data.goalProfile),
+      // Drifting back to a goal already passed is not on the way to it.
+      goalWeight: goalWeightMet(data.goalProfile, last.trend)
+        ? undefined
+        : userGoalWeightKg(data.goalProfile),
       hasProjection: confidence.hasProjection,
       now: data.now,
     });

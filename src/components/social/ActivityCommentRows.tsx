@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { m, AnimatePresence } from "framer-motion";
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
@@ -23,17 +25,53 @@ const REACTION_KEYS = Object.keys(REACTION_EMOJI) as CommentReaction[];
  */
 export default function ActivityCommentRows({
   thread,
+  onReply,
 }: {
+  onReply?: () => void;
   thread: ActivityComments;
 }) {
   const { comments, viewerUid, deletingId, setPanel, react } = thread;
   const motionSafe = useMotionSafe();
+  const highlight = useRef<HTMLDivElement>(null);
+  const targetFound = comments.some((c) => c.id === thread.targetCommentId);
+  useEffect(() => {
+    if (!targetFound || !highlight.current) return;
+    highlight.current.scrollIntoView?.({ block: "center" });
+    const el = highlight.current;
+    const timer = window.setTimeout(
+      () => el.removeAttribute("data-highlight"),
+      1430
+    );
+    return () => window.clearTimeout(timer);
+  }, [targetFound, thread.targetCommentId]);
+  const byId = new Map(comments.map((c) => [c.id, c]));
+  // Keep whole families together when the parent is in this page.
+  const children = new Map<string, ActivityComments["comments"]>();
+  for (const c of comments)
+    if (c.parentCommentId && byId.has(c.parentCommentId)) {
+      children.set(c.parentCommentId, [
+        ...(children.get(c.parentCommentId) ?? []),
+        c,
+      ]);
+    }
+  const ordered: typeof comments = [];
+  const seen = new Set<string>();
+  function append(c: (typeof comments)[number]) {
+    if (seen.has(c.id)) return;
+    seen.add(c.id);
+    ordered.push(c);
+    for (const reply of children.get(c.id) ?? []) append(reply);
+  }
+  comments
+    .filter((c) => !c.parentCommentId || !byId.has(c.parentCommentId))
+    .forEach(append);
+  comments.forEach(append);
   return (
     <MotionMaxRoot>
       {/* initial={false}: the thread opens settled; a comment added or
           deleted while it is open still animates. */}
       <AnimatePresence initial={false}>
-        {comments.map((c) => {
+        {ordered.map((c) => {
           const timeAgo = c.createdAt?.toDate
             ? getTimeAgo(c.createdAt.toDate())
             : "";
@@ -42,6 +80,8 @@ export default function ActivityCommentRows({
           return (
             <m.div
               key={c.id}
+              ref={c.id === thread.targetCommentId ? highlight : undefined}
+              data-highlight={c.id === thread.targetCommentId ? "" : undefined}
               /* Position only: a row whose height changes (its reactions
                  wrapping) is redrawn at its size, not stretched to it. */
               layout="position"
@@ -49,7 +89,10 @@ export default function ActivityCommentRows({
               animate={{ opacity: 1, y: 0 }}
               exit={motionSafe({ opacity: 0, x: -100, height: 0 })}
               transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
-              className="flex gap-2 group"
+              className={
+                "flex gap-2 group rounded-xl data-[highlight]:bg-foreground/10 motion-safe:transition-colors " +
+                (c.parentCommentId ? "ml-5 border-l border-border pl-2" : "")
+              }
             >
               <ProfileLink
                 uid={c.authorId}
@@ -68,6 +111,13 @@ export default function ActivityCommentRows({
               with author (semibold) and timestamp (caption) as the
               supporting metadata. */}
               <div className="flex-1 min-w-0">
+                {c.parentCommentId && (
+                  <p className="text-xs text-muted-foreground">
+                    {byId.get(c.parentCommentId)?.authorName
+                      ? "Reply to " + byId.get(c.parentCommentId)?.authorName
+                      : "Reply"}
+                  </p>
+                )}
                 <p className="text-sm leading-snug break-words">
                   <ProfileLink
                     uid={c.authorId}
@@ -82,9 +132,23 @@ export default function ActivityCommentRows({
                     small phone) rather than running past the edge. */}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
                   <p className="text-micro text-muted-foreground">{timeAgo}</p>
+                  {!thread.composer.isRestricted && (
+                    <Button
+                      variant="ghost"
+                      disabled={thread.composer.sending}
+                      className="px-1 text-xs"
+                      aria-label={"Reply to " + (c.authorName || "member")}
+                      onClick={() => {
+                        thread.reply(c.id);
+                        onReply?.();
+                      }}
+                    >
+                      Reply
+                    </Button>
+                  )}
                   {/* One-tap reactions. p-2.5/-m-1.5 inflates each chip's
                   hit area toward the 44px floor without bloating the
-                  row visually (the sibling flame's -m trick). */}
+                  row visually (the sibling hand's -m trick). */}
                   {REACTION_KEYS.map((k) => {
                     const uids = c.reactions?.[k] ?? [];
                     const mine = !!viewerUid && uids.includes(viewerUid);
@@ -117,9 +181,7 @@ export default function ActivityCommentRows({
                         >
                           {REACTION_EMOJI[k]}
                           {uids.length > 0 && (
-                            <span className="font-mono tabular-nums font-medium">
-                              {uids.length}
-                            </span>
+                            <span className="font-medium">{uids.length}</span>
                           )}
                         </span>
                       </button>
@@ -142,7 +204,8 @@ export default function ActivityCommentRows({
                 </button>
               ) : c.authorId ? (
                 // Someone else's comment: Report and Block user (App
-                // Review 1.2), one tap away like the feed card's menu.
+                // Review 1.2), and Delete on your own post, one tap away
+                // like the feed card's menu.
                 <IconButton
                   aria-label={
                     c.authorName

@@ -148,8 +148,124 @@ describe("resolveAdaptiveTarget — precedence ladder", () => {
       goalOffset: -2000,
       ...fullWindow(),
     });
-    // 2350 − 2000 = 350, floored to min(2350, MIN_TARGET_CALORIES = 1200).
+    // 2350 − 2000 = 350, floored to MIN_TARGET_CALORIES = 1200.
     expect(steep.view.personalTarget).toBe(1200);
+  });
+
+  it("a day's food logged only in part is held back, and asked about", () => {
+    // Lunch and dinner, 950 kcal, at a steady 80 kg: read as a 1,000 kcal
+    // burn, it was the free card's target and Pro walked down to it.
+    const partLogged = {
+      ...baseInput,
+      formulaTarget: 2300,
+      restingBurn: 1700,
+      intakeByDay: fullWindow().intakeByDay.map((d) => ({ ...d, kcal: 950 })),
+      weighIns: fullWindow().weighIns,
+    };
+    const free = resolveAdaptiveTarget({ ...partLogged, isPro: false });
+    expect(free.view.personalTarget).toBeNull();
+    expect(free.view).toMatchObject({
+      value: 2300,
+      showWarmup: true,
+      warmupNeed: "wholeDays",
+    });
+    expect(free.view.warmupFraction).toBeLessThan(1);
+
+    const pro = resolveAdaptiveTarget(partLogged);
+    expect(pro.view).toMatchObject({ value: 2300, warmupNeed: "wholeDays" });
+    expect(pro.capChanged).toBe(false);
+
+    // One already learned holds where it is, and the bar that was full
+    // earlier today asks about the days, not for more of them.
+    const capPrev: CapState = {
+      lastApplied: 2150,
+      lastAppliedAt: "2026-05-01T00:00:00.000Z",
+      maintenance: 2150,
+    };
+    const held = resolveAdaptiveTarget({ ...partLogged, capPrev, latched: 1 });
+    expect(held.view).toMatchObject({
+      source: "learned",
+      value: 2150,
+      stalled: false,
+      warmupNeed: "wholeDays",
+    });
+    expect(held.capChanged).toBe(false);
+  });
+
+  it("drops one learned from days like that, and starts again from the formula", () => {
+    // Part way down when the estimate began to be held back: 1,450 from a
+    // burn read as 1,000, held for as long as the days were part logged.
+    const capPrev: CapState = {
+      lastApplied: 1450,
+      lastAppliedAt: "2026-05-01T00:00:00.000Z",
+      maintenance: 1000,
+    };
+    const input = {
+      ...baseInput,
+      formulaTarget: 2300,
+      restingBurn: 1700,
+      weighIns: fullWindow().weighIns,
+      capPrev,
+    };
+    const days = (kcal: number) =>
+      fullWindow().intakeByDay.map((d) => ({ ...d, kcal }));
+    const partLogged = resolveAdaptiveTarget({
+      ...input,
+      intakeByDay: days(950),
+    });
+    expect(partLogged.view).toMatchObject({
+      source: "formula",
+      value: 2300,
+      warmupNeed: "wholeDays",
+    });
+    expect(partLogged).toMatchObject({ capState: null, capChanged: true });
+
+    // Whole days: from the formula, not up from 1,450, even with no step
+    // to take.
+    for (const [kcal, value] of [
+      [2350, 2350],
+      [2300, 2300],
+    ]) {
+      const whole = resolveAdaptiveTarget({
+        ...input,
+        intakeByDay: days(kcal),
+      });
+      expect(whole.view).toMatchObject({ source: "learned", value });
+      expect(whole.capChanged).toBe(true);
+      expect(whole.capState).toMatchObject({
+        lastApplied: value,
+        maintenance: kcal,
+      });
+    }
+    // A free account's is left for when it is Pro again.
+    expect(resolveAdaptiveTarget({ ...input, isPro: false }).capChanged).toBe(
+      false
+    );
+  });
+
+  it("an estimate at or over rest, or with rest unknown, is told as before", () => {
+    for (const restingBurn of [2350, null, undefined]) {
+      const { view } = resolveAdaptiveTarget({
+        ...baseInput,
+        isPro: false,
+        restingBurn,
+        ...fullWindow(),
+      });
+      expect(view.personalTarget).toBe(2350);
+      expect(view.warmupNeed).toBeNull();
+    }
+  });
+
+  it("a small body's learned target is 1,200, not its lower maintenance", () => {
+    const window = fullWindow();
+    const { view } = resolveAdaptiveTarget({
+      ...baseInput,
+      formulaTarget: 1050,
+      restingBurn: 850,
+      intakeByDay: window.intakeByDay.map((d) => ({ ...d, kcal: 1050 })),
+      weighIns: window.weighIns,
+    });
+    expect(view).toMatchObject({ source: "learned", value: 1200 });
   });
 
   it("Pro sees the personal target its applied value is moving toward", () => {
@@ -395,6 +511,30 @@ describe("resolveAdaptiveTarget — NUTR-L5 minimum-calorie floor", () => {
     });
     expect(view.source).toBe("learned");
     expect(view.value).toBe(1200); // floored raw (1200), NOT 1250 − 150 = 1100
+  });
+
+  it("lifts a stored value from under it, held, stepped, frozen or stale", () => {
+    // Walked down to 1,000 before learned targets had this floor.
+    const stored = (lastAppliedAt: string): CapState => ({
+      lastApplied: 1000,
+      lastAppliedAt,
+      maintenance: 1900,
+    });
+    const at = (
+      lastAppliedAt: string,
+      over: Partial<Parameters<typeof resolveAdaptiveTarget>[0]>
+    ) =>
+      resolveAdaptiveTarget({
+        ...baseInput,
+        capPrev: stored(lastAppliedAt),
+        ...over,
+      }).view.value;
+    const [days2, days19] = ["2026-05-18T12:00:00Z", "2026-05-01T12:00:00Z"];
+    expect(at(days2, fullWindow())).toBe(1200);
+    // A step of 150 from the floor, not from 1,000 (1,150).
+    expect(at(days19, fullWindow())).toBe(1350);
+    expect(at(days19, { frozen: true })).toBe(1200);
+    expect(at(days19, {})).toBe(1200);
   });
 });
 

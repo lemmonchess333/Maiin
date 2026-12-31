@@ -3,7 +3,7 @@
  *
  * A barcode the food database did not have used to end in a toast. Type
  * details opens this form for the product: the meal keeps the code, and
- * "Add to your pantry", on by default, files the product under it so the
+ * "Save to My foods", on by default, files the product under it so the
  * next scan of the same pack finds it.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -58,7 +58,7 @@ describe("ManualFoodLogger — a product the scan did not find", () => {
       />
     );
     expect(
-      screen.getByRole("switch", { name: "Add to your pantry" })
+      screen.getByRole("switch", { name: "Save to My foods" })
     ).toHaveAttribute("aria-checked", "true");
     fillProduct();
     fireEvent.click(screen.getByRole("button", { name: /log meal/i }));
@@ -89,11 +89,55 @@ describe("ManualFoodLogger — a product the scan did not find", () => {
       />
     );
     fillProduct();
-    fireEvent.click(screen.getByRole("switch", { name: "Add to your pantry" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Save to My foods" }));
     fireEvent.click(screen.getByRole("button", { name: /log meal/i }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     expect(createMealEntry).toHaveBeenCalledTimes(1);
     expect(addFavourite).not.toHaveBeenCalled();
+  });
+
+  it("opens with the name the database knew, and takes it away again", () => {
+    const form = (barcode: string | null, productName?: string) => (
+      <ManualFoodLogger
+        open
+        onClose={vi.fn()}
+        barcode={barcode}
+        productName={productName}
+      />
+    );
+    const { rerender } = render(form(null));
+    rerender(form("5012345678900", "Corner shop flapjack"));
+    const name = () => screen.getByLabelText<HTMLInputElement>("Product name");
+    expect(name()).toHaveValue("Corner shop flapjack");
+    rerender(form("5099999999999", "Oat bites"));
+    expect(name()).toHaveValue("Oat bites");
+    rerender(form(null));
+    expect(screen.getByLabelText("Meal name")).toHaveValue("");
+    // A name the person wrote is theirs to keep.
+    type("Meal name", "Porridge");
+    rerender(form("5012345678900"));
+    expect(name()).toHaveValue("Porridge");
+  });
+
+  it("does not log a named product with no figures; a 0 that was typed is one", async () => {
+    render(
+      <ManualFoodLogger
+        open
+        onClose={vi.fn()}
+        barcode="5012345678900"
+        productName="Sparkling water"
+      />
+    );
+    const log = screen.getByRole("button", { name: /log meal/i });
+    expect(log).toBeDisabled();
+    type("Calories (kcal)", "0");
+    expect(log).toBeEnabled();
+    fireEvent.click(log);
+    await waitFor(() => expect(createMealEntry).toHaveBeenCalledTimes(1));
+    expect(createMealEntry.mock.calls[0][1]).toMatchObject({
+      foodName: "Sparkling water",
+      totalCalories: 0,
+    });
   });
 
   it("keeps the ordinary manual log as it was: no switch, no barcode", async () => {

@@ -30,7 +30,6 @@
 import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 
 interface ErrorStateProps {
   title: string;
@@ -41,6 +40,8 @@ interface ErrorStateProps {
   };
   /** Override the default AlertTriangle icon. */
   icon?: ReactNode;
+  /** Where the state is all the page has, as EmptyState's. */
+  pageTitle?: boolean;
 }
 
 export function ErrorState({
@@ -48,6 +49,7 @@ export function ErrorState({
   description,
   retry,
   icon,
+  pageTitle = false,
 }: ErrorStateProps) {
   return (
     <div
@@ -64,7 +66,12 @@ export function ErrorState({
         </span>
       </div>
       <div className="space-y-1">
-        <p className="text-sm font-semibold text-foreground">{title}</p>
+        <p
+          {...(pageTitle && { role: "heading", "aria-level": 1 })}
+          className="text-sm font-semibold text-foreground"
+        >
+          {title}
+        </p>
         {description ? (
           <p className="text-xs text-muted-foreground max-w-[280px] mx-auto leading-relaxed">
             {description}
@@ -74,11 +81,7 @@ export function ErrorState({
       {/* The default size, for the 44px target; the edge because the
           muted pill is 1.06:1 against this card in light. */}
       {retry ? (
-        <Button
-          onClick={retry.onClick}
-          variant="secondary"
-          className={SECONDARY_ON_CARD_EDGE}
-        >
+        <Button onClick={retry.onClick} variant="secondary">
           {retry.label ?? "Try again"}
         </Button>
       ) : null}

@@ -73,6 +73,7 @@ export default function HealthConsentRoutes() {
           element={
             <RouteErrorBoundary>
               <main
+                id="main-content"
                 className="min-h-dvh bg-background text-foreground px-4 py-6 max-w-lg mx-auto"
                 style={{
                   paddingTop: "max(1.5rem, env(safe-area-inset-top))",

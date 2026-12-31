@@ -12,7 +12,7 @@ name: Signed out
     stopApp: true
 # A cold first start on a fresh Simulator, then the launch animation.
 - extendedWaitUntil:
-    visible: "Get started"
+    visible: "Build my week"
     timeout: 120000
 - waitForAnimationToEnd:
     timeout: 4000
@@ -28,6 +28,7 @@ name: Signed out
 
 # Sign in's own "Don't have an account? Get started".
 - tapOn: "Get started"
+- tapOn: ".*Strength first.*"
 - extendedWaitUntil:
     visible: ".*Build muscle.*"
     timeout: 30000

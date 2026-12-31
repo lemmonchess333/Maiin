@@ -40,6 +40,7 @@
  * block, measured warm in Node, and `MAX_SHAPE_WEEKS` bounds it. A screen
  * runs it after its first paint, from its own chunk.
  */
+import { easyWeekNote } from "@/lib/easyWeeksAfterRace";
 import type { UserProfile } from "@/lib/auth";
 import {
   addLocalDays,
@@ -52,7 +53,8 @@ import {
   startDayKey,
 } from "@/lib/startDay";
 import { weekScheduleFor } from "@/lib/trainingResolver";
-import { returnWeekNote } from "@/lib/returnRunWhy";
+import { returnSpokenOf, returnWeekNote } from "@/lib/returnRunWhy";
+import { isNotThisWeek } from "@/lib/scheduledRunStatus";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { RUN_TEMPLATES, type RunTemplate } from "@/lib/workoutTemplates";
 import { estimateSessionMinutes } from "./expressSession";
@@ -67,6 +69,7 @@ import {
 } from "./planShapeLayout";
 import type { ProgramState, ScheduledRunDay } from "./programTypes";
 import type { RestContext } from "./restTime";
+import { asIfBetter, withoutPause } from "./pausedRunWeek";
 import { advanceLiftWeek, rollRunWeek } from "./weekRollover";
 
 const templateOf = (id: string | null | undefined): RunTemplate | undefined =>
@@ -211,7 +214,7 @@ function rewound(
     ...(runPlan && frame.kind !== "cycle"
       ? {
           runPlan: {
-            ...runPlan,
+            ...withoutPause(runPlan),
             currentWeek: (runPlan.currentWeek ?? 0) - weeks,
             leadInWeek: undefined,
             ...(frame.kind === "rolling" ? { rollingWeekKey: key } : {}),
@@ -269,7 +272,12 @@ function figuresOf(
 ): PlanShapeWeek {
   const lifts = state.workouts.filter((day) => day.skipped !== true);
   const runDays =
-    frame.kind === "cycle" ? [] : runDaysIn(state.runDays, slot.weekKey);
+    frame.kind === "cycle"
+      ? []
+      : // D1: a run a crowded week let go is no part of what the week holds.
+        runDaysIn(state.runDays, slot.weekKey).filter(
+          (day) => !isNotThisWeek(day)
+        );
   const ids = runDays.map((day) => day.userOverride || day.templateId);
   const longs = ids
     .map(templateOf)
@@ -279,7 +287,8 @@ function figuresOf(
   const returnNote =
     slot.when === "past"
       ? null
-      : returnWeekNote(state.runPlan?.comingBack, slot.weekKey, runDays);
+      : (easyWeekNote(state.runPlan, slot.weekKey, runDays.length > 0) ??
+        returnWeekNote(returnSpokenOf(state.runPlan), slot.weekKey, runDays));
   return {
     ...slot,
     ...(returnNote ? { returnNote } : {}),
@@ -341,7 +350,8 @@ export function planShape(input: PlanShapeInput): PlanShape | null {
   const pace = planEasyPace(input.profile, state);
   const weeks: PlanShapeWeek[] = [];
   let past: ProgramState | null = null;
-  let ahead = state;
+  // D2: a paused plan's weeks ahead, as if it were better on Monday.
+  let ahead = asIfBetter(state, input.today, input.recentRuns ?? null);
   for (const slot of slots) {
     let plan: ProgramState;
     if (slot.when === "past") {

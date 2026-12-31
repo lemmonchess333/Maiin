@@ -1,6 +1,6 @@
 import { useAccountDeletionStatus } from "@/hooks/useAccountDeletionStatus";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -20,6 +20,7 @@ import { logger } from "@/lib/logger";
 import { holdForFirstScreen } from "@/lib/firstScreen";
 import { initialPathIsHome } from "@/lib/perfTelemetry";
 import { flushOnAppResume } from "@/lib/flushOnAppResume";
+import { PLAN_MOVED_EVENT } from "@/lib/deficitStopped";
 import { CONNECTED_TRAINING_RELEASED } from "@/lib/connectedTrainingRelease";
 import { DistanceUnitProvider } from "@/hooks/useDistanceUnit";
 import { LiftUnitProvider } from "@/hooks/useLiftUnit";
@@ -45,8 +46,9 @@ import ProfileUnavailable from "@/components/ProfileUnavailable";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
+import RouteFocusWait from "@/components/RouteFocusWait";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
-import { pageCode } from "@/lib/preloadTab";
+import { pageCode, preloadPressedLinks, settingsCode } from "@/lib/preloadTab";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
 /* Chunk-error-recovering lazy wrapper. Extracted to src/lib/lazyRetry
    so sub-component lazy loads (Soc5 item 10) can share it. */
@@ -58,6 +60,7 @@ import {
   keepExistingPlan,
 } from "@/lib/setupSave";
 import { toast } from "@/lib/toast";
+import { useReportReceipt } from "@/lib/reportReceipt";
 
 /* Two root-mounted components that render null until something happens.
    A static import is unconditional, so theirs were the entire reason a
@@ -84,10 +87,11 @@ const OneTimeMaintenance = lazyRetry(
 /* The signed-in shell, outermost first: the motion root, three providers,
    the layout, Home. They nest, and React starts a lazy component's import
    only when it renders, so left to that, each would wait for the one above
-   it to load: six round trips in series before Home paints.
-   `prefetchSignedInShell` starts all six once the session is known, and
+   it to load: six round trips in series before Home paints. The account's
+   lists sit beside them and hold the first screen too.
+   `prefetchSignedInShell` starts all seven once the session is known, and
    the module map hands each lazy() below the same promise. Not `loadAhead`,
-   as the tabs use: all six drawn in one render is a block of work two and a
+   as the tabs use: all of them drawn in one render is a block of work two and a
    half times as long, for a launch measured no faster. */
 const loadMotionRoot = () => import("@/components/MotionRoot");
 const loadStreaks = () =>
@@ -102,6 +106,7 @@ const loadDailyLogs = () =>
   import("@/hooks/DailyLogsProvider").then((m) => ({
     default: m.DailyLogsProvider,
   }));
+const loadAccountLists = () => import("@/components/AccountListsRoot");
 const loadLayout = () => import("@/components/Layout");
 
 function prefetchSignedInShell(): void {
@@ -109,6 +114,7 @@ function prefetchSignedInShell(): void {
   for (const load of [
     loadMotionRoot,
     loadStreaks,
+    loadAccountLists,
     loadReminders,
     loadDailyLogs,
     loadLayout,
@@ -130,12 +136,19 @@ if (hasSignedInOnThisDevice()) {
    signed out animates with framer, so Login paints without it. */
 const MotionRoot = lazyRetry(loadMotionRoot);
 const StreaksProvider = lazyRetry(loadStreaks);
+const AccountListsRoot = lazyRetry(loadAccountLists);
 const RemindersProvider = lazyRetry(loadReminders);
 const DailyLogsProvider = lazyRetry(loadDailyLogs);
 
 // Lazy-loaded pages & layout for code splitting
+/* Focus moves at the first change of page, so it stays out of the code the
+   first screen waits for. RouteFocusWait keeps what it misses until then. */
+const RouteFocus = lazyRetry(() => import("@/components/RouteFocus"));
 const ShareComposerSheet = lazyRetry(
   () => import("@/components/social/ShareComposerSheet")
+);
+const ReportReceivedDialog = lazyRetry(
+  () => import("@/components/social/ReportReceivedDialog")
 );
 const DailyNutritionSnapshot = lazyRetry(() =>
   import("@/hooks/useDailyNutritionSnapshot").then((m) => ({
@@ -161,92 +174,69 @@ const PrivacyPolicy = lazyRetry(() => import("@/pages/PrivacyPolicy"));
 const TermsOfService = lazyRetry(() => import("@/pages/TermsOfService"));
 const Support = lazyRetry(() => import("@/pages/Support"));
 const PublicPost = lazyRetry(() => import("@/pages/PublicPost"));
-const WeeklyReviewPage = lazyRetry(() => import("@/pages/WeeklyReview"));
+const WeeklyReviewPage = lazyRetry(pageCode.WeeklyReview);
 const Home = lazyRetry(pageCode.Home);
 const Food = lazyRetry(pageCode.Food);
 const History = lazyRetry(pageCode.History);
-const TrainingHistory = lazyRetry(() => import("@/pages/TrainingHistory"));
-const SettingsIndex = lazyRetry(() => import("@/pages/SettingsIndex"));
-const SettingsProfile = lazyRetry(
-  () => import("@/pages/settings/SettingsProfile")
-);
-const SettingsRunPlan = lazyRetry(
-  () => import("@/pages/settings/SettingsRunPlan")
-);
-const SettingsLiftPlan = lazyRetry(
-  () => import("@/pages/settings/SettingsLiftPlan")
-);
-const SettingsNutrition = lazyRetry(
-  () => import("@/pages/settings/SettingsNutrition")
-);
-const SettingsCoachVoice = lazyRetry(
-  () => import("@/pages/settings/SettingsCoachVoice")
-);
-const SettingsUnitsAppearance = lazyRetry(
-  () => import("@/pages/settings/SettingsUnitsAppearance")
-);
-const SettingsPrivacy = lazyRetry(
-  () => import("@/pages/settings/SettingsPrivacy")
-);
-const SettingsShoes = lazyRetry(() => import("@/pages/settings/SettingsShoes"));
-const SettingsNotifications = lazyRetry(
-  () => import("@/pages/settings/SettingsNotifications")
-);
-const SettingsHealth = lazyRetry(
-  () => import("@/pages/settings/SettingsHealth")
-);
-const SettingsSupportLegal = lazyRetry(
-  () => import("@/pages/settings/SettingsSupportLegal")
-);
-const SettingsAccount = lazyRetry(
-  () => import("@/pages/settings/SettingsAccount")
-);
+const TrainingHistory = lazyRetry(pageCode.TrainingHistory);
+const YourRoutes = lazyRetry(pageCode.YourRoutes);
+const SettingsIndex = lazyRetry(pageCode.SettingsIndex);
+const SettingsProfile = lazyRetry(settingsCode["profile"]);
+const SettingsRunPlan = lazyRetry(settingsCode["run-plan"]);
+const SettingsLiftPlan = lazyRetry(settingsCode["lift-plan"]);
+const SettingsNutrition = lazyRetry(settingsCode["nutrition"]);
+const SettingsCoachVoice = lazyRetry(settingsCode["coach-voice"]);
+const SettingsUnitsAppearance = lazyRetry(settingsCode["units-appearance"]);
+const SettingsPrivacy = lazyRetry(settingsCode["privacy"]);
+const SettingsShoes = lazyRetry(settingsCode["shoes"]);
+const SettingsNotifications = lazyRetry(settingsCode["notifications"]);
+const SettingsHealth = lazyRetry(settingsCode["health"]);
+const SettingsSupportLegal = lazyRetry(settingsCode["support-legal"]);
+const SettingsCredits = lazyRetry(settingsCode["credits"]);
+const SettingsAccount = lazyRetry(settingsCode["account"]);
 const SettingsRecentlyDeleted = lazyRetry(
-  () => import("@/pages/settings/SettingsRecentlyDeleted")
+  settingsCode["recently-deleted-meals"]
 );
-const SettingsPantry = lazyRetry(
-  () => import("@/pages/settings/SettingsPantry")
-);
-const SettingsHiddenPosts = lazyRetry(
-  () => import("@/pages/settings/SettingsHiddenPosts")
-);
-const Upgrade = lazyRetry(() => import("@/pages/Upgrade"));
+const SettingsPantry = lazyRetry(settingsCode["pantry"]);
+const SettingsWidgets = lazyRetry(settingsCode["widgets"]);
+const SettingsHiddenPosts = lazyRetry(settingsCode["hidden-posts"]);
+const Upgrade = lazyRetry(pageCode.Upgrade);
 // The trial offer that ends setup (Biz1 call 3, A6 call 2).
 const TrialOffer = lazyRetry(() => import("@/pages/TrialOffer"));
 // Train and the session pages under it share one programme engine, held
 // by this route (TrainWk1 call 2).
 const ProgramEngineRoute = lazyRetry(pageCode.ProgramEngineRoute);
 const Program = lazyRetry(pageCode.Program);
-const LiftSession = lazyRetry(() => import("@/pages/LiftSession"));
-const RunSession = lazyRetry(() => import("@/pages/RunSession"));
-const TrainingPlan = lazyRetry(() => import("@/pages/TrainingPlan"));
+const LiftSession = lazyRetry(pageCode.LiftSession);
+const RunSession = lazyRetry(pageCode.RunSession);
+const TrainingPlan = lazyRetry(pageCode.TrainingPlan);
 const Run = lazyRetry(() => import("@/pages/Run"));
 const RunSummary = lazyRetry(() => import("@/pages/RunSummary"));
-const RunDetail = lazyRetry(() => import("@/pages/RunDetail"));
-const WorkoutDetail = lazyRetry(() => import("@/pages/WorkoutDetail"));
-const Space = lazyRetry(() => import("@/pages/Space"));
+const RunDetail = lazyRetry(pageCode.RunDetail);
+const WorkoutDetail = lazyRetry(pageCode.WorkoutDetail);
+const Space = lazyRetry(pageCode.Space);
 const SpacePost = lazyRetry(() => import("@/pages/SpacePost"));
 const ActivityPost = lazyRetry(() => import("@/pages/ActivityPost"));
 const Social = lazyRetry(pageCode.Social);
 const Routine = lazyRetry(() => import("@/pages/Routine"));
 const EmptyWorkout = lazyRetry(() => import("@/pages/EmptyWorkout"));
 const Circuit = lazyRetry(() => import("@/pages/Circuit"));
-const UserProfile = lazyRetry(() => import("@/pages/UserProfile"));
+const UserProfile = lazyRetry(pageCode.UserProfile);
 const FollowList = lazyRetry(() => import("@/pages/FollowList"));
 // Soc15 call 3: the weekly league, opened from its card on Social.
-const League = lazyRetry(() => import("@/pages/League"));
+const League = lazyRetry(pageCode.League);
 // Run26 call 3: a segment's page, your efforts and the board of who you follow.
 const Segment = lazyRetry(() => import("@/pages/Segment"));
-const ExerciseHistory = lazyRetry(() => import("@/pages/ExerciseHistory"));
+const ExerciseHistory = lazyRetry(pageCode.ExerciseHistory);
 // PR N (audit P2 #17): hidden operator-diagnostics route. Lazy-loaded
 // like every other page; not wired into any nav. Reachable only by
 // direct URL (/diagnostics) so the support flow is "open this URL
 // and screenshot it" without exposing it to the average user.
 const Diagnostics = lazyRetry(() => import("@/pages/Diagnostics"));
-// Admin moderation queue — hidden behind the client-side admin
-// allowlist (VITE_ADMIN_UIDS). Non-admin signed-in users see a
-// 403 placeholder; the underlying callable also re-checks admin
-// server-side so the route gate is UX only, not a trust boundary.
+// The moderation page, for the owner and the moderators the owner adds
+// (useModeratorAccess). Anyone else is told it is not theirs; its
+// callables check again on the server, so this gate is UX only, not a
+// trust boundary.
 const AdminModeration = lazyRetry(() => import("@/pages/AdminModeration"));
 
 // Dev-only brand bake-off comparison route. `import.meta.env.MODE` is
@@ -380,7 +370,7 @@ function AppRoutes() {
   // The Home Screen widgets (Wid1): a tap opens the page it names, and a
   // drink the food widget's "+" queued is saved once, against the
   // person's own water target, so it waits for the profile.
-  useWidgetLinkNavigation(appReady);
+  useWidgetLinkNavigation(appReady, uid);
   useWidgetDrinkReplay(hasProfile ? uid : null, targetWaterGlasses);
   // Signed in: fetch the shell's chunks side by side, while the profile
   // loads, instead of one after another as each layer renders. A device
@@ -518,8 +508,30 @@ function AppRoutes() {
     };
   }, [uid]);
 
+  // A weigh-in that ends a loss writes the new plan on the server, not in
+  // the app's copy, so the copy is read again (`deficitStopped.ts`).
+  useEffect(() => {
+    const readAgain = () => {
+      refreshProfile().catch((err: unknown) =>
+        logger.warn("[App] profile refresh after a weigh-in failed", err)
+      );
+    };
+    window.addEventListener(PLAN_MOVED_EVENT, readAgain);
+    return () => window.removeEventListener(PLAN_MOVED_EVENT, readAgain);
+  }, [refreshProfile]);
+
+  // Keep one splash mounted across the three branches. Only look for
+  // Home if the router can actually show it. A consent or deletion
+  // screen at "/" has no Home header and must never wait for one.
+  const withLaunch = (page: ReactNode) => (
+    <>
+      <LaunchSplash loading={loading} homeEligible={appReady} />
+      {page}
+    </>
+  );
+
   if (loading) {
-    return (
+    return withLaunch(
       <div className="min-h-screen bg-background flex items-center justify-center">
         {CONNECTED_TRAINING_RELEASED && watchAccountCleanup ? (
           /* AuthProvider holds the next account back until the last one's
@@ -548,7 +560,7 @@ function AppRoutes() {
   }
 
   if (!user) {
-    return (
+    return withLaunch(
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -585,7 +597,7 @@ function AppRoutes() {
     );
   }
 
-  return (
+  return withLaunch(
     <Suspense fallback={<PageLoader />}>
       <MotionRoot>
         <SignedInRoutes
@@ -597,7 +609,20 @@ function AppRoutes() {
           onSignOut={signOut}
           deletion={deletion}
         />
+        <ReportConfirmation uid={user.uid} />
       </MotionRoot>
+    </Suspense>
+  );
+}
+
+/** Says a report arrived, over whichever page it was sent from: the post it
+ *  was about may have gone from there (lib/reportReceipt). */
+export function ReportConfirmation({ uid }: { uid: string }) {
+  const receipt = useReportReceipt(uid);
+  if (!receipt) return null;
+  return (
+    <Suspense fallback={null}>
+      <ReportReceivedDialog receipt={receipt} />
     </Suspense>
   );
 }
@@ -628,6 +653,7 @@ function SignedInRoutes({
     return (
       <Suspense fallback={<PageLoader />}>
         <main
+          id="main-content"
           className="min-h-dvh bg-background text-foreground px-4 py-6 max-w-lg mx-auto"
           style={{
             paddingTop: "max(1.5rem, env(safe-area-inset-top))",
@@ -662,6 +688,7 @@ function SignedInRoutes({
             element={
               <RouteErrorBoundary>
                 <main
+                  id="main-content"
                   key={user.uid}
                   className="min-h-dvh bg-background text-foreground px-4 py-6 max-w-lg mx-auto"
                   style={{
@@ -710,6 +737,10 @@ function SignedInRoutes({
           from context instead of each spawning their own 4 Firestore
           subscriptions. */}
             <StreaksProvider>
+              {/* The exercises the person made, known before a screen below
+            names one: first, and with no Suspense of its own, so the
+            screens wait for it. Draws nothing. */}
+              <AccountListsRoot />
               {/* Single session-wide writer for the per-day macro-target snapshot
             (users/{uid}/dailyNutrition/{date}) the nutrition badges read. */}
               <Suspense fallback={null}>
@@ -786,6 +817,14 @@ function SignedInRoutes({
                             element={
                               <RouteErrorBoundary>
                                 <TrainingHistory />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/history/routes"
+                            element={
+                              <RouteErrorBoundary>
+                                <YourRoutes />
                               </RouteErrorBoundary>
                             }
                           />
@@ -897,6 +936,14 @@ function SignedInRoutes({
                             }
                           />
                           <Route
+                            path="/settings/credits"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsCredits />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
                             path="/settings/account"
                             element={
                               <RouteErrorBoundary>
@@ -917,6 +964,14 @@ function SignedInRoutes({
                             element={
                               <RouteErrorBoundary>
                                 <SettingsPantry />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/widgets"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsWidgets />
                               </RouteErrorBoundary>
                             }
                           />
@@ -1139,10 +1194,8 @@ function SignedInRoutes({
                             </RouteErrorBoundary>
                           }
                         />
-                        {/* Admin moderation queue. Client gate via VITE_ADMIN_UIDS,
-            server gate via listPendingReports callable's ADMIN_UIDS
-            check — non-admin signed-in users see a 403 placeholder
-            from the page itself. */}
+                        {/* The moderation page says itself whom it is for
+            (useModeratorAccess), and its callables check again. */}
                         <Route
                           path="/admin/moderation"
                           element={
@@ -1285,6 +1338,8 @@ export function SignedInRootOverlays() {
 }
 
 function App() {
+  // A page's code starts on its way as a finger lands on the link to it.
+  useEffect(preloadPressedLinks, []);
   return (
     <ErrorBoundary>
       <BrowserRouter basename={import.meta.env.BASE_URL}>
@@ -1297,8 +1352,10 @@ function App() {
               <ToastProvider />
               <SignedInRootOverlays />
               <RevenueCatIdentity />
-              <LaunchSplash />
               <AppRoutes />
+              <Suspense fallback={<RouteFocusWait />}>
+                <RouteFocus />
+              </Suspense>
             </BackDismissProvider>
           </AuthProvider>
         </MinVersionGate>

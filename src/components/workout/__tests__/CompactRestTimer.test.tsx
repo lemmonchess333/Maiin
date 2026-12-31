@@ -1,5 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  within,
+  waitFor,
+} from "@testing-library/react";
 import CompactRestTimer from "../CompactRestTimer";
 
 /** The rest row between sets: the time left as a clock under a line that
@@ -74,12 +81,12 @@ describe("CompactRestTimer", () => {
     expect(time.className).not.toMatch(/ds-display|italic/);
   });
 
-  it("gives −15 s, +15 s and End rest one shape", () => {
+  it("gives −15 s, +15 s and Skip rest one shape", () => {
     row(10, 90);
     const shapes = [
       "Remove 15 seconds of rest",
       "Add 15 seconds of rest",
-      "End rest",
+      "Skip rest",
     ].map((name) =>
       screen
         .getByRole("button", { name })
@@ -148,7 +155,7 @@ describe("CompactRestTimer", () => {
       screen.getByRole("button", { name: "Add 15 seconds of rest" })
     );
     expect(onExtend).toHaveBeenCalledWith(15);
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     expect(onStop).toHaveBeenCalled();
   });
 
@@ -159,16 +166,127 @@ describe("CompactRestTimer", () => {
     ).toBeNull();
   });
 
-  it("toggles quick rest presets when tapping the countdown and jumps in one tap", () => {
-    const { onExtend } = row(10, 90); // 80 s left
+  it("opens presets from the expanded clock without closing the timer", () => {
+    const onExtend = vi.fn();
+    const onRestart = vi.fn();
+    render(
+      <CompactRestTimer
+        seconds={10}
+        target={90}
+        onExtend={onExtend}
+        onRestart={onRestart}
+        onStop={vi.fn()}
+      />
+    );
     const trigger = screen.getByRole("button", {
       name: /Rest time remaining 1:20/i,
     });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(
+      screen.getByRole("button", { name: /Rest options and quick presets/ })
+    );
     fireEvent.click(screen.getByRole("button", { name: "3:00" }));
-    expect(onExtend).toHaveBeenCalledWith(100); // 180 - 80
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(onRestart).toHaveBeenCalledWith(180);
+    expect(onExtend).not.toHaveBeenCalled();
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
   });
+});
+
+const lockScreen = vi.hoisted(() => ({
+  tap: undefined as undefined | (() => void),
+}));
+vi.mock("@/lib/liftActivityLink", () => ({
+  listenForLiftTap: (onTap: () => void) => {
+    lockScreen.tap = onTap;
+    return () => {
+      lockScreen.tap = undefined;
+    };
+  },
+}));
+it("opens the paused dial from the Lock Screen but leaves an expired rest on the correct set", async () => {
+  const props = {
+    target: 90,
+    seconds: 22,
+    endsAt: Date.now() - 1000,
+    onStop: vi.fn(),
+    onExtend: vi.fn(),
+    onToggle: vi.fn(),
+  };
+  const view = render(<CompactRestTimer {...props} paused />);
+  act(() => lockScreen.tap?.());
+  const dial = within(screen.getByRole("dialog", { name: "Between sets" }));
+  expect(dial.getByRole("timer")).toHaveTextContent("1:08");
+  expect(dial.getByRole("button", { name: "Resume timer" })).toBeEnabled();
+  view.rerender(<CompactRestTimer {...props} />);
+  act(() => lockScreen.tap?.());
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(props.onStop).not.toHaveBeenCalled();
+  expect(props.onToggle).not.toHaveBeenCalled();
+});
+
+it("keeps exactly one lit stroke per remaining second for a 90-second rest", () => {
+  const renderAt = (left: number) => (
+    <CompactRestTimer
+      target={90}
+      seconds={90 - left}
+      onStop={vi.fn()}
+      onExtend={vi.fn()}
+      expandOnStart
+    />
+  );
+  const view = render(renderAt(90));
+  for (const left of [90, 68, 58, 55, 29, 1, 0]) {
+    view.rerender(renderAt(left));
+    const strokes = Array.from(
+      screen
+        .getByRole("dialog")
+        .querySelectorAll('path[stroke-linecap="round"]')
+    );
+    expect(strokes).toHaveLength(90);
+    expect(
+      strokes.filter(
+        (path) => path.getAttribute("stroke") !== "var(--ds-dial-track)"
+      )
+    ).toHaveLength(left);
+  }
+});
+
+it("restarts a completed rest without changing the saved set", () => {
+  const onRestart = vi.fn(),
+    onStop = vi.fn(),
+    onUndo = vi.fn();
+  render(
+    <CompactRestTimer
+      seconds={108}
+      target={90}
+      expandOnStart
+      onExtend={vi.fn()}
+      onStop={onStop}
+      onUndo={onUndo}
+      onRestart={onRestart}
+    />
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Restart rest" }));
+  expect(onRestart).toHaveBeenCalledOnce();
+  expect(onStop).not.toHaveBeenCalled();
+  expect(onUndo).not.toHaveBeenCalled();
+});
+
+it("resets from the expired compact bar without discarding the set", () => {
+  const onRestart = vi.fn();
+  const onStop = vi.fn();
+  render(
+    <CompactRestTimer
+      seconds={95}
+      target={90}
+      onExtend={vi.fn()}
+      onStop={onStop}
+      onRestart={onRestart}
+    />
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Reset rest" }));
+  expect(onRestart).toHaveBeenCalledOnce();
+  expect(onStop).not.toHaveBeenCalled();
 });

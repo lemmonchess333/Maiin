@@ -3,7 +3,8 @@ import { wholeWeeksBetween } from "@/lib/dateHelpers";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type { DatedRun, LayoffClass } from "./layoffDetection";
-import { planNewRunnerUntil } from "./newRunner";
+import { layAroundCarried } from "./carriedRun";
+import { planNewRunnerBuildFrom, planNewRunnerUntil } from "./newRunner";
 import {
   isRunPlanFromNewerBuild,
   raceAwaitsItsEnding,
@@ -15,6 +16,7 @@ import type {
   RunPlan,
   ScheduledRunDay,
 } from "./programTypes";
+import { keepPause, unpaused } from "./pausedRunWeek";
 import { rebuiltWeekFromToday } from "./racePlanContinuation";
 import { regenerateRollingPlan, rollingRunnerOf } from "./rollingWeek";
 import { recoveryRaceOf } from "./recoveryRace";
@@ -47,14 +49,40 @@ import { regenerateRacePlan, withRecoveryWeekKey } from "./weekRollover";
  * - a newer build's plan is kept as it is;
  * - anything else has no plan.
  * A day changed by hand keeps its session while that day still runs
- * (PR-F), and the week's days before today stay as they were (Run19).
+ * (PR-F), the week's days before today stay as they were (Run19), and a run
+ * already done stays on its day and is not asked for again
+ * (`rebuiltWeekFromToday`).
  *
  * Reset programme builds the runs here too: it restarts the lifts only,
  * and the run plan stays where it is, as a starter goal and a plan with no
  * race date always have (Run24 (3); owner, 1 December 2026).
  */
-export function layoutRunWeek(input: {
-  base: Pick<ProgramState, "runDays" | "runPlan"> | null | undefined;
+export function layoutRunWeek(
+  input: LayoutRunWeekInput
+): Pick<ProgramState, "runPlan"> & { runDays: ScheduledRunDay[] } {
+  // D2: a layout changed while something hurts, or ill, keeps the pause.
+  const pause = input.base?.runPlan?.pause;
+  // D4: Sunday's long run waits for no layout.
+  if (!pause)
+    return layAroundCarried(input.base?.runDays ?? [], input.today, (runDays) =>
+      laidRunWeek({ ...input, base: input.base && { ...input.base, runDays } })
+    );
+  return keepPause(
+    laidRunWeek({ ...input, base: input.base && unpaused(input.base) }),
+    pause,
+    {
+      from: input.today,
+      weekSchedule: input.weekSchedule,
+      previous: input.base?.runDays,
+    }
+  );
+}
+
+interface LayoutRunWeekInput {
+  base:
+    | Pick<ProgramState, "runDays" | "runPlan" | "manualCompletions">
+    | null
+    | undefined;
   profile: UserProfile;
   weekSchedule: ScheduleDay[];
   weeklyRunDays: number;
@@ -66,7 +94,13 @@ export function layoutRunWeek(input: {
   recentRuns: readonly DatedRun[] | null;
   /** Pgm6 knobs newer than `profile` (`RefreshRunScheduleOverrides`). */
   tuning?: RunTuning;
-}): { runDays: ScheduledRunDay[]; runPlan: RunPlan | undefined } {
+}
+
+/** The week laid again as the plan alone has it. */
+function laidRunWeek(input: LayoutRunWeekInput): {
+  runDays: ScheduledRunDay[];
+  runPlan: RunPlan | undefined;
+} {
   const { base, profile, weekSchedule, today, weekStart } = input;
   const plan = base?.runPlan;
 
@@ -78,6 +112,14 @@ export function layoutRunWeek(input: {
 
   let runDays: ScheduledRunDay[];
   let runPlan: RunPlan | undefined;
+  /** The plan's week again, or next week's where `plannedFrom` leaves this
+   *  one no run day. */
+  let lay:
+    | ((plannedFrom?: string) => {
+        runDays: ScheduledRunDay[];
+        runPlan: RunPlan;
+      })
+    | undefined;
   const rollingGoal = rollingGoalOf(base, profile);
   // Eng3 call 3 (L1): so is a week a goal with no race date waits on its
   // recovery for, the days after it ends included.
@@ -89,6 +131,7 @@ export function layoutRunWeek(input: {
       weekSchedule,
       weekStart,
       newRunnerUntil: planNewRunnerUntil(profile, plan),
+      newRunnerBuildFrom: planNewRunnerBuildFrom(plan),
       race: recoveryRaceOf(plan),
     });
     runPlan = withRecoveryWeekKey(plan, runDays, weekStart);
@@ -99,27 +142,31 @@ export function layoutRunWeek(input: {
     // dates.
     today <= profile.raceGoal.targetDate
   ) {
-    ({ runDays, runPlan } = regenerateRacePlan({
-      record: base ?? null,
-      recentLayoff: input.recentLayoff,
-      recentRuns: input.recentRuns,
-      profile,
-      tuning: input.tuning,
-      raceGoal: profile.raceGoal,
-      weekSchedule,
-      weeklyRunDays: input.weeklyRunDays,
-      currentDate: today,
-      weekStart,
-      carry: {
-        currentWeek: plan?.currentWeek,
-        totalWeeks: plan?.totalWeeks,
-        leadInWeek: plan?.leadInWeek,
-        blockInputs: plan?.blockInputs,
-        shortBase: plan?.shortBase,
-        startedOn: racePlanStartedOn(plan, today),
-        completedRaces: plan?.completedRaces,
-      },
-    }));
+    const { raceGoal } = profile;
+    lay = (plannedFrom) =>
+      regenerateRacePlan({
+        record: base ?? null,
+        recentLayoff: input.recentLayoff,
+        recentRuns: input.recentRuns,
+        profile,
+        tuning: input.tuning,
+        raceGoal,
+        weekSchedule,
+        weeklyRunDays: input.weeklyRunDays,
+        currentDate: today,
+        weekStart,
+        plannedFrom,
+        carry: {
+          currentWeek: plan?.currentWeek,
+          totalWeeks: plan?.totalWeeks,
+          leadInWeek: plan?.leadInWeek,
+          blockInputs: plan?.blockInputs,
+          shortBase: plan?.shortBase,
+          startedOn: racePlanStartedOn(plan, today),
+          completedRaces: plan?.completedRaces,
+        },
+      });
+    ({ runDays, runPlan } = lay());
   } else if (raceAwaitsItsEnding(plan, profile, today)) {
     runDays = base?.runDays ?? [];
     runPlan = plan;
@@ -131,28 +178,34 @@ export function layoutRunWeek(input: {
       stage: starter?.stage ?? 1,
       stageStartedWeek: starter?.stageStartedWeek ?? starter?.stageWeekKey,
       today,
-      prior: starter ? base?.runDays : undefined,
+      prior: starter ? { ...base, recentRuns: input.recentRuns } : undefined,
+      carry: starter,
     }));
   } else if (rollingGoal) {
     const from = plan?.rollingWeekKey ?? weekStart;
-    ({ runDays, runPlan } = regenerateRollingPlan({
-      record: base ?? null,
-      runner: rollingRunnerOf(profile, input.tuning),
-      goal: rollingGoal,
-      runWalk: plan?.runWalk,
-      qualityFrom: plan?.qualityFrom,
-      // One that waited on a recovery starts at its opening.
-      planWeek: waitsOnRecovery(plan)
-        ? 0
-        : (plan?.currentWeek ?? 0) +
-          Math.max(0, wholeWeeksBetween(from, weekStart)),
-      weekSchedule,
-      weeklyRunDays: input.weeklyRunDays,
-      currentDate: today,
-      weekStart,
-      recentLayoff: input.recentLayoff,
-      recentRuns: input.recentRuns,
-    }));
+    lay = (plannedFrom) =>
+      regenerateRollingPlan({
+        record: base ?? null,
+        runner: rollingRunnerOf(profile, input.tuning),
+        goal: rollingGoal,
+        runWalk: plan?.runWalk,
+        qualityFrom: plan?.qualityFrom,
+        // One that waited on a recovery starts at its opening.
+        planWeek: waitsOnRecovery(plan)
+          ? 0
+          : (plan?.currentWeek ?? 0) +
+            Math.max(0, wholeWeeksBetween(from, weekStart)),
+        // One made at the weekend starts next week, and its count with it.
+        fresh: from > weekStart,
+        weekSchedule,
+        weeklyRunDays: input.weeklyRunDays,
+        currentDate: today,
+        weekStart,
+        plannedFrom,
+        recentLayoff: input.recentLayoff,
+        recentRuns: input.recentRuns,
+      });
+    ({ runDays, runPlan } = lay());
   } else if (isRunPlanFromNewerBuild(plan)) {
     // This build can't rebuild it, and must not clear it.
     runDays = base?.runDays ?? [];
@@ -163,19 +216,33 @@ export function layoutRunWeek(input: {
     runPlan = undefined;
   }
 
-  runDays = runDays.map((day) => {
-    const kept = changedByHand.get(day.dayIndex);
-    return kept ? { ...day, userOverride: kept, templateId: kept } : day;
-  });
+  const withChanges = (days: readonly ScheduledRunDay[]) =>
+    days.map((day) => {
+      const kept = changedByHand.get(day.dayIndex);
+      return kept ? { ...day, userOverride: kept, templateId: kept } : day;
+    });
+  runDays = withChanges(runDays);
   // Run19: the layout changes the week from today. A starter's week was
   // built so (`starterWeekFrom`).
   if (runPlan && runPlan.mode !== "starter")
     runDays = rebuiltWeekFromToday(
-      base?.runDays ?? [],
+      { ...base, recentRuns: input.recentRuns },
       runDays,
       today,
-      weekStart
+      weekStart,
+      {
+        weekSchedule,
+        raceDate: runPlan.raceGoal?.targetDate,
+        comingBack: runPlan.comingBack,
+      }
     );
+  // A layout with none of its run days left this week, in a plan with none
+  // gone, starts on next week's runs, as its save does (`raceWeekFromToday`):
+  // a plan made on a Saturday lost its whole first week.
+  if (lay && runDays.length === 0) {
+    const next = lay(today);
+    return { runDays: withChanges(next.runDays), runPlan: next.runPlan };
+  }
   return { runDays, runPlan };
 }
 

@@ -55,8 +55,17 @@ vi.mock("@/hooks/useWorkouts", () => ({
 vi.mock("@/components/ExerciseFormContent", () => ({
   default: () => <div>Exercise guidance ready</div>,
 }));
+vi.mock("firebase/firestore");
+// Whoever is signed in can add to their own exercises, and to no one else's.
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  auth: { currentUser: { uid: "history-owner" } },
+}));
 import ExerciseHistory from "../ExerciseHistory";
 import { localDateString } from "@/lib/dateHelpers";
+import { AuthUidContext } from "@/lib/auth";
+import { createCustomExercise } from "@/lib/customExercises";
+import { categoryFigureUri } from "@/lib/muscleFigureSvg";
 
 /**
  * A session date inside the page's DEFAULT range pill.
@@ -78,7 +87,7 @@ const RECENT_SESSION_DATE = localDateString(
   new Date(Date.now() - 7 * 86_400_000)
 );
 
-function renderAt(name: string, tab?: "form") {
+function renderAt(name: string, tab?: "form", uid?: string) {
   return render(
     <MemoryRouter
       initialEntries={[
@@ -89,11 +98,23 @@ function renderAt(name: string, tab?: "form") {
       ]}
     >
       <Routes>
-        <Route path="/history/exercise/:name" element={<ExerciseHistory />} />
+        <Route
+          path="/history/exercise/:name"
+          element={
+            <AuthUidContext.Provider value={uid}>
+              <ExerciseHistory />
+            </AuthUidContext.Provider>
+          }
+        />
       </Routes>
     </MemoryRouter>
   );
 }
+
+/** The list at the foot of the page. The row under the chart is the chosen
+ *  session's own, and says the same of it. */
+const rows = () =>
+  within(screen.getByRole("region", { name: "Recent sessions" }));
 
 describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
   beforeEach(() => {
@@ -104,6 +125,65 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
   it("requests COMPLETE lifetime workout coverage (packet 16)", () => {
     renderAt("Bench Press");
     expect(workoutsMock.spy).toHaveBeenCalledWith({ coverage: "complete" });
+  });
+
+  it("uses a renamed lift's verified muscles only for the account that created it", () => {
+    const lift = createCustomExercise("history-owner", {
+      name: "Low cable pull",
+      category: "Back",
+      equipment: "Cable Machine",
+    });
+    expect(lift).not.toBeNull();
+    const name = "My old row";
+    workoutsMock.value = {
+      loading: false,
+      workouts: [
+        {
+          id: "w1",
+          date: RECENT_SESSION_DATE,
+          exercises: [
+            {
+              exerciseName: name,
+              exerciseId: lift?.id,
+              category: "Full Body",
+              sets: [{ weightKg: 30, reps: 8 }],
+            },
+          ],
+        },
+      ],
+    } as any;
+    const owner = renderAt(name, undefined, "history-owner");
+    const figure = 'img[src^="data:image/svg+xml"]';
+    expect(owner.container.querySelector(figure)).toHaveAttribute(
+      "src",
+      categoryFigureUri("Back")
+    );
+    owner.unmount();
+    const other = renderAt(name, undefined, "different-account");
+    expect(other.container.querySelector(figure)).toBeNull();
+  });
+
+  it("keeps released artwork for a catalogue lift logged under another name", () => {
+    workoutsMock.value = {
+      loading: false,
+      workouts: [
+        {
+          id: "w1",
+          date: RECENT_SESSION_DATE,
+          exercises: [
+            {
+              exerciseName: "Back Squat",
+              exerciseId: "squat",
+              sets: [{ weightKg: 60, reps: 8 }],
+            },
+          ],
+        },
+      ],
+    } as any;
+    const { container } = renderAt("Back Squat");
+    expect(
+      container.querySelector('img[src$="form-art/squat.webp"]')
+    ).toBeTruthy();
   });
 
   it("not-found: a name absent from logs AND the DB renders the hexagon EmptyState with a Browse-exercises action", () => {
@@ -191,9 +271,9 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
       ],
     } as any;
     renderAt("Plank");
-    expect(screen.getByText("Longest hold")).toBeInTheDocument();
-    expect(screen.getByText("45 s")).toBeInTheDocument();
-    expect(screen.getByText("45 s · 2 sets")).toBeInTheDocument();
+    expect(screen.getByText(/^Longest hold, /)).toBeInTheDocument();
+    expect(screen.getByTestId("exercise-figure")).toHaveTextContent(/^45 s$/);
+    expect(rows().getByText("2 sets · top 45 s")).toBeInTheDocument();
     expect(screen.queryByText("Bests by reps")).toBeNull();
   });
 
@@ -221,7 +301,7 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
       ],
     } as any;
     renderAt("Push-Ups");
-    expect(screen.getByText("10 reps · 2 sets")).toBeInTheDocument();
+    expect(rows().getByText("2 sets · top 10 reps")).toBeInTheDocument();
   });
 });
 
@@ -249,12 +329,12 @@ describe("ExerciseHistory — a session leads back to its workout", () => {
       workouts: [bench("w-morning", 60), bench("w-evening", 62.5)],
     } as any;
     renderAt("Bench Press");
-    const hrefs = screen
+    const hrefs = rows()
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"))
       .filter((href) => href?.startsWith("/workout/"));
     expect(hrefs.sort()).toEqual(["/workout/w-evening", "/workout/w-morning"]);
-    const morning = screen
+    const morning = rows()
       .getAllByRole("link")
       .find((link) => link.getAttribute("href") === "/workout/w-morning");
     expect(morning).toHaveTextContent("60 kg × 8");
@@ -279,7 +359,7 @@ describe("ExerciseHistory — one line a session", () => {
   });
 
   function row(id: string) {
-    const link = screen
+    const link = rows()
       .getAllByRole("link")
       .find((node) => node.getAttribute("href") === `/workout/${id}`);
     if (!link) throw new Error(`Missing session ${id}`);
@@ -297,7 +377,7 @@ describe("ExerciseHistory — one line a session", () => {
     } as any;
     renderAt("Bench Press");
     expect(
-      screen
+      rows()
         .getAllByRole("link")
         .map((link) => link.getAttribute("href"))
         .filter((href) => href?.startsWith("/workout/"))
@@ -327,9 +407,15 @@ describe("ExerciseHistory — one line a session", () => {
   });
 
   it.each([
-    ["Bench Press", undefined, 80, "3 × 80 kg × 8", "3 sets of 80 kg, 8 reps"],
-    ["Push-Ups", undefined, 0, "3 × 8 reps", "3 sets of 8 reps"],
-    ["Plank", "seconds", 0, "3 × 8 s", "3 sets of 8 seconds"],
+    [
+      "Bench Press",
+      undefined,
+      80,
+      "3 sets · 80 kg × 8",
+      "3 sets of 80 kg, 8 reps",
+    ],
+    ["Push-Ups", undefined, 0, "3 sets · 8 reps", "3 sets of 8 reps"],
+    ["Plank", "seconds", 0, "3 sets · 8 s", "3 sets of 8 seconds"],
   ])("says %s's equal sets once", (name, repUnit, weightKg, shown, spoken) => {
     const sets = Array.from({ length: 3 }, () => ({ weightKg, reps: 8 }));
     workoutsMock.value = {

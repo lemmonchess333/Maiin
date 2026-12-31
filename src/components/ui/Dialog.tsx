@@ -17,7 +17,9 @@
  *   - aria-describedby wired to the description (when description
  *     is provided)
  *   - Focus trap via useFocusTrap (Tab + Shift+Tab wrap, focus
- *     restored to the previously-focused element on close)
+ *     restored to the previously-focused element on close). Words
+ *     taller than the screen open at their first line, not at the
+ *     buttons under them
  *   - Escape key dismisses (closeOnEscape, default true)
  *   - Backdrop click dismisses (closeOnBackdrop, default true)
  *   - Body scroll locked while open (set body overflow=hidden,
@@ -46,7 +48,13 @@ import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
-import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
+import { isCovered } from "@/lib/focusPlace";
+import {
+  DURATION_FAST,
+  EASE_OUT,
+  EASE_DRAWER,
+  SPRING_SNAP,
+} from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type DialogSize = "sm" | "md" | "lg";
@@ -82,6 +90,8 @@ interface DialogProps {
    *  sheet/drawer that already occupies the default z-50 layer. Pair
    *  with a matching z override on `className` for the panel. */
   overlayClassName?: string;
+  /** A full-screen panel can reveal from the measured bounds of its trigger. */
+  revealFrom?: string;
   /** Surface tone. "dark" forces a dark panel + light title/description text
    *  regardless of app theme — for always-dark surfaces like the run flow.
    *  Default "light" (bg-card, themed text). */
@@ -94,7 +104,7 @@ interface DialogProps {
 }
 
 const SIZE_CLASSES: Record<DialogSize, string> = {
-  sm: "w-[min(320px,calc(100vw-48px))]",
+  sm: "w-[min(345px,calc(100vw-48px))]",
   md: "w-[min(440px,calc(100vw-32px))]",
   lg: "w-[min(560px,calc(100vw-32px))]",
 };
@@ -125,6 +135,7 @@ export function Dialog({
   role = "dialog",
   className,
   overlayClassName,
+  revealFrom,
   tone = "light",
   position = "center",
   children,
@@ -143,7 +154,7 @@ export function Dialog({
     if (closeOnEscape) onClose();
   });
 
-  const ref = useFocusTrap<HTMLDivElement>(open);
+  const ref = useFocusTrap<HTMLDivElement>(open, "read");
 
   // Escape handler. `onClose` wrapped in useEffectEvent so the
   // effect doesn't resubscribe on every parent render that gives us
@@ -153,11 +164,12 @@ export function Dialog({
   useEffect(() => {
     if (!open || !closeOnEscape) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") escapeOnClose();
+      // The key is for whatever is open over this one, if anything is.
+      if (e.key === "Escape" && !isCovered(ref.current)) escapeOnClose();
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [open, closeOnEscape]);
+  }, [open, closeOnEscape, ref]);
 
   // Body scroll lock. Preserve and restore the previous overflow
   // value so we don't fight with other components that also lock
@@ -178,7 +190,8 @@ export function Dialog({
         <>
           <m.div
             className={cn(
-              "fixed inset-0 z-50 pointer-events-auto bg-black/45 backdrop-blur-[6px] transparency-reduce:backdrop-blur-none transparency-reduce:bg-black/60",
+              "fixed inset-0 z-50 pointer-events-auto",
+              tone === "dark" ? "bg-black/45" : "bg-black/30 dark:bg-black/45",
               overlayClassName
             )}
             role="presentation"
@@ -199,8 +212,10 @@ export function Dialog({
             aria-modal="true"
             aria-labelledby={titleId}
             aria-describedby={descId}
+            tabIndex={-1}
             className={cn(
-              "fixed z-50 pointer-events-auto",
+              // Focused only to be read from the top, which needs no ring.
+              "fixed z-50 pointer-events-auto outline-none!",
               POSITION_CLASSES[position],
               "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl p-5 dialog-surface",
               TONE_PANEL[tone],
@@ -217,16 +232,37 @@ export function Dialog({
                   }
                 : undefined
             }
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96 }}
+            initial={
+              reducedMotion
+                ? false
+                : revealFrom
+                  ? { clipPath: revealFrom }
+                  : { opacity: 0, scale: 0.94 }
+            }
+            animate={
+              revealFrom && !reducedMotion
+                ? { clipPath: "inset(0px 0px 0px 0px round 0px)" }
+                : { opacity: 1, scale: 1 }
+            }
+            exit={
+              reducedMotion
+                ? undefined
+                : revealFrom
+                  ? {
+                      clipPath: revealFrom,
+                      transition: { duration: 0.38, ease: EASE_OUT },
+                    }
+                  : { opacity: 0, scale: 0.96 }
+            }
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : {
-                    ...SPRING_SNAP,
-                    opacity: { duration: DURATION_FAST, ease: EASE_OUT },
-                  }
+                : revealFrom
+                  ? { duration: 0.46, ease: EASE_DRAWER }
+                  : {
+                      ...SPRING_SNAP,
+                      opacity: { duration: DURATION_FAST, ease: EASE_OUT },
+                    }
             }
           >
             {closeButton ? (

@@ -3,9 +3,10 @@
  *
  *  - `weekRoleNote`: concise 1-line coaching context for any scrubbed week on
  *    `PlanShapeChart` (race week, taper trim, lighter/step-back trough, build).
- *  - `buildWeekRhythm`: maps `WorkspaceDay[]` into a 7-day hybrid choreography
- *    strip with relative lift/run loads, completion flags, double-day markers,
- *    and a calm 1-line leg-spacing / hybrid balance insight.
+ *  - `buildWeekRhythm`: maps `WorkspaceDay[]` into the week's relative
+ *    lift/run loads, completion flags, double-day markers, and a calm 1-line
+ *    leg-spacing / hybrid balance insight. `/program/plan` says the insight
+ *    when it is a warning.
  *  - `buildMoveRunPreview`: projects the 7-day week rhythm when moving a
  *    scheduled run to a candidate weekday in `MoveRunSheet`.
  *
@@ -17,6 +18,12 @@ import type {
 } from "@/features/program/planShapeLayout";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import { parseLocalDate, weekPosition } from "@/lib/dateHelpers";
+import { getScheduledRunStatus, isNotThisWeek } from "@/lib/scheduledRunStatus";
+import {
+  isDemandingScheduledRun,
+  isLongScheduledRun,
+  runTypeOnTheDay,
+} from "@/lib/runSpacing";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type {
   WorkspaceActivity,
@@ -24,13 +31,11 @@ import type {
 } from "@/lib/trainingPlanWorkspace";
 import { formatShortWeekday } from "@/utils/formatters";
 
-const HARD_RUN_TYPES = new Set(["tempo", "intervals", "long", "race"]);
-
 /** Relative visual weight (0..1) of a planned/completed activity for the
  *  7-day choreography capsules. */
 function activityWeight(activity: WorkspaceActivity): number {
   if (activity.kind === "lift") return 0.68;
-  const t = activity.runDay?.type;
+  const t = activity.runDay && runTypeOnTheDay(activity.runDay);
   if (t === "race" || t === "long") return 1;
   if (t === "tempo" || t === "intervals") return 0.76;
   return 0.46;
@@ -38,7 +43,11 @@ function activityWeight(activity: WorkspaceActivity): number {
 
 function isHardRunActivity(activity: WorkspaceActivity): boolean {
   if (activity.kind !== "run") return false;
-  return Boolean(activity.runDay && HARD_RUN_TYPES.has(activity.runDay.type));
+  return (
+    !!activity.runDay &&
+    (isDemandingScheduledRun(activity.runDay) ||
+      isLongScheduledRun(activity.runDay))
+  );
 }
 
 export interface WeekRhythmDay {
@@ -86,6 +95,7 @@ export function weekRoleNote(
     | "lighter"
     | "runStepBack"
     | "returnNote"
+    | "easing"
     | "liftSessions"
     | "runs"
     | "longKm"
@@ -93,6 +103,8 @@ export function weekRoleNote(
 ): string | null {
   const hasLift = week.liftSessions > 0;
   const hasRun = week.runs > 0;
+  // The week off after a marathon has no run, and says why.
+  if (week.returnNote && week.easing) return week.returnNote;
   if (!hasLift && !hasRun) return null;
 
   if (week.raceWeek || week.phase === "race") {
@@ -122,29 +134,33 @@ export function weekRoleNote(
   if (week.runStepBack && hasRun) {
     return hasLift
       ? "Run step-back week: mileage eases slightly while strength holds steady."
-      : "Step-back week: mileage eases slightly to absorb recent aerobic load.";
+      : "Step-back week: less running than last week, so your legs recover.";
   }
 
   if (week.phase === "build") {
     return hasLift && hasRun
-      ? "Build week: endurance volume climbs while compound strength holds steady."
-      : "Build week: key race-specific workouts and aerobic volume climb.";
+      ? "Build week: more running while your lifting holds steady."
+      : "Build week: more running, and the runs that prepare you for race day.";
   }
 
   if (week.phase === "base") {
     return hasLift && hasRun
-      ? "Base week: steady lifting rhythm paired with aerobic mileage."
-      : "Base week: building consistent aerobic foundation.";
+      ? "Base week: steady lifting and mostly easy running."
+      : "Base week: mostly easy running, so you can run further.";
   }
 
   if (outline.kind === "rolling") {
     return hasLift && hasRun
       ? "Balanced hybrid week across strength and running."
-      : "Steady aerobic progression inside your 4-week cycle.";
+      : "Your running builds a little through each 4-week cycle.";
   }
 
   return "Progressive strength week inside your 4-week cycle.";
 }
+
+/** A run taken out of a crowded week is not on its day any more (D1). */
+const inTheWeek = (activity: WorkspaceActivity) =>
+  activity.completed || !activity.runDay || !isNotThisWeek(activity.runDay);
 
 /**
  * Builds the 7-day Mon–Sun hybrid choreography strip model and a calm 1-line
@@ -156,7 +172,7 @@ export function buildWeekRhythm(
   const raw = days.map((day) => {
     const active = day.beforeStart
       ? []
-      : day.activities.filter((a) => !a.notDone);
+      : day.activities.filter((a) => !a.notDone && inTheWeek(a));
     const lifts = active.filter((a) => a.kind === "lift");
     const runs = active.filter((a) => a.kind === "run");
     const liftLoad = lifts.reduce((sum, a) => sum + activityWeight(a), 0);
@@ -168,6 +184,7 @@ export function buildWeekRhythm(
     const runDone = hasRun && runs.every((a) => a.completed);
     const allDone = !isRest && active.every((a) => a.completed);
     const hasHardRun = runs.some(isHardRunActivity);
+    const legsToDo = lifts.some((a) => a.loadsLegs && !a.completed);
     const parsed = parseLocalDate(day.dateKey);
 
     return {
@@ -185,6 +202,7 @@ export function buildWeekRhythm(
       runDone,
       allDone,
       hasHardRun,
+      legsToDo,
       liftLoad,
       runLoad,
     };
@@ -218,7 +236,11 @@ export function buildWeekRhythm(
   // a lift and a run on one Tuesday read as "separate days", and its own
   // day as a recovery day.
   const kindsOn = (day: WorkspaceDay) =>
-    new Set(day.beforeStart ? [] : day.activities.map((a) => a.kind));
+    new Set(
+      day.beforeStart
+        ? []
+        : day.activities.filter(inTheWeek).map((activity) => activity.kind)
+    );
   const spacingInsight = computeSpacingInsight(
     rhythmDays,
     hasAnyLift,
@@ -227,6 +249,10 @@ export function buildWeekRhythm(
       clearDays: days.filter((d) => !d.beforeStart && kindsOn(d).size === 0)
         .length,
       separate: days.every((d) => kindsOn(d).size < 2),
+      legs: raw.map((d) => d.legsToDo),
+      legsAfterRun: raw.some(
+        (d, i) => d.isToday && d.legsToDo && days[i].hardRunYesterday
+      ),
     }
   );
 
@@ -247,16 +273,26 @@ function computeSpacingInsight(
     clearDays: number;
     /** No day held both a lift and a run. */
     separate: boolean;
+    legs: readonly boolean[];
+    legsAfterRun: boolean;
   }
 ): WeekSpacingInsight | null {
   if (!hasAnyLift && !hasAnyRun) return null;
 
-  // Back-to-back demanding runs check (highest priority warning).
+  // A real effort followed by leg work today comes before advice
+  // about the rest of the week. A plan alone can't tell us it happened.
+  if (planned.legsAfterRun)
+    return {
+      tone: "warn",
+      text: "You ran hard yesterday. You can take today’s leg workout easier.",
+    };
+
+  // Back-to-back demanding runs.
   for (let i = 0; i < days.length - 1; i++) {
     if (days[i].hasHardRun && days[i + 1].hasHardRun) {
       return {
         tone: "warn",
-        text: `Demanding runs sit back-to-back (${days[i].shortLabel} and ${days[i + 1].shortLabel}) — moving one leaves fresher legs.`,
+        text: `Demanding runs are on days in a row (${days[i].shortLabel} and ${days[i + 1].shortLabel}). Moving one leaves fresher legs.`,
       };
     }
   }
@@ -264,6 +300,26 @@ function computeSpacingInsight(
   const restCount = planned.clearDays;
 
   if (hasAnyLift && hasAnyRun) {
+    for (const [i, day] of days.entries()) {
+      if (!planned.legs[i]) continue;
+      if (day.hasHardRun)
+        return {
+          tone: "warn",
+          text: `${day.shortLabel} has a hard run and a leg workout. Leave time to recover between them.`,
+        };
+      const next = days[i + 1];
+      if (next?.hasHardRun && !next.runDone)
+        return {
+          tone: "warn",
+          text: `${day.shortLabel} works your legs before ${next.shortLabel}’s hard run. Keep the lift lighter if you need to.`,
+        };
+      const previous = days[i - 1];
+      if (previous?.hasHardRun && !previous.runDone)
+        return {
+          tone: "warn",
+          text: `${previous.shortLabel}’s hard run comes just before ${day.shortLabel}’s leg workout. Go lighter if you need to.`,
+        };
+    }
     const stackedHard = days.find((d) => d.hasLift && d.hasHardRun);
     if (stackedHard) {
       const nextDay = days[days.indexOf(stackedHard) + 1];
@@ -275,7 +331,7 @@ function computeSpacingInsight(
       }
       return {
         tone: "hybrid",
-        text: `${stackedHard.shortLabel} shares a demanding run and a lift — keep effort steady and refuel between sessions.`,
+        text: `${stackedHard.shortLabel} shares a demanding run and a lift. Keep the effort steady and eat between them.`,
       };
     }
 
@@ -369,6 +425,18 @@ export function buildMoveRunPreview(
   const otherRunDays = new Set(
     allRuns.filter((r) => r.id !== source?.id).map((r) => r.dayIndex)
   );
+  // D4: a run on the day it moves to takes the day it leaves.
+  if (
+    source &&
+    targetDayIndex !== null &&
+    allRuns.some(
+      (r) =>
+        r.id !== source.id &&
+        r.dayIndex === targetDayIndex &&
+        getScheduledRunStatus(r) === "planned"
+    )
+  )
+    otherRunDays.add(source.dayIndex);
   const effectiveTarget = targetDayIndex ?? source?.dayIndex ?? null;
 
   return ordered

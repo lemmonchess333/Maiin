@@ -181,7 +181,9 @@ describe("Food: the pantry's events carry no food name", () => {
   it("tapping a saved food sends the tap and where the row came from", async () => {
     renderFood();
     fireEvent.focus(screen.getByLabelText("What did you eat"));
-    fireEvent.click(screen.getByRole("button", { name: /^Chicken and rice/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Log Chicken and rice" })
+    );
     await waitFor(() => expect(api.createMealEntry).toHaveBeenCalled());
 
     const taps = pantryEvents().filter(
@@ -203,7 +205,7 @@ describe("Food: the pantry's events carry no food name", () => {
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: "chick" } });
     fireEvent.click(
-      await screen.findByRole("button", { name: /^Chicken and rice/ })
+      await screen.findByRole("button", { name: "Log Chicken and rice" })
     );
     await waitFor(() => expect(api.createMealEntry).toHaveBeenCalled());
 

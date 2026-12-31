@@ -55,7 +55,7 @@ export default function PulseLine() {
       </span>
       <span>
         Today:{" "}
-        <span className="font-mono tabular-nums font-semibold text-foreground">
+        <span className="font-semibold text-foreground">
           {sessions.toLocaleString()}
         </span>{" "}
         sessions on Tropos

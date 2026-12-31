@@ -6,6 +6,7 @@
  * it, and nothing reaches Firestore before an account exists.
  */
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -41,6 +42,7 @@ import {
 } from "@/lib/setupSave";
 import {
   HEALTH_CONSENT_COPY,
+  HEALTH_DATA_CONSENT_VERSION,
   HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY,
 } from "@/lib/healthConsent";
 import { loadWordFilter } from "@/lib/wordFilter";
@@ -78,7 +80,15 @@ vi.mock("@/lib/auth", () => ({
   }),
   hasSignedInOnThisDevice: () => false,
 }));
-vi.mock("@/lib/firebase", () => ({ db: {}, functions: {} }));
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  functions: {},
+  auth: {
+    get currentUser() {
+      return h.user;
+    },
+  },
+}));
 vi.mock("firebase/firestore");
 vi.mock("firebase/functions", () => ({ httpsCallable: () => h.complete }));
 vi.mock("@/lib/firestoreWrite", () => ({
@@ -116,7 +126,7 @@ const review: OnboardingDraft = {
   bodyAnswered: true,
   displayName: "Robin",
   trainingActivity: "lifting",
-  healthConsentVersion: 1,
+  healthConsentVersion: HEALTH_DATA_CONSENT_VERSION,
 };
 
 function Route() {
@@ -160,9 +170,17 @@ function later(ms: number) {
 const agreementHeading = () =>
   screen.queryByRole("heading", { name: SETUP.healthDetails, level: 1 });
 
-/** Signed out at the review, picked up cold: the agreement is asked again
- *  and given, the review comes back, and its Continue opens Save your
- *  plan, whose ways in are their own chunk. */
+// Wait for the actual lazy account chunk before looking for its controls.
+// Its first import can take longer than the DOM polling timeout in CI.
+async function expectAccountOptions() {
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  await screen.findByRole("button", { name: SAVE_PLAN.apple });
+}
+
+/** Signed out at the review, picked up cold, the agreement is asked again
+ *  and given before Save my plan opens the account options. */
 async function openSaveYourPlan() {
   saveSignedOutDraft(review);
   open();
@@ -171,7 +189,7 @@ async function openSaveYourPlan() {
   expect(
     screen.getByRole("heading", { name: SAVE_PLAN.heading, level: 1 })
   ).toBeInTheDocument();
-  await screen.findByRole("button", { name: SAVE_PLAN.apple });
+  await expectAccountOptions();
 }
 
 beforeAll(async () => {
@@ -197,7 +215,7 @@ describe("setup before there is an account", () => {
   it("keeps the answers on the phone, through a reload, and sends nothing", () => {
     open();
     fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
-    fireEvent.click(screen.getByRole("button", { name: SETUP.continue }));
+    expect(screen.getByRole("button", { name: SETUP.continue })).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
     fireEvent.click(screen.getByRole("button", { name: SETUP.continue }));
     expect(loadSignedOutDraft(ONBOARDING_MAX_STEP)).toMatchObject({
@@ -277,7 +295,7 @@ describe("the agreement, on answers picked up cold", () => {
       screen.getByRole("button", { name: SETUP.saveNext })
     ).toBeInTheDocument();
     expect(loadSignedOutDraft(ONBOARDING_MAX_STEP)?.healthConsentVersion).toBe(
-      1
+      HEALTH_DATA_CONSENT_VERSION
     );
   });
 
@@ -362,14 +380,17 @@ describe("Save your plan", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: SETUP.agreeHealth }));
     const cover = (heading: HTMLElement) =>
-      heading.parentElement?.querySelector("img")?.getAttribute("src");
+      heading
+        .closest(".reveal-hero")
+        ?.querySelector("img")
+        ?.getAttribute("src");
     const reviewCover = cover(screen.getByRole("heading", { level: 1 }));
     expect(reviewCover).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: SETUP.saveNext }));
     expect(
       cover(screen.getByRole("heading", { name: SAVE_PLAN.heading, level: 1 }))
     ).toBe(reviewCover);
-    await screen.findByRole("button", { name: SAVE_PLAN.apple });
+    await expectAccountOptions();
   });
 
   it("opens from the review in its place, and Back returns to it", async () => {
@@ -377,8 +398,7 @@ describe("Save your plan", () => {
     expect(screen.getByText(SAVE_PLAN_COPY.lead)).toBeInTheDocument();
     expect(h.complete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    // Signed out, the review's button is Continue: the plan comes after
-    // the account.
+    // The review offers Save my plan before account creation.
     expect(
       screen.getByRole("button", { name: SETUP.saveNext })
     ).toBeInTheDocument();
@@ -460,7 +480,9 @@ describe("once the account exists", () => {
         weightKg: 64,
         birthYear: 1994,
       });
-      expect(payload.healthDataConsent).toEqual({ version: 1 });
+      expect(payload.healthDataConsent).toEqual({
+        version: HEALTH_DATA_CONSENT_VERSION,
+      });
       // The review's email answer came across the sign-in.
       expect(payload.emailOptIn).toBe(true);
       await waitFor(() =>

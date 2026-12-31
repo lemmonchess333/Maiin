@@ -3,6 +3,8 @@ import {
   USAGE_ANALYTICS_OFF_NOTICE,
   USAGE_ANALYTICS_TURN_OFF,
 } from "@/lib/usageAnalytics";
+import { LIT_PAGE_INK } from "@/components/auth/inlineLink";
+import { cn } from "@/lib/utils";
 
 /**
  * The analytics line on the health-details agreement (owner, 23 November
@@ -17,7 +19,8 @@ import {
  * Turn off is a link inside the sentence, so it is a bare button in the
  * house link style rather than the Button primitive's block. Its 44 px
  * target comes from vertical padding taken back by a negative margin, so
- * the line keeps its height.
+ * the line keeps its height. More of it is above than below: setup's I agree
+ * is 8 px under the line, and a tap on it must not turn analytics off.
  */
 export default function AnalyticsNotice({
   off,
@@ -41,7 +44,10 @@ export default function AnalyticsNotice({
         type="button"
         onClick={onTurnOff}
         disabled={disabled}
-        className="inline-block min-w-11 py-3 -my-3 text-center font-medium link-inline hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm disabled:opacity-50"
+        className={cn(
+          "inline-block min-w-11 pt-4 -mt-4 pb-2 -mb-2 text-center font-medium link-inline hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm disabled:opacity-50",
+          LIT_PAGE_INK
+        )}
       >
         {USAGE_ANALYTICS_TURN_OFF}
       </button>

@@ -13,14 +13,14 @@ export const TOGETHER_STACK = "space-y-8";
 /** A section: its heading, then its cards. */
 export const TOGETHER_SECTION = "space-y-3";
 
-/** This week above the league: the weekly card, then the challenges the
- *  person joined and any that have just ended. One box with a section's
+/** This week: the weekly card, then the challenges the person joined and
+ *  any that have just ended. One box with a section's
  *  own gap, so its height can be held while they are read. */
 export const WEEK_TOP = "flex flex-col gap-3";
 
 /** The weekly challenge's card. */
 export const WEEKLY_CARD = "rounded-2xl bg-card surface-flat overflow-hidden";
-export const WEEKLY_BODY = "p-4";
+export const WEEKLY_BODY = "p-[16px]";
 /** The words above the card's action. The icon and its gap in px, so
  *  larger text keeps the room for the words. */
 export const WEEKLY_WORDS_ROW = "flex items-start gap-[12px] mb-3";
@@ -29,7 +29,7 @@ export const WEEKLY_WORDS_ROW = "flex items-start gap-[12px] mb-3";
  *  bar that holds its place has to at 2× text. */
 export const WEEKLY_LINE_UNDER_BAND = "min-w-0 text-sm leading-snug pt-2";
 
-/** The medal band at a challenge card's head. */
+/** The medal band at the challenge card's head. */
 export const BAND = "relative overflow-hidden border-b border-border/50";
 export const BAND_ROW =
   "relative flex flex-wrap items-center gap-x-[16px] gap-y-2 p-[16px]";

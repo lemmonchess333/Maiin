@@ -1,17 +1,40 @@
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { recentRunningContext } from "@/lib/recentRunningContext";
-import { LONGEST_RECENT_RUN_DAYS } from "@/features/program/layoffDetection";
+import type { RacedPlan } from "@/features/program/afterRace";
+import type { RunPlan } from "@/features/program/programTypes";
+import type { RunningBaseline } from "@/features/program/runningBaseline";
+import {
+  baselineFromRecentRunning,
+  usualRunningSource,
+} from "@/features/program/runningStartDraft";
+import { USUAL_RUNNING_DAYS } from "@/features/program/usualRunning";
+import { localDateString } from "@/lib/dateHelpers";
 import Button from "@/components/ui/Button";
 
 export default function RecentRunningContext({
   onUse,
+  plan = null,
+  programme = null,
+  experience = "building",
 }: {
-  onUse?: (context: ReturnType<typeof recentRunningContext>) => void;
+  /** Take the starting point the recorded runs give. */
+  onUse?: (start: RunningBaseline) => void;
+  /** The run plan they are on: its race's taper and recovery are not a
+   *  usual week. */
+  plan?: RunPlan | null;
+  /** The programme that plan is in: whether its race was run. */
+  programme?: RacedPlan | null;
+  experience?: RunningBaseline["experience"];
 } = {}) {
-  const { runs, loading, failed, refresh } = useRunningStats(
-    LONGEST_RECENT_RUN_DAYS
+  const { runs, loading, failed, refresh } =
+    useRunningStats(USUAL_RUNNING_DAYS);
+  const now = new Date();
+  const context = recentRunningContext(runs, now, plan, programme);
+  const start = baselineFromRecentRunning(
+    context,
+    localDateString(now),
+    experience
   );
-  const context = recentRunningContext(runs, new Date());
   return (
     /* The house disclosure's +/− (PurposeDisclosure). A flex summary loses
        the browser's own triangle, so with no marker of its own "Recent
@@ -33,35 +56,27 @@ export default function RecentRunningContext({
               Try again
             </Button>
           </>
-        ) : context.count === 0 ? (
+        ) : start === null ? (
           <p>
             No eligible runs are recorded here in the last four weeks. That does
             not tell us how much you have run elsewhere.
           </p>
         ) : (
           <>
+            <p>{usualRunningSource(context)}</p>
             <p>
-              Recorded in the last four weeks:{" "}
-              <span className="font-mono tabular-nums">{context.count}</span>{" "}
-              runs across{" "}
+              About{" "}
               <span className="font-mono tabular-nums">
-                {context.activeWeeks}
+                {start.weeklyMinutes}
               </span>{" "}
-              weeks.
-            </p>
-            <p>
-              Average:{" "}
+              min in a week with your longest run,{" "}
               <span className="font-mono tabular-nums">
-                {Math.round(context.averageWeeklyMinutes)}
-              </span>{" "}
-              min per week. Longest run in the last 30 days:{" "}
-              <span className="font-mono tabular-nums">
-                {Math.round(context.longestMinutes)}
+                {start.longestRunMinutes}
               </span>{" "}
               min.
             </p>
             {onUse && (
-              <Button variant="outline" onClick={() => onUse(context)}>
+              <Button variant="outline" onClick={() => onUse(start)}>
                 Use these numbers in my draft
               </Button>
             )}

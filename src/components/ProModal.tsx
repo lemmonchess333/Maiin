@@ -29,6 +29,7 @@
  *      one implementation for ProModal and Upgrade.tsx so they
  *      can't diverge on loading / error / auth handling.
  */
+import { keepHyphens } from "@/utils/formatters";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import {
@@ -54,7 +55,6 @@ import { X } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
-import StepDetails from "@/components/StepDetails";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import PlanPricesPending from "@/components/paywall/PlanPricesPending";
 import PlanPicker from "@/components/paywall/PlanPicker";
@@ -91,8 +91,14 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
     setSyncedInitialPlan(initialPlan);
     if (initialPlan) setSelectedPlan(initialPlan);
   }
-  const { loading, error, notice, startCheckout, requiresSignIn } =
-    useProCheckout();
+  const {
+    loading,
+    error,
+    notice,
+    startCheckout,
+    sayNotRestored,
+    requiresSignIn,
+  } = useProCheckout();
   const { user, profile } = useAuth();
   const { isPro } = useSubscription();
   const wasProRef = useRef(isPro);
@@ -208,8 +214,8 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
     if (result.success) {
       toast.success("Purchases restored");
       onClose();
-    } else if (result.error) {
-      toast.error(result.error);
+    } else {
+      sayNotRestored(result);
     }
   };
 
@@ -238,7 +244,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
       {/* The gutter is the wrapper's; the three parts run edge to edge and
           keep it inside, so the footer's line and the scroll reach the
           sheet's sides. */}
-      <div className="@container flex min-h-0 flex-1 flex-col px-5">
+      <div className="@container flex min-h-0 flex-1 flex-col px-5 compact-type">
         {/* Header strip — visual drag handle + close X, as tall as the X at
           every size, so what scrolls under it stops below. hideHeader on
           the primitive lets us own this layout; BottomSheet emits a
@@ -268,11 +274,11 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
           <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-4 @max-[15em]:overflow-visible">
             <div className="space-y-2 pr-8">
               <p className="text-xs font-semibold text-primary">Tropos Pro</p>
-              <h2 className="text-h2 font-extrabold leading-tight tracking-tight text-foreground text-balance">
+              <h2 className="text-h2 font-extrabold text-foreground text-balance">
                 {title}
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                {words.sub}
+                {keepHyphens(words.sub)}
               </p>
             </div>
 
@@ -358,7 +364,6 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
                   platform={platform}
                   withTrial={withTrial}
                 />
-                <StepDetails failed={!!error} waiting={loading} />
               </>
             ) : onSale ? null : (
               <Button size="lg" variant="secondary" fullWidth onClick={onClose}>

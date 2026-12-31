@@ -42,7 +42,8 @@ import {
 } from "@/lib/dateHelpers";
 import { isRaceRestDay } from "@/features/program/raceRest";
 import { legSets } from "@/features/program/legSets";
-import { isLongScheduledRun } from "@/lib/runSpacing";
+import { countedHardRun } from "@/lib/hybridGuidance";
+import { isDemandingScheduledRun, isLongScheduledRun } from "@/lib/runSpacing";
 import { beforeStart, startDayKey } from "@/lib/startDay";
 import { weekScheduleFor } from "@/lib/trainingResolver";
 import { trainingWeek } from "@/lib/trainingWeek";
@@ -313,10 +314,8 @@ function check(day: ObservedDay, tally: Tally): string[] {
     .concat(w.stillToDo)
     .map((l) => l.index!);
   const order = cursorSequence(day);
-  /* Eng1 call 3: the one way the laid order leaves the cursor's is a leg
-     day that slid onto a long run's eve giving the day to a lighter lift
-     waiting behind it, so every lift laid ahead of one the cursor puts
-     first sits on a long run's eve with fewer leg sets. */
+  // Only a delayed leg day can yield, and only on a demanding run
+  // or the eve of a long run. Neither manual nor race placement may move.
   const longRunEves = new Set(
     w.days
       .filter((d) =>
@@ -342,12 +341,29 @@ function check(day: ObservedDay, tally: Tally): string[] {
       .filter((later) => (rank.get(later) ?? 0) < (rank.get(l.index!) ?? 0));
     if (jumped.length === 0) return;
     const legs = legSets(state.workouts[l.index!]);
+    const hardOnDay = state.runDays?.some(
+      (run) =>
+        run.date === l.date &&
+        (isDemandingScheduledRun(run) || isLongScheduledRun(run))
+    );
     if (
-      !longRunEves.has(l.date!) ||
+      typeof state.nextWorkoutOverride === "number" ||
+      (state.raceWeek && state.raceWeek !== "build") ||
+      (!longRunEves.has(l.date!) &&
+        !hardOnDay &&
+        !(
+          l.date === date &&
+          runs.some(
+            (run) =>
+              run.day ===
+                localDateString(addLocalDays(parseLocalDate(date), -1)) &&
+              countedHardRun(run)
+          )
+        )) ||
       jumped.some((j) => legSets(state.workouts[j]) <= legs)
     )
       fail(
-        `lifts to do laid ${laid.join()}, the cursor's order ${order.join()}: ${String(l.index)} on ${l.date} is no long run's eve give-way`
+        `lifts to do laid ${laid.join()}, the cursor's order ${order.join()}: ${String(l.index)} on ${l.date} is no valid give-way for a run`
       );
   });
   // One lift of the plan to do per day.
@@ -371,7 +387,7 @@ function check(day: ObservedDay, tally: Tally): string[] {
   }
 
   // Train's "Up next", by the week's own rule (Eng1 call 3).
-  const up = nextPlanLiftIndex(state, profile, date, workouts);
+  const up = nextPlanLiftIndex(state, profile, date, workouts, runs);
   if ((w.next?.index ?? -1) !== up)
     fail(
       `the layout's next is ${String(w.next?.index)}, Train's ${String(up)}`
@@ -513,14 +529,61 @@ function season(
   tally: Tally
 ): string[] {
   const failures: string[] = [];
+  // This six-lift, six-run plan used to offer a squat or deadlift
+  // on eight of the owner's fast Wednesdays, even with an upper day free.
+  const fastWednesdays: string[] = [];
+  const longSundays: string[] = [];
+  const legs = new Set<string>();
   simulateLiftSeason(persona, {
     weeks,
     seed,
     observeDay: (day) => {
       tally.days++;
       failures.push(...check(day, tally));
+      if (persona !== OWNER_MARATHON || day.moment !== "morning") return;
+      const run = day.state.runDays?.find((r) => r.date === day.date);
+      if (
+        run?.dayIndex === 3 &&
+        isDemandingScheduledRun(run) &&
+        (run.type === "tempo" || run.type === "intervals")
+      ) {
+        fastWednesdays.push(day.date);
+      }
+      if (run?.dayIndex === 0 && isLongScheduledRun(run))
+        longSundays.push(day.date);
+      const weekday = parseLocalDate(day.date).getDay();
+      const kind = day.profile.weekSchedule?.find(
+        (s) => s.day === weekday
+      )?.type;
+      if (kind !== "both" && kind !== "lift") return;
+      const i = nextPlanLiftIndex(
+        day.state,
+        day.profile,
+        day.date,
+        day.workouts,
+        day.runs
+      );
+      if (i >= 0 && legSets(day.state.workouts[i]) > 0) legs.add(day.date);
     },
   });
+  if (persona === OWNER_MARATHON) {
+    // This measures what is offered, even if the session gets missed.
+    // Before, 11 clashes around 15 fast Wednesdays, 12 around 17 Sunday
+    // long runs. Moving Wednesday's clash to Tuesday still counts.
+    const near = (dates: string[]) =>
+      dates.flatMap((date) =>
+        [-1, 0, 1]
+          .map((offset) =>
+            localDateString(addLocalDays(parseLocalDate(date), offset))
+          )
+          .filter((key) => legs.has(key))
+      );
+    expect(fastWednesdays.length).toBeGreaterThanOrEqual(14);
+    expect(longSundays.length).toBeGreaterThanOrEqual(17);
+    expect(fastWednesdays.filter((date) => legs.has(date))).toEqual([]);
+    expect(near(fastWednesdays).length).toBeLessThanOrEqual(8);
+    expect(near(longSundays).length).toBeLessThanOrEqual(8);
+  }
   tally.seasons++;
   tally.weeks += weeks;
   return failures.map((f) => `${persona.name} seed ${String(seed)} ${f}`);

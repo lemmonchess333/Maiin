@@ -4,7 +4,9 @@ import type { LayoutDay, LayoutLift, WeekLayout } from "@/lib/layOutWeek";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
+import { formatWeekdayDayMonth } from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
+import { doneDayFill } from "./doneDayFill";
 
 const WEEKDAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"] as const;
 
@@ -38,10 +40,12 @@ function dayPlannedAllDone(day: LayoutDay): boolean {
  *
  * Replaces the split `[ Lift | Run ]` tab switcher and its two incompatible
  * day pickers (`1..6` rotation vs `M..S` calendar) with one calm weekly strip:
- *   - ONE solid selected circle (`--segment-selected`) so Today and Selected
- *     never visually fight each other.
- *   - Colour-coded sport dots below each circle: purple = lift, coral = run,
- *     both side-by-side = hybrid double day.
+ *   - ONE solid selected circle, ink as Home's and Food's weeks draw it, so
+ *     Today and Selected never visually fight each other.
+ *   - A day done is a circle filled in its sport with a tick, as Home fills
+ *     its bars. Every other day keeps its number over sport dots: purple =
+ *     lift, coral = run, both = double day; filled is done, hollow is still
+ *     to do, on the pills under the days as well.
  *   - Compact overflow pills (`week.stillToDo`) when extra rotation lifts sit
  *     beyond the remaining lift days of the week.
  */
@@ -95,20 +99,27 @@ export default function UnifiedTrainWeekStrip({
           const hasRun = day.lanes.run !== "none";
           const hasSession = hasLift || hasRun;
           const dayNum = String(parseLocalDate(day.date).getDate());
-          const summary = sessionSummaryFor(day);
-          const ariaParts = [dayNum, summary].filter(Boolean).join(", ");
-          const statusSuffix = allDone
-            ? ", completed"
-            : isToday
-              ? ", today"
-              : "";
+          /* As Home's week says it: the day, what it holds, then what of
+             it is done. It was "25, Push A" and a bare "26", which left the
+             weekday, a rest day and a done day's sport to the drawing. The
+             circle's number is in the date, for Voice Control. */
+          const dayLabel = [
+            formatWeekdayDayMonth(parseLocalDate(day.date)),
+            sessionSummaryFor(day),
+            day.lanes.lift === "done" && "completed lift",
+            day.lanes.run === "done" && "completed run",
+            !hasSession &&
+              (day.beforeStart
+                ? "before you started"
+                : day.rest === "race"
+                  ? "rest before your race"
+                  : "rest day"),
+            isToday && "today",
+          ]
+            .filter(Boolean)
+            .join(", ");
 
-          const doneTintClass =
-            hasLift && hasRun
-              ? "bg-primary/12"
-              : hasRun
-                ? "bg-running/12"
-                : "bg-lifting/12";
+          const showsDone = allDone && !isSelected;
 
           return (
             <div
@@ -131,7 +142,7 @@ export default function UnifiedTrainWeekStrip({
                 aria-selected={isSelected}
                 aria-current={isToday ? "date" : undefined}
                 tabIndex={isSelected || (!selectedDate && idx === 0) ? 0 : -1}
-                aria-label={`${ariaParts}${statusSuffix}`}
+                aria-label={dayLabel}
                 onClick={() => {
                   haptic("select");
                   onSelectDate(day.date);
@@ -160,26 +171,27 @@ export default function UnifiedTrainWeekStrip({
                 className="@container flex min-h-[44px] w-full flex-col items-center justify-center gap-1.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.95] transition-transform"
               >
                 <span
+                  data-day-done={showsDone || undefined}
                   className={cn(
                     // A seventh of the row at most, and the number half of
                     // that: at the largest text size on a small phone the
                     // circles ran into each other and the picked day's white
                     // number ran past its circle.
-                    "flex aspect-square w-9 max-w-full items-center justify-center rounded-full font-mono text-[min(0.875rem,50cqi)] font-semibold tabular-nums transition-colors",
+                    "flex aspect-square w-9 max-w-full items-center justify-center rounded-full font-mono text-[min(0.9375rem,50cqi)] font-semibold tabular-nums transition-colors",
                     isSelected
-                      ? "bg-segment-selected text-segment-selected-foreground"
+                      ? "bg-foreground text-background"
                       : allDone
-                        ? cn(doneTintClass, "text-foreground")
+                        ? doneDayFill({ lift: hasLift, run: hasRun })
                         : isToday
                           ? "border border-foreground/45 text-foreground"
                           : hasSession
-                            ? "border border-border/80 text-foreground/85"
+                            ? "border border-foreground/25 text-foreground/85"
                             : "text-muted-foreground"
                   )}
                 >
-                  {allDone && !isSelected ? (
+                  {showsDone ? (
                     <Check
-                      className="size-4 max-w-[60%] text-foreground"
+                      className="size-4 max-w-[60%]"
                       strokeWidth={2.75}
                       aria-hidden="true"
                     />
@@ -191,7 +203,8 @@ export default function UnifiedTrainWeekStrip({
                   className="flex h-2 items-center justify-center gap-1"
                   aria-hidden="true"
                 >
-                  {hasLift && (
+                  {/* A filled day has said its sport. */}
+                  {hasLift && !showsDone && (
                     <span
                       data-sport-dot="lift"
                       className={cn(
@@ -204,7 +217,7 @@ export default function UnifiedTrainWeekStrip({
                       )}
                     />
                   )}
-                  {hasRun && (
+                  {hasRun && !showsDone && (
                     <span
                       data-sport-dot="run"
                       className={cn(
@@ -228,11 +241,11 @@ export default function UnifiedTrainWeekStrip({
 
       {overflowLifts.length > 0 && onSelectStillToDo && (
         <div
-          className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          className="-mx-[16px] -my-1 flex items-center gap-1.5 overflow-x-auto px-[16px] py-1"
           aria-label="More sessions this week"
         >
           <span className="shrink-0 text-micro font-medium text-muted-foreground">
-            Also this week:
+            Also this week
           </span>
           {overflowLifts.map((lift) => {
             const active = selectedStillToDoIndex === lift.index;
@@ -253,7 +266,8 @@ export default function UnifiedTrainWeekStrip({
                   aria-hidden="true"
                   className={cn(
                     "size-1.5 rounded-full",
-                    active ? "bg-current" : "bg-lifting"
+                    "border-[1.5px]",
+                    active ? "border-current" : "border-lifting"
                   )}
                 />
                 {title}

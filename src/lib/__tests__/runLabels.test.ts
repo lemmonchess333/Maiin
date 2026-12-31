@@ -19,7 +19,6 @@ import { describe, it, expect } from "vitest";
 import { group } from "@/test/localeGrouping";
 import {
   paceLabel,
-  durationLabel,
   distanceLabel,
   formatRaceDistance,
   paceMinSec,
@@ -34,9 +33,12 @@ import {
   runTypeTitle,
   runTitle,
   noSplitsReason,
+  finishedRunName,
+  raceLengthLabel,
   runTemplateName,
 } from "../runLabels";
 import { RUN_TEMPLATES } from "../workoutTemplates";
+import { VALID_RACE_DISTANCE } from "@/features/program/programTypes";
 
 describe("paceLabel", () => {
   it("formats sub-minute pace as M:SS /km", () => {
@@ -81,38 +83,6 @@ describe("paceLabel", () => {
        whole module exists to prevent. */
     expect(paceLabel(300, "mi")).toBe("8:03 /mi");
     expect(paceLabel(240, "mi")).toBe("6:26 /mi");
-  });
-});
-
-describe("durationLabel", () => {
-  it("formats sub-hour durations as M:SS", () => {
-    expect(durationLabel(125)).toBe("2:05");
-    expect(durationLabel(59)).toBe("0:59");
-  });
-
-  it("formats 59:59 still as M:SS", () => {
-    /* Exact one-hour boundary — 3599s is still under 60 minutes,
-       so M:SS. */
-    expect(durationLabel(3599)).toBe("59:59");
-  });
-
-  it("flips to 'Hh MMm' at exactly 60 minutes", () => {
-    expect(durationLabel(3600)).toBe("1h 00m");
-  });
-
-  it("formats multi-hour durations correctly", () => {
-    /* 2h 30m 0s = 9000s; the seconds component is dropped in
-       the hour branch (match the existing implementation). */
-    expect(durationLabel(9000)).toBe("2h 30m");
-  });
-
-  it("zero-pads the minute component over 1h", () => {
-    /* 1h 05m not 1h 5m. */
-    expect(durationLabel(3905)).toBe("1h 05m");
-  });
-
-  it("formats zero as 0:00", () => {
-    expect(durationLabel(0)).toBe("0:00");
   });
 });
 
@@ -350,8 +320,7 @@ describe("paceBandLabel / sessionPaceDisplay", () => {
   });
 });
 
-// finishTimeLabel — race-result clock style (m:ss / h:mm:ss), distinct from
-// durationLabel's "1h 05m" prose. A finish TIME is unit-free: the same race
+// finishTimeLabel — race-result clock style (m:ss / h:mm:ss). A finish TIME is unit-free: the same race
 // takes the same time whichever unit its distance is read in.
 describe("finishTimeLabel", () => {
   it("formats sub-hour and over-hour times", () => {
@@ -465,6 +434,44 @@ describe("noSplitsReason", () => {
 
   it("says a run with no route has none to cut", () => {
     expect(noSplitsReason(false, 5000, "km")).toBe("No GPS route");
+  });
+});
+
+describe("finishedRunName", () => {
+  it("names a run by its distance, in the reader's unit", () => {
+    expect(finishedRunName(7900, "km")).toBe("7.9 km run");
+    expect(finishedRunName(10_020, "km")).toBe("10 km run");
+    expect(finishedRunName(7900, "mi")).toBe("4.9 mi run");
+  });
+
+  it("is a run alone when it was saved with no distance", () => {
+    expect(finishedRunName(0, "km")).toBe("Run");
+    expect(finishedRunName(20, "mi")).toBe("Run");
+  });
+});
+
+describe("raceLengthLabel", () => {
+  it("gives every race's length in the reader's unit, with no needless decimal", () => {
+    const lengths = (unit: "km" | "mi") =>
+      VALID_RACE_DISTANCE.map((distance) => raceLengthLabel(distance, unit));
+    expect(lengths("km")).toEqual([
+      "5 km",
+      "10 km",
+      "21.1 km",
+      "42.2 km",
+      "50 km",
+      "80.5 km",
+      "100 km",
+    ]);
+    expect(lengths("mi")).toEqual([
+      "3.1 mi",
+      "6.2 mi",
+      "13.1 mi",
+      "26.2 mi",
+      "31.1 mi",
+      "50 mi",
+      "62.1 mi",
+    ]);
   });
 });
 

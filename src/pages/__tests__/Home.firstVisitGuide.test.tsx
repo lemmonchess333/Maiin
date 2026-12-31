@@ -25,13 +25,18 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 
 const h = vi.hoisted(() => ({
   profile: null as any,
   programState: null as any,
   maintenanceFailed: false,
+  retry: vi.fn(),
   workoutsFailed: false,
   workoutsLoading: false,
+  workouts: [] as any[],
+  runCount: 0,
+  runsLoading: false,
   mealsLoading: false,
   homeDataLoading: false,
   steps: { status: "unavailable", primingShown: true, ready: true } as {
@@ -137,7 +142,7 @@ vi.mock("@/lib/subscription", () => ({
 }));
 vi.mock("@/hooks/useWorkouts", () => ({
   useWorkouts: () => ({
-    workouts: [],
+    workouts: h.workouts,
     getWorkoutsForDate: () => [],
     loading: h.workoutsLoading,
     failed: h.workoutsFailed,
@@ -173,7 +178,10 @@ vi.mock("@/hooks/useHomeData", () => ({
   }),
 }));
 vi.mock("@/hooks/useLifetimeRunStats", () => ({
-  useLifetimeRunStats: () => ({ runCount: 0, loading: false }),
+  useLifetimeRunStats: () => ({
+    runCount: h.runCount,
+    loading: h.runsLoading,
+  }),
 }));
 vi.mock("@/features/program/useHomeProgram", () => ({
   useHomeProgram: () => ({
@@ -182,6 +190,8 @@ vi.mock("@/features/program/useHomeProgram", () => ({
     maintenanceFailed: h.maintenanceFailed,
     recentLayoff: "none",
     controller: null,
+    retry: h.retry,
+    retrying: false,
     overrideRunDay: vi.fn(),
     markManualComplete: vi.fn(),
     skipRunDay: vi.fn(),
@@ -359,6 +369,17 @@ function accountFrom(signedUpDaysAgo: number, setUpDaysAgo: number | null) {
   };
 }
 
+/** A race plan with none of this week's runs in it yet. */
+function racePlanToBuild() {
+  h.profile.runMode = "race_prep";
+  h.profile.raceGoal = { distance: "half", targetDate: "2099-01-01" };
+  h.profile.weekSchedule = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+    day,
+    type: "run",
+  }));
+  h.programState.runDays = [];
+}
+
 /** A phone's boxes for everything on the page: jsdom draws no layout, and
  *  the walk Home once had waited for one. */
 let restoreLayout: (() => void) | null = null;
@@ -431,6 +452,9 @@ beforeEach(() => {
   h.workoutsFailed = false;
   h.maintenanceFailed = false;
   h.workoutsLoading = false;
+  h.workouts = [];
+  h.runCount = 0;
+  h.runsLoading = false;
   h.mealsLoading = false;
   h.homeDataLoading = false;
   h.steps = { status: "unavailable", primingShown: true, ready: true };
@@ -582,6 +606,122 @@ describe("one first-week journey, whatever journey the account was stamped with"
     ).toBeInTheDocument();
   });
 
+  describe("its place as the app opens again", () => {
+    // A height an earlier test drew is not written to this one's phone.
+    beforeEach(() => __resetRememberedHeightsForTests());
+
+    /** The app closed with the card on Home, then opened with the sessions
+     *  still to be counted, `daysOn` days later. */
+    function openAgain(daysOn = 0) {
+      const tall = vi
+        .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+        .mockReturnValue(196);
+      h.profile.runFrequency = "3x";
+      const first = renderHome();
+      expect(
+        screen.getByRole("region", { name: "Your first week" })
+      ).toBeInTheDocument();
+      first.unmount();
+      tall.mockRestore();
+      __resetRememberedHeightsForTests();
+      accountFrom(5, daysOn);
+      h.profile.runFrequency = "3x";
+      h.workoutsLoading = true;
+      return renderHome();
+    }
+    const held = (view: { container: HTMLElement }) =>
+      view.container.querySelector<HTMLElement>("[data-first-week-held]");
+
+    it("is held at its height until the sessions are counted", () => {
+      const view = openAgain();
+      expect(held(view)?.style.height).toBe("196px");
+
+      h.workoutsLoading = false;
+      view.rerender(homeAt());
+      expect(held(view)).toBeNull();
+      expect(
+        screen.getByRole("region", { name: "Your first week" })
+      ).toBeInTheDocument();
+    });
+
+    it("is held again as Home is pulled down, on the first opening too", () => {
+      const tall = vi
+        .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+        .mockReturnValue(196);
+      h.profile.runFrequency = "3x";
+      const view = renderHome();
+      tall.mockRestore();
+      h.workoutsLoading = true;
+      view.rerender(homeAt());
+      expect(held(view)?.style.height).toBe("196px");
+    });
+
+    it("is not held on a pull once both firsts are done", () => {
+      const view = openAgain();
+      h.workoutsLoading = false;
+      view.rerender(homeAt());
+      expect(
+        screen.getByRole("region", { name: "Your first week" })
+      ).toBeInTheDocument();
+      h.workouts = [
+        {
+          id: "w1",
+          date: "2026-01-01",
+          exercises: [
+            {
+              exerciseId: "squat",
+              exerciseName: "Squat",
+              sets: [{ reps: 5, weightKg: 60 }],
+            },
+          ],
+        },
+      ];
+      h.runCount = 1;
+      view.rerender(homeAt());
+      expect(
+        screen.queryByRole("region", { name: "Your first week" })
+      ).toBeNull();
+
+      h.workoutsLoading = true;
+      view.rerender(homeAt());
+      expect(held(view)).toBeNull();
+    });
+
+    it("stays held while a race plan's week is built", () => {
+      const view = openAgain();
+      h.workoutsLoading = false;
+      racePlanToBuild();
+      view.rerender(homeAt());
+      expect(held(view)).not.toBeNull();
+
+      h.maintenanceFailed = true;
+      view.rerender(homeAt());
+      expect(held(view)).toBeNull();
+    });
+
+    it("is let go of once the plan has one sport, which has no card", () => {
+      openAgain().unmount();
+      delete h.profile.runFrequency;
+      h.workoutsLoading = false;
+      h.runsLoading = true;
+      expect(held(renderHome())).toBeNull();
+    });
+
+    it("says nothing to a screen reader, as the week card's place doesn't", () => {
+      expect(held(openAgain())).toHaveAttribute("aria-hidden", "true");
+    });
+
+    it("is not held once the week is over", () => {
+      expect(held(openAgain(9))).toBeNull();
+    });
+
+    it("is not held for an account this phone hasn't shown it to", () => {
+      h.profile.runFrequency = "3x";
+      h.workoutsLoading = true;
+      expect(held(renderHome())).toBeNull();
+    });
+  });
+
   it("the calorie tip it replaced is gone", () => {
     renderHome();
     expect(
@@ -696,16 +836,6 @@ describe("Home waits for what decides its hero", () => {
     expect(screen.queryByText("Your first workout")).toBeNull();
   });
 
-  function racePlanToBuild() {
-    h.profile.runMode = "race_prep";
-    h.profile.raceGoal = { distance: "half", targetDate: "2099-01-01" };
-    h.profile.weekSchedule = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
-      day,
-      type: "run",
-    }));
-    h.programState.runDays = [];
-  }
-
   it("waits, with no error, while a race plan's week is being built", () => {
     racePlanToBuild();
     renderHome();
@@ -722,5 +852,24 @@ describe("Home waits for what decides its hero", () => {
     renderHome();
     expect(screen.getByText("Training isn’t ready")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
+  });
+
+  it("keeps today’s lift and the week when only the race week’s runs failed", () => {
+    racePlanToBuild();
+    h.profile.weekSchedule = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+      day,
+      type: "lift",
+    }));
+    h.maintenanceFailed = true;
+    renderHome();
+    expect(screen.queryByText("Training isn’t ready")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Start workout" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Your runs for this week haven’t loaded.")
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(h.retry).toHaveBeenCalledOnce();
   });
 });

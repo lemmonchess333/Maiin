@@ -1,13 +1,14 @@
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
-import { Feather, X } from "lucide-react";
+import { Feather } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import { track as trackProgrammeEvent } from "@/lib/programmeAnalytics";
 import { Button } from "@/components/ui/Button";
 import { deloadDismissKey } from "@/lib/programNotices";
+import OfferRow from "./OfferRow";
 import type { RaceLiftWeek } from "@/features/program/weekPrescription";
 
 interface DeloadBannerProps {
@@ -55,11 +56,15 @@ interface DeloadBannerProps {
    *  passed; or not run. */
   lastRace?: "run" | "past" | "not-run";
   /** In the week after a race: the days with nothing heavy for the legs
-   *  (`legFreeLine`), null after a race too short to have any. */
+   *  (`legFreeLine`), null after a race too short to have any. In the week
+   *  before race week: the days whose leg lifts are light
+   *  (`lightLegsBeforeLine`), null where every weight is the plan's. */
   legFree?: string | null;
   /** How the week after that one starts, where it is not simply the plan
    *  again (`weekAfterNextLine`). */
   nextWeek?: string | null;
+  /** Whether a week to build in is left after it, in a race plan. */
+  buildsAgain?: boolean;
   /** In a taper, that the leg lifts are still a step back from the race
    *  before it (`legsComingBack`). */
   legsBack?: boolean;
@@ -69,6 +74,9 @@ interface DeloadBannerProps {
   /** Lift4 (10): today is one of the race's rest days (`isRaceRestDay`),
    *  when a session not done is skipped, so the banner says why. */
   raceRest?: boolean;
+  /** In a run-only plan's week after a race: next week is still recovery,
+   *  or one the plan keeps easy (`easingBackFrom`). */
+  runsStayEasy?: boolean;
   /** PROGRAM-DELOAD-01: applies the deload to the active week (the
    *  server `applyDeloadWeek` command). Resolves true on success —
    *  the banner fires the reserved `action: 'applied'` telemetry;
@@ -108,7 +116,7 @@ const AFTER_CLAUSE = {
  * PROGRAM-DELOAD-01 delivers the Apply CTA that v1 reserved: `onApply`
  * routes through the server `applyDeloadWeek` programme command, which
  * applies the SAME recipe as the calendar's lighter week (deloadEngine
- * mirror of programEngine.applyDeload: half the sets at the same
+ * mirror of programEngine.applyDeload: fewer sets at the same
  * weights). While the week is already a lighter one (`deloadActive`) the
  * banner renders a calm confirmation instead of the CTA.
  *
@@ -140,7 +148,9 @@ export default function DeloadBanner({
   legsBack = false,
   nextRaceIn = null,
   raceRest = false,
+  runsStayEasy = false,
   returning = false,
+  buildsAgain = true,
   onApply,
   dismissed: dismissedProp,
   onDismiss,
@@ -170,7 +180,9 @@ export default function DeloadBanner({
     sport === "run" && returning && !raceRest && raceWeek !== "race"
       ? {
           title: "First week back",
-          body: "Every run is easy this week, and the plan builds again from here.",
+          body: buildsAgain
+            ? "No hard sessions this week, and the plan builds again from here."
+            : "No hard sessions this week.",
         }
       : sport === "run"
         ? raceRest && (raceWeek === "taper" || raceWeek === "race")
@@ -191,7 +203,9 @@ export default function DeloadBanner({
               : raceWeek === "after"
                 ? {
                     title: "Recovery",
-                    body: "Easy recovery mileage this week after the race. The full plan is back next week.",
+                    body: runsStayEasy
+                      ? "Recovery this week after the race, and next week is easy too."
+                      : "Easy recovery mileage this week after the race. The full plan is back next week.",
                   }
                 : {
                     title: "Lighter week",
@@ -208,9 +222,16 @@ export default function DeloadBanner({
           : raceWeek === "taper"
             ? {
                 title: "Taper",
-                body: legsBack
-                  ? "Fewer sets this week so you start the race fresh, with your leg lifts a little lighter after your last race."
-                  : "Fewer sets this week, at the same weights, so you start the race fresh.",
+                body: [
+                  legsBack
+                    ? "Fewer sets this week so you start the race fresh, with your leg lifts a little lighter after your last race."
+                    : legFree
+                      ? "Fewer sets this week, so you start the race fresh."
+                      : "Fewer sets this week, at the same weights, so you start the race fresh.",
+                  legFree,
+                ]
+                  .filter(Boolean)
+                  .join(" "),
               }
             : raceWeek === "race"
               ? {
@@ -233,6 +254,7 @@ export default function DeloadBanner({
   // component (key on weekKey) and the ref resets.
   const viewedFiredRef = useRef(false);
   const [applying, setApplying] = useState(false);
+  const [offerOpen, setOfferOpen] = useState(false);
 
   // An ACTIVE deload renders unconditionally: it overrides a previous
   // dismissal (the state changed materially) AND it does not need
@@ -265,6 +287,7 @@ export default function DeloadBanner({
     try {
       const ok = await onApply();
       if (ok) {
+        setOfferOpen(false);
         trackProgrammeEvent("programme_deload_banner_action", {
           action: "applied",
         });
@@ -285,10 +308,10 @@ export default function DeloadBanner({
     trackProgrammeEvent("programme_deload_banner_action", {
       action: "dismissed",
     });
+    setOfferOpen(false);
     dismiss();
   };
 
-  const accentBg = sport === "run" ? "bg-running/10" : "bg-lifting/10";
   const accentText =
     sport === "run" ? "text-running-strong" : "text-lifting-strong";
 
@@ -314,55 +337,53 @@ export default function DeloadBanner({
           }
           className="overflow-hidden"
         >
-          <div
-            className={`@container p-4 rounded-xl relative ${accentBg}`}
-            role="region"
-            aria-label={deloadActive ? active.title : "Lighter week suggested"}
-          >
-            {/* The feather gives its room to the words under 14em of banner
-                (larger text on the phone), where "Consider" no longer
-                fitted beside it. */}
-            <div className="flex items-start gap-3">
-              <Feather
-                className={`size-5 shrink-0 mt-0.5 @max-[14em]:hidden ${accentText}`}
-                aria-hidden="true"
-              />
-              <div className="flex-1 min-w-0">
-                <p className={`text-sm font-semibold ${accentText}`}>
-                  {deloadActive ? active.title : "Consider a lighter week"}
-                </p>
-                {/* Foreground on the tinted banner, where the grey misses
-                    AA. */}
-                {(deloadActive || reason) && (
-                  <p className="text-xs text-foreground mt-0.5 leading-snug">
-                    {deloadActive ? active.body : reason}
+          {deloadActive ? (
+            <div
+              className="@container rounded-xl bg-card p-[12px] surface-flat"
+              role="region"
+              aria-label={active.title}
+            >
+              {/* The feather gives its room to the words under 14em of
+                  banner (larger text on the phone). */}
+              <div className="flex items-start gap-3">
+                <Feather
+                  className={`size-5 shrink-0 @max-[14em]:hidden ${accentText}`}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-foreground">
+                    {active.title}
                   </p>
-                )}
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {active.body}
+                  </p>
+                </div>
               </div>
-              {!deloadActive && (
-                <button
-                  type="button"
-                  onClick={handleDismiss}
-                  aria-label="Dismiss the lighter week suggestion"
-                  className="size-7 -m-1 relative before:absolute before:-inset-2 before:content-[''] rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/[0.04] active:scale-90 transition"
-                >
-                  <X className="size-4" aria-hidden="true" />
-                </button>
-              )}
             </div>
-            {!deloadActive && onApply && (
-              <div className="mt-3 pl-8 @max-[14em]:pl-0">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={applying}
-                  onClick={() => void handleApply()}
-                >
-                  Take a lighter week
+          ) : (
+            <OfferRow
+              title="Consider a lighter week"
+              sport={sport}
+              open={offerOpen}
+              onOpenChange={setOfferOpen}
+            >
+              {reason && <p className="text-base text-foreground">{reason}</p>}
+              <div className="space-y-2">
+                {onApply && (
+                  <Button
+                    fullWidth
+                    loading={applying}
+                    onClick={() => void handleApply()}
+                  >
+                    Take a lighter week
+                  </Button>
+                )}
+                <Button variant="outline" fullWidth onClick={handleDismiss}>
+                  Not this week
                 </Button>
               </div>
-            )}
-          </div>
+            </OfferRow>
+          )}
         </m.div>
       )}
     </AnimatePresence>

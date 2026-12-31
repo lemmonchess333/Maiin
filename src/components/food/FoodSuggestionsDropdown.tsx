@@ -2,29 +2,31 @@ import {
   useEffect,
   useRef,
   type Ref,
-  type PointerEvent as ReactPointerEvent,
+  type HTMLAttributes,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
-import IconButton from "@/components/ui/IconButton";
 import { Button } from "@/components/ui/Button";
 import {
+  ArrowUpLeft,
   BookOpen,
   ChevronDown,
   ChevronRight,
   PenLine,
-  Star,
-  Pencil,
+  Plus,
+  Search,
 } from "lucide-react";
 import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
-import SectionLabel from "@/components/ui/SectionLabel";
 import type { FoodSuggestion } from "@/lib/nlFoodParser";
 import type { QuickAddItem } from "@/lib/quickAddOrder";
 import type { FoodKind, RecipeData } from "@/lib/recipeMath";
 import type { AthleteMicroKey } from "@/lib/microTargets";
-import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { OFF_CREDIT } from "@/lib/offNutrition";
+import { OFF_SEARCH_TROUBLE, type OFFResult } from "@/lib/offSearch";
+import { joinFacts } from "@/utils/formatters";
 
 /* Long-press gesture constants — moved verbatim from the retired
    FoodQuickAddRow (wave2 D). Rationale unchanged: */
@@ -45,46 +47,214 @@ const TOUCH_MOVE_CANCEL_PX = 10;
  *  window closed and log the food it had just removed. */
 const GHOST_CLICK_SUPPRESS_MS = 400;
 
+/* A result's own line under it starts at its words: 16px of margin, the
+   picture and the gap after it. */
+const RESULT_LINE = "row-divider [--row-start:calc(16px+3.5rem)]";
+
+/** The pressable part of a result: tall enough to hit, short enough that
+ *  five show over the keyboard. */
+const RESULT_ROW =
+  "flex min-h-[3.75rem] w-full min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left transition-colors disabled:opacity-60 @max-[14em]:flex-col @max-[14em]:items-start @max-[14em]:gap-1.5";
+
+/** Said once under a list whose rows log: the rest of the row is a button
+ *  too, and looks like words. */
+const AMOUNT_HINT = (
+  <p className="px-4 py-2 text-center text-xs text-muted-foreground">
+    Tap a food to change how much
+  </p>
+);
+
+/** The list's two groups, named in the row's grey. */
+const GROUP_NAME = "px-4 pt-3 pb-1 text-sm font-semibold text-muted-foreground";
+
 /**
- * What tapping a row does, said in the row.
+ * One food in the list, the same whichever source it came from: the
+ * diary's own drawing of it, its name, then one line with the portion, its
+ * calories and its protein.
  *
- * Four outcomes hide behind rows that look alike, verified against
- * Food.tsx's handlers rather than assumed:
- *   handleSuggestionSelect  writes the name into the input   -> Select
- *   handleQuickMealAdd      saves a meal there and then      -> Log
- *     ...unless `item.example`, which fills the input instead -> Select
- *   handlePantrySelect      saves a meal there and then      -> Log
- *   handleOFFSelect         opens ServingSizeDrawer          -> Choose portion
+ * What a tap does is told by the row's end (owner, 26 December 2026,
+ * DESIGN_DECISIONS §14bd), and read out:
  *
- * A pantry row and a local-DB row are visually identical and do
- * opposite things — one commits a meal, one only types for you — so
- * the verb is the whole point. A row that logs says "Log" in the food
- * orange (`text-nutrition-strong`, its AA step for small text): logging
- * food is orange wherever it appears (Food10, Polish3 call 3), and grey
- * beside a pencil it read as a caption rather than what the tap does.
- * "Select" only fills the box and "Choose portion" opens a sheet, so they
- * stay in the row's grey. It is a
- * label on a row that is already the control, not a second control; on a
- * row that logs it stands at the row's end, where the thumb expects an add.
+ *  - `onLog`: "+ Log", a button of its own in the food orange, saves the
+ *    portion shown, there and then. The row beside it changes how much.
+ *  - a chevron: the row opens how much, and nothing is saved yet.
+ *  - an arrow into the box (`fills`): the row only finishes the words.
  *
- * The rows carry an explicit `min-h-11`. Single-line at `py-2.5` they
- * measured ~40px — under the 44px Tropos target — and the second line
- * these labels ride on lifts them past it as a side effect. A floor
- * stated in the class list is the guarantee; an emergent one lasts
- * until someone shortens the content.
+ * The four used to be one-word labels on rows that looked alike, with a
+ * pencil beside some, and a tap on a saved food logged it unseen.
  */
-function RowAction({ verb }: { verb: "Log" | "Select" | "Choose portion" }) {
+function ResultRow({
+  name,
+  facts,
+  note,
+  outcome,
+  fills = false,
+  onOpen,
+  onLog,
+  disabled = false,
+  press,
+  offscreen = true,
+}: {
+  name: string;
+  facts: (string | false | null | undefined)[];
+  /** What the row still needs from the person. */
+  note?: string;
+  /** What a tap on the row does, for a reader. */
+  outcome?: string;
+  fills?: boolean;
+  /** Left out where the words are only read back and "+ Log" is the one
+   *  thing to do. */
+  onOpen?: () => void;
+  onLog?: () => void;
+  disabled?: boolean;
+  /** A held press on the row (removing a saved food). */
+  press?: HTMLAttributes<HTMLElement>;
+  /** Skip drawing it while it is scrolled away: a search has many. */
+  offscreen?: boolean;
+}) {
+  const End = fills ? ArrowUpLeft : ChevronRight;
+  const Row = onOpen ? "button" : "div";
   return (
-    <span
-      className={cn(
-        "text-micro",
-        verb === "Log"
-          ? "shrink-0 rounded-full bg-nutrition/10 px-2.5 py-1 font-semibold text-nutrition-strong"
-          : "font-medium text-muted-foreground"
-      )}
+    <div
+      className={cn("@container", offscreen && "ds-cv-food-row", RESULT_LINE)}
     >
-      {verb}
-    </span>
+      {/* The Log button goes under the food once its name needs the width. */}
+      <div className="flex items-center @max-[16em]:flex-col @max-[16em]:items-end">
+        <Row
+          {...(onOpen && {
+            type: "button",
+            onMouseDown: (e: ReactMouseEvent) => e.preventDefault(),
+            disabled,
+            ...press,
+            onClick: onOpen,
+          })}
+          className={cn(
+            RESULT_ROW,
+            onOpen && "hover:bg-muted/80",
+            onLog ? "pr-2" : "pr-4"
+          )}
+        >
+          <img
+            src={foodArtUrl(foodArtKindFor([name]))}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            draggable={false}
+            className="pointer-events-none size-11 shrink-0 select-none rounded-lg bg-muted object-contain p-0.5 @max-[14em]:hidden"
+          />
+          <span className="min-w-0 flex-1 text-base leading-snug font-semibold text-foreground @max-[14em]:w-full">
+            <span className="line-clamp-2 break-words">{name}</span>{" "}
+            <span className="block break-words text-xs font-normal text-muted-foreground">
+              {joinFacts(facts)}
+            </span>
+            {note && (
+              <span className="block text-xs font-medium text-warning-strong">
+                {note}
+              </span>
+            )}
+          </span>{" "}
+          {outcome && <span className="sr-only">{outcome}</span>}
+          {!onLog && (
+            <End
+              aria-hidden="true"
+              className="size-[18px] shrink-0 text-muted-foreground @max-[14em]:hidden"
+            />
+          )}
+        </Row>
+        {onLog && (
+          <Button
+            variant="nutrition-tinted"
+            aria-label={`Log ${name}`}
+            disabled={disabled}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onLog}
+            className="mr-3 shrink-0 gap-1 rounded-full px-3.5 @max-[16em]:mb-2"
+          >
+            <Plus aria-hidden="true" className="size-[16px]" />
+            Log
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The way to the online search, then what became of it, in one place: the
+ * row the person tapped is where they look for the answer.
+ */
+function OnlineSearchRow({
+  online: { query, state, onSearch },
+  onLogManually,
+}: {
+  online: OnlineSearch;
+  onLogManually: () => void;
+}) {
+  if (state === "found") return null;
+  if (state === "none")
+    return (
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onLogManually}
+        className="w-full min-h-11 px-4 py-3 text-left hover:bg-muted/50 transition-colors flex flex-wrap items-center justify-between gap-x-2"
+      >
+        <span className="text-sm text-muted-foreground">No matches online</span>{" "}
+        <span className="text-xs font-medium text-nutrition-strong">
+          Log manually
+        </span>
+      </button>
+    );
+  if (state === "failed" || state === "busy")
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-x-2 pl-4 pr-1">
+        <span className="py-2 text-sm text-muted-foreground">
+          {OFF_SEARCH_TROUBLE[state]}
+        </span>
+        <span className="flex flex-wrap items-center">
+          <Button
+            variant="ghost"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onLogManually}
+          >
+            Log manually
+          </Button>
+          <Button
+            variant="ghost"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              haptic("light");
+              onSearch();
+            }}
+          >
+            Retry
+          </Button>
+        </span>
+      </div>
+    );
+  const searching = state === "searching";
+  return (
+    <button
+      type="button"
+      // Not `disabled`: a focused button that turns disabled drops the
+      // focus, and the list closes when the composer loses it.
+      aria-disabled={searching}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        if (searching) return;
+        haptic("light");
+        onSearch();
+      }}
+      className="w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex items-center gap-3 aria-disabled:opacity-60"
+    >
+      <Search
+        aria-hidden="true"
+        className="size-4 shrink-0 text-nutrition-strong"
+      />
+      <span className="min-w-0 flex-1 text-sm font-medium text-foreground line-clamp-3 break-words">
+        {searching ? "Searching online…" : `Search online for “${query}”`}
+      </span>
+    </button>
   );
 }
 
@@ -110,27 +280,6 @@ export interface PantrySuggestion {
   recipe?: RecipeData;
 }
 
-export interface OFFResult {
-  name: string;
-  brand: string;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  fiber?: number;
-  sugar?: number;
-  sodium?: number;
-  micros?: import("@/hooks/useMeals").MealMicros;
-  servingSize: string;
-  /** F2: signal from the OFF mapper that a real serving size was
-   *  available ('high') vs the fall-back per-100g default ('low').
-   *  Drives the "Per-100g data only · Confirm serving size" banner
-   *  in ServingSizeDrawer so the user knows the macro numbers are
-   *  per 100g, not per actual serving. Optional for back-compat
-   *  with existing fixtures. */
-  unitConfidence?: "high" | "low";
-}
-
 /** Empty-query mode payload (wave2 D). Non-null ONLY while the input is
  *  focused and empty — the parent owns that decision. The dropdown then
  *  renders the user's Quick Add items as instant-add rows (the replacement
@@ -145,7 +294,7 @@ export interface QuickAddSection {
    *  (same contract as the old chip strip). */
   adding: string | null;
   onAdd: (item: QuickAddItem) => void;
-  onEditPortion?: (item: QuickAddItem) => void;
+  onEditPortion: (item: QuickAddItem) => void;
   /** Opens the rest of the ranked list (up to fifteen). Present only
    *  while there is more to show; the rows already shown keep their
    *  places. */
@@ -155,51 +304,61 @@ export interface QuickAddSection {
   onRemove?: (favouriteId: string, name: string) => void;
 }
 
-/** The online search's failure for the words as typed: it failed, or it is
- *  being tried again. */
-export type OffFailure = "failed" | "retrying";
+/** The online search for the words as typed. It runs only when the person
+ *  asks (its row, or Return): Open Food Facts forbids a search on every
+ *  letter. `busy` is this phone holding back from too many in a minute. */
+export interface OnlineSearch {
+  /** The words it asks for. */
+  query: string;
+  state: "ready" | "searching" | "found" | "none" | "busy" | "failed";
+  onSearch: () => void;
+}
+
+/** What the phone reads the whole box as, when nothing in the list is it:
+ *  Send logs the same. */
+export interface TypedMeal {
+  name: string;
+  calories: number;
+}
 
 interface FoodSuggestionsDropdownProps {
   suggestions: FoodSuggestion[];
+  /** More is typed than the one food being looked up ("2 eggs, toa"), so a
+   *  match finishes the words. A food alone opens how much. */
+  suggestionsFill?: boolean;
   offResults: OFFResult[];
   /** Non-null = render the empty-query Quick Add section. */
   quickAdd?: QuickAddSection | null;
-  /** F2d PR 4: matches from the user's own pantry (favourites). Renders
-   *  at the TOP of the dropdown above local DB + OFF — when the user
-   *  types a food they've eaten before, the one-tap log lands first.
-   *  Header is omitted entirely when the array is empty. */
+  /** F2d PR 4: matches from the user's own pantry (favourites), as
+   *  "Yours" at the TOP of the list above local DB + OFF ("More") — when
+   *  the user types a food they've eaten before, the one-tap log lands
+   *  first. Neither group is named when there are none. */
   pantryResults: PantrySuggestion[];
-  /** True only when the OFF API completed with zero matches AND
-   *  there are also no local suggestions. Drives the "No matches"
-   *  fallback row that surfaces the manual-log escape hatch. */
-  offEmpty: boolean;
-  /** The online search failed. A line under the foods the phone found,
-   *  with Retry; with none found Food says it in a toast instead. */
-  offFailure?: OffFailure | null;
-  onRetryOff?: () => void;
-  /** Null when offSearchQuery hasn't been computed yet (initial
-   *  render after focus). The "no matches" fallback only fires
-   *  when this is set so we don't briefly flash it during the
-   *  parse → fetch → render gap. */
-  offSearchQuery: string | null;
+  /** Null when there is nothing to search for yet. */
+  online?: OnlineSearch | null;
+  /** A meal the phone can read that no row above says. */
+  typedMeal?: TypedMeal | null;
+  onLogTyped?: () => void;
   onSelectSuggestion: (s: FoodSuggestion) => void;
   onSelectOff: (food: OFFResult) => void;
   onSelectPantry: (p: PantrySuggestion) => void;
-  onEditPantryPortion?: (p: PantrySuggestion) => void;
+  onEditPantryPortion: (p: PantrySuggestion) => void;
   onOpenMyFoods?: () => void;
   onLogManually: () => void;
   ref?: Ref<HTMLDivElement>;
 }
 
 /**
- * Suggestions dropdown that surfaces under the NL food input.
- * Three render branches, in priority order:
+ * Suggestions dropdown that surfaces under the NL food input:
  *
- *   1. Local FOOD_DB matches (`suggestions`) — fast, free, exact.
- *   2. OpenFoodFacts results (`offResults`) — remote, branded foods.
- *   3. "No matches found" + manual-log escape — only when both of
- *      the above came back empty AND we know we attempted an OFF
- *      fetch (`offSearchQuery !== null && offEmpty`).
+ *   1. The person's own foods, then the app's (`suggestions`), as they type.
+ *   2. With neither, what the phone reads the words as (`typedMeal`). The
+ *      list used to say "No matches found" over a meal Send would log.
+ *   3. "Search online" for a product (`online`), and what came of it
+ *      (`offResults`), in the same place.
+ *
+ * Nothing here is a live region: FoodComposerCard says the count, and what
+ * the search came to, in one line that is on the page before they change.
  *
  * The parent owns `suggestionsRef` because it uses the same handle
  * for outside-click detection; we accept it via forwardRef so the
@@ -211,13 +370,13 @@ interface FoodSuggestionsDropdownProps {
  */
 function FoodSuggestionsDropdown({
   suggestions,
+  suggestionsFill = false,
   offResults,
   quickAdd = null,
   pantryResults,
-  offEmpty,
-  offFailure = null,
-  onRetryOff,
-  offSearchQuery,
+  online = null,
+  typedMeal = null,
+  onLogTyped,
   onSelectSuggestion,
   onSelectOff,
   onSelectPantry,
@@ -250,6 +409,17 @@ function FoodSuggestionsDropdown({
     },
     []
   );
+
+  /* The online foods land under the list the person was reading, at the
+     bottom of a box that scrolls: bring them into it. */
+  const onlineRef = useRef<HTMLDivElement | null>(null);
+  const hasOnline = offResults.length > 0;
+  const hasLocal = pantryResults.length > 0 || suggestions.length > 0;
+  useEffect(() => {
+    const group = onlineRef.current;
+    if (!hasOnline || !hasLocal || !group?.parentElement) return;
+    group.parentElement.scrollTop = group.offsetTop;
+  }, [hasOnline, hasLocal]);
 
   const clearLongPressTimer = () => {
     if (longPressTimerRef.current !== null) {
@@ -287,10 +457,7 @@ function FoodSuggestionsDropdown({
     stopWaitingForLiftRef.current = stop;
   };
 
-  const beginPress = (
-    e: ReactPointerEvent<HTMLButtonElement>,
-    item: QuickAddItem
-  ) => {
+  const beginPress = (e: ReactPointerEvent, item: QuickAddItem) => {
     // Only arm the timer for rows that CAN be removed.
     if (!item.favouriteId || !quickAdd?.onRemove) return;
     pressStartRef.current = { x: e.clientX, y: e.clientY };
@@ -303,7 +470,7 @@ function FoodSuggestionsDropdown({
     }, LONG_PRESS_MS);
   };
 
-  const movePress = (e: ReactPointerEvent<HTMLButtonElement>) => {
+  const movePress = (e: ReactPointerEvent) => {
     const start = pressStartRef.current;
     if (!start || longPressTimerRef.current === null) return;
     const dx = e.clientX - start.x;
@@ -318,20 +485,21 @@ function FoodSuggestionsDropdown({
     pressStartRef.current = null;
   };
 
-  const handleQuickAddClick = (item: QuickAddItem) => {
+  const handleQuickAddOpen = (item: QuickAddItem) => {
     // Ghost-click suppression — see GHOST_CLICK_SUPPRESS_MS.
     if (suppressNextClickRef.current) {
       suppressNextClickRef.current = false;
       return;
     }
-    haptic();
-    quickAdd?.onAdd(item);
+    haptic("light");
+    if (item.example) quickAdd?.onAdd(item);
+    else quickAdd?.onEditPortion(item);
   };
 
   return (
     <div
       ref={ref}
-      className="absolute z-20 left-0 right-0 mt-1 bg-card border border-border rounded-xl elevated-shadow overflow-hidden pb-1 max-h-80 overflow-y-auto"
+      className="absolute z-20 left-0 right-0 mt-1 bg-card border border-transparent dark:border-border rounded-xl elevated-shadow overflow-hidden pb-1 max-h-80 overflow-y-auto"
     >
       {quickAdd && quickAdd.items.length > 0 && (
         <div>
@@ -341,94 +509,60 @@ function FoodSuggestionsDropdown({
               call 4: the list's last row is the by-number form, which
               Mob2 (call 4) also named Quick add, so one list said it of
               two things. The row keeps the name the other apps use.
-              Tap = instant log (same semantics as the old chip strip:
-              haptic, instant save via the parent's handler, no portion
-              drawer). Long-press on a favourite-backed row = remove.
+              "+ Log" saves it there and then; the row opens how much.
+              Long-press on a favourite-backed row = remove.
               Cold-start accounts whose items are only seeded defaults get
               the same rows framed as EXAMPLES, not as their own history. */}
-          <div className="px-4 pt-2 pb-1 flex items-center gap-1.5">
-            {!quickAdd.asExamples && (
-              <Star
-                aria-hidden="true"
-                className="size-3 text-muted-foreground"
-              />
-            )}
-            <SectionLabel as="span" tier="section">
-              {quickAdd.asExamples ? "Examples" : "Log again"}
-            </SectionLabel>
-          </div>
+          <p className={GROUP_NAME}>
+            {quickAdd.asExamples ? "Examples" : "Log again"}
+          </p>
           {quickAdd.items.map((item) => (
-            <div
+            <ResultRow
               key={item.key}
-              className="@container flex items-center border-b border-border/30 last:border-0"
-            >
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onPointerDown={(e) => beginPress(e, item)}
-                onPointerMove={movePress}
-                onPointerUp={endPress}
-                onPointerCancel={endPress}
-                onPointerLeave={endPress}
-                onContextMenu={(e: ReactMouseEvent<HTMLButtonElement>) => {
-                  // Desktop right-click + iOS long-press both fire
-                  // contextmenu; suppressing it lets our pointer-based
-                  // long-press own the gesture without the browser also
-                  // opening its native menu.
+              offscreen={false}
+              name={item.name}
+              facts={[
+                (item.kind === "recipe" || item.recipe) && "Recipe",
+                item.portionSize,
+                `${formatCalories(item.cal)} ${CALORIE_UNIT}`,
+              ]}
+              disabled={quickAdd.adding !== null}
+              /* An example is not the person's food: it only fills the box. */
+              fills={!!item.example}
+              outcome={item.example ? "Fill in the box" : "Change how much"}
+              onOpen={() => handleQuickAddOpen(item)}
+              onLog={
+                item.example
+                  ? undefined
+                  : () => {
+                      haptic();
+                      quickAdd.onAdd(item);
+                    }
+              }
+              press={{
+                onPointerDown: (e) => beginPress(e, item),
+                onPointerMove: movePress,
+                onPointerUp: endPress,
+                onPointerCancel: endPress,
+                onPointerLeave: endPress,
+                // Desktop right-click + iOS long-press both fire
+                // contextmenu; suppressing it lets our pointer-based
+                // long-press own the gesture without the browser also
+                // opening its native menu.
+                onContextMenu: (e) => {
                   if (item.favouriteId) e.preventDefault();
-                }}
-                onClick={() => handleQuickAddClick(item)}
-                disabled={quickAdd.adding !== null}
-                style={{
-                  // iOS text-selection callout suppression — a held row
-                  // would otherwise pop Copy / Look Up over our remove flow.
+                },
+                // iOS text-selection callout suppression — a held row
+                // would otherwise pop Copy / Look Up over our remove flow.
+                style: {
                   WebkitTouchCallout: "none",
                   WebkitUserSelect: "none",
                   userSelect: "none",
-                }}
-                className={cn(
-                  "flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-1 text-left transition-colors hover:bg-muted/80 @max-[14em]:flex-col @max-[14em]:items-start @max-[14em]:gap-1.5",
-                  quickAdd.adding !== null && "opacity-60 cursor-not-allowed"
-                )}
-              >
-                {/* The diary's own drawing of the food (`FoodRow`), so the
-                    same meal looks the same in both places. */}
-                <img
-                  src={foodArtUrl(foodArtKindFor([item.name]))}
-                  alt=""
-                  aria-hidden="true"
-                  decoding="async"
-                  draggable={false}
-                  className="pointer-events-none size-10 shrink-0 select-none rounded-lg bg-muted object-contain p-0.5 @max-[14em]:hidden"
-                />
-                <span className="min-w-0 flex-1 break-words text-sm font-medium text-foreground @max-[14em]:w-full">
-                  {item.name}{" "}
-                  <span className="block text-xs font-normal text-muted-foreground">
-                    {item.kind === "recipe" || item.recipe
-                      ? `Recipe · ${item.portionSize}`
-                      : item.portionSize}{" "}
-                    ·{" "}
-                    <span className="whitespace-nowrap font-mono tabular-nums">
-                      {item.cal} {CALORIE_UNIT}
-                    </span>
-                  </span>
-                </span>{" "}
-                <RowAction verb={item.example ? "Select" : "Log"} />
-              </button>
-              {quickAdd.onEditPortion && !item.example && (
-                <IconButton
-                  aria-label={`Change portion for ${item.name}`}
-                  disabled={quickAdd.adding !== null}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    haptic("light");
-                    quickAdd.onEditPortion?.(item);
-                  }}
-                  icon={<Pencil className="size-4" />}
-                />
-              )}
-            </div>
+                },
+              }}
+            />
           ))}
+          {!quickAdd.asExamples && AMOUNT_HINT}
           {/* More foods you eat, ranked as the five above are. Typing a
               few letters still reaches the whole pantry; this is for the
               sixth to fifteenth, which had no way in without typing. */}
@@ -441,7 +575,7 @@ function FoodSuggestionsDropdown({
                 quickAdd.onShowMore?.();
               }}
               disabled={quickAdd.adding !== null}
-              className="w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex items-center gap-1 border-b border-border/30 text-sm font-medium text-foreground disabled:opacity-60"
+              className="w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors row-divider flex items-center gap-1 text-sm font-medium text-foreground disabled:opacity-60"
             >
               More
               <ChevronDown
@@ -459,14 +593,14 @@ function FoodSuggestionsDropdown({
                 onOpenMyFoods();
               }}
               disabled={quickAdd.adding !== null}
-              className="w-full justify-start rounded-none min-h-11 px-4 py-2.5 text-left font-normal border-b border-border/30 gap-3"
+              className="row-divider [--row-start:2.75rem] w-full justify-start rounded-none min-h-11 px-4 py-2.5 text-left font-normal gap-3"
             >
               <BookOpen
                 aria-hidden="true"
                 className="size-4 shrink-0 text-nutrition-strong"
               />
               <span className="min-w-0 flex-1 break-words text-sm font-medium text-foreground">
-                My foods &amp; recipes{" "}
+                My foods and recipes{" "}
                 <span className="block text-micro font-normal text-muted-foreground">
                   Custom foods and multi-ingredient recipes
                 </span>
@@ -503,169 +637,95 @@ function FoodSuggestionsDropdown({
       )}
       {pantryResults.length > 0 && (
         <div>
-          {/* Section header — only renders when there are matches.
-              The header sits inline (not as a sticky banner) so the
-              dropdown stays scannable as one continuous list when
-              local DB + OFF results follow. */}
-          <div className="px-4 pt-2 pb-1 flex items-center gap-1.5">
-            <Star aria-hidden="true" className="size-3 text-achievement" />
-            <SectionLabel as="span" tier="section">
-              Your pantry
-            </SectionLabel>
-          </div>
+          <p className={GROUP_NAME}>Yours</p>
           {pantryResults.map((p) => (
-            <div
+            <ResultRow
               key={`pantry-${p.id}`}
-              className="@container ds-cv-food-row flex items-center border-b border-border/30 last:border-0"
-            >
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  haptic("light");
-                  onSelectPantry(p);
-                }}
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-1 text-left transition-colors hover:bg-muted/80 @max-[14em]:flex-col @max-[14em]:items-start @max-[14em]:gap-1.5"
-              >
-                <img
-                  src={foodArtUrl(foodArtKindFor([p.name]))}
-                  alt=""
-                  aria-hidden="true"
-                  decoding="async"
-                  draggable={false}
-                  className="pointer-events-none size-10 shrink-0 select-none rounded-lg bg-muted object-contain p-0.5 @max-[14em]:hidden"
-                />
-                <span className="min-w-0 flex-1 break-words text-sm font-medium text-foreground @max-[14em]:w-full">
-                  {p.name}{" "}
-                  <span className="block text-xs font-normal text-muted-foreground">
-                    {p.kind === "recipe" || p.recipe
-                      ? `Recipe · ${p.servingSize}`
-                      : p.servingSize}
-                  </span>{" "}
-                  <span className="block text-xs font-normal text-muted-foreground font-mono tabular-nums">
-                    {Math.round(p.calories)} {CALORIE_UNIT} · P{" "}
-                    {Math.round(p.protein)}g · C {Math.round(p.carbs)}g · F{" "}
-                    {Math.round(p.fat)}g
-                  </span>
-                </span>{" "}
-                <RowAction verb="Log" />
-              </button>
-              {onEditPantryPortion && (
-                <IconButton
-                  aria-label={`Change portion for ${p.name}`}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    haptic("light");
-                    onEditPantryPortion(p);
-                  }}
-                  icon={<Pencil className="size-4" />}
-                />
-              )}
-            </div>
+              name={p.name}
+              facts={[
+                (p.kind === "recipe" || p.recipe) && "Recipe",
+                p.servingSize,
+                `${formatCalories(p.calories)} ${CALORIE_UNIT}`,
+                `${Math.round(p.protein)}g P`,
+              ]}
+              outcome="Change how much"
+              onOpen={() => {
+                haptic("light");
+                onEditPantryPortion(p);
+              }}
+              onLog={() => {
+                haptic("light");
+                onSelectPantry(p);
+              }}
+            />
           ))}
         </div>
       )}
       {suggestions.length > 0 && (
-        <div>
+        <div
+          className={cn(
+            pantryResults.length > 0 && "border-t border-border/50"
+          )}
+        >
+          {/* Named only beside "Yours": alone, the list needs no name. */}
+          {pantryResults.length > 0 && <p className={GROUP_NAME}>More</p>}
           {suggestions.map((s, i) => (
-            <button
-              type="button"
+            <ResultRow
               key={`ai-${i}`}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
+              name={s.name}
+              facts={[
+                s.serving,
+                `${formatCalories(s.calories)} ${CALORIE_UNIT}`,
+                `${s.protein}g P`,
+              ]}
+              fills={suggestionsFill}
+              outcome={suggestionsFill ? "Fill in the box" : "Choose portion"}
+              onOpen={() => {
                 haptic("light");
                 onSelectSuggestion(s);
               }}
-              className="ds-cv-food-row w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2 border-b border-border/30 last:border-0"
-            >
-              <span className="w-full min-w-0 break-words text-sm font-medium text-foreground">
-                {s.name}
-                <span className="block text-micro text-muted-foreground font-normal">
-                  {s.serving} · <RowAction verb="Select" />
-                </span>
-              </span>
-              <span className="w-full min-w-0 break-words text-xs text-muted-foreground font-mono tabular-nums">
-                {/* Label-space matches the OFF row below ("P 30g") — this
-                    row read "P30g" eight lines above its sibling's
-                    spaced form. Gram UNIT stays unspaced (house style,
-                    MacroColumn's rationale). */}
-                {s.calories} {CALORIE_UNIT} · P {s.protein}g · C {s.carbs}g · F{" "}
-                {s.fat}g
-              </span>
-            </button>
+            />
           ))}
         </div>
       )}
-      {offResults.length > 0 && (
-        <div>
+      {pantryResults.length > 0 && AMOUNT_HINT}
+      {!hasLocal && typedMeal && onLogTyped && (
+        <ResultRow
+          name={typedMeal.name}
+          facts={[`${formatCalories(typedMeal.calories)} ${CALORIE_UNIT}`]}
+          onLog={() => {
+            haptic();
+            onLogTyped();
+          }}
+        />
+      )}
+      {hasOnline && (
+        <div ref={onlineRef}>
+          {hasLocal && <p className={GROUP_NAME}>Online</p>}
           {offResults.map((food, i) => (
-            <button
-              type="button"
+            /* Without a serving size the figures are for 100g and the
+               portion sheet asks, so the row says so first. */
+            <ResultRow
               key={`off-${i}`}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
+              name={food.name}
+              facts={[
+                food.brand,
+                food.unitConfidence === "low"
+                  ? `${formatCalories(food.calories)} ${CALORIE_UNIT}`
+                  : `${formatCalories(food.calories)} ${CALORIE_UNIT} per ${food.servingSize}`,
+                `${food.protein}g P`,
+              ]}
+              note={
+                food.unitConfidence === "low"
+                  ? "Serving size needed"
+                  : undefined
+              }
+              outcome="Choose portion"
+              onOpen={() => {
                 haptic("light");
                 onSelectOff(food);
               }}
-              className="ds-cv-food-row w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors border-b border-border/30 last:border-0"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">
-                    {food.name}
-                  </p>
-                  {food.brand && (
-                    <p className="text-xs text-muted-foreground truncate">
-                      {food.brand}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-xs text-muted-foreground">
-                    {/* `text-nutrition-strong`, the theme-aware AA step for
-                        orange text on a card — not `text-orange-500`, which
-                        is raw Tailwind palette (#ff6900) and not a Tropos
-                        token at all. Found in the same sweep as the streak
-                        flames: a palette CLASS carries no hex, so the
-                        hex-literal lint cannot see it. tokens.css is
-                        explicit that calorie/macro context belongs to
-                        --nutrition, never the generic warm ramp. */}
-                    <span className="text-nutrition-strong font-medium font-mono tabular-nums">
-                      {food.calories} {CALORIE_UNIT}
-                    </span>
-                    <span>&middot;</span>
-                    <span className="font-mono tabular-nums">
-                      P {food.protein}g
-                    </span>
-                    <span className="font-mono tabular-nums">
-                      C {food.carbs}g
-                    </span>
-                    <span className="font-mono tabular-nums">
-                      F {food.fat}g
-                    </span>
-                    {food.unitConfidence === "low" ? (
-                      // OFF omitted a serving_size, so the macros above are
-                      // per-100g and the ServingSizeDrawer will ask on select.
-                      // Surface the reason inline so the follow-up isn't a
-                      // surprise. text-warning-strong = "needs your input", tokenized.
-                      <span className="text-xs text-warning-strong font-medium">
-                        serving size needed
-                      </span>
-                    ) : (
-                      <span className="text-xs">per {food.servingSize}</span>
-                    )}
-                  </div>
-                </div>
-                {/* Was a Plus icon, which read as "log this" when the
-                    tap actually opens ServingSizeDrawer — the one row
-                    whose affordance pointed at the wrong outcome. */}
-                <span className="shrink-0 mt-1 flex items-center gap-0.5">
-                  <RowAction verb="Choose portion" />
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="size-3.5 text-muted-foreground"
-                  />
-                </span>
-              </div>
-            </button>
+            />
           ))}
           {/* These rows are Open Food Facts' data, whose licence (ODbL)
               asks for a credit wherever it is shown. */}
@@ -674,49 +734,9 @@ function FoodSuggestionsDropdown({
           </p>
         </div>
       )}
-      {offFailure && (pantryResults.length > 0 || suggestions.length > 0) && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-x-2 pl-4 pr-1"
-        >
-          <span className="py-2 text-xs text-muted-foreground">
-            {offFailure === "retrying"
-              ? "Searching online…"
-              : "Couldn’t search online for more."}
-          </span>
-          {onRetryOff && (
-            <Button
-              variant="ghost"
-              disabled={offFailure === "retrying"}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                haptic("light");
-                onRetryOff();
-              }}
-            >
-              Retry
-            </Button>
-          )}
-        </div>
+      {online && (
+        <OnlineSearchRow online={online} onLogManually={onLogManually} />
       )}
-      {suggestions.length === 0 &&
-        offResults.length === 0 &&
-        offEmpty &&
-        offSearchQuery !== null && (
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={onLogManually}
-            className="w-full px-4 py-3 text-left hover:bg-muted/50 transition-colors flex items-center justify-between gap-2"
-          >
-            <span className="text-sm text-muted-foreground">
-              No matches found
-            </span>
-            <span className="text-xs font-medium text-nutrition-strong">
-              Log manually
-            </span>
-          </button>
-        )}
     </div>
   );
 }

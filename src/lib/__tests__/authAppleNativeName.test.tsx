@@ -71,8 +71,6 @@ vi.mock("firebase/auth", () => ({
   createUserWithEmailAndPassword: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
   signInWithPopup: vi.fn(),
-  signInWithRedirect: vi.fn(),
-  getRedirectResult: vi.fn().mockResolvedValue(null),
   signInWithCredential: vi.fn(async () => {
     const user = {
       uid: "apple-uid",
@@ -106,7 +104,6 @@ vi.mock("@/lib/captureTimezone", () => ({
   shouldUpdateTimezone: () => false,
 }));
 
-import { getRedirectResult } from "firebase/auth";
 import { AuthProvider, useAuth } from "../auth";
 import {
   readDoc,
@@ -141,12 +138,6 @@ afterEach(() => {
 });
 
 describe("native Apple sign-in", () => {
-  it("never asks for a web redirect result", () => {
-    // The app's Auth has no redirect resolver, so asking throws
-    // auth/argument-error on every launch, which was filed as an error.
-    expect(getRedirectResult).not.toHaveBeenCalled();
-  });
-
   it("names the new account with the name Apple shared", async () => {
     await act(async () => {
       await H.signInWithApple!();
@@ -155,9 +146,12 @@ describe("native Apple sign-in", () => {
       displayName: "Sam Jones",
     });
     expect(readDoc("users/apple-uid")?.displayName).toBe("Sam Jones");
-    expect(readDoc("users/apple-uid/public/profile")?.displayName).toBe(
-      "Sam Jones"
-    );
+    // Nobody else sees the name until the server has read it
+    // (onUserNameWritten publishes it from the document above).
+    expect(readDoc("users/apple-uid/public/profile")).toMatchObject({
+      uid: "apple-uid",
+      displayName: null,
+    });
   });
 
   it("leaves the account as it is when Apple shares no name", async () => {

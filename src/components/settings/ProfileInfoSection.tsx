@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type FocusEvent } from "react";
 import { User } from "lucide-react";
+import {
+  SettingsGroup,
+  SettingsItem,
+  SettingsRow,
+} from "@/components/settings/SettingsList";
 import AccordionSection from "@/components/AccordionSection";
 import { haptic } from "@/lib/haptic";
 import type {
@@ -19,17 +24,21 @@ import {
 import { HEIGHT_CM } from "@/lib/bodyMetrics";
 import { DISPLAY_NAME_MAX, validateDisplayName } from "@/lib/displayName";
 import { loadWordFilter } from "@/lib/wordFilter";
+import { useWordFilter } from "@/hooks/useWordFilter";
 import { flushQueuedWeights, queueWeightEntry } from "@/lib/weightQueue";
 import { localDateString } from "@/lib/dateHelpers";
+import { readDecimal } from "@/lib/decimalText";
 import { toast } from "@/lib/toast";
-import { buildGoalWeightPersistPayload } from "@/lib/goalWeightPlan";
+import { buildKeptGoalPayload } from "@/lib/goalWeightPlan";
+import { getNutritionPhase } from "@/lib/nutritionPhase";
+import { mirrorProgramGoal } from "@/lib/resolveProgramGoalMirror";
 import {
   BIRTH_YEAR_MESSAGES,
   birthYearProblem,
   parseBirthYear,
   profileAge,
 } from "@/lib/age";
-import { isSex, type Sex } from "@/lib/sex";
+import { isSex, SEX_USE_LINE, type Sex } from "@/lib/sex";
 
 /* The sex the calorie maths uses (`sex`), as setup asks it (App1, grill
    Q22). Choosing one writes setup's `gender` with it, so the two answers
@@ -52,10 +61,7 @@ const NO_ANSWER_GENDER = "unspecified";
 const CM_PER_INCH = 2.54;
 
 /** Accepts a comma decimal as well as a point. */
-function parseNumber(text: string): number {
-  const t = text.trim().replace(",", ".");
-  return /^\d+(?:\.\d+)?$/.test(t) ? Number(t) : NaN;
-}
+const parseNumber = (text: string): number => readDecimal(text) ?? NaN;
 
 /** A stored weight as the field shows it: one decimal at most. */
 function weightText(kg: number, unit: BodyWeightUnit): string {
@@ -66,6 +72,11 @@ function feetInches(cm: number): { feet: number; inches: number } {
   const total = Math.round(cm / CM_PER_INCH);
   return { feet: Math.floor(total / 12), inches: total % 12 };
 }
+
+/** A field's name, the size of a row's. */
+const FIELD_NAME = "text-base font-medium text-foreground";
+/** A field that holds a number, beside its name: four digits wide. */
+const SHORT_FIELD = "ds-input w-[92px] min-w-0 text-right";
 
 interface ProfileInfoSectionProps {
   profile: UserProfile;
@@ -82,6 +93,9 @@ interface ProfileInfoSectionProps {
   inline?: boolean;
 }
 
+const nameNotChanged = (why: string) =>
+  toast.error(`Your name wasn’t changed. ${why}`);
+
 export default function ProfileInfoSection({
   profile,
   name,
@@ -91,8 +105,20 @@ export default function ProfileInfoSection({
   inline = false,
 }: ProfileInfoSectionProps) {
   // A completed blur save belongs to the draft it submitted. Editing again
-  // (or leaving this form) must prevent it from replacing a newer draft.
+  // (or leaving this form) must prevent it from replacing a newer draft. The
+  // name waits for the word filter before its save, so leaving is
+  // `pageOpen` there: it stops the form being written to, never the save.
   const nameRevision = useRef(0);
+  const pageOpen = useRef(true);
+  const [nameError, setNameError] = useState<string | null>(null);
+  /** `nameError` as the page closes: a tap on Back refuses the name and
+   *  leaves at once, so the line under the field is never seen. */
+  const standingNameError = useRef<string | null>(null);
+  const showNameError = (message: string | null) => {
+    if (!pageOpen.current && message) nameNotChanged(message);
+    standingNameError.current = message;
+    setNameError(message);
+  };
   const heightRevision = useRef(0);
   const whyRevision = useRef(0);
   const yearRevision = useRef(0);
@@ -110,13 +136,21 @@ export default function ProfileInfoSection({
   }
   useEffect(
     () => () => {
-      nameRevision.current++;
       heightRevision.current++;
       whyRevision.current++;
       yearRevision.current++;
     },
     []
   );
+  useEffect(() => {
+    pageOpen.current = true;
+    return () => {
+      pageOpen.current = false;
+      if (standingNameError.current) nameNotChanged(standingNameError.current);
+    };
+  }, []);
+  // Loading from the moment the page opens, so a name is checked at once.
+  useWordFilter();
   const weightUnit = resolveBodyWeightUnit(profile.preferredWeightUnit);
   const heightUnit = profile.preferredHeightUnit === "ft" ? "ft" : "cm";
   /* The weight a change here last saved. The weigh-in queue writes the
@@ -151,12 +185,24 @@ export default function ProfileInfoSection({
   );
 
   const sexShown: SexChoice = isSex(profile.sex) ? profile.sex : "unset";
-  /* A new sex changes the targets, which are stored, so they are worked
-     out again with it through the recipe Settings → Nutrition saves
-     (`buildGoalWeightPersistPayload`), as a change of age there does. An
-     account with no goal weight keeps its targets until it sets one: the
-     recipe would read it as maintaining and could undo a cut set up
-     before goal weights existed. */
+  /* A new sex, year of birth or height changes the targets, which are
+     stored, so they are worked out again with it through the recipe Settings
+     → Nutrition saves for anything but the goal itself
+     (`buildKeptGoalPayload`). An account with no goal weight keeps its
+     targets until it sets one: the recipe would read it as maintaining and
+     could undo a cut set up before goal weights existed. */
+  function targetsWith(change: Partial<UserProfile>): Partial<UserProfile> {
+    if (profile.goalWeightKg == null) return {};
+    return buildKeptGoalPayload({ ...profile, ...change }).payload;
+  }
+
+  /** The lifting plan's copy of the goal, where a save above moved it. */
+  function mirrorGoal(patch: Partial<UserProfile>) {
+    const goal = patch.program?.goal;
+    if (goal && goal !== getNutritionPhase(profile))
+      void mirrorProgramGoal(profile.uid, goal);
+  }
+
   async function saveSex(next: SexChoice) {
     if (next === sexShown) return;
     const sex = next === "unset" ? undefined : next;
@@ -170,27 +216,16 @@ export default function ProfileInfoSection({
               remove: ["sex"],
             }
           );
-    if (profile.goalWeightKg == null) {
-      await save({});
-      return;
-    }
-    const currentKg = profile.weightKg || 70;
-    const { payload } = buildGoalWeightPersistPayload({
-      profile: { ...profile, sex },
-      currentKg,
-      targetKg: profile.goalWeightKg,
-      rateKgPerWeek: Math.abs(profile.weeklyRateKg ?? 0) || 0.5,
-    });
-    await save(payload);
+    const targets = targetsWith({ sex });
+    const result = await save(targets);
+    if (result.ok) mirrorGoal(targets);
   }
 
   /* The year of birth replaces the age range (App1, grill Q57; the owner
      chose the year over a full date, 13 November 2026), which wrote a
      field nothing reads. The age the calorie maths and the heart-rate zones
-     use is worked out from it (`profileAge`), and a new one changes the
-     targets, which are stored, so they are worked out again with it, as
-     `saveSex` does above and for the same reason: an account with no goal
-     weight writes only the year. `age` and `ageRange` are never written
+     use is worked out from it (`profileAge`), and the targets with it
+     (`targetsWith`). `age` and `ageRange` are never written
      here (Q21). The limits are setup's: this year less 120 up to this
      year less 16. An account set up before the year was asked shows the
      field empty, and its old `age` is used until it adds one. */
@@ -198,17 +233,6 @@ export default function ProfileInfoSection({
   const legacyAge = profileAge(profile);
   const [yearText, setYearText] = useState(savedYear);
   const [yearError, setYearError] = useState<string | null>(null);
-
-  function birthYearPatch(next: number): Partial<UserProfile> {
-    if (profile.goalWeightKg == null) return { birthYear: next };
-    const { payload } = buildGoalWeightPersistPayload({
-      profile: { ...profile, birthYear: next },
-      currentKg: profile.weightKg || 70,
-      targetKg: profile.goalWeightKg,
-      rateKgPerWeek: Math.abs(profile.weeklyRateKg ?? 0) || 0.5,
-    });
-    return { ...payload, birthYear: next };
-  }
 
   async function commitBirthYear() {
     const submitted = ++yearRevision.current;
@@ -231,9 +255,10 @@ export default function ProfileInfoSection({
     }
     setYearError(null);
     setYearText(String(year));
-    const result = await saveField("year", birthYearPatch(year));
-    if (!result.ok && yearRevision.current === submitted)
-      setYearText(savedYear);
+    const targets = targetsWith({ birthYear: year });
+    const result = await saveField("year", { ...targets, birthYear: year });
+    if (result.ok) mirrorGoal(targets);
+    else if (yearRevision.current === submitted) setYearText(savedYear);
   }
 
   async function commitWeight() {
@@ -304,17 +329,6 @@ export default function ProfileInfoSection({
     }
   }
 
-  function heightPatch(nextCm: number): Partial<UserProfile> {
-    if (profile.goalWeightKg == null) return { heightCm: nextCm };
-    const { payload } = buildGoalWeightPersistPayload({
-      profile: { ...profile, heightCm: nextCm },
-      currentKg: profile.weightKg || 70,
-      targetKg: profile.goalWeightKg,
-      rateKgPerWeek: Math.abs(profile.weeklyRateKg ?? 0) || 0.5,
-    });
-    return { ...payload, heightCm: nextCm };
-  }
-
   /** The bounds are profileSanitizer.js's heightCm range (bodyMetrics),
    *  so the client and the Cloud-Function write path agree on what's
    *  plausible. */
@@ -338,8 +352,13 @@ export default function ProfileInfoSection({
       return;
     }
     const roundedCm = unchanged ? savedCm : Number(next.toFixed(1));
-    const result = await saveField("height", heightPatch(roundedCm));
-    if (!result.ok && heightRevision.current === submitted) restore();
+    const targets = targetsWith({ heightCm: roundedCm });
+    const result = await saveField("height", {
+      ...targets,
+      heightCm: roundedCm,
+    });
+    if (result.ok) mirrorGoal(targets);
+    else if (heightRevision.current === submitted) restore();
   }
 
   function commitFeetInches(e: FocusEvent<HTMLDivElement>) {
@@ -361,7 +380,6 @@ export default function ProfileInfoSection({
   // why" everywhere it resurfaces).
   const [why, setWhy] = useState(profile.trainingWhy ?? "");
   // Why the name typed last was not saved, until it is edited again.
-  const [nameError, setNameError] = useState<string | null>(null);
   return (
     <AccordionSection
       inline={inline}
@@ -370,290 +388,275 @@ export default function ProfileInfoSection({
       subtitle="Name, weight, height"
       defaultOpen
     >
-      <div>
-        <label htmlFor="profile-name" className="text-xs text-muted-foreground">
-          Name
-        </label>
-        <input
-          id="profile-name"
-          type="text"
-          value={name}
-          maxLength={DISPLAY_NAME_MAX}
-          aria-invalid={nameError ? true : undefined}
-          aria-describedby={nameError ? "profile-name-error" : undefined}
-          onChange={(e) => {
-            nameRevision.current++;
-            setName(e.target.value);
-            setNameError(null);
-          }}
-          onBlur={async () => {
-            const submitted = ++nameRevision.current;
-            const prev = profile.displayName ?? "";
-            if (name === prev && pendingSaves.current.name === 0) return;
-            /* The name is public, and this field writes the profile
+      <SettingsGroup>
+        <SettingsItem>
+          <label htmlFor="profile-name" className={FIELD_NAME}>
+            Name
+          </label>
+          <input
+            id="profile-name"
+            type="text"
+            value={name}
+            maxLength={DISPLAY_NAME_MAX}
+            aria-invalid={nameError ? true : undefined}
+            aria-describedby={nameError ? "profile-name-error" : undefined}
+            onChange={(e) => {
+              nameRevision.current++;
+              setName(e.target.value);
+              showNameError(null);
+            }}
+            onBlur={async () => {
+              const submitted = ++nameRevision.current;
+              const prev = profile.displayName ?? "";
+              if (name === prev && pendingSaves.current.name === 0) return;
+              /* The name is public, and this field writes the profile
                directly, so it is held to Onboarding's rules here,
                word filter included. A refused name is not saved; the
                field keeps it so it can be corrected. */
-            const wordFilter = await loadWordFilter().catch(() => null);
-            // Edited again while the filter loaded: the next blur saves
-            // that draft, and this one would overwrite it.
-            if (nameRevision.current !== submitted) return;
-            if (!wordFilter) {
-              setNameError("Couldn’t check the name. Try again.");
-              return;
-            }
-            const check = validateDisplayName(name, wordFilter);
-            if (!check.valid) {
-              setNameError(check.message);
-              return;
-            }
-            setName(check.trimmed);
-            const result = await saveField("name", {
-              displayName: check.trimmed,
-            });
-            if (!result.ok && nameRevision.current === submitted) setName(prev);
-          }}
-          placeholder="Your name"
-          className="ds-input mt-1 text-sm"
-        />
-        {nameError && (
-          <p
-            id="profile-name-error"
-            role="alert"
-            className="text-xs text-destructive-strong mt-1"
-          >
-            {nameError}
-          </p>
-        )}
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        {weightUnit === "st" ? (
-          <div>
-            <label
-              htmlFor="profile-weight"
-              className="text-xs text-muted-foreground"
+              const wordFilter = await loadWordFilter().catch(() => null);
+              // Edited again while the filter loaded: the next blur saves
+              // that draft, and this one would overwrite it.
+              if (nameRevision.current !== submitted) return;
+              if (!wordFilter) {
+                showNameError("Couldn’t check the name. Try again.");
+                return;
+              }
+              const check = validateDisplayName(name, wordFilter);
+              if (check.message !== null) {
+                showNameError(check.message);
+                return;
+              }
+              if (pageOpen.current) setName(check.trimmed);
+              const result = await saveField("name", {
+                displayName: check.trimmed,
+              });
+              if (
+                !result.ok &&
+                pageOpen.current &&
+                nameRevision.current === submitted
+              )
+                setName(prev);
+            }}
+            placeholder="Your name"
+            className="ds-input mt-1"
+          />
+          {nameError && (
+            <p
+              id="profile-name-error"
+              role="alert"
+              className="text-xs text-destructive-strong mt-1"
             >
-              Weight (st, lb)
-            </label>
-            <div className="mt-1 flex gap-2" onBlur={commitStonePounds}>
+              {nameError}
+            </p>
+          )}
+        </SettingsItem>
+        {weightUnit === "st" ? (
+          <SettingsRow
+            label={<label htmlFor="profile-weight">Weight (st, lb)</label>}
+            description="Sets your calorie target. Log your weight on Home to keep it current."
+            trailing={
+              <div className="flex gap-2" onBlur={commitStonePounds}>
+                <input
+                  id="profile-weight"
+                  type="number"
+                  inputMode="numeric"
+                  aria-label="Weight, stone"
+                  value={stone}
+                  onChange={(e) => setStone(e.target.value)}
+                  className={SHORT_FIELD}
+                />
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-label="Weight, pounds"
+                  value={stonePounds}
+                  onChange={(e) => setStonePounds(e.target.value)}
+                  className={SHORT_FIELD}
+                />
+              </div>
+            }
+          />
+        ) : (
+          <SettingsRow
+            label={
+              <label htmlFor="profile-weight">
+                Weight ({weightUnit === "lbs" ? "lb" : "kg"})
+              </label>
+            }
+            description="Sets your calorie target. Log your weight on Home to keep it current."
+            trailing={
               <input
                 id="profile-weight"
-                type="number"
-                inputMode="numeric"
-                aria-label="Weight, stone"
-                value={stone}
-                onChange={(e) => setStone(e.target.value)}
-                className="ds-input min-w-0 text-sm font-mono tabular-nums"
-              />
-              <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                aria-label="Weight, pounds"
-                value={stonePounds}
-                onChange={(e) => setStonePounds(e.target.value)}
-                className="ds-input min-w-0 text-sm font-mono tabular-nums"
+                autoComplete="off"
+                value={weight}
+                onChange={(e) => setWeight(e.target.value)}
+                onBlur={() => void commitWeight()}
+                className={SHORT_FIELD}
               />
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Sets your calorie target. Log your weight on Home to keep it
-              current.
-            </p>
-          </div>
-        ) : (
-          <div>
-            <label
-              htmlFor="profile-weight"
-              className="text-xs text-muted-foreground"
-            >
-              Weight ({weightUnit === "lbs" ? "lb" : "kg"})
-            </label>
-            <input
-              id="profile-weight"
-              type="number"
-              inputMode="decimal"
-              value={weight}
-              onChange={(e) => setWeight(e.target.value)}
-              onBlur={() => void commitWeight()}
-              className="ds-input mt-1 text-sm font-mono tabular-nums"
-            />
-            <p className="text-xs text-muted-foreground mt-1">
-              Sets your calorie target. Log your weight on Home to keep it
-              current.
-            </p>
-          </div>
+            }
+          />
         )}
         {heightUnit === "ft" ? (
-          <div>
-            <label
-              htmlFor="profile-height"
-              className="text-xs text-muted-foreground"
-            >
-              Height (ft, in)
-            </label>
-            <div className="mt-1 flex gap-2" onBlur={commitFeetInches}>
+          <SettingsRow
+            label={<label htmlFor="profile-height">Height (ft, in)</label>}
+            trailing={
+              <div className="flex gap-2" onBlur={commitFeetInches}>
+                <input
+                  id="profile-height"
+                  type="number"
+                  inputMode="numeric"
+                  aria-label="Height, feet"
+                  value={feet}
+                  onChange={(e) => {
+                    heightRevision.current++;
+                    setFeet(e.target.value);
+                  }}
+                  className={SHORT_FIELD}
+                />
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  aria-label="Height, inches"
+                  value={inches}
+                  onChange={(e) => {
+                    heightRevision.current++;
+                    setInches(e.target.value);
+                  }}
+                  className={SHORT_FIELD}
+                />
+              </div>
+            }
+          />
+        ) : (
+          <SettingsRow
+            label={<label htmlFor="profile-height">Height (cm)</label>}
+            trailing={
               <input
                 id="profile-height"
-                type="number"
-                inputMode="numeric"
-                aria-label="Height, feet"
-                value={feet}
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={heightCmText}
                 onChange={(e) => {
                   heightRevision.current++;
-                  setFeet(e.target.value);
+                  setHeightCmText(e.target.value);
                 }}
-                className="ds-input min-w-0 text-sm font-mono tabular-nums"
+                onBlur={() =>
+                  void commitHeight(
+                    parseNumber(heightCmText),
+                    heightCmText.trim() === String(Number(savedCm.toFixed(1)))
+                  )
+                }
+                className={SHORT_FIELD}
               />
-              <input
-                type="number"
-                inputMode="numeric"
-                aria-label="Height, inches"
-                value={inches}
-                onChange={(e) => {
-                  heightRevision.current++;
-                  setInches(e.target.value);
-                }}
-                className="ds-input min-w-0 text-sm font-mono tabular-nums"
-              />
-            </div>
-          </div>
-        ) : (
-          <div>
-            <label
-              htmlFor="profile-height"
-              className="text-xs text-muted-foreground"
-            >
-              Height (cm)
-            </label>
-            <input
-              id="profile-height"
-              type="number"
-              inputMode="decimal"
-              value={heightCmText}
-              onChange={(e) => {
-                heightRevision.current++;
-                setHeightCmText(e.target.value);
-              }}
-              onBlur={() =>
-                void commitHeight(
-                  parseNumber(heightCmText),
-                  heightCmText.trim() === String(Number(savedCm.toFixed(1)))
-                )
-              }
-              className="ds-input mt-1 text-sm font-mono tabular-nums"
-            />
-          </div>
+            }
+          />
         )}
-      </div>
 
-      <div>
-        <span className="text-xs text-muted-foreground">
-          Sex (used for calories and first weights)
-        </span>
-        <SegmentedControl
-          ariaLabel="Sex (used for calories and first weights)"
-          layout="wrap"
-          className="mt-1.5"
-          value={sexShown}
-          onChange={(value) => {
-            haptic("light");
-            void saveSex(value);
-          }}
-          options={SEX_OPTIONS}
-        />
-        <p className="mt-1.5 text-xs text-muted-foreground text-pretty">
-          {sexShown === "unset"
-            ? "Not set. Your targets and first weights sit halfway between the two."
-            : "Your calorie and protein targets are worked out from it."}
-        </p>
-      </div>
+        <SettingsItem>
+          <span className={FIELD_NAME}>Sex</span>
+          <SegmentedControl
+            ariaLabel="Sex"
+            layout="fill"
+            className="mt-1.5"
+            value={sexShown}
+            onChange={(value) => {
+              haptic("light");
+              void saveSex(value);
+            }}
+            options={SEX_OPTIONS}
+          />
+          <p className="mt-1.5 text-xs text-muted-foreground text-pretty">
+            {sexShown === "unset"
+              ? "Not set. Your targets and first weights sit halfway between the two."
+              : SEX_USE_LINE}
+          </p>
+        </SettingsItem>
 
-      <div>
-        <label
-          htmlFor="profile-birth-year"
-          className="text-xs text-muted-foreground"
-        >
-          Year of birth
-        </label>
         {/* Four digits on the phone's number pad: quicker than a wheel of
             a hundred years, and one line wide at 320 px. */}
-        <input
-          id="profile-birth-year"
-          type="text"
-          inputMode="numeric"
-          autoComplete="bday-year"
-          maxLength={4}
-          value={yearText}
-          aria-invalid={yearError ? true : undefined}
-          aria-describedby={
-            yearError
-              ? "profile-birth-year-error profile-birth-year-why"
-              : "profile-birth-year-why"
-          }
-          onChange={(e) => {
-            yearRevision.current++;
-            setYearText(e.target.value);
-            setYearError(null);
-          }}
-          onBlur={() => void commitBirthYear()}
-          className="ds-input mt-1 text-sm font-mono tabular-nums"
-        />
-        {yearError && (
-          <p
-            id="profile-birth-year-error"
-            role="alert"
-            className="text-xs text-destructive-strong mt-1"
-          >
-            {yearError}
-          </p>
-        )}
-        <p
-          id="profile-birth-year-why"
-          className="mt-1.5 text-xs text-muted-foreground text-pretty"
-        >
-          Your calorie target and heart-rate zones are worked out from it. It’s
-          never shown on your profile.
-          {/* The age they use (`profileAge`), never a stored number it
+        <SettingsRow
+          label={<label htmlFor="profile-birth-year">Year of birth</label>}
+          description={
+            <span id="profile-birth-year-why">
+              Your calorie target and heart-rate zones are worked out from it.
+              It’s never shown on your profile.
+              {/* The age they use (`profileAge`), never a stored number it
               does not read as one: a 2 left by the old TDEE field. */}
-          {!savedYear && legacyAge !== undefined && (
-            <>
-              {" "}
-              Until you add it, they use an age of{" "}
-              <span className="font-mono tabular-nums">{legacyAge}</span>.
-            </>
+              {!savedYear && legacyAge !== undefined && (
+                <> Until you add it, they use an age of {legacyAge}.</>
+              )}
+            </span>
+          }
+          trailing={
+            <input
+              id="profile-birth-year"
+              type="text"
+              inputMode="numeric"
+              autoComplete="bday-year"
+              maxLength={4}
+              placeholder="Year"
+              value={yearText}
+              aria-invalid={yearError ? true : undefined}
+              aria-describedby={
+                yearError
+                  ? "profile-birth-year-error profile-birth-year-why"
+                  : "profile-birth-year-why"
+              }
+              onChange={(e) => {
+                yearRevision.current++;
+                setYearText(e.target.value);
+                setYearError(null);
+              }}
+              onBlur={() => void commitBirthYear()}
+              className={SHORT_FIELD}
+            />
+          }
+        >
+          {yearError && (
+            <span
+              id="profile-birth-year-error"
+              role="alert"
+              className="mt-1 block text-xs text-destructive-strong"
+            >
+              {yearError}
+            </span>
           )}
-        </p>
-      </div>
-
-      <div>
-        <label htmlFor="profile-why" className="text-xs text-muted-foreground">
-          Why you train
-        </label>
-        <input
-          id="profile-why"
-          type="text"
-          value={why}
-          maxLength={120}
-          onChange={(e) => {
-            whyRevision.current++;
-            setWhy(e.target.value);
-          }}
-          onBlur={async () => {
-            const submitted = ++whyRevision.current;
-            const prev = profile.trainingWhy ?? "";
-            const next = why.trim().slice(0, 120);
-            if (next === prev && pendingSaves.current.why === 0) return;
-            const result = await saveField("why", { trainingWhy: next });
-            if (whyRevision.current !== submitted) return;
-            if (!result.ok) setWhy(prev);
-            else setWhy(next);
-          }}
-          placeholder="What’s driving you?"
-          className="ds-input mt-1 text-sm"
-        />
-        <p className="text-xs text-muted-foreground mt-1">
-          We resurface this in your weekly review.
-        </p>
-      </div>
+        </SettingsRow>
+        <SettingsItem>
+          <label htmlFor="profile-why" className={FIELD_NAME}>
+            Why you train
+          </label>
+          <input
+            id="profile-why"
+            type="text"
+            value={why}
+            maxLength={120}
+            onChange={(e) => {
+              whyRevision.current++;
+              setWhy(e.target.value);
+            }}
+            onBlur={async () => {
+              const submitted = ++whyRevision.current;
+              const prev = profile.trainingWhy ?? "";
+              const next = why.trim().slice(0, 120);
+              if (next === prev && pendingSaves.current.why === 0) return;
+              const result = await saveField("why", { trainingWhy: next });
+              if (whyRevision.current !== submitted) return;
+              if (!result.ok) setWhy(prev);
+              else setWhy(next);
+            }}
+            placeholder="What’s driving you?"
+            className="ds-input mt-1"
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            We resurface this in your weekly review.
+          </p>
+        </SettingsItem>
+      </SettingsGroup>
     </AccordionSection>
   );
 }

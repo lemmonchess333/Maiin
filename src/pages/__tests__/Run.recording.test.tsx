@@ -208,6 +208,7 @@ vi.mock("@/components/run/RunBottomSheet", () => ({
     onStop,
     onLap,
     onDiscard,
+    onLoweredChange,
     intervalDisplay,
     isPaused,
   }: {
@@ -217,6 +218,7 @@ vi.mock("@/components/run/RunBottomSheet", () => ({
     onStop: () => void;
     onLap?: () => void;
     onDiscard: () => void;
+    onLoweredChange?: (lowered: boolean) => void;
     intervalDisplay?: import("react").ReactNode;
     isPaused: boolean;
   }) => (
@@ -231,6 +233,8 @@ vi.mock("@/components/run/RunBottomSheet", () => ({
       {onLap && <button onClick={onLap}>Lap</button>}
       <button onClick={onStop}>Finish</button>
       <button onClick={onDiscard}>Discard</button>
+      <button onClick={() => onLoweredChange?.(true)}>Lower</button>
+      <button onClick={() => onLoweredChange?.(false)}>Raise</button>
     </>
   ),
 }));
@@ -314,10 +318,10 @@ function Summary() {
     points: GPSPoint[];
     workPortion: { seconds: number; meters: number } | null;
     runConfig: { activityType: string; segments?: unknown[] };
-  };
+  } | null;
   return (
     <>
-      <p>{`gaps ${state.routeQuality?.gapCount} · ${state.routeQuality?.confidence}`}</p>
+      <p>{`gaps ${state?.routeQuality?.gapCount} · ${state?.routeQuality?.confidence}`}</p>
       <output data-testid="finish-payload">{JSON.stringify(state)}</output>
     </>
   );
@@ -485,7 +489,7 @@ describe("recovering coaching and checkpoint durability", () => {
         fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
       );
       expect(
-        screen.getByText("Warm-up", { selector: "p.text-lg.font-bold" })
+        screen.getByText("Warm-up", { selector: "p.text-h3.font-bold" })
       ).toBeInTheDocument();
       for (const [elapsed, metres] of [
         [60, 200],
@@ -503,7 +507,7 @@ describe("recovering coaching and checkpoint durability", () => {
       // Advance the 5s periodic checkpoint after the final mid-segment tick.
       act(() => vi.advanceTimersByTime(5000));
       expect(
-        screen.getByText("Recovery two", { selector: "p.text-lg.font-bold" })
+        screen.getByText("Recovery two", { selector: "p.text-h3.font-bold" })
       ).toBeInTheDocument();
       expect(screen.getByText("0:15")).toBeInTheDocument();
       if (savedPhase === "paused")
@@ -518,7 +522,7 @@ describe("recovering coaching and checkpoint durability", () => {
         fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
       );
       expect(
-        screen.getByText("Recovery two", { selector: "p.text-lg.font-bold" })
+        screen.getByText("Recovery two", { selector: "p.text-h3.font-bold" })
       ).toBeInTheDocument();
       expect(screen.getByText("0:15")).toBeInTheDocument();
       expect(h.speak).toHaveBeenCalledTimes(spokenBefore);
@@ -529,7 +533,7 @@ describe("recovering coaching and checkpoint durability", () => {
       h.gps.distance = 1150;
       restoredView.rerender(tree());
       expect(
-        screen.getByText("Rep three", { selector: "p.text-lg.font-bold" })
+        screen.getByText("Rep three", { selector: "p.text-h3.font-bold" })
       ).toBeInTheDocument();
       expect(
         h.speak.mock.calls.filter(([cue]) => cue === "Third rep")
@@ -543,114 +547,118 @@ describe("recovering coaching and checkpoint durability", () => {
     }
   );
 
-  it.each(["legacy", "invalid", "mismatched"] as const)(
-    "offers an honest uncoached continuation for a %s planned snapshot",
+  it.each(["never saved", "invalid", "mismatched"] as const)(
+    "carries on with the coaching when the session's own place is %s",
     async (kind) => {
       const template = RUN_TEMPLATES.find((t) => t.type === "tempo")!;
+      const planMetadata = {
+        ...freeformPlanMetadata("race_prep"),
+        scheduledRunId: "original-planned-slot",
+        plannedTemplateId: template.id,
+        plannedTemplateType: "tempo" as const,
+        actualTemplateId: template.id,
+        matchedPlanExact: true,
+        matchedPlanType: true,
+      };
       const seed = saveInterruptedRun("active", {
         activityType: "tempo",
         autoPause: false,
         segments,
         target: { type: "pace", value: 300 },
-        planMetadata: {
-          ...freeformPlanMetadata("race_prep"),
-          scheduledRunId: "original-planned-slot",
-          plannedTemplateId: template.id,
-          plannedTemplateType: "tempo",
-          actualTemplateId: template.id,
-          matchedPlanExact: true,
-          matchedPlanType: true,
-        },
+        planMetadata,
       });
       const checkpoint =
-        kind === "legacy"
+        kind === "never saved"
           ? undefined
           : kind === "invalid"
             ? null
             : { ...seed.playerCheckpoint!, signature: "changed structure" };
+      // 45 s in: the warm-up is a minute long.
       expect(
         writeStoredRun("recording-test", {
           ...seed,
+          accumulatedSeconds: 45,
           playerCheckpoint: checkpoint,
         })
       ).toBe(true);
+      h.timer.elapsed = 45;
       h.gps.points = seed.points;
       render(tree());
-      expect(
-        screen.getByText(/Session guidance couldn’t be restored/)
-      ).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Resume run" })).toBeNull();
+      expect(screen.queryByText(/without coaching/i)).toBeNull();
       await act(async () =>
-        fireEvent.click(
-          screen.getByRole("button", { name: "Continue without coaching" })
-        )
+        fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
       );
       expect(
-        screen.getByText(/Continuing without coaching/)
+        screen.getByText(segments[0].label, {
+          selector: "p.text-h3.font-bold",
+        })
       ).toBeInTheDocument();
-      expect(
-        document.querySelector("p.text-lg.font-bold.leading-tight")
-      ).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Finish" }));
       const payload = JSON.parse(
         screen.getByTestId("finish-payload").textContent!
       );
       expect(payload.points).toEqual(seed.points);
-      expect(payload.workPortion).toBeNull();
-      expect(payload.runConfig.activityType).toBe("freerun");
-      expect(payload.runConfig.target).toEqual({ type: "none" });
-      expect(payload.runConfig.paceAlerts).toBe(false);
-      expect(payload.runConfig.segments).toBeUndefined();
-      expect(payload.runConfig.planMetadata).toMatchObject({
-        scheduledRunId: "original-planned-slot",
-        plannedTemplateId: template.id,
-        actualTemplateId: null,
-        matchedPlanExact: false,
-        matchedPlanType: false,
-      });
+      expect(payload.runConfig.activityType).toBe("tempo");
+      expect(payload.runConfig.segments).toEqual(segments);
+      expect(payload.runConfig.planMetadata).toMatchObject(planMetadata);
     }
   );
 
+  it("does not judge the session's pace by a place worked out from the clock", async () => {
+    const seed = saveInterruptedRun("active", {
+      activityType: "tempo",
+      autoPause: false,
+      segments,
+    });
+    // Ten minutes in, past the warm-up, with nothing to say which step.
+    writeStoredRun("recording-test", { ...seed, playerCheckpoint: undefined });
+    h.timer.elapsed = 600;
+    h.gps.points = seed.points;
+    render(tree());
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    const payload = JSON.parse(
+      screen.getByTestId("finish-payload").textContent!
+    );
+    expect(payload.workPortion).toBeNull();
+    expect(payload.runConfig.segments).toEqual(segments);
+  });
+
   it.each([
     { activityType: "intervals" as const, place: "treadmill" as const },
-    {
-      activityType:
-        "treadmill" as unknown as StoredRun["config"]["activityType"],
-    },
     { activityType: "manual" as const },
-  ])(
-    "keeps non-GPS input on an uncoached legacy continuation: %j",
-    async (mode) => {
-      const seed = saveInterruptedRun("active", {
-        ...mode,
-        segments,
-        autoPause: false,
-      });
-      expect(
-        writeStoredRun("recording-test", {
-          ...seed,
-          playerCheckpoint: undefined,
-          points: [],
-        })
-      ).toBe(true);
-      render(tree());
-      await act(async () =>
-        fireEvent.click(
-          screen.getByRole("button", { name: "Continue without coaching" })
-        )
-      );
-      const manual = mode.activityType === "manual";
-      expect(
-        screen.getByRole("textbox", {
-          name: manual ? "Distance covered" : "Distance from treadmill",
-        })
-      ).toBeInTheDocument();
-      expect(h.gpsCalls).not.toContain("start");
-      expect(
-        screen.getByRole("button", { name: "Pause run" })
-      ).toBeInTheDocument();
-    }
-  );
+  ])("keeps typed distance on a resumed run without GPS: %j", async (mode) => {
+    const seed = saveInterruptedRun("active", {
+      ...mode,
+      segments,
+      autoPause: false,
+    });
+    expect(
+      writeStoredRun("recording-test", {
+        ...seed,
+        playerCheckpoint: undefined,
+        points: [],
+      })
+    ).toBe(true);
+    render(tree());
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
+    );
+    expect(
+      screen.getByRole("textbox", {
+        name:
+          mode.activityType === "manual"
+            ? "Distance covered"
+            : "Distance from treadmill",
+      })
+    ).toBeInTheDocument();
+    expect(h.gpsCalls).not.toContain("start");
+    expect(
+      screen.getByRole("button", { name: "Pause run" })
+    ).toBeInTheDocument();
+  });
 
   it.each([
     { activityType: "easy", locked: false },
@@ -787,7 +795,7 @@ describe("a time trial on the run screen", () => {
       },
     });
     expect(
-      screen.getByText("Warm-up", { selector: "p.text-lg.font-bold" })
+      screen.getByText("Warm-up", { selector: "p.text-h3.font-bold" })
     ).toBeInTheDocument();
     expect(screen.getByText("5 km time trial")).toBeInTheDocument();
     expect(screen.queryByText(/time trial at/)).toBeNull();
@@ -852,7 +860,7 @@ describe("GPS acquisition recovery", () => {
       await skipCountdown();
       expect(h.timerStart).not.toHaveBeenCalled();
       expect(screen.queryByRole("button", { name: "Finish" })).toBeNull();
-      const manual = screen.getByRole("button", { name: "Track without GPS" });
+      const manual = screen.getByRole("button", { name: /^Track without GPS/ });
       act(() => vi.advanceTimersByTime(3000));
       expect(h.timerStart).not.toHaveBeenCalled();
       fireEvent.click(manual);
@@ -870,11 +878,11 @@ describe("GPS acquisition recovery", () => {
     });
     await skipCountdown();
     expect(
-      screen.queryByRole("button", { name: "Track without GPS" })
+      screen.queryByRole("button", { name: /^Track without GPS/ })
     ).toBeNull();
     act(() => vi.advanceTimersByTime(15000));
     expect(
-      screen.getByRole("button", { name: "Track without GPS" })
+      screen.getByRole("button", { name: /^Track without GPS/ })
     ).toBeInTheDocument();
     expect(h.timerStart).not.toHaveBeenCalled();
   });
@@ -1004,6 +1012,30 @@ describe("a run-walk's announcements", () => {
   });
 });
 
+describe("the pace gauge while the panel is lowered", () => {
+  it("is in the stack with the run's messages, so it covers none of them", async () => {
+    const { view } = await resumeFromSnapshot("active", {
+      activityType: "tempo",
+      target: { type: "pace", value: 300 },
+    });
+    h.gps.points = Array.from({ length: 41 }, (_, i) =>
+      point(i * 4, Date.now() - (40 - i) * 1000)
+    );
+    view.rerender(tree());
+    const gauge = () =>
+      document.querySelector<HTMLElement>("[data-on-pace]")?.parentElement;
+    // The panel has it while it is up.
+    expect(gauge()).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "Lower" }));
+    const stack = gauge()!.parentElement!;
+    expect(stack).toHaveClass("flex-col");
+    expect([...stack.children].indexOf(gauge()!)).toBe(1);
+    expect(gauge()!.className).not.toMatch(/fixed|absolute/);
+    fireEvent.click(screen.getByRole("button", { name: "Raise" }));
+    expect(gauge()).toBeUndefined();
+  });
+});
+
 /* Run24 (12) with live heart rate: an easy run is held to the top of easy
    running when there is a reading and a measured max to read it against
    (F1), and to pace otherwise. */
@@ -1030,6 +1062,26 @@ describe("the easy cue's source", () => {
     view.rerender(tree());
     expect(h.easyHeartRate).not.toHaveBeenCalled();
     expect(h.easyCeiling).toHaveBeenCalled();
+  });
+
+  it("is nobody's where the easy band could only be walked (F2)", async () => {
+    // A 45:00 5K: easy is slower than 10:38 /km, so the run goes by feel.
+    h.runFitness = { benchmark: { distanceM: 5000, timeS: 2700 }, vdot: null };
+    const onTheMove = async () => {
+      const { view } = await resumeFromSnapshot("active");
+      h.gps.points = Array.from({ length: 41 }, (_, i) =>
+        point(i * 2, Date.now() - (40 - i) * 1000)
+      );
+      h.gps.distance = 80;
+      view.rerender(tree());
+      return view;
+    };
+    h.hr = { bpm: null, maxHr: 187, maxHrSource: "measured" };
+    (await onTheMove()).unmount();
+    h.hr = { bpm: 165, maxHr: 187, maxHrSource: "measured" };
+    await onTheMove();
+    expect(h.easyCeiling).not.toHaveBeenCalled();
+    expect(h.easyHeartRate).not.toHaveBeenCalled();
   });
 
   it("asks nothing of heart rate with no reading, or no max to read it against", async () => {
@@ -1448,8 +1500,15 @@ describe("a run with auto-pause off keeps its moving time (Run28 call 1)", () =>
     expect(firstAfter.pausedMs).toBe(35_000);
     // The elapsed time is there to be shown beside it: start to finish.
     expect((finish.finishedAt - finish.recordingStartedAt) / 1000).toBe(160);
-    // A relaunch reopens the review on the same trace.
-    expect(readStoredRun("recording-test")?.points).toEqual(finish.points);
+    // A relaunch reopens the review on the same trace, to the 11 cm the
+    // store keeps.
+    expect(readStoredRun("recording-test")?.points).toEqual(
+      finish.points.map((p) => ({
+        ...p,
+        lat: expect.closeTo(p.lat, 5),
+        rawLat: expect.closeTo(p.rawLat, 5),
+      }))
+    );
   });
 
   it("keeps the timer for a run paused by hand", async () => {
@@ -1549,14 +1608,14 @@ describe("a run's time is its clock's, not the second last drawn", () => {
       fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
     );
     expect(
-      screen.getByText("Warm-up", { selector: "p.text-lg.font-bold" })
+      screen.getByText("Warm-up", { selector: "p.text-h3.font-bold" })
     ).toBeInTheDocument();
     h.timer.elapsed = 15;
     h.timer.clock = 75;
     h.gps.distance = 200;
     view.rerender(tree());
     expect(
-      screen.getByText("Rep one", { selector: "p.text-lg.font-bold" })
+      screen.getByText("Rep one", { selector: "p.text-h3.font-bold" })
     ).toBeInTheDocument();
   });
 });
@@ -1814,7 +1873,7 @@ describe("interrupted manual distance entry", () => {
     h.gps.error = "Permission denied";
     view.rerender(tree());
     // The page's GPS failure action starts a fresh manual entry.
-    fireEvent.click(screen.getByRole("button", { name: "Track without GPS" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Track without GPS/ }));
     expect(
       screen.getByRole("textbox", { name: "Distance covered" })
     ).toHaveValue("");
@@ -1904,7 +1963,7 @@ describe("manual structured coaching through the real player", () => {
       fireEvent.click(screen.getByRole("button", { name: "More options" }));
     });
     if (treadmill) {
-      fireEvent.click(screen.getByRole("switch", { name: "On a treadmill" }));
+      fireEvent.click(screen.getByRole("switch", { name: /^On a treadmill/ }));
     }
     fireEvent.click(
       screen.getByRole("button", {
@@ -1985,7 +2044,7 @@ describe("manual structured coaching through the real player", () => {
     h.gps.error = "Permission denied";
     h.gps.permissionState = "denied";
     await startIntervals(false);
-    fireEvent.click(screen.getByRole("button", { name: "Track without GPS" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Track without GPS/ }));
     expect(screen.getByText("Hard · Rep 1 of 5")).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Mark distance step complete" })
@@ -2046,6 +2105,39 @@ describe("a run picked up from the In progress strip", () => {
     expect(
       screen.getByRole("button", { name: "Resume run" })
     ).toBeInTheDocument();
+  });
+
+  it.each(["/run", "/run?resume=1"])(
+    "sends a run left over six hours to its review from %s, and keeps it",
+    async (url) => {
+      saveInterruptedRun("active");
+      vi.setSystemTime(T0 + 7 * 3_600_000);
+      await act(async () => {
+        openAt(url);
+      });
+      // The page used to open as if nothing had been recorded, the run gone.
+      expect(screen.getByTestId("finish-payload")).toBeInTheDocument();
+      expect(h.gpsCalls).not.toContain("start");
+      expect(readStoredRun("recording-test")?.points).toHaveLength(2);
+    }
+  );
+
+  it("hands the review the run's mile rows, cut from its whole trace", async () => {
+    await resumeFromSnapshot("active");
+    // Four miles at 3 m/s, a fix every ten metres.
+    const trace = Array.from({ length: 645 }, (_, i) =>
+      point(i * 10, T0 + (i * 10_000) / 3)
+    );
+    h.gps.points = trace;
+    h.gps.distance = totalDistance(trace);
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    const finish = JSON.parse(
+      screen.getByTestId("finish-payload").textContent!
+    );
+    expect(finish.mileSplits.map((s: { time: number }) => s.time)).toEqual(
+      Array.from({ length: 4 }, () => expect.closeTo(1609.344 / 3, 0))
+    );
+    expect(readStoredRun("recording-test")?.finish?.mileSplits).toHaveLength(4);
   });
 
   it("keeps a finished run stopped with a recoverable review and run ID", async () => {

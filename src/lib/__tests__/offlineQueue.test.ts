@@ -4,11 +4,11 @@ import { Timestamp } from "firebase/firestore";
 import {
   queueWrite,
   queueDurableWrite,
+  queueDurableWritesBatch,
   queueWorkoutCompletion,
   discardRefusedSaves,
-  getRefusedSaveCount,
+  unsyncedCounts,
   getQueueLength,
-  getFailedMealSaveCount,
   pendingDocumentWrites,
   flushQueue,
   safeSave,
@@ -235,6 +235,65 @@ describe("offlineQueue", () => {
   it("handles corrupted localStorage gracefully", () => {
     localStorage.setItem("tropos_offline_queue", "not-json{{{");
     expect(getQueueLength()).toBe(0);
+    expect(() =>
+      queueDurableWrite(UID_A, `users/${UID_A}/runs`, "new", {})
+    ).toThrow();
+    expect(localStorage.getItem("tropos_offline_queue")).toBe("not-json{{{");
+  });
+
+  it.each(["run", "import", "workout", "daily log"])(
+    "does not replace a saved meal on a failed read while adding a %s",
+    async (kind) => {
+      const meals = `users/${UID_A}/meals`;
+      const runs = `users/${UID_A}/runs`;
+      const db = {} as Parameters<typeof flushQueue>[0];
+      queueDurableWrite(UID_A, meals, "mine", { foodName: "Oats" });
+      queueDurableWrite(UID_B, `users/${UID_B}/meals`, "theirs", {});
+      const before = localStorage.getItem("tropos_offline_queue");
+      const read = vi
+        .spyOn(Storage.prototype, "getItem")
+        .mockImplementation(() => {
+          throw new DOMException("read blocked", "SecurityError");
+        });
+      try {
+        // Render-only consumers still have a safe fallback.
+        expect(getQueueLength(UID_A)).toBe(0);
+        expect(() => {
+          if (kind === "run") return queueDurableWrite(UID_A, runs, "r", {});
+          if (kind === "import")
+            return queueDurableWritesBatch(UID_A, [
+              { collectionPath: runs, docId: "r", data: {} },
+            ]);
+          if (kind === "workout")
+            return queueWorkoutCompletion(db, UID_A, "w", {
+              completionId: "new",
+            });
+          queueWrite(UID_A, `users/${UID_A}/logs`, {}, "today");
+        }).toThrow();
+      } finally {
+        read.mockRestore();
+      }
+      expect(localStorage.getItem("tropos_offline_queue")).toBe(before);
+      queueDurableWrite(UID_A, runs, "r", { distance: 5000 });
+      expect(await flushQueue(db, UID_A)).toBe(2);
+      expect(readDoc(`${meals}/mine`)?.foodName).toBe("Oats");
+      expect(readDoc(`${runs}/r`)?.distance).toBe(5000);
+      expect(getQueueLength(UID_B)).toBe(1);
+    }
+  );
+
+  it("retiring a write cannot also retire another account's equal id", async () => {
+    const key = "tropos_offline_queue";
+    queueDurableWrite(UID_A, `users/${UID_A}/meals`, "meal-a", {});
+    queueDurableWrite(UID_B, `users/${UID_B}/runs`, "run-b", {});
+    const entries = JSON.parse(localStorage.getItem(key)!);
+    entries[1].id = entries[0].id;
+    localStorage.setItem(key, JSON.stringify(entries));
+    expect(
+      await flushQueue({} as Parameters<typeof flushQueue>[0], UID_A)
+    ).toBe(1);
+    expect(getQueueLength(UID_A)).toBe(0);
+    expect(getQueueLength(UID_B)).toBe(1);
   });
 
   it("only flushes items belonging to the given uid", async () => {
@@ -447,7 +506,7 @@ describe("offlineQueue", () => {
       expect(pendingDocumentWrites(UID_A, meals).map((w) => w.id)).toEqual([
         "refused",
       ]);
-      expect(getFailedMealSaveCount(UID_A)).toBe(1);
+      expect(unsyncedCounts(UID_A).refused).toBe(1);
     });
 
     it("holds a later change to the same document behind it", async () => {
@@ -524,11 +583,11 @@ describe("offlineQueue", () => {
       await flushQueue(db, UID_A);
       vi.stubGlobal("navigator", { onLine: true });
       // Offline, nothing was tried: nothing is refused yet.
-      expect(getRefusedSaveCount(UID_A)).toBe(0);
+      expect(unsyncedCounts(UID_A).refused).toBe(0);
       expect(await discardRefusedSaves(UID_A)).toBe(0);
 
       await flushQueue(db, UID_A);
-      expect(getRefusedSaveCount(UID_A)).toBe(1);
+      expect(unsyncedCounts(UID_A).refused).toBe(1);
       expect(await discardRefusedSaves(UID_A)).toBe(1);
       expect(pendingDocumentWrites(UID_A, meals)).toEqual([]);
       expect(readDoc(`${meals}/waiting`)?.foodName).toBe("Eggs");
@@ -544,7 +603,7 @@ describe("offlineQueue", () => {
         exercises: [],
       });
       expect(await settled).toBe("failed");
-      expect(getRefusedSaveCount(UID_A)).toBe(1);
+      expect(unsyncedCounts(UID_A).refused).toBe(1);
 
       expect(await discardRefusedSaves(UID_A)).toBe(1);
       expect(getQueueLength(UID_A)).toBe(0);

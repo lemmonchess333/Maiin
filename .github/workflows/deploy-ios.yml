@@ -391,6 +391,8 @@ jobs:
           # Apple's notifications. A build made without the secret cannot
           # sell, and its paywalls show no price (canSellInThisBuild).
           VITE_REVENUECAT_IOS_KEY: ${{ secrets.VITE_REVENUECAT_IOS_KEY }}
+          # Who sees the moderation page, as deploy.yml says.
+          VITE_ADMIN_UIDS: ${{ secrets.VITE_ADMIN_UIDS || vars.ADMIN_UIDS }}
           #
           # Absent on purpose, so nobody has to re-derive why:
           #

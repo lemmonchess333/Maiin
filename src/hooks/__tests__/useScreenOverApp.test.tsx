@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useScreenOverApp } from "../useScreenOverApp";
 
@@ -11,7 +11,7 @@ function Surface() {
   return (
     <div ref={setEl} data-testid="surface">
       <button>Log set</button>
-      {/* Open as it mounts, over everything: as "Resume workout?" is. */}
+      {/* Open as it mounts, over everything: as "Resume Push A?" is. */}
       {createPortal(
         <div role="dialog" data-testid="own-layer">
           <button>Resume</button>
@@ -72,6 +72,35 @@ describe("useScreenOverApp", () => {
     expect(getByTestId("train-card")).not.toHaveAttribute("inert");
     expect(getByTestId("tabs")).not.toHaveAttribute("inert");
     expect(document.body.style.overflow).toBe("");
+  });
+
+  it("has put it back before the workout around it gives focus to Start", () => {
+    const reached: boolean[] = [];
+    // As WorkoutRise does it: React cleans up a parent before its child.
+    function Rise({ children }: { children: ReactNode }) {
+      useEffect(
+        () => () => {
+          const start = document.querySelector("[data-testid=start]")!;
+          reached.push(start.closest("[inert]") === null);
+        },
+        []
+      );
+      return children;
+    }
+    const page = (open: boolean) => (
+      <div>
+        <button data-testid="start">Start workout</button>
+        {open && (
+          <Rise>
+            <Surface />
+          </Rise>
+        )}
+      </div>
+    );
+    const { getByTestId, rerender } = render(page(true));
+    expect(getByTestId("start")).toHaveAttribute("inert");
+    rerender(page(false));
+    expect(reached).toEqual([true]);
   });
 
   it("leaves what was already inert as it was", () => {

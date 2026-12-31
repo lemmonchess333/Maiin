@@ -9,6 +9,7 @@ import {
   cancelNotification,
   requestNotificationPermission,
 } from "@/lib/notifications";
+import { useReminderOff } from "@/hooks/useReminderOff";
 import { logger } from "@/lib/logger";
 import { captureError } from "@/lib/errorReporting";
 import { readString, writeString } from "@/lib/localStore";
@@ -53,7 +54,8 @@ import {
  *      covers the mid-day case, but we re-check here on every eval to
  *      avoid scheduling a stale reminder right after a fresh log.
  *   5. `restToday` is false — one of the plan's rest days keeps the streak
- *      with no log (App1 Q32), so there is nothing to remind about.
+ *      with no log (App1 Q32), and a day held for being ill or hurt leaves
+ *      it standing (D2), so there is nothing to remind about.
  */
 
 /**
@@ -158,6 +160,8 @@ export function firstWeekNudgeAction(state: {
    * elsewhere (another phone, the push sender) leaves nothing armed here.
    */
   sharedNudge?: { dateKey: string; mine: boolean } | null;
+  /** The plan changed after this phone armed today's one-shot. */
+  restToday?: boolean;
   /** Tomorrow, the evening it would fire, is one of the plan's rest days
    *  (`useStreaks().restTomorrow`): "a quick log today keeps it going"
    *  would not be true then, and from the day after the streak is past 1,
@@ -171,7 +175,14 @@ export function firstWeekNudgeAction(state: {
   const marker =
     state.firstWeekNudgeDateKey ?? (shared?.mine ? shared.dateKey : null);
   if (marker) {
-    if (marker === state.todayKey && state.hasLoggedToday) return "cancel";
+    // A planned rest or pause can land after the reminder was armed. It
+    // also takes precedence over re-arming this phone's shared claim.
+    if (
+      (marker === state.todayKey &&
+        (state.hasLoggedToday || state.restToday)) ||
+      (marker > state.todayKey && state.restTomorrow)
+    )
+      return "cancel";
     if (shared?.mine && marker >= state.todayKey) return "rearm";
     return "none";
   }
@@ -266,37 +277,25 @@ export function useStreakReminderInternal(
   const loading = !!uid && stored?.uid !== uid;
   const reminders = stored?.uid === uid ? stored.reminders : null;
   const old = stored?.uid === uid ? stored.old : null;
-  const prefs: StreakReminderChoice = streakReminderChoice({
-    reminders,
-    streakReminder: old,
-    push,
-  });
   // Push carries it (the server sends it), the phone does, or not known yet.
   const pushOwns =
     push === null ? null : reminderDelivery("streak", true, push) === "push";
+  // Off takes effect here at once and holds until the account has it.
+  const {
+    held: offHere,
+    save: saveSwitch,
+    settle: settleOff,
+  } = useReminderOff(uid, "streak");
+  const chosen = streakReminderChoice({ reminders, streakReminder: old, push });
+  const { time } = chosen;
+  const enabled = chosen.enabled && !(offHere && pushOwns !== true);
+  const prefs = useMemo<StreakReminderChoice>(
+    () => ({ enabled, time }),
+    [enabled, time]
+  );
   const firstWeekNudgeDateKey = old?.firstWeekNudgeDateKey ?? null;
 
   // ── Firestore load / persist ──────────────────────────────────────────
-
-  useEffect(() => {
-    if (!uid) return;
-    let cancelled = false;
-    const settings = (name: string) =>
-      getDoc(doc(db, "users", uid, "settings", name)).then(
-        (snap) => (snap.exists() ? snap.data() : {}) as Stored
-      );
-    Promise.all([settings(REMINDERS_SETTINGS_DOC), settings("streakReminder")])
-      .then(([reminders, old]) => {
-        if (!cancelled) setStored({ uid, reminders, old });
-      })
-      .catch((err) => {
-        logger.error("[StreakReminder] load failed", err);
-        if (!cancelled) setStored({ uid, reminders: {}, old: {} });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [uid]);
 
   const save = useCallback(
     async (
@@ -333,6 +332,32 @@ export function useStreakReminderInternal(
     [uid]
   );
 
+  // An account that could not be read is neither on nor off: nothing is
+  // scheduled or taken away, and it is read again on the next `refreshKey`.
+  const loaded = stored?.uid ?? null;
+  useEffect(() => {
+    if (!uid || loaded === uid) return;
+    let cancelled = false;
+    const settings = (name: string) =>
+      getDoc(doc(db, "users", uid, "settings", name)).then(
+        (snap) => (snap.exists() ? snap.data() : {}) as Stored
+      );
+    Promise.all([settings(REMINDERS_SETTINGS_DOC), settings("streakReminder")])
+      .then(([reminders, old]) => {
+        if (cancelled) return;
+        setStored({ uid, reminders, old });
+        settleOff(uid, reminders.streakEnabled === false, () =>
+          save(REMINDERS_SETTINGS_DOC, { streakEnabled: false })
+        );
+      })
+      .catch((err) => {
+        if (!cancelled) logger.error("[StreakReminder] load failed", err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [uid, loaded, refreshKey, settleOff, save]);
+
   /** The one switch and the one time, written in the new shape only. */
   const updatePrefs = useCallback(
     async (updates: Partial<StreakReminderChoice>) => {
@@ -341,9 +366,11 @@ export function useStreakReminderInternal(
       if (updates.time !== undefined)
         patch.streakTime =
           streakReminderTime(updates.time) ?? DEFAULT_STREAK_REMINDER_TIME;
-      await save(REMINDERS_SETTINGS_DOC, patch);
+      const write = () => save(REMINDERS_SETTINGS_DOC, patch);
+      if (updates.enabled === undefined) await write();
+      else await saveSwitch(updates.enabled, write, pushOwns);
     },
-    [save]
+    [save, saveSwitch, pushOwns]
   );
 
   // ── Reschedule on any relevant state change ───────────────────────────
@@ -363,7 +390,7 @@ export function useStreakReminderInternal(
   // reminder, and the server sends it at the same time.
 
   useEffect(() => {
-    if (!uid || loading || streaksLoading) return;
+    if (!uid || ((loading || streaksLoading) && !offHere)) return;
 
     let cancelled = false;
 
@@ -380,7 +407,7 @@ export function useStreakReminderInternal(
       if (cancelled) return;
 
       const shouldSchedule = shouldScheduleStreakReminder({
-        loading: false,
+        loading: loading || streaksLoading,
         pushOwns,
         enabled: prefs.enabled,
         savableStreak,
@@ -397,6 +424,7 @@ export function useStreakReminderInternal(
 
       await scheduleNotification({
         id: STREAK_NOTIFICATION_ID,
+        uid,
         title: "Still time today",
         body: "Log a meal or session to keep your streak going.",
         scheduleAt: fireAt,
@@ -411,6 +439,7 @@ export function useStreakReminderInternal(
   }, [
     uid,
     pushOwns,
+    offHere,
     refreshKey,
     loading,
     streaksLoading,
@@ -436,8 +465,8 @@ export function useStreakReminderInternal(
   // and a later log day (still below the `>= 2` floor) may retry.
   //
   // Once the account-wide claim commits, the server sends nothing, so the
-  // armed notification is the only nudge there will be: it is never
-  // cancelled for a later change of state or a failed marker write. The
+  // armed notification is the only nudge there will be. A log or rest on
+  // its fire day cancels it, a failed marker write does not. The
   // marker write is retried, and a phone that lost it reads its own claim
   // back and arms again for the claimed date. A claim that could not reach
   // the server leaves the notification armed and is tried again on the next
@@ -490,6 +519,7 @@ export function useStreakReminderInternal(
         firstWeekNudgeDateKey,
         todayKey: format(new Date(), "yyyy-MM-dd"),
         sharedNudge,
+        restToday,
         restTomorrow,
       });
       if (action === "cancel") {
@@ -505,6 +535,7 @@ export function useStreakReminderInternal(
           await cancelNotification(FIRST_WEEK_NOTIFICATION_ID);
           await scheduleNotification({
             ...FIRST_WEEK_NUDGE,
+            uid,
             scheduleAt: fireAt,
           });
         }
@@ -518,6 +549,7 @@ export function useStreakReminderInternal(
       if (cancelled) return;
       const scheduled = await scheduleNotification({
         ...FIRST_WEEK_NUDGE,
+        uid,
         scheduleAt: fireAt,
       });
       if (!scheduled) return;
@@ -576,6 +608,7 @@ export function useStreakReminderInternal(
     firstWeekNudgeDateKey,
     currentStreak,
     hasLoggedToday,
+    restToday,
     restTomorrow,
     save,
   ]);

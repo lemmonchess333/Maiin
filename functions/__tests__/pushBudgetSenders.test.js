@@ -74,6 +74,24 @@ afterEach(() => {
 const stored = (path) => firestore.data.get(path) || {};
 
 describe("the evening reminder", () => {
+  it("keeps a private pause quiet even when the legacy streak is at risk", async () => {
+    seed({
+      [`users/${UID}/streaks/data`]: {
+        anchorStreak: 5,
+        anchorDate: "2026-11-11",
+        lastActiveDate: "2026-11-11",
+        privateStreak: {
+          anchorStreak: 5,
+          anchorDate: "2026-11-11",
+          lastActiveDate: "2026-11-11",
+          keptThrough: "2026-11-16",
+        },
+      },
+    });
+    expect(await fns._maybeSendStreakNudge(UID, EVENING, PROFILE)).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("takes the day's one push", async () => {
     expect(await fns._maybeSendStreakNudge(UID, EVENING, PROFILE)).toBe(true);
     expect(send).toHaveBeenCalledTimes(1);
@@ -153,6 +171,24 @@ describe("Monday's review", () => {
     expect(
       stored(`users/${UID}/settings/pushState`).lastStreakNudgeDateKey
     ).toBeUndefined();
+  });
+
+  it("does not reserve tonight for a streak held in the private certificate", async () => {
+    monday({
+      [`users/${UID}/streaks/data`]: {
+        anchorStreak: 5,
+        anchorDate: "2026-11-15",
+        lastActiveDate: "2026-11-15",
+        privateStreak: {
+          anchorStreak: 5,
+          anchorDate: "2026-11-15",
+          lastActiveDate: "2026-11-15",
+          keptThrough: "2026-11-16",
+        },
+      },
+    });
+    expect(await fns._maybeSendWeeklyRecap(UID, MONDAY_9, PROFILE)).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("goes on a Monday rest day when keptThrough already covers today", async () => {

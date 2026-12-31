@@ -129,7 +129,7 @@ for (const budget of [null, 30] as const) {
         await expect(minutes).toBeVisible({ timeout: 1_000 });
       }).toPass({ timeout: 30_000 });
       await minutes.fill("90");
-      await page.getByLabel("Longest run, min", { exact: true }).fill("30");
+      await page.getByLabel("Longest run, minutes", { exact: true }).fill("30");
       const baseline = page.getByRole("region", {
         name: "Running starting point",
       });
@@ -164,7 +164,10 @@ for (const budget of [null, 30] as const) {
       .getByRole("spinbutton", { name: "Set 1 reps", exact: true })
       .focus();
     await page.getByRole("button", { name: /^Log set 1\b/ }).click();
-    const endRest = page.getByRole("button", { name: "End rest", exact: true });
+    const endRest = page.getByRole("button", {
+      name: "Skip rest",
+      exact: true,
+    });
     if (!capturePrefix) {
       // The rest that follows a working set, when the account rests
       // automatically. Its seconds tick, so the frame's time can differ
@@ -269,11 +272,7 @@ for (const budget of [null, 30] as const) {
         exact: true,
       })
     ).toBeVisible();
-    for (const name of [
-      "Share with followers",
-      "Share publicly",
-      "Don’t share",
-    ]) {
+    for (const name of ["Followers", "Everyone", "Don’t share"]) {
       await expect(
         page.getByRole("button", { name, exact: true })
       ).toBeVisible();

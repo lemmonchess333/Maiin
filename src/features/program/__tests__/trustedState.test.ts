@@ -221,6 +221,22 @@ describe("workout commitment", () => {
 });
 
 describe("programme transitions", () => {
+  it("stamps the transition that ends a pause, leaving a paused week alone", async () => {
+    const base = plan();
+    const paused: ProgramState = {
+      ...base,
+      runPlan: {
+        ...base.runPlan,
+        pause: { kind: "ill", since: "2026-12-27", askedWeek: "2026-12-21" },
+      } as NonNullable<ProgramState["runPlan"]>,
+    };
+    const held = await commitProgramTransition(db, "u1", base, paused);
+    expect(readDoc(PROGRAM)).not.toHaveProperty("planTransitionAt");
+    await commitProgramTransition(db, "u1", held, base);
+    expect(storedPlan().runPlan?.pause).toBeUndefined();
+    expect(readDoc(PROGRAM)).toHaveProperty("planTransitionAt.toMillis");
+  });
+
   it("preserves a completed lift while applying a stale run-layout change", async () => {
     const base = plan();
     const current = plan();

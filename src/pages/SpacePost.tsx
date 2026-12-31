@@ -27,7 +27,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { doc, getDoc } from "firebase/firestore";
-import { ChevronLeft, ChevronRight, MessageCircleOff } from "lucide-react";
+import { ChevronRight, MessageCircleOff } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
 import { isPermissionDenied } from "@/lib/socialApi";
@@ -40,14 +40,17 @@ import {
   type SpacePostDoc,
 } from "@/features/spaces/spaceTypes";
 import SpacePostCard from "@/features/spaces/SpacePostCard";
+import { withEdit } from "@/features/spaces/publishSpacePost";
 import SpaceCommentSheet from "@/features/spaces/SpaceCommentSheet";
 import { useSpacePostLikes } from "@/features/spaces/useSpacePostLikes";
 import { ActivityCardSkeleton } from "@/components/LoadingSkeleton";
-import { Button } from "@/components/ui/Button";
+import { BackButton } from "@/components/ui/BackButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { goBackOr } from "@/lib/backNavigation";
 import { haptic } from "@/lib/haptic";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 type PostRead =
   | { status: "loading" }
@@ -149,17 +152,12 @@ function SpacePostPage({
   }
 
   const back = (
-    <Button
+    <BackButton
       onClick={() => {
         haptic("light");
         goBackOr(navigate, spacePath);
       }}
-      variant="ghost"
-      leftIcon={<ChevronLeft className="size-4" />}
-      className="-ml-2 text-muted-foreground hover:text-foreground"
-    >
-      Back
-    </Button>
+    />
   );
 
   return (
@@ -192,7 +190,10 @@ function SpacePostPage({
               race header's link to the official website. */}
           <Link
             to={spacePath}
-            className="flex items-center justify-between gap-2 min-h-[44px] rounded-xl bg-muted/50 px-3.5 text-sm font-medium text-foreground active:scale-[0.98] transition-transform"
+            className={cn(
+              "flex items-center justify-between gap-2 min-h-[44px] rounded-xl bg-card surface-flat px-4 text-sm font-medium text-foreground",
+              PRESS_CARD
+            )}
           >
             <span className="min-w-0">{shown.def.name}</span>
             <ChevronRight
@@ -206,6 +207,13 @@ function SpacePostPage({
             post={shown.post}
             // The author deleted it: back to the Space it was in.
             onRemoved={() => navigate(spacePath, { replace: true })}
+            onEdited={(_id, now) =>
+              setRead((r) =>
+                r.status === "ready" ? { ...r, post: withEdit(r.post, now) } : r
+              )
+            }
+            // Read again behind the sheet, so the author's words stay in it.
+            onStale={() => setAttempt((n) => n + 1)}
             liked={likes.liked.has(postId)}
             likeDelta={likes.deltas[postId] ?? 0}
             onToggleLike={uid ? () => likes.toggle(postId) : undefined}
@@ -219,7 +227,10 @@ function SpacePostPage({
                 haptic("light");
                 setCommentsOpen(true);
               }}
-              className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-2xl bg-card surface-flat px-4 py-3 text-left text-sm text-muted-foreground hover:text-foreground active:scale-[0.99] transition-[color,transform]"
+              className={cn(
+                "w-full min-h-[44px] flex items-center justify-between gap-2 rounded-2xl bg-card surface-flat px-4 py-3 text-left text-sm text-muted-foreground hover:text-foreground",
+                PRESS_CARD
+              )}
             >
               <span>
                 {(shown.post.commentCount ?? 0) + commentDelta > 0
@@ -242,6 +253,7 @@ function SpacePostPage({
         <SpaceCommentSheet
           spaceId={shown.def.id}
           postId={postId}
+          postAuthorId={shown.post.authorId}
           open
           onOpenChange={(open) => {
             if (!open) setCommentsOpen(false);

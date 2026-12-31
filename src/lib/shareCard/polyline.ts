@@ -119,6 +119,29 @@ export function simplifyRoute(
 }
 
 /**
+ * How much of each end `clipRouteEnds` drops, for the words that say so.
+ * Proportional cap: never let the trim consume more than 10% of the track
+ * per end (see MAX_CLIP_FRACTION_PER_END). Short runs keep their shape;
+ * long runs still lose the full default 200 m.
+ */
+export function clippedMeters(
+  points: readonly Pick<GPSPoint, "lat" | "lon">[],
+  trimMeters: number = DEFAULT_CLIP_METERS
+): number {
+  if (points.length < 3 || trimMeters <= 0) return 0;
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    total += haversine(
+      points[i - 1].lat,
+      points[i - 1].lon,
+      points[i].lat,
+      points[i].lon
+    );
+  }
+  return Math.min(trimMeters, total * MAX_CLIP_FRACTION_PER_END);
+}
+
+/**
  * Privacy clip: drop the leading and trailing `trimMeters` of the track
  * (cumulative haversine distance) so the start/finish location isn't
  * exposed. Self-protecting: if trimming would leave fewer than 2 points
@@ -130,21 +153,7 @@ export function clipRouteEnds<T extends Pick<GPSPoint, "lat" | "lon">>(
   points: T[],
   trimMeters: number = DEFAULT_CLIP_METERS
 ): T[] {
-  if (points.length < 3 || trimMeters <= 0) return points.slice();
-
-  // Proportional cap: never let the trim consume more than 10% of the
-  // track per end (see MAX_CLIP_FRACTION_PER_END). Short runs keep their
-  // shape; long runs still lose the full default 200 m.
-  let total = 0;
-  for (let i = 1; i < points.length; i++) {
-    total += haversine(
-      points[i - 1].lat,
-      points[i - 1].lon,
-      points[i].lat,
-      points[i].lon
-    );
-  }
-  const effectiveTrim = Math.min(trimMeters, total * MAX_CLIP_FRACTION_PER_END);
+  const effectiveTrim = clippedMeters(points, trimMeters);
   if (effectiveTrim <= 0) return points.slice();
 
   let acc = 0;
@@ -181,6 +190,19 @@ export function clipRouteEnds<T extends Pick<GPSPoint, "lat" | "lon">>(
   // keep the real route rather than emit nothing.
   if (endIdx - startIdx < 1) return points.slice();
   return points.slice(startIdx, endIdx + 1);
+}
+
+/**
+ * What a post may show of a route whose start and finish are hidden:
+ * `clipRouteEnds`, and nothing of one too short to take them from, which
+ * that hands back whole. A picture with no place on it can keep its shape;
+ * a post holds the coordinates.
+ */
+export function hideRouteEnds<T extends Pick<GPSPoint, "lat" | "lon">>(
+  points: T[]
+): T[] {
+  const clipped = clipRouteEnds(points, DEFAULT_CLIP_METERS);
+  return clipped.length < points.length ? clipped : [];
 }
 
 export interface RoutePathOptions {

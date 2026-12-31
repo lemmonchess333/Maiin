@@ -66,7 +66,9 @@ function reads(key: "protein" | "carbs" | "fat", value: string, word: string) {
   expect(t.getByText(value)).toBeInTheDocument();
   expect(
     t.getByText(
-      (_, el) => el?.tagName === "P" && el.textContent?.trim() === word
+      (_, el) =>
+        !!el?.matches("[data-macro] span.lowercase") &&
+        el.textContent?.trim() === word
     )
   ).toBeInTheDocument();
 }
@@ -371,8 +373,8 @@ describe("TodayEnergy — the tiles take the Food page's unified nutrition colou
       const fill = tile(key).querySelector(
         "[data-macro-bar] > div"
       ) as HTMLElement;
-      expect(fill.getAttribute("style")).toMatch(
-        /background: (#B45309|rgb\(180, 83, 9\))/i
+      expect(fill.getAttribute("style")).toContain(
+        "background: hsl(var(--nutrition))"
       );
     }
   });
@@ -451,6 +453,18 @@ describe("TodayEnergy — loading is not the same as having logged nothing", fun
     expect(
       screen.getByRole("group", { name: "Protein loading" })
     ).toBeInTheDocument();
+  });
+
+  it("gives the macros room beside the wheel on a narrow phone, loading or not", function () {
+    // At 375 px "168g left" broke onto two lines beside a 112 px wheel.
+    const { unmount } = renderAt({ calories: 0, mealsLoading: true });
+    expect(
+      screen.getByRole("status", { name: /calories still loading/i })
+        .firstElementChild
+    ).toHaveClass("w-[112px]", "max-[389px]:w-24");
+    unmount();
+    renderAt(A_DAY);
+    expect(ring()).toHaveClass("w-[112px]", "max-[389px]:w-24");
   });
 
   it("shows the real figures once meals have loaded", function () {

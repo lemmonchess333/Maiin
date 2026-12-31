@@ -5,12 +5,17 @@
  * `completeRun` hands this the post's `RunPostRoute` once the post is
  * made online. It draws the route's `mapLine` (the shared route at the
  * map's resolution; `sharedRouteTrace` holds it to the post preview's
- * privacy) in both themes (routeMapImage.ts), uploads them to
- * `route-maps/{uid}/{activityId}/{light|dark}.jpg`, runs the same screen
- * as every photo other people see (`screenUploadedPhoto`: any client can
- * put any JPEG at its own path), and names the two download URLs on the
- * post as `routeMap`. The card shows the one for the reader's theme over
+ * privacy) in both themes (routeMapImage.ts), sends them to be checked as
+ * every photo other people see is (`uploadCheckedPhoto`: any client can
+ * send any JPEG) and kept at
+ * `route-maps/{uid}/{activityId}/{light|dark}.jpg`, and names the two on
+ * the post as `routeMap`. The card shows the one for the reader's theme over
  * its drawn route.
+ *
+ * The line goes with the images. A zone the author has added since, or
+ * route ends hidden again, and the server keeps neither: the post has its
+ * route cut there, and the picture is of the old one
+ * (functions/lib/photoUpload.js).
  *
  * Nothing waits on it and nothing hears from it: offline, with no WebGL,
  * or on any failure it stops, and the post keeps its drawn route. No
@@ -23,12 +28,10 @@
  * here.
  */
 import { doc } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { db } from "@/lib/firebase";
-import { getFirebaseStorage } from "@/lib/firebaseStorage";
 import { updateDocGuarded } from "@/lib/firestoreWrite";
 import { logger } from "@/lib/logger";
-import { screenUploadedPhoto } from "@/lib/photoScreen";
+import { uploadCheckedPhoto } from "@/lib/photoScreen";
 import type { RouteCoordinate } from "@/lib/routeSegments";
 import {
   hasRouteMapLine,
@@ -36,14 +39,14 @@ import {
   type RouteMapTheme,
 } from "@/lib/routeMapGeometry";
 
-/** The largest image the app uploads. storage.rules refuses one at 512 KB;
+/** The largest image the app uploads. The server refuses one at 512 KB;
  *  a map at its size is under 150 KB. */
 export const ROUTE_MAP_MAX_BYTES = 400 * 1024;
 
 /** The whole job's ceiling: drawing both maps, uploading and screening. */
 const CEILING_MS = 60_000;
 
-/** The download URL of each theme's image, as the post names them. */
+/** The address of each theme's image, as the post names them. */
 export type RouteMap = Record<RouteMapTheme, string>;
 
 /** What this reads of a post's `RunPostRoute` (runCompletion.ts). */
@@ -57,7 +60,7 @@ type SharedRoute = {
 const started = new Set<string>();
 
 /** Whether this device can draw a map at all. */
-function canDrawMaps(): boolean {
+export function canDrawMaps(): boolean {
   return (
     typeof document !== "undefined" &&
     (typeof WebGL2RenderingContext !== "undefined" ||
@@ -65,27 +68,24 @@ function canDrawMaps(): boolean {
   );
 }
 
-/** The two images, uploaded, screened and named by download URL. */
+/** The two images, checked, kept and named by their addresses. */
 async function uploadRouteMap(
   uid: string,
   activityId: string,
-  images: Record<RouteMapTheme, Blob>
+  images: Record<RouteMapTheme, Blob>,
+  line: readonly RouteCoordinate[]
 ): Promise<RouteMap> {
   const urls: Partial<RouteMap> = {};
   for (const theme of ROUTE_MAP_THEMES) {
     const image = images[theme];
     if (image.size >= ROUTE_MAP_MAX_BYTES)
       throw new Error(`route map too large (${image.size} bytes)`);
-    const storage = getFirebaseStorage();
-    // One line, so the deletion drift scan (accountDeletionDrift) sees it.
-    const file = ref(storage, `route-maps/${uid}/${activityId}/${theme}.jpg`);
-    await uploadBytes(file, image, {
-      contentType: "image/jpeg",
-      cacheControl: "public, max-age=31536000, immutable",
-    });
-    // Screened as a Space post's photo is, before the post names it.
-    await screenUploadedPhoto(file.fullPath);
-    urls[theme] = await getDownloadURL(file);
+    const { url } = await uploadCheckedPhoto(
+      uid,
+      { kind: "map", activityId, id: theme, line },
+      image
+    );
+    urls[theme] = url;
   }
   return urls as RouteMap;
 }
@@ -99,7 +99,7 @@ async function makeRouteMap(
   const images = await renderRouteMapImages(route.mapLine);
   if (!images) return;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-  const routeMap = await uploadRouteMap(uid, activityId, images);
+  const routeMap = await uploadRouteMap(uid, activityId, images, route.mapLine);
   await updateDocGuarded(doc(db, "activities", activityId), { routeMap });
 }
 

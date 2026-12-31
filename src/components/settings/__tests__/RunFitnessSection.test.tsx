@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import RunFitnessSection from "../RunFitnessSection";
 import type { UserProfile } from "@/lib/auth";
@@ -87,6 +93,11 @@ describe("RunFitnessSection — a race time typed in", () => {
   it("saves it as the person's own benchmark, never pending", async () => {
     const updateProfile = renderWith({ runFitness: null });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    // C2: an old time never sets today's paces unasked.
+    enter("22:30");
+    expect(screen.getByRole("alert")).toHaveTextContent(/Say when it was/);
+    expect(updateProfile).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("radio", { name: "Last 3 months" }));
     enter("22:30");
     await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
     expect(updateProfile.mock.calls[0][0]).toEqual({
@@ -98,6 +109,29 @@ describe("RunFitnessSection — a race time typed in", () => {
         pendingConfirmation: false,
       },
     });
+  });
+
+  it("keeps an old race's paces waiting, and says why", async () => {
+    const updateProfile = renderWith({ runFitness: null });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Longer ago" }));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "We’ll set your paces from your next race, time trial or tempo."
+    );
+    enter("22:30");
+    await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
+    const { runFitness } = updateProfile.mock.calls[0][0];
+    expect(runFitness).toMatchObject({
+      source: "manual",
+      pendingConfirmation: true,
+    });
+    cleanup();
+    renderWith({ runFitness });
+    expect(screen.getByText(/From your past race/)).toBeInTheDocument();
+    expect(screen.getByText(/From over three months ago/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Use for pace targets" })
+    ).toBeInTheDocument();
   });
 
   it("refuses a time faster than anyone has raced", () => {

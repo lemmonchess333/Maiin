@@ -1,7 +1,6 @@
 import { EASE_OUT_CSS } from "@/lib/motion";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { useAuthIdentity, useProfileSelector } from "@/lib/auth";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { MARK_BAR, MARK_STEM, MARK_VIEWBOX } from "@/lib/brandMark";
 import {
@@ -14,16 +13,13 @@ import {
 } from "@/lib/launchSplash";
 import { hideNativeLaunchImage } from "@/lib/nativeLaunchImage";
 
-/** The stem's rise into the bar: where it starts (a share of the mark's
- *  height below its place) and how long it climbs. A plain ease-out, not
- *  a sharp one, so the climb is seen and not only the arrival; it is
- *  solid before it slows into place. */
-const RISE_FROM = "translateY(11%)";
-const RISE_MS = 280;
-const RISE_EASE = "cubic-bezier(0.33, 1, 0.68, 1)";
-const RISE_SOLID_MS = 140;
+/** As the stem seats, both halves lift together for a beat. The
+ * notch stays open. The violet light plays within the same time. */
+const RISE_MS = 210;
+const RISE_SOLID_MS = 76;
+const CONTACT = 0.62;
 /** Reduce Motion: the stem fades in where it will stay. */
-const APPEAR_MS = 150;
+const APPEAR_MS = 100;
 /** Still loading once the mark is whole, it breathes, so a slow start
  *  looks like work rather than a hang. It waits a beat first, so a quick
  *  start never sees it, and eases back to rest as the mark leaves. */
@@ -40,15 +36,12 @@ const FLIGHT_MS = 260;
 const GROUND_AFTER_MS = 24;
 const GROUND_MS = 180;
 /** Leaving anywhere else, the mark lifts a little as it fades. */
-const FADE_MS = 180;
+const FADE_MS = 150;
 const LIFT_TO = "translateY(-5%)";
 const EASE_OUT = EASE_OUT_CSS;
-/** Once the app is ready, how long the landing waits for Home to say its
- *  content has loaded (`data-page-ready`), so the mark sets down on the
- *  page and not on its loading placeholders. Home's own target for that
- *  is half a second (Home2's render timing), so this only binds on a
- *  slow network, where the page's outline is worth more than a longer
- *  hold: past it, the mark lands on whatever Home has drawn. */
+/** The workout can be ready before the food log. If neither the
+ * session nor the existing page signal arrives, reveal the skeleton
+ * on the same deadline as before. */
 const CONTENT_WAIT_MS = 900;
 /** How long to look for Home's header mark at all; past it the overlay
  *  fades instead. */
@@ -80,7 +73,7 @@ function play(
   return el.animate(keyframes, options);
 }
 
-type Leaving = { flight: Flight | null; lift: boolean };
+type Leaving = { flight: Flight | null; lift: boolean; colour?: string };
 
 /**
  * The launch animation. While the app loads, the phone shows the launch
@@ -92,7 +85,7 @@ type Leaving = { flight: Flight | null; lift: boolean };
  *     (it is the same frame), so what follows is seen;
  *  2. the stem rises into the bar, completing the mark;
  *  3. it waits for the app (auth resolved; on Home, Home's header mark
- *     holding still and Home's content loaded), breathing if that is slow;
+ *     holding still and today’s training ready), breathing if that is slow;
  *  4. on Home, the mark flies into the header's mark along a soft arc as
  *     the overlay fades and the page shows; anywhere else it lifts away as
  *     the overlay fades.
@@ -105,27 +98,32 @@ type Leaving = { flight: Flight | null; lift: boolean };
  * layer of its own and joins the bar's drawing once it is in place, so
  * the flight moves one mark.
  *
- * The ground is the launch colour in both themes, as the launch image is,
- * so a light-mode user's page turns light as it is revealed, not under
- * the logo. Reduce Motion: the stem fades in where it stays, nothing
+ * The ground is the page's colour in the theme the launch opened in, as
+ * the launch image is, and stays it to the end: an account whose theme
+ * differs turns the page beneath, not the screen in view. Reduce Motion: the stem fades in where it stays, nothing
  * breathes, and the overlay fades, with no rise, lift or flight. Under
  * automation it never shows (isAutomated).
  *
  * Decorative and aria-hidden: the app's own "Loading Tropos" status sits
  * beneath it. It never takes a pointer.
  */
-export default function LaunchSplash() {
+export default function LaunchSplash({
+  loading,
+  homeEligible,
+}: {
+  loading: boolean;
+  homeEligible: boolean;
+}) {
   const [automated] = useState(() =>
     isAutomated(typeof navigator === "undefined" ? undefined : navigator)
   );
   const reduce = useReducedMotion();
-  const { user, loading } = useAuthIdentity();
-  const onboardingComplete = useProfileSelector((p) => !!p?.onboardingComplete);
   const { pathname } = useLocation();
   const groundRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const stemRef = useRef<HTMLDivElement>(null);
+  const lightRef = useRef<HTMLDivElement>(null);
   const [risen, setRisen] = useState(false);
   const [overdue, setOverdue] = useState(false);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
@@ -170,8 +168,41 @@ export default function LaunchSplash() {
             motions.push(
               play(
                 stem,
-                [{ transform: RISE_FROM }, { transform: "translateY(0)" }],
-                { duration: RISE_MS, easing: RISE_EASE, fill: "both" }
+                [
+                  {
+                    transform: "translateY(32%) scaleY(0.74)",
+                    easing: EASE_OUT,
+                  },
+                  {
+                    transform: "translateY(-4%) scaleY(1)",
+                    offset: CONTACT,
+                    easing: EASE_OUT,
+                  },
+                  { transform: "translateY(0) scaleY(1)" },
+                ],
+                { duration: RISE_MS, fill: "both" }
+              ),
+              play(
+                bodyRef.current?.querySelector(".launch-splash-mark") ?? null,
+                [
+                  { transform: "translateY(0)", offset: CONTACT - 0.16 },
+                  {
+                    transform: "translateY(-4%)",
+                    offset: CONTACT,
+                    easing: EASE_OUT,
+                  },
+                  { transform: "translateY(0)" },
+                ],
+                { duration: RISE_MS }
+              ),
+              play(
+                lightRef.current,
+                [
+                  { opacity: 0, transform: "scale(0.24)" },
+                  { opacity: 1, transform: "scale(0.74)", offset: CONTACT },
+                  { opacity: 0, transform: "scale(1)" },
+                ],
+                { duration: RISE_MS }
               ),
               play(stem, [{ opacity: 0 }, { opacity: 1 }], {
                 duration: RISE_SOLID_MS,
@@ -195,12 +226,7 @@ export default function LaunchSplash() {
   }, [automated, risen, reduce]);
 
   const ready = (!loading && risen) || overdue;
-  // On Home the overlay waits for Home's header mark, so it can fly onto
-  // it, and for Home's content, so it reveals the page rather than its
-  // loading placeholders (or fades, under Reduce Motion). Anywhere else,
-  // or past the hold, it fades once the app is ready.
-  const waitForHome =
-    !!user && onboardingComplete && pathname === "/" && !overdue;
+  const waitForHome = homeEligible && pathname === "/" && !overdue;
 
   // A slow start: after a beat, the whole mark breathes until it leaves.
   useEffect(() => {
@@ -244,27 +270,34 @@ export default function LaunchSplash() {
     let last: Box | null = null;
     let still = 0;
     const started = performance.now();
-    const leave = (flight: Flight | null) =>
-      setLeaving({ flight, lift: !flight && !reduce });
+    const leave = (flight: Flight | null, colour?: string) =>
+      setLeaving({ flight, lift: !flight && !reduce, colour });
     const look = () => {
       if (!waitForHome) {
         leave(null);
         return;
       }
       const waited = performance.now() - started;
-      const target = document.querySelector("[data-brand-mark]");
+      const home = document.querySelector("[data-launch-home]");
+      const target = home?.querySelector("[data-brand-mark]");
       const mark = markRef.current;
       if (target && mark) {
         const to = box(target.getBoundingClientRect());
         still = to.height > 0 && settled(last, to) ? still + 1 : 0;
         last = to;
-        const pageReady = document.querySelector("[data-page-ready]") !== null;
+        const pageReady =
+          home?.getAttribute("data-launch-home") === "ready" ||
+          home?.hasAttribute("data-page-ready");
         if (
           still >= SETTLED_FRAMES &&
           (pageReady || waited > CONTENT_WAIT_MS)
         ) {
           const from = box(mark.getBoundingClientRect());
-          leave(!reduce && from.height > 0 ? flightBetween(from, to) : null);
+          if (!reduce && from.height > 0) {
+            leave(flightBetween(from, to), getComputedStyle(target).color);
+          } else {
+            leave(null);
+          }
           return;
         }
       }
@@ -291,6 +324,10 @@ export default function LaunchSplash() {
     const motions: (Animation | null)[] = [];
     if (leaving.flight) {
       root.classList.add("launching");
+      // It takes the header mark's own colour on the way: white on a
+      // photograph, near black on a bright one.
+      if (mark && leaving.colour)
+        mark.style.setProperty("--landing", leaving.colour);
       motions.push(
         play(
           mark,
@@ -326,6 +363,8 @@ export default function LaunchSplash() {
     const t = window.setTimeout(
       () => {
         root.classList.remove("launching");
+        // The clock is over the page from here (systemChrome.ts).
+        delete root.dataset.launch;
         setDone(true);
       },
       (leaving.flight ? FLIGHT_MS : FADE_MS) + 50
@@ -344,6 +383,9 @@ export default function LaunchSplash() {
       <div ref={groundRef} className="launch-splash-ground" />
       <div ref={markRef} className="launch-splash-flight">
         <div ref={bodyRef} className="launch-splash-body">
+          {!risen && !reduce && (
+            <div ref={lightRef} className="launch-splash-light" />
+          )}
           <svg
             className="launch-splash-mark"
             viewBox={MARK_VIEWBOX}

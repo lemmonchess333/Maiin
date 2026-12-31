@@ -48,8 +48,9 @@ import { weekHolds, type WeekHolds } from "./raceWeeksAhead";
 import type { RollingGoal } from "./rollingPlan";
 import { rollingRunPlan, rollingWeeksFrom } from "./rollingWeek";
 import { isRollingStepBack, ROLLING_CYCLE_WEEKS } from "./runPlanTiming";
+import { asIfBetter } from "./pausedRunWeek";
 import { nextRunWeek } from "./weekRollover";
-import { planNewRunnerUntil } from "./newRunner";
+import { planNewRunnerBuildFrom, planNewRunnerUntil } from "./newRunner";
 
 /** The coming weeks the outline lists: three of the plan's four-week
  *  cycles. */
@@ -196,7 +197,12 @@ function walkRollingWeeks(
   const weeks = [
     weekAhead(week, programState.runDays ?? [], programState.runPlan, profile),
   ];
-  let state: ProgramState = programState;
+  // D2: a paused plan's weeks, as if it were better on Monday.
+  let state: ProgramState = asIfBetter(
+    programState,
+    input.today,
+    input.recentRuns ?? null
+  );
   while (week < thisWeek && week < lastWeek) {
     const weekStart = nextMonday(week);
     const moved = nextRunWeek(
@@ -234,6 +240,7 @@ function walkRollingWeeks(
     recentRunsAsOf: input.today,
     // Eng1 call 14: the run-walk ladder as the plan has moved it.
     newRunnerUntil: planNewRunnerUntil(profile, state.runPlan),
+    newRunnerBuildFrom: planNewRunnerBuildFrom(state.runPlan),
     // Run24 (8): and its first quality week as the plan keeps it.
     qualityFrom: state.runPlan?.qualityFrom,
   });

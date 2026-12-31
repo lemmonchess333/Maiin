@@ -1,5 +1,4 @@
 import type { HistoryRange } from "./historyFigures";
-import type { LiftProgressRow } from "./liftProgress";
 import type { SummaryChange } from "./periodSummary";
 import { addLocalDays, localDateString, parseLocalDate } from "./dateHelpers";
 import {
@@ -108,29 +107,6 @@ export function rangeChangeReading({
   return `You ${verb} ${amount} ${up ? "more" : "less"} than ${previousLabel}.`;
 }
 
-/**
- * The Lifting page's "Your lifts": how many lifts' top sets went up across
- * the range, counted as the Go deeper tile counts them (a lift holding at
- * an old best is not "up", whatever its first session in the range was).
- * "Your top set went up on 4 of 14 lifts in the last 30 days."
- */
-export function liftProgressReading(
-  rows: readonly LiftProgressRow[],
-  /** The range's heading: "Last 30 days". */
-  rangeLabel: string
-): string | null {
-  const n = rows.length;
-  if (n === 0) return null;
-  const span = `in the ${rangeLabel.charAt(0).toLowerCase()}${rangeLabel.slice(1)}`;
-  const up = rows.filter((r) => !r.holding && r.direction === "up").length;
-  const down = rows.filter((r) => !r.holding && r.direction === "down").length;
-  const of = (k: number) => (n === 1 ? "" : ` on ${k} of ${n} lifts`);
-  if (up > 0) return `Your top set went up${of(up)} ${span}.`;
-  if (down > 0) return `Your top set went down${of(down)} ${span}.`;
-  if (n === 1) return `Your top set held level ${span}.`;
-  return `Your top set held level on ${n === 2 ? "both" : `all ${n}`} lifts ${span}.`;
-}
-
 /** An amount as a chart's axis would read it: "15", "2.5", "1.2k". */
 function amountText(n: number): string {
   if (n >= 1000) return abbreviateK(n);
@@ -139,8 +115,8 @@ function amountText(n: number): string {
 
 /**
  * One exercise's progression chart, first point in the range against the
- * latest: "Up 15 kg since 19 Aug." It sits under the chart's own label and
- * metric switch, which name what is measured.
+ * one the page is showing: "Up 15 kg since 19 Aug". It sits under that
+ * session's own figure, whose label names what is measured.
  */
 export function exerciseProgressReading(
   points: readonly { date: string; value: number }[],
@@ -153,10 +129,10 @@ export function exerciseProgressReading(
   const last = points[points.length - 1];
   const since = dayText(first.date, today);
   const amount = amountText(Math.abs(last.value - first.value));
-  if (Number(amount.replace("k", "")) === 0) return `Level with ${since}.`;
+  if (Number(amount.replace("k", "")) === 0) return `The same as ${since}`;
   return `${last.value > first.value ? "Up" : "Down"} ${keepTogether(
     `${amount} ${unit}`
-  )} since ${since}.`;
+  )} since ${since}`;
 }
 
 /**

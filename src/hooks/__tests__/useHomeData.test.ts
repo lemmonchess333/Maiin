@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { Timestamp } from "firebase/firestore";
-import { localDateString } from "@/lib/dateHelpers";
+import { addLocalDays, localDateString } from "@/lib/dateHelpers";
+import { queueWeightEntry } from "@/lib/weightQueue";
 import {
   deferReads,
   pendingReads,
@@ -31,7 +32,10 @@ import type { UserProfile } from "@/lib/auth";
  */
 vi.mock("firebase/firestore");
 
-vi.mock("@/lib/firebase", () => ({ db: {} }));
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  auth: { currentUser: { uid: "u1" } },
+}));
 
 vi.mock("date-fns", () => ({
   format: vi.fn((_d: unknown, _fmt: string) => "2026-04-01"),
@@ -125,6 +129,8 @@ describe("useHomeData", { timeout: 5000 }, () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
+    localStorage.clear();
   });
 
   it("starts in loading state and resolves to not loading", async () => {
@@ -279,6 +285,71 @@ describe("useHomeData", { timeout: 5000 }, () => {
     });
     await waitFor(() => expect(result.current.error).toBeTruthy());
     expect(result.current.lastWeightInfo?.kg).toBe(80);
+  });
+
+  describe("the weight tile's change, line and direction", () => {
+    /** Weigh-ins ending today, `everyDays` apart, oldest first. */
+    const ending = (kg: number[], everyDays: number) =>
+      kg.map((weight, i) => ({
+        date: localDateString(
+          addLocalDays(NOW, (i - kg.length + 1) * everyDays)
+        ),
+        weight,
+        source: "manual",
+      }));
+    const tile = async (weight: Record<string, unknown>[]) => {
+      seedHome([], weight);
+      const { result } = renderHook(() =>
+        useHomeData({ uid: "u1" }, makeProfile(), [], "kg", null, TODAY)
+      );
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      return result;
+    };
+
+    it("follow the trend, under today's own weigh-in", async () => {
+      // Down 1.2 kg in three weeks, and up 0.2 over the last seven readings.
+      const daily = Array.from(
+        { length: 21 },
+        (_, i) => 83 - i * 0.057 + (i % 2 ? 0.2 : -0.2)
+      );
+      daily[14] = 81.7;
+      daily[20] = 81.9;
+      const { current } = await tile(ending(daily, 1));
+      expect(current.lastWeightInfo?.weight).toBe("81.9");
+      expect(current.weightDeltaKg!).toBeLessThan(-0.05);
+      expect(current.weightTrend).toBe("down");
+      expect(current.weightSparkline).toHaveLength(7);
+      expect(current.weightSparkline.at(-1)).toBeLessThan(
+        current.weightSparkline[0]
+      );
+      expect(current.weightDeltaPeriod).toBe("6d");
+    });
+
+    it("say down to someone who weighs in weekly", async () => {
+      const { current } = await tile(ending([82.0, 81.4, 80.9, 80.2], 7));
+      expect(current.lastWeightInfo?.weight).toBe("80.2");
+      expect(current.weightTrend).toBe("down");
+      expect(current.weightDeltaPeriod).toBe("3w");
+    });
+
+    it("take in a weigh-in still on its way from this phone", async () => {
+      // No signal: the entry waits on the phone, and no read brings it back.
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      const result = await tile(ending([82, 82], 1).slice(0, 1));
+      expect(result.current.weightTrend).toBeNull();
+      act(() => {
+        queueWeightEntry("u1", TODAY_KEY, 80);
+      });
+      await waitFor(() => expect(result.current.weightTrend).toBe("down"));
+      expect(result.current.weightSparkline).toEqual([82, 81.8]);
+    });
+
+    it("have no direction with one weigh-in, or none", async () => {
+      const { current } = await tile(ending([80], 1));
+      expect(current.weightTrend).toBeNull();
+      expect(current.weightDeltaKg).toBeNull();
+      expect(current.weightSparkline).toEqual([]);
+    });
   });
 
   it("refreshes the weight after a saved entry or undo", async () => {

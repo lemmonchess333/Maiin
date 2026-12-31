@@ -10,7 +10,9 @@
  *   2. Safety rules always beat the knobs: below-floor plans ignore
  *      "bigger"; compressed plans ignore "harder". Conservative knobs
  *      ("lighter"/"gentler") are always honoured.
- *   3. Each knob does exactly what its settings copy claims and nothing
+ *   3. B8: each choice is a step a person can see in their plan, or it is
+ *      off with its reason (`tuningEffect.test.ts`).
+ *   4. Each knob does exactly what its settings copy claims and nothing
  *      else (volume touches only long-run tier; difficulty touches only
  *      quality composition).
  */
@@ -187,19 +189,33 @@ describe("Pgm6 — volume knob", () => {
 });
 
 describe("Pgm6 — difficulty knob", () => {
-  it("gentler schedules NO intervals anywhere — tempo-only quality, taper sharpener dropped", () => {
+  it("gentler schedules no intervals in the build: a tempo on the first rung, light sessions in the base and a sharpener in the taper", () => {
     const p = plan({
       distance: "half",
       daysAhead: 90,
       tuning: { volume: "standard", difficulty: "gentler" },
     });
-    // Run24 (4): a time trial is the plan's benchmark, not interval work.
+    // B8: the base and the taper keep theirs, every other week, where
+    // gentler had none in either.
     expect(
-      allDays(p).some(
-        (d) => d.type === "intervals" && !isTimeTrialTemplateId(d.templateId)
-      )
-    ).toBe(false);
-    expect(allDays(p).some((d) => d.templateId === "8x400")).toBe(false);
+      allDays(p)
+        .filter((d) => d.type === "intervals")
+        .every((d) => /^(fartlek|hills_6x30s|sharpener)/.test(d.templateId))
+    ).toBe(true);
+    expect(
+      allDays(p)
+        .filter((d) => d.type === "tempo" && d.templateId !== "half_race")
+        .map((d) => d.templateId)
+        .filter(
+          (id) =>
+            ![
+              "tempo_20",
+              "cruise_3x8",
+              "progression_40",
+              "sharpener_half",
+            ].includes(id)
+        )
+    ).toEqual([]);
     // Quality still exists (every other build week), just gentler.
     expect(allDays(p).some((d) => d.type === "tempo")).toBe(true);
   });

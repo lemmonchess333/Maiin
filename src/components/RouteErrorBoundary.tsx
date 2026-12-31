@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from "react";
-import { THEME } from "../lib/theme";
 import { captureError } from "@/lib/errorReporting";
+import { isChunkError } from "@/lib/lazyRetry";
+import { restartApp } from "@/lib/restartApp";
 import { Button } from "@/components/ui/Button";
 
 interface Props {
@@ -31,6 +32,21 @@ export default class RouteErrorBoundary extends Component<Props, State> {
     captureError(error, "component", { componentStack: info.componentStack });
   }
 
+  private triedAgain = false;
+
+  /** Draws the screen again. A screen whose code did not arrive keeps that
+   *  failure for as long as the page is open (`React.lazy`), and one that
+   *  broke twice will not mend by being drawn a third time, so those start
+   *  the app again instead. */
+  private tryAgain = () => {
+    if (this.triedAgain || isChunkError(this.state.error)) {
+      window.location.reload();
+      return;
+    }
+    this.triedAgain = true;
+    this.setState({ hasError: false, error: null });
+  };
+
   render() {
     if (this.state.hasError) {
       // Raw error.message can leak implementation detail ("Firestore:
@@ -49,14 +65,14 @@ export default class RouteErrorBoundary extends Component<Props, State> {
           <div className="text-center space-y-4 max-w-sm w-full">
             <div
               className="size-14 mx-auto rounded-full flex items-center justify-center"
-              style={{ background: `${THEME.danger}15` }}
+              style={{ background: "hsl(var(--destructive) / 0.08)" }}
             >
               <svg
                 width="24"
                 height="24"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke={THEME.danger}
+                stroke="hsl(var(--destructive))"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -66,24 +82,15 @@ export default class RouteErrorBoundary extends Component<Props, State> {
                 <line x1="12" y1="16" x2="12.01" y2="16" />
               </svg>
             </div>
-            <h2 className="text-lg font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               {this.props.fallbackTitle || "Couldn’t load this screen"}
             </h2>
             <p className="text-sm text-muted-foreground">{errorText}</p>
             <div className="flex flex-wrap gap-2 justify-center">
-              <Button
-                variant="secondary"
-                onClick={() => this.setState({ hasError: false, error: null })}
-              >
+              <Button variant="secondary" onClick={this.tryAgain}>
                 Try again
               </Button>
-              <Button
-                onClick={() => {
-                  window.location.href = import.meta.env.BASE_URL;
-                }}
-              >
-                Go home
-              </Button>
+              <Button onClick={() => restartApp()}>Go home</Button>
             </div>
           </div>
         </div>

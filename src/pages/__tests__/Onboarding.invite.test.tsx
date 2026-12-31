@@ -28,7 +28,11 @@ vi.mock("@/lib/auth", () => ({
     refreshProfile: h.refresh,
   }),
 }));
-vi.mock("@/lib/firebase", () => ({ db: {}, functions: {} }));
+vi.mock("@/lib/firebase", () => ({
+  db: {},
+  functions: {},
+  auth: { currentUser: { uid: "invite-setup" } },
+}));
 vi.mock("firebase/firestore");
 vi.mock("firebase/functions", () => ({
   httpsCallable: (_functions: unknown, name: string) =>
@@ -46,6 +50,7 @@ import {
   saveOnboardingDraft,
   type OnboardingDraft,
 } from "@/lib/onboardingDraft";
+import { HEALTH_DATA_CONSENT_VERSION } from "@/lib/healthConsent";
 import { readPendingInvite, savePendingInvite } from "@/lib/pendingInvite";
 import { NOT_A_CODE } from "@/lib/invites";
 
@@ -74,7 +79,7 @@ const draft: OnboardingDraft = {
   trainingActivity: "lifting",
   displayName: "Test athlete",
   // Agreed on its step (Priv1 call 1).
-  healthConsentVersion: 1,
+  healthConsentVersion: HEALTH_DATA_CONSENT_VERSION,
 };
 
 const open = () =>
@@ -130,7 +135,10 @@ describe("setup's invite field", () => {
 
     await goToToday();
     await waitFor(() => expect(h.redeem).toHaveBeenCalledTimes(1));
-    expect(h.redeem).toHaveBeenCalledWith({ code: "K7P49M2H" });
+    expect(h.redeem).toHaveBeenCalledWith({
+      code: "K7P49M2H",
+      expectedUid: "invite-setup",
+    });
     expect(h.order).toEqual(["plan", "invite"]);
     await waitFor(() =>
       expect(h.toast.success).toHaveBeenCalledWith(
@@ -157,7 +165,10 @@ describe("setup's invite field", () => {
     fireEvent.change(codeField(), { target: { value: "a2b3 c4d5" } });
     await goToToday();
     await waitFor(() =>
-      expect(h.redeem).toHaveBeenCalledWith({ code: "A2B3C4D5" })
+      expect(h.redeem).toHaveBeenCalledWith({
+        code: "A2B3C4D5",
+        expectedUid: "invite-setup",
+      })
     );
   });
 
@@ -170,7 +181,7 @@ describe("setup's invite field", () => {
     await goToToday();
     await waitFor(() =>
       expect(h.toast.error).toHaveBeenCalledWith(
-        "That invite code didn’t look right. You can enter it again in Social, under Find people."
+        "That invite code didn’t look right. You can enter it again in Social, under Search."
       )
     );
     expect(h.redeem).not.toHaveBeenCalled();
@@ -191,7 +202,10 @@ it("opens and updates the invite field when a link arrives during setup", async 
   expect(codeField()).toHaveValue("A2B3-C4D5");
   await goToToday();
   await waitFor(() =>
-    expect(h.redeem).toHaveBeenCalledExactlyOnceWith({ code: "A2B3C4D5" })
+    expect(h.redeem).toHaveBeenCalledExactlyOnceWith({
+      code: "A2B3C4D5",
+      expectedUid: "invite-setup",
+    })
   );
 });
 
@@ -239,7 +253,7 @@ it.each(["plan", "refresh"])(
     });
     await waitFor(() =>
       expect(h.toast.success).toHaveBeenCalledWith(
-        "Your latest invite is saved. Open Social, then Find people to use it."
+        "Your latest invite is saved. Open Social, then Search, to use it."
       )
     );
     expect(h.redeem).not.toHaveBeenCalled();

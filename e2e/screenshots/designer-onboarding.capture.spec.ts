@@ -71,7 +71,6 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
   await page
     .getByRole("radio", { name: "Run + strength", exact: true })
     .click();
-  await next();
   await capture(page, "aim");
   await page.getByRole("radio", { name: "Build muscle" }).click();
   await next();
@@ -81,16 +80,18 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
   await next();
   await page.getByRole("button", { name: /Regular runner/ }).click();
   // Someone who runs already starts on the ongoing plan: runs in the week,
-  // and nothing more to answer.
+  // on the plan's own screen, and nothing more to answer.
   const runDays = page.getByRole("button", { name: /: (run|lift and run)$/ });
   await expect(
     page.getByRole("radio", { name: "Ongoing plan", exact: true })
   ).toBeChecked();
+  await next();
   await expect(runDays).toHaveCount(3);
   await expect(
     page.getByRole("button", { name: "Continue", exact: true })
   ).toBeEnabled();
   await capture(page, "runner");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("radio", { name: "Just log runs", exact: true }).click();
   await expect(
     page.getByText("Run when it suits you. Tropos won’t schedule your runs.")
@@ -106,6 +107,7 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
   await page.getByRole("button", { name: "I agree", exact: true }).click();
   await page.getByRole("button", { name: "None", exact: true }).click();
   await next();
+  await page.getByLabel("What should we call you?").fill("My training name");
   await page.getByRole("radio", { name: "lb", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Weight (lb)", exact: true })
@@ -138,13 +140,12 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
   await page
     .getByRole("button", { name: "Back to review", exact: true })
     .click();
-  await page.getByLabel("Your public display name").fill("My training name");
   await page.reload();
   await answers.click();
   await expect(page.getByText("3 per week")).toBeVisible();
-  await expect(page.getByLabel("Your public display name")).toHaveValue(
-    "My training name"
-  );
+  await expect(
+    page.getByText("My training name", { exact: true })
+  ).toBeVisible();
   // The capture rig has no callable emulator. Intercept the boundary to verify
   // failure recovery; no production writes and no fake success screen.
   let requests = 0;
@@ -167,24 +168,8 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
   expect(requests).toBe(1);
   await capture(page, "save-retry");
 });
-/**
- * Home's reading order at 375px: the week strip, then the week's verdict,
- * then today's task — with the task still inside the first viewport.
- *
- * The order of the last two flipped by owner decision (2026-09-07): the
- * performance ring sits under the week strip, so the strip says which days
- * you trained and the ring says what they added up to, read as one answer
- * before the page moves on to today. What is NOT negotiable, and is what
- * this test exists for, is that putting the ring up there must not push the
- * session card below the fold.
- *
- * The progress locator matches on the href rather than the accessible name.
- * The name is composed from live data on the full card ("Performance Index
- * 92, Backing off"), and a fixed string here matched only the compact
- * rendering that #2187 removed — which is how this spec silently stopped
- * finding the card at all. The emulator capture lane is `continue-on-error`,
- * so nothing failed when it did.
- */
+// Today's training leads at 375px. The session count stays in both
+// versions of the week card, including when a review replaces the list.
 test("Home leads with today's task and puts the week's verdict below it, task above the fold, at 375 px", async ({
   page,
 }) => {
@@ -225,10 +210,11 @@ test("Home leads with today's task and puts the week's verdict below it, task ab
   expect(
     (await training.getByRole("button").first().boundingBox())!.y
   ).toBeLessThan(760);
-  const progress = page.getByRole("list", { name: "This week so far" });
+  const progress = page.locator("[data-week-count]");
   const task = page.getByLabel("Today’s training");
   // Reading order and the first viewport are captured even for a rest-day fixture.
-  await expect(progress).toBeAttached();
+  await expect(progress).toBeVisible();
+  await expect(progress).toContainText(/\d+ (?:of \d+ )?sessions?\b/);
   await expect(task).toBeVisible();
   // Today's action leads; the week's count follows it. The first thing on
   // the scroll should be something to do today rather than a tally of the

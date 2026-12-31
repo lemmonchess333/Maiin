@@ -57,7 +57,6 @@ test.describe("lose fat with a goal weight", () => {
       const next = () =>
         page.getByRole("button", { name: "Continue", exact: true }).click();
       await page.getByRole("radio", { name: "Strength first" }).click();
-      await next();
       await page.getByRole("radio", { name: "Lose fat" }).click();
       await next();
       await next();
@@ -70,6 +69,9 @@ test.describe("lose fat with a goal weight", () => {
         .click();
       await page.getByRole("button", { name: "None", exact: true }).click();
       await next();
+      await page
+        .getByRole("textbox", { name: SETUP.name, exact: true })
+        .fill("Goal weight tester");
       await page
         .getByRole("textbox", { name: "Weight (kg)", exact: true })
         .fill("80");
@@ -97,9 +99,6 @@ test.describe("lose fat with a goal weight", () => {
         await review.locator("p", { hasText: /kcal$/ }).textContent()
       );
       expect(reviewTarget).toBeGreaterThan(1000);
-      await page
-        .getByRole("textbox", { name: "Your public display name" })
-        .fill("Goal weight tester");
       await page
         .getByRole("button", { name: SETUP.saveNext, exact: true })
         .click();
@@ -136,7 +135,9 @@ test.describe("lose fat with a goal weight", () => {
           .getByRole("radiogroup", { name: "Weekly pace" })
           .getByRole("radio", { checked: true })
       ).toContainText("Relaxed");
-      await expect(page.getByText(/^Losing → Cut$/)).toBeVisible();
+      await expect(
+        page.getByText("To lose weight", { exact: true })
+      ).toBeVisible();
 
       // The target, under maintenance, and the same one the review showed.
       const maintenance = await chainValue(page, "Base daily burn");

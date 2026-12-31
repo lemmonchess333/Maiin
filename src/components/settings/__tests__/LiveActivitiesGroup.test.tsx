@@ -79,3 +79,14 @@ describe("the Live Activities switch", () => {
     expect(endEveryCard).toHaveBeenCalledOnce();
   });
 });
+
+it("remembers the phone's private lifting display separately from the main switch", () => {
+  render(<LiveActivitiesGroup />);
+  fireEvent.click(screen.getByRole("switch", { name: "Hide lifting details" }));
+  cleanup();
+  render(<LiveActivitiesGroup />);
+  const hide = screen.getByRole("switch", { name: "Hide lifting details" });
+  expect(hide).toHaveAttribute("aria-checked", "true");
+  expect(liveActivitiesOn()).toBe(true);
+  fireEvent.click(hide);
+});

@@ -110,11 +110,11 @@ function observedSubcollections() {
       // wrote users/{uid}/stats/prMap through it; the bare `doc(` form here
       // never saw that call, so the subcollection sat outside the sweep
       // with a green guard (found 2026-09-05).
-      /\b\w*(?:[Cc]ollection|[Dd]oc)\(\s*db\s*,\s*"users"\s*,\s*[^,]+,\s*"([A-Za-z]\w*)"/g,
+      /\b\w*(?:[Cc]ollection|[Dd]oc)\(\s*db\s*,\s*"users"\s*,\s*[^,]+,\s*"([A-Za-z_]\w*)"/g,
       // admin SDK: .collection("users").doc(uid).collection("NAME")
-      /collection\(\s*["']users["']\s*\)[\s\S]{0,80}?\.collection\(\s*["']([A-Za-z]\w*)["']/g,
+      /collection\(\s*["']users["']\s*\)[\s\S]{0,80}?\.collection\(\s*["']([A-Za-z_]\w*)["']/g,
       // template path: `users/${uid}/NAME/…`
-      /users\/\$\{[^}]+\}\/([A-Za-z]\w*)/g,
+      /users\/\$\{[^}]+\}\/([A-Za-z_]\w*)/g,
     ];
     for (const re of patterns) {
       for (const m of src.matchAll(re)) {

@@ -14,16 +14,23 @@
  *     nutritionCommitments; blocks/{uid}/users): the owner reads and
  *     writes; another signed-in user and an unauthenticated caller can do
  *     neither.
+ *   - customExercises, crossTraining, customIntervals: the owner's, each
+ *     held to the shape the app writes; a deleted item leaves a mark that an
+ *     ordinary write cannot replace, and no client removes the document.
+ *   - shoes: the owner's, with a role that is one of the five or null.
  *   - errors: the owner creates and reads a crash report; nobody else can.
  *   - performance: owner-read; no client writes it, the owner included.
  *   - devices: server-only in both directions, owner included.
  *   - communityGoal: the community goal's credits, server-only in both
  *     directions, owner included. A client that could write its own
  *     credit, or delete one, could move the total everyone reads.
+ *   - _engine: the server's own records. An account may read whether it is
+ *     a moderator, by that one document; nothing else, and no writes.
  *   - hiddenPosts (App1 Q38): the owner reads, hides and unhides; the
  *     record is an id and a time; nobody else reads or writes it.
- *   - spaces/{id}/posts/{id}/likes and comments: any signed-in user reads;
- *     no client writes — not the liker, not the post's author.
+ *   - spaces/{id}/posts/{id}/likes and comments: any signed-in user reads,
+ *     a comment only while its post is up; no client writes — not the
+ *     liker, not the post's author.
  *
  * Same emulator-gated harness as the sibling specs, with its own projectId
  * so a parallel worker's clearFirestore() cannot wipe these seeds.
@@ -37,12 +44,17 @@ import {
 } from "@firebase/rules-unit-testing";
 import { readFileSync } from "node:fs";
 import {
+  collection,
+  collectionGroup,
   doc,
   getDoc,
+  getDocs,
+  query,
   setDoc,
   updateDoc,
   deleteDoc,
   serverTimestamp,
+  where,
 } from "firebase/firestore";
 
 const EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST;
@@ -91,6 +103,11 @@ suite(
     const seed = (path: string, data: Record<string, unknown>) =>
       env.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(doc(ctx.firestore(), path), data);
+      });
+
+    const unseed = (path: string) =>
+      env.withSecurityRulesDisabled(async (ctx) => {
+        await deleteDoc(doc(ctx.firestore(), path));
       });
 
     describe("settings/emailState — server writes only (App1 Q55)", () => {
@@ -261,6 +278,238 @@ suite(
       }
     });
 
+    describe("what a person adds for themselves", () => {
+      const EXERCISE = {
+        name: "Belt Squat",
+        category: "Legs",
+        muscleGroup: "Quadriceps & Glutes",
+        equipment: "Machine",
+        caloriesPerMinute: 6.5,
+        createdAtMs: 1,
+      };
+      const SESSION = {
+        date: "2026-12-28",
+        sport: "bike",
+        effort: "easy",
+        durationMin: 45,
+        createdAtMs: 1,
+      };
+      const SPEC = { reps: 5, workDistance: 1000, restDuration: 90 };
+      const INTERVAL = { name: "Track", spec: SPEC, createdAtMs: 1 };
+      /** What the app writes, with nothing given and with everything, and
+       *  what no version of it does. */
+      const LISTS: {
+        folder: string;
+        item: Record<string, unknown>;
+        full: Record<string, unknown>;
+        refused: Record<string, unknown>[];
+      }[] = [
+        {
+          folder: "customExercises",
+          item: EXERCISE,
+          full: {
+            ...EXERCISE,
+            name: "x".repeat(60),
+            mechanic: "isolation",
+            tip: "x".repeat(160),
+          },
+          refused: [
+            { name: "" },
+            { name: "x".repeat(61) },
+            { name: 5 },
+            { category: "Neck" },
+            { equipment: "Rocks" },
+            { muscleGroup: "x".repeat(61) },
+            { caloriesPerMinute: 0 },
+            { caloriesPerMinute: 51 },
+            { mechanic: "compound" },
+            { tip: "x".repeat(161) },
+          ],
+        },
+        {
+          folder: "crossTraining",
+          item: SESSION,
+          full: {
+            ...SESSION,
+            distanceM: 22000,
+            avgHr: 131,
+            note: "x".repeat(140),
+          },
+          refused: [
+            { date: "28 Dec" },
+            { sport: "golf" },
+            { effort: "max" },
+            { durationMin: 0 },
+            { durationMin: 601 },
+            { distanceM: 0 },
+            { distanceM: 2000001 },
+            { avgHr: 39 },
+            { avgHr: 231 },
+            { note: "x".repeat(141) },
+          ],
+        },
+        {
+          folder: "customIntervals",
+          item: INTERVAL,
+          full: {
+            ...INTERVAL,
+            name: "x".repeat(48),
+            spec: {
+              reps: 30,
+              workDuration: 180,
+              workPace: 230,
+              restDuration: 600,
+              warmupDuration: 600,
+              cooldownDuration: 300,
+            },
+          },
+          refused: [
+            { name: "x".repeat(49) },
+            { spec: "5 x 1 km" },
+            { spec: { ...SPEC, reps: 0 } },
+            { spec: { ...SPEC, reps: 31 } },
+            { spec: { ...SPEC, workDuration: 180 } },
+            { spec: { reps: 5, restDuration: 90 } },
+            { spec: { ...SPEC, workDistance: 100001 } },
+            { spec: { ...SPEC, restDuration: 9 } },
+            { spec: { ...SPEC, workPace: 3601 } },
+            { spec: { ...SPEC, music: "loud" } },
+          ],
+        },
+      ];
+
+      describe.each(LISTS)("$folder", ({ folder, item, full, refused }) => {
+        const path = `users/${OWNER}/${folder}/custom-1`;
+        const mine = () => doc(asOwner(), path);
+
+        it("is the owner's to add to, read and change", async () => {
+          await assertSucceeds(setDoc(mine(), item));
+          await assertSucceeds(getDoc(mine()));
+          await assertSucceeds(
+            getDocs(collection(asOwner(), `users/${OWNER}/${folder}`))
+          );
+          await assertSucceeds(setDoc(mine(), full));
+        });
+
+        it("is nobody else's to read or write", async () => {
+          await seed(path, item);
+          for (const db of [asOther(), asAnon()]) {
+            await assertFails(getDoc(doc(db, path)));
+            await assertFails(
+              getDocs(collection(db, `users/${OWNER}/${folder}`))
+            );
+            await assertFails(setDoc(doc(db, path), item));
+            await assertFails(
+              setDoc(doc(db, path), { deletedAt: serverTimestamp() })
+            );
+            await assertFails(deleteDoc(doc(db, path)));
+          }
+        });
+
+        it("holds an item to the shape the app writes", async () => {
+          for (const wrong of [
+            ...refused,
+            { createdAtMs: "today" },
+            { createdAtMs: -1 },
+            { somethingElse: true },
+          ])
+            await assertFails(setDoc(mine(), { ...item, ...wrong }));
+          for (const field of Object.keys(item)) {
+            const { [field]: _gone, ...rest } = item;
+            await assertFails(setDoc(mine(), rest));
+          }
+          await assertFails(
+            setDoc(doc(asOwner(), `users/${OWNER}/${folder}/a b`), item)
+          );
+        });
+
+        it("keeps a deleted item deleted, whichever phone writes next", async () => {
+          await seed(path, item);
+          await assertSucceeds(
+            setDoc(mine(), { deletedAt: serverTimestamp() })
+          );
+          await assertFails(setDoc(mine(), item));
+          await assertFails(setDoc(mine(), item, { merge: true }));
+          await assertFails(updateDoc(mine(), item));
+          await assertFails(deleteDoc(mine()));
+          // Deleted on two phones: the second mark is no harm.
+          await assertSucceeds(
+            setDoc(mine(), { deletedAt: serverTimestamp() })
+          );
+        });
+
+        it("takes one back from a backup, and a change to it after", async () => {
+          await seed(path, { deletedAt: new Date(0) });
+          await assertSucceeds(
+            setDoc(mine(), { ...item, deletedAt: null }, { merge: true })
+          );
+          await assertSucceeds(setDoc(mine(), full));
+        });
+
+        it("takes no mark but the server's own time, alone", async () => {
+          await seed(path, item);
+          await assertFails(setDoc(mine(), { deletedAt: new Date(0) }));
+          await assertFails(
+            setDoc(mine(), { ...item, deletedAt: serverTimestamp() })
+          );
+          await assertFails(deleteDoc(mine()));
+        });
+
+        it("is frozen while the account is being deleted", async () => {
+          await seed(path, item);
+          await seed(`accountDeletionRequests/${OWNER}`, { status: "running" });
+          await assertFails(setDoc(mine(), item));
+          await assertFails(setDoc(mine(), { deletedAt: serverTimestamp() }));
+          await assertFails(
+            setDoc(doc(asOwner(), `users/${OWNER}/${folder}/new`), item)
+          );
+        });
+      });
+    });
+
+    describe("users/{uid}/shoes — a pair, and what it is for", () => {
+      const path = `users/${OWNER}/shoes/s1`;
+      const PAIR = { name: "Pegasus", totalKm: 120 };
+
+      it("takes each role, none, and one taken off", async () => {
+        const ref = doc(asOwner(), path);
+        await assertSucceeds(setDoc(ref, PAIR));
+        for (const role of [
+          "daily",
+          "tempo",
+          "race",
+          "trail",
+          "recovery",
+          null,
+        ])
+          await assertSucceeds(updateDoc(ref, { role }));
+        await assertSucceeds(updateDoc(ref, { totalKm: 130 }));
+        await assertSucceeds(deleteDoc(ref));
+      });
+
+      it("refuses any other role, and anybody else", async () => {
+        await seed(path, PAIR);
+        for (const role of ["slippers", 1, ["race"]]) {
+          await assertFails(updateDoc(doc(asOwner(), path), { role }));
+          await assertFails(
+            setDoc(doc(asOwner(), `users/${OWNER}/shoes/s2`), { ...PAIR, role })
+          );
+        }
+        for (const db of [asOther(), asAnon()]) {
+          await assertFails(getDoc(doc(db, path)));
+          await assertFails(updateDoc(doc(db, path), { role: "race" }));
+        }
+      });
+
+      it("is frozen while the account is being deleted", async () => {
+        await seed(path, PAIR);
+        await seed(`accountDeletionRequests/${OWNER}`, { status: "running" });
+        const ref = doc(asOwner(), path);
+        await assertFails(updateDoc(ref, { role: "race" }));
+        await assertFails(deleteDoc(ref));
+      });
+    });
+
     describe("users/{uid}/errors — owner creates and reads crash reports", () => {
       // The append-only half (no owner update or delete) is pinned beside the
       // Diagnostics read in firestore.rules.test.ts.
@@ -375,6 +624,62 @@ suite(
       });
     });
 
+    describe("users/{uid}/_engine — a moderator's own record, and nothing else", () => {
+      const engine = `users/${OWNER}/_engine`;
+      const role = { role: "moderator", addedBy: "tropos-owner" };
+
+      beforeEach(async () => {
+        await seed(`${engine}/moderator`, role);
+        await seed(`${engine}/identityRemoval`, { startedAt: 1 });
+      });
+
+      it("the account reads its own; nobody else reads it", async () => {
+        await assertSucceeds(getDoc(doc(asOwner(), `${engine}/moderator`)));
+        await assertFails(getDoc(doc(asOther(), `${engine}/moderator`)));
+        await assertFails(getDoc(doc(asAnon(), `${engine}/moderator`)));
+      });
+
+      it("an account that is not one reads that it has no record", async () => {
+        await assertSucceeds(
+          getDoc(doc(asOther(), `users/${OTHER}/_engine/moderator`))
+        );
+      });
+
+      it("nobody lists the collection or reads the server's other records", async () => {
+        for (const db of [asOwner(), asOther(), asAnon()]) {
+          await assertFails(getDocs(collection(db, engine)));
+          await assertFails(
+            getDocs(
+              query(collection(db, engine), where("role", "==", "moderator"))
+            )
+          );
+          await assertFails(
+            getDocs(
+              query(
+                collectionGroup(db, "_engine"),
+                where("role", "==", "moderator")
+              )
+            )
+          );
+          await assertFails(getDoc(doc(db, `${engine}/identityRemoval`)));
+        }
+      });
+
+      it("no client writes one — its own account included", async () => {
+        // Whoever could write this would be a moderator.
+        for (const db of [asOwner(), asOther(), asAnon()]) {
+          await assertFails(setDoc(doc(db, `${engine}/moderator`), role));
+          await assertFails(
+            updateDoc(doc(db, `${engine}/moderator`), { addedBy: "me" })
+          );
+          await assertFails(deleteDoc(doc(db, `${engine}/moderator`)));
+          await assertFails(
+            setDoc(doc(db, `users/${OTHER}/_engine/moderator`), role)
+          );
+        }
+      });
+    });
+
     describe("blocks/{uid}/users/{targetUid}", () => {
       const path = `blocks/${OWNER}/users/${OTHER}`;
 
@@ -479,6 +784,17 @@ suite(
         }
         await assertFails(getDoc(doc(asAnon(), like)));
         await assertFails(getDoc(doc(asAnon(), comment)));
+      });
+
+      it("nobody reads a comment while its post is down", async () => {
+        const db = asOther();
+        const comments = `${post}/comments`;
+        await assertSucceeds(getDocs(collection(db, comments)));
+        await unseed(post);
+        for (const reader of [asOwner(), db]) {
+          await assertFails(getDoc(doc(reader, comment)));
+          await assertFails(getDocs(collection(reader, comments)));
+        }
       });
 
       it("no client writes a like — not the liker, not the post's author", async () => {

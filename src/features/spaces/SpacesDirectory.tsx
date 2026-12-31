@@ -21,15 +21,15 @@
  * a member count and membership only), so no card says it. No animation
  * loops (WKWebView).
  *
- * Search (Run27 call 11): a field over the directory finds Spaces by name,
- * or a race by its city, among every Space and every race whatever the
- * chips say (`spaceSearch.ts`, on the device: Spaces are the app's own
- * config). While it holds a query, the results stand in for the rows.
+ * Search lives in the Social header overlay, using searchOnly mode to find
+ * any Space or race by name or city. Together itself has only browse rows.
  */
 import { useMemo, useState } from "react";
 import EmptyState from "@/components/ui/EmptyState";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import PhotoCaption from "@/components/ui/PhotoCaption";
+import { RaceTicketStub } from "./RaceTicket";
+import { rememberRaceCover } from "./raceCover";
 import RaceFilterChips from "./RaceFilterChips";
 import {
   ALL_RACE_FILTERS,
@@ -39,9 +39,6 @@ import {
 import { Link } from "react-router-dom";
 import {
   Check,
-  Dumbbell,
-  Flag,
-  Footprints,
   Heart,
   Medal,
   Mountain,
@@ -60,28 +57,35 @@ import {
   searchKey,
   searchSpaces,
 } from "./spaceSearch";
-import { THEME } from "@/lib/theme";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import { localDateString } from "@/lib/dateHelpers";
 import { formatRaceEventDate } from "./raceDates";
 import { FILLING_UP, roomPeople } from "@/lib/fillingUp";
-import { SPACE_ACCENT_HEX } from "./spaceAccent";
+import {
+  LiftIcon,
+  RaceIcon,
+  RunIcon,
+  type TroposIcon,
+} from "@/components/icons/TroposIcons";
+import { dataColour } from "@/lib/theme";
 import { SPACE_MEMBER_COUNT_MIN_VISIBLE, type SpaceDef } from "./spaceDefs";
 import {
   useSpacesDirectory,
   type SpaceDirectoryEntry,
 } from "./useSpacesDirectory";
+import { PRESS_CARD, PRESS_PHOTO } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
-const ICON_MAP: Record<string, LucideIcon> = {
+const ICON_MAP: Record<string, LucideIcon | TroposIcon> = {
   sprout: Sprout,
   zap: Zap,
   heart: Heart,
-  footprints: Footprints,
+  footprints: RunIcon,
   mountain: Mountain,
-  dumbbell: Dumbbell,
+  dumbbell: LiftIcon,
   medal: Medal,
   plane: Plane,
-  flag: Flag,
+  flag: RaceIcon,
 };
 
 /* The same accents as chip INK — theme-aware -strong steps for the
@@ -94,6 +98,13 @@ const ACCENT_INK: Record<SpaceDef["accent"], string> = {
   lifting: "hsl(var(--lifting-strong))",
   brand: "hsl(var(--lifting-strong))",
 };
+
+/* A Space's own colour on its photo-less band, as the theme has it. */
+const ACCENT = {
+  running: "running",
+  lifting: "lifting",
+  brand: "lifting",
+} as const satisfies Record<SpaceDef["accent"], string>;
 
 /* An interest Space is a smaller card than a race: its name and one line
    are all it carries, and the row shows more of them at once. */
@@ -111,7 +122,7 @@ function SpaceCard({
 }) {
   const { def, memberCount, joined } = entry;
   const photo = spaceEditorialImage(def.id);
-  const accent = SPACE_ACCENT_HEX[def.accent];
+  const accent = (alpha?: number) => dataColour(ACCENT[def.accent], alpha);
   const Icon = ICON_MAP[def.icon] ?? Users;
   const people = roomPeople(memberCount, SPACE_MEMBER_COUNT_MIN_VISIBLE);
   const event = def.kind === "race" ? def.event : undefined;
@@ -119,28 +130,45 @@ function SpaceCard({
   return (
     <Link
       to={`/space/${def.id}`}
-      className={`relative shrink-0 snap-start rounded-2xl overflow-hidden surface-flat active:scale-[0.98] transition-transform ${CARD_SIZE[size].box}`}
-      style={photo ? undefined : { backgroundColor: `${accent}14` }}
-    >
-      {/* Every photo card on the one dark shade (PhotoCaption's scrim),
-          with no tint of its own, so the white words read alike on each. */}
-      {photo ? (
-        <img
-          src={photo}
-          alt=""
-          aria-hidden
-          className="absolute inset-0 size-full object-cover"
-        />
-      ) : (
-        <Icon
-          size={96}
-          className="absolute -right-3 -bottom-4"
-          style={{ color: accent, opacity: 0.16, transform: "rotate(-10deg)" }}
-          aria-hidden
-        />
+      onClick={event && photo ? rememberRaceCover : undefined}
+      className={cn(
+        "relative shrink-0 snap-start rounded-2xl overflow-hidden",
+        event && "w-[236px]",
+        !event && "surface-flat",
+        photo ? PRESS_PHOTO : PRESS_CARD
       )}
+    >
+      <div
+        className={cn(
+          "relative overflow-hidden",
+          CARD_SIZE[size].box,
+          event && "min-h-[9.5em]"
+        )}
+        style={photo ? undefined : { backgroundColor: accent(0.08) }}
+      >
+        {/* Every photo card on the one dark shade (PhotoCaption's scrim),
+          with no tint of its own, so the white words read alike on each. */}
+        {photo ? (
+          <img
+            src={photo}
+            alt=""
+            aria-hidden
+            className="absolute inset-0 size-full object-cover"
+          />
+        ) : (
+          <Icon
+            size={96}
+            className="absolute -right-3 -bottom-4"
+            style={{
+              color: accent(),
+              opacity: 0.16,
+              transform: "rotate(-10deg)",
+            }}
+            aria-hidden
+          />
+        )}
 
-      {/* The card is named by its words, so the caption comes first in
+        {/* The card is named by its words, so the caption comes first in
           the page's order and the Space's name leads its name, "space"
           unseen after it, then the tags drawn over the picture: Voice Control is spoken to with the
           words on the screen (WCAG 2.5.3, Label in Name). The tags are
@@ -149,100 +177,83 @@ function SpaceCard({
           a long name wraps at a word rather than being cut on its first
           line. The tags below sit over the caption's scrim (z-10), which
           reaches them at larger text. */}
-      <PhotoCaption onPhoto={!!photo} className="px-3.5">
-        <p
-          className={`${CARD_SIZE[size].name} font-bold leading-tight line-clamp-2 break-words ${
-            photo ? "text-white" : "text-foreground"
-          }`}
-        >
-          {def.name}
-        </p>
-        <span className="sr-only"> space</span>
-        {(event || people) && (
+        <PhotoCaption onPhoto={!!photo} className="px-3.5">
           <p
-            className={`text-micro font-medium mt-0.5 flex items-center gap-1 ${
-              photo ? "text-white/85" : "text-muted-foreground"
+            className={`${CARD_SIZE[size].name} font-bold leading-tight line-clamp-2 break-words ${
+              photo ? "text-white" : "text-foreground"
             }`}
           >
-            {event ? (
-              /* Runna's race-card anatomy: race day + city, not a member
-               count (membership lives on the space page header). */
-              <span className="truncate">
-                <span
-                  className={
-                    event.dateKey < localDateString()
-                      ? undefined
-                      : "font-mono tabular-nums"
-                  }
-                >
-                  {event.dateKey < localDateString()
-                    ? "Next date TBA"
-                    : formatRaceEventDate(event)}
-                </span>
-                {" · "}
-                {event.city} {event.countryFlag}
-              </span>
-            ) : (
-              <>
-                <Users className="size-3" aria-hidden />
-                {people === "fillingUp" ? (
-                  <span>{FILLING_UP}</span>
-                ) : (
-                  <span>
-                    <span className="font-mono tabular-nums">
-                      {people?.count.toLocaleString()}
-                    </span>{" "}
-                    members
-                  </span>
-                )}
-              </>
-            )}
+            {def.name}
           </p>
-        )}
-      </PhotoCaption>
-      {event && (
-        <span
-          className={`absolute z-10 top-2.5 left-2.5 inline-flex items-center px-2 py-0.5 rounded-full text-micro font-semibold ${
-            photo
-              ? "bg-black/55 text-white backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-              : ""
-          }`}
-          /* Same chip grammar as Joined. On a photo the pill is the SCRIM
+          <span className="sr-only"> space</span>
+          {(event || people) && (
+            <p
+              className={`text-micro font-medium mt-0.5 flex items-center gap-1 ${
+                photo ? "text-white/85" : "text-muted-foreground"
+              }`}
+            >
+              {event ? (
+                <span className="truncate">
+                  {event.city} {event.countryFlag}
+                </span>
+              ) : (
+                <>
+                  <Users className="size-3" aria-hidden />
+                  {people === "fillingUp" ? (
+                    <span>{FILLING_UP}</span>
+                  ) : (
+                    <span>{people?.count.toLocaleString()} members</span>
+                  )}
+                </>
+              )}
+            </p>
+          )}
+        </PhotoCaption>
+        {event && (
+          <span
+            className={`absolute z-10 top-2.5 left-2.5 inline-flex items-center px-2 py-0.5 rounded-full text-micro font-semibold ${
+              photo
+                ? "bg-black/55 text-white backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
+                : ""
+            }`}
+            /* Same chip grammar as Joined. On a photo the pill is the SCRIM
              register (photo-overlay text is white-over-dark-scrim in both
              themes — THEME.scrim's rule): the previous white pill carried
              the accent as ink, which measured 3.19:1 at this size on the
              fixed white — in BOTH themes, since the pill never changed.
              On the themed fallback card the tint stays and the ink takes
              the accent's -strong step. */
-          style={
-            photo
-              ? undefined
-              : { background: `${accent}1F`, color: ACCENT_INK[def.accent] }
-          }
-        >
-          <span>
-            <InlineNumerals>{raceDistanceLabel(event)}</InlineNumerals>
+            style={
+              photo
+                ? undefined
+                : { background: accent(0.12), color: ACCENT_INK[def.accent] }
+            }
+          >
+            <span>
+              <InlineNumerals>{raceDistanceLabel(event)}</InlineNumerals>
+            </span>
           </span>
-        </span>
-      )}
+        )}
 
-      {joined && (
-        <span
-          className={`absolute z-10 top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-micro font-semibold ${
-            photo
-              ? "bg-black/55 text-white backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-              : ""
-          }`}
-          style={
-            photo
-              ? undefined
-              : { background: `${accent}1F`, color: ACCENT_INK[def.accent] }
-          }
-        >
-          <Check className="size-3" aria-hidden />
-          Joined
-        </span>
-      )}
+        {joined && (
+          <span
+            className={`absolute z-10 top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-micro font-semibold ${
+              photo
+                ? "bg-black/55 text-white backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
+                : ""
+            }`}
+            style={
+              photo
+                ? undefined
+                : { background: accent(0.12), color: ACCENT_INK[def.accent] }
+            }
+          >
+            <Check className="size-3" aria-hidden />
+            Joined
+          </span>
+        )}
+      </div>
+      {event && <RaceTicketStub event={event} compact />}
     </Link>
   );
 }
@@ -295,18 +306,24 @@ function CardRow({
  *  and city or its tagline. */
 function SpaceSearchRow({ def }: { def: SpaceDef }) {
   const photo = spaceEditorialImage(def.id);
-  const accent = SPACE_ACCENT_HEX[def.accent];
+  const accent = (alpha?: number) => dataColour(ACCENT[def.accent], alpha);
   const Icon = ICON_MAP[def.icon] ?? Users;
   const event = def.kind === "race" ? def.event : undefined;
   const past = event ? event.dateKey < localDateString() : false;
   return (
+    /* The picture and the margins in px, so larger text does not take the
+       room the name needs. */
     <Link
       to={`/space/${def.id}`}
-      className="flex items-center gap-3 min-h-14 rounded-xl bg-card surface-flat p-3 active:scale-[0.98] transition-transform"
+      onClick={event && photo ? rememberRaceCover : undefined}
+      className={cn(
+        "flex items-center gap-[12px] min-h-14 rounded-xl bg-card surface-flat p-[12px]",
+        PRESS_CARD
+      )}
     >
       <span
-        className="relative size-11 shrink-0 overflow-hidden rounded-lg"
-        style={photo ? undefined : { background: `${accent}26` }}
+        className="relative size-[44px] shrink-0 overflow-hidden rounded-lg"
+        style={photo ? undefined : { background: accent(0.15) }}
         aria-hidden
       >
         {photo ? (
@@ -314,7 +331,7 @@ function SpaceSearchRow({ def }: { def: SpaceDef }) {
         ) : (
           <Icon
             className="absolute inset-0 m-auto size-5"
-            style={{ color: accent }}
+            style={{ color: accent() }}
           />
         )}
       </span>
@@ -379,10 +396,26 @@ function SpaceSearchField({
   );
 }
 
-export default function SpacesDirectory() {
+export default function SpacesDirectory({
+  searchOnly = false,
+  query: heldQuery,
+  onQueryChange,
+}: {
+  searchOnly?: boolean;
+  /** What is typed, when the page holds it: Social's search keeps it while
+   *  People is showing, which takes this off the page. */
+  query?: string;
+  onQueryChange?: (query: string) => void;
+} = {}) {
   const [filters, setFilters] = useState(UK_RACE_FILTERS);
-  const { entries, upcomingRaces } = useSpacesDirectory(true, filters);
-  const [query, setQuery] = useState("");
+  const { entries, upcomingRaces } = useSpacesDirectory(
+    true,
+    filters,
+    searchOnly ? { skipCounts: true } : undefined
+  );
+  const [ownQuery, setOwnQuery] = useState("");
+  const query = heldQuery ?? ownQuery;
+  const setQuery = onQueryChange ?? setOwnQuery;
   /* Every Space a search can find: every interest Space and every race,
      whatever the chips say, in the directory's own order. */
   const searchable = useMemo(
@@ -397,12 +430,13 @@ export default function SpacesDirectory() {
   const races = entries.filter((e) => e.def.kind === "race");
   const showRaces = upcomingRaces.length > 0;
   if (entries.length === 0 && !showRaces) return null;
-  const searching = searchKey(query).length >= SPACE_SEARCH_MIN_LENGTH;
+  const searching =
+    searchOnly && searchKey(query).length >= SPACE_SEARCH_MIN_LENGTH;
   const results = searching ? searchSpaces(searchable, query) : [];
 
   return (
     <div className="space-y-4">
-      <SpaceSearchField value={query} onChange={setQuery} />
+      {searchOnly && <SpaceSearchField value={query} onChange={setQuery} />}
       {/* Always in the page, so a screen reader hears each new count. */}
       <p className="sr-only" aria-live="polite">
         {searching
@@ -411,7 +445,7 @@ export default function SpacesDirectory() {
             : `${results.length} spaces found`
           : ""}
       </p>
-      {searching ? (
+      {searchOnly && searching ? (
         results.length > 0 ? (
           <div className="space-y-2" role="list" aria-label="Spaces found">
             {results.map((def) => (
@@ -434,7 +468,12 @@ export default function SpacesDirectory() {
           />
         )
       ) : null}
-      {!searching && showRaces && (
+      {searchOnly && !searching && (
+        <p className="text-sm text-muted-foreground">
+          Search by Space, race name or city.
+        </p>
+      )}
+      {!searchOnly && showRaces && (
         <section className="space-y-2" aria-label="Races & events">
           <SectionHeading as="h3" size="compact">
             Races & events
@@ -450,8 +489,8 @@ export default function SpacesDirectory() {
           ) : (
             <EmptyState
               compact
-              icon={Flag}
-              accent={THEME.running}
+              icon={RaceIcon}
+              accent={dataColour("running")}
               headline="No matching races"
               sub="Try another country or distance."
               action={{
@@ -463,7 +502,7 @@ export default function SpacesDirectory() {
           )}
         </section>
       )}
-      {!searching && interest.length > 0 && (
+      {!searchOnly && interest.length > 0 && (
         <CardRow label="Spaces" entries={interest} size="small" />
       )}
     </div>

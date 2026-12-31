@@ -74,8 +74,25 @@ vi.mock("@/features/spaces/useSpacePostLikes", () => ({
 // The card and the composer have their own suites; here they only need to
 // say which post rendered and how the composer was opened.
 vi.mock("@/features/spaces/SpacePostCard", () => ({
-  default: ({ post }: { post: { authorName: string; body: string } }) => (
-    <article data-testid="space-post">
+  default: ({
+    post,
+    postId,
+    onEdited,
+    onStale,
+  }: {
+    post: { authorName: string; body: string; editedAt?: unknown };
+    postId: string;
+    onEdited: (postId: string, now: { body: string; edited: boolean }) => void;
+    onStale: () => void;
+  }) => (
+    <article
+      data-testid="space-post"
+      data-edited={post.editedAt ? "true" : undefined}
+      onDoubleClick={() =>
+        onEdited(postId, { body: "New words.", edited: true })
+      }
+      onContextMenu={onStale}
+    >
       {post.authorName}: {post.body}
     </article>
   ),
@@ -111,11 +128,19 @@ import {
 } from "@/test/firestoreHarness";
 import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 import { toast } from "@/lib/toast";
-import { localWeekKey } from "@/lib/dateHelpers";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import { spaceDef } from "@/features/spaces/spaceDefs";
+import { raceEventDates } from "@/features/spaces/raceDates";
 
 const SPACE = "spaces/womens-running";
 const MEMBER_DOC = `${SPACE}/members/viewer`;
 const NOW = new Date(2026, 8, 23, 12, 0);
+/** A race's first day as the code holds it, at midnight. */
+function raceSpace(id: string): Date {
+  const event = spaceDef(id)?.event;
+  if (!event) throw new Error(`no race ${id}`);
+  return parseLocalDate(raceEventDates(event)[0]);
+}
 const at = (d: Date) => Timestamp.fromDate(d);
 
 const COACH = {
@@ -193,13 +218,93 @@ it("requires London's assigned day and sends that day to the training editor", a
   expect(screen.getByText("24–25 April 2027")).toBeInTheDocument();
   expect(train).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Your assigned race day"), {
+    target: { value: "2027-04-25" },
+  });
+  expect(screen.getByTestId("race-days-to-go")).toHaveTextContent(
+    "214 days to go"
+  );
+  fireEvent.change(screen.getByLabelText("Your assigned race day"), {
     target: { value: "2027-04-24" },
   });
+  expect(screen.getByTestId("race-days-to-go")).toHaveTextContent(
+    "213 days to go"
+  );
   expect(train).toBeEnabled();
+  expect(document.querySelector(".race-ticket-stub")).toHaveTextContent(
+    /24–25 Apr.*2027/
+  );
+  fireEvent.click(screen.getByRole("radio", { name: "Discussion" }));
+  expect(await screen.findByRole("radio", { name: "Posts" })).toHaveAttribute(
+    "aria-checked",
+    "true"
+  );
+  expect(train).not.toBeVisible();
+  fireEvent.click(screen.getByRole("radio", { name: "Race day" }));
+  expect(screen.getByLabelText("Your assigned race day")).toHaveValue(
+    "2027-04-24"
+  );
   fireEvent.click(train);
   expect(await screen.findByTestId("training-query")).toHaveTextContent(
     "date=2027-04-24"
   );
+});
+
+describe("race circle hand-off for a two-day race", () => {
+  function CircleDestination() {
+    const query = new URLSearchParams(useLocation().search);
+    return <output>{query.get("circleDate")}</output>;
+  }
+
+  function renderLondon(savedDay?: string) {
+    if (savedDay) {
+      h.raceGoal = {
+        distance: "marathon",
+        targetDate: savedDay,
+        eventSpaceId: "london-marathon",
+      };
+    }
+    render(
+      <MemoryRouter initialEntries={["/space/london-marathon"]}>
+        <Routes>
+          <Route path="/space/:spaceId" element={<Space />} />
+          <Route path="/social" element={<CircleDestination />} />
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  const create = { name: "Start a race circle" };
+
+  it.each([
+    ["chosen", "2027-04-24"],
+    ["chosen", "2027-04-25"],
+    ["saved", "2027-04-24"],
+    ["saved", "2027-04-25"],
+  ])("sends the %s day %s to the circle", async (source, day) => {
+    renderLondon(source === "saved" ? day : undefined);
+    const button = await screen.findByRole("button", create);
+    if (source === "chosen") {
+      fireEvent.change(screen.getByLabelText("Your assigned race day"), {
+        target: { value: day },
+      });
+    }
+    fireEvent.click(button);
+    expect(await screen.findByRole("status")).toHaveTextContent(day);
+  });
+
+  it("uses the remaining day for an unassigned runner on Sunday", async () => {
+    vi.setSystemTime(new Date(2027, 3, 25, 7));
+    renderLondon();
+    fireEvent.click(await screen.findByRole("button", create));
+    expect(await screen.findByRole("status")).toHaveTextContent("2027-04-25");
+  });
+
+  it("does not move Saturday's runner to Sunday after their own race", async () => {
+    vi.setSystemTime(new Date(2027, 3, 25, 7));
+    renderLondon("2027-04-24");
+    expect(await screen.findByText("Your race day has passed")).toBeVisible();
+    expect(screen.queryByRole("button", create)).not.toBeInTheDocument();
+  });
 });
 
 describe("Space page", () => {
@@ -330,6 +435,25 @@ describe("Space page", () => {
       "data-attach-latest",
       "true"
     );
+  });
+
+  it("shows an edit at once, and reads the posts again when one had changed elsewhere", async () => {
+    seedFirestore({
+      [`${SPACE}/posts/p1`]: { ...PRIYA, body: "First." },
+      [`${SPACE}/posts/p2`]: { ...PRIYA, body: "Another." },
+    });
+    renderSpace();
+    const card = (await screen.findByText(/First\./)) as HTMLElement;
+    fireEvent.doubleClick(card);
+    expect(card).toHaveTextContent("New words.");
+    expect(card).toHaveAttribute("data-edited", "true");
+    expect(screen.getByText(/Another\./)).not.toHaveAttribute("data-edited");
+
+    seedFirestore({
+      [`${SPACE}/posts/p1`]: { ...PRIYA, body: "From the iPad." },
+    });
+    fireEvent.contextMenu(card);
+    expect(await screen.findByText(/From the iPad\./)).toBe(card);
   });
 
   it("says the posts couldn’t load, rather than that there are none, and tries again", async () => {
@@ -486,6 +610,26 @@ it("offers no entry button for a race with no entry link", async () => {
   ).not.toBeInTheDocument();
 });
 
+// The race's page leads with how long is left (24 December 2026), where it
+// was a date to count from.
+it("counts the days to a race, and names its day under them", async () => {
+  const day = raceSpace("london-marathon");
+  const left = new Date(day);
+  left.setDate(left.getDate() - 12);
+  left.setHours(9);
+  vi.setSystemTime(left);
+  render(
+    <MemoryRouter initialEntries={["/space/london-marathon"]}>
+      <Routes>
+        <Route path="/space/:spaceId" element={<Space />} />
+      </Routes>
+    </MemoryRouter>
+  );
+  expect(await screen.findByTestId("race-days-to-go")).toHaveTextContent(
+    "12 days to go"
+  );
+});
+
 it("shows an expired race as awaiting its next edition without a training action", async () => {
   vi.setSystemTime(new Date("2099-01-01T12:00:00Z"));
   render(
@@ -562,8 +706,11 @@ describe("race identity (SOC-P2f)", () => {
 
   it("offers the switch on your race's space and on no other race", async () => {
     renderRace("manchester-marathon");
-    // Once the page's own reads have answered, the switch would be up.
+    // Reading posts is now behind Discussion. Returning to race day
+    // must keep identity controls confined to the viewer's own race.
+    fireEvent.click(await screen.findByRole("radio", { name: "Discussion" }));
     await screen.findByText("No posts from members yet");
+    fireEvent.click(screen.getByRole("radio", { name: "Race day" }));
     expect(
       screen.getByRole("button", { name: "Train for this race" })
     ).toBeInTheDocument();
@@ -944,6 +1091,7 @@ describe("Space page — switching spaces", () => {
 
     resumeReads();
     releaseAllReads();
+    fireEvent.click(await screen.findByRole("radio", { name: "Discussion" }));
     await screen.findByText(/Tapering for London\./);
     expect(screen.queryByText(/First 10K done this morning\./)).toBeNull();
   });

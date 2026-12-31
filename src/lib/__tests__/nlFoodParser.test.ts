@@ -1,8 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
+  FOOD_DB,
   parseFoodText,
   getFoodSuggestions,
   applyFoodSuggestionToInput,
@@ -228,6 +226,19 @@ describe("parseFoodText — mass/volume portion handling (PR O)", () => {
 });
 
 describe("getFoodSuggestions", () => {
+  it.each([
+    ["milk", ["Milk", "Almond milk", "Oat milk"]],
+    ["chicken", ["Chicken", "Chicken breast", "Chicken thigh"]],
+    ["bea", ["Beans"]],
+    ["egg", ["Egg", "Eggplant", "Fried egg"]],
+  ])("puts plain foods before dishes and packs: %s", (typed, first) => {
+    expect(
+      getFoodSuggestions(typed, 4)
+        .slice(0, first.length)
+        .map((s) => s.name)
+    ).toEqual(first);
+  });
+
   it("returns [] for short input", () => {
     expect(getFoodSuggestions("")).toEqual([]);
     expect(getFoodSuggestions("a")).toEqual([]);
@@ -408,11 +419,7 @@ describe("built-in servings lead with grams or ml", () => {
      suggestions under the text box said ounces to people who never
      use them. A weighed serving now leads with its metric amount; a
      counted one ("1 large (50g)", "1 tbsp (14g)") keeps its count. */
-  const source = readFileSync(
-    resolve(dirname(fileURLToPath(import.meta.url)), "../nlFoodParser.ts"),
-    "utf8"
-  );
-  const servings = [...source.matchAll(/serving: "([^"]+)"/g)].map((m) => m[1]);
+  const servings = Object.values(FOOD_DB).map((row) => row.serving);
 
   it("has no serving measured in ounces or cups", () => {
     expect(servings.length).toBeGreaterThan(150);
@@ -487,23 +494,24 @@ describe("a typed food with no amount logs a portion someone eats", () => {
 describe("chips are chips, crisps are crisps", () => {
   /* The app speaks British English. "Chips" logged a 28 g bag of crisps,
      so "steak and chips" came to 152 kcal for the side. */
-  it("logs chips as the fries they are", () => {
-    expect(parseFoodText("chips")[0].calories).toBe(
-      parseFoodText("fries")[0].calories
-    );
-    expect(parseFoodText("chips")[0].calories).toBe(365);
+  it("logs chips as a portion of chip-shop chips", () => {
+    // 165 g at 214 kcal per 100 g (CoFID 2021). They were the row for thin
+    // fast-food fries, 312 per 100 g, so ten of them came to a third more.
+    expect(parseFoodText("chips")[0].calories).toBe(353);
+    expect(parseFoodText("200g chips")[0].calories).toBe(428);
   });
 
   it("logs the chips in steak and chips", () => {
     const rows = parseFoodText("steak and chips");
     expect(rows.map((r) => r.name)).toEqual(["Steak", "Chips"]);
-    expect(rows[1].calories).toBe(365);
+    expect(rows[1].calories).toBe(353);
   });
 
   it("keeps fish and chips as one dish", () => {
     const rows = parseFoodText("fish and chips");
     expect(rows).toHaveLength(1);
-    expect(rows[0].calories).toBe(595);
+    // 170 g of battered cod and 250 g of chips.
+    expect(rows[0].calories).toBe(943);
   });
 
   it.each(["crisps", "potato chips"])("logs %s as the snack", (food) => {
@@ -521,8 +529,7 @@ describe("chips are chips, crisps are crisps", () => {
     expect(parseFoodText("potato chips")[0].name).toBe("Potato chips");
   });
 
-  it("merges chips typed beside fries into one row, as one food", () => {
-    expect(parseFoodText("chips, fries")).toHaveLength(1);
+  it("merges the snack's two names into one row, as one food", () => {
     expect(parseFoodText("crisps, potato chips")).toHaveLength(1);
   });
 });
@@ -532,29 +539,34 @@ describe("a typo never turns one food into another", () => {
      no warning, where a food the table does not know is flagged as
      unknown. Each word here is a real food or drink a letter or two from
      a row, and each was logged as that row: cider as liver, toffee as
-     coffee, a pasty as pasta. None has a
-     row of its own; give one a row and it leaves this list. */
+     coffee, a pasty as pasta. None here has a row of its own; the ones
+     that have one now are below. */
   it.each([
+    ["hake", "cake"],
+    ["roast", "toast"],
+    ["chops", "chips"],
+    ["batter", "butter"],
+    ["soba", "soda"],
+    ["beet", "beef"],
+    ["salsa", "salad"],
+  ])("%s is not %s", (word) => {
+    expect(parseFoodText(word)[0].unrecognized).toBe(true);
+  });
+
+  it.each([
+    ["bangers", "burger"],
+    ["toffee", "coffee"],
+    ["lemon", "melon"],
     ["cider", "liver"],
     ["quiche", "juice"],
     ["gammon", "salmon"],
     ["pasty", "pasta"],
     ["pasties", "pasta"],
     ["kippers", "pepper"],
-    ["bangers", "burger"],
-    ["hake", "cake"],
-    ["toffee", "coffee"],
-    ["roast", "toast"],
-    ["chops", "chips"],
     ["port", "pork"],
     ["sherry", "cherry"],
     ["bitter", "butter"],
-    ["batter", "butter"],
-    ["soba", "soda"],
-    ["beet", "beef"],
     ["leek", "beef"],
-    ["lemon", "melon"],
-    ["salsa", "salad"],
     ["pesto", "pasta"],
     ["stew", "steak"],
     ["cola", "corn"],
@@ -562,8 +574,17 @@ describe("a typo never turns one food into another", () => {
     ["gin", "wine"],
     ["cob", "cod"],
     ["bun", "tuna"],
-  ])("%s is not %s", (word) => {
-    expect(parseFoodText(word)[0].unrecognized).toBe(true);
+  ])("%s has a row of its own, not %s", (word, neighbour) => {
+    const [row] = parseFoodText(word);
+    const [other] = parseFoodText(neighbour);
+    expect(row.unrecognized).toBeUndefined();
+    expect(row.check).toBeUndefined();
+    expect([row.calories, row.protein, row.carbs, row.fat]).not.toEqual([
+      other.calories,
+      other.protein,
+      other.carbs,
+      other.fat,
+    ]);
   });
 
   it.each([
@@ -587,6 +608,22 @@ describe("a typo never turns one food into another", () => {
       carbs: meant.carbs,
       fat: meant.fat,
     });
+  });
+});
+
+describe("a food read from a misspelling is named as what was counted", () => {
+  /* "Graze" is one letter from grape. Under its own name in the diary, a
+     bag of nuts was 62 kcal and nothing said why. */
+  it.each([
+    ["graze", "Grape"],
+    ["2 slices of chedar", "Slices of cheddar (x2)"],
+    ["200g chiken", "200g chicken"],
+    ["chiken with rice", "Chicken with rice"],
+    ["toast with buter", "Toast with butter"],
+  ])("%s is %s", (typed, name) => {
+    const rows = parseFoodText(typed);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].name).toContain(name);
   });
 });
 
@@ -712,8 +749,8 @@ describe("a pint is 568 ml", () => {
   });
 
   it("keeps the pint on a drink it does not know", () => {
-    expect(parseFoodText("a pint of cider")[0]).toMatchObject({
-      name: "1 pint of cider",
+    expect(parseFoodText("a pint of kvass")[0]).toMatchObject({
+      name: "1 pint of kvass",
       portionLabel: "1 pint",
       unrecognized: true,
     });
@@ -1100,18 +1137,19 @@ describe("oats by their packet names are weighed dry", () => {
 
 describe("a count of the unit a serving is written in", () => {
   /* G4-12: a row whose serving counts its own units ("2 tbsp (32g)",
-     "2 slices (16g)", "1 omelette (2 eggs)") was multiplied by the typed
+     "2 rashers (50g)", "1 omelette (2 eggs)") was multiplied by the typed
      count again, so "2 tbsp peanut butter" logged 376 kcal where its own
      row says 188, and "3 egg omelette" logged six eggs. References:
-     peanut butter 188 per 2 tbsp, bacon 90 per 2 slices, omelette 154
-     per 2 eggs. */
+     peanut butter 188 per 2 tbsp, grilled back bacon 144 per 2 rashers of
+     25 g, omelette 154 per 2 eggs. */
   it.each([
     ["2 tbsp peanut butter", 188],
     ["1 tbsp peanut butter", 94],
     ["4 tbsp peanut butter", 376],
-    ["2 slices of bacon", 90],
-    ["4 slices of bacon", 180],
-    ["a slice of bacon", 45],
+    ["2 slices of bacon", 144],
+    ["4 slices of bacon", 288],
+    ["a slice of bacon", 72],
+    ["3 rashers of bacon", 216],
     ["3 egg omelette", 231],
   ] as const)("%s", (text, calories) => {
     expect(parseFoodText(text)[0]).toMatchObject({ calories });
@@ -1152,11 +1190,11 @@ describe("a dish is the food it is named for", () => {
     ["chicken wrap", "wrap"],
     ["blueberry muffin", "muffin"],
     ["chocolate cake", "cake"],
-    ["strawberry yogurt", "yogurt"],
+    ["mango yogurt", "yogurt"],
     ["chicken curry", "curry"],
     ["beef burrito", "burrito"],
     ["peanut butter sandwich", "sandwich"],
-    ["fried egg sandwich", "sandwich"],
+    ["prawn sandwich", "sandwich"],
     ["egg fried rice", "fried rice"],
     ["cheese toastie", "toastie"],
   ] as const)("%s is a %s", (dish, food) => {
@@ -1166,7 +1204,7 @@ describe("a dish is the food it is named for", () => {
 
   it.each([
     ["chicken salad", ["chicken", "salad"]],
-    ["chicken caesar salad", ["chicken", "salad"]],
+    ["chicken pasta salad", ["chicken", "pasta salad"]],
     ["cheese omelette", ["cheese", "omelette"]],
     ["tuna pasta", ["tuna", "pasta"]],
     ["chicken rice", ["chicken", "rice"]],

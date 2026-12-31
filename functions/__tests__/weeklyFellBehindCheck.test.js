@@ -182,6 +182,44 @@ describe("_fellBehindRatio", () => {
     ).toBeNull();
   });
 
+  it("never says behind while something hurts or the person is ill, nor for the weeks it lasted (D2)", () => {
+    const paused = (runPlan) =>
+      _fellBehindRatio(
+        profile(),
+        programState({ runPlan: { mode: "race_prep", ...runPlan } }),
+        [],
+        WEEK_KEY
+      );
+    for (const kind of ["sore", "stopped", "ill", "cold", "ladder"]) {
+      expect(
+        paused({ pause: { kind, since: WEEK_KEY, askedWeek: WEEK_KEY } }),
+        kind
+      ).toBeNull();
+    }
+    const comingBack = {
+      lastRun: "2026-05-10",
+      daysOff: 17,
+      pausedFrom: "2026-05-11",
+    };
+    expect(
+      paused({ comingBack: { ...comingBack, back: "2026-05-27" } })
+    ).toBeNull();
+    // A week that began after they were back is graded as any other, and so
+    // is a return the runs themselves showed.
+    expect(
+      paused({ comingBack: { ...comingBack, back: "2026-05-20" } }).fellBehind
+    ).toBe(true);
+    expect(
+      paused({
+        comingBack: {
+          lastRun: "2026-05-10",
+          daysOff: 17,
+          back: "2026-05-27",
+        },
+      }).fellBehind
+    ).toBe(true);
+  });
+
   it("computes ratio + fellBehind against the weekly target", () => {
     const s = _fellBehindRatio(
       profile({ weeklyRunDaysTarget: 4 }),
@@ -568,24 +606,152 @@ describe("_decideFellBehindFlag — idempotency + clear path", () => {
     expect(result.action).toBe("clear");
   });
 
-  it("existing flag for an OLDER week is left untouched (client owns dismissal)", () => {
-    // User has a fell-behind flag from 2 weeks ago they haven't
-    // dismissed. This week (the one being evaluated) doesn't qualify
-    // — but we DON'T overwrite the older flag.
-    const programWithOldFlag = programState({
-      pendingFellBehindPrompt: {
-        weekKey: "2026-05-17",
-        completedRatio: 0.25,
-        realRunCount: 1,
-        weeklyTarget: 4,
-      },
-    });
+  /* D3 (a deliberate change): the flag for a week two weeks gone used to be
+     left for the app to clear, and it showed until someone chose. */
+  const oldFlag = {
+    weekKey: "2026-05-11",
+    completedRatio: 0.25,
+    realRunCount: 1,
+    weeklyTarget: 4,
+  };
+
+  it("a flag for an older week is cleared once the week after it is done", () => {
     const result = _decideFellBehindFlag(
       profile({ weeklyRunDaysTarget: 4 }),
-      programWithOldFlag,
-      [realRun(), realRun(), realRun()], // 3/4 = 75% — no fell-behind
+      programState({ pendingFellBehindPrompt: oldFlag }),
+      [realRun(), realRun(), realRun()], // 3 of 4: not behind
       WEEK_KEY
     );
-    expect(result.action).toBe("noop");
+    expect(result.action).toBe("clear");
+  });
+
+  it("a flag for an older week is cleared when there is nothing to grade", () => {
+    const state = programState({
+      pendingFellBehindPrompt: oldFlag,
+      runPlan: { mode: "race_prep", phase: "recovery" },
+    });
+    expect(
+      _decideFellBehindFlag(
+        profile({ weeklyRunDaysTarget: 4 }),
+        state,
+        [],
+        WEEK_KEY
+      ).action
+    ).toBe("clear");
+  });
+
+  it("a flag for a later week than the one graded stands", () => {
+    // A timezone changed between two checks.
+    const state = programState({
+      pendingFellBehindPrompt: { ...oldFlag, weekKey: "2026-12-28" },
+    });
+    expect(
+      _decideFellBehindFlag(
+        profile({ weeklyRunDaysTarget: 4 }),
+        state,
+        [realRun(), realRun(), realRun()],
+        WEEK_KEY
+      ).action
+    ).toBe("noop");
+  });
+});
+
+/* D1: a run taken out of a crowded week is not one the week planned. */
+describe("_fellBehindRatio: a crowded week", () => {
+  const MONDAY = "2026-09-28";
+  const DATES = [
+    "2026-09-28",
+    "2026-09-29",
+    "2026-10-01",
+    "2026-10-02",
+    "2026-10-04",
+  ];
+  const runner = profile({
+    runMode: "race_prep",
+    weeklyRunDaysTarget: 5,
+    timezone: "Europe/London",
+  });
+  /** Five runs, all but the last two out of the week. */
+  const cut = (skipReason) =>
+    DATES.map((date, i) => ({
+      id: `run-${i}`,
+      date,
+      weekKey: MONDAY,
+      ...(i < 3
+        ? { status: "skipped", ...(skipReason ? { skipReason } : {}) }
+        : { status: "planned" }),
+    }));
+  const done = (...at) => at.map((i) => realRun({ date: DATES[i] }));
+  const ratio = (state, runs) =>
+    _fellBehindRatio(runner, programState(state), runs, MONDAY);
+
+  it("kept in full raises no flag", () => {
+    const status = ratio({ runDays: cut("crowded") }, done(3, 4));
+    expect(status).toMatchObject({ weeklyTarget: 2, fellBehind: false });
+  });
+
+  it("is read from the week the rollover kept once the app has moved on", () => {
+    const state = {
+      runDays: [{ id: "next", date: "2026-10-06", weekKey: "2026-10-05" }],
+      runWeekHistory: [{ weekKey: MONDAY, runDays: cut("crowded") }],
+    };
+    expect(ratio(state, done(3, 4))).toMatchObject({
+      weeklyTarget: 2,
+      fellBehind: false,
+    });
+  });
+
+  /* D4: Sunday's long run put on Monday is this week's, still to do. */
+  it("without the long run it put on Monday, on either side of the rollover", () => {
+    const week = cut(null).map((rd) => ({ ...rd, status: "planned" }));
+    const carried = {
+      ...week[4],
+      date: "2026-10-05",
+      carried: { from: "2026-10-04" },
+    };
+    const before = { runDays: [...week.slice(0, 4), carried] };
+    expect(ratio(before, done(0, 1))).toMatchObject({
+      weeklyTarget: 4,
+      fellBehind: false,
+    });
+    const after = {
+      runDays: [{ ...carried, weekKey: "2026-10-05" }],
+      runWeekHistory: [{ weekKey: MONDAY, runDays: week.slice(0, 4) }],
+    };
+    expect(ratio(after, done(0, 1))).toMatchObject({ weeklyTarget: 4 });
+    // The week's only run: nothing left to be behind on.
+    expect(ratio({ runDays: [carried] }, [])).toBeNull();
+    expect(
+      ratio(
+        { ...after, runWeekHistory: [{ weekKey: MONDAY, runDays: [] }] },
+        []
+      )
+    ).toBeNull();
+  });
+
+  it("not run at all is still behind", () => {
+    expect(ratio({ runDays: cut("crowded") }, []).fellBehind).toBe(true);
+  });
+
+  /* D3 (a deliberate change): it counted as planned, and missed, before. */
+  it("a run skipped on the day is not one missed", () => {
+    expect(ratio({ runDays: cut(null) }, done(3, 4))).toMatchObject({
+      weeklyTarget: 2,
+      fellBehind: false,
+    });
+  });
+
+  it("a week whose every run was skipped is not graded", () => {
+    const runDays = DATES.map((date, i) => ({
+      id: `run-${i}`,
+      date,
+      status: "skipped",
+      skipReason: null,
+    }));
+    expect(ratio({ runDays }, [])).toBeNull();
+    // Read from the week as the rollover kept it, too.
+    expect(
+      ratio({ runDays: [], runWeekHistory: [{ weekKey: MONDAY, runDays }] }, [])
+    ).toBeNull();
   });
 });

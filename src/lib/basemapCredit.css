@@ -98,3 +98,9 @@
 .maplibregl-map[data-map-theme] {
   font-family: var(--font-display);
 }
+
+/* A map that runs on under a sheet at its foot (the zone page's) keeps the
+   credit above it. */
+.maplibregl-ctrl-bottom-left > .maplibregl-ctrl-attrib.maplibregl-compact {
+  margin-bottom: calc(var(--map-overlay-bottom, 0px) + 10px);
+}

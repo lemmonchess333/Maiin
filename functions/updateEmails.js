@@ -21,6 +21,8 @@ const functions = require("firebase-functions/v1");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("./lib/adminSdk");
 const { SCHEDULED_CAP, DEFAULT_HTTP_CAP } = require("./lib/runtimeCaps");
+const { dayOf, readDated, readRunsDated } = require("./lib/boundedReads");
+const { isActiveMealDoc } = require("./lib/mealDocs");
 const { lazyRequire } = require("./lib/lazyRequire");
 const lazyMod = (id) => lazyRequire(require, id);
 const accountDeletionLocks = lazyMod("./lib/accountDeletionLocks");
@@ -226,19 +228,25 @@ function sendFailure(err) {
  *  done by hand. */
 async function readWeek(db, uid, week) {
   const user = db.collection("users").doc(uid);
-  const inWeek = (name) =>
-    user
-      .collection(name)
-      .where("date", ">=", week.start)
-      .where("date", "<=", week.end)
-      .get()
-      .then((snap) => snap.docs.map((d) => d.data() || {}));
-  const [workouts, runs, meals, plan] = await Promise.all([
-    inWeek("workouts"),
-    inWeek("runs"),
-    inWeek("meals"),
-    user.collection("programState").doc("current").get(),
-  ]);
+  const inWeek = (name, fields, take) =>
+    readDated(user, name, { from: week.start, to: week.end, fields, take });
+  const workouts = await inWeek("workouts", ["date", "format"], (data) => ({
+    date: dayOf(data.date),
+    format: weeklyReviewEmail.isCircuit(data) ? data.format : undefined,
+  }));
+  const runs = await readRunsDated(user, week.start, week.end);
+  const meals = await inWeek(
+    "meals",
+    ["date", "totalCalories", "deletedAt"],
+    (data) =>
+      isActiveMealDoc(data)
+        ? {
+            date: dayOf(data.date),
+            totalCalories: Number(data.totalCalories) || 0,
+          }
+        : null
+  );
+  const plan = await user.collection("programState").doc("current").get();
   return {
     workouts,
     runs,
@@ -512,6 +520,7 @@ async function latestMealMs(db, uid) {
     .collection("meals")
     .orderBy("createdAt", "desc")
     .limit(5)
+    .select("createdAt", "deletedAt")
     .get();
   for (const doc of snap.docs) {
     const data = doc.data() || {};

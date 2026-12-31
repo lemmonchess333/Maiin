@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { EASE_OUT } from "@/lib/motion";
-import { Share2 } from "lucide-react";
+import { Share } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -17,6 +17,7 @@ import { useSealBreak } from "@/features/streaks/useSealBreak";
 import { SPORT_ACCENT } from "./challengeSport";
 import MedalArt from "./MedalArt";
 import MedalShareCard from "./MedalShareCard";
+import { waitForMileageArt } from "./mileageArt";
 import {
   medalEditionDates,
   medalEndsLine,
@@ -32,8 +33,7 @@ import {
    named home BadgeEarnedModal gives it). */
 const RAY_MASK = "radial-gradient(circle, #000 0%, transparent 62%)";
 
-/** The medal's width on the reveal, and the seal's; MedalArt is 3 wide
- *  to 4 tall. */
+/** The seal accommodates the taller 3:4 artwork and 4:5 Mileage medal. */
 const MEDAL_W = 184;
 const MEDAL_H = Math.round((MEDAL_W * 4) / 3);
 
@@ -62,11 +62,14 @@ const MEDAL_H = Math.round((MEDAL_W * 4) / 3);
 export default function MedalReveal({
   medal,
   onShown,
+  preview = false,
   onDone,
 }: {
   medal: Medal;
   /** Called once the reveal has drawn, to record it as seen. */
   onShown?: () => void;
+  /** A sample award must never be shareable. */
+  preview?: boolean;
   onDone: () => void;
 }) {
   const liftUnit = useLiftUnit();
@@ -111,9 +114,11 @@ export default function MedalReveal({
     if (!cardRef.current || sharing) return;
     setSharing(true);
     try {
+      if (medal.metric === "total_km") await waitForMileageArt();
+      if (!cardRef.current) return;
       const file = await generateShareImage(cardRef.current, {
         format: "square",
-        background: "dark",
+        background: "brand",
       });
       if (!file) {
         toast.error("Couldn’t create the share image. Try again.");
@@ -250,14 +255,14 @@ export default function MedalReveal({
                 ref={titleRef}
                 id={titleId}
                 tabIndex={-1}
-                className="text-h2 font-extrabold leading-tight text-balance break-words focus:outline-none"
+                className="text-h2 font-extrabold text-balance break-words focus:outline-none"
               >
                 {medalTitle(medal)}
               </h2>
-              <p className="text-h1 font-extrabold font-figure tabular-nums leading-tight break-words">
+              <p className="text-h1 font-extrabold font-figure break-words">
                 {value.figure}
                 {value.unit && (
-                  <span className="font-sans text-lg font-semibold text-stage-muted">
+                  <span className="font-sans text-xl font-semibold text-stage-muted">
                     {" "}
                     {value.unit}
                   </span>
@@ -277,17 +282,19 @@ export default function MedalReveal({
               animate={{ opacity: revealed ? 1 : 0 }}
               transition={{ delay: reduce ? 0 : 0.6 }}
             >
-              <Button
-                variant="primary"
-                fullWidth
-                disabled={!revealed}
-                loading={sharing}
-                className="bg-stage-foreground text-stage hover:bg-stage-foreground/90"
-                leftIcon={<Share2 className="size-4" />}
-                onClick={() => void share()}
-              >
-                Share
-              </Button>
+              {!preview && (
+                <Button
+                  variant="primary"
+                  fullWidth
+                  disabled={!revealed}
+                  loading={sharing}
+                  className="bg-stage-foreground text-stage hover:bg-stage-foreground/90"
+                  leftIcon={<Share className="size-4" />}
+                  onClick={() => void share()}
+                >
+                  Share
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 fullWidth
@@ -302,12 +309,14 @@ export default function MedalReveal({
         </div>
       </div>
 
-      <MedalShareCard
-        ref={cardRef}
-        medal={medal}
-        liftUnit={liftUnit}
-        distanceUnit={distanceUnit}
-      />
+      {!preview && (
+        <MedalShareCard
+          ref={cardRef}
+          medal={medal}
+          liftUnit={liftUnit}
+          distanceUnit={distanceUnit}
+        />
+      )}
     </m.div>
   );
 }

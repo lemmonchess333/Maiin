@@ -15,6 +15,7 @@ import {
   stepOfferOf,
   UNASSISTED_PULL_IDS,
 } from "../bodyweightSteps";
+import { isCalfRaise } from "../calfRaise";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { applySessionSets } from "../programEngine";
 import { asksPullUps, type PullUps } from "../programLabels";
@@ -782,13 +783,33 @@ describe("what else the answer moves in a gym's week", () => {
               const before = week();
               const after = week(0);
               const where = `${experience} ${primaryGoal} ${sessionMinutes} ${liftDays}+${weeklyRunDays} ${injuries}`;
-              expect([...after.keys()].sort(), where).toEqual(
-                [...before.keys()].sort()
+              const raises = (week: Map<string, number>) =>
+                [...week].filter(([exerciseId]) => isCalfRaise({ exerciseId }));
+              const others = (week: Map<string, number>) =>
+                [...week.keys()]
+                  .filter((exerciseId) => !isCalfRaise({ exerciseId }))
+                  .sort();
+              expect(others(after), where).toEqual(others(before));
+              // Two sets of a calf raise can be the ones a runner's full
+              // week gets back in the time it has left (`calfRaise.ts`),
+              // which the pulldown's warm-up moves, and the sets it takes to
+              // fit them are then one week's only. A deeper one was sized
+              // with the week, and stays.
+              if (raises(before).some(([, sets]) => sets > 2))
+                expect(raises(after), where).not.toEqual([]);
+              // Where those sets moved, the one lift that gave a set up for
+              // them has it back. No other lift gains any.
+              const moved = raises(after).join() !== raises(before).join();
+              const gained = [...after].filter(
+                ([exerciseId, sets]) =>
+                  !(moved && isCalfRaise({ exerciseId })) &&
+                  sets > before.get(exerciseId)!
               );
-              for (const [id, sets] of after)
-                expect(sets, `${where} ${id}`).toBeLessThanOrEqual(
-                  before.get(id)!
-                );
+              expect(gained.length, `${where} ${gained}`).toBeLessThanOrEqual(
+                moved ? 1 : 0
+              );
+              for (const [id, sets] of gained)
+                expect(sets, `${where} ${id}`).toBe(before.get(id)! + 1);
             }
   }, 60_000);
 });

@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { LB_PER_KG, kgToLb, lbToKg, formatWeightInUnit } from "../weightUnits";
+import {
+  LB_PER_KG,
+  kgToLb,
+  lbToKg,
+  formatWeightInUnit,
+  weeklyPaceText,
+} from "../weightUnits";
 
 describe("weightUnits — the one kg ↔ lb conversion", () => {
   it("uses the 2.20462 factor both ways", () => {
@@ -12,5 +18,18 @@ describe("weightUnits — the one kg ↔ lb conversion", () => {
     expect(formatWeightInUnit(82.5, "kg")).toBe("82.5");
     expect(formatWeightInUnit(82.5, "lbs")).toBe("181.9");
     expect(formatWeightInUnit(70, "kg")).toBe("70.0");
+  });
+
+  it("says a weekly pace the way it is picked, to the half pound", () => {
+    expect([0.25, 0.5, 0.75].map((kg) => weeklyPaceText(kg, "kg"))).toEqual([
+      "0.25 kg",
+      "0.5 kg",
+      "0.75 kg",
+    ]);
+    expect([0.25, 0.5, 0.75].map((kg) => weeklyPaceText(kg, "lb"))).toEqual([
+      "0.5 lb",
+      "1 lb",
+      "1.5 lb",
+    ]);
   });
 });

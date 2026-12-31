@@ -1,8 +1,9 @@
 # Pre-launch QA backlog
 
-**The launch gate is `docs/qa/launch-list.md`.** It holds the 48 checks that
-must pass before the App Store submission, cut from this file on 29 November
-2026, and each names the headings here it came from. Every other open row is
+**The launch gate is `docs/qa/launch-list.md`.** It holds the checks that
+must pass before the App Store submission, 48 of them cut from this file on
+29 November 2026, each naming the headings here it came from, and the ones
+added on 30 December 2026. Every other open row is
 after-launch work: tick it when a run proves it, as before. Rows that triage
 found obsolete are ticked with what replaced them. `docs/qa/testflight-script.md`
 (17 October) is the older ordering, superseded by the launch list.
@@ -51,8 +52,8 @@ would want.
 
 - [ ] **A real week's suggestions make sense.** On an account with seven
       or more days of food logged, open Food late in a day with 150 kcal
-      or more left. Passing: "What fits the rest of today" is under the
-      composer (or "Your usual" is, never both), its list holds foods you
+      or more left. Passing: "What fits today?" is under the meal
+      box, and never on the page with "Your usual", its list holds foods you
       really eat at portions you would really have, none already logged
       today, and Log adds the food at that portion with an Undo toast.
 - [ ] **It stays out of the way.** Passing: no row on a morning with
@@ -422,7 +423,7 @@ the eye can see them.
       there as the page appears, and the exercise list does not slide
       down under it.
 - [ ] **Social.** Open Social, go to Feed and back to Together.
-      Passing: the league card, the week's challenge and the list under
+      Passing: the week's challenge, the league's row and the list under
       them do not move as they fill in, the first time or on the way
       back. Following one or two people, open Feed a second time:
       "You follow 2 people" is in place before the posts, and they do
@@ -430,8 +431,8 @@ the eye can see them.
 - [ ] **A Space and a profile.** Open a Space you are in, then your own
       profile. Passing: the Space's name stays where it first appears
       while its week fills in, "From members" and what is under it
-      arrive together, and the profile's week card is one height whether
-      it shows figures, "Nothing yet." or is still loading.
+      arrive together, and the profile's badges come after its twelve
+      weeks, so they do not move down.
 - [ ] **A wrong password twice.** Sign out, type a wrong password and
       tap Sign in, then tap Sign in again. Passing: the message stays in
       place and dims while the second try is checked, and no field or
@@ -690,23 +691,18 @@ The lift's saved finish draws Home's seven week segments under its
 figure and line, the session's own segment filling in once from the left
 (`WeekSegment`'s `arriving`, `ds-segment-fill`; no glow, DS11 call 3),
 with Home's counts and "Next: …" as their caption (`FinishWeek`, read once
-after the save by `useSessionWeek`). The weekly recap's first slide opens
-on the reviewed week's bars, which rise once a day after the day before
-(`RecapWeek`, `ds-bar-rise`), says "2 more than the week before" or "As
-many as the week before" under the sessions, and docks its verdict and
-button at the slide's foot. The unit tests drive both on jsdom and the
+after the save by `useSessionWeek`). The weekly review's bars, which rose once
+the same way, went on 26 December 2026: its first page is a photograph
+with the week's figures and sessions (§14be). The unit tests drive both on jsdom and the
 captures were WebKitGTK; only a phone shows the motion's cost.
 
-- [ ] **The segment fills and the bars rise at 60 Hz.** On an iPhone, save
-      a lift, then open last week's review. Passing: the finish's segment
-      for today fills from its left edge in about half a second and the
-      recap's bars rise one day after another from Monday, neither
-      dropping a frame nor jumping at its end, and nothing else on either
-      screen moves with them.
-- [ ] **Both still under Reduce Motion.** Turn on Settings › Accessibility
+- [ ] **The segment fills at 60 Hz.** On an iPhone, save a lift. Passing:
+      the finish's segment for today fills from its left edge in about half
+      a second, without dropping a frame or jumping at its end, and nothing
+      else on the screen moves with it.
+- [ ] **Still under Reduce Motion.** Turn on Settings › Accessibility
       › Motion › Reduce Motion and repeat. Passing: today's segment is
-      drawn filled from the first frame and never shows empty first, the
-      recap's bars stand at their heights from the first frame, and
+      drawn filled from the first frame and never shows empty first, and
       nothing on the finish glows.
 - [ ] **The week after each kind of lift.** Save a lift from Train's plan,
       a saved routine and an empty workout. Passing: each finish shows the
@@ -760,7 +756,13 @@ server's date.
       Home; Settings › Social & privacy shows "Health details" with
       "Agreed on" today's date, and its row opens Account at Delete
       account. In the Firebase console the account's `healthDataConsent`
-      is `{ at: <today>, version: 1 }`.
+      is `{ at: <today>, version: 2 }`.
+- [ ] **Someone who agreed before illness was named is asked once more.**
+      Install the first TestFlight build with "I'm ill" over an older one,
+      on an account whose `healthDataConsent.version` is 1. Passing: the
+      first open shows "Your health details" with the sentence about being
+      ill, all of it readable with I agree in reach; I agree opens Home,
+      the version reads 2 and the next open goes straight to Home.
 - [ ] **A new account sees the step.** Make a new account on the same
       build. Passing: setup shows "Your health details" after the kit (a
       lifter) or after the run (a runner), before any body question; Not
@@ -772,8 +774,8 @@ server's date.
 - [ ] **An older build is told to update.** On a TestFlight build from
       before this change, start a new account's setup after the functions
       deploy. Passing: Start my plan is refused with "Agree to Tropos
-      storing your health details to finish setting up. If setup didn’t
-      ask you, update Tropos and try again." and nothing is saved.
+      storing your health details to finish setting up. If you already
+      agreed, or setup didn’t ask you, update Tropos and try again." and nothing is saved.
 
 ## Share usage analytics turns Google Analytics off (Priv1 call 2, 2026-11-21)
 
@@ -1456,7 +1458,7 @@ show the round trip.
 - [ ] **Open a props and a comment notice on a Space post.** On two phones
       (or a phone and the web build), A posts in a Space; B gives the post
       props and comments on it. Passing, on A: the props row opens the post,
-      with the Space's name above it opening the Space and A's flame state
+      with the Space's name above it opening the Space and A's hand
       as A left it; the comment row opens it with the comments showing and
       B's comment in the list, and a reply from A there raises the card's
       count. A deletes the post from its menu and lands on the Space; the
@@ -1525,24 +1527,24 @@ confirm the triggers, the indexes and the share sheet.
 
 ## A routine's workout under way (2026-10-25)
 
-A saved routine's workout left with a set done is offered on Home and
-Train ("In progress · Arms · 3 sets · 12:40", Resume), and Resume opens
-the routine's page carrying on without asking. It is offered only while
+A saved routine's workout left with a set done is offered on Home (its
+hero: "In progress", the routine, the next set, Resume) and on Train's
+strip, and Resume opens the routine's page carrying on without asking. It is offered only while
 the routine still builds the same session, which the app learns by
 following that routine's document. The unit suite covers the rules and
 the page; these need a phone and a second device.
 
 - [ ] **Resume from Home, on an iPhone.** Start a routine from Train,
-      tick a set, close it. Passing: Home shows the strip with the
-      routine's name, the sets done and the time; Resume opens the
-      routine with the set ticked and no "Resume workout?" question;
-      Train's lift tab shows the same strip at its top.
+      tick a set, close it. Passing: Home's hero shows the routine's name,
+      the set to go back to, the sets done and the time; Resume opens the
+      routine with the set ticked and no question first; Train's lift tab
+      shows its strip at the top.
 - [ ] **Deleted on another device.** With a routine's workout kept on
       phone A, delete the routine on device B. Passing: within a few
       seconds, A's Home and Train stop offering it, without reopening
       the app.
 - [ ] **Offline in the gym.** In airplane mode, close a routine's workout
-      with a set done and open Home. Passing: the strip shows (the
+      with a set done and open Home. Passing: the hero offers it (the
       routine was read on this phone when it was started), and Resume
       opens the workout.
 
@@ -1558,8 +1560,8 @@ are below.
       back and forward swipes off, and the app does not turn them on, so
       swiping in from the left edge during a workout with a set done
       should do nothing. Passing: nothing happens; or, if the swipe does
-      go back, "Workout kept" shows once and Home's In progress strip
-      offers the workout.
+      go back, "Workout kept" shows once and Home's hero offers the
+      workout.
 - [ ] **The edge swipe in Safari on an iPhone.** In the web build, on
       Train with a set done, swipe back from the left edge. Passing: the
       workout closes to Train, "Workout kept · Resume it from Home or
@@ -2250,7 +2252,7 @@ no build has compiled it yet, so this needs the first TestFlight run.
 - [ ] **The App Store label says it.** When filing the privacy label (the row
       under "Privacy and consent for App Review"), Crash Data is collected,
       linked to the user, for app functionality, and not used for tracking
-      (`docs/app-store/listing.md`).
+      (`docs/app-store/submission-pack.md`).
 
 ## Triggers that retry, and saves that will not land (2026-10-20)
 
@@ -2295,6 +2297,17 @@ only a phone shows the OS doing its part.
       string).
 - [ ] **Signing out stops the account's reminders.** Passing: with meal
       reminders on, sign out; no reminder arrives at the next set time.
+- [ ] **Signing out clears the lock screen.** Get a push that names someone
+      (a comment or a follow) and leave it in Notification Centre with the
+      phone locked, then sign out. Passing: it is gone from Notification
+      Centre, and signing in as someone else on the phone does not bring it
+      back. Unit-tested against a mocked plugin
+      (`notificationOwnership.test.ts`); only a phone shows iOS removing it.
+- [ ] **Off offline is off.** In airplane mode turn Streak and Weekly
+      review off in Settings → Notifications with push not set up, then
+      close and open the app still offline. Passing: both switches stay
+      off, Settings shows no next reminder for them, and none arrives; back
+      online they are off on a second phone too.
 - [ ] **Closing the Google or Apple sheet says nothing.** Passing: tap
       Continue with Google, close the sheet: no red line on Login; the same
       for Continue with Apple. A sign-in that fails for a reason (airplane
@@ -2353,9 +2366,11 @@ TestFlight script names each one.
       `weeklyPerformanceRollup`, `dailyPerformanceRefresh`,
       `dailyRaceReconciliationSweep`, `hourlyStreakNudge` and
       `hourlyChallengeAnnouncements`. Passing: each run's first and last
-      lines are well under 540 s apart. One near the limit is cut off with no
-      error and the rest of its users left as they were: shard it by
-      `lastActiveAt` rather than raising its memory.
+      lines are well under 540 s apart. A sweep that runs out of time says so
+      in its run record (`stoppedAtTimeLimit`) and leaves the rest of its
+      users as they were. `hourlyStreakNudge` goes through accounts by id and
+      the others by `lastActiveAt`: let a cut-short run carry on where it
+      stopped before raising its memory.
 - [ ] **A lawyer reads the Privacy Policy and the Terms.** Not a check:
       every claim in them was verified against the code, and that is not a
       legal review.
@@ -2676,8 +2691,8 @@ console.
       a minute, without signing out, every one of those works again, and
       the report in the console shows `restrictionLiftedBy`.
 - [ ] **App Review notes.** If the notes are already in App Store Connect,
-      paste the moderation sentence from `docs/app-store/listing.md`
-      ("…restricting the account so it can't post, comment or follow
+      paste the moderation sentence from
+      `docs/app-store/submission-pack.md` ("…restricting the account so it can't post, comment or follow
       anyone"). This replaces the trial reminder section's notes row.
 
 ## The trial reminder (Sub1, 2026-10-06)
@@ -2741,9 +2756,9 @@ words; these need the operator, a device, or a real trial.
       someone qualified confirms whether Tropos counts as the trader for
       App Store subscriptions sold through Apple as commissionaire. The
       build assumes it does.
-- [x] _(No longer applies, 2026-10-17: Line 205 replaces it ('This replaces the trial reminder section's notes row'). docs/app-store/listing.md:284 now reads 'restricting the account…', not '…disabling the account'.)_ **App Review notes.** If the notes are already in App Store Connect,
+- [x] _(No longer applies, 2026-10-17: Line 205 replaces it ('This replaces the trial reminder section's notes row'). docs/app-store/submission-pack.md now reads 'restricting the account…', not '…disabling the account'.)_ **App Review notes.** If the notes are already in App Store Connect,
       paste the corrected moderation sentence from
-      `docs/app-store/listing.md` ("…removing the content and, where
+      `docs/app-store/submission-pack.md` ("…removing the content and, where
       needed, disabling the account").
 
 ## The emails a person chose (App1 Q55, 2026-11-18)
@@ -2782,7 +2797,7 @@ device, or a real inbox.
       covers these emails too: same sender, same relay registration.
 - [ ] **The App Store privacy label.** App Store Connect → App Privacy:
       add "Developer's Advertising or Marketing" to Email Address and Other
-      Usage Data, as `docs/app-store/listing.md` and
+      Usage Data, as `docs/app-store/submission-pack.md` and
       `ios/App/App/PrivacyInfo.xcprivacy` now say. The emails are
       marketing in the ICO's reading, and Apple's purpose names "sending
       marketing communications directly to your users"; the emails after a
@@ -3060,7 +3075,7 @@ On an iPhone Duo:
 - [ ] **No Face ID anywhere**: the purchase sheet and Sign in with Apple ask
       for Touch ID or the passcode, and no Tropos screen names Face ID.
 - [ ] **App Store screenshots** at 1398 × 2034 (outer) and 2007 × 2853
-      (inner) before the first 27.1 upload, from
+      (inner) before April 2027, when Apple starts asking for them, from
       `app-store.capture.spec.ts` once it has Duo frames.
 
 ## Privacy and consent for App Review (2026-10-04)
@@ -3298,9 +3313,9 @@ the iPhone app.
       selected label. Long-press a post's text: it still selects.
 - [ ] **Status bar in light theme.** Settings → Units & appearance →
       light: the clock and battery turn dark and stay readable. Back to
-      dark: they turn light. Force-quit and reopen in light: the
-      launch splash is dark with light text, and the text turns dark as
-      the light page appears.
+      dark: they turn light. Force-quit and reopen in light, with the
+      phone in light too: the launch is light with dark text from the
+      first frame.
 - [ ] **Swipe a food row** to delete: still horizontal, the page does
       not scroll with it.
 
@@ -3445,9 +3460,12 @@ what they cannot see is a phone.
 - [ ] **Reduce Motion on the phone:** the whole mark, then a fade.
       (Since 2026-10-10: the chevron fades in where it stays, then the
       fade; nothing breathes and nothing moves.)
-- [ ] **Light mode** (Settings → Units & appearance): the launch stays
-      dark and Home is light as it shows, with no flash of either in
-      between.
+- [ ] **The launch in each theme** (since 24 December 2026). With Settings →
+      Units & appearance → System, cold-start with the phone in light, then
+      in dark. Passing: the launch image, the logo's page and Home are one
+      theme from the first frame, and the clock reads on all of them. Then
+      pick Dark with the phone in light and cold-start. Passing: the light
+      launch image fades to dark once, with no cut and no second change.
 
 ### The launch animation's second pass (2026-10-10)
 
@@ -3913,7 +3931,7 @@ Modelled 2026-07-05. Apple's cut dwarfs all infra: at £3.99/mo, Apple takes £0
       which is why this was the highest-leverage item on the list.
       Re-check enrolment annually: Apple requires it and drops you back
       to 30% if the renewal lapses or revenue crosses the threshold.
-- [ ] **Set a Google Cloud budget alert** (GCP Console → Billing → Budgets & alerts): email at, e.g., >£50/mo. Single smoke-detector across Gemini/Vertex, Firebase, and the future ORS proxy. Optionally set a hard Vertex/Gemini quota ceiling.
+- [ ] **Set a Google Cloud budget alert** (now launch list, console check 15; GCP Console → Billing → Budgets & alerts): email at, e.g., >£50/mo. Single smoke-detector across Gemini/Vertex, Firebase, and the future ORS proxy. Optionally set a hard Vertex/Gemini quota ceiling.
 - [x] _(No longer applies, 2026-10-17: ORS was never built: route planning shipped on Mapbox Directions instead (80e1dd6c, #1657, planRunningRoute in functions/index.js ~7521). It is Pro-gated, has per-user limits (isRateLimited 15 aligns / 4 loops per 10 min) and logs provider failures with their HTTP status (routePlanning.failed), which covers the row's intent.)_ _(Retired 2026-11-01: road routing is removed entirely. The owner decided it will not come back on Mapbox; planRunningRoute, functions/lib/routePlanning.js, the MAPBOX_DIRECTIONS_TOKEN binding and the client road actions were deleted, so there is no provider quota left to guard.)_ When Run11 (ORS) ships: wire per-user quota in the proxy (one user can't drain the daily 2,500), log quota-exceeded, and confirm the straight-line fallback fires on 429.
 - [ ] **Confirm the AI food calls log their token counts** (shipped in
       #2558, 2026-10-02). After a Pro photo scan or a Pro typed meal,
@@ -4000,7 +4018,7 @@ The marketing site on top of Q52's page (`docs/website/design.md`): Home, Liftin
 - [ ] **Link previews.** Paste `https://troposfit.com`, `/lifting` and `/pro` into Messages and Slack. Passing: each shows its own title and its own picture (`/og/<page>.jpg`). A shared post's link still shows the post (`publicPostPage`, unchanged).
 - [ ] **Lighthouse on the live site.** Chrome DevTools, Lighthouse, mobile, on Home and Social. Passing: performance 90 or more, accessibility, best practices and SEO 100 (93 to 98 and 100 locally, with Hosting's compression emulated).
 - [ ] **Search Console (owner).** Add troposfit.com as a property, verify it through the domain's DNS, and submit `https://troposfit.com/sitemap.xml`.
-- [ ] **App Store Connect (owner).** Set the listing's Marketing URL to `https://troposfit.com` (docs/app-store/listing.md left it empty until the site had a home page).
+- [ ] **App Store Connect (owner).** Set the listing's Marketing URL to `https://troposfit.com` (it was left empty until the site had a home page).
 - [ ] **The app screens are current.** The site's screens are the newest rig captures on main from 11 to 13 November (`src/website/screens/README.md`); the rig could not run where the site was built. Once it can, capture Home, a lift day, Train's next run, Food and a weekly challenge again on the season athlete's account, add a run with its map for the Running page, and replace the files under the same names.
 
 ## App Review submission checks (launch audit, 2026-11-18)
@@ -4009,14 +4027,13 @@ What `docs/app-store/review-risk-audit.md` found that only the owner, a
 console or a phone can settle before the first submission. The paste-in
 answers are in `docs/app-store/submission-pack.md`.
 
-- [ ] **Decide how a reviewer's test purchase turns Pro on** (2.1(b)). A
-      sandbox purchase grants Pro only to the uids in
-      `REVENUECAT_SANDBOX_UIDS` (`functions/lib/revenueCatEntitlement.js`).
-      Either keep that and put the demo account's uid on it, or let App
-      Store sandbox purchases through for every account (the audit has
-      both). Passing: on a TestFlight build signed in as the demo account,
-      buy Monthly, and the Food camera's photo scan opens without a Pro
-      offer.
+- [ ] **A reviewer's test purchase turns Pro on** (2.1(b)). Decided by the
+      owner on 14 December: an App Store sandbox purchase counts on every
+      account (`OPEN_SANDBOX_STORES` in
+      `functions/lib/revenueCatEntitlement.js`). Passing: on a TestFlight
+      build signed in as the demo account, buy Monthly, and the Food
+      camera's photo scan opens without a Pro offer (launch list, console
+      check 8).
 - [ ] **Apple accounts can delete themselves** (5.1.1(v)). Firebase console
       → Authentication → Sign-in method → Apple: the OAuth code flow is
       filled in (Services ID, Apple Team ID, Key ID, private key). Then on a
@@ -4030,26 +4047,77 @@ answers are in `docs/app-store/submission-pack.md`.
       inside the window with nothing cut off.
 - [ ] **A video for the background modes** (2.5.4). Record a phone pairing a
       heart-rate strap in Settings → Run plan, then a run with the screen
-      locked for two minutes, ending on the summary's route and heart rate.
-      Keep it to attach if App Review asks why the app declares
-      `location` and `bluetooth-central`.
+      locked until a split is spoken aloud, ending on the summary's route and
+      heart rate. Keep it to attach if App Review asks why the app declares
+      `location`, `bluetooth-central` and `audio` (launch list, phone check
+      13).
 - [ ] **The demo account** (2.1(a)). Setup finished, email verified, a few
       weeks of workouts, runs, meals and weigh-ins, following someone, and a
-      member of one Space. Its uid is on
-      `REVENUECAT_SANDBOX_UIDS` (if the guard stays) and
-      `DISCOVERY_HIDDEN_UIDS`, then a Deploy production run.
+      member of one Space. Its uid is on `DISCOVERY_HIDDEN_UIDS`, then a
+      Deploy production run.
 - [ ] **App Store Connect's new questions.** App Compliance → Regulated
-      Medical Devices: No. Age rating: the social media questions and the
-      Shared Location descriptor, as the pack answers them.
-- [ ] **The version matches the build.** `package.json` (1.2.0 on
-      2026-11-18) is the version `deploy-ios.yml` stamps; the App Store
-      Connect version must be the same.
+      Medical Devices: No. Age rating: the social media questions, Contests
+      (Frequent) and the Shared Location descriptor, as the pack answers them.
+- [ ] **The version matches the build.** The version in `package.json` is
+      the one `deploy-ios.yml` stamps; the App Store Connect version must be
+      the same.
 - [ ] **The public pages after PR #3375.** Once troposfit.com shows the App
       Store page, `/privacy`, `/terms` and `/support` still open signed out
       on the phone's browser.
-- [ ] **Texas SB 2420.** A legal call on whether Tropos, rated 16+, must read
-      Apple's Declared Age Range API for accounts in Texas (and Utah and
-      Louisiana as their laws start).
+- [ ] **Texas SB 2420.** Before Tropos is sold in the US: a legal call on
+      whether an app rated 18+ must read Apple's Declared Age Range API for
+      accounts in Texas (and Utah and Louisiana as their laws start).
+
+## Credits, report emails, release alerts and the undo page (2026-12-30)
+
+Affects: Settings → Support & legal → Credits and licences, Support's
+report buttons, the last job of `deploy-production.yml`, `dailyJobWatch`
+(new, `functions/jobWatch.js`), `docs/ops/undo-a-release.md`. Unit tests
+cover the words, the alert's script and which jobs are judged late; these
+need a phone or a real release.
+
+- [ ] **Credits in the app and on the site.** Settings → Support & legal →
+      Credits on the phone. Passing: the list scrolls, every name reads in
+      light, dark and larger text, and a link opens outside the app.
+- [ ] **The report email buttons.** Support → Report by email on the phone,
+      signed out. Passing: Mail opens to support@troposfit.com with a subject
+      and the questions in the body; with no mail app set up, the address is
+      still there to copy.
+- [ ] **A failed release tells you.** The next time a Deploy production run
+      fails on main, one issue called "Production release failing on main"
+      opens, names the part, and closes itself after a release that works.
+- [ ] **Undo a release, once, for practice.** Follow
+      `docs/ops/undo-a-release.md` for a small website change: revert it,
+      release, and time it. Passing: the times on that page are right, or are
+      corrected.
+- [ ] **The morning job email.** The day after `dailyJobWatch` is deployed,
+      Firestore console, `jobRuns/dailyJobWatch`. Passing: `lastOutcome` is
+      "ok" and `lastSummary.checked` is 17, and no email came unless
+      `lastSummary.problems` names a job.
+
+- [ ] **Take down an image, once.** With a second account of your own, follow
+      `docs/ops/take-down-an-image.md`, check the file is gone from Storage,
+      and write the time on that page.
+- [ ] **The licence list, out loud.** VoiceOver on, aeroplane mode, Settings,
+      Credits and licences, Open-source licences, then Try again with the
+      connection back. Passing: your place stays on "Open-source licences",
+      "Loading…" is read out, and the list then reads a paragraph at a time.
+- [ ] **From the Terms to Support.** Settings, Terms, tap "Support page" in
+      section 7. Passing: Support opens at its top, and Back returns to
+      section 7.
+
+Left over from the same pass, none of it needed for launch:
+
+- [ ] **Mapbox in the Privacy Policy.** The "earlier builds" paragraph stays
+      until the saved-route audit in `docs/road-aware-route-planning.md` is
+      done, then it goes.
+- [ ] **The UK's 14 days beside the price.** The Terms and Support say it;
+      consider the same line under the paywall (`src/lib/proPlans.ts`).
+- [ ] **Five exercises have no drawing:** wall push-up, incline push-up, knee
+      push-up, band-assisted pull-up and pull-up negative.
+- [ ] **Link buttons at very large text.** A label that wraps sits to the
+      left across the app; only the three on Support are centred. The shared
+      fix is in `src/components/ui/buttonClasses.ts`.
 
 ## Stripe stays DORMANT — web storefront steer at launch (Sub4, locked 2026-07-05)
 
@@ -4930,7 +4998,7 @@ coach rows below are superseded — replace them with:**
       session attached.
 - [x] _(Proven 2026-10-17: The coach half is obsolete (weeklyCoachPrompts deleted). For the spacePostEngagement half, run 39063239262 logged 'Verified deployed source: addSpacePostCommentCallable', which byte-checks lib/spacePostEngagement.js and index.js, and 'functions[toggleSpacePostLikeCallable] Successful update operation' from the same upload.)_ ~~**Deployed-source spot-check (do first).** Console → `weeklyCoachPrompts` source contains `require("./lib/coachPrompts")`; `toggleSpacePostLikeCallable` source contains `spacePostEngagement`.~~ Superseded; the `spacePostEngagement` half still applies.
 - [x] _(No longer applies, 2026-10-17: weeklyCoachPrompts no longer exists on main (no match in functions/). The prune was confirmed in deploy run 36310769458 (2026-09-27), and the backlog's own [x] row records it.)_ ~~**First Monday firing (04:00-07:00 UTC window).**~~ Superseded: the job no longer exists.
-- [ ] **Like round-trip on device.** Tap the flame on a space post → fills coral + count bumps instantly; kill the app, reopen → state persisted (server txn landed). Re-tap → count returns. A second account liking YOUR post lands a coral `space_post_like` tray row that deep-links to the space.
+- [ ] **Like round-trip on device.** Tap the hand on a space post → fills in the text colour + count bumps instantly; kill the app, reopen → state persisted (server txn landed). Re-tap → count returns. A second account liking YOUR post lands a `space_post_like` tray row with the same hand that deep-links to the space.
 - [ ] **Comment round-trip on device.** Comment on another account's post → author gets the `space_post_comment` tray row → tapping it opens the space. Delete your own comment → count decrements. (A comment on a retired COACH post, reachable only from an older build, must still produce NO notification.)
 - [x] _(Proven 2026-10-18: `src/pages/__tests__/Space.test.tsx`, "race identity (SOC-P2f)", with a goal whose eventSpaceId is london-marathon: "offers the switch on your race's space and on no other race" (none on Manchester) and "switching it on puts the race on your public profile, and off takes it away" (users/{uid}/public/profile.trainingForSpaceId set to london-marathon by a merge, then null). `src/pages/__tests__/UserProfile.test.tsx` "shows the race they chose to show on their profile, and none otherwise" hands that field to TrainingForChip, whose coral "Training for {race} · N wks", link to the space and self-heal after race day are pinned in `src/features/spaces/__tests__/TrainingForChip.test.tsx`. The rules' value gate is in `firestore.profile.rules.test.ts`, green on the emulator today.)_ **Race identity opt-in.** With a race goal set, the bound race space shows the "Show on your profile" toggle (and ONLY there — other race spaces must not). Toggle on → your profile shows "Training for {race} · N wks" in coral, linking to the space. Toggle off → chip gone. After race day passes, the chip must disappear ON ITS OWN (display gate) even if the toggle was left on.
 - [x] _(Proven 2026-10-18: `src/features/spaces/__tests__/useCommunitiesFeed.test.ts`: "puts two spaces' posts in one stream, newest first", "with spaces joined and nothing posted, settles on an empty stream" and "refresh reads the stream again and shows what was posted since". `src/components/social/views/__tests__/FeedView.test.tsx`: "renders joined-space posts" (the space-name eyebrow links to the space), "with no space joined, the empty stream asks you to join one", "empty stream shows the honest join prompt, never a blank column" (the quiet line once spaces are joined) and "pull-to-refresh refreshes My communities while it is the source shown". `src/pages/__tests__/Social.feed.test.tsx` "pulling the page down reads the joined spaces' posts again" runs the real shell, FeedView and hook on the Firestore fake.)_ **Communities feed source.** Feed → source sheet → "My communities": joined-space posts newest-first under space-name eyebrows; empty states are the join prompt (no spaces) or the quiet-week line (spaces joined, nothing posted) — never a blank column. Pull-to-refresh refetches this stream while active.
@@ -5630,6 +5698,20 @@ console are left.
       from the door, and the line has a gap at the zone rather than a
       line across it. A run saved while the privacy settings would not
       load posts with no route and gets no map.
+- [ ] **A zone added on another phone reaches a run waiting to post.**
+      With one account on two phones: on the first, finish a run in
+      Airplane mode and share it to followers. On the second, add a
+      privacy zone over part of its route. Then turn the first phone's
+      signal on. Passing: followers see the post with a gap at the zone
+      and no map image, and the run's own page on both phones still shows
+      the whole route.
+- [ ] **A zone added now reaches what is already shared.** Share one run
+      to the feed and one to a Space, then add a zone over part of each.
+      Passing: within a minute both posts have the gap and the feed post's
+      map image is gone, and `sharedRoutes.recut` in the logs counts one of
+      each. Remove the zone: neither post changes. Turn "Hide route start
+      & end" off, share a run, turn it back on: that post loses its start
+      and finish.
 - [ ] **Storage refuses another person's path (after the Storage
       deploy).** Signed in as A in a browser console, upload a JPEG to
       `route-maps/{B's uid}/{B's post id}/light.jpg`, and to A's own uid
@@ -5669,7 +5751,7 @@ account deletes its code. Unit, rules and emulator tests cover each part;
 these need a phone, the deployed rules or the console.
 
 - [ ] **Sharing from the iPhone app.** On a TestFlight build, Social →
-      Find people → Bring a friend shows "Your code" with an eight-character
+      Search → Bring a friend shows "Your code" with an eight-character
       code within a second or two of opening, and Share invite link opens
       the share sheet with "...my invite code K7P4-9M2H..." and
       `https://troposfit.com/?invite=K7P49M2H` (your code). Copy code puts
@@ -5820,7 +5902,7 @@ suites cover the logic; these need the release, the console and phones.
       week; each group in `leagueGroups` has 10 to 30 `memberUids` and a
       standing per member; `jobRuns/weeklyLeagueTurn` records a success.
       Before ten, the same run leaves `open: false` with the `joined`
-      count, and the card says "The league starts once 10 people have
+      count, and the page says "The league starts once 10 people have
       joined." (worded so since App1 Q6, 2026-11-18)
       If it failed: Cloud Scheduler → Force run is safe (a second run does
       nothing twice).
@@ -5834,15 +5916,16 @@ suites cover the logic; these need the release, the console and phones.
       down), naming nobody, with a medal icon; tapping it opens the league.
       With Settings → Notifications → Leagues off, the next Monday writes
       no row.
-- [ ] **The reveal on an iPhone.** Open Social after the result. Passing:
+- [ ] **The reveal on an iPhone.** Open the league after the result, from
+      Together's row or the notice. Passing:
       the full-screen result opens once, with the new tier's badge, its
-      light, and for a rise the rays and confetti; Done closes it and it
-      does not come back; See your league opens the page. With Reduce
+      light, and for a rise the rays and confetti; See your league closes it
+      on the page and it does not come back. With Reduce
       Motion on, the badge fades in and nothing is thrown. At the largest
-      text size the reveal scrolls rather than cutting off Done.
+      text size the reveal scrolls rather than cutting off its buttons.
 - [ ] **A session moves the standing.** In a group, finish a workout.
-      Passing: within a minute the card's sessions read one more and the
-      page's row moves; deleting the workout takes it back.
+      Passing: within a minute the page's row reads one more session and
+      moves, and Together's row says the new place; deleting the workout takes it back.
 - [ ] **Leaving is immediate.** Leave the league from the page. Passing:
       the confirmation names what happens; afterwards the group's other
       members no longer see your row, `leagueMembers/{you}` is gone, and
@@ -6193,12 +6276,11 @@ of thing a phone's screen and WebKit decide.
       outline and the line, a chosen option keeps its coloured outline,
       and in light mode they look as they did.
 - [ ] **A tinted card keeps its fill (2026-11-21).** Open Progress's
-      personal records, and the weekly layout from the lift plan editor.
+      personal records.
       Passing: the Running and Lifting bests cards are cards in both
       themes (white on light, the card's grey on dark, with the line
       along the top), the same radius and shadow as the records table
-      beside them, and each day in the weekly layout is a card with its
-      session's faint tint and coloured outline, not a grey wash.
+      beside them.
 - [ ] **The tracks read as slots.** On Home, the week's rest days and the
       empty part of each This week bar are darker than the card, and a
       day's colour or a bar's fill stands out more than before. Tap a day:
@@ -6235,6 +6317,10 @@ phone's safe area, its blur and its brightness are for a phone to show.
 - [ ] **Frames.** Scroll a long Social feed quickly. Passing: the bar and
       the page move without stutter. If they stutter, the bar goes back to
       solid with its rim (DS6's named risk).
+- [ ] **Bold Text (24 December 2026).** Same screen, Bold Text on, then back
+      to Tropos: words turn heavier on every screen within a second, and turn
+      back when it is switched off. Nothing is cut on Home, a workout or
+      Settings.
 - [x] **Still blurred under Reduce Transparency (follow-up, not a
       check).** With the setting on, these kept a backdrop blur, since
       they predate the attribute: a Space's hero chips (`Space.tsx`,
@@ -7285,7 +7371,7 @@ Only a phone says how they behave outside.
       the tap, "Go!" is spoken once, and nothing happens a second later.
 - [ ] **The countdown, cold.** With the phone just unlocked and no app
       having used location for a while, tap Start at once. Passing: the
-      countdown, then "Finding GPS" with Start anyway, exactly as before;
+      countdown, then "Finding GPS" with Start now, exactly as before;
       "Go!" and 0:00 come with the first good fix. Note how often a cold
       start's fix arrives during the three seconds, so no "Finding GPS"
       shows at all.
@@ -7338,7 +7424,7 @@ fix within 20 m, and how soon.
 - [ ] **A cold start.** Outdoors in the open, with the phone just
       unlocked and no app having used location for a while: open Tropos,
       go straight to a run's card or Home's Start, and tap Start. Passing:
-      the screen says "Finding GPS" with Start anyway; within about 5 to
+      the screen says "Finding GPS" with Start now; within about 5 to
       30 s it goes by itself to the run, "Go!" is spoken, and the clock
       reads 0:00 then counts. The saved run's start time (the finish
       screen's "07:42–08:23") is when "Go!" was spoken, not when Start was
@@ -7355,10 +7441,10 @@ fix within 20 m, and how soon.
       "On a treadmill", or a planned run started there): Passing: never
       "Finding GPS"; the treadmill screen and its clock start at once. An
       outdoor run started indoors waits on "Finding GPS" (indoor fixes are
-      rarely within 20 m), and its Start anyway, Track without GPS (after
+      rarely within 20 m), and its Start now, Track without GPS (after
       15 s) and On a treadmill all work.
-- [ ] **Start anyway under trees.** Under tree cover or between tall
-      buildings, start a run, and on "Finding GPS" tap Start anyway at
+- [ ] **Start now under trees.** Under tree cover or between tall
+      buildings, start a run, and on "Finding GPS" tap Start now at
       once. Passing: the clock starts at the tap; the distance reads
       0.00 km until the phone has a fix within 150 m, then counts from
       there; the map's chip reads "Acquiring GPS" until then. The run
@@ -7369,7 +7455,7 @@ fix within 20 m, and how soon.
       at the tap. The Health workout's start is "Go!".
 - [ ] **Location off.** With location turned off for Tropos, tap Start.
       Passing: "Location is off for Tropos", Open settings, Track without
-      GPS, On a treadmill and Cancel, as before; no Start anyway.
+      GPS, On a treadmill and Cancel, as before; no Start now.
 - [ ] **No location indicator behind your back.** Open a run's card, then
       leave the app for the home screen without starting. Passing: the
       location arrow goes from the status bar within a few seconds, and no
@@ -7934,8 +8020,8 @@ the repo root with the usual operator credentials. The script is
 
 ## The streak keeps the plan's rest days (Q32, 2026-11-13)
 
-Affects: Home's streak chip and the streak sheet (the plan's rest days are
-ringed as covered, with new words under the month), the evening streak
+Affects: Home's streak chip and Your streak (the plan's rest days have a
+solid ring, and a day off covered a dashed one), the evening streak
 reminder and its first-week nudge on the phone, the server's 19:00 streak
 push, and the streak other people see on a public profile. A rest day is a
 day the plan holds no session; a missed planned session is still the one
@@ -7945,7 +8031,7 @@ Unit-tested; no phone has shown it.
 
 - [ ] **A rest day on a phone.** With a three-day lifting plan, lift on a
       Monday and log nothing on Tuesday. Passing: Tuesday's flame shows one
-      more day than Monday's; the sheet rings Tuesday; no evening reminder or
+      more day than Monday's; Your streak rings Tuesday; no evening reminder or
       streak push arrives on Tuesday.
 - [ ] **The training day after.** Log nothing on Wednesday, a lifting day,
       until the evening. Passing: the streak still shows in the morning (not
@@ -8186,6 +8272,16 @@ drawn on the web with the sample; no phone has read a real workout.
 - [ ] **A second phone.** Sign in to the same account on another iPhone.
       Passing: Home offers it there, and iOS asks there before anything is
       read.
+- [ ] **One workout, one run, on two phones.** With both iPhones on the same
+      iCloud Health and the switch on in both, record one watch run and open
+      Tropos on both. Passing: one run in history, under one id
+      (`runs/health-…`). The id is the workout's HealthKit id, which this
+      relies on being the same on both phones; if two runs appear, it is not.
+      Then remove it on one, and open the other. Passing: it does not come
+      back.
+- [ ] **Off is off.** Turn the switch off as Home opens with a new watch run
+      in Health, and again in airplane mode. Passing: the run is not added
+      either time, and the switch is still off after a relaunch.
 
 ## The weekly review ends on the week ahead (App1 Q36, 2026-11-13)
 
@@ -8273,7 +8369,7 @@ In this order:
 
 ## Leagues, challenges and Spaces from the first day, filling up (App1 Q6, 2026-11-18)
 
-Affects: Together (This week, Discover, the league card), the league page,
+Affects: Together (This week, Discover, the league's row), the league page,
 the Spaces directory, the Feed's Spaces source and People's empty state.
 The owner's "Show them, say filling up" reversed the 2026-11-14 section that
 stood here, whose rows checked surfaces hidden below 10 people: none is
@@ -8290,15 +8386,16 @@ harness of the real components, since this sandbox has no Firebase CLI.
       fresh emulator seeded with `seed:e2e` alone is one), sign in with an
       account that joined nothing. Passing: Together shows This week (the
       weekly challenge with "Filling up" under its name and Join challenge,
-      then the league card with "The league starts once 10 people have
-      joined." and Join the league), Circles, and Discover (races, Spaces
+      then the league's row with "Starts once 10 people have joined"),
+      Circles, and Discover (races, Spaces
       with "Filling up" on each interest card, the challenges to join);
       the Feed has three sources, Following, Spaces and Explore; People's
-      "No suggestions yet" offers Browse spaces; `/league` shows the join
-      card. Check in light and dark, and at the largest text size.
-- [ ] **Joining while it fills.** On the same database, tap Join the league,
-      then join the weekly challenge and a Space. Passing: the league card
-      becomes "Weekly league" with the same line; the challenge and the
+      "No suggestions yet" offers Browse spaces; `/league` shows the
+      five badges, how points work and Join the league. Check in light and dark, and at the largest text size.
+- [ ] **Joining while it fills.** On the same database, open the league,
+      tap Join the league, then join the weekly challenge and a Space.
+      Passing: the page says "You’re in" with the same line, and Together's
+      row "You’re in · starts once 10 people have joined"; the challenge and the
       Space still say "Filling up" until the server's counts reach 3 and 5;
       nothing says a number the console does not show.
 - [ ] **The counts arrive.** With `leagueStatus/current` at
@@ -8606,7 +8703,8 @@ purchase.
       `kind` and `daysSinceSetup` 0, the account's
       `settings/launchEvents` document reads `first_session_saved: true`,
       and a second saved session sends nothing.
-- [ ] **Register the parameters.** In Analytics → Custom definitions, add
+- [ ] **Register the parameters** (now launch list, console check 20). In
+      Analytics → Custom definitions, add
       event-scoped dimensions `kind` and `purchasePlatform` and the metric
       `daysSinceSetup`, or the funnel cannot be cut at 7 days. Passing: the
       three appear in an Exploration.
@@ -8702,7 +8800,7 @@ no phone has run it.
       Segments card). Passing: the ⋯ button sits beside the name without
       pushing a long name off the screen, at 2× text too; Report segment
       opens the form titled "Report segment" with only Send to review
-      team below the note; Submit says "Report submitted." and the alert
+      team below the note; Submit says "Thanks. We got your report." and the alert
       email reads "New report: … (a segment)".
 - [ ] **Your own segment.** Passing: no ⋯ button, and Delete segment at the
       foot as before.
@@ -8711,9 +8809,10 @@ no phone has run it.
       card's name, maker and reason, tap Open segment (its page opens), go
       back and tap Remove segment. Passing: "Removed and resolved."; the
       segment's page now says "Segment not found"; the run's Segments card
-      no longer lists it on either account; in the console
-      `segments/{id}`, `segmentOwners/{id}` and every
-      `users/*/segmentEfforts` with that `segmentId` are gone. A
+      no longer lists it on either account; in the console `segments/{id}`
+      is gone. `segmentOwners/{id}` and every `users/*/segmentEfforts` with
+      that `segmentId` stay for 30 days, so that it can be put back, and then
+      go. A
       `resolveReport.segment_cleanup_failed` log line means the sweep
       stopped part way: the segment is still gone for everyone, and the
       maker's Delete can't be repeated on it, so finish the sweep by hand.
@@ -8856,34 +8955,6 @@ has been deployed, and no phone or messaging app has opened a card's link.
       window. Passing: the same layout, "<first name> shared a run" (or a
       workout), the button reads "Join Tropos" and opens the App Store, and
       View Source has no invite code.
-
-## The league line on a finish (Run30 call 2, 2026-11-23)
-
-Affects: the lift finish (`SessionCompleteScreen`) and the run finish
-(`RunSummary`), each of which now mounts `LeagueRiseLine`
-(`src/features/league/`). For someone in a league group it reads the
-group's standings from the server before the save, then listens for 15 s
-(`LEAGUE_LINE_WAIT_MS`) once the session is on the server for the session
-trigger's recompute, and shows "Up to 4th of 18" only when the session
-raised their place and half the group has scored (`placeRise`). No server
-change. Unit-tested; no group of 10 exists yet, so nobody has seen it on a
-phone.
-
-- [ ] **A rise shows, within the window.** In a league group of 10 or more
-      with at least half scored, save a planned lift that lifts your points
-      past someone's, then a run that does. Passing: within 15 s of each
-      save, under "Your week so far", a row with the tier's shield,
-      "<Tier> league" and "Up to <place> of <size>"; tapping it opens the
-      league page with you at that place.
-- [ ] **No rise, no row.** Save a session beyond the week's plan (points
-      stay at 100), and one that ties the person above who reached the
-      points first. Passing: nothing, after 15 s or ever.
-- [ ] **A cold trigger.** After the functions have been idle for an hour,
-      save a session that rises. Note how long the row takes; if it often
-      misses 15 s, widen `LEAGUE_LINE_WAIT_MS`.
-- [ ] **Offline.** Open the finish with the phone in Airplane Mode, save,
-      then reconnect. Passing: nothing shows (the group could not be read
-      before the save).
 
 ## Run plan settings: one max heart rate, the sensor's search, a race's name and the keyboard (owner's recording, 2026-11-23)
 
@@ -9173,7 +9244,7 @@ Affects: the run's finish (`RunSummary`, `FinishFlight`, `useFinishFlight`)
 and the 3D flyover (`RunFlyoverModal`, `src/lib/flyover/`). An outdoor GPS
 run of 1 km or more, finished with the app on screen, a signal and Reduce
 Motion off, opens on the camera flying its route. Rebuilt on 25 December
-2026 (DESIGN_DECISIONS 14as): the light of the run's own hour, a planned
+2026 (DESIGN_DECISIONS 14aw): the light of the run's own hour, a planned
 camera, the fastest kilometre in gold and a video of its own. Unit-tested
 and filmed in Chromium on a software renderer, which says nothing about how
 smoothly a phone draws it; no phone has shown it.
@@ -9369,6 +9440,12 @@ barbell curl and the front squat among them. No phone has played one:
 - [ ] **Low Power Mode.** Turn it on and open the front squat's guide.
       Passing: it moves, or steps through its drawings; never one still
       picture. Tap Next, then Play. Passing: it moves.
+- [ ] **A hold is got into once.** Open the plank's guide and watch for 20
+      seconds, then the L-sit's and the Superman's (31 December 2026).
+      Passing: the figure gets into position once, then stays there and
+      breathes with no blink or pause between breaths. Tap Next: it comes
+      down. Tap Replay: it gets into position again. In Low Power Mode it
+      does the same, or stops on the hold's drawing.
 
 ## The muscle map's man (23 December 2026)
 
@@ -9376,6 +9453,47 @@ barbell curl and the front squat among them. No phone has played one:
       Lifting. Passing: the man is sharp, his lines sit on the coloured
       muscles with no gap or fringe, and the light and dark purples can be
       told apart in both themes.
+
+## The new light mode (24 December 2026)
+
+Affects: `src/index.css`, `src/styles/tokens.css`,
+`src/lib/themePreference.ts`, `src/lib/haptic.ts`. The contrast of every
+colour is measured by tests; daylight and a real screen are not.
+
+- [ ] **Outdoors in daylight.** With the phone in light, open Home, Food, a
+      workout and a saved run in direct sun. Passing: the grey words read at
+      arm's length, the empty part of Food's wheel can be made out, and a
+      card can be told from the page.
+- [ ] **The theme turns while the app is open.** With Settings → Units &
+      appearance → System, leave the app on Home and change the phone's
+      theme from Control Centre. Passing: the page, the tab bar and the
+      status bar turn together, with no reload.
+- [ ] **Taps you feel, and the switch.** Open five pages, change a segment,
+      then log a set. Passing: nothing is felt when a page opens, a light
+      tap is on the segment and a firmer one on the set. With Haptics off in
+      Units & appearance, none of them is felt.
+- [ ] **Key moments, and the four to feel.** In Settings → Units &
+      appearance → Haptics, tap each play button at Off, Key moments and
+      All. Passing: each is felt at every level and beats with its bars.
+      Then, at Key moments, tick a chip, switch a toggle and log a set.
+      Passing: only the set is felt.
+
+## The workout in progress (24 December 2026)
+
+- [ ] **It rises and goes back down.** Start a planned lift, a routine and an
+      empty workout, and close each at the top right. Passing: the workout comes
+      up over the page and goes back down over it without a stutter or a flash
+      of an empty page, and nothing on the page behind takes a tap meant for
+      it. With Reduce Motion on it fades.
+- [ ] **A hold in its own card.** Add a plank and press Start hold with the
+      phone on the floor. Passing: Pause is where Start hold was, Use puts the
+      seconds on the row, and Log set then saves them.
+- [ ] **No signal.** Start a lift, wait ten seconds, turn on aeroplane mode,
+      then open an exercise's menu, the plate line and Add exercise. Passing:
+      each opens at once.
+- [ ] **The Lock Screen's drawings.** Start a lift whose picture used to be a
+      pinker purple (bench press). Passing: the Live Activity's figure is the
+      same purple as the workout screen's.
 
 ## Speed: the launch, the tabs and the workout (#3943, 25 December 2026)
 
@@ -9403,3 +9521,522 @@ Measured in Chromium on the emulator; only a phone can say how it feels.
       With an address still unverified, nothing on Home moves after it is
       drawn, and the ask is there the next time Home is opened from a tab,
       or the app is left and opened again.
+
+## Settings and account, the first six screens (§14ba, 26 December 2026)
+
+Built and checked in a browser; these are what only an iPhone can answer.
+
+- [ ] **Reminders held, then back.** With meal and streak reminders on, turn
+      Tropos's notifications off in iPhone Settings and open Settings →
+      Notifications. Passing: "Reminders on hold", quiet switches, and Open
+      iPhone Settings lands on Tropos's page. Turn them on and come back.
+      Passing: the card ticks with one tap felt, names the next reminder at its
+      real time, and folds; that reminder arrives.
+- [ ] **The way to Health.** From Settings → Apple Health with no steps today,
+      follow the words on the card. Passing: searching iPhone Settings for
+      Health finds it, and Data Access & Devices, then Tropos, are there. Do it
+      on the oldest and the newest iOS to hand.
+- [ ] **Sleep and heart from Settings.** On Pro, tap Connect. Passing: Apple's
+      sheet asks for sleep and heart, the row then says it stays on this phone,
+      and Home's readiness reads them without asking again.
+- [ ] **Runs waiting for Health** (a build with connected training). Refuse
+      writing in Apple's sheet, record a run, open Settings → Apple Health.
+      Passing: "1 run waiting"; allow it in iPhone Settings and come back, and
+      the run goes by itself, once.
+- [ ] **Ten run files from the Files app**, a bike ride among them. Passing: the
+      sheet rises as they are read, every place fills, the ride has its reason,
+      and See your runs opens on the days they were run.
+- [ ] **Forgot password with the keyboard up.** Tap it with no address typed.
+      Passing: the field has the cursor, Send reset link stands above the
+      keyboard, and the keyboard's own Send works. The email arrives.
+- [ ] **VoiceOver on the four.** Passing: a reminder's row and its switch are two
+      stops, "On hold" is heard, the import reads out how it went, and Check
+      your inbox is read from its heading.
+
+## Progress and what people share, the second group (§14bb, 26 December 2026)
+
+Progress, one lift, Your streak, Shared training and the Activity inbox. Built
+and checked in a browser; these are what only an iPhone, or two real accounts,
+can answer.
+
+- [ ] **A finger along the line, and along the weeks.** Open a lift from
+      Progress → Bests and slide along its line; then open a profile and slide
+      along the twelve weeks. Passing: one light tick at each session or week
+      crossed and none on a scroll, the figures roll without lagging the
+      finger, what it leaves on stays chosen, and the page does not swipe back
+      or scroll while it slides.
+- [ ] **Progress on a poor connection.** With the phone on a weak signal, open
+      Progress. Passing: the four pages open at once, each row fills as its own
+      data lands, nothing on the page moves as it does, and in flight mode with
+      an empty cache each row says what it could not load, never a nought.
+- [ ] **Your streak on a phone.** Tap the flame. Passing: the page covers the
+      tab bar, clears the Dynamic Island, swipes and closes back to Home where
+      it was, and a day on each side of midnight reads right.
+- [ ] **Someone who trains a lot.** From a second account, open the profile of
+      someone who has shared more than twenty sessions in twelve weeks. Passing:
+      every week they trained has its marks, and one private session is in none
+      of them.
+- [ ] **A real request.** From a second account, ask to follow this one. Passing:
+      it stands first in the inbox with their photo; Accept ticks with one
+      haptic, says "Follows you now" and closes up; their Follow turns to
+      Following. In flight mode Accept says "That didn’t save. Try again."
+- [ ] **A real comment.** From a second account, comment on a run, then delete
+      the comment. Passing: the row says it in their words; once it is deleted
+      and the inbox opened again five minutes later, only who and when are left.
+- [ ] **VoiceOver on the five.** Passing: a lift's line is one slider that says
+      each session; a week is chosen with the two arrows and its dates are read;
+      a streak day says what it was; a request reads as a name and two buttons;
+      "New" is heard on a new row.
+
+## The run screens, the third group (§14bc, 26 December 2026)
+
+The session bar, the sync line, Did that run count, Share a run, Finding GPS and
+Location privacy. Built and checked in a browser with a made-up GPS; these are
+what only an iPhone outdoors, or two real accounts, can answer.
+
+- [ ] **Finding GPS outdoors.** Start a run beside a tall building, then walk
+      into the open. Passing: the circle on the map is wide and tightens as the
+      signal does, never jumps to a new place, and closes on the dot as the run
+      starts; the map does not reload; "GPS recovering" is never shown before
+      the run has begun.
+- [ ] **GPS that never comes.** Start a run indoors. Passing: Start now turns
+      coral after 15 seconds and starts the clock; Track without GPS and On a
+      treadmill both start a run with no map to wait for; with location off in
+      iOS Settings the page says so and opens Settings.
+- [ ] **The bar over the tabs.** Pause a run, go to Food, and scroll the diary.
+      Passing: the bar is over the tab bar and nothing shows through it, the
+      last meal scrolls clear of it, Resume goes back to the run; with a run
+      going, its clock agrees with the Live Activity's.
+- [ ] **A day in flight mode.** Log a meal, a weight and a run with no signal,
+      then turn it on. Passing: the line says how many are on this phone, its
+      sheet names each one, and they tick off as they land; Home's session does
+      not move as the line comes and goes.
+- [ ] **A run that is not the planned one.** On a day with intervals planned,
+      do a free run. Passing: the sheet comes up once, after any reward, and
+      Yes, count it ticks the day off on Home and Train.
+- [ ] **A shared run, from the other side.** Share a run from home with
+      Followers, and open it on a second account. Passing: its map is the one
+      the sheet showed, with both ends left off; Undo takes it away from both.
+- [ ] **A private zone at home.** Settings → Social & privacy → Add a zone.
+      Passing: the map opens where the phone is, drags under one finger without
+      closing the page, and the circle's edge falls where 500 m is; the next run
+      from home has no line inside it, on this account too.
+- [ ] **VoiceOver on the six.** Passing: the sync line, the three answers and
+      the zone's size are each read with what they do; what happened after an
+      answer is spoken once; the page finding GPS says when it is found.
+
+## The everyday screens, the fourth group (§14bd, 26 December 2026)
+
+Home, a workout under way, Food, Load the bar and Which swaps stay. Built and
+checked in a browser; these are what only a phone in a hand can answer.
+
+- [ ] **Home in light, outdoors.** On an easy run day and on a pull day, in the
+      light theme. Passing: the photograph is a daylight one, its words and the
+      phone's own clock are dark and easy to read in the sun, and coming back
+      from another tab never flashes the clock the wrong colour.
+- [ ] **A workout under way.** Do half a workout, press the home button, wait ten
+      minutes and open Tropos. Passing: Home's hero says In progress with the set
+      you were on and the right count; Resume opens on that set with no question.
+      Then start a different day from Train. Passing: the sheet names the first
+      workout; Discard asks before it deletes.
+- [ ] **Home's ring into Food's.** Scroll Home to its food card and tap Log food,
+      ten times, quickly and slowly. Passing: the ring grows into Food's in one
+      move, never two rings, never a jump at the end.
+- [ ] **Logging on a poor signal.** Log four foods in a row with one bar of
+      signal. Passing: each appears at once and stays; the calories left only
+      ever go down.
+- [ ] **The food rows under a thumb.** Swipe a meal left and right, tap +, and
+      scroll fast with a thumb on the rows. Passing: a swipe never opens the
+      meal, a scroll never swipes, and the bin asks nothing but offers Undo.
+- [ ] **Load the bar beside a real bar.** For a working set, load what the sheet
+      draws. Passing: the plates and their order match the rack's, each tap has a
+      light haptic and reaching the set's weight a stronger one; after the set,
+      "Add 2.5 kg each side" is true of the bar in front of you.
+- [ ] **Which swaps stay.** Swap two lifts, finish, untick one. Passing: next
+      time that day comes round it has the kept one at the weight the question
+      said, and the planned lift where the other was. Do it again and close the
+      question with its X: the workout is saved and the plan is as it was.
+- [ ] **A question over a sheet, with a thumb.** Quick add 7,000 kcal on Food and
+      tap Log, then Edit. Passing: the question goes and what you typed is still
+      there. The same with "Edit" on a new food and on a recipe, a workout's
+      "Keep workout", and a tap on the dimmed screen round the question.
+- [ ] **VoiceOver on the five.** Passing: the week card reads as one sentence; the
+      hero says the set to go back to; a food row reads its name, then its + and
+      bin; the bar reads as its plates and weight; each swap reads as a tick box
+      with both names.
+
+## Home's word for the person, and the week told full screen (§14be, 26 December 2026)
+
+The missed day, the week's review and the day after a first or a best. Walked in
+a browser through eight weeks of one account; these need a phone and real days.
+
+- [ ] **The morning after a missed day.** With a streak of three or more, log
+      nothing for a day and open Home the next. Passing: the flame is unlit and
+      still shows the kept number, the week card says "Keep your 3-day streak",
+      and logging a meal lights the flame at once with the missed day counted.
+- [ ] **Monday, with the app left open since Sunday.** Passing: Home's week card
+      opens with last week's photo, its name and its figures without being
+      reloaded; a tap tells the week; after "Looks good" the row is gone and the
+      small Weekly review link is there instead.
+- [ ] **The review's photograph on a phone.** Passing: it runs behind the
+      status bar, the clock stays readable, the page scrolls under the header
+      without a hard edge, and swiping between the three pages is smooth.
+- [ ] **The day after a best.** Beat a lift, then open Home the next day.
+      Passing: "Yesterday" and the lift by name with what it beat, the same
+      figures as the finish screen had; a tap opens that workout; the line is
+      gone once today has a session.
+- [ ] **VoiceOver on the week card.** Passing: the line is read as one link with
+      its three parts, then the week; the review announces "Week, 1 of 3".
+
+## The weekly print (§14bf, 27 December 2026)
+
+"Share your week" draws a peak for each session. Its exported picture was
+checked in Chromium on every background; Safari's engine makes the picture on a
+phone.
+
+- [ ] **The picture itself, on an iPhone.** Open last week's review, tap Share,
+      then Share again and save the image; do it on Dark, Colour, Clear and one
+      of your own photos. Passing: the saved picture has its lines, its minutes
+      and its title in the slanted face, exactly as the sheet showed it, and
+      Clear laid over a photo in an Instagram story can be read.
+- [ ] **On your own photo.** Choose a photo of a person, then Top, Centre and
+      Bottom. Passing: the face is clear of the words at one of the three.
+
+## Your week (§14bg, 27 December 2026)
+
+Checked in Chromium in both themes, at 393 and 320 px and to double text.
+
+- [ ] **The motion on an iPhone.** Your plan → Usual weekly layout. Tap a few
+      days, then change one to Lift and back. Passing: the outline glides
+      without a stutter, the icon crosses over, the numbers roll, the sheet
+      opens and closes for the line about a new lift plan with no jump, and
+      there is one tick for each change and none for the same day again.
+- [ ] **A swipe down with a change made** asks "Discard your changes?" and
+      Keep editing brings the sheet back whole, not half way down.
+- [ ] **Save and rebuild** on an account that can be thrown away: the button
+      shows it is saving, the sheet closes, and Train has the new lift plan.
+
+## Build 40's changes on main (#3988, 30 December 2026)
+
+The browser walks cover the screens. These need a phone.
+
+- [ ] **The rest clock on the Lock Screen.** Start a rest and lock the phone.
+      Passing: it counts down, shows paused and over, and a tap returns to the
+      workout. Close the app during a rest: its end sounds once, not twice.
+- [ ] **The rest's end sound**, with the phone locked, and with the side switch
+      on silent.
+- [ ] **Take a minute** with Auto-Lock at 30 seconds. Passing: the screen stays
+      on for the whole minute, and locks as usual afterwards.
+- [ ] **Measurements.** Add a chest, waist and hip figure, hide the weight with
+      the eye button and reopen the app. Passing: the choice holds, and another
+      account on the same phone sees neither.
+- [ ] **The design tour** shows in Settings in TestFlight and not in the build
+      App Review gets.
+
+Known and left:
+
+- `functions/scripts/countOldDataShapes.js` counts a day of tape measurements as an old
+  photo check-in.
+- `functions/accountDeletionInventory.json` does not describe
+  `progressCheckins`. The data is deleted with the account.
+
+## The faults fixed before launch (30 December 2026)
+
+Reports and Circles, setup and money, race weeks and Home, the website and
+legal pages: about 170 faults found by reading the code, fixed in #3982 to
+#3985. The unit, rules and emulator suites cover the logic. These need the
+release or a phone.
+
+After the release:
+
+- [ ] **Remove photo and name**, on a test account someone has reported.
+      Passing: `profile-photos/{uid}` is empty in Storage, the profile and its
+      old posts and comments say "Athlete" with no photo, and the report has
+      gone from the queue.
+- [ ] **Put back.** From a second account, report a comment, Hide content, then
+      Put back. Passing: the comment is back with its
+      reactions, the count is right, and its writer has one row in Notifications,
+      which said it was taken down and now says it is back. Then hide a Space post with a photo:
+      its old photo link stops opening, and opens again after Put back.
+- [ ] **Child safety is locked, not deleted.** With a second account and any
+      picture of your own, report your own Space post as Child safety and press
+      Hide content. Passing: the photo's old link opens nothing, the file is in
+      `kept-reports/` in Storage and nowhere else, the page lists it as locked
+      with no picture, and the owner can put the words back.
+- [ ] **A hidden feed post's links close.** Hide an older feed post whose photo
+      has a link of its own. Passing: the link opens nothing, and opens again
+      after Put back.
+- [ ] **What was locked goes at its end.** With the `expiresAt` of the test
+      record above set to yesterday, the next run of `hourlyHeldPostSweep`
+      deletes its folder in `kept-reports/`, and then the record.
+- [ ] **What a report kept is cleared.** Thirty days after the first Hide
+      content in production, its `reportAuthority` record has gone.
+- [ ] **A heavier sweep.** Functions → `weeklyPerformanceRollup`,
+      `dailyPerformanceRefresh` and `hourlyStreakNudge` show 1 GB, and their
+      first runs finish inside 540 s.
+- [ ] **Renewals are checked daily.** After 04:00 UTC, `jobRuns/trialReminderSweep`
+      says how many renewals it read, and that none failed.
+- [ ] **A backup put back changes no total.** Note lifetime distance, a running
+      challenge and the league figure, restore a backup into the same account.
+      Passing: none moves. Delete one run and restore again: it counts once.
+
+On an iPhone:
+
+- [ ] **The moderation queue.** Settings → Support & legal → Moderation queue as
+      the owner. Passing: the back button sits clear of the notch, and another
+      account has no such row.
+- [ ] **What a moderator decided, in Notifications.** Hide a second account's
+      comment that a third reported. Passing: the writer has one row saying what
+      went and why, which opens Support & legal; the person who reported it has
+      one that opens nothing. VoiceOver reads each whole, and both fit at the
+      largest text, as do the lines above the buttons on the moderation page.
+- [ ] **The thank-you after a report.** Report a post with Hide on. Passing:
+      "Thanks. We got your report." stays after the post leaves, each help
+      link opens in the browser and comes back, and it fits at the largest
+      text. With VoiceOver the heading is read first.
+- [ ] **Removing someone from a Circle, with VoiceOver.** Remove someone, a name,
+      Cancel, Cancel. Passing: it reads the list, the question, the list and
+      the row. With the other person's app open on the Circle, removing them
+      says "You’re no longer in this circle." there.
+- [ ] **Long comments.** A Space post with more than 50 comments opens at the
+      newest, and the keyboard does not hide the last one.
+- [ ] **A Circle with no signal.** In aeroplane mode, one this phone has not
+      read says it couldn't load and offers no Leave.
+- [ ] **Reminders with only food logged.** With push on, the evening reminder
+      and Monday's review still arrive.
+- [ ] **Units at setup.** A phone with a US region starts in miles and a UK one
+      in kilometres. iOS sometimes sends only "en", which gives kilometres. Go
+      through with a race and without: every distance follows the unit except a
+      race's own name (5K, 50K).
+- [ ] **The health agreement.** The Google Analytics line, Turn off and the
+      Privacy Policy link show without scrolling, and swiping hard past the end
+      of Fine-tune does not move the page.
+- [ ] **Pro comes back by itself.** With the webhook paused in sandbox, let a
+      renewal pass and open the app. Passing: Pro is on without Restore.
+- [ ] **A progress photo** from the camera and one from the library each upload
+      at about 1 MB or less and show afterwards.
+- [ ] **A backup through the share sheet.** Export, save to Files, delete one
+      run, restore. Passing: only that run comes back.
+- [ ] **A name saved on the way out.** Settings → Profile, change the name and
+      swipe back without leaving the box. Passing: the new name is saved.
+- [ ] **A free run on Home.** Finish one on a day with no lift. Passing: Home
+      and the Today widget both say it is done and tapping opens it. A
+      treadmill run with no distance reads done on the widget too.
+- [ ] **Race day.** Home says "Start race". After saving it, Train shows the
+      rest line, no Start free run and no race-week card. At 320 px with the
+      largest text "Start your half marathon" stays inside its button.
+- [ ] **Race week with 3 or 4 lifting days.** Two days before, Train offers no
+      "Start next week" and Your plan says "Rest before your race". On the
+      Monday after, the plan moves on by itself.
+- [ ] **Running days changed mid-week.** After the long run, change the running
+      days. Passing: the long run is not asked for again and today's run stays
+      ticked.
+- [ ] **Credits and licences.** Settings → Support & legal. Passing: the links
+      open in Safari. In aeroplane mode Open-source licences offers Try again,
+      and with VoiceOver the list then reads paragraph by paragraph.
+- [ ] **Reports by email.** Report by email and Report an intimate image, on
+      Support and in Settings, open Mail with the questions filled in. Settings
+      → Terms → "Support page" opens Support at its top, and Back returns to
+      section 7.
+- [ ] **Moderators.** After the release the `_engine.role` index says Enabled
+      in the Firebase console. Add a second account by email, then by profile
+      link. Passing: that phone shows Settings → Support & legal → Moderation
+      queue without an update, a report about that account is not in its list,
+      and removing it closes the page while it is open. Restricting a moderator
+      takes them off the list.
+- [ ] **Moderators with VoiceOver, and the keyboard.** Each Remove says whom,
+      the question is read, and focus lands on the Moderators heading after
+      adding and after removing. On a small iPhone the keyboard leaves Find
+      account in view.
+
+Known and left:
+
+- A saved workout has no size limit in `firestore.rules`.
+- Finding someone by surname needs the server to store the words of each name.
+- After an unfollow, the Following list drops their posts when it is refreshed.
+- A follow notice whose write fails and is tried again can count twice against
+  the hourly allowance.
+- A backup over 150 MB (about 1,800 runs with routes) cannot be restored, and
+  photos, goals and the plan are not in one.
+- During an Apple billing problem "Renews" can be the end of the grace period.
+- When recent runs cannot be read, the weekly layout, Reset programme and
+  Rebuild my plan still build as if nothing was run this week. Rebuild also
+  misses saved runs that were not ticked.
+- A long or hard run moved by hand to the day before a race that then moves
+  into this week stays there, and a swapped run on a day you no longer run
+  stays beside the new days.
+- The Weekly review of the week someone joins, opened a week later, uses the
+  smaller lift total.
+- At 320 px with 2× text: setup's race distances are cut short, Train's race-day
+  card and "Ready for intermediate programming?" run past their box, and so do
+  the run plan's phase labels.
+- Train writes "1 sets × 10–15 reps" in a taper week, and "Down from 60 kg × 8,
+  9 Dec" can break before the 8.
+- Link buttons whose label wraps at very large text are left-aligned
+  (`buttonClasses.ts`); the three on Support are centred.
+- Five exercises have no drawing: wall, incline and knee push-up, band-assisted
+  pull-up and pull-up negative.
+- The 14-day line could sit under the price too (`proPlans.ts`).
+- The Privacy Policy's Mapbox paragraph goes once the saved-route audit in
+  `docs/road-aware-route-planning.md` is done.
+- `unit` could run over two machines. It is the required check, and GitHub
+  counts a job skipped because another failed as passed, so the joining job
+  needs `if: always()` and must fail unless every part passed.
+
+### Food and calories (#3989)
+
+- [ ] **Online food search on a phone.** Search for three British brands and tap
+      Search online. Passing: each finds products. The browser tests answer the
+      request themselves, so only this proves the food database still does.
+- [ ] **Food with VoiceOver.** It says how many foods the list holds, "No match in
+      the list" when there are none, and the portion sheet and scan result each
+      have a Close button it can reach.
+- [ ] **A slipped weigh-in.** On a weight-loss plan save 52 for 82, then the right
+      weight the next day. Passing: the old plan comes back by itself.
+- [ ] **The largest text.** Type "3 plantain, a chicken slice and 2 curries".
+      Passing: "Is this right?" opens at its title and its buttons can be reached.
+- [ ] **An iPhone mini or SE.** Home's Food card shows "Protein" whole.
+- [ ] **After the release**, a Pro account whose learned target was under 1,200 is
+      scored against 1,200.
+
+Known and left:
+
+- Nothing checks on a schedule that a real online food search still answers.
+- Search does not put products sold in your own country first, and the barcode
+  lookup does not name the app to the food database.
+- In a race taper a target on the 1,200 kcal floor gets about 300 kcal too much,
+  because the server has no maintenance figure to work from.
+- A weigh-in saved offline and sent the next day does not update the profile
+  weight or end a weight-loss plan.
+- Not checked against the pack: Mars bar, Lucozade Sport, SiS gel, Sainsbury's
+  brioche and Tesco pain au chocolat.
+
+## What a person adds is in their account (30 December 2026)
+
+Tested with three browser phones on the emulators
+(`e2e/accountLists.auth.spec.ts`), one of them offline.
+
+- [ ] **Two iPhones, one account.** On the first make an exercise, save an
+      interval workout, log a swim and set a shoe's role. Passing: the second
+      shows all four.
+- [ ] **A delete stays.** Put the first in flight mode, delete the exercise on
+      the second, then turn flight mode off. Passing: it goes from the first
+      and does not come back on either.
+- [ ] **An updated phone.** Open the new build on a phone that had these from
+      before. Passing: nothing has gone, and signing in on another phone shows
+      them.
+- [ ] **After the release**, the deployed `accountDeletion.js` lists
+      `customExercises`, `crossTraining` and `customIntervals`.
+
+Known and left:
+
+- Pinned setup cues, gym profiles, the grocery list, rest time per exercise,
+  saved posts, and race target and pacing are still on the phone alone.
+- `phoneListsCopyUp.ts`, `shoeRolesCopyUp.ts` and `owed` in `accountList.ts` go
+  once every phone from before that day has opened a build with them.
+
+### Runs and lifts (30 December 2026)
+
+- [ ] **A long locked run.** Record one, lock the phone for 10 minutes, force
+      quit and reopen. Passing: the distance matches a watch or a second phone.
+- [ ] **A run cut off.** Force quit during a run and open the app more than 6
+      hours later. Passing: Home says "Ready to review" and the run saves.
+- [ ] **A comma for the decimal.** iPhone in English (UK) with region Germany:
+      type 72,5 in a workout, Correct workout and Profile, and 5,2 on a treadmill
+      run. Passing: each saves as typed.
+- [ ] **Precise Location off** for Tropos. Start an outdoor run and wait 15
+      seconds. Passing: it names the setting, and Open Settings opens it.
+- [ ] **A run over 90 km** saves and opens in History.
+- [ ] **A run with VoiceOver.** Each figure is read with its value. "GPS signal
+      lost" and "GPS signal found" are said once each, and so are "Off route" and
+      "Back on route" on a followed route.
+- [ ] **A workout with VoiceOver.** At the review and again once saved, the
+      heading is read and the page underneath can't be reached.
+- [ ] **Large text on the smallest iPhone.** Lower the run panel. Passing: Pause
+      and the captions are whole. Lap's message sits above the buttons.
+- [ ] **A run in aeroplane mode.** "Map unavailable" has its own line, and the map
+      credit's (i) can still be tapped.
+
+Known and left:
+
+- Signing out from setup, or after declining the health agreement, does not
+  name an unsaved run or workout.
+- With the phone's store full the run saves, but its copy to Apple Health may
+  not be queued.
+- The Watch is not told when a cut-off run is saved from the phone.
+- A stretch a privacy zone hides at the very start or end of a run cannot itself
+  be trimmed, and a split the trim cuts through is dropped.
+- At 200% text on a 320 px wide phone with the panel lowered, the pace bar and
+  "GPS recovering" reach over the map's zoom buttons. Pinch still zooms.
+- After "Edit workout", focus goes to the top of the page.
+- `largeText.capture.spec.ts` fails at 320 px on Social's "Bronze" and on Circle
+  invite codes, and the notifications sheet can fail while its rows load.
+
+## Signing in and carrying on with a run (30 December 2026)
+
+From the owner's phone on 30 December: a Google sign-in failed as its sheet
+closed with the network fine, the account would not load until it was asked
+again, a run screen broke, and the run left behind could only be carried on
+without its coaching. The app now sends a dropped sign-in again, reads an
+account again by itself, starts itself afresh when a screen breaks twice or
+its code did not arrive, and always carries on a session's coaching. The
+steps it took are no longer listed on any screen a person uses; they go with
+the error report and stand on the hidden `/diagnostics` page.
+
+The owner's iPhone was in Lockdown Mode, which takes parts of the web view
+away. Without WebGL2, MapLibre 6 makes half a map, says nothing, and throws
+when the map is closed, which is the press of Start: `createMap.ts` now holds
+that in, and the run records without a map. Without IndexedDB, a sign-in was
+held in memory and any reload or launch signed the person out: it is now kept
+in localStorage too. On the web preview, Google and Apple open a window on a
+phone as on a computer; the redirect came back signed out.
+
+- [ ] **Sign in with Google and with Apple, three times each.** Sign out
+      between them, and once stay on Google's sheet for a minute. Passing:
+      Home opens every time with no "Network issue" and no list of steps.
+- [ ] **Sign in as the signal comes and goes.** Turn aeroplane mode on as
+      the Google sheet closes and off a few seconds later. Passing: it signs
+      in by itself, or says "Network issue" and the next try works; the
+      account opens without "Couldn't load your account", or that message
+      goes by itself once the signal is back.
+- [ ] **Close a run as it starts.** Start a planned run and swipe the app
+      away during the countdown or at 0:00, then open it. Passing: Home's
+      card says "In progress" on one row with Resume, and Resume goes on
+      with the run's steps and the coach's voice.
+- [ ] **Close an interval run in its third repeat, and Resume.** Passing: it
+      goes on in that repeat, and finishing says how the repeats went.
+- [ ] **Start a run straight after the app has been in the background.** Open
+      Run, go to another app for a few minutes, come back and tap Start.
+      Passing: the run starts and records every time, with its map or with
+      "Map unavailable" under the GPS chip.
+- [ ] **Use the app in Lockdown Mode.** Settings, Privacy & Security, Lockdown
+      Mode, with Tropos not turned off under Customize Web Sites. Sign in,
+      swipe the app away and open it, then start a run and finish it. Passing:
+      still signed in, "Map unavailable" where a map would be, the run
+      recorded and saved, and no "Couldn't load this screen".
+
+## VoiceOver follows the app (30 December 2026)
+
+Focus was tested by keyboard in Chromium (`e2e/focusFollows.auth.spec.ts`).
+What VoiceOver says, and whether the keyboard or a ring appears, needs an
+iPhone.
+
+- [ ] **Sheets.** With VoiceOver on, open Water, Quick start and Notifications.
+      Passing: it reads the sheet's name first, and on close is back on the
+      button.
+- [ ] **Pages.** Open Settings, then Units & appearance, then go back. Passing:
+      it reads the page's heading, then lands on the row.
+- [ ] **The tab bar.** Change tabs on the iPhone's own bar. Passing: VoiceOver
+      stays on the bar.
+- [ ] **A workout.** Start one and close it. Passing: it reads the workout's
+      name, then is back on Start.
+- [ ] **The feed.** Set the rotor to Headings. Passing: one swipe moves one
+      post, by its author's name.
+- [ ] **By finger, VoiceOver off.** Close several sheets. Passing: no ring shows
+      on anything and the keyboard stays down.
+
+Known and left:
+
+- The live run's screens (countdown, running, paused, locked) have no heading,
+  so focus stays on the page after Start.
+- A dialog still opens on its first control, not on its title.

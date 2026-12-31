@@ -43,7 +43,7 @@ import { pairedWithNext } from "./pairSlot";
 import { warmupSetCounts } from "./warmupRamp";
 
 /** The time-budgeted express variants this module builds. */
-export type ExpressVariant = "express45" | "express30";
+export type ExpressVariant = "express45" | "express30" | "express20";
 
 /** Every way a programme day can be EXECUTED. "easier_today"
  *  (PROGRAM-ADAPT-01) is built by easierToday.ts — same
@@ -72,6 +72,7 @@ export const MINUTES_PER_SET = 2.5;
 export const EXPRESS_BUDGET_MINUTES: Record<ExpressVariant, number> = {
   express45: 45,
   express30: 30,
+  express20: 20,
 };
 
 /** An accessory never goes below 2 sets — below that, drop it instead. */
@@ -234,6 +235,40 @@ export function buildExpressSession(
 
   if (variant === "full") return finish();
 
+  // The short option is only offered when it actually fits. Keep the
+  // first movement, paired lifts, warm-ups and rest prescriptions intact.
+  // This uses the clock estimator on every cut so the restored draft is
+  // priced exactly as its preview. The older 30/45 trims below stay stable.
+  if (variant === "express20") {
+    const fits = () =>
+      estimateSessionSeconds(
+        items.map(({ ex }) => ex),
+        rest
+      ) <=
+      20 * 60;
+    for (const accessories of [true, false]) {
+      for (let i = items.length - 1; i > 0 && !fits(); i--) {
+        const ex = items[i].ex;
+        if (
+          isAccessoryExercise(ex) !== accessories ||
+          ex.supersetWith ||
+          (ex.instanceId && items[i - 1].ex.supersetWith === ex.instanceId)
+        )
+          continue;
+        const floor = accessories ? ACCESSORY_MIN_SETS : COMPOUND_MIN_SETS;
+        const from = ex.sets;
+        while (ex.sets > floor && !fits()) ex.sets--;
+        if (accessories && !fits()) {
+          trim.droppedExercises.unshift(ex.name);
+          items.splice(i, 1);
+        } else if (ex.sets !== from) {
+          trim.reducedSets.push({ name: ex.name, from, to: ex.sets });
+        }
+      }
+    }
+    return finish();
+  }
+
   const budget = EXPRESS_BUDGET_MINUTES[variant];
   // DELIBERATE SEAM, not drift: the trim loop measures the budget in WORKING
   // SETS at the historical 2.5 min/set blend, while `estimatedMinutes`
@@ -290,41 +325,6 @@ export function buildExpressSession(
   return finish();
 }
 
-/**
- * Which variants are worth OFFERING for this day. Only budgets whose
- * TRIM actually changes the session are surfaced.
- *
- * The gate asks the builder, not the clock. It used to compare the
- * rest-aware wall-clock estimate against the budget, but the trim loop
- * measures in working sets at 2.5 min/set (the deliberate seam
- * documented in `buildExpressSession`) — so a 17-set day could read
- * 56 wall-clock minutes, clear the 45 gate, and then trim NOTHING,
- * producing a "45 min · no changes needed" row in the chooser. A row
- * that admits it does nothing is noise (operator screenshot,
- * 2026-08-05). Building the trim to decide the offer makes the gate
- * agree with the outcome by construction, whichever side of the seam
- * a future product decision lands on.
- *
- * Two identical trims collapse to the tighter budget: if the same cut
- * satisfies both 45 and 30, offering it twice under two labels is the
- * same choice dressed as two.
- */
-export function expressChoices(
-  day: WorkoutDay
-): Array<"full" | ExpressVariant> {
-  const changes = (t: ExpressTrim) =>
-    t.droppedExercises.length > 0 || t.reducedSets.length > 0;
-  const key = (t: ExpressTrim) => JSON.stringify(t);
-
-  const t45 = buildExpressSession(day, "express45").trim;
-  const t30 = buildExpressSession(day, "express30").trim;
-
-  const choices: Array<"full" | ExpressVariant> = ["full"];
-  if (changes(t45) && key(t45) !== key(t30)) choices.push("express45");
-  if (changes(t30)) choices.push("express30");
-  return choices;
-}
-
 /** Short human summary of a trim, for the chooser sheet copy. */
 export function summarizeTrim(trim: ExpressTrim): string {
   const parts: string[] = [];
@@ -343,4 +343,63 @@ export function summarizeTrim(trim: ExpressTrim): string {
     );
   }
   return parts.length > 0 ? parts.join(" · ") : "no changes needed";
+}
+
+/** The least a shorter choice saves against the one before it. About 10
+ *  minutes is what someone short of time can use, and these are estimates,
+ *  so 8 counts. A choice 3 minutes shorter pushed the exercises off a small
+ *  phone's first screen for nothing. */
+export const MIN_MINUTES_SAVED = 8;
+
+/** The lengths a session is offered in, for the "Time today" card and the
+ * "Short on time?" sheet alike.
+ * Keep a promise about time only when the actual plan can meet it, and
+ * offer it only when it saves enough to choose (`MIN_MINUTES_SAVED`).
+ * A pair is one unit. Never drop just its partner for a shorter option. */
+export function sessionLengthChoices(
+  day: WorkoutDay,
+  rest: RestContext,
+  usual: ExpressPlan | null
+) {
+  const count = (p: ExpressPlan) => p.exercises.reduce((n, e) => n + e.sets, 0);
+  const base = usual ?? buildExpressSession(day, "full", rest);
+  const choices = [base];
+  const paired = day.exercises.filter((_, i) =>
+    pairedWithNext(day.exercises, i)
+  );
+  for (const variant of ["express45", "express30", "express20"] as const) {
+    const p = buildExpressSession(day, variant, rest);
+    const last = choices[choices.length - 1];
+    if (
+      !p.exercises.length ||
+      !p.estimatedMinutes ||
+      last.estimatedMinutes - p.estimatedMinutes < MIN_MINUTES_SAVED ||
+      count(p) >= count(last)
+    )
+      continue;
+    if (
+      variant === "express20" &&
+      estimateSessionSeconds(p.exercises, rest) > 1200
+    )
+      continue;
+    if (
+      paired.some(
+        (e) =>
+          !p.exercises.some(
+            (x, i) =>
+              x.instanceId === e.instanceId && pairedWithNext(p.exercises, i)
+          )
+      )
+    )
+      continue;
+    choices.push(p);
+  }
+  return choices;
+}
+
+/** The local draft keeps its duration. The existing completion protocol
+ * stores the executed prescription as a time-budgeted session. */
+export function completionVariant(variant?: SessionVariant) {
+  if (!variant || variant === "full") return undefined;
+  return variant === "express20" ? "time_budget" : variant;
 }

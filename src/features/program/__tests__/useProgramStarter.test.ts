@@ -8,7 +8,7 @@
  * writes what those functions answer (ADR-0008).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
 import {
   addLocalDays,
@@ -113,6 +113,8 @@ function seedRuns(days: string[]): void {
     tree[`users/${USER.uid}/runs/r${i}`] = savedRunDoc(day, {
       distance: 3000,
       duration: 1800,
+      plannedTemplateId: "run_nonstop_30",
+      ranAll: "all",
     });
   });
   seedFirestore(tree);
@@ -213,5 +215,41 @@ describe("the starter goal through useProgram", () => {
     expect(
       until?.({ ...starterProfile(), ...(profileWrite?.data as object) })
     ).toBe(true);
+  });
+
+  /* Saturday, all three runs done. A change of lift days rebuilds the
+     programme, and Reset programme does with the days as they are. */
+  it.each<{ what: string; days: Record<number, string>; liftDays?: number }>([
+    {
+      what: "lift days and running days changed together",
+      days: { 1: "rest", 6: "rest", 0: "run" },
+      liftDays: 2,
+    },
+    { what: "Reset programme", days: {} },
+  ])("$what: a run done today stays done", async ({ days, liftDays }) => {
+    const first = renderHook(() => useProgram());
+    await waitFor(() => expect(plan()?.runPlan?.mode).toBe("starter"));
+    first.unmount();
+    const saturday = parseLocalDate(shift(TODAY, 5));
+    saturday.setHours(12);
+    vi.setSystemTime(saturday);
+    seedRuns([shift(TODAY, 1), shift(TODAY, 3), shift(TODAY, 5)]);
+    const before = plan()!.runDays!;
+    expect(before).toHaveLength(3);
+
+    const { result } = renderHook(() => useProgram());
+    await waitFor(() => expect(result.current.programState).toBeTruthy());
+    await act(async () => {
+      await result.current.regenerateProgram(undefined, liftDays, {
+        weekSchedule: SCHEDULE.map(({ day, type }) => ({
+          day,
+          type: days[day] ?? type,
+        })) as never,
+        weeklyRunDaysTarget: 3,
+      });
+    });
+    expect(plan()?.workouts).toHaveLength(liftDays ?? 3);
+    // Saturday's run was gone, and Sunday asked for a fourth.
+    expect(plan()?.runDays).toEqual(before);
   });
 });
