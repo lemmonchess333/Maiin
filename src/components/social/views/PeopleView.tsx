@@ -64,11 +64,15 @@ export default function PeopleView({
      it waits for the directory: asked before the joined spaces were
      known, it read once without them and again with them, and the list
      reshuffled under a thumb about to tap Follow. */
-  const { entries: spaceEntries, ready: spacesReady } = useSpacesDirectory(
-    true,
-    ALL_RACE_FILTERS,
-    { skipCounts: true, enabled: active }
-  );
+  const {
+    entries: spaceEntries,
+    ready: spacesReady,
+    failed: spacesFailed,
+    refresh: refreshSpaces,
+  } = useSpacesDirectory(true, ALL_RACE_FILTERS, {
+    skipCounts: true,
+    enabled: active,
+  });
   const joinedSpaceIds = useMemo(
     () => spaceEntries.filter((e) => e.joined).map((e) => e.def.id),
     [spaceEntries]
@@ -78,7 +82,7 @@ export default function PeopleView({
     people: suggestedPeople,
     loading: suggestedLoading,
     error: suggestedError,
-    refresh: refreshSuggestions,
+    refresh: refreshList,
     remove: removeSuggestion,
   } = useSuggestedPeople(
     active && blockedReady && spacesReady,
@@ -89,6 +93,8 @@ export default function PeopleView({
   // land the list is still loading: "No suggestions yet" would be a
   // false empty state.
   const suggestionsPending = suggestedLoading || !blockedReady || !spacesReady;
+  // Read again, the spaces bring the list with them.
+  const refreshSuggestions = spacesFailed ? refreshSpaces : refreshList;
 
   /* S4e-MVP — restricted-user gate on the Find tab. Hook subscribes
      to the user's own `globalRestrictedUids/{uid}` doc; doc existence
@@ -403,7 +409,8 @@ export default function PeopleView({
                     </div>
                   ))}
                 </div>
-              ) : suggestedError && suggestedPeople.length === 0 ? (
+              ) : (suggestedError || spacesFailed) &&
+                suggestedPeople.length === 0 ? (
                 <ErrorState
                   title="Couldn’t load suggestions"
                   description="Check your connection and try again."

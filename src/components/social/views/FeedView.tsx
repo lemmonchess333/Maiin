@@ -167,11 +167,15 @@ export default function FeedView({
   /* SOC-P3a — the Spaces source: posts from joined spaces as a third
      source. Pass ALL_RACE_FILTERS so international races are never dropped,
      and skip member counts that this view never renders. */
-  const { entries: spaceEntries, ready: spacesReady } = useSpacesDirectory(
-    true,
-    ALL_RACE_FILTERS,
-    { skipCounts: true, enabled: active && shown === "communities" }
-  );
+  const {
+    entries: spaceEntries,
+    ready: spacesReady,
+    failed: spacesFailed,
+    refresh: refreshSpaces,
+  } = useSpacesDirectory(true, ALL_RACE_FILTERS, {
+    skipCounts: true,
+    enabled: active && shown === "communities",
+  });
   const joinedSpaceIds = useMemo(
     () => spaceEntries.filter((e) => e.joined).map((e) => e.def.id),
     [spaceEntries]
@@ -193,6 +197,15 @@ export default function FeedView({
      read of their posts (this visit's or one kept from earlier in the
      session) are all in. */
   const spacesKnown = blockedReady && spacesReady && communitiesFeed.loaded;
+  /* With the joined Spaces unread there is nothing to read posts for, so
+     trying again asks for those first; their posts follow. */
+  const readSpacesAgain = useCallback(
+    async () => refreshSpaces(),
+    [refreshSpaces]
+  );
+  const refreshCommunities = spacesFailed
+    ? readSpacesAgain
+    : communitiesFeed.refresh;
 
   const activeFeed = shown === "following" ? followingFeed : exploreFeed;
   /* Each source keeps what it read, across switches and for the session
@@ -256,10 +269,8 @@ export default function FeedView({
      purity reason as the sentinel latest-ref below. */
   useEffect(() => {
     refreshRef.current =
-      feedSubTab === "communities"
-        ? communitiesFeed.refresh
-        : activeFeed.refresh;
-  }, [refreshRef, activeFeed.refresh, communitiesFeed.refresh, feedSubTab]);
+      feedSubTab === "communities" ? refreshCommunities : activeFeed.refresh;
+  }, [refreshRef, activeFeed.refresh, refreshCommunities, feedSubTab]);
 
   /* SOC-P1d — share-card entry from the feed. Built entirely from the
      ALREADY-ENRICHED FeedItem (no per-card reads): a lift card carries
@@ -583,18 +594,19 @@ export default function FeedView({
                   </div>
                 )}
                 {spacesKnown &&
-                  communitiesFeed.error &&
+                  (spacesFailed || communitiesFeed.error) &&
                   visibleSpacePosts.length === 0 && (
                     <ErrorState
                       title="Couldn’t load posts from your Spaces"
                       description="Check your connection and try again."
                       retry={{
                         label: "Retry",
-                        onClick: () => void communitiesFeed.refresh(),
+                        onClick: () => void refreshCommunities(),
                       }}
                     />
                   )}
                 {spacesKnown &&
+                  !spacesFailed &&
                   !communitiesFeed.error &&
                   visibleSpacePosts.length === 0 && (
                     <HexEmptyState

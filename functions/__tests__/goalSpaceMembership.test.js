@@ -206,6 +206,89 @@ describe("createGoalSpace", () => {
       expect(docs.size).toBe(0);
     }
   });
+
+  describe("sent again under the phone's id", () => {
+    const codes = ["K7P49M2H", "Z9Y8X7W6", "A2B3C4D5"];
+    let left;
+    beforeEach(() => {
+      left = [...codes];
+    });
+    const start = (firestore, over = {}, input = {}) =>
+      createGoalSpace({
+        firestore,
+        uid: "owner",
+        displayName: "Owner",
+        photoURL: null,
+        input: {
+          type: "race",
+          title: "Spring half",
+          spaceId: "draft-1",
+          ...input,
+        },
+        now: NOW,
+        makeId,
+        makeCode: () => left.shift(),
+        ...over,
+      });
+
+    it("is the Circle already there, under the code it has now", async () => {
+      const { firestore, docs } = makeStore();
+      const first = await start(firestore);
+      expect(first).toEqual({
+        spaceId: "draft-1",
+        inviteCode: "K7P49M2H",
+        inviteCodeExpiresAt: NOW + INVITE_CODE_TTL_MS,
+      });
+      await joinGoalSpace(joinArgs(firestore, "draft-1", "K7P49M2H", "friend"));
+      const before = new Map(docs);
+      expect(await start(firestore, { now: NOW + 60_000 })).toEqual(first);
+      expect(docs).toEqual(before);
+
+      const renewed = await renewGoalSpaceInviteCode({
+        firestore,
+        uid: "owner",
+        spaceId: "draft-1",
+        now: NOW + 90_000,
+        makeCode: () => left.shift(),
+      });
+      expect(await start(firestore)).toEqual({
+        spaceId: "draft-1",
+        ...renewed,
+      });
+    });
+
+    it("never hands out, or writes over, a Circle that is not theirs", async () => {
+      const { firestore, docs } = makeStore();
+      await start(firestore);
+      await joinGoalSpace(joinArgs(firestore, "draft-1", "K7P49M2H", "friend"));
+      for (const uid of ["friend", "stranger"]) {
+        const before = new Map(docs);
+        await expect(start(firestore, { uid })).rejects.toMatchObject({
+          code: "invalid-argument",
+        });
+        expect(docs).toEqual(before);
+      }
+      // Nor one they have left, or that has ended.
+      await leaveGoalSpace({ firestore, uid: "owner", spaceId: "draft-1" });
+      await expect(start(firestore)).rejects.toMatchObject({
+        code: "invalid-argument",
+      });
+      await leaveGoalSpace({ firestore, uid: "friend", spaceId: "draft-1" });
+      await expect(start(firestore, { uid: "friend" })).rejects.toMatchObject({
+        code: "invalid-argument",
+      });
+    });
+
+    it("refuses an id that cannot name one, reserving no code", async () => {
+      const { firestore, docs } = makeStore();
+      for (const spaceId of ["", "a/b/c", "..", " x", "x".repeat(129), 7]) {
+        await expect(start(firestore, {}, { spaceId })).rejects.toMatchObject({
+          code: "invalid-argument",
+        });
+      }
+      expect(docs.size).toBe(0);
+    });
+  });
 });
 
 describe("joinGoalSpace", () => {
@@ -307,24 +390,22 @@ describe("leave / remove", () => {
   });
 
   it("owner leaving hands the circle to the member left in it", async () => {
-    expect(await leaveGoalSpace({ firestore, uid: "owner", spaceId })).toEqual(
-      { heirUid: "friend" }
-    );
+    expect(await leaveGoalSpace({ firestore, uid: "owner", spaceId })).toEqual({
+      heirUid: "friend",
+    });
     expect(docs.get(`goalSpaces/${spaceId}`)).toMatchObject({
       active: true,
       ownerId: "friend",
       memberCount: 1,
     });
-    expect(docs.get(`goalSpaces/${spaceId}/members/friend`).role).toBe(
-      "owner"
-    );
+    expect(docs.get(`goalSpaces/${spaceId}/members/friend`).role).toBe("owner");
   });
 
   it("owner leaving a circle nobody else is in ends it", async () => {
     await leaveGoalSpace({ firestore, uid: "friend", spaceId });
-    expect(await leaveGoalSpace({ firestore, uid: "owner", spaceId })).toEqual(
-      { heirUid: null }
-    );
+    expect(await leaveGoalSpace({ firestore, uid: "owner", spaceId })).toEqual({
+      heirUid: null,
+    });
     expect(docs.get(`goalSpaces/${spaceId}`).active).toBe(false);
   });
 

@@ -136,6 +136,9 @@ const PRUNE_BATCH = 20;
 /** A defensive bound on `going`; a Circle has at most eight members. */
 const GOING_MAX = 16;
 
+/** The longest id a phone may give a meet-up it plans, as a Space post's. */
+const MEETUP_ID_MAX = 128;
+
 const MEETUP_ACTIONS = Object.freeze(["plan", "going", "notGoing", "cancel"]);
 
 function meetupsCollection(firestore, spaceId) {
@@ -275,13 +278,19 @@ async function readCircleForMember({ get, firestore, uid, spaceId }) {
 }
 
 /**
- * Plan a meet-up. Returns { meetupId, recipients }: the other members,
- * whom the callable tells.
+ * Plan a meet-up, once. Returns { meetupId, recipients, sport }: the other
+ * members, whom the callable tells.
+ *
+ * `meetupId` is the phone's own, made once per draft, so a plan sent again
+ * because its answer was lost is the meet-up already there: it is left as
+ * it stands, whatever has happened since, and nobody is told twice.
+ * Without one, `makeId` names it.
  */
 async function planMeetup({
   firestore,
   uid,
   spaceId,
+  meetupId = null,
   input,
   now,
   makeId,
@@ -290,50 +299,70 @@ async function planMeetup({
   if (!isDocumentId(spaceId)) {
     throw new GoalSpaceError("invalid-argument", "spaceId required");
   }
-  const meetup = normaliseMeetupInput(input, now, containsProfanity);
-  const space = await readCircleForMember({
-    get: (ref) => ref.get(),
-    firestore,
-    uid,
-    spaceId,
-  });
-  if (space.active !== true) {
-    throw new GoalSpaceError("failed-precondition", "circle has ended");
+  const id = meetupId === null ? makeId() : meetupId;
+  if (!isDocumentId(id) || id.length > MEETUP_ID_MAX) {
+    throw new GoalSpaceError("invalid-argument", "bad meetupId");
   }
   const meetups = meetupsCollection(firestore, spaceId);
-  const ahead = await meetups
-    .where("startsAt", ">=", now - MEETUP_SHOWN_AFTER_START_MS)
-    .limit(MEETUPS_AHEAD_MAX)
-    .get();
-  if (ahead.size >= MEETUPS_AHEAD_MAX) {
-    throw new GoalSpaceError("failed-precondition", "too many planned");
-  }
-
-  // Past ones go now, a bounded batch at a time.
-  const past = await meetups
-    .where("startsAt", "<", now - PRUNE_AFTER_MS)
-    .limit(PRUNE_BATCH)
-    .get();
-  await Promise.all(past.docs.map((d) => d.ref.delete()));
-
-  const meetupId = makeId();
-  await meetups.doc(meetupId).set({
-    organiserUid: uid,
-    ...meetup,
-    going: [uid],
-    createdAt: now,
-    ...meetupSchedule({ startsAt: meetup.startsAt, repeat: meetup.repeat, now }),
+  const meetupRef = meetups.doc(id);
+  return firestore.runTransaction(async (tx) => {
+    const [space, existing] = await Promise.all([
+      readCircleForMember({
+        get: (ref) => tx.get(ref),
+        firestore,
+        uid,
+        spaceId,
+      }),
+      tx.get(meetupRef),
+    ]);
+    // Before anything that would refuse a new one: this one is planned.
+    if (existing.exists) {
+      const { organiserUid, sport } = existing.data();
+      if (organiserUid !== uid) {
+        throw new GoalSpaceError("invalid-argument", "bad meetupId");
+      }
+      return { meetupId: id, recipients: [], sport };
+    }
+    const meetup = normaliseMeetupInput(input, now, containsProfanity);
+    if (space.active !== true) {
+      throw new GoalSpaceError("failed-precondition", "circle has ended");
+    }
+    // Everything the answer needs is read here, so nothing can fail once
+    // the meet-up is stored: a repeat tells nobody.
+    const [ahead, past, members] = await Promise.all([
+      tx.get(
+        meetups
+          .where("startsAt", ">=", now - MEETUP_SHOWN_AFTER_START_MS)
+          .limit(MEETUPS_AHEAD_MAX)
+      ),
+      tx.get(
+        meetups.where("startsAt", "<", now - PRUNE_AFTER_MS).limit(PRUNE_BATCH)
+      ),
+      tx.get(
+        firestore.collection("goalSpaces").doc(spaceId).collection("members")
+      ),
+    ]);
+    if (ahead.size >= MEETUPS_AHEAD_MAX) {
+      throw new GoalSpaceError("failed-precondition", "too many planned");
+    }
+    // Past ones go now, a bounded batch at a time.
+    for (const d of past.docs) tx.delete(d.ref);
+    tx.set(meetupRef, {
+      organiserUid: uid,
+      ...meetup,
+      going: [uid],
+      createdAt: now,
+      ...meetupSchedule({
+        startsAt: meetup.startsAt,
+        repeat: meetup.repeat,
+        now,
+      }),
+    });
+    const recipients = members.docs
+      .map((d) => d.id)
+      .filter((memberUid) => memberUid !== uid);
+    return { meetupId: id, recipients, sport: meetup.sport };
   });
-
-  const membersSnap = await firestore
-    .collection("goalSpaces")
-    .doc(spaceId)
-    .collection("members")
-    .get();
-  const recipients = membersSnap.docs
-    .map((d) => d.id)
-    .filter((memberUid) => memberUid !== uid);
-  return { meetupId, recipients, sport: meetup.sport };
 }
 
 /**

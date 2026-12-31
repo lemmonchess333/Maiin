@@ -10268,7 +10268,7 @@ exports.toggleCommentReactionCallable = functions
         "Sign-in required."
       );
     }
-    const { activityId, commentId, reaction } = data || {};
+    const { activityId, commentId, reaction, reacted } = data || {};
     if (
       !isDocumentId(activityId) ||
       !isDocumentId(commentId) ||
@@ -10307,6 +10307,8 @@ exports.toggleCommentReactionCallable = functions
         activityId,
         commentId,
         reaction,
+        // The state asked for. Builds before 31 December 2026 send none.
+        wanted: typeof reacted === "boolean" ? reacted : undefined,
         refuseAdd,
       });
     } catch (err) {
@@ -11132,6 +11134,9 @@ exports.circleMeetup = functions
           firestore,
           uid,
           spaceId,
+          // The phone's own id for the plan, so one sent again is not
+          // planned twice. Builds before 31 December 2026 send none.
+          meetupId: data?.meetupId ?? null,
           input: data?.meetup,
           now,
           makeId: goalSpaceRandomId,

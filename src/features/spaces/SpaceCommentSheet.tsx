@@ -125,20 +125,32 @@ export default function SpaceCommentSheet({
     if (!open) setPanel(null);
   }
   const loadedForRef = useRef<string | null>(null);
+  /** The post's comments are on the list, rather than still being read or
+   *  failed: a comment just sent can go straight in among them. */
+  const listedRef = useRef(false);
+  /** Counts the reads, so one overtaken by a later one changes nothing. */
+  const readRef = useRef(0);
 
   const load = useCallback(async () => {
     const keyAtStart = `${spaceId}/${postId}`;
+    const read = ++readRef.current;
+    const overtaken = () =>
+      !mountedRef.current ||
+      scopeKeyRef.current !== keyAtStart ||
+      readRef.current !== read;
+    listedRef.current = false;
     setComments(null);
     setEarlier(null);
     setFailed(false);
     try {
       const page = await getSpacePostComments(spaceId, postId);
-      if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
+      if (overtaken()) return;
+      listedRef.current = true;
       openAtEndRef.current = page.earlier !== null;
       setComments(page.comments);
       setEarlier(page.earlier);
     } catch (err) {
-      if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
+      if (overtaken()) return;
       // Said in the sheet, with Try again, not as "No comments yet".
       logger.error("[SpaceComments] load failed", err);
       loadedForRef.current = null;
@@ -259,6 +271,13 @@ export default function SpaceCommentSheet({
       if (!alreadyPosted || !comments?.some((c) => c.id === commentId))
         onCountChange(1);
       if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
+      setText("");
+      if (!listedRef.current) {
+        // On its own it would read as the only comment on the post.
+        loadedForRef.current = keyAtStart;
+        void load();
+        return;
+      }
       setComments((prev) => [
         ...(prev ?? []).filter((c) => c.id !== commentId),
         {
@@ -270,7 +289,6 @@ export default function SpaceCommentSheet({
           createdAt: { toDate: () => new Date() },
         },
       ]);
-      setText("");
     } catch (err) {
       if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
       logger.error("[SpaceComments] send failed", err);

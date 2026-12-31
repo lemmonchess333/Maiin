@@ -487,6 +487,47 @@ describe("a send whose answer was lost", () => {
   });
 });
 
+describe("a comment sent before the others have loaded", () => {
+  const SENT = { ...MINE, id: "c9", text: "Nice one" };
+  const send = async () => {
+    fireEvent.change(screen.getByPlaceholderText("Add a comment…"), {
+      target: { value: "Nice one" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+  };
+  beforeEach(() => {
+    H.addSpacePostComment.mockResolvedValue({ commentId: "c9" });
+  });
+
+  it("brings the ones that couldn't be read with it", async () => {
+    // Alone in the list, it read as the only comment on the post.
+    H.getSpacePostComments
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(page([PRIYA, MINE, SENT]));
+    const { onCountChange } = await openSheet();
+    await send();
+    expect(H.getSpacePostComments).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Strong finish")).toBeInTheDocument();
+    expect(screen.getAllByText("Nice one")).toHaveLength(1);
+    expect(screen.queryByText("Couldn’t load comments")).toBeNull();
+    expect(onCountChange.mock.calls).toEqual([[1]]);
+  });
+
+  it("stays when the read it overtook answers without it", async () => {
+    let first!: (value: unknown) => void;
+    H.getSpacePostComments
+      .mockImplementationOnce(() => new Promise((resolve) => (first = resolve)))
+      .mockResolvedValue(page([PRIYA, MINE, SENT]));
+    await openSheet();
+    await send();
+    await act(async () => first(page([PRIYA, MINE])));
+    expect(screen.getAllByText("Nice one")).toHaveLength(1);
+    expect(screen.getByText("Strong finish")).toBeInTheDocument();
+  });
+});
+
 describe("SpaceCommentSheet — a restricted account (S4e)", () => {
   afterEach(() => {
     restriction.isRestricted = false;
