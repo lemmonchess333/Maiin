@@ -1,5 +1,6 @@
 import type { Meal, MealItem } from "@/hooks/useMeals";
 import { Timestamp } from "firebase/firestore";
+import { readDecimal } from "@/lib/decimalText";
 import { createMealEntry } from "@/lib/mealEntry";
 import { mealSlotFor } from "@/lib/mealSlots";
 import type { MealKey } from "@/components/food/mealConstants";
@@ -17,10 +18,8 @@ export interface MealCopyResult {
 }
 
 export function parseCopyPortion(value: string): number | null {
-  const raw = value.trim();
-  if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(raw)) return null;
-  const amount = Number(raw.replace(",", "."));
-  return Number.isFinite(amount) && amount > 0 && amount <= 20 ? amount : null;
+  const amount = readDecimal(value);
+  return amount !== null && amount > 0 && amount <= 20 ? amount : null;
 }
 
 const finite = (value: number | undefined) =>

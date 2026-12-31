@@ -83,7 +83,7 @@ describe("ManualFoodLogger reset", () => {
       });
 
       expect(screen.getByLabelText("Meal name")).toHaveValue("Chicken salad");
-      expect(screen.getByLabelText("Calories (kcal)")).toHaveValue(420);
+      expect(screen.getByLabelText("Calories (kcal)")).toHaveValue("420");
       // And the sheet was not closed a second time under the user.
       expect(onClose).toHaveBeenCalledTimes(1);
     } finally {
@@ -99,7 +99,7 @@ describe("ManualFoodLogger reset", () => {
     fireEvent.click(screen.getByRole("button", { name: /log meal/i }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(screen.getByLabelText("Meal name")).toHaveValue("");
-    expect(screen.getByLabelText("Protein (g)")).toHaveValue(null);
+    expect(screen.getByLabelText("Protein (g)")).toHaveValue("");
   });
 
   it("keeps a failed entry on screen and does not close", async () => {

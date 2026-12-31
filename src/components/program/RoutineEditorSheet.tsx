@@ -12,6 +12,7 @@ import {
   type SavedRoutineExercise,
 } from "@/lib/savedRoutines";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { decimalPoint } from "@/lib/decimalText";
 import { formatExerciseSummary } from "@/lib/exerciseSummary";
 import { loadIn, loadToKg, liftUnitLabel } from "@/lib/liftLoad";
 import { haptic } from "@/lib/haptic";
@@ -133,9 +134,7 @@ export default function RoutineEditorSheet({
     setSaving(true);
     try {
       const exercises: SavedRoutineExercise[] = rows.map((row) => {
-        const parsed = Number.parseFloat(
-          row.weightInput.trim().replace(",", ".")
-        );
+        const parsed = Number.parseFloat(decimalPoint(row.weightInput));
         const weightKg =
           Number.isFinite(parsed) && parsed > 0
             ? loadToKg(parsed, liftUnit)

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import FigureField, { FigureTrio } from "./FigureField";
 import FoodNameField from "./FoodNameField";
+import { readDecimal } from "@/lib/decimalText";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { validateFoodEntry } from "@/lib/foodValidation";
@@ -70,19 +71,12 @@ export default function CustomFoodSheet({
   const parsed = Object.fromEntries(
     MACRO_FIELDS.map(({ key }) => {
       const raw = figures[key].trim();
-      const n = raw === "" ? 0 : Number(raw.replace(",", "."));
-      return [key, Number.isFinite(n) && n >= 0 ? n : null];
+      return [key, raw === "" ? 0 : readDecimal(raw)];
     })
   ) as Record<MacroKey, number | null>;
 
   const fiberTrim = fiberRaw.trim();
-  const parsedFiber =
-    fiberTrim === ""
-      ? undefined
-      : (() => {
-          const n = Number(fiberTrim.replace(",", "."));
-          return Number.isFinite(n) && n >= 0 ? n : null;
-        })();
+  const parsedFiber = fiberTrim === "" ? undefined : readDecimal(fiberTrim);
 
   const invalid =
     MACRO_FIELDS.some(({ key }) => parsed[key] === null) ||
@@ -148,7 +142,6 @@ export default function CustomFoodSheet({
     <FigureField
       key={key}
       id={`custom-food-${key}`}
-      type="text"
       large={key === "calories"}
       label={label}
       unit={unit}
@@ -211,7 +204,6 @@ export default function CustomFoodSheet({
           <FigureTrio>{MACRO_FIELDS.slice(1).map(figureField)}</FigureTrio>
           <FigureField
             id="custom-food-fiber"
-            type="text"
             label="Fibre (optional)"
             ariaLabel="Fibre (g)"
             unit="g"

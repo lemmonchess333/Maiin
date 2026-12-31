@@ -19,6 +19,7 @@ import FigureField from "@/components/food/FigureField";
 import PortionFigures from "@/components/nutrition/PortionFigures";
 import AfterLogging from "@/components/nutrition/AfterLogging";
 import type { DayBudget } from "@/lib/portionLeft";
+import { decimalPoint } from "@/lib/decimalText";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
@@ -66,7 +67,7 @@ export default function QuickMealPortionSheet({
     }
   };
 
-  const number = Number(amount.replace(",", "."));
+  const number = Number(decimalPoint(amount));
   const numericFormat = /^\d+(?:[.,]\d+)?$/.test(amount);
   const maxAmount =
     recipe && mode === "grams" ? MAX_GRAMS : recipe ? MAX_RECIPE_SERVINGS : 20;
@@ -224,7 +225,6 @@ export default function QuickMealPortionSheet({
         )}
         <FigureField
           id="quick-portion"
-          type="text"
           large
           label={inputLabel}
           ariaLabel={weighing ? "Portion weight (g)" : undefined}

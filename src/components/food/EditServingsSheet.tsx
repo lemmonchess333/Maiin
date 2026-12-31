@@ -2,6 +2,7 @@ import { memo, useCallback, useState, type ReactNode } from "react";
 import { useHoldRepeat } from "@/hooks/useHoldRepeat";
 import { useInFlightGuard } from "@/hooks/useInFlightGuard";
 import { CopyPlus, Pencil, RotateCcw, Trash2, X } from "lucide-react";
+import { isBlankDecimal, readDecimal } from "@/lib/decimalText";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -336,17 +337,16 @@ function EditServingsSheet({
   /* F5a: macro change detection. A macro field has THREE outcomes, not
      two. Blank is a field the user has not filled in — nothing to write
      and nothing to complain about, so a half-typed edit must not trip
-     Save. A negative or non-numeric entry is an edit the user made and
-     meant; folding it in with blank read it as "unchanged for this
-     dimension", so Save stayed enabled on the serving change and wrote
-     that while dropping the number the user had typed. */
+     Save. A negative entry is an edit the user made and meant; folding it
+     in with blank read it as "unchanged for this dimension", so Save
+     stayed enabled on the serving change and wrote that while dropping
+     the number the user had typed. */
   type MacroInput =
     { kind: "blank" } | { kind: "invalid" } | { kind: "value"; value: number };
   const parseMacro = (raw: string): MacroInput => {
-    const trimmed = raw.trim();
-    if (trimmed === "") return { kind: "blank" };
-    const n = Number(trimmed);
-    if (!Number.isFinite(n) || n < 0) return { kind: "invalid" };
+    if (isBlankDecimal(raw)) return { kind: "blank" };
+    const n = readDecimal(raw);
+    if (n === null) return { kind: "invalid" };
     return { kind: "value", value: Math.round(n) };
   };
   const parsedMacros = {
@@ -575,9 +575,7 @@ function EditServingsSheet({
             save, the picked per-serving value is written to each
             underlying doc via editMeal, so the group's new total is
             N x per-serving; only the dimensions the user changed are
-            propagated (parseMacro() above gates them). type=number with
-            inputMode="numeric" brings up the numeric keypad and still
-            takes an empty field mid-edit.
+            propagated (parseMacro() above gates them).
 
             Calories lead, on a row of their own in a larger number:
             they are what most people log by, and as the first of four

@@ -22,6 +22,7 @@ import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { readDecimal } from "@/lib/decimalText";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { distanceToMetres, distanceUnitLabel } from "@/lib/distanceUnits";
 import { distanceLabel } from "@/lib/runLabels";
@@ -102,17 +103,17 @@ export default function CrossTrainingSheet({
 
   const handleLog = () => {
     if (!Number.isFinite(durationMin) || durationMin < 1) return;
-    const rawDist = Number(distanceText.trim().replace(",", "."));
+    const rawDist = readDecimal(distanceText);
     let distanceM: number | undefined;
-    if (distanceText.trim() && Number.isFinite(rawDist) && rawDist > 0) {
+    if (rawDist !== null && rawDist > 0) {
       distanceM =
         sportMeta.distanceUnit === "m"
           ? Math.round(rawDist)
           : Math.round(distanceToMetres(rawDist, unit));
     }
-    const rawHr = Number(avgHrText);
+    const rawHr = readDecimal(avgHrText);
     const avgHr =
-      avgHrText.trim() && Number.isFinite(rawHr) && rawHr >= 40 && rawHr <= 230
+      rawHr !== null && rawHr >= 40 && rawHr <= 230
         ? Math.round(rawHr)
         : undefined;
 
@@ -223,7 +224,6 @@ export default function CrossTrainingSheet({
             label="Time"
             ariaLabel="Duration in minutes"
             unit="min"
-            type="text"
             value={durationText}
             onChange={(next) => setDurationText(next.replace(/[^\d]/g, ""))}
             /* What is saved is 1 to 600, so what is shown is too. */
@@ -240,7 +240,6 @@ export default function CrossTrainingSheet({
             unit={
               sportMeta.distanceUnit === "m" ? "m" : distanceUnitLabel(unit)
             }
-            type="text"
             placeholder={sportMeta.distanceUnit === "m" ? "2000" : "15"}
             value={distanceText}
             onChange={setDistanceText}

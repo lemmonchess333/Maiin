@@ -13,6 +13,7 @@
  */
 import type { Meal, MealItem } from "@/hooks/useMeals";
 import type { AthleteMicroKey } from "@/lib/microTargets";
+import { readDecimal } from "@/lib/decimalText";
 import { round1 } from "@/lib/foodParseHelpers";
 import { buildFoodNameFromItems } from "@/lib/foodNameBuilder";
 
@@ -43,6 +44,7 @@ const COUNTED = /^(\d+(?:[.,]\d+)?)\s*([A-Za-zÀ-ÿ].*)$/;
 /** What a scaled portion without a stated base is a multiple of. */
 const DEFAULT_BASE = "1 serving";
 
+/** A number in a stored portion, matched by one of the forms above. */
 const readNumber = (text: string) => Number(text.replace(",", "."));
 
 /** A number for a portion: at most two places, no trailing zeros. */
@@ -66,10 +68,8 @@ export const AMOUNT_STEP: Record<AmountUnit, number> = {
 /** A typed amount, or null while it is blank, zero or not a number.
  *  A comma reads as a decimal point ("1,5"). */
 export function parseAmount(text: string): number | null {
-  const raw = text.trim();
-  if (raw === "") return null;
-  const n = Number(raw.replace(",", "."));
-  return Number.isFinite(n) && n > 0 ? n : null;
+  const n = readDecimal(text);
+  return n !== null && n > 0 ? n : null;
 }
 
 /** The amount one step up or down from the typed one, never below a step.

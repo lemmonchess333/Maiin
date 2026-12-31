@@ -1,5 +1,5 @@
 /**
- * The decimal mark a distance or weight box reads, and that no box is left
+ * The decimal mark a box for a number reads, and that no box is left
  * where the phone can drop it.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   awaitsDecimals,
   decimalPoint,
+  isBlankDecimal,
   isDecimalTyping,
   readDecimal,
 } from "../decimalText";
@@ -22,6 +23,8 @@ describe("readDecimal", () => {
     ["10,05", 10.05],
     ["72,", 72],
     ["100", 100],
+    // The keypad with a comma has it for its decimals.
+    ["1,000", 1],
   ])("reads %j as %s", (text, value) => {
     expect(readDecimal(text)).toBe(value);
   });
@@ -33,8 +36,19 @@ describe("readDecimal", () => {
     }
   );
 
+  it("reads no number from more digits than one can hold", () => {
+    expect(readDecimal("9".repeat(400))).toBeNull();
+  });
+
   it("changes one mark only, so a second still reads as wrong", () => {
     expect(decimalPoint(" 1,2,3 ")).toBe("1.2,3");
+  });
+});
+
+describe("isBlankDecimal", () => {
+  it("is true until there is a digit", () => {
+    expect(["", " ", ",", ".", "-"].every(isBlankDecimal)).toBe(true);
+    expect(["0", "5,", ",5", "-5"].some(isBlankDecimal)).toBe(false);
   });
 });
 
@@ -62,16 +76,15 @@ describe("awaitsDecimals", () => {
 describe("every box that takes a decimal", () => {
   const src = resolve(__dirname, "../..");
   const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
-    (file) => file.endsWith(".tsx") && !file.includes("__tests__")
+    (file) => /\.tsx?$/.test(file) && !file.includes("__tests__")
   );
-  const numberBoxes = files.flatMap((file) =>
+  const boxes = files.flatMap((file) =>
     readFileSync(resolve(src, file), "utf8")
       .split(/<input\b/)
       .slice(1)
-      .map((rest) => rest.split("/>")[0])
-      .filter((tag) => tag.includes('type="number"'))
-      .map((tag) => ({ file, tag }))
+      .map((rest) => ({ file, tag: rest.split("/>")[0] }))
   );
+  const numberBoxes = boxes.filter(({ tag }) => tag.includes('type="number"'));
 
   it("is not a number box", () => {
     // The scan has found the whole-number boxes (reps, age), so an empty
@@ -84,5 +97,37 @@ describe("every box that takes a decimal", () => {
         )
         .map(({ file }) => file)
     ).toEqual([]);
+  });
+
+  // `type={type}` left Quick add's figures a number box, unseen above.
+  it("says it is a text box, or says nothing", () => {
+    const decimal = boxes.filter(({ tag }) =>
+      /inputMode=\{?[^\n]*"decimal"/.test(tag)
+    );
+    expect(decimal.length).toBeGreaterThan(10);
+    expect(
+      decimal
+        .filter(({ tag }) => /\stype=(?!"text")/.test(tag))
+        .map(({ file }) => file)
+    ).toEqual([]);
+  });
+
+  /* A comma swapped by hand is a box the next fix here does not reach. */
+  it("is read here, not by a comma swapped on the spot", () => {
+    // Beside this module, only text that was never typed in a number's box.
+    const allowed = [
+      "lib/bodyweightCsvImport.ts", // a file
+      "lib/decimalText.ts",
+      "lib/foodParseHelpers.ts", // a meal in words, a packet's label
+      "lib/mealPortion.ts", // a portion as it is stored
+      "lib/workoutCsvImport.ts", // a file
+    ];
+    const swap = /\.replace(?:All)?\(\s*(?:","|','|\/,\/g?)\s*,\s*["']\.["']/;
+    expect(
+      files
+        .filter((file) => swap.test(readFileSync(resolve(src, file), "utf8")))
+        .map((file) => file.replaceAll("\\", "/"))
+        .sort()
+    ).toEqual(allowed);
   });
 });

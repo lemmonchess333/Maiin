@@ -28,6 +28,7 @@ vi.mock("@/hooks/useFoodFavourites", () => ({
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 import { ManualFoodLogger } from "@/components/ManualFoodLogger";
+import { toast } from "@/lib/toast";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -80,5 +81,42 @@ describe("ManualFoodLogger — Quick add", () => {
     render(<ManualFoodLogger open onClose={vi.fn()} barcode="5000112548167" />);
     type("Calories (kcal)", "140");
     expect(screen.getByRole("button", { name: /log meal/i })).toBeDisabled();
+  });
+
+  // The fat on a packet, on a phone whose keypad has a comma.
+  it.each(["3,5", "3.5"])(
+    "logs %s g of fat as three and a half",
+    async (fat) => {
+      render(<ManualFoodLogger open onClose={vi.fn()} />);
+      type("Calories (kcal)", "120");
+      type("Fat (g)", fat);
+      fireEvent.click(screen.getByRole("button", { name: /log meal/i }));
+      await waitFor(() => expect(createMealEntry).toHaveBeenCalledTimes(1));
+      const [, entry] = createMealEntry.mock.calls[0];
+      expect(entry.totalFat).toBe(3.5);
+      expect(entry.items[0].fat).toBe(3.5);
+      expect(entry.totalProtein).toBe(0);
+    }
+  );
+
+  it("is still blank with only a comma typed", () => {
+    render(<ManualFoodLogger open onClose={vi.fn()} />);
+    type("Calories (kcal)", ",");
+    const log = screen.getByRole("button", { name: /log meal/i });
+    expect(log).toBeDisabled();
+    type("Calories (kcal)", ",5");
+    expect(log).toBeEnabled();
+  });
+
+  it("says a figure below zero can’t be logged", () => {
+    const error = vi.spyOn(toast, "error");
+    render(<ManualFoodLogger open onClose={vi.fn()} />);
+    type("Calories (kcal)", "120");
+    type("Fat (g)", "-5");
+    fireEvent.click(screen.getByRole("button", { name: /log meal/i }));
+    expect(error).toHaveBeenCalledWith("Macros can’t be negative.", {
+      id: "food-validation-error",
+    });
+    expect(createMealEntry).not.toHaveBeenCalled();
   });
 });

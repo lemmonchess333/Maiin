@@ -230,7 +230,8 @@ follows [Semantic Versioning](https://semver.org/).
   save it, and a very long run saves.
 - Trimming a run takes off only what you trim, also when it passes a place you
   keep private, and splits in miles are right.
-- Weights and distances take a comma or a point, whatever the phone's language.
+- Weights, distances and food figures take a comma or a point, whatever the
+  phone's language.
 - With Precise Location off, a run says which phone setting to change.
 - A workout finished long after its last set offers to end at that set.
 - VoiceOver reads the figures on a live run, says GPS lost and found once each,

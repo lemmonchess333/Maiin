@@ -51,6 +51,7 @@ import {
   DISTANCE_TARGET_MAX_M,
 } from "@/lib/distanceUnits";
 import { parseLocalDate } from "@/lib/dateHelpers";
+import { readDecimal } from "@/lib/decimalText";
 import {
   heatLine,
   heatSwapLine,
@@ -884,8 +885,7 @@ export default function RunSetupModal({
                             onChange={(e) => {
                               const raw = e.target.value;
                               setDistanceDraft(raw);
-                              const trimmed = raw.trim();
-                              if (trimmed === "") {
+                              if (raw.trim() === "") {
                                 updateConfig({
                                   target: {
                                     type: "distance",
@@ -894,8 +894,8 @@ export default function RunSetupModal({
                                 });
                                 return;
                               }
-                              const parsed = Number(trimmed.replace(",", "."));
-                              if (Number.isFinite(parsed)) {
+                              const parsed = readDecimal(raw);
+                              if (parsed !== null) {
                                 updateConfig({
                                   target: {
                                     type: "distance",
@@ -905,15 +905,12 @@ export default function RunSetupModal({
                               }
                             }}
                             onBlur={(e) => {
-                              const raw = e.target.value.trim();
                               setDistanceDraft(null);
-                              const parsed = Number(raw.replace(",", "."));
-                              const typed = distanceToMetres(parsed, unit);
-                              if (
-                                !raw ||
-                                !Number.isFinite(typed) ||
-                                typed <= 0
-                              ) {
+                              const typed = distanceToMetres(
+                                readDecimal(e.target.value) ?? 0,
+                                unit
+                              );
+                              if (typed <= 0) {
                                 updateConfig({
                                   target: {
                                     type: "distance",

@@ -5,6 +5,7 @@ import { useUid } from "@/lib/auth";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { localDateString } from "@/lib/dateHelpers";
+import { decimalPoint, isBlankDecimal } from "@/lib/decimalText";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
@@ -23,10 +24,11 @@ interface FoodEntry {
   fat: number;
 }
 
-/* Coerce empty string → 0 (water, black coffee, 0-cal entries are
-   legitimate). Number("") returns NaN; we want 0. Shared by both the
-   save and the override-save paths. */
-const numOrZero = (s: string) => (s.trim() === "" ? 0 : Number(s));
+/* Blank is 0 (water, black coffee, 0-cal entries are legitimate). Not
+   `readDecimal`: a minus is read, so the save can refuse it. Shared by both
+   the save and the override-save paths. */
+const numOrZero = (figure: string) =>
+  isBlankDecimal(figure) ? 0 : Number(decimalPoint(figure));
 
 interface Props {
   date?: string;
@@ -193,8 +195,7 @@ export function ManualFoodLogger({
      person, a form left blank would log it as 0 kcal and offer that zero
      at the next scan. A 0 that was typed is an answer. */
   const blankProduct =
-    nameRequired &&
-    [calories, protein, carbs, fat].every((figure) => figure.trim() === "");
+    nameRequired && [calories, protein, carbs, fat].every(isBlankDecimal);
   const incomplete =
     (nameRequired && !name.trim()) || blankQuickAdd || blankProduct;
   const entryName = () => name.trim() || QUICK_ADD_NAME;
