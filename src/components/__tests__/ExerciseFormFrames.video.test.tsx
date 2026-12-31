@@ -300,6 +300,44 @@ describe("form guide with a video", () => {
     expect(frame()).toBeGreaterThan(50);
   });
 
+  it.each([false, true])(
+    "retries the paused drawing on Play without a step or drag (still blocked: %s)",
+    async (blocked) => {
+      refuses = true;
+      const view = await open();
+      const drawings = () =>
+        view.container
+          .querySelectorAll("img")
+          .forEach((image) => fireEvent.load(image));
+      drawings();
+      await load();
+      drawings();
+      await play(1200);
+      expect(shown()).toHaveAttribute("alt", "Squat, Position 2");
+
+      fireEvent.click(button("Pause"));
+      await play(1500);
+      expect(video().play).toHaveBeenCalledTimes(1);
+      expect(shown()).toHaveAttribute("alt", "Squat, Position 2");
+      expect(frame()).toBe(40);
+      refuses = blocked;
+      fireEvent.click(button("Play"));
+      await play(200);
+      expect(video().play).toHaveBeenCalledTimes(2);
+      if (blocked) {
+        drawings();
+        expect(shown()).toHaveAttribute("alt", "Squat, Position 2");
+        await play(1200);
+        expect(shown()).toHaveAttribute("alt", "Squat, Position 3");
+        expect(video().play).toHaveBeenCalledTimes(2);
+      } else {
+        expect(shown()).toBe(clip());
+        expect(frame()).toBeGreaterThan(40);
+        expect(frame()).toBeLessThan(50);
+      }
+    }
+  );
+
   it("joins at the step on screen when it comes late", async () => {
     const view = await open();
     const drawings = () =>
