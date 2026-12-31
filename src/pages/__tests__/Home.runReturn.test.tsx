@@ -21,6 +21,13 @@ import {
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addLocalDays, localDateString, localWeekKey } from "@/lib/dateHelpers";
+import { DEFAULT_CONFIG } from "@/components/run/runConfigDefaults";
+import {
+  clearStoredRun,
+  readStoredRunSummary,
+  RUN_RESUME_SCHEMA_VERSION,
+  writeStoredRun,
+} from "@/lib/runResumeStorage";
 
 const h = vi.hoisted(() => ({
   profile: null as any,
@@ -445,6 +452,59 @@ describe("Home — a free runner's welcome back", () => {
       offer: "easy-run",
     };
   });
+
+  it.each(["active", "paused", "finished"] as const)(
+    "defers the easy-run offer while a free run is %s, without dismissing the return",
+    async (phase) => {
+      const now = Date.now();
+      const run = {
+        v: RUN_RESUME_SCHEMA_VERSION,
+        config: { ...DEFAULT_CONFIG, activityType: "freerun" as const },
+        startedAt: now - 120_000,
+        accumulatedSeconds: phase === "active" ? 0 : 120,
+        isRunning: phase === "active",
+        points: [],
+        lastWriteAt: now,
+        phase,
+        finish:
+          phase === "finished"
+            ? {
+                finishedAt: now,
+                distance: 400,
+                elapsed: 120,
+                splits: [],
+                mileSplits: [],
+                elevationGain: 0,
+                routeQuality: null,
+                workPortion: null,
+              }
+            : undefined,
+      };
+      expect(writeStoredRun("u1", run)).toBe(true);
+      try {
+        // Wait for a lower priority surface. An assertion before arbitration
+        // would pass even if the competing sheet opened one render later.
+        h.goalOffer = {
+          storedDirection: "lose",
+          goalWeightKg: 70,
+          currentKg: 69,
+        };
+        const view = renderHome();
+        await findSheet("Goal reached");
+        expect(
+          screen.queryByRole("dialog", { name: RUN_RETURN.sheet })
+        ).toBeNull();
+        expect(h.dismissed.has(`tropos-run-return:${daysAgo(20)}`)).toBe(false);
+        expect(readStoredRunSummary("u1")?.phase).toBe(phase);
+        view.unmount();
+      } finally {
+        clearStoredRun("u1");
+      }
+      h.goalOffer = null;
+      renderHome();
+      await findSheet(RUN_RETURN.sheet);
+    }
+  );
 
   it("starts the easy run on the Run page, and settles the absence", async () => {
     renderHome();
