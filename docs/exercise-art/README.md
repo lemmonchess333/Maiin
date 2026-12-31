@@ -52,7 +52,9 @@ On 30 December the bicycle crunch's two twists were
 pushdown's weights brought [into the open](releases/2026-12-30-pushdown-stack/README.md),
 where they rise as the bar comes down. The donkey calf raise, the straight-arm
 pulldown and the T-bar row were [redrawn](releases/2026-12-30-last-three/README.md)
-the same day, so that they could move.
+the same day, so that they could move. The sled's mat got
+[lines across it](releases/2026-12-30-sled/README.md), so its push can be seen to
+travel.
 
 All **153 sets** are owner releases with findings
 ([records](releases/2026-12-24/README.md)): the owner agreed the drawings, and

@@ -34,13 +34,20 @@ const { values } = parseArgs({ options: { review: { type: "string" } } });
 /** Beats read by eye, where laying the drawing over the frames cannot find
  *  them: the skipping rope is a line too thin to weigh against the body, the
  *  swimmer's arms pass the steps' places on a path of their own, and the
- *  drawings of the two machines with moving handles keep the pedals still. */
+ *  drawings of the two machines with moving handles keep the pedals still.
+ *  The sled's three pushing strides look alike to it. */
 const BEATS_BY_EYE: Readonly<Record<string, readonly number[]>> = {
   "assault-bike": [0, 11, 27, 30, 42, 60],
   elliptical: [78, 84, 105, 0, 16, 23],
   "jump-rope": [0, 22, 35, 41, 53, 64],
+  "sled-push-pull": [0, 50, 106, 238, 283, 337],
   swimming: [31, 46, 0, 10, 17, 22],
 };
+
+/** Fitted on all six of those steps. Half way round, the sled is in the middle
+ *  of a stride that none of its drawings shows, and a guess at the nearest one
+ *  made the video 2% too small. */
+const FIT_ON_BEATS: ReadonlySet<string> = new Set(["sled-push-pull"]);
 
 /** Side of the square the comparison is made on, in pixels. */
 const SIDE = 200;
@@ -376,10 +383,14 @@ for (const id of ids) {
   const ends = stills
     .map((s, i) => ({ i, d: difference(s, turn, rough) }))
     .sort((a, b) => a.d - b.d);
-  const fit = fitTo([
-    [stills[card], frames[0]],
-    [stills[ends[0].i], turn],
-  ]);
+  const fit = fitTo(
+    FIT_ON_BEATS.has(id)
+      ? stills.map((s, i) => [s, frames[BEATS_BY_EYE[id][i]]])
+      : [
+          [stills[card], frames[0]],
+          [stills[ends[0].i], turn],
+        ]
+  );
   const costs = stills.map((s) => frames.map((f) => difference(s, f, fit)));
   const beats = BEATS_BY_EYE[id] ?? assign(costs, moving.frames);
   const box = [
