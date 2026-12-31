@@ -1,12 +1,10 @@
 import { describe, it, expect } from "vitest";
+import { type LiftRest, restEnd, restLeft } from "@/lib/liftRest";
 import {
-  type LiftRest,
-  restEnd,
-  restLeft,
   toggleRest,
   adjustRest,
   restartRestClock,
-} from "@/lib/liftRest";
+} from "@/features/program/liftRestActions";
 
 describe("a single rest deadline", () => {
   const start: LiftRest = { startedAt: 10_000, target: 90 };

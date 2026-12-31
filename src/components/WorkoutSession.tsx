@@ -223,13 +223,12 @@ import { logger } from "@/lib/logger";
 import { useScrollEdges } from "@/hooks/useScrollEdges";
 import WorkoutHeaderPhoto from "@/components/workout/WorkoutHeaderPhoto";
 import WorkoutProgress from "@/components/workout/WorkoutProgress";
+import { restEnd, type LiftRest } from "@/lib/liftRest";
 import {
   adjustRest,
-  restEnd,
   restartRestClock,
   toggleRest,
-  type LiftRest,
-} from "@/lib/liftRest";
+} from "@/features/program/liftRestActions";
 import SupersetRounds from "@/components/workout/SupersetRounds";
 import WorkoutRestTimer from "@/components/workout/WorkoutRestTimer";
 import WorkoutCoachOffer from "@/components/workout/WorkoutCoachOffer";

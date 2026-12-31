@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { adjustRest, restartRestClock } from "@/lib/liftRest";
+import {
+  adjustRest,
+  restartRestClock,
+} from "@/features/program/liftRestActions";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
