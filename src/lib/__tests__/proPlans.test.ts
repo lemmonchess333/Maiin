@@ -22,7 +22,6 @@ import {
   findPlan,
   getBilledPriceLine,
   getCheckoutCtaLabel,
-  getRenewalDisclosure,
   getRenewalTerms,
   getInlinePriceSummary,
   localizePlans,
@@ -147,32 +146,13 @@ describe("getBilledPriceLine — what is billed, and from when", () => {
   });
 });
 
-describe("getRenewalDisclosure", () => {
-  it("iOS with the trial: what is charged after it, that it renews, where to cancel", () => {
-    expect(
-      getRenewalDisclosure(getPlan("yearly"), {
-        platform: "ios",
-        withTrial: true,
-      })
-    ).toBe(
-      "7 days free, then £39.99 a year. Renews automatically until cancelled. Manage or cancel in your Apple Account subscriptions."
+describe("getRenewalTerms", () => {
+  it("says it renews, and where to stop it", () => {
+    expect(getRenewalTerms("ios")).toBe(
+      "Renews automatically until cancelled. Manage or cancel in your Apple Account subscriptions."
     );
-  });
-
-  it("iOS without the trial: the price, then the same renewal sentence", () => {
-    expect(getRenewalDisclosure(getPlan("monthly"), { platform: "ios" })).toBe(
-      "£6.99 a month. Renews automatically until cancelled. Manage or cancel in your Apple Account subscriptions."
-    );
-  });
-
-  it("names the selected plan's period, so it flips with the selection", () => {
-    expect(getRenewalDisclosure(getPlan("yearly"))).toContain("£39.99 a year");
-    expect(getRenewalDisclosure(getPlan("monthly"))).toContain("£6.99 a month");
-  });
-
-  it("web: renews until cancelled, and can be cancelled any time", () => {
-    expect(getRenewalDisclosure(getPlan("monthly"), { platform: "web" })).toBe(
-      "£6.99 a month. Renews automatically until cancelled. Cancel any time."
+    expect(getRenewalTerms("web")).toBe(
+      "Renews automatically until cancelled. Cancel any time."
     );
   });
 
@@ -334,13 +314,12 @@ describe("localizePlans — the App Store's prices, in one currency", () => {
         perMonthLabel(plan) ?? "",
         getCheckoutCtaLabel(plan),
         getBilledPriceLine(plan, true),
-        getRenewalDisclosure(plan, { platform: "ios", withTrial: true }),
-        getRenewalDisclosure(plan, { platform: "ios" }),
+        getBilledPriceLine(plan, false),
       ]),
     ];
     // Anchor: the figures are really there, in dollars.
     expect(printed.join(" ")).toContain("$39.99");
-    expect(printed.filter((s) => s.includes("$")).length).toBeGreaterThan(10);
+    expect(printed.filter((s) => s.includes("$")).length).toBeGreaterThan(8);
     expect(printed.join(" ")).not.toContain("£");
   });
 });

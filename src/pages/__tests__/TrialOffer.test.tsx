@@ -70,6 +70,7 @@ import TrialOffer from "../TrialOffer";
 import { track } from "@/lib/lifecycleAnalytics";
 import { toast } from "@/lib/toast";
 import { TRIAL_OFFER } from "@/test/journeyScreens";
+import { nothingScrolledTo } from "@/test/onScreen";
 import {
   FREE_KEEPS,
   PRO_JOB_LINES,
@@ -242,7 +243,7 @@ describe("the trial offer at the end of setup", () => {
       screen.getByText(/Pro adapts your target after about two weeks/),
       screen.getByRole("radiogroup"),
       screen.getByText(FREE_KEEPS),
-      screen.getByRole("list", { name: "How your free trial works" }),
+      screen.getByRole("region", { name: "Key facts" }),
     ];
     for (const [i, el] of order.slice(1).entries())
       expect(
@@ -388,8 +389,8 @@ describe("the trial offer at the end of setup", () => {
     const footer = document.querySelector("footer")!;
     expect(footer).toHaveTextContent("7 days free, then £39.99 a year.");
     expect(footer).toHaveTextContent("Not now");
-    expect(footer).not.toHaveTextContent(/Renews automatically/);
-    expect(screen.getAllByText(/Renews automatically/)).toHaveLength(1);
+    expect(footer).not.toHaveTextContent(/Renews/);
+    expect(screen.getAllByText(/^Renews/)).toHaveLength(1);
     vi.unstubAllGlobals();
   });
 
@@ -433,6 +434,53 @@ describe("the trial offer at the end of setup", () => {
       "status"
     );
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  // UK law: the key facts are read before anything is bought, without a
+  // step buying does not need. The button stays in place, so it goes there.
+  describe("with the key facts still below the fold", () => {
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
+
+    it("the button takes you to them, and buys on the next tap", async () => {
+      phone();
+      h.startCheckout.mockResolvedValue({ kind: "cancelled" });
+      nothingScrolledTo();
+      show();
+      expect(
+        screen.queryByRole("button", { name: "Start free trial" })
+      ).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+      const facts = screen.getByRole("region", { name: "Key facts" });
+      expect(vi.mocked(facts.scrollIntoView).mock.instances).toEqual([facts]);
+      expect(screen.getByRole("heading", { name: "Key facts" })).toHaveFocus();
+      expect(h.startCheckout).not.toHaveBeenCalled();
+
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole("button", { name: "Start free trial" })
+        );
+      });
+      expect(h.startCheckout).toHaveBeenCalledTimes(1);
+    });
+
+    it("scrolling to their last line is enough", () => {
+      phone();
+      const { reach } = nothingScrolledTo();
+      show();
+      expect(screen.getByRole("button", { name: "Continue" })).toBeVisible();
+      reach(screen.getByText("14 days to change your mind:").parentElement!);
+      expect(
+        screen.getByRole("button", { name: "Start free trial" })
+      ).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    });
   });
 
   it("on the web build, renders with nothing to buy, and Not now still goes Home", async () => {

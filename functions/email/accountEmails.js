@@ -92,6 +92,23 @@ async function sendViaResend({
 // Also the transport for createReport's moderation alert (lib/reportAlert.js).
 exports.sendViaResend = sendViaResend;
 
+/** What Resend's refusal means for a send that carried an idempotency key
+ *  (the hourly emails, updateEmails.js and trialReminders.js). */
+function sendFailure(err) {
+  const status = err && err.status;
+  // The same key arrived before: the first went, or is going.
+  if (status === 409) return "sent";
+  // Too many a second, or the plan's day used up: stop, try next hour.
+  if (status === 429) return "stop";
+  // Refused for good (a bad address, a blocked recipient).
+  if (Number.isInteger(status) && status >= 400 && status < 500) {
+    return "failed";
+  }
+  // No answer, or Resend's own fault: try again with the same key.
+  return "retry";
+}
+exports.sendFailure = sendFailure;
+
 /**
  * Forgot-password entry point (auth pass, 2026-07). UNAUTHENTICATED by design
  * — the user is logged out. Mints a reset link via the Admin SDK (works for

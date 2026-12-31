@@ -33,6 +33,7 @@ import { AGE_YEARS } from "@/lib/bodyMetrics";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 import { HEALTH_CONSENT_COPY } from "@/lib/healthConsent";
 import { OFF_SEARCH_ORIGIN } from "@/lib/offSearch";
+import { TERMS_PRO_ID } from "@/lib/proKeyFacts";
 import {
   USAGE_ANALYTICS_NOTICE,
   USAGE_ANALYTICS_TURN_OFF,
@@ -1883,6 +1884,41 @@ describe("the Terms keep a UK consumer's rights", () => {
     const paid = section("4. Subscriptions", "5. Acceptable Use");
     expect(paid).toMatch(
       /In the UK, you can change your mind within 14 days of subscribing, of a free trial ending or of a yearly renewal, from Purchase History in your Apple Account\. After a trial or a renewal, Apple keeps the part of the price for the days you have had\./
+    );
+  });
+
+  it("says what the key facts beside a Pro button leave to it", () => {
+    // Annex B of the CMA's guidance: the detail behind the key facts, where
+    // their link lands.
+    expect(TERMS).toMatch(
+      new RegExp(`<h2 id="${TERMS_PRO_ID}"[^>]*>\\s*4\\. Subscriptions`)
+    );
+    const paid = section("4. Subscriptions", "5. Acceptable Use");
+    for (const claim of [
+      /the price includes any tax, and there is nothing else to pay for Pro/,
+      /starts as soon as the purchase goes through/,
+      /There is no minimum term beyond that period/,
+      /goes up, Apple tells you before you pay it/,
+      /from 1 January, to the end of 15 January/,
+      /A monthly renewal does not start a new 14 days/,
+      /Purchase History\. Choose your Tropos subscription, then Withdraw Transaction/,
+      /Apple pays you back within 14 days/,
+      /as described, fit for purpose and of satisfactory quality/,
+      /Section 14 says who we are and how to reach us/,
+    ])
+      expect(paid).toMatch(claim);
+    // The oldest iOS the app is built for.
+    expect(paid).toContain(
+      `needs iOS ${resolvedSetting("App", "Release", "IPHONEOS_DEPLOYMENT_TARGET")} or later`
+    );
+  });
+
+  it("the Privacy Policy names the emails about a subscription", () => {
+    expect(PRIVACY_PROSE).toMatch(
+      /Email you about your subscription: before a free trial ends, when it becomes a paid subscription or a yearly one renews \(in the UK, where you then have 14 days to cancel\), and when it is cancelled or refunded/
+    );
+    expect(PRIVACY_PROSE).toMatch(
+      /The currency, or your time zone if we don’t have one, tells us whether the UK’s 14 days to cancel are yours\./
     );
   });
 

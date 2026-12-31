@@ -35,7 +35,7 @@ const layout = lazyMod("./lib/updateEmailLayout");
 const { localHourInTz, localWeekdayInTz } = require("./lib/pushSchedule");
 const { localDateKeyInTz } = require("./lib/streakNudge");
 const { SECURITY_HEADERS } = require("./lib/publicPost");
-const { sendViaResend } = require("./email/accountEmails");
+const { sendViaResend, sendFailure } = require("./email/accountEmails");
 
 // Already provisioned and bound elsewhere (email/accountEmails.js);
 // defineSecret registers by name.
@@ -207,21 +207,6 @@ async function settleSend(db, uid, kind, key, outcome) {
       { merge: true }
     );
   });
-}
-
-/** What Resend's refusal means for the send. */
-function sendFailure(err) {
-  const status = err && err.status;
-  // The same key arrived before: the first went, or is going.
-  if (status === 409) return "sent";
-  // Too many a second, or the plan's day used up: stop, try next hour.
-  if (status === 429) return "stop";
-  // Refused for good (a bad address, a blocked recipient).
-  if (Number.isInteger(status) && status >= 400 && status < 500) {
-    return "failed";
-  }
-  // No answer, or Resend's own fault: try again with the same key.
-  return "retry";
 }
 
 /** The saved sessions and meals of `week`, and the plan's runs marked

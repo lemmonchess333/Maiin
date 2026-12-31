@@ -18,6 +18,7 @@
  *   - inline checkout error is visible
  */
 import { keepHyphens } from "@/utils/formatters";
+import { addDays } from "date-fns";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { formatDayMonth, formatWeekdayDayMonth } from "@/utils/formatters";
@@ -289,21 +290,16 @@ describe("Upgrade — CTA copy reflects selected plan", () => {
 
   it("disclosure flips between the yearly and monthly price with the selected plan", () => {
     renderPlans();
-    // Default yearly: what is charged, that it renews, and how to stop it.
-    expect(
-      screen.getByText(
-        "£39.99 a year. Renews automatically until cancelled. Cancel any time."
-      )
-    ).toBeTruthy();
+    // Default yearly: what is charged, then that it renews, with the rest.
+    const keyFacts = screen.getByRole("region", { name: "Key facts" });
+    expect(screen.getByText("£39.99 a year.")).toBeTruthy();
+    expect(keyFacts).toHaveTextContent("Renews: £39.99 every year until");
     const monthly = screen
       .getAllByRole("radio")
       .find((r) => r.textContent?.includes("Monthly"))!;
     fireEvent.click(monthly);
-    expect(
-      screen.getByText(
-        "£6.99 a month. Renews automatically until cancelled. Cancel any time."
-      )
-    ).toBeTruthy();
+    expect(screen.getByText("£6.99 a month.")).toBeTruthy();
+    expect(keyFacts).toHaveTextContent("Renews: £6.99 every month until");
   });
 });
 
@@ -443,7 +439,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(document.body).toHaveTextContent(
-      "Cancel at least 24 hours before the trial ends and you pay nothing."
+      `${formatWeekdayDayMonth(addDays(new Date(), 6))}: Last day to cancel and pay nothing, by the time of day you start.`
     );
   });
 
@@ -638,22 +634,20 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       name: "Start free trial",
     });
     const beneath = cta.nextElementSibling as HTMLElement;
-    expect(beneath.textContent).toBe(
-      "7 days free, then £39.99 a year. Renews automatically until cancelled. Cancel any time."
-    );
+    expect(beneath.textContent).toBe("7 days free, then £39.99 a year.");
     // As loud as the trial: the price line takes the button label's own
     // size and weight.
-    const priceLine = within(beneath).getByText(
-      "7 days free, then £39.99 a year."
-    );
     for (const cls of ["text-base", "font-semibold"]) {
       expect(cta.className).toContain(cls);
-      expect(priceLine.className).toContain(cls);
+      expect(beneath.className).toContain(cls);
     }
+    // The key facts are the last thing before the button.
+    const keyFacts = screen.getByRole("region", { name: "Key facts" });
+    expect(cta.previousElementSibling).toBe(keyFacts);
     expect(
-      screen.getByRole("list", { name: "How your free trial works" })
+      within(keyFacts).getByRole("list", { name: "How your free trial works" })
         .textContent
-    ).toContain("Day 7: Your subscription starts at £39.99 a year");
+    ).toContain("First payment, £39.99, unless you’ve cancelled.");
   });
 
   it("shows the price when the App Store says this Apple ID has had the trial", () => {
@@ -885,11 +879,9 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       )
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(
-      screen.getByText(
-        "£39.99 a year. Renews automatically until cancelled. Manage or cancel in your Apple Account subscriptions."
-      )
-    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Key facts" })).toHaveTextContent(
+      "To cancel: On your iPhone: Settings, your name, Subscriptions, Tropos."
+    );
     expect(screen.queryByText(/Apple ID/)).toBeNull();
   });
 });
@@ -918,7 +910,7 @@ describe("Upgrade — a storefront that does not charge in pounds", () => {
     expect(
       screen.getByRole("list", { name: "How your free trial works" })
         .textContent
-    ).toContain("$39.99 a year");
+    ).toContain("First payment, $39.99,");
     const cards = screen.getAllByRole("radio");
     expect(cards.map((c) => c.textContent)).toEqual([
       expect.stringContaining("$39.99/year"),

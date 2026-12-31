@@ -334,7 +334,7 @@ describe("the email", () => {
       "A Tropos server job needs a look: trialReminderSweep"
     );
     expect(email.text).toContain(
-      "trialReminderSweep, which emails people before their free trial is charged, failed on 4 September, 05:00 UTC."
+      "trialReminderSweep, which emails people about their Pro payments and cancellations, failed on 4 September, 05:00 UTC."
     );
     expect(email.html).toContain("trialReminderSweep, which emails people");
   });

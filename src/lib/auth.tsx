@@ -324,6 +324,10 @@ export interface RevenueCatRecord {
   willRenew?: boolean | null;
   /** RevenueCat's period type, lower case: "normal", "trial", "intro". */
   periodType?: string | null;
+  /** When this period began, and what it was paid in when the server knows.
+   *  Only the server reads them (functions/lib/subscriptionNotices.js). */
+  periodStartedAt?: string | null;
+  currencyCode?: string | null;
 }
 
 /** A free trial that becomes a paid subscription unless it is cancelled

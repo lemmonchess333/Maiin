@@ -71,6 +71,77 @@ describe("LegalPage", () => {
     expect(scrolled).toHaveBeenCalledOnce();
   });
 
+  describe("a link to one section", () => {
+    const open = (at: string) => {
+      const top = vi.fn();
+      const intoView = vi.fn(function (this: Element) {
+        return this.id;
+      });
+      vi.stubGlobal("scrollTo", top);
+      Element.prototype.scrollIntoView = intoView;
+      render(
+        <MemoryRouter initialEntries={[at]}>
+          <Routes>
+            <Route
+              path="/pro"
+              element={
+                <>
+                  <Link to="/terms#pro">Details</Link>
+                  <Link to="/terms#gone">Gone</Link>
+                </>
+              }
+            />
+            <Route
+              path="/terms"
+              element={
+                <LegalPage title="Terms" note="Last updated: today">
+                  <h2>1. First</h2>
+                  <h2 id="pro">2. Pro</h2>
+                  <Link to="/support">Support page</Link>
+                </LegalPage>
+              }
+            />
+            <Route
+              path="/support"
+              element={
+                <LegalPage title="Support" note="We read every email">
+                  <p>Report something</p>
+                </LegalPage>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      );
+      return { top, intoView };
+    };
+
+    it("opens at its heading, not the top, and leaves Back alone", () => {
+      const { top, intoView } = open("/pro");
+      fireEvent.click(screen.getByRole("link", { name: "Details" }));
+      expect(screen.getByRole("heading", { name: "2. Pro" })).toHaveFocus();
+      expect(intoView).toHaveReturnedWith("pro");
+      expect(top).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("link", { name: "Support page" }));
+      intoView.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(screen.getByRole("heading", { name: "2. Pro" })).toBeVisible();
+      expect(intoView).not.toHaveBeenCalled();
+    });
+
+    it("does so as the first page of a visit", () => {
+      const { intoView } = open("/terms#pro");
+      expect(intoView).toHaveReturnedWith("pro");
+    });
+
+    it("opens at the top when the page has no such section", () => {
+      const { top, intoView } = open("/pro");
+      fireEvent.click(screen.getByRole("link", { name: "Gone" }));
+      expect(screen.getByRole("heading", { name: "Terms" })).toBeVisible();
+      expect(intoView).not.toHaveBeenCalled();
+      expect(top).toHaveBeenCalledExactlyOnceWith(0, 0);
+    });
+  });
+
   it("has no list on a page that is one screen long", () => {
     show(false);
     expect(screen.queryByText("Contents")).not.toBeInTheDocument();

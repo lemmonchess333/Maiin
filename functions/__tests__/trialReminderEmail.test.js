@@ -14,10 +14,8 @@ import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const {
-  buildTrialReminderEmail,
-  escapeHtml,
-} = require("../lib/trialReminderEmail");
+const { buildTrialReminderEmail } = require("../lib/trialReminderEmail");
+const { escapeHtml } = require("../lib/billingEmail");
 const tr = require("../lib/trialReminder");
 
 const DAY = 86_400_000;

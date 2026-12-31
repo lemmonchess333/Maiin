@@ -31,6 +31,7 @@
 
 const crypto = require("crypto");
 const trialReminder = require("./trialReminder");
+const subscriptionNotices = require("./subscriptionNotices");
 const {
   resolveSubscriptionUpdate,
   SOURCE_IOS_IAP,
@@ -150,7 +151,24 @@ function readEntitlement(response) {
   }
   const entitlement = subscriber.entitlements && subscriber.entitlements[ENTITLEMENT_ID];
   if (!entitlement || typeof entitlement !== "object") {
-    return { present: false, active: false, expiresAtMs: null, productId: null, store: null, sandbox: false, syncedAtMs, trial: null, purchaseAtMs: null, periodType: null, ownershipType: null, willRenew: null };
+    return {
+      present: false,
+      active: false,
+      expiresAtMs: null,
+      productId: null,
+      store: null,
+      sandbox: false,
+      syncedAtMs,
+      trial: null,
+      purchaseAtMs: null,
+      periodType: null,
+      ownershipType: null,
+      willRenew: null,
+      unsubscribedAtMs: null,
+      refundedAtMs: null,
+      billingIssueAtMs: null,
+      currencyCode: null,
+    };
   }
   if (!("expires_date" in entitlement)) {
     throw new RevenueCatResponseError("entitlement has no expires_date");
@@ -186,7 +204,18 @@ function readEntitlement(response) {
     // Renewal is off once RevenueCat has seen the person turn it off. Null
     // when there is no purchase to read it from.
     willRenew: purchase ? purchase.unsubscribe_detected_at == null : null,
+    // What the two emails after a purchase turn on (lib/subscriptionNotices.js).
+    unsubscribedAtMs: softDateMs(purchase?.unsubscribe_detected_at),
+    refundedAtMs: softDateMs(purchase?.refunded_at),
+    billingIssueAtMs: softDateMs(purchase?.billing_issues_detected_at),
+    // RevenueCat's documentation of this response lists no price. Its SDKs
+    // read one from it, so it is taken when it comes and never relied on.
+    currencyCode: readCurrency(purchase?.price?.currency),
   };
+}
+
+function readCurrency(value) {
+  return typeof value === "string" && /^[A-Z]{3}$/.test(value) ? value : null;
 }
 
 /** A date RevenueCat may or may not have sent, read without throwing. */
@@ -249,10 +278,15 @@ function revenueCatOwnsPro(userData) {
  * `subscriptionTrial` (lib/trialReminder.js) rides on the same write: the
  * trial a granted entitlement is in, or null once there is none. It is left
  * out when it has not changed, so a sync that changes nothing about the
- * trial does not rewrite it.
+ * trial does not rewrite it. `subscriptionNotices` (lib/subscriptionNotices.js),
+ * the emails owed after a renewal or a cancellation, rides on it the same way.
  */
 function planEntitlementWrite(userData, entitlement, { sandboxAllowed = false, reportedPrice = null } = {}) {
-  const plan = planEntitlementBase(userData, entitlement, { sandboxAllowed });
+  const currencyCode = currencyFor(userData, entitlement, reportedPrice);
+  const plan = planEntitlementBase(userData, entitlement, {
+    sandboxAllowed,
+    currencyCode,
+  });
   if (plan.result === "stale") return withLatePrice(plan, userData, reportedPrice);
   if (!plan.write) return plan;
   const trial =
@@ -273,15 +307,47 @@ function planEntitlementWrite(userData, entitlement, { sandboxAllowed = false, r
     (plan.result === "granted" || plan.result === "revoked") &&
     (entitlement.trial != null || entitlement.periodType === "trial") &&
     userData.hasUsedTrial !== true;
-  if (!trialChanged && !observedTrial) return plan;
+  const notices = subscriptionNotices.planNotices({
+    stored: userData.subscriptionNotices,
+    previous: userData.revenueCat,
+    entitlement,
+    result: plan.result,
+    sandboxRefused: plan.sandboxRefused === true,
+    currencyCode,
+    timeZone: userData.timezone,
+  });
+  const noticesChanged =
+    notices !== undefined &&
+    !subscriptionNotices.sameNotices(userData.subscriptionNotices, notices);
+  if (!trialChanged && !observedTrial && !noticesChanged) return plan;
   return {
     ...plan,
     write: {
       ...plan.write,
       ...(trialChanged ? { subscriptionTrial: trial } : {}),
       ...(observedTrial ? { hasUsedTrial: true } : {}),
+      ...(noticesChanged ? { subscriptionNotices: notices } : {}),
     },
   };
+}
+
+/**
+ * What this person pays in, or null when nothing has said. RevenueCat's own
+ * word first, then the price the app sold the plan at: this sync's, the one
+ * kept with the trial (which goes when the trial converts, so it is copied
+ * here before it does), or the last snapshot's for the same store.
+ */
+function currencyFor(userData, entitlement, reportedPrice) {
+  if (entitlement.currencyCode) return entitlement.currencyCode;
+  if (reportedPrice && reportedPrice.productId === entitlement.productId)
+    return reportedPrice.currencyCode;
+  const trial = userData.subscriptionTrial;
+  if (trial && trial.price && trial.store === entitlement.store)
+    return trial.price.currencyCode;
+  const last = userData.revenueCat;
+  return last && last.store === entitlement.store
+    ? (last.currencyCode ?? null)
+    : null;
 }
 
 /**
@@ -291,8 +357,24 @@ function planEntitlementWrite(userData, entitlement, { sandboxAllowed = false, r
  * there is, so it goes onto the stored trial when the product matches.
  */
 function withLatePrice(plan, userData, reportedPrice) {
+  if (!reportedPrice) return plan;
+  // A plan bought without a trial has no trial record to carry the price,
+  // so its currency goes straight onto the snapshot's own.
+  const record = userData.revenueCat;
+  if (
+    record.productId === reportedPrice.productId &&
+    !record.currencyCode &&
+    !userData.subscriptionTrial
+  ) {
+    return {
+      ...plan,
+      write: {
+        revenueCat: { ...record, currencyCode: reportedPrice.currencyCode },
+      },
+    };
+  }
   const stored = userData.subscriptionTrial;
-  if (!reportedPrice || !stored || stored.productId !== reportedPrice.productId) return plan;
+  if (!stored || stored.productId !== reportedPrice.productId) return plan;
   const endsAtMs = Date.parse(stored.endsAt);
   if (!Number.isFinite(endsAtMs)) return plan;
   const startedAtMs = Date.parse(stored.startedAt);
@@ -312,7 +394,11 @@ function withLatePrice(plan, userData, reportedPrice) {
   return { ...plan, write: { subscriptionTrial: trial } };
 }
 
-function planEntitlementBase(userData, entitlement, { sandboxAllowed }) {
+function planEntitlementBase(
+  userData,
+  entitlement,
+  { sandboxAllowed, currencyCode }
+) {
   const stored = userData.revenueCat;
   if (stored && Number(stored.syncedAtMs) > entitlement.syncedAtMs) {
     return { write: null, result: "stale" };
@@ -349,6 +435,14 @@ function planEntitlementBase(userData, entitlement, { sandboxAllowed }) {
     period: entitlement.productId ? trialReminder.periodFor(entitlement.productId) : null,
     willRenew: entitlement.willRenew ?? null,
     periodType: entitlement.periodType ?? null,
+    // When this period began and what it was paid in: how the next snapshot
+    // tells a renewal from the same period read again, and whether the
+    // buyer has the UK's 14 days (lib/subscriptionNotices.js).
+    periodStartedAt:
+      entitlement.purchaseAtMs === null
+        ? null
+        : new Date(entitlement.purchaseAtMs).toISOString(),
+    currencyCode,
   };
 
   // A lifetime purchase is never touched by a subscription snapshot, the

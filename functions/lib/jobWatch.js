@@ -33,7 +33,7 @@ const WATCHED_JOBS = {
     gapHours: 1,
   },
   trialReminderSweep: {
-    does: "emails people before their free trial is charged",
+    does: "emails people about their Pro payments and cancellations",
     gapHours: 1,
   },
   hourlyEmailSweep: {

@@ -256,6 +256,16 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   { field: "stripeCustomerId", sanitized: false, serverGuarded: true },
   { field: "stripeSubscriptionId", sanitized: false, serverGuarded: true },
   { field: "subscriptionExpiresAt", sanitized: false, serverGuarded: true },
+  // The emails owed after a purchase: the UK's 14 days to cancel and the
+  // confirmation of a cancellation, planned by the RevenueCat sync and
+  // marked by the hourly sweep (functions/lib/subscriptionNotices.js). A
+  // client that could write it could send itself either, or stop them.
+  {
+    field: "subscriptionNotices",
+    sanitized: false,
+    serverOnly: true,
+    undeclared: "emails the server owes after a purchase; the app never reads",
+  },
   { field: "subscriptionSource", sanitized: false, serverOnly: true },
   { field: "subscriptionTier", sanitized: false, serverGuarded: true },
   // The free trial a purchase is in, written by the RevenueCat sync

@@ -18,9 +18,9 @@
  *   those on every purchase surface, and this beat is one.
  *
  *   Beat 2 — plans.  The monthly / yearly picker (`PlanPicker`, shared
- *   with ProModal so the two cannot drift), the honest trial timeline,
- *   the CTA with the price directly beneath it (`RenewalDisclosure`),
- *   Restore, legal.
+ *   with ProModal so the two cannot drift), the key facts with the
+ *   trial's days by date (`KeyFacts`), the CTA with the price directly
+ *   beneath it (`RenewalDisclosure`), Restore, legal.
  *
  * Entry points, read from `?from=`: onboarding's save lands here with
  * `state.next` = Home (FV1; it was the first activity), and "Continue
@@ -80,7 +80,6 @@ import { useProCheckout } from "@/hooks/useProCheckout";
 import TrialDetails from "@/components/TrialDetails";
 import { runningTrial } from "@/lib/subscriptionTrial";
 import { storePlanLine } from "@/lib/storeSubscription";
-import TrialTimeline from "@/components/TrialTimeline";
 import { useProPlanPrices } from "@/hooks/useProPlanPrices";
 import {
   offersTrial,
@@ -96,6 +95,7 @@ import IconButton from "@/components/ui/IconButton";
 import BackButton from "@/components/ui/BackButton";
 import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
+import KeyFacts from "@/components/paywall/KeyFacts";
 import PlanPicker from "@/components/paywall/PlanPicker";
 import RenewalDisclosure from "@/components/paywall/RenewalDisclosure";
 import ProJobLead from "@/components/paywall/ProJobLead";
@@ -784,7 +784,7 @@ export default function Upgrade() {
             </h1>
             <p className="text-sm text-muted-foreground">
               {withTrial
-                ? `${TRIAL_DAYS} days free on either plan. Cancel at least 24 hours before the trial ends and you pay nothing.`
+                ? `${TRIAL_DAYS} days free on either plan.`
                 : "Both plans include everything in Pro."}
             </p>
           </div>
@@ -812,8 +812,9 @@ export default function Upgrade() {
           ) : null}
           {noticeBox}
 
-          {/* Sub1a trial transparency — what actually happens, before the ask. */}
-          {withTrial ? <TrialTimeline plan={selected} /> : null}
+          {/* What it costs, when, and how to stop it: the facts UK law wants
+              together by the button, and what the trial does by date. */}
+          <KeyFacts plan={selected} platform={platform} withTrial={withTrial} />
 
           {/* Direct purchase CTA — never opens another modal. The screen's
               one full-width filled button, so neutral (DS4 call 1a). */}
@@ -839,12 +840,8 @@ export default function Upgrade() {
           </Button>
 
           {/* Directly beneath the button: what it charges, after the trial
-              when there is one, and that it renews. */}
-          <RenewalDisclosure
-            plan={selected}
-            platform={platform}
-            withTrial={withTrial}
-          />
+              when there is one. */}
+          <RenewalDisclosure plan={selected} withTrial={withTrial} />
 
           {footer}
 
