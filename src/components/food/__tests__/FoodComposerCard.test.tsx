@@ -508,9 +508,7 @@ describe("FoodComposerCard: the list, for someone who cannot see it", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
-  afterEach(() => {
-    restoreRealTimers();
-  });
+  afterEach(restoreRealTimers);
 
   const match = (name: string) => ({
     name,

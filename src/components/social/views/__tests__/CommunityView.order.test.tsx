@@ -204,7 +204,7 @@ const filledButtons = () =>
     .map((b) => b.getAttribute("aria-label") ?? b.textContent);
 
 describe("the Together page's order", () => {
-  it("is Discover, then This week, then Circles", async () => {
+  it("is Discover, This week, Circles, then Challenges", async () => {
     circlesHook.circles = [circle("c1", "Sunday long runs", 3)];
     seedFirestore({
       [`challenges/${MONTH_ID}/participants/me`]: {
@@ -224,7 +224,7 @@ describe("the Together page's order", () => {
     await openTogether();
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((el) => el.textContent)
-    ).toEqual(["Discover", "This week", "Circles"]);
+    ).toEqual(["Discover", "This week", "Circles", "Challenges"]);
 
     const week = screen.getByRole("region", { name: "This week" });
     const weekly = within(week).getByRole("button", {
@@ -426,7 +426,7 @@ describe("on a new Tropos (App1 Q6)", () => {
     await openTogether();
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((el) => el.textContent)
-    ).toEqual(["Discover", "This week", "Circles"]);
+    ).toEqual(["Discover", "This week", "Circles", "Challenges"]);
     // The weekly challenge, no one in it yet: under its name.
     const band = document.querySelector(
       "[data-challenge-medal-band]"

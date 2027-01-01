@@ -393,4 +393,24 @@ describe("SpacePostCard — reading order", () => {
       ).toBeTruthy();
     }
   });
+
+  it("keeps the Space's line out of the author's row", () => {
+    // A third line beside the picture centred the picture and the menu
+    // below the name (1 January 2027).
+    render(
+      <SpacePostCard
+        spaceId="runners"
+        postId="p1"
+        post={makePost()}
+        onRemoved={() => {}}
+        spaceContext={<span>Runners</span>}
+      />
+    );
+    const row = screen.getByRole("heading", { name: "Priya S." }).parentElement!
+      .parentElement!.parentElement!;
+    expect(row).toContainElement(
+      screen.getByRole("button", { name: "Post options" })
+    );
+    expect(row).not.toContainElement(screen.getByText("Runners"));
+  });
 });

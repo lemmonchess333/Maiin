@@ -95,7 +95,7 @@ export interface RecapBest {
   best: WeekBest;
   /** The old best's share of the new one, 0 to 1, for a bar to scale. A
    *  time is the other way up: the faster the new one, the shorter the
-   *  old one's bar. Null for a best with nothing before it. */
+   *  old one's bar. Null for a best with nothing to measure it against. */
   was: number | null;
 }
 
@@ -129,7 +129,9 @@ function liftGain(best: Extract<WeekBest, { exerciseName: string }>): number {
 /**
  * The recap of a period, from its own sessions and the ones before it.
  * `earlierWorkouts` and `earlierRuns` are the bests' baseline, and hold
- * the month before.
+ * the month before. A lift or a distance with nothing in them is measured
+ * from where it began inside the period, or a first year's best moment is
+ * whichever lift was logged first.
  */
 export function buildTrainingRecap(
   period: RecapPeriod,
@@ -175,7 +177,9 @@ export function buildTrainingRecap(
       .filter((w) => w.exercises.length > 0);
   const found: (RecapBest & { gain: number })[] = [];
   for (const name of names) {
-    const { best } = weekNewBests(only(earlier, name), only(workouts, name));
+    const { best } = weekNewBests(only(earlier, name), only(workouts, name), {
+      fromFirst: true,
+    });
     if (!best) continue;
     const gain = liftGain(best);
     found.push({
@@ -185,7 +189,9 @@ export function buildTrainingRecap(
       was: best.previous ? Math.min(1, 1 / (1 + gain)) : null,
     });
   }
-  const runBests = weekNewRunBests(input.earlierRuns, input.runs);
+  const runBests = weekNewRunBests(input.earlierRuns, input.runs, {
+    fromFirst: true,
+  });
   if (runBests.best) {
     found.push({
       key: "run",
