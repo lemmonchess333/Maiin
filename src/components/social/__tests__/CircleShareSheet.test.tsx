@@ -39,6 +39,9 @@ vi.mock("react-router-dom", async () => {
   return { ...actual, useNavigate: () => navigateMock };
 });
 
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({ profile: { uid: "me", displayName: "Sam" } }),
+}));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 const restriction = vi.hoisted(() => ({ isRestricted: false, loading: false }));
 vi.mock("@/hooks/useRestrictedStatus", () => ({
@@ -120,7 +123,7 @@ describe("no circles", () => {
       )
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /share to circle/i })
+      screen.queryByRole("button", { name: /^Share (to circle|with )/i })
     ).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /open together/i }));
@@ -156,19 +159,25 @@ describe("with circles", () => {
     mockUseGoalSpaces.mockReturnValue(hook);
     renderSheet();
 
+    expect(screen.getByText("What Active Block will see")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
     // First ACTIVE circle preselected, not merely the first circle.
     expect(
       screen.getByRole("radio", { name: /active block/i })
     ).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /ended block/i })).toBeDisabled();
     expect(screen.getByRole("radio", { name: /ended block/i })).toHaveAttribute(
       "aria-checked",
       "false"
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Add a note" }));
     fireEvent.change(screen.getByLabelText("Note"), {
       target: { value: "Felt strong today" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /share to circle/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Share with Active Block" })
+    );
 
     await waitFor(() => expect(hook.publishEvent).toHaveBeenCalledTimes(1));
     expect(hook.publishEvent).toHaveBeenCalledWith(
@@ -184,12 +193,82 @@ describe("with circles", () => {
     );
   });
 
+  it("changes the preview and recipient together without adding any stats", async () => {
+    const hook = hookValue({
+      circles: [summary("one", "Hear", true), summary("two", "Squad", true)],
+    });
+    mockUseGoalSpaces.mockReturnValue(hook);
+    renderSheet();
+    expect(screen.getByText("Your workout stats stay private.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Add a note" }));
+    fireEvent.change(screen.getByLabelText("Note"), {
+      target: { value: " Good day " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Squad/ }));
+    expect(screen.getByText("What Squad will see")).toBeVisible();
+    expect(screen.getByText("Good day")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Share with Hear" })
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Share with Squad" }));
+    await waitFor(() =>
+      expect(hook.publishEvent).toHaveBeenCalledWith(
+        "two",
+        "session_completed",
+        "Good day"
+      )
+    );
+  });
+
+  it("requires a fresh choice if the selected circle is no longer available", () => {
+    mockUseGoalSpaces.mockReturnValue(
+      hookValue({
+        circles: [summary("one", "Hear", true), summary("two", "Squad", true)],
+      })
+    );
+    const sheet = (
+      <MemoryRouter>
+        <CircleShareSheet uid="me" onOpenChange={vi.fn()} open />
+      </MemoryRouter>
+    );
+    const { rerender } = render(sheet);
+    expect(screen.getByText("What Hear will see")).toBeVisible();
+    mockUseGoalSpaces.mockReturnValue(
+      hookValue({ circles: [summary("two", "Squad", true)] })
+    );
+    rerender(
+      <MemoryRouter>
+        <CircleShareSheet uid="me" onOpenChange={vi.fn()} open />
+      </MemoryRouter>
+    );
+    expect(
+      screen.getByRole("button", { name: "Share to circle" })
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: /Squad/ }));
+    expect(
+      screen.getByRole("button", { name: "Share with Squad" })
+    ).toBeEnabled();
+  });
+
+  it("does not send a completion to an ended circle", () => {
+    const hook = hookValue({ circles: [summary("ended", "Autumn", false)] });
+    mockUseGoalSpaces.mockReturnValue(hook);
+    renderSheet();
+    expect(screen.getByText(/can’t receive new posts/)).toBeVisible();
+    const share = screen.getByRole("button", { name: "Share with Autumn" });
+    expect(share).toBeDisabled();
+    fireEvent.click(share);
+    expect(hook.publishEvent).not.toHaveBeenCalled();
+  });
+
   it("the note is optional — sharing without typing passes undefined", async () => {
     const hook = hookValue({ circles: [summary("c1", "Block", true)] });
     mockUseGoalSpaces.mockReturnValue(hook);
     renderSheet();
 
-    fireEvent.click(screen.getByRole("button", { name: /share to circle/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Share with Block" }));
 
     await waitFor(() => expect(hook.publishEvent).toHaveBeenCalledTimes(1));
     expect(hook.publishEvent).toHaveBeenCalledWith(
@@ -204,10 +283,11 @@ describe("with circles", () => {
     mockUseGoalSpaces.mockReturnValue(hook);
     renderSheet();
 
+    fireEvent.click(screen.getByRole("button", { name: "Add a note" }));
     fireEvent.change(screen.getByLabelText("Note"), {
       target: { value: "Sieg heil" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /share to circle/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Share with Block" }));
 
     expect(hook.publishEvent).not.toHaveBeenCalled();
     expect(toastError).toHaveBeenCalledWith(
@@ -229,17 +309,18 @@ describe("with circles", () => {
       </MemoryRouter>
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Add a note" }));
     fireEvent.change(screen.getByLabelText("Note"), {
       target: { value: "Retry me" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /share to circle/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Share with Block" }));
 
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     // Never closed; state preserved for the retry.
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Note")).toHaveValue("Retry me");
     expect(
-      screen.getByRole("button", { name: /share to circle/i })
+      screen.getByRole("button", { name: "Share with Block" })
     ).toBeInTheDocument();
   });
 });
@@ -255,7 +336,7 @@ describe("a restricted account (S4e)", () => {
     mockUseGoalSpaces.mockReturnValue(hook);
     renderSheet();
     expect(screen.getByText("Your account is restricted")).toBeInTheDocument();
-    const share = screen.getByRole("button", { name: /share to circle/i });
+    const share = screen.getByRole("button", { name: "Share with Squad" });
     expect(share).toBeDisabled();
     fireEvent.click(share);
     expect(hook.publishEvent).not.toHaveBeenCalled();

@@ -55,7 +55,7 @@ vi.mock("@/hooks/useRestrictedStatus", () => ({
   useRestrictedStatus: () => restriction,
 }));
 vi.mock("@/lib/toast", () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
 }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
@@ -75,6 +75,8 @@ vi.mock("@/hooks/useEmailVerificationGate", () => ({
   }),
 }));
 
+import { MemoryRouter, useLocation } from "react-router-dom";
+import FeedSpaceComposer from "../FeedSpaceComposer";
 import SpacePostComposer from "../SpacePostComposer";
 import { toast } from "@/lib/toast";
 import { PhotoRefusedError, PHOTO_REFUSED_MESSAGE } from "@/lib/photoScreen";
@@ -177,7 +179,9 @@ const type = (text: string) =>
     target: { value: text },
   });
 const post = () =>
-  fireEvent.click(screen.getByRole("button", { name: "Post to space" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Post to Women's Running" })
+  );
 
 /** Types a body, posts, and returns the post sent. */
 async function postAndRead(): Promise<Record<string, unknown>> {
@@ -200,6 +204,97 @@ describe("SpacePostComposer — a run's route", () => {
     kind: "run",
     run: { ...(RUN as { run: object }).run, routePreview: ROUTE },
   } as RecentSession;
+
+  it("can post just the run stats without a route", async () => {
+    renderComposer({ sessions: [ROUTED_RUN], attachLatest: true });
+    expect(screen.getByText("Start and finish hidden")).toBeVisible();
+    const toggle = screen.getByRole("switch", { name: "Include route" });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(toggle).not.toBeChecked();
+    expect(screen.queryByRole("img", { name: "Run route map" })).toBeNull();
+    const post = await postAndRead();
+    expect(post.activity).toMatchObject({
+      type: "run",
+      distance: 10000,
+      duration: 3521,
+    });
+    expect(post.activity).not.toHaveProperty("routePreview");
+    expect(post.activity).not.toHaveProperty("routeEnds");
+  });
+
+  it("respects removing the route from a retry and never writes the location fields", async () => {
+    server.publish.mockRejectedValueOnce(
+      Object.assign(new Error("offline"), { code: "functions/unavailable" })
+    );
+    renderComposer({ sessions: [ROUTED_RUN], attachLatest: true });
+    type("Morning loop");
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("switch", { name: "Include route" }));
+    post();
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [first, second] = sent();
+    expect(first.activity).toHaveProperty("routePreview");
+    expect(second.activity).not.toHaveProperty("routePreview");
+    expect(second.activity).not.toHaveProperty("routeEnds");
+    expect(second.postId).toBe(first.postId);
+  });
+
+  it("a committed run with a lost reply stays one post when the retry omits the route", async () => {
+    // Model the server transaction. A repeat returns the existing post unchanged.
+    vi.mocked(toast.error).mockReturnValueOnce("first-post");
+    const saved = new Map<string, Record<string, unknown>>();
+    server.publish.mockImplementation(async (_name, data) => {
+      const key = data.spaceId + "/" + data.postId;
+      if (saved.has(key))
+        return { data: { postId: data.postId, repeated: true } };
+      saved.set(key, data);
+      if (saved.size === 1)
+        throw Object.assign(new Error("Reply lost"), {
+          code: "functions/unavailable",
+        });
+      return { data: { postId: data.postId, repeated: false } };
+    });
+    const onPosted = vi.fn();
+    render(
+      <MemoryRouter>
+        <SpacePostComposer
+          spaceId="womens-running"
+          open
+          onOpenChange={() => {}}
+          onPosted={onPosted}
+          sessions={[ROUTED_RUN]}
+          attachLatest
+        />
+      </MemoryRouter>
+    );
+    type("Morning loop");
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("switch", { name: "Include route" }));
+    type("Morning loop without a map");
+    post();
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(saved.size).toBe(1);
+    expect(toast.dismiss).toHaveBeenCalledWith("first-post");
+    const [first, second] = sent();
+    expect(second.postId).toBe(first.postId);
+    expect(second.activity).not.toHaveProperty("routePreview");
+    expect(second.activity).not.toHaveProperty("routeEnds");
+    expect([...saved.values()][0].activity).toHaveProperty("routePreview");
+    const link = await screen.findByRole("link", {
+      name: "View original post",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      "/space/womens-running/post/" + first.postId
+    );
+    expect(screen.getByText(/Delete post/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Post to/ })).toBeNull();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(onPosted).not.toHaveBeenCalled();
+  });
 
   function routeOf(post: Record<string, unknown>) {
     return (post.activity as { routePreview?: { lat: number }[] })
@@ -277,7 +372,14 @@ describe("SpacePostComposer — a run's route", () => {
     // zone is set.
     setSnapshotMetadata("users/viewer/privacyZones", { fromCache: true });
     renderComposer({ sessions: [ROUTED_RUN], attachLatest: true });
-    expect(screen.getByText(ROUTE_WITHHELD_NOTE)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Checking route privacy. If you post now, the route stays private."
+      )
+    ).toBeVisible();
+    expect(screen.queryByText(ROUTE_WITHHELD_NOTE)).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Include route" })).toBeNull();
+    expect(screen.queryByRole("img", { name: "Run route map" })).toBeNull();
 
     const post = await postAndRead();
     expect(post.activity).toMatchObject({ type: "run", distance: 10000 });
@@ -315,8 +417,8 @@ describe("SpacePostComposer — a post that does not go up", () => {
       "Too many posts. Try again in a few minutes.",
       "Too many posts. Try again in a few minutes.",
     ],
-    ["unavailable", "UNAVAILABLE", "Couldn’t post. Try again."],
-    ["internal", "INTERNAL", "Couldn’t post. Try again."],
+    ["unavailable", "UNAVAILABLE", "Couldn’t confirm your post."],
+    ["internal", "INTERNAL", "Couldn’t confirm your post."],
   ])("%s: says %s", async (code, message, shown) => {
     refuse(code, message);
     renderComposer({ sessions: [] });
@@ -340,7 +442,7 @@ describe("SpacePostComposer — a post that does not go up", () => {
     );
   });
 
-  it("tries the same words as the same post, and changed words as a new one", async () => {
+  it("keeps an unanswered post ID even after changing the words", async () => {
     refuse("unavailable");
     refuse("unavailable");
     renderComposer({ sessions: [] });
@@ -355,7 +457,7 @@ describe("SpacePostComposer — a post that does not go up", () => {
     const ids = sent().map((p) => p.postId);
     expect(ids[0]).toBeTruthy();
     expect(ids[1]).toBe(ids[0]);
-    expect(ids[2]).not.toBe(ids[0]);
+    expect(ids[2]).toBe(ids[0]);
   });
 
   it("tries a run cut by a privacy zone as the same post, however the cut falls", async () => {
@@ -543,6 +645,173 @@ describe("SpacePostComposer — editing a post", () => {
   });
 });
 
+const recent = vi.hoisted(() => vi.fn(() => [] as RecentSession[]));
+vi.mock("../useRecentSessions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../useRecentSessions")>()),
+  useRecentSessions: recent,
+}));
+
+describe("Posting from the joined Spaces feed", () => {
+  function Location() {
+    const { pathname, search } = useLocation();
+    return (
+      <output>
+        {pathname}
+        {search}
+      </output>
+    );
+  }
+  const feed = (ids: string[], refresh = vi.fn(async () => {})) => (
+    <MemoryRouter>
+      <FeedSpaceComposer ids={ids} onRefresh={refresh} />
+      <Location />
+    </MemoryRouter>
+  );
+  it("does not load sessions while browsing and never retargets a draft after a membership change", async () => {
+    recent.mockClear();
+    const refresh = vi.fn(async () => {});
+    const { rerender } = render(feed(["womens-running", "runners"], refresh));
+    expect(recent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Write a post…/ }));
+    expect(screen.getByText("Visible to everyone on Tropos")).toBeVisible();
+    expect(recent).toHaveBeenCalled();
+    type("Morning loop.");
+    const choose = () =>
+      screen.getByRole("combobox", { name: "Post destination" });
+    expect(choose()).toHaveValue("");
+    expect(
+      screen.getByRole("button", { name: "Choose a Space" })
+    ).toBeDisabled();
+    fireEvent.change(choose(), { target: { value: "runners" } });
+    expect(
+      screen.getByRole("button", { name: "Post to Runners" })
+    ).toBeEnabled();
+    rerender(feed(["womens-running"], refresh));
+    expect(choose()).toHaveValue("");
+    expect(
+      screen.getByRole("button", { name: "Choose a Space" })
+    ).toBeDisabled();
+    expect(screen.getByLabelText("Post body")).toHaveValue("Morning loop.");
+    fireEvent.change(choose(), { target: { value: "womens-running" } });
+    post();
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(sent()).toMatchObject([
+      { spaceId: "womens-running", body: "Morning loop." },
+    ]);
+    expect(sent()[0]).not.toHaveProperty("activity");
+  });
+  it("holds the original Space through timeouts, refusals and membership changes", async () => {
+    server.publish
+      .mockRejectedValueOnce({ code: "functions/deadline-exceeded" })
+      .mockRejectedValueOnce({ code: "functions/resource-exhausted" });
+    const { rerender } = render(feed(["womens-running", "runners"]));
+    fireEvent.click(screen.getByRole("button", { name: /Write a post…/ }));
+    const choose = () => screen.getByLabelText("Post destination");
+    fireEvent.change(choose(), { target: { value: "womens-running" } });
+    type("Hello");
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(choose()).toBeDisabled();
+    expect(screen.getByText(/may already be visible/)).toBeVisible();
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    expect(choose()).toBeDisabled();
+    rerender(feed(["runners"]));
+    expect(
+      screen.getByRole("button", { name: "Choose a Space" })
+    ).toBeDisabled();
+    rerender(feed(["womens-running", "runners"]));
+    post();
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(new Set(sent().map((p) => p.postId)).size).toBe(1);
+    expect(sent().every((p) => p.spaceId === "womens-running")).toBe(true);
+  });
+
+  it("keeps the destination editable after a definite first refusal", async () => {
+    server.publish.mockRejectedValueOnce({
+      code: "functions/failed-precondition",
+    });
+    render(feed(["womens-running", "runners"]));
+    fireEvent.click(screen.getByRole("button", { name: /Write a post…/ }));
+    const choose = screen.getByLabelText("Post destination");
+    fireEvent.change(choose, { target: { value: "womens-running" } });
+    type("Morning miles");
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(choose).toBeEnabled();
+    fireEvent.change(choose, { target: { value: "runners" } });
+    expect(
+      screen.getByRole("button", { name: "Post to Runners" })
+    ).toBeEnabled();
+  });
+
+  it("opens the picker without attaching a session until selected, and opens the destination beyond the feed limit", async () => {
+    recent.mockReturnValue([WORKOUT]);
+    const refresh = vi.fn(async () => {});
+    render(
+      feed(
+        ["runners", "lifters", "a", "b", "c", "d", "womens-running"],
+        refresh
+      )
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Write a post with a session" })
+    );
+    expect(
+      screen.queryByRole("button", { name: "Remove attached session" })
+    ).toBeNull();
+    fireEvent.click(screen.getByText("Bench Press"));
+    expect(screen.getByText("kg volume")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Post destination"), {
+      target: { value: "womens-running" },
+    });
+    await postAndRead();
+    await screen.findByText("/space/womens-running?view=posts");
+    expect(refresh).not.toHaveBeenCalled();
+    expect(sent()[0].activity).toMatchObject({
+      exerciseCount: 1,
+      leadExerciseId: "bench-press",
+    });
+    recent.mockReturnValue([]);
+  });
+  it("opens with the photo selected from the feed and releases its preview on removal", () => {
+    const revoke = vi.fn();
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: () => "blob:photo",
+      revokeObjectURL: revoke,
+    });
+    try {
+      const { container } = render(feed(["womens-running"]));
+      const picker = container.querySelector('input[type="file"]')!;
+      const click = vi.spyOn(picker as HTMLInputElement, "click");
+      fireEvent.click(
+        screen.getByRole("button", { name: "Write a post with a photo" })
+      );
+      expect(click).toHaveBeenCalledOnce();
+      fireEvent.change(picker, {
+        target: {
+          files: [new File(["jpeg"], "test.jpg", { type: "image/jpeg" })],
+        },
+      });
+      expect(screen.getByAltText("Attachment preview")).toHaveAttribute(
+        "src",
+        "blob:photo"
+      );
+      expect(screen.queryByLabelText("Post destination")).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Post to Women's Running" })
+      ).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+      expect(revoke).toHaveBeenCalledWith("blob:photo");
+      expect(screen.queryByAltText("Attachment preview")).toBeNull();
+      expect(photo.upload).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("SpacePostComposer — attachLatest", () => {
   it("attaches the newest session, and the post carries it", async () => {
     renderComposer({ sessions: [RUN, WORKOUT], attachLatest: true });
@@ -557,6 +826,49 @@ describe("SpacePostComposer — attachLatest", () => {
       body: "Morning loop.",
       activity: { type: "run", distance: 10000, duration: 3521 },
     });
+  });
+
+  function latest(sessions: RecentSession[]) {
+    return (
+      <SpacePostComposer
+        spaceId="womens-running"
+        open
+        onOpenChange={() => {}}
+        sessions={sessions}
+        attachLatest
+      />
+    );
+  }
+
+  it("keeps the run the writer saw when a newer lift syncs mid-draft", async () => {
+    const { rerender } = render(latest([RUN]));
+    type("Canal loop");
+    rerender(latest([WORKOUT, RUN]));
+    expect(screen.getByText("10.0 km run")).toBeVisible();
+    expect(screen.queryByText("Bench Press")).toBeNull();
+    post();
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).toMatchObject({
+      body: "Canal loop",
+      activity: { type: "run", distance: 10000 },
+    });
+  });
+
+  it("asks before posting if a chosen session disappears, and keeps the words", async () => {
+    const { rerender } = render(latest([RUN, WORKOUT]));
+    type("My run");
+    rerender(latest([WORKOUT]));
+    expect(
+      screen.getByRole("button", { name: "Post to Women's Running" })
+    ).toBeDisabled();
+    expect(screen.getByText(/no longer in your recent sessions/)).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove attached session" })
+    );
+    expect(screen.getByLabelText("Post body")).toHaveValue("My run");
+    post();
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).not.toHaveProperty("activity");
   });
 
   it("stays removed once the user removes it", () => {
@@ -630,7 +942,7 @@ describe("SpacePostComposer — a restricted account (S4e)", () => {
     });
     expect(screen.getByText("Your account is restricted")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Post to space" })
+      screen.getByRole("button", { name: "Post to Women's Running" })
     ).toBeDisabled();
   });
 });
@@ -649,7 +961,9 @@ describe("SpacePostComposer — a photo the screening refuses (Ship1)", () => {
     fireEvent.change(screen.getByLabelText("Post body"), {
       target: { value: "Leg day." },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Post to space" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Post to Women's Running" })
+    );
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(PHOTO_REFUSED_MESSAGE)
     );
@@ -675,7 +989,7 @@ describe("SpacePostComposer — a photo the screening refuses (Ship1)", () => {
     await waitFor(() => expect(photo.upload).toHaveBeenCalled());
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Post to space" })
+        screen.getByRole("button", { name: "Post to Women's Running" })
       ).toBeEnabled()
     );
     expect(sent()).toEqual([]);

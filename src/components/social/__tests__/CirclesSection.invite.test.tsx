@@ -418,6 +418,46 @@ describe("a circle of one leads with Invite someone in its sheet", () => {
   });
 });
 
+it("holds a Circle update until confirmed and keeps a refused note to edit", async () => {
+  const publishEvent = vi
+    .fn()
+    .mockResolvedValueOnce(false)
+    .mockResolvedValueOnce(true);
+  mockUseGoalSpaces.mockReturnValue(
+    hookValue({ publishEvent, circles: [summary("c1", "Hear", 2, null)] })
+  );
+  render(
+    <MemoryRouter>
+      <CirclesSection uid="me" />
+    </MemoryRouter>
+  );
+  fireEvent.click(screen.getByRole("button", { name: /^Hear/ }));
+  const sheet = within(await screen.findByRole("dialog"));
+  fireEvent.click(await sheet.findByRole("button", { name: "Milestone" }));
+  expect(sheet.getByRole("group", { name: "Circle update" })).toHaveFocus();
+  fireEvent.click(sheet.getByRole("button", { name: "Cancel" }));
+  expect(sheet.getByRole("button", { name: "Milestone" })).toHaveFocus();
+  fireEvent.click(sheet.getByRole("button", { name: "Need a nudge" }));
+  const note = sheet.getByLabelText("Optional note");
+  const share = sheet.getByRole("button", { name: "Share with Hear" });
+  fireEvent.change(note, { target: { value: "Sieg heil" } });
+  fireEvent.click(share);
+  expect(publishEvent).not.toHaveBeenCalled();
+  fireEvent.change(note, { target: { value: "  Anyone running?  " } });
+  fireEvent.click(share);
+  await waitFor(() => expect(share).toBeEnabled());
+  expect(note).toHaveValue("  Anyone running?  ");
+  expect(publishEvent).toHaveBeenCalledWith(
+    "c1",
+    "needs_support",
+    "Anyone running?"
+  );
+  fireEvent.click(share);
+  await waitFor(() =>
+    expect(sheet.queryByLabelText("Optional note")).toBeNull()
+  );
+  expect(publishEvent).toHaveBeenCalledTimes(2);
+});
 describe("a full circle stops offering an invite", () => {
   /* The server refuses a join into a full circle with "circle full", so
      a code sent from an 8-of-8 circle can only fail — and the failure
@@ -495,10 +535,12 @@ describe("the circle's own actions", () => {
         "flex-1"
       );
     }
-    // The week's focus is the sheet's lead, on a row of its own.
+    // Share the row at standard widths, even without container queries.
+    // When space is tight, give the week's focus a full row of its own.
+    expect(row).toHaveClass("@container");
     expect(
       within(row).getByRole("button", { name: "Weekly focus" })
-    ).toHaveClass("basis-full");
+    ).toHaveClass("flex-1", "basis-0", "@max-[19em]:basis-full");
   });
 });
 

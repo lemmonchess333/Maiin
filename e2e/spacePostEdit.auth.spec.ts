@@ -69,7 +69,7 @@ test.describe("a Space post and its edit", () => {
       let sheet = page.getByRole("dialog", { name: "New post" });
       await sheet.getByLabel("Post title").fill("Sunday");
       await sheet.getByLabel("Post body").fill(FIRST);
-      await sheet.getByRole("button", { name: "Post to space" }).click();
+      await sheet.getByRole("button", { name: "Post to Runners" }).click();
       // By tag: an open sheet takes the page behind it out of the roles.
       const card = page.locator("article").filter({ hasText: "Sunday" });
       await expect(card).toContainText(FIRST);

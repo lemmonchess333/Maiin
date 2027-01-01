@@ -15,6 +15,7 @@ import { useSpacesDirectory } from "@/features/spaces/useSpacesDirectory";
 import { ALL_RACE_FILTERS } from "@/features/spaces/raceBrowse";
 import { spaceDef } from "@/features/spaces/spaceDefs";
 import SpaceFeedPost from "./SpaceFeedPost";
+import FeedSpaceComposer from "@/features/spaces/FeedSpaceComposer";
 import { Suspense } from "react";
 import { Bookmark } from "lucide-react";
 import { lazyRetry } from "@/lib/lazyRetry";
@@ -329,7 +330,7 @@ export default function FeedView({
   const showActivityList =
     shown === "explore" ||
     (shown === "following" && shouldRenderFollowingList(followingCount ?? 0));
-  const { isRestricted } = useRestrictedStatus(
+  const { isRestricted, loading: restrictionLoading } = useRestrictedStatus(
     active ? (uid ?? undefined) : undefined
   );
 
@@ -572,6 +573,19 @@ export default function FeedView({
                 here as on the post page; each card links straight there. */}
             {shown === "communities" && (
               <div className="mt-3 space-y-3">
+                {uid &&
+                  blockedReady &&
+                  spacesReady &&
+                  !spacesFailed &&
+                  !restrictionLoading &&
+                  !isRestricted &&
+                  joinedSpaceIds.length > 0 && (
+                    <FeedSpaceComposer
+                      key={uid}
+                      ids={joinedSpaceIds}
+                      onRefresh={communitiesFeed.refresh}
+                    />
+                  )}
                 {joinedSpaceIds.length > MAX_SPACES_IN_FEED && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3.5 py-2">
                     <p className="text-xs text-muted-foreground">
