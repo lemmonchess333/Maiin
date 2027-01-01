@@ -44,6 +44,7 @@ import RollingNumber from "@/components/ui/RollingNumber";
 import SectionLabel from "@/components/ui/SectionLabel";
 import type { SpacePostDoc } from "./spaceTypes";
 import type { SpacePostEdited } from "./publishSpacePost";
+import SpaceWorkoutSummary from "./SpaceWorkoutSummary";
 import SpacePostComposer from "./SpacePostComposer";
 import { distanceValue, paceMinSec } from "@/lib/runLabels";
 import { distanceUnitLabel, paceUnitLabel } from "@/lib/distanceUnits";
@@ -67,6 +68,7 @@ export default function SpacePostCard({
   commentDelta = 0,
   onOpenComments,
   spaceContext,
+  openPost,
   headingLevel = 2,
 }: {
   spaceId: string;
@@ -87,8 +89,9 @@ export default function SpacePostCard({
    *  server-owned value plus this session's delta. */
   commentDelta?: number;
   onOpenComments?: () => void;
-  /** In the joined feed, links to the Space and its post in the author row. */
+  /** In the joined feed, links to the Space and its post. */
   spaceContext?: ReactNode;
+  openPost?: ReactNode;
   /** The author's name is the post's heading, one step under the heading
    *  the post comes after. */
   headingLevel?: 2 | 3;
@@ -215,7 +218,10 @@ export default function SpacePostCard({
             </div>
           );
         })()}
-      {isLiftAttach &&
+      {isLiftAttach && activity && spaceContext ? (
+        <SpaceWorkoutSummary activity={activity} />
+      ) : (
+        isLiftAttach &&
         activity &&
         (() => {
           const hasArt = Boolean(leadArt || hasMuscleArt);
@@ -296,7 +302,8 @@ export default function SpacePostCard({
               )}
             </div>
           );
-        })()}
+        })()
+      )}
     </>
   );
 
@@ -304,13 +311,18 @@ export default function SpacePostCard({
     <article
       aria-labelledby={nameId}
       className={cn(
-        "relative rounded-2xl bg-card surface-flat touch-manipulation",
+        "relative touch-manipulation",
+        spaceContext
+          ? "border-b border-border/50 pb-1"
+          : "rounded-2xl bg-card surface-flat",
         menu.open ? "overflow-visible z-10" : "overflow-hidden"
       )}
     >
       {/* Padding and gaps in px, so larger text does not take the room
           its own words need. */}
-      <div className="p-[16px] space-y-2">
+      <div
+        className={spaceContext ? "pt-3 pb-4 space-y-2" : "p-[16px] space-y-2"}
+      >
         {/* The picture gives its room to the name and the time under 10em
             of card (2× text on the phone), where beside it and the menu
             "Pinned" had a column too narrow for the word. The badge wraps
@@ -352,6 +364,7 @@ export default function SpacePostCard({
                   </ProfileLink>
                 )}
               </p>
+              {spaceContext}
               {post.official && (
                 /* The success tint with its AA text step: the fixed green
                    as ink measured 2.24:1 on the light card. */
@@ -374,7 +387,6 @@ export default function SpacePostCard({
                 .filter(Boolean)
                 .join(" · ")}
             </p>
-            {spaceContext}
           </div>
           {uid && (
             <div className="relative">
@@ -466,9 +478,23 @@ export default function SpacePostCard({
         </div>
 
         {post.title && (
-          <p className="text-sm font-bold text-foreground">{post.title}</p>
+          <p
+            className={
+              spaceContext
+                ? "text-h3 font-bold break-words"
+                : "text-sm font-bold text-foreground"
+            }
+          >
+            {post.title}
+          </p>
         )}
-        <p className="text-sm text-foreground/90 leading-snug whitespace-pre-wrap">
+        <p
+          className={
+            spaceContext
+              ? "text-body break-words whitespace-pre-wrap"
+              : "text-sm text-foreground/90 leading-snug whitespace-pre-wrap"
+          }
+        >
           {post.body}
         </p>
 
@@ -483,21 +509,26 @@ export default function SpacePostCard({
         )}
       </div>
       {attachedSession}
-      <div className="px-[16px] pb-[16px]">
+      <div className={spaceContext ? undefined : "px-[16px] pb-[16px]"}>
         {/* Engagement row. SOC-P2c: the hand is a real toggle when the
             page supplies onToggleLike (props for the post — the same
             grammar as the feed's ActivityCard); the count is the stored
             server-owned value plus this session's optimistic delta.
             Comment counts open the comment sheet via onOpenComments
             (P2g shipped them — this line used to call them a later slice);
-            zero comment counts render nothing rather than dead chrome. */}
+            the joined feed names both actions even before the first response. */}
         {(() => {
           const displayLikeCount = Math.max(
             0,
             (post.likeCount ?? 0) + likeDelta
           );
           return (
-            <div className="flex items-center gap-4 pt-1 text-muted-foreground">
+            <div
+              className={cn(
+                "flex items-center gap-4 pt-1 text-muted-foreground",
+                spaceContext && "flex-wrap gap-y-0"
+              )}
+            >
               {onToggleLike ? (
                 <button
                   type="button"
@@ -515,7 +546,9 @@ export default function SpacePostCard({
                   }
                   aria-pressed={liked}
                   className={cn(
-                    "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
+                    spaceContext
+                      ? "flex items-center gap-1.5 text-sm font-medium text-foreground min-h-[44px] min-w-[44px]"
+                      : "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
                     PRESS_ROUND,
                     liked && "text-foreground"
                   )}
@@ -530,6 +563,8 @@ export default function SpacePostCard({
                       value={displayLikeCount}
                       formatted={String(displayLikeCount)}
                     />
+                  ) : spaceContext ? (
+                    "Props"
                   ) : (
                     ""
                   )}
@@ -557,12 +592,18 @@ export default function SpacePostCard({
                         : "Comments"
                     }
                     className={cn(
-                      "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
+                      spaceContext
+                        ? "flex items-center gap-1.5 text-sm font-medium text-foreground min-h-[44px] min-w-[44px]"
+                        : "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
                       PRESS_ROUND
                     )}
                   >
                     <MessageCircle className="size-4" aria-hidden />
-                    {displayCommentCount > 0 ? displayCommentCount : ""}
+                    {displayCommentCount > 0
+                      ? displayCommentCount
+                      : spaceContext
+                        ? "Comment"
+                        : ""}
                   </button>
                 ) : (
                   displayCommentCount > 0 && (
@@ -573,6 +614,7 @@ export default function SpacePostCard({
                   )
                 );
               })()}
+              {openPost}
             </div>
           );
         })()}

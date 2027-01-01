@@ -375,6 +375,8 @@ describe("SpacePostCard — reading order", () => {
         onRemoved={() => {}}
         onToggleLike={() => {}}
         spaceContext={<span>Runners</span>}
+        onOpenComments={() => {}}
+        openPost={<a href="/space/runners/post/p1">Open post</a>}
       />
     );
     const author = screen.getByText("Priya S.");
@@ -387,6 +389,11 @@ describe("SpacePostCard — reading order", () => {
       [context, body],
       [body, activity],
       [activity, props],
+      [screen.getByText("Props"), screen.getByText("Comment")],
+      [
+        screen.getByText("Comment"),
+        screen.getByRole("link", { name: "Open post" }),
+      ],
     ]) {
       expect(
         first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING

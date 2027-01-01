@@ -21,7 +21,9 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Users } from "lucide-react";
+import { ChevronDown, Lock, Pencil, Users } from "lucide-react";
+import Avatar from "@/components/Avatar";
+import { useAuth } from "@/lib/auth";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
@@ -45,11 +47,11 @@ interface CircleShareSheetProps {
   uid: string;
 }
 
-export default function CircleShareSheet({
-  open,
-  onOpenChange,
-  uid,
-}: CircleShareSheetProps) {
+export default function CircleShareSheet(props: CircleShareSheetProps) {
+  return <CircleShareDraft key={props.uid} {...props} />;
+}
+
+function CircleShareDraft({ open, onOpenChange, uid }: CircleShareSheetProps) {
   const {
     loading: circlesLoading,
     circles,
@@ -67,6 +69,12 @@ export default function CircleShareSheet({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [editingNote, setEditingNote] = useState(false);
+  const { profile } = useAuth();
+  const author = profile?.uid === uid ? profile : null;
+  const selected = circles.find((c) => c.space.id === selectedId)?.space;
+  const title = selected ? circleTitle(selected, wordFilter) : "";
 
   // Preselect the first ACTIVE circle once the list resolves (same
   // preference order as the featured-circle pick on Social), falling
@@ -80,7 +88,8 @@ export default function CircleShareSheet({
   }
 
   const share = async () => {
-    if (!selectedId || busy || isRestricted) return;
+    if (!selected?.active || !selectedId || busy || isRestricted || loading)
+      return;
     // The server takes a refused note back out (onGoalSpaceEventCreated);
     // saying so here keeps the person's words in the box to reword.
     const filter = wordFilter ?? (await loadWordFilter().catch(() => null));
@@ -116,7 +125,6 @@ export default function CircleShareSheet({
       open={open}
       onOpenChange={onOpenChange}
       title="Share to circle"
-      description="Only that you finished a session is shared, never your numbers."
       /* Lifted above the default stack, as the workout's own sheets are:
          it opens over the lift's finish screen, a full-screen layer at
          z-50 that would cover the default z-40 dimming. */
@@ -169,68 +177,164 @@ export default function CircleShareSheet({
 
         {!loading && circles.length > 0 && (
           <>
-            <div
-              className="space-y-2"
-              role="radiogroup"
-              aria-label="Choose a circle"
-            >
-              {circles.map((c) => (
+            {selected && (
+              <div className="flex items-center gap-[12px] border-b border-border/50 pb-3">
+                <span className="flex size-10 shrink-0 rounded-full items-center justify-center bg-lifting/10 text-lifting">
+                  <Users className="size-5" aria-hidden />
+                </span>
+                <div className="flex-1 min-w-0 break-words">
+                  <p className="font-semibold text-body">
+                    {title}
+                    {!selected.active && (
+                      <span className="text-muted-foreground"> · ended</span>
+                    )}
+                  </p>
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Lock className="size-3 shrink-0" aria-label="Private" />
+                    {selected.memberCount}{" "}
+                    {selected.memberCount === 1 ? "member" : "members"}
+                  </p>
+                </div>
+                {circles.length > 1 && (
+                  <button
+                    type="button"
+                    className={cn(
+                      "flex items-center gap-1 text-sm text-muted-foreground min-h-[44px]",
+                      PRESS_BUTTON
+                    )}
+                    disabled={busy}
+                    aria-expanded={choosing}
+                    onClick={() => setChoosing((v) => !v)}
+                  >
+                    Change <ChevronDown className="size-4" aria-hidden />
+                  </button>
+                )}
+              </div>
+            )}
+            {!selected && (
+              <p role="status" className="text-sm">
+                Choose a circle to share with.
+              </p>
+            )}
+            {(!selected || (choosing && circles.length > 1)) && (
+              <div
+                className="space-y-2"
+                role="radiogroup"
+                aria-label="Choose a circle"
+              >
+                {circles.map((c) => (
+                  <button
+                    key={c.space.id}
+                    type="button"
+                    role="radio"
+                    disabled={busy || !c.space.active}
+                    aria-checked={selectedId === c.space.id}
+                    onClick={() => {
+                      haptic("light");
+                      setSelectedId(c.space.id);
+                      setChoosing(false);
+                    }}
+                    className={cn(
+                      "flex w-full min-h-[48px] items-center justify-between gap-3 p-3 rounded-xl text-left",
+                      PRESS_BUTTON,
+                      optionTile(selectedId === c.space.id, "sheet")
+                    )}
+                  >
+                    <span className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground break-words">
+                        {circleTitle(c.space, wordFilter)}
+                        {!c.space.active && (
+                          <span className="font-normal text-muted-foreground">
+                            {" "}
+                            · ended
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {c.space.memberCount}{" "}
+                        <span className="font-sans">
+                          {c.space.memberCount === 1 ? "member" : "members"}
+                        </span>
+                      </p>
+                    </span>
+                    <OptionMark picked={selectedId === c.space.id} />
+                  </button>
+                ))}
+              </div>
+            )}
+            {selected && !selected.active && (
+              <p role="status" className="text-sm text-muted-foreground">
+                This circle has ended and can’t receive new posts.
+              </p>
+            )}
+            {selected?.active && (
+              <div className="pt-1">
+                <p className="mb-2 text-sm text-muted-foreground break-words">
+                  What {title} will see
+                </p>
+                <div className="flex items-start gap-[12px] p-[16px] bg-card rounded-2xl surface-flat">
+                  <span aria-hidden>
+                    <Avatar
+                      displayName={author?.displayName || "You"}
+                      photoURL={author?.photoURL}
+                    />
+                  </span>
+                  <div className="min-w-0 break-words">
+                    <p className="text-body">
+                      <strong className="font-semibold">
+                        {author?.displayName || "You"}
+                      </strong>{" "}
+                      completed a session.
+                    </p>
+                    {note.trim() && (
+                      <p className="mt-1 text-sm">{note.trim()}</p>
+                    )}
+                  </div>
+                </div>
                 <button
-                  key={c.space.id}
                   type="button"
-                  role="radio"
-                  aria-checked={selectedId === c.space.id}
-                  onClick={() => {
-                    haptic("light");
-                    setSelectedId(c.space.id);
-                  }}
+                  disabled={busy}
+                  aria-expanded={editingNote}
+                  onClick={() => setEditingNote((v) => !v)}
                   className={cn(
-                    "flex w-full min-h-[48px] items-center justify-between gap-3 p-3 rounded-xl text-left",
-                    PRESS_BUTTON,
-                    optionTile(selectedId === c.space.id, "sheet")
+                    "flex items-center gap-1.5 min-h-[44px] text-sm font-medium",
+                    PRESS_BUTTON
                   )}
                 >
-                  <span className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground truncate">
-                      {circleTitle(c.space, wordFilter)}
-                      {!c.space.active && (
-                        <span className="font-normal text-muted-foreground">
-                          {" "}
-                          · ended
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {c.space.memberCount}{" "}
-                      <span className="font-sans">
-                        {c.space.memberCount === 1 ? "member" : "members"}
-                      </span>
-                    </p>
-                  </span>
-                  <OptionMark picked={selectedId === c.space.id} />
+                  <Pencil className="size-4" aria-hidden />
+                  {editingNote
+                    ? "Done"
+                    : note.trim()
+                      ? "Edit note"
+                      : "Add a note"}
                 </button>
-              ))}
-            </div>
-
-            <input
-              type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={GOAL_SPACE_TEXT_MAX}
-              placeholder="Add a note (optional)"
-              aria-label="Note"
-              className="ds-input text-sm"
-            />
+                {editingNote && (
+                  <input
+                    type="text"
+                    disabled={busy}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    maxLength={GOAL_SPACE_TEXT_MAX}
+                    placeholder="Add a note (optional)"
+                    aria-label="Note"
+                    className="ds-input text-sm"
+                  />
+                )}
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Your workout stats stay private.
+                </p>
+              </div>
+            )}
 
             {isRestricted && <RestrictedNotice />}
 
             <Button
-              className="w-full"
+              className="w-full [overflow-wrap:anywhere]"
               loading={busy}
-              disabled={selectedId === null || isRestricted}
+              disabled={!selected?.active || isRestricted || busy}
               onClick={() => void share()}
             >
-              Share to circle
+              {selected ? `Share with ${title}` : "Share to circle"}
             </Button>
 
             <Button

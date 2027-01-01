@@ -121,16 +121,19 @@ vi.mock("@/features/spaces/SpacePostCard", () => ({
     onOpenComments,
     commentDelta,
     spaceContext,
+    openPost,
   }: {
     postId: string;
     onToggleLike?: () => void;
     onOpenComments?: () => void;
     commentDelta: number;
     spaceContext?: React.ReactNode;
+    openPost?: React.ReactNode;
   }) => (
     <div data-testid="space-post" data-comment-delta={commentDelta}>
       {postId}
       {spaceContext}
+      {openPost}
       {onToggleLike && <button onClick={onToggleLike}>Give props</button>}
       {onOpenComments && <button onClick={onOpenComments}>Comments</button>}
     </div>
@@ -766,6 +769,31 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
     );
     // A link to it stays on it rather than being sent to Following.
     expect(selectFeedSubTab).not.toHaveBeenCalled();
+  });
+
+  it("offers the joined feed composer only when membership and permissions are known", () => {
+    const composer = () =>
+      screen.queryByRole("button", { name: /^Write a post…/ });
+    const { rerender } = setup({
+      feedSubTab: "communities",
+      blockedReady: false,
+    });
+    expect(composer()).toBeNull();
+    const show = () =>
+      rerender({ feedSubTab: "communities", blockedReady: true });
+    show();
+    expect(composer()).toBeVisible();
+    social.restricted = true;
+    show();
+    expect(composer()).toBeNull();
+    social.restricted = false;
+    directory.failed = true;
+    show();
+    expect(composer()).toBeNull();
+    directory.failed = false;
+    directory.entries = [];
+    show();
+    expect(composer()).toBeNull();
   });
 
   it("picking Spaces drives the URL-writing callback", () => {

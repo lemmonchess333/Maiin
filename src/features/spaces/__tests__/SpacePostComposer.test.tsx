@@ -75,6 +75,8 @@ vi.mock("@/hooks/useEmailVerificationGate", () => ({
   }),
 }));
 
+import { MemoryRouter, useLocation } from "react-router-dom";
+import FeedSpaceComposer from "../FeedSpaceComposer";
 import SpacePostComposer from "../SpacePostComposer";
 import { toast } from "@/lib/toast";
 import { PhotoRefusedError, PHOTO_REFUSED_MESSAGE } from "@/lib/photoScreen";
@@ -177,7 +179,9 @@ const type = (text: string) =>
     target: { value: text },
   });
 const post = () =>
-  fireEvent.click(screen.getByRole("button", { name: "Post to space" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Post to Women's Running" })
+  );
 
 /** Types a body, posts, and returns the post sent. */
 async function postAndRead(): Promise<Record<string, unknown>> {
@@ -543,6 +547,128 @@ describe("SpacePostComposer — editing a post", () => {
   });
 });
 
+const recent = vi.hoisted(() => vi.fn(() => [] as RecentSession[]));
+vi.mock("../useRecentSessions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../useRecentSessions")>()),
+  useRecentSessions: recent,
+}));
+
+describe("Posting from the joined Spaces feed", () => {
+  function Location() {
+    const { pathname, search } = useLocation();
+    return (
+      <output>
+        {pathname}
+        {search}
+      </output>
+    );
+  }
+  const feed = (ids: string[], refresh = vi.fn(async () => {})) => (
+    <MemoryRouter>
+      <FeedSpaceComposer ids={ids} onRefresh={refresh} />
+      <Location />
+    </MemoryRouter>
+  );
+  it("does not load sessions while browsing and never retargets a draft after a membership change", async () => {
+    recent.mockClear();
+    const refresh = vi.fn(async () => {});
+    const { rerender } = render(feed(["womens-running", "runners"], refresh));
+    expect(recent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Write a post…/ }));
+    expect(screen.getByText("Visible to everyone on Tropos")).toBeVisible();
+    expect(recent).toHaveBeenCalled();
+    type("Morning loop.");
+    const choose = () =>
+      screen.getByRole("combobox", { name: "Post destination" });
+    expect(choose()).toHaveValue("");
+    expect(
+      screen.getByRole("button", { name: "Choose a Space" })
+    ).toBeDisabled();
+    fireEvent.change(choose(), { target: { value: "runners" } });
+    expect(
+      screen.getByRole("button", { name: "Post to Runners" })
+    ).toBeEnabled();
+    rerender(feed(["womens-running"], refresh));
+    expect(choose()).toHaveValue("");
+    expect(
+      screen.getByRole("button", { name: "Choose a Space" })
+    ).toBeDisabled();
+    expect(screen.getByLabelText("Post body")).toHaveValue("Morning loop.");
+    fireEvent.change(choose(), { target: { value: "womens-running" } });
+    post();
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(sent()).toMatchObject([
+      { spaceId: "womens-running", body: "Morning loop." },
+    ]);
+    expect(sent()[0]).not.toHaveProperty("activity");
+  });
+  it("opens the picker without attaching a session until selected, and opens the destination beyond the feed limit", async () => {
+    recent.mockReturnValue([WORKOUT]);
+    const refresh = vi.fn(async () => {});
+    render(
+      feed(
+        ["runners", "lifters", "a", "b", "c", "d", "womens-running"],
+        refresh
+      )
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Write a post with a session" })
+    );
+    expect(
+      screen.queryByRole("button", { name: "Remove attached session" })
+    ).toBeNull();
+    fireEvent.click(screen.getByText("Bench Press"));
+    expect(screen.getByText("kg volume")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Post destination"), {
+      target: { value: "womens-running" },
+    });
+    await postAndRead();
+    await screen.findByText("/space/womens-running?view=posts");
+    expect(refresh).not.toHaveBeenCalled();
+    expect(sent()[0].activity).toMatchObject({
+      exerciseCount: 1,
+      leadExerciseId: "bench-press",
+    });
+    recent.mockReturnValue([]);
+  });
+  it("opens with the photo selected from the feed and releases its preview on removal", () => {
+    const revoke = vi.fn();
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: () => "blob:photo",
+      revokeObjectURL: revoke,
+    });
+    try {
+      const { container } = render(feed(["womens-running"]));
+      const picker = container.querySelector('input[type="file"]')!;
+      const click = vi.spyOn(picker as HTMLInputElement, "click");
+      fireEvent.click(
+        screen.getByRole("button", { name: "Write a post with a photo" })
+      );
+      expect(click).toHaveBeenCalledOnce();
+      fireEvent.change(picker, {
+        target: {
+          files: [new File(["jpeg"], "test.jpg", { type: "image/jpeg" })],
+        },
+      });
+      expect(screen.getByAltText("Attachment preview")).toHaveAttribute(
+        "src",
+        "blob:photo"
+      );
+      expect(screen.queryByLabelText("Post destination")).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Post to Women's Running" })
+      ).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+      expect(revoke).toHaveBeenCalledWith("blob:photo");
+      expect(screen.queryByAltText("Attachment preview")).toBeNull();
+      expect(photo.upload).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("SpacePostComposer — attachLatest", () => {
   it("attaches the newest session, and the post carries it", async () => {
     renderComposer({ sessions: [RUN, WORKOUT], attachLatest: true });
@@ -630,7 +756,7 @@ describe("SpacePostComposer — a restricted account (S4e)", () => {
     });
     expect(screen.getByText("Your account is restricted")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Post to space" })
+      screen.getByRole("button", { name: "Post to Women's Running" })
     ).toBeDisabled();
   });
 });
@@ -649,7 +775,9 @@ describe("SpacePostComposer — a photo the screening refuses (Ship1)", () => {
     fireEvent.change(screen.getByLabelText("Post body"), {
       target: { value: "Leg day." },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Post to space" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Post to Women's Running" })
+    );
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(PHOTO_REFUSED_MESSAGE)
     );
@@ -675,7 +803,7 @@ describe("SpacePostComposer — a photo the screening refuses (Ship1)", () => {
     await waitFor(() => expect(photo.upload).toHaveBeenCalled());
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Post to space" })
+        screen.getByRole("button", { name: "Post to Women's Running" })
       ).toBeEnabled()
     );
     expect(sent()).toEqual([]);

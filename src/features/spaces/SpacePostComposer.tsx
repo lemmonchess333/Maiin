@@ -17,8 +17,8 @@
  * its words and nothing else, so the title, photo and session are not
  * offered.
  */
-import { useEffect, useRef, useState } from "react";
-import { Camera, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera, ChevronDown, Globe, Users, X } from "lucide-react";
 import { AccountChangedError, isAccount } from "@/lib/accountCall";
 import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { useAuth } from "@/lib/auth";
@@ -32,7 +32,9 @@ import { PhotoRefusedError } from "@/lib/photoScreen";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import SustainedOfflineBanner from "@/components/ui/SustainedOfflineBanner";
 import { Button } from "@/components/ui/Button";
-import SectionLabel from "@/components/ui/SectionLabel";
+import { spaceEditorialImage } from "@/lib/editorialImages";
+import { spaceDef } from "./spaceDefs";
+import SpaceWorkoutSummary from "./SpaceWorkoutSummary";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
 import {
   isRestrictedRefusal,
@@ -88,11 +90,31 @@ function attachableLabel(a: RecentSession, unit: DistanceUnit): string {
   return `${names}${a.workout.exercises.length > 2 ? "…" : ""}`;
 }
 
+function PhotoPreview({ file }: { file: File }) {
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    if (ref.current) ref.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return (
+    <img
+      ref={ref}
+      className="w-full max-h-64 object-cover"
+      alt="Attachment preview"
+    />
+  );
+}
+
 export default function SpacePostComposer({
   spaceId,
   open,
   onOpenChange,
   onPosted,
+  destinations,
+  onChooseSpace,
+  initialPhoto,
+  showSessions = false,
   sessions = NO_SESSIONS,
   attachLatest = false,
   editing,
@@ -101,6 +123,11 @@ export default function SpacePostComposer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPosted?: () => void;
+  /** Only the joined feed offers a choice. A Space's own composer stays pinned. */
+  destinations?: string[];
+  onChooseSpace?: (id: string) => void;
+  initialPhoto?: File;
+  showSessions?: boolean;
   /** The caller's recent sessions, newest first (`useRecentSessions`). */
   sessions?: RecentSession[];
   /** Start with the newest of `sessions` attached — the empty space's
@@ -130,34 +157,18 @@ export default function SpacePostComposer({
   const [latestRemoved, setLatestRemoved] = useState(false);
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [busy, setBusy] = useState(false);
-  /* Photo attach (Spc1 PR4 — the operator's Runna-parity amendment).
-     Preview via object URL, revoked on remove/replace/unmount. */
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
-  const photoPreviewRef = useRef<string | null>(null);
-  /* The post this draft makes, by name: the same words tried again after a
-     lost answer are the same post, and changed words are a new one. */
-  const postRef = useRef<{ draft: string; postId: string } | null>(null);
+  const [photoFile, pickPhoto] = useState<File | null>(initialPhoto ?? null);
+  const [choosingSession, setChoosingSession] = useState(showSessions);
+  const postRef = useRef<{
+    draft: string;
+    postId: string;
+    photo: File | null;
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const pickPhoto = (file: File | null) => {
-    setPhotoPreview((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      const next = file ? URL.createObjectURL(file) : null;
-      photoPreviewRef.current = next;
-      return next;
-    });
-    setPhotoFile(file);
-    if (!file && fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  useEffect(
-    () => () => {
-      if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
-    },
-    []
-  );
-
+  const destination = spaceDef(spaceId);
+  const image = spaceEditorialImage(spaceId);
+  const canChoose =
+    destinations && onChooseSpace && (destinations.length > 1 || !spaceId);
   const handleOpenChange = (next: boolean) => {
     if (!next) {
       setLatestRemoved(false);
@@ -171,6 +182,19 @@ export default function SpacePostComposer({
   const attached =
     picked ?? (attachLatest && !latestRemoved ? (sessions[0] ?? null) : null);
 
+  const workoutPreview = useMemo(
+    () =>
+      attached?.kind === "workout"
+        ? spacePostSnapshot(attached, { keepRouteEnds: false, zones: null })
+        : null,
+    [attached]
+  );
+  const removeSession = () => {
+    setPicked(null);
+    setLatestRemoved(true);
+    setChoosingSession(true);
+  };
+
   // The word filter loads as the sheet opens; posting waits for it.
   const wordFilter = useWordFilter(open);
   const profane =
@@ -180,6 +204,8 @@ export default function SpacePostComposer({
   // and a restricted account (S4e), so the action is held here and the
   // notice below says why.
   const canPost =
+    !!spaceId &&
+    (!destinations || destinations.includes(spaceId)) &&
     body.trim().length > 0 &&
     !(editing && body.trim() === openedWith.trim()) &&
     !!wordFilter &&
@@ -262,15 +288,16 @@ export default function SpacePostComposer({
     const session =
       attached &&
       (attached.kind === "run" ? attached.run.id : attached.workout.id);
-    const draft = JSON.stringify([
-      spaceId,
-      words.title,
-      words.body,
-      session,
-      photoPreview,
-    ]);
-    if (postRef.current?.draft !== draft) {
-      postRef.current = { draft, postId: newSpacePostId(spaceId) };
+    const draft = JSON.stringify([spaceId, words.title, words.body, session]);
+    if (
+      postRef.current?.draft !== draft ||
+      postRef.current.photo !== photoFile
+    ) {
+      postRef.current = {
+        draft,
+        photo: photoFile,
+        postId: newSpacePostId(spaceId),
+      };
     }
     try {
       await publishSpacePost(user.uid, {
@@ -315,22 +342,73 @@ export default function SpacePostComposer({
           Posts need a connection. Try again when you’re back online.
         </SustainedOfflineBanner>
         {!editing && (
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value.slice(0, TITLE_MAX))}
-            placeholder="Title (optional)"
-            aria-label="Post title"
-            className="ds-input text-sm font-semibold"
-          />
+          <>
+            <div className="flex items-center gap-[12px] border-b border-border/50 pb-3">
+              {image ? (
+                <img
+                  alt=""
+                  className="size-12 shrink-0 rounded-xl object-cover"
+                  src={image}
+                />
+              ) : (
+                <Users
+                  aria-hidden
+                  className="size-7 shrink-0 text-muted-foreground"
+                />
+              )}
+              <div className="min-w-0">
+                <div className="relative flex items-center gap-1 font-semibold text-body rounded-lg focus-within:ring-2 focus-within:ring-primary">
+                  <span className="break-words min-w-0">
+                    {destination?.name ??
+                      (spaceId ? "Space" : "Choose a Space")}
+                  </span>
+                  {canChoose && (
+                    <>
+                      <ChevronDown className="size-4 shrink-0" aria-hidden />
+                      <select
+                        aria-label="Post destination"
+                        className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-full min-h-[44px] w-full opacity-0"
+                        value={spaceId}
+                        disabled={busy}
+                        onChange={(event) => onChooseSpace(event.target.value)}
+                      >
+                        <option value="" disabled>
+                          Choose a Space
+                        </option>
+                        {destinations.map((id) => (
+                          <option key={id} value={id}>
+                            {spaceDef(id)?.name ?? id}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
+                </div>
+                <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Globe className="size-3.5 shrink-0" aria-hidden />
+                  Visible to everyone on Tropos
+                </p>
+              </div>
+            </div>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value.slice(0, TITLE_MAX))}
+              placeholder="Title (optional)"
+              aria-label="Post title"
+              className="block w-full bg-transparent text-h3 font-bold placeholder:text-muted-foreground rounded-md focus-visible:ring-2 focus-visible:ring-primary"
+              disabled={busy}
+            />
+          </>
         )}
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value.slice(0, BODY_MAX))}
-          placeholder="Share something with the space…"
+          placeholder="Write a post…"
+          disabled={busy}
           aria-label="Post body"
           rows={4}
-          className="ds-input resize-none text-sm leading-snug"
+          className="block w-full resize-none bg-transparent text-body placeholder:text-muted-foreground rounded-md focus-visible:ring-2 focus-visible:ring-primary"
         />
         {profane && (
           <p
@@ -344,8 +422,7 @@ export default function SpacePostComposer({
         {/* Photo attach — hidden input, Button trigger, preview with
             remove. accept="image/*" surfaces camera + library on iOS. */}
         {!editing && (
-          <div className="space-y-2">
-            <SectionLabel>Photo</SectionLabel>
+          <fieldset disabled={busy} className="min-w-0 space-y-3">
             <input
               ref={fileInputRef}
               type="file"
@@ -358,13 +435,9 @@ export default function SpacePostComposer({
                 e.target.value = "";
               }}
             />
-            {photoPreview ? (
+            {photoFile && (
               <div className="relative rounded-xl overflow-hidden">
-                <img
-                  src={photoPreview}
-                  alt="Attachment preview"
-                  className="w-full max-h-64 object-cover"
-                />
+                <PhotoPreview file={photoFile} />
                 <IconButton
                   onClick={() => pickPhoto(null)}
                   aria-label="Remove photo"
@@ -372,48 +445,69 @@ export default function SpacePostComposer({
                   className="absolute top-2 right-2 rounded-full bg-card/90 hover:bg-card"
                 />
               </div>
-            ) : (
-              <Button
-                variant="secondary"
-                fullWidth
-                leftIcon={<Camera className="size-4" />}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Add a photo
-              </Button>
             )}
-          </div>
-        )}
-
-        {/* Attach a recent session */}
-        {!editing && sessions.length > 0 && (
-          <div className="space-y-2">
-            <SectionLabel>Attach a session</SectionLabel>
-            {attached ? (
-              <div className="flex items-center gap-2 p-3 rounded-xl bg-muted/60">
-                {attached.kind === "run" ? (
-                  <RunIcon className="size-5 shrink-0 text-running" />
-                ) : (
-                  <LiftIcon className="size-5 shrink-0 text-lifting" />
-                )}
-                <span className="flex-1 text-sm font-medium text-foreground truncate">
-                  {attachableLabel(attached, unit)}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {recentSessionDay(attached)}
-                </span>
-                <IconButton
-                  onClick={() => {
-                    setPicked(null);
-                    setLatestRemoved(true);
-                  }}
-                  aria-label="Remove attached session"
-                  icon={<X />}
-                  className="-m-2 text-muted-foreground hover:text-foreground"
+            {attached &&
+              (workoutPreview ? (
+                <SpaceWorkoutSummary
+                  activity={workoutPreview}
+                  label={attachableLabel(attached, unit)}
+                  day={recentSessionDay(attached)}
+                  onRemove={removeSession}
                 />
-              </div>
-            ) : (
+              ) : (
+                <div className="flex items-center gap-2 p-3 rounded-xl bg-card surface-flat">
+                  <RunIcon className="size-5 shrink-0 text-running" />
+                  <span className="flex-1 text-sm font-medium break-words min-w-0">
+                    {attachableLabel(attached, unit)}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {recentSessionDay(attached)}
+                  </span>
+                  <IconButton
+                    onClick={removeSession}
+                    aria-label="Remove attached session"
+                    icon={<X />}
+                    className="-m-2"
+                  />
+                </div>
+              ))}
+            {attached?.kind === "run" &&
+              !!attached.run.routePreview?.length &&
+              routeWithheld && (
+                <p className="text-xs text-muted-foreground">
+                  {ROUTE_WITHHELD_NOTE}
+                </p>
+              )}
+            <div className="flex flex-wrap items-center gap-x-[24px] border-t border-border/50 pt-2">
+              {!photoFile && (
+                <button
+                  type="button"
+                  className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Camera className="size-4" aria-hidden />
+                  Add a photo
+                </button>
+              )}
+              {sessions.length > 0 && (
+                <button
+                  type="button"
+                  className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium"
+                  aria-expanded={choosingSession}
+                  onClick={() => setChoosingSession((value) => !value)}
+                >
+                  <LiftIcon className="size-4 text-lifting" aria-hidden />
+                  {attached ? "Change session" : "Attach a session"}
+                </button>
+              )}
+            </div>
+            {choosingSession && (
               <div className="space-y-2">
+                {!sessions.length && (
+                  <p className="text-sm text-muted-foreground">
+                    No recent sessions to attach.
+                  </p>
+                )}
                 {(showAllSessions
                   ? sessions
                   : sessions.slice(0, SESSIONS_PREVIEW_LIMIT)
@@ -421,7 +515,10 @@ export default function SpacePostComposer({
                   <button
                     key={i}
                     type="button"
-                    onClick={() => setPicked(a)}
+                    onClick={() => {
+                      setPicked(a);
+                      setChoosingSession(false);
+                    }}
                     className="w-full min-h-[44px] flex items-center gap-2 p-3 rounded-xl bg-muted/40 hover:bg-muted/70 text-left transition-colors"
                   >
                     {a.kind === "run" ? (
@@ -455,14 +552,7 @@ export default function SpacePostComposer({
                 )}
               </div>
             )}
-            {attached?.kind === "run" &&
-              !!attached.run.routePreview?.length &&
-              routeWithheld && (
-                <p className="text-xs text-muted-foreground">
-                  {ROUTE_WITHHELD_NOTE}
-                </p>
-              )}
-          </div>
+          </fieldset>
         )}
 
         {isRestricted ? (
@@ -481,7 +571,13 @@ export default function SpacePostComposer({
           loading={busy}
           disabled={!canPost}
         >
-          {editing ? "Save" : "Post to space"}
+          {editing
+            ? "Save"
+            : !spaceId
+              ? "Choose a Space"
+              : destination
+                ? `Post to ${destination.name}`
+                : "Post to space"}
         </Button>
       </div>
     </BottomSheet>
