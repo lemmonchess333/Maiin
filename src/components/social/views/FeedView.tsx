@@ -5,16 +5,10 @@ import type { ShareCardSheetData } from "@/components/share/ShareCardSheet";
 import { useDiscoverFeed } from "@/hooks/useDiscoverFeed";
 import { useFeedSubTabFreshness } from "@/hooks/useFeedSubTabFreshness";
 import { useUid } from "@/lib/auth";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
-import {
-  MAX_SPACES_IN_FEED,
-  useCommunitiesFeed,
-} from "@/features/spaces/useCommunitiesFeed";
-import { useSpacesDirectory } from "@/features/spaces/useSpacesDirectory";
-import { ALL_RACE_FILTERS } from "@/features/spaces/raceBrowse";
-import { spaceDef } from "@/features/spaces/spaceDefs";
-import SpaceFeedPost from "./SpaceFeedPost";
+import { useSpacesFeed } from "@/features/spaces/useSpacesFeed";
+import SpacesFeed from "./SpacesFeed";
 import { Suspense } from "react";
 import { Bookmark } from "lucide-react";
 import { lazyRetry } from "@/lib/lazyRetry";
@@ -164,48 +158,13 @@ export default function FeedView({
     blockedUsers,
     hiddenActivityIds
   );
-  /* SOC-P3a — the Spaces source: posts from joined spaces as a third
-     source. Pass ALL_RACE_FILTERS so international races are never dropped,
-     and skip member counts that this view never renders. */
-  const {
-    entries: spaceEntries,
-    ready: spacesReady,
-    failed: spacesFailed,
-    refresh: refreshSpaces,
-  } = useSpacesDirectory(true, ALL_RACE_FILTERS, {
-    skipCounts: true,
-    enabled: active && shown === "communities",
+  const spacesFeed = useSpacesFeed({
+    active: active && shown === "communities",
+    listsReady: blockedReady,
+    blocked: blockedUsers,
+    hidden: hiddenActivityIds,
   });
-  const joinedSpaceIds = useMemo(
-    () => spaceEntries.filter((e) => e.joined).map((e) => e.def.id),
-    [spaceEntries]
-  );
-  const communitiesFeed = useCommunitiesFeed(
-    active && shown === "communities" && blockedReady && spacesReady,
-    joinedSpaceIds
-  );
-  const visibleSpacePosts =
-    blockedReady && spacesReady
-      ? communitiesFeed.items.filter(
-          (item) =>
-            joinedSpaceIds.includes(item.spaceId) &&
-            (item.post.authorId === uid ||
-              !blockedUsers.has(item.post.authorId))
-        )
-      : [];
-  /* The Spaces stream is known once the blocks, the joined Spaces and a
-     read of their posts (this visit's or one kept from earlier in the
-     session) are all in. */
-  const spacesKnown = blockedReady && spacesReady && communitiesFeed.loaded;
-  /* With the joined Spaces unread there is nothing to read posts for, so
-     trying again asks for those first; their posts follow. */
-  const readSpacesAgain = useCallback(
-    async () => refreshSpaces(),
-    [refreshSpaces]
-  );
-  const refreshCommunities = spacesFailed
-    ? readSpacesAgain
-    : communitiesFeed.refresh;
+  const refreshSpaces = spacesFeed.refresh;
 
   const activeFeed = shown === "following" ? followingFeed : exploreFeed;
   /* Each source keeps what it read, across switches and for the session
@@ -269,8 +228,8 @@ export default function FeedView({
      purity reason as the sentinel latest-ref below. */
   useEffect(() => {
     refreshRef.current =
-      feedSubTab === "communities" ? refreshCommunities : activeFeed.refresh;
-  }, [refreshRef, activeFeed.refresh, refreshCommunities, feedSubTab]);
+      feedSubTab === "communities" ? refreshSpaces : activeFeed.refresh;
+  }, [refreshRef, activeFeed.refresh, refreshSpaces, feedSubTab]);
 
   /* SOC-P1d — share-card entry from the feed. Built entirely from the
      ALREADY-ENRICHED FeedItem (no per-card reads): a lift card carries
@@ -568,84 +527,12 @@ export default function FeedView({
                 </div>
               )}
 
-            {/* Joined-Space posts, newest first. Props and comments work
-                here as on the post page; each card links straight there. */}
             {shown === "communities" && (
-              <div className="mt-3 space-y-3">
-                {joinedSpaceIds.length > MAX_SPACES_IN_FEED && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3.5 py-2">
-                    <p className="text-xs text-muted-foreground">
-                      Showing posts from {MAX_SPACES_IN_FEED} of your{" "}
-                      {joinedSpaceIds.length} Spaces.
-                    </p>
-                    <Button variant="ghost" onClick={openTogether}>
-                      Browse all
-                    </Button>
-                  </div>
-                )}
-                {!spacesKnown && visibleSpacePosts.length === 0 && (
-                  <div
-                    className="space-y-3"
-                    aria-live="polite"
-                    aria-label="Loading posts from your Spaces"
-                  >
-                    <ActivityCardSkeleton stagger={0} />
-                    <ActivityCardSkeleton stagger={1} />
-                  </div>
-                )}
-                {spacesKnown &&
-                  (spacesFailed || communitiesFeed.error) &&
-                  visibleSpacePosts.length === 0 && (
-                    <ErrorState
-                      title="Couldn’t load posts from your Spaces"
-                      description="Check your connection and try again."
-                      retry={{
-                        label: "Retry",
-                        onClick: () => void refreshCommunities(),
-                      }}
-                    />
-                  )}
-                {spacesKnown &&
-                  !spacesFailed &&
-                  !communitiesFeed.error &&
-                  visibleSpacePosts.length === 0 && (
-                    <HexEmptyState
-                      icon={Users}
-                      headline={
-                        joinedSpaceIds.length === 0
-                          ? "Join a space to fill this feed"
-                          : "Your spaces are quiet right now"
-                      }
-                      sub={
-                        joinedSpaceIds.length === 0
-                          ? "Posts from the spaces you join appear here."
-                          : "When members post in your spaces, their posts appear here."
-                      }
-                      action={{ label: "Browse spaces", onClick: openTogether }}
-                    />
-                  )}
-                {visibleSpacePosts.map((item) => {
-                  const def = spaceDef(item.spaceId);
-                  if (!def) return null;
-                  return (
-                    <div
-                      key={`${uid ?? "signed-out"}:${item.spaceId}/${item.postId}`}
-                      className="ds-cv-feed-item"
-                    >
-                      <SpaceFeedPost
-                        spaceId={item.spaceId}
-                        spaceName={def.name}
-                        postId={item.postId}
-                        post={item.post}
-                        uid={uid}
-                        onRemoved={() =>
-                          communitiesFeed.remove(item.spaceId, item.postId)
-                        }
-                      />
-                    </div>
-                  );
-                })}
-              </div>
+              <SpacesFeed
+                uid={uid}
+                spaces={spacesFeed}
+                openTogether={openTogether}
+              />
             )}
 
             {showActivityList && (

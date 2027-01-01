@@ -866,13 +866,14 @@ export const FEATURES: Feature[] = [
   },
   {
     id: "social-feed",
-    title: "Social: the Explore feed",
+    title: "Social: the Explore feed and the Feed's Spaces",
     needs: "signed-in",
     sources: [
       "src/pages/Social.tsx",
       "src/components/social/**",
       "src/hooks/useSocialFeed.ts",
       "src/hooks/useDiscoverFeed.ts",
+      "src/features/spaces/**",
     ],
     route: "/social",
     /* Every seeded public post is Maya Chen's (seed-rich-user.ts), and
@@ -889,11 +890,24 @@ export const FEATURES: Feature[] = [
         timeoutMs: 30_000,
       },
       { see: { text: "Morning run" }, timeoutMs: 30_000 },
+      /* seed-rich-user.ts puts the account in these two, with posts in
+         both. */
+      { goto: "social?tab=feed&feed=communities" },
+      {
+        see: { role: "link", name: "Open Women's Running" },
+        timeoutMs: 30_000,
+      },
+      { see: { role: "link", name: "Open Hybrid Training" } },
+      { see: { role: "heading", name: "Join another", level: 2 } },
+      { click: { role: "button", name: "Write a post in Women's Running" } },
+      { see: { role: "button", name: "Post to space" } },
     ],
     expected:
       "Explore's posts from the seeded athletes (Maya Chen's morning run " +
       "and push day among them), each card with its map or lifts and its " +
-      "props.",
+      "props. Then Spaces: a card for each of the two Spaces the account " +
+      "is in, with its photo, its newest post, Write a post and Open, over " +
+      "the Spaces to join; and the sheet to write a post in Women's Running.",
   },
   {
     id: "profile",

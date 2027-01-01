@@ -242,7 +242,12 @@ invites, weekly focus, check-ins. `spaces/` owns the space definitions,
 including the race spaces a `raceGoal.eventSpaceId` binds to. Searching
 Spaces by name, city or tagline runs on the device over those definitions
 (`spaceSearch.ts`), and Share hands a Space's link (`publicSpaceUrl`) to the
-share sheet or copies it (`shareSpace.ts`, Run27 call 11).
+share sheet or copies it (`shareSpace.ts`, Run27 call 11). The Feed's
+Spaces (`SpacesFeed.tsx`) draw a card for each Space the person is in, six
+at most: its photo, who trained today, its week and its newest post. Under
+them are the Spaces to join, then the posts those cards left over.
+`useSpacesFeed.ts` holds what the tab reads, `splitSpacePosts.ts` which post
+goes where, and `trainedToday.ts` the line about today.
 `run/` holds run-surface feature modules. Partner streaks (`partnerStreak/`,
 a 1:1 bond and a shared-day streak) went on 12 November 2026 (Trim1 call
 3(b)): two people who train together use a Circle, which keeps no streak.
