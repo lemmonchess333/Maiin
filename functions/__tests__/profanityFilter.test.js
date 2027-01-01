@@ -107,6 +107,43 @@ const DODGES = [
 
 /* What people who train, cook and live here really type. */
 const ORDINARY = [
+  "No need to kill yourself on an easy day",
+  "You'll kill yourself doing that twice a week",
+  "Jerk off the blocks, 3 x 2",
+  "Clean and jerk off blocks",
+  "Top yourself up with a gel at 10 km",
+  "Hang yourself from the bar for 30 seconds",
+  "Jumping jack off the step",
+  "Wanna bang out a quick 5k?",
+  "These hills are killing me",
+  "My fanny pack rubs on long runs",
+  "See you next Tuesday",
+  "In the squat rack by six, nice rack",
+  "Went hard on the hills",
+  "Raw dogged a treadmill 10k, no music",
+  "Lucas, Gaylord and Willy ran too",
+  "Don't kill yourself in the first mile",
+  "*But* slower than last week",
+  "Sub-20 but* windy",
+  "Got my A*** and a PB***",
+  "5 * 400 m, then 3*8 press",
+  "#parkrun #1",
+  "A blue tit and a great tit on the towpath",
+  "Past the oilseed rape fields",
+  "Spick and span",
+  "Doo wop playlist",
+  "Honky tonk",
+  "Homo sapiens",
+  "Feeling crap today and my arse hurts",
+  "Sissy squats",
+  "Niggling knee",
+  "They sniggered",
+  "Li Fuk Lam",
+  "Shital Patel",
+  "Rakshit",
+  "Wankhede",
+  "Titmuss",
+  "Kuntz",
   "Power snatch 3 x 5 at 60 kg",
   "Butt kicks, high knees, strides",
   "butt-kicks",
@@ -132,10 +169,121 @@ const ORDINARY = [
   "\u0421\u0435\u0433\u043e\u0434\u043d\u044f 10 \u043a\u043c",
   "Mishit the last set",
   "A B C drills",
+  // Running out of fuel, and being tired.
+  "Bonked at mile 20",
+  "Total bonk, no gels left",
+  "Absolutely shagged after that",
+  "Froze my arse off",
+  "Bum on the bench, glutes tight",
+  // A name, a path, a place, a supplement and a bag.
+  "Weiner",
+  "Wiener Neustadt half",
+  "Fanny Blankers-Koen",
+  "Willy Nilly relay",
+  "Offa's Dyke Path",
+  "Horny goat weed",
+  "Fanny pack for the gels",
+  // The harmless sayings with a listed word in them.
+  "Shag pile carpet, so I stretched on a mat",
+  "Round the old slag heap and home",
+  "Finger prick test before breakfast",
+  "A pin prick in the heel",
+  "Found the chink in my armour: calves",
+  "Planned on the back of a fag packet",
+  "Six months off the fags",
+  "Quit the fags, took up running",
+  "Spotted dick, then custard",
+  "(slag heap)",
+];
+
+/* What people here say, which a list written in America leaves out. The
+   first two went up in a Space on 1 January 2027. */
+/* Looked for on purpose on 1 January 2027, against five public lists:
+   longer words with a listed one in them, starred-out ones, slurs the first
+   list leaves out, and telling someone to die. */
+const LOOKED_FOR = [
+  "what a bell end",
+  "Bell-end",
+  "you knob head",
+  "jack off",
+  "kill yourself",
+  "just kill yourself mate",
+  "go die",
+  "slit your wrists",
+  "I hope you get cancer",
+  "go back to your own country",
+  "dirty immigrants",
+  "sit on my face",
+  "fuk off",
+  "you shitcunt",
+  "cumslut",
+  "minger",
+  "fat cow",
+  "window licker",
+  "bumbaclaat",
+  "fuckface",
+  "what a clusterfuck",
+  "fuuuckwit",
+  "f*ck this hill",
+  "f*** this hill",
+  "sh*t weather",
+  "c*nt",
+  "n*gger",
+  "motherf*cker",
+  "f#ck",
+  "*shit*",
+  "cocksucker",
+  "dickhead and a dickwad",
+  "shithole",
+  "pissed off",
+  "blow job",
+  "blowjob",
+  "creampie",
+  "onlyfans in bio",
+  "half-caste",
+  "ching chong",
+  "golliwog",
+  "yid",
+  "kys",
+  "go kill yourself",
+  "kurwa",
+];
+
+const SAID_HERE = [
+  "Big boobies",
+  "I like to shag",
+  "horny",
+  "send nudes",
+  "knobhead",
+  "what a bellend",
+  "wanking",
+  "tossers",
+  "slag",
+  "you prick",
+  "don't be pussies",
+  "bunch of dicks",
+  "shite",
+  "nonce",
+  "paedo",
+  "retarded",
+  "fag",
+  "chink",
+  "pikey",
+  "boooobies",
+  "kn0bhead",
+  "s h a g",
 ];
 
 describe("containsProfanity reads a word the way a person does", () => {
   it.each(DODGES)("refuses %j", (text) => {
+    expect(containsProfanity(text)).toBe(true);
+  });
+
+  it.each(LOOKED_FOR)("refuses %j, which went up before", (text) => {
+    expect(containsProfanity(text)).toBe(true);
+  });
+
+  it.each(SAID_HERE)("refuses %j", (text) => {
     expect(containsProfanity(text)).toBe(true);
   });
 

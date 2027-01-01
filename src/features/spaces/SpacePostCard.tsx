@@ -87,7 +87,7 @@ export default function SpacePostCard({
    *  server-owned value plus this session's delta. */
   commentDelta?: number;
   onOpenComments?: () => void;
-  /** In the joined feed, links to the Space and its post in the author row. */
+  /** In the joined feed, links to the Space and its post, under the author. */
   spaceContext?: ReactNode;
   /** The author's name is the post's heading, one step under the heading
    *  the post comes after. */
@@ -310,12 +310,12 @@ export default function SpacePostCard({
     >
       {/* Padding and gaps in px, so larger text does not take the room
           its own words need. */}
-      <div className="p-[16px] space-y-2">
+      <div className="@container p-[16px] space-y-2">
         {/* The picture gives its room to the name and the time under 10em
             of card (2× text on the phone), where beside it and the menu
             "Pinned" had a column too narrow for the word. The badge wraps
             under the name rather than off the card. */}
-        <div className="@container flex items-center gap-[10px]">
+        <div className="flex items-center gap-[10px]">
           <ProfileLink
             uid={!post.official ? post.authorId : null}
             ariaLabel={`View ${post.authorName}’s profile`}
@@ -374,7 +374,6 @@ export default function SpacePostCard({
                 .filter(Boolean)
                 .join(" · ")}
             </p>
-            {spaceContext}
           </div>
           {uid && (
             <div className="relative">
@@ -464,6 +463,13 @@ export default function SpacePostCard({
             </div>
           )}
         </div>
+        {/* Under the author's row, not in it: as a third line beside the
+            picture it pushed the picture and the menu down off the name. */}
+        {spaceContext && (
+          <div className="-mt-4 pr-11 pl-[46px] @max-[10em]:pl-0">
+            {spaceContext}
+          </div>
+        )}
 
         {post.title && (
           <p className="text-sm font-bold text-foreground">{post.title}</p>
