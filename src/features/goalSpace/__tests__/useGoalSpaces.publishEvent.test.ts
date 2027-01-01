@@ -37,7 +37,7 @@ describe("useGoalSpaces.publishEvent — event payload shape", () => {
     const { result } = renderHook(() => useGoalSpaces("me"));
     let ok = false;
     await act(async () => {
-      ok = await result.current.publishEvent("space-1", "milestone");
+      ok = await result.current.publishEvent("space-1", "session_completed");
     });
     expect(ok).toBe(true);
     expect(addDocGuarded).toHaveBeenCalledTimes(1);
@@ -45,7 +45,7 @@ describe("useGoalSpaces.publishEvent — event payload shape", () => {
     expect(payload).not.toHaveProperty("text");
     expect(payload).toMatchObject({
       uid: "me",
-      kind: "milestone",
+      kind: "session_completed",
       weekKey: null,
     });
   });
@@ -55,7 +55,7 @@ describe("useGoalSpaces.publishEvent — event payload shape", () => {
     await act(async () => {
       await result.current.publishEvent(
         "space-1",
-        "milestone",
+        "session_completed",
         "  Ran 10 km  "
       );
     });
@@ -66,7 +66,7 @@ describe("useGoalSpaces.publishEvent — event payload shape", () => {
   it("treats whitespace-only text as no text", async () => {
     const { result } = renderHook(() => useGoalSpaces("me"));
     await act(async () => {
-      await result.current.publishEvent("space-1", "needs_support", "   ");
+      await result.current.publishEvent("space-1", "routine_shared", "   ");
     });
     const payload = addDocGuarded.mock.calls[0][1];
     expect(payload).not.toHaveProperty("text");

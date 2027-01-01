@@ -33,6 +33,7 @@
  * with nobody to take it does the Circle end.
  */
 
+const admin = require("./adminSdk");
 const { isCalendarDate } = require("./dateUtils");
 const { displayNameRefusal } = require("./objectionableText");
 const { isDocumentId } = require("./documentId");
@@ -478,13 +479,27 @@ async function canTakeCircleOn({ tx, firestore, uid }) {
 }
 
 /**
+ * Take the week off everyone in a Circle that is ending, and what they said
+ * of it, in the transaction that ends it: an ended Circle shows neither, and
+ * its switch for hiding them is gone. `members` are their places, read in
+ * `tx`.
+ */
+function takeWeeksOff(tx, members) {
+  const gone = admin.firestore.FieldValue.delete();
+  for (const member of members) {
+    const { week, status } = member.data() || {};
+    if (week || status) tx.update(member.ref, { week: gone, status: gone });
+  }
+}
+
+/**
  * Leave a Circle. When the owner leaves a live Circle it passes, in the
  * same transaction, to the first member in `heirOrder` who can take it on
  * (`canTakeCircleOn`): `ownerId` moves to them and their member row says
  * owner, so everything only the owner may do (rename, remove a member, a
  * new invite code, the finish line) is theirs at once. Its name and its
  * invite code stay: the Circle goes on. With nobody to take it the Circle
- * ends, and an ended Circle stays ended whoever leaves it.
+ * ends (`takeWeeksOff`), and an ended Circle stays ended whoever leaves it.
  *
  * Returns { heirUid }: who the Circle passed to, or null when it did not
  * pass (a member leaving, the Circle ending, or a leave already done), so
@@ -520,6 +535,11 @@ async function leaveGoalSpace({ firestore, uid, spaceId }) {
           break;
         }
       }
+      if (!heirUid)
+        takeWeeksOff(
+          tx,
+          membersSnap.docs.filter((d) => d.id !== uid)
+        );
     }
     tx.delete(memberRef);
     tx.delete(firestore.doc(`users/${uid}/journeys/${spaceId}`));
@@ -660,6 +680,7 @@ module.exports = {
   joinGoalSpace,
   renewGoalSpaceInviteCode,
   heirOrder,
+  takeWeeksOff,
   leaveGoalSpace,
   removeGoalSpaceMember,
   renameGoalSpace,

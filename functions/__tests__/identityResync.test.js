@@ -143,8 +143,8 @@ function world(profile = { displayName: "Alice New", photoURL: NEW_PHOTO }) {
       createdAt: ago(1),
     },
     "notifications/bob/items/n5": {
-      type: "circle_focus_backed",
-      message: "A Circle member backed your weekly focus",
+      type: "circle_handed_on",
+      message: "Your circle’s owner left, so you look after it now",
       read: false,
       createdAt: ago(1),
     },

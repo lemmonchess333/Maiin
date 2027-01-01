@@ -48,11 +48,6 @@ const mockUseGoalSpaces = vi.fn();
 vi.mock("@/features/goalSpace/useGoalSpaces", () => ({
   useGoalSpaces: (uid: string | undefined) => mockUseGoalSpaces(uid),
 }));
-vi.mock("@/components/social/CircleWeeklyFocusSheet", () => ({
-  default: ({ open }: { open: boolean }) =>
-    open ? <div data-testid="focus-sheet" /> : null,
-}));
-
 import CirclesSection from "../CirclesSection";
 
 function summary({
@@ -120,8 +115,10 @@ function hookValue(overrides: Record<string, unknown> = {}) {
       meetups: [],
     })),
     publishEvent: vi.fn(),
-    setWeeklyFocus: vi.fn(),
-    backCheckIn: vi.fn(),
+    refreshWeeks: vi.fn().mockResolvedValue(null),
+    cheer: vi.fn(),
+    setStatus: vi.fn(),
+    setSharesWeek: vi.fn(),
     resolveTarget: vi.fn(),
     planMeetup: vi.fn(),
     setMeetupGoing: vi.fn(),
@@ -198,7 +195,7 @@ describe("removing someone from a Circle you own", () => {
     const confirm = within(sheet.getByRole("group", { name: "Remove Sam" }));
     expect(
       confirm.getByText(
-        "They lose access to its members, check-ins and meet-ups. The invite code changes, so the old one won’t let them back in."
+        "They lose access to its members, week and meet-ups. The invite code changes, so the old one won’t let them back in."
       )
     ).toBeInTheDocument();
     expect(value.removeMember).not.toHaveBeenCalled();
@@ -304,9 +301,7 @@ describe("removing someone from a Circle you own", () => {
     offered(sheet);
     fireEvent.click(sheet.getByRole("button", { name: "Remove Sam" }));
     expect(
-      sheet.getByText(
-        "They lose access to its members, check-ins and meet-ups."
-      )
+      sheet.getByText("They lose access to its members, week and meet-ups.")
     ).toBeInTheDocument();
   });
 
@@ -365,50 +360,30 @@ describe("a Circle that could not be read", () => {
     expect(sheet.queryByText("Couldn’t load this circle")).toBeNull();
   });
 
-  it("opens the Circle, not the week’s focus, from Check in", async () => {
-    // The focus sheet has to know whether this week's is already set.
-    const loadDetail = vi.fn(async () => null as unknown);
-    mockUseGoalSpaces.mockReturnValue(hookValue({ loadDetail }));
-    renderSection();
-    await waitFor(() => expect(loadDetail).toHaveBeenCalledTimes(1));
-    await act(async () => {});
-    fireEvent.click(screen.getByRole("button", { name: "Check in" }));
-    const sheet = within(await screen.findByRole("dialog"));
-    expect(
-      await sheet.findByText("Couldn’t load this circle")
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId("focus-sheet")).toBeNull();
-  });
-
   it("fills in its row too once it has been opened and read", async () => {
     const loadDetail = vi.fn(async () => null as unknown);
     mockUseGoalSpaces.mockReturnValue(hookValue({ loadDetail }));
     renderSection();
     await waitFor(() => expect(loadDetail).toHaveBeenCalledTimes(1));
     await act(async () => {});
-    expect(
-      screen.getByRole("button", { name: "Check in" })
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cheer" })).toBeNull();
 
+    const sam = MEMBERS[1];
     loadDetail.mockResolvedValue({
-      members: MEMBERS,
-      events: [
+      members: [
+        MEMBERS[0],
         {
-          id: "e1",
-          uid: "me",
-          kind: "weekly_check_in",
-          weekKey: localWeekKey(),
-          focus: ["two_runs"],
-          backedBy: [],
-          createdAt: Date.now(),
+          ...sam,
+          status: { weekKey: localWeekKey(), value: "push", at: Date.now() },
         },
       ],
+      events: [],
       meetups: [],
     });
     await openSheet();
     // The page behind the open sheet is hidden from the reader until it shuts.
     expect(
-      await screen.findByRole("button", { name: "Change focus", hidden: true })
+      await screen.findByRole("button", { name: "Cheer", hidden: true })
     ).toBeInTheDocument();
   });
 });

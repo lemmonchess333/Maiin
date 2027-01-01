@@ -23,6 +23,11 @@
  * reminder about 24 hours before to everyone in, which the server sends.
  */
 import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
+import {
   formatShortWeekdayDayMonth,
   formatTimeOfDay,
 } from "@/utils/formatters";
@@ -161,6 +166,12 @@ export function upcomingMeetups(
 export function meetupWhen(startsAt: number): string {
   const d = new Date(startsAt);
   return `${formatShortWeekdayDayMonth(d)} · ${formatTimeOfDay(d)}`;
+}
+
+/** Whether a meet-up is today or tomorrow, in this phone's zone. */
+export function meetupIsSoon(startsAt: number, today: string): boolean {
+  const day = localDateString(new Date(startsAt));
+  return day <= localDateString(addLocalDays(parseLocalDate(today), 1));
 }
 
 /** Who is going, as current members in the list's order. */

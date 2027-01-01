@@ -13,10 +13,6 @@ const mockUseGoalSpaces = vi.fn();
 vi.mock("@/features/goalSpace/useGoalSpaces", () => ({
   useGoalSpaces: (uid: string | undefined) => mockUseGoalSpaces(uid),
 }));
-vi.mock("@/components/social/CircleWeeklyFocusSheet", () => ({
-  default: () => <div data-testid="focus-sheet" />,
-}));
-
 import CirclesSection from "../CirclesSection";
 
 function circle(id: string, title: string): CircleSummary {
@@ -54,8 +50,10 @@ describe("a Circle under a refused name", () => {
         .fn()
         .mockResolvedValue({ members: [], events: [], meetups: [] }),
       publishEvent: vi.fn(),
-      setWeeklyFocus: vi.fn(),
-      backCheckIn: vi.fn(),
+      refreshWeeks: vi.fn().mockResolvedValue(null),
+      cheer: vi.fn(),
+      setStatus: vi.fn(),
+      setSharesWeek: vi.fn(),
     });
     const { container } = render(
       <MemoryRouter>

@@ -141,18 +141,6 @@ describe("useGoalSpaces.loadDetail", () => {
     const hook = await mounted();
     expect(await hook.current.loadDetail("c1")).toBeNull();
   });
-
-  it("still opens when only this week’s own check-in could not be read", async () => {
-    seedCircle();
-    const hook = await mounted();
-    failNextFirestore("getDoc", {
-      path: "goalSpaces/c1/events/me_2026-07-13",
-      code: "unavailable",
-    });
-    const detail = (await hook.current.loadDetail("c1")) as CircleDetail;
-    expect(unfiredFailures()).toEqual([]);
-    expect(detail.members).toHaveLength(2);
-  });
 });
 
 describe("useGoalSpaces.removeMember", () => {

@@ -50,7 +50,7 @@ export default function Social() {
       <Feature
         title="A Circle for the people you train with"
         points={[
-          "Up to 8 people, and a focus for the week",
+          "Up to 8 people, and everyone’s week at a glance",
           "Meet-ups for a run or a lift, with a time and a place",
           "A reminder about a day before, for everyone going",
         ]}
@@ -64,8 +64,8 @@ export default function Social() {
         }
       >
         <p>
-          Start a Circle with friends, a running group or a gym partner. Check
-          in on the week, back each other’s check-ins and plan when you’ll next
+          Start a Circle with friends, a running group or a gym partner. See who
+          has trained this week, cheer each other on and plan when you’ll next
           train together.
         </p>
       </Feature>

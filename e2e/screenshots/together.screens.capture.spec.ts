@@ -4,7 +4,7 @@
  *
  * Two accounts: the shared e2e user after the full seed chain (joined
  * challenges, two Spaces, no Circle) and the circles-capture user (a
- * Circle of two with a week's focus). Frames land in
+ * Circle of four in the middle of its week). Frames land in
  * `screenshots/together/`, named `{who}-{width}-{theme}-{text}.png`.
  *
  * The capture-specs job runs it as a gate: a renamed tab or a page that

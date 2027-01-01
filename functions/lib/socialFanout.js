@@ -249,17 +249,14 @@ const VALID_NOTIFICATION_TYPES = [
   // The person asked said yes (onFollowerCreated, on an accepted edge).
   "follow_accepted",
   "challenge_milestone",
-  // SOCIAL-FOCUS-01: a Circle member backed the recipient's weekly
-  // focus. Deliberately GENERIC — the message never names the backer
-  // or the focus, and the client renders it without a profile link.
-  "circle_focus_backed",
-  // CIRCLE-ACTIVITY-NOTIFICATIONS: a co-member published a high-signal
-  // Circle event (fanned by the onGoalSpaceEventCreated trigger to the
-  // other members). Unlike circle_focus_backed these are NAMED — the
-  // recipient can already see the author + event in the shared Circle
-  // timeline, so naming the actor is consistent, not a leak. No push.
-  "circle_milestone",
+  // A Circle's week (the circleWeek callable): a co-member cheered the
+  // recipient on, or asked the Circle for a push this week. Both are NAMED,
+  // as the two below are: the Circle shows who cheered and who asked, so
+  // naming them is consistent, not a leak. No push.
+  "circle_cheer",
   "circle_needs_support",
+  // CIRCLE-ACTIVITY-NOTIFICATIONS: a co-member joined or shared a routine
+  // (fanned by the onGoalSpaceEventCreated trigger to the other members).
   "circle_joined",
   "circle_routine_shared",
   // Run26 call 4: a co-member planned a meet-up in the recipient's Circle,
@@ -458,7 +455,7 @@ function alreadyTold(
  *     anything the client supplies in `data`.
  *   - `anonymous: true` omits `fromUserId` from the STORED doc — for
  *     notification types whose contract is that the recipient can
- *     never identify the actor (circle_focus_backed). The recipient
+ *     never identify the actor. The recipient
  *     owns read on their notification docs, so anonymity that only
  *     lives in UI copy is not anonymity; it has to be absent from the
  *     data. `fromUid` is still required for the self-notify no-op.

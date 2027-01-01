@@ -581,7 +581,7 @@ describe("createNotification", () => {
   it("CIRCLE-ACTIVITY-NOTIFICATIONS: accepts the four named Circle types (non-anonymous)", async () => {
     const { createNotification } = require("../lib/socialFanout");
     for (const type of [
-      "circle_milestone",
+      "circle_cheer",
       "circle_needs_support",
       "circle_joined",
       "circle_routine_shared",
@@ -610,7 +610,7 @@ describe("createNotification", () => {
       firestore,
       fromUid: "alice",
       toUid: "bob",
-      data: { type: "circle_milestone", fromName: "Alice" },
+      data: { type: "circle_joined", fromName: "Alice" },
       serverTimestamp,
       notificationId: "space1_evt1",
     });
@@ -658,9 +658,9 @@ describe("createNotification", () => {
   });
 
   it("anonymous: true keeps fromUserId OUT of the stored doc, self-check still applies", async () => {
-    // SOCIAL-FOCUS-01: circle_focus_backed is anonymous BY DATA — the
-    // recipient owns read on their notification docs, so anonymity
-    // that only lives in UI copy would not be anonymity.
+    // News from a Circle and not a person (circleHandOn.js) is anonymous
+    // BY DATA: the recipient owns read on their notification docs, so
+    // anonymity that only lives in UI copy would not be anonymity.
     const { createNotification } = require("../lib/socialFanout");
     const firestore = makeFirestoreStub();
 
@@ -670,14 +670,14 @@ describe("createNotification", () => {
       toUid: "bob",
       anonymous: true,
       data: {
-        type: "circle_focus_backed",
-        message: "A Circle member backed your weekly focus",
+        type: "circle_handed_on",
+        message: "Your circle’s owner left, so you look after it now",
       },
       serverTimestamp,
     });
     expect(firestore._writes).toHaveLength(1);
     expect(firestore._writes[0].data).not.toHaveProperty("fromUserId");
-    expect(firestore._writes[0].data.type).toBe("circle_focus_backed");
+    expect(firestore._writes[0].data.type).toBe("circle_handed_on");
 
     // Self-notify no-op still works with anonymous (fromUid required).
     const self = await createNotification({
@@ -685,7 +685,7 @@ describe("createNotification", () => {
       fromUid: "bob",
       toUid: "bob",
       anonymous: true,
-      data: { type: "circle_focus_backed", message: "x" },
+      data: { type: "circle_handed_on", message: "x" },
       serverTimestamp,
     });
     expect(self.skipped).toBe(true);
@@ -911,7 +911,7 @@ describe("createNotification — the recipient's switches", () => {
     for (const type of [
       "kudos",
       "comment",
-      "circle_milestone",
+      "circle_cheer",
       "space_post_like",
     ]) {
       const { res, writes } = await send(type);
@@ -935,7 +935,7 @@ describe("createNotification — the recipient's switches", () => {
     const cases = [
       ["kudos", "kudos"],
       ["comment", "comments"],
-      ["circle_focus_backed", "circles"],
+      ["circle_cheer", "circles"],
       ["circle_needs_support", "circles"],
       ["circle_joined", "circles"],
       ["circle_routine_shared", "circles"],

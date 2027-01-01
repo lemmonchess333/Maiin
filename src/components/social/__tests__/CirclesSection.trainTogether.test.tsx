@@ -43,10 +43,6 @@ vi.mock("@/features/goalSpace/useGoalSpaces", () => ({
   useGoalSpaces: (uid: string | undefined) => mockUseGoalSpaces(uid),
 }));
 
-vi.mock("@/components/social/CircleWeeklyFocusSheet", () => ({
-  default: () => <div data-testid="focus-sheet" />,
-}));
-
 import CirclesSection from "../CirclesSection";
 
 function summary(
@@ -88,8 +84,10 @@ function hookValue(overrides: Record<string, unknown> = {}) {
     leaveCircle: vi.fn(),
     loadDetail: vi.fn(async () => ({ members: [], events: [], meetups: [] })),
     publishEvent: vi.fn(),
-    setWeeklyFocus: vi.fn(),
-    backCheckIn: vi.fn(),
+    refreshWeeks: vi.fn().mockResolvedValue(null),
+    cheer: vi.fn(),
+    setStatus: vi.fn(),
+    setSharesWeek: vi.fn(),
     ...overrides,
   };
 }
@@ -213,11 +211,10 @@ describe("Train together hand-off (PROGRAM-CIRCLE-01)", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Open Autumn Crew" })
     );
-    // Detail sheet counts members the way the card behind it does. It
-    // read "3 of 8 members" until the ratio was removed — the same shape
-    // the sheet uses four lines down for "1 of 2 focusing this week".
     const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByText("3 members")).toBeInTheDocument();
+    expect(
+      within(sheet).getByText("Getting stronger together")
+    ).toBeInTheDocument();
     await waitFor(() => expect(value.loadDetail).toHaveBeenCalledWith("c1"));
   });
 

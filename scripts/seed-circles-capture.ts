@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
- * Circles capture seed (SOCIAL-FOCUS-01 visual QA) — provisions a
- * DEDICATED capture user with one populated Circle so the capture rig
- * can screenshot the Circle detail sheet + CircleWeeklyFocusSheet at
- * 393px in light + dark.
+ * Circles capture seed — provisions a DEDICATED capture user with one
+ * Circle of four in the middle of its week, so the capture rig can
+ * screenshot its row and its sheet in light + dark.
  *
  * A separate user (NOT e2e-test@) on purpose: the main seeded user
  * must stay circle-less — the "circles cold-start" capture documents
@@ -12,10 +11,11 @@
  * that capture.
  *
  * Seeds server-shaped docs directly (Admin SDK bypasses rules — the
- * same trust boundary the callables occupy): the space + two members,
- * the journey link, and a partner member's weekly_check_in carrying a
- * weeklyFocus, so the timeline shows the focus copy and a live
- * "Back this focus" button.
+ * same trust boundary the callables occupy): the space, its members with
+ * their weeks (functions/lib/circleWeeks.js), and the journey link. Maya
+ * trained today, so there is a cheer to give; Sam has asked for a push;
+ * Priya keeps her days to herself. The user's own week is counted by the
+ * app from the lifts seeded with them.
  *
  * A second capture user owns a Circle of one whose invite code has
  * expired, so the large-text and axe captures can open the invite sheets
@@ -33,7 +33,8 @@ import { initializeApp, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { assertEmulatorEnvOrExit } from "../e2e/helpers/emulator";
-import { localWeekKey } from "../src/lib/dateHelpers";
+import { localDateString, localWeekKey } from "../src/lib/dateHelpers";
+import { weekDays } from "../src/lib/weekRuns";
 import { seededHealthConsent } from "../e2e/helpers/healthConsent";
 
 assertEmulatorEnvOrExit();
@@ -51,6 +52,8 @@ export const CIRCLES_EXPIRED_CODE_USER = {
 } as const;
 
 const PARTNER_UID = "capture-maya";
+const ASKING_UID = "capture-sam";
+const PRIVATE_UID = "capture-priya";
 const SPACE_ID = "capture-circle-1";
 const EXPIRED_SPACE_ID = "capture-circle-expired";
 
@@ -185,7 +188,7 @@ async function main() {
     title: "Autumn Strength Crew",
     visibility: "invite_only",
     ownerId: uid,
-    memberCount: 2,
+    memberCount: 4,
     maxMembers: 8,
     targetDate: null,
     active: true,
@@ -194,20 +197,62 @@ async function main() {
     inviteCodeExpiresAt: now + 86_400_000,
     createdAt: now - 6 * 86_400_000,
   });
-  await db.doc(`goalSpaces/${SPACE_ID}/members/${uid}`).set({
-    uid,
-    displayName: CIRCLES_CAPTURE_USER.displayName,
-    photoURL: null,
-    role: "owner",
-    joinedAt: now - 6 * 86_400_000,
+  /* The week as far as it has come: a session on each listed day (Monday 0)
+     that is not still ahead, and always one today for those who train. */
+  const days = weekDays(weekKey);
+  const todayIndex = days.indexOf(localDateString());
+  const on = (...listed: number[]) =>
+    days.map((_, i) => (i <= todayIndex && listed.includes(i) ? 1 : 0));
+  const weekOf = (lifts: number[], runs: number[], planned: number) => ({
+    week: { weekKey, lifts, runs, planned },
   });
-  await db.doc(`goalSpaces/${SPACE_ID}/members/${PARTNER_UID}`).set({
-    uid: PARTNER_UID,
-    displayName: "Maya Chen",
-    photoURL: null,
-    role: "member",
-    joinedAt: now - 5 * 86_400_000,
-  });
+  const members = [
+    {
+      uid,
+      displayName: CIRCLES_CAPTURE_USER.displayName,
+      role: "owner",
+      ...weekOf(on(0, 2, 4), on(), 4),
+    },
+    {
+      uid: PARTNER_UID,
+      displayName: "Maya Chen",
+      role: "member",
+      ...weekOf(on(0, 3), on(1, todayIndex), 4),
+    },
+    {
+      uid: ASKING_UID,
+      displayName: "Sam Ortiz",
+      role: "member",
+      ...weekOf(on(), on(0), 3),
+      status: { weekKey, value: "push", at: now - 3 * 3_600_000 },
+    },
+    {
+      uid: PRIVATE_UID,
+      displayName: "Priya Nair",
+      role: "member",
+      sharesWeek: false,
+    },
+  ];
+  for (const [i, member] of members.entries())
+    await db.doc(`goalSpaces/${SPACE_ID}/members/${member.uid}`).set({
+      photoURL: null,
+      joinedAt: now - (6 - i) * 86_400_000,
+      ...member,
+    });
+  for (const i of [0, 2, 4].filter((day) => day <= todayIndex))
+    await db.doc(`users/${uid}/workouts/capture-circle-${i}`).set({
+      date: days[i],
+      name: "Upper body",
+      exercises: [
+        {
+          name: "Bench Press",
+          sets: [{ reps: 8, weightKg: 60, completed: true }],
+        },
+      ],
+      totalVolume: 480,
+      duration: 2700,
+      createdAt: now - (todayIndex - i) * 86_400_000,
+    });
   await db.doc(`users/${uid}/journeys/${SPACE_ID}`).set({
     id: SPACE_ID,
     type: "strength_block",
@@ -217,10 +262,7 @@ async function main() {
     createdAt: now - 6 * 86_400_000,
   });
 
-  // Timeline: joined events + Maya's CURRENT-week focus check-in
-  // (deterministic ${uid}_${weekKey} id — the server's shape), which
-  // renders the focus copy and a live "Back this focus" button for
-  // the capture user.
+  // Recent: who joined, and Maya's shared session.
   await db.doc(`goalSpaces/${SPACE_ID}/events/capture-join-1`).set({
     uid,
     kind: "joined",
@@ -235,19 +277,10 @@ async function main() {
     weekKey: null,
     createdAt: now - 5 * 86_400_000,
   });
-  await db.doc(`goalSpaces/${SPACE_ID}/events/${PARTNER_UID}_${weekKey}`).set({
+  await db.doc(`goalSpaces/${SPACE_ID}/events/capture-session-1`).set({
     uid: PARTNER_UID,
-    kind: "weekly_check_in",
-    text: null,
-    weekKey,
-    weeklyFocus: "running",
-    supporterIds: [],
-    createdAt: now - 2 * 3_600_000,
-  });
-  await db.doc(`goalSpaces/${SPACE_ID}/events/capture-milestone-1`).set({
-    uid: PARTNER_UID,
-    kind: "milestone",
-    text: "First 5k under 30",
+    kind: "session_completed",
+    text: "First 5 km under 30",
     weekKey: null,
     createdAt: now - 26 * 3_600_000,
   });

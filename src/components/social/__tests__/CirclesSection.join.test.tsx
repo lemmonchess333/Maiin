@@ -54,10 +54,6 @@ vi.mock("@/features/goalSpace/useGoalSpaces", () => ({
   useGoalSpaces: (uid: string | undefined) => mockUseGoalSpaces(uid),
 }));
 
-vi.mock("@/components/social/CircleWeeklyFocusSheet", () => ({
-  default: () => <div data-testid="focus-sheet" />,
-}));
-
 import CirclesSection from "../CirclesSection";
 
 function hookValue(overrides: Record<string, unknown> = {}) {
@@ -71,8 +67,10 @@ function hookValue(overrides: Record<string, unknown> = {}) {
     leaveCircle: vi.fn(),
     loadDetail: vi.fn(async () => ({ members: [], events: [], meetups: [] })),
     publishEvent: vi.fn(),
-    setWeeklyFocus: vi.fn(),
-    backCheckIn: vi.fn(),
+    refreshWeeks: vi.fn().mockResolvedValue(null),
+    cheer: vi.fn(),
+    setStatus: vi.fn(),
+    setSharesWeek: vi.fn(),
     resolveTarget: vi.fn(),
     ...overrides,
   };

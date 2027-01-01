@@ -6,13 +6,12 @@
  * client lists its Circles through the existing journeys rules with
  * no collection-group read surface. Space/member/event reads are
  * member-only (rules); membership WRITES go through the callables
- * exclusively. The one client-direct write — publishing a
- * milestone/needs-support-class event — passes the checkEventPayload
- * privacy fence before addDocGuarded, and the rules enforce the same
- * allowlist server-side. Weekly check-ins are SERVER-owned
- * (SOCIAL-FOCUS-01): setWeeklyFocus/backCheckIn go through callables
- * so the deterministic weekly event ID and the closed focus enum
- * can't be bypassed.
+ * exclusively. The one client-direct write — sharing a session with its note —
+ * passes the checkEventPayload privacy fence before addDocGuarded, and
+ * the rules enforce the same allowlist server-side. Everything about a
+ * Circle's week is SERVER-owned: the `circleWeek` callable brings the
+ * weeks up to date, and writes cheers, statuses and the switch that
+ * hides someone's days.
  */
 
 import {
@@ -38,19 +37,21 @@ import { getFunctions, httpsCallable } from "firebase/functions";
 import { db } from "@/lib/firebase";
 import { addDocGuarded } from "@/lib/firestoreWrite";
 import { logger } from "@/lib/logger";
-import { localWeekKey } from "@/lib/dateHelpers";
+import { localDateString, localWeekKey } from "@/lib/dateHelpers";
 import {
   GOAL_SPACE_MAX_MEMBERS,
   checkEventPayload,
   parseGoalSpace,
   parseGoalSpaceEvent,
+  parseGoalSpaceMember,
+  type CircleStatus,
   type GoalSpace,
   type GoalSpaceEvent,
   type GoalSpaceEventKind,
   type GoalSpaceMember,
   type GoalSpaceType,
-  type WeeklyFocus,
 } from "./goalSpaceTypes";
+import { weeksAreBehind } from "./circleWeek";
 import { describeJoinRejection } from "./joinRejection";
 import { inviteCodeExpiresAt } from "./inviteCode";
 import {
@@ -65,14 +66,6 @@ import { describeRenameRejection } from "./renameRejection";
 
 /** A join either landed, or was refused for a reason worth showing. */
 export type JoinOutcome = { ok: true } | { ok: false; reason: string };
-
-/** goalSpaceWeeklyCheckIn's create/duplicate/update contract. */
-export interface WeeklyCheckInResult {
-  ok: boolean;
-  eventId: string;
-  duplicate: boolean;
-  updated: boolean;
-}
 
 export interface CircleSummary {
   space: GoalSpace;
@@ -131,6 +124,22 @@ function meetupsAhead(spaceId: string, now: number) {
 
 function fns() {
   return getFunctions();
+}
+
+/** The callable behind a Circle's week (functions/index.js `circleWeek`). */
+const askCircleWeek = (asked: Record<string, unknown>) =>
+  httpsCallable(fns(), "circleWeek")(asked);
+
+/** When this session last asked for each refresh (`refreshWeeks`). */
+const WEEKS_ASKED_AT = new Map<string, number>();
+const ASK_AGAIN_MS = 60 * 60 * 1000;
+
+/** Who is in a Circle, as they joined. */
+async function readMembers(spaceId: string): Promise<GoalSpaceMember[]> {
+  const snap = await getDocs(collection(db, "goalSpaces", spaceId, "members"));
+  return snap.docs
+    .map((d) => parseGoalSpaceMember(d.data()))
+    .sort((a, b) => a.joinedAt - b.joinedAt);
 }
 
 /** What a phone asked the server to make, and the id it gave it. */
@@ -501,32 +510,17 @@ export function useGoalSpaces(uid: string | undefined) {
   const loadDetail = useCallback(
     async (spaceId: string): Promise<CircleDetail | "left" | null> => {
       try {
-        const ownCheckInRef = uid
-          ? doc(db, "goalSpaces", spaceId, "events", `${uid}_${localWeekKey()}`)
-          : null;
-        const [membersSnap, eventsSnap, ownCheckInSnap, meetups] =
-          await Promise.all([
-            getDocs(collection(db, "goalSpaces", spaceId, "members")),
-            getDocs(
-              query(
-                collection(db, "goalSpaces", spaceId, "events"),
-                orderBy("createdAt", "desc"),
-                limit(30)
-              )
-            ),
-            // With no signal, reading a check-in nobody has made fails,
-            // and the members and events the phone holds do not.
-            ownCheckInRef
-              ? getDoc(ownCheckInRef).catch((err: unknown) => {
-                  logger.warn("goalSpaces: own check-in read failed", err);
-                  return null;
-                })
-              : null,
-            readMeetups(spaceId),
-          ]);
-        const members = membersSnap.docs
-          .map((d) => d.data() as GoalSpaceMember)
-          .sort((a, b) => a.joinedAt - b.joinedAt);
+        const [members, eventsSnap, meetups] = await Promise.all([
+          readMembers(spaceId),
+          getDocs(
+            query(
+              collection(db, "goalSpaces", spaceId, "events"),
+              orderBy("createdAt", "desc"),
+              limit(30)
+            )
+          ),
+          readMeetups(spaceId),
+        ]);
         // A Circle always has its reader in it. With no signal, one this
         // phone has never read answers with no members rather than failing.
         if (!members.some((m) => m.uid === uid)) {
@@ -535,20 +529,6 @@ export function useGoalSpaces(uid: string | undefined) {
         const events = eventsSnap.docs
           .map((d) => parseGoalSpaceEvent({ id: d.id, ...d.data() }))
           .filter((e): e is GoalSpaceEvent => e !== null);
-        // The 30-event window can age out the member's OWN current-week
-        // check-in (focus changes deliberately preserve createdAt) —
-        // and the "Set vs Change weekly focus" state derives from it.
-        // The deterministic doc ID makes the direct read cheap.
-        if (ownCheckInSnap?.exists()) {
-          const own = parseGoalSpaceEvent({
-            id: ownCheckInSnap.id,
-            ...ownCheckInSnap.data(),
-          });
-          if (own && !events.some((e) => e.id === own.id)) {
-            events.push(own);
-            events.sort((a, b) => b.createdAt - a.createdAt);
-          }
-        }
         return { members, events, meetups };
       } catch (err) {
         // A refusal alone could be the connection's or the sign-in's fault.
@@ -566,13 +546,12 @@ export function useGoalSpaces(uid: string | undefined) {
 
   /** Publish a summary-only event. The privacy fence runs CLIENT-side
    *  too so a coding mistake fails loudly before the rules reject it.
-   *  weekly_check_in is excluded at the TYPE level — a caller passing
-   *  it would compile, pass local state, then silently fail at the
-   *  fence; the callable (setWeeklyFocus) is the only check-in path. */
+   *  `cheered` is excluded at the TYPE level: a caller passing it would
+   *  compile and then fail at the fence, and `cheer` is its one path. */
   const publishEvent = useCallback(
     async (
       spaceId: string,
-      kind: Exclude<GoalSpaceEventKind, "weekly_check_in">,
+      kind: Exclude<GoalSpaceEventKind, "cheered">,
       text?: string
     ): Promise<boolean> => {
       if (!uid) return false;
@@ -606,27 +585,90 @@ export function useGoalSpaces(uid: string | undefined) {
     [uid]
   );
 
-  /** SOCIAL-FOCUS-01 — set (or change) this week's check-in + focus.
-   *  Server-owned: the callable writes the deterministic
-   *  ${uid}_${weekKey} event, so re-submitting can only land on the
-   *  same doc. weekKey is the member's LOCAL week (localWeekKey) —
-   *  the server validates, never recomputes. */
-  const setWeeklyFocus = useCallback(
+  /** Bring a Circle's weeks up to date and read its members again. Asked at
+   *  most once an hour for the same people in the same week: what the server
+   *  could not bring to this week (someone whose Monday has not come yet,
+   *  someone restricted) it cannot the next minute either. Null when there
+   *  is nothing newer to show. */
+  const refreshWeeks = useCallback(
     async (
       spaceId: string,
-      weeklyFocus: WeeklyFocus | null
-    ): Promise<WeeklyCheckInResult | null> => {
+      members: readonly GoalSpaceMember[]
+    ): Promise<GoalSpaceMember[] | null> => {
+      const today = localDateString();
+      if (!uid || !weeksAreBehind(members, today)) return null;
+      const asked = [
+        uid,
+        spaceId,
+        localWeekKey(),
+        ...members.map((m) => m.uid).sort(),
+      ].join(":");
+      const last = WEEKS_ASKED_AT.get(asked);
+      if (last !== undefined && Date.now() - last < ASK_AGAIN_MS) return null;
+      WEEKS_ASKED_AT.set(asked, Date.now());
       try {
-        const call = httpsCallable(fns(), "goalSpaceWeeklyCheckIn");
-        const res = await call({
-          spaceId,
-          weekKey: localWeekKey(),
-          weeklyFocus,
-        });
-        return res.data as WeeklyCheckInResult;
+        await askCircleWeek({ action: "refresh", spaceId });
+        return await readMembers(spaceId);
       } catch (err) {
-        logger.error("goalSpaces: weekly check-in failed", err);
+        WEEKS_ASKED_AT.delete(asked);
+        logger.warn("goalSpaces: weeks refresh failed", err);
         return null;
+      }
+    },
+    [uid]
+  );
+
+  /** Cheer members on, each once a day. Resolves to everyone in `to` who
+   *  now has this person's cheer; null when it could not be sent. */
+  const cheer = useCallback(
+    async (spaceId: string, to: string[]): Promise<string[] | null> => {
+      try {
+        const res = await askCircleWeek({
+          action: "cheer",
+          spaceId,
+          to,
+          today: localDateString(),
+        });
+        const { cheered } = res.data as { cheered?: unknown };
+        return Array.isArray(cheered)
+          ? cheered.filter((u): u is string => typeof u === "string")
+          : [];
+      } catch (err) {
+        logger.error("goalSpaces: cheer failed", err);
+        return null;
+      }
+    },
+    []
+  );
+
+  /** Say how this week is going, or take it back with null. */
+  const setStatus = useCallback(
+    async (spaceId: string, status: CircleStatus | null): Promise<boolean> => {
+      try {
+        await askCircleWeek({
+          action: "status",
+          spaceId,
+          status,
+          today: localDateString(),
+        });
+        return true;
+      } catch (err) {
+        logger.error("goalSpaces: status failed", err);
+        return false;
+      }
+    },
+    []
+  );
+
+  /** Show this person's training days in a Circle, or stop. */
+  const setSharesWeek = useCallback(
+    async (spaceId: string, shares: boolean): Promise<boolean> => {
+      try {
+        await askCircleWeek({ action: "share", spaceId, shares });
+        return true;
+      } catch (err) {
+        logger.error("goalSpaces: sharing failed", err);
+        return false;
       }
     },
     []
@@ -653,24 +695,6 @@ export function useGoalSpaces(uid: string | undefined) {
       }
     },
     [reload]
-  );
-
-  /** Back another member's weekly focus (bounded, idempotent). */
-  const backCheckIn = useCallback(
-    async (
-      spaceId: string,
-      eventId: string
-    ): Promise<{ ok: boolean; alreadyBacked: boolean } | null> => {
-      try {
-        const call = httpsCallable(fns(), "backGoalSpaceCheckIn");
-        const res = await call({ spaceId, eventId });
-        return res.data as { ok: boolean; alreadyBacked: boolean };
-      } catch (err) {
-        logger.error("goalSpaces: back failed", err);
-        return null;
-      }
-    },
-    []
   );
 
   /** Run26 call 4: plan a meet-up. The server writes it and tells the
@@ -758,8 +782,10 @@ export function useGoalSpaces(uid: string | undefined) {
     removeMember,
     loadDetail,
     publishEvent,
-    setWeeklyFocus,
-    backCheckIn,
+    refreshWeeks,
+    cheer,
+    setStatus,
+    setSharesWeek,
     resolveTarget,
     planMeetup,
     setMeetupGoing,

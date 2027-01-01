@@ -238,7 +238,8 @@ Support & legal.
 ### goalSpace/ · spaces/ · run/
 
 `goalSpace/` owns Goal Spaces (Circles) — membership,
-invites, weekly focus, check-ins. `spaces/` owns the space definitions,
+invites, the week each member shows (`circleWeek.ts`) and the
+cheers they give each other. `spaces/` owns the space definitions,
 including the race spaces a `raceGoal.eventSpaceId` binds to. Searching
 Spaces by name, city or tagline runs on the device over those definitions
 (`spaceSearch.ts`), and Share hands a Space's link (`publicSpaceUrl`) to the

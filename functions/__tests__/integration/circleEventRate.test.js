@@ -42,7 +42,7 @@ async function wipe() {
 }
 
 /** The author publishes an event as the client does, then the trigger runs. */
-async function publish(eventId, kind = "milestone", text = "10 sessions") {
+async function publish(eventId, kind = "routine_shared", text = "Push day") {
   const ref = db.doc(`goalSpaces/${SPACE}/events/${eventId}`);
   await ref.set({
     uid: AUTHOR,
@@ -72,7 +72,7 @@ suite("Circle events and their notices", () => {
       .set({ uid: MEMBER, displayName: "Sam", joinedAt: Date.now() });
   });
 
-  it("a milestone reaches the other member, once", async () => {
+  it("a shared routine reaches the other member, once", async () => {
     const ref = await publish("e1");
     expect((await ref.get()).exists).toBe(true);
     expect(await notices()).toBe(1);
@@ -131,6 +131,14 @@ suite("Circle events and their notices", () => {
       (await db.doc(`rateLimits/${AUTHOR}_circleEvent_${SPACE}`).get()).data()
         .timestamps
     ).toHaveLength(1);
+  });
+
+  it("a cheer is not counted against the person cheered, nor told again", async () => {
+    await publish("cheer_x", "cheered", null);
+    expect(
+      (await db.doc(`rateLimits/${AUTHOR}_circleEvent_${SPACE}`).get()).exists
+    ).toBe(false);
+    expect(await notices()).toBe(0);
   });
 
   it("the count is per Circle: another Circle is not held to this one's", async () => {

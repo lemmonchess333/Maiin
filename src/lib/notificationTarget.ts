@@ -33,14 +33,9 @@ export interface SpacePostState {
   fallbackToSpace?: boolean;
 }
 
-/** Backing is anonymous in the tray — a profile deep-link would name
- *  the backer, so the row stays a non-navigating acknowledgement. */
+/** News from a league or about a report opens no one's profile. */
 function navigatesToActor(type: NotificationType): boolean {
-  return (
-    type !== "circle_focus_backed" &&
-    type !== "league_result" &&
-    type !== "report_outcome"
-  );
+  return type !== "league_result" && type !== "report_outcome";
 }
 
 /** The page for one Space post, with its comments open when asked. */
@@ -60,6 +55,8 @@ export function notificationTarget(
   if (n.type === "moderation_decision")
     return { to: "/settings/support-legal" };
   if (
+    n.type === "circle_cheer" ||
+    n.type === "circle_needs_support" ||
     n.type === "circle_meetup" ||
     n.type === "circle_meetup_cancelled" ||
     n.type === "circle_meetup_reminder" ||

@@ -91,8 +91,10 @@ function hookValue(overrides: Record<string, unknown> = {}) {
     leaveCircle: vi.fn(),
     loadDetail: vi.fn(async () => ({ members: [], events: [], meetups: [] })),
     publishEvent: vi.fn(async () => true),
-    setWeeklyFocus: vi.fn(),
-    backCheckIn: vi.fn(),
+    refreshWeeks: vi.fn().mockResolvedValue(null),
+    cheer: vi.fn(),
+    setStatus: vi.fn(),
+    setSharesWeek: vi.fn(),
     ...overrides,
   };
 }

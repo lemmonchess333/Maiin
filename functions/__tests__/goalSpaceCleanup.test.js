@@ -169,12 +169,12 @@ describe("cleanupGoalSpacesForUser", () => {
       ...seededCircle({ members: ["owner", "u2"] }),
       "goalSpaces/s1/events/e1": {
         uid: "u2",
-        kind: "weekly_check_in",
+        kind: "session_completed",
         createdAt: 1,
       },
       "goalSpaces/s1/events/e2": {
         uid: "owner",
-        kind: "milestone",
+        kind: "session_completed",
         createdAt: 2,
       },
     });
@@ -193,17 +193,15 @@ describe("cleanupGoalSpacesForUser", () => {
     expect(space.active).toBe(true); // non-owner leaving keeps it live
   });
 
-  it("supporter sweep: the deleted user's uid leaves OTHER members' supporterIds (SOCIAL-FOCUS-01)", async () => {
+  it("supporter sweep: the deleted user's uid leaves OTHER members' cheers", async () => {
     const db = makeFirestore({
       ...seededCircle({ members: ["owner", "u2"] }),
-      // Owner's focus check-in that u2 (and someone else) backed —
-      // authored by the owner, so u2's deletion must NOT delete it,
+      // A day's cheers for the owner, from u2 and someone else
+      // (circleWeeks.js): the owner's, so u2's deletion must NOT delete it,
       // only pull u2's uid out of supporterIds.
-      "goalSpaces/s1/events/owner_2026-07-12": {
+      "goalSpaces/s1/events/cheer_owner_2026-07-12": {
         uid: "owner",
-        kind: "weekly_check_in",
-        weekKey: "2026-07-12",
-        weeklyFocus: "running",
+        kind: "cheered",
         supporterIds: ["u2", "u3"],
         createdAt: 5,
       },
@@ -214,10 +212,10 @@ describe("cleanupGoalSpacesForUser", () => {
       logger: silent,
     });
 
-    const event = db.__docs.get("goalSpaces/s1/events/owner_2026-07-12");
-    expect(event).toBeTruthy(); // authored by owner — survives
+    const event = db.__docs.get("goalSpaces/s1/events/cheer_owner_2026-07-12");
+    expect(event).toBeTruthy(); // the owner's, so it survives
     expect(event.supporterIds).toEqual(["u3"]); // u2's uid swept
-    expect(event.weeklyFocus).toBe("running"); // rest untouched
+    expect(event.kind).toBe("cheered"); // rest untouched
   });
 
   it("owner deletion hands the space to the member left in it", async () => {

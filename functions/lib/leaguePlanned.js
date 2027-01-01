@@ -326,6 +326,8 @@ module.exports = {
   DEFAULT_PLANNED,
   generateSchedule,
   weekScheduleFor,
+  weeklyRunTarget,
+  dateForDayOfWeek,
   accountStartKey,
   resolveRunDayForDate,
   plannedInWeek,

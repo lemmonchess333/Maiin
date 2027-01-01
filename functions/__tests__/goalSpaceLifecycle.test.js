@@ -1,7 +1,7 @@
 /**
  * CIRCLE-TARGET-LIFECYCLE / CONTINUATION — resolveTarget pins.
  *
- * Same in-memory firestore stub as goalSpaceCheckIn.test.js. Pins:
+ * Same in-memory firestore stub as goalSpaceMembership.test.js. Pins:
  * owner-only, the active-Circle precondition, continue's future-date
  * validation (rejects past/today/malformed), that continue rewrites
  * ONLY targetDate (active untouched), and that wrap sets
@@ -23,13 +23,20 @@ function makeStore() {
     id: path.split("/").pop(),
   });
   const tx = {
-    get: async (ref) => snap(ref.__path),
+    get: async (ref) =>
+      ref.__docs ? { docs: ref.__docs() } : snap(ref.__path),
     set: (ref, data) => docs.set(ref.__path, data),
     update: (ref, data) =>
       docs.set(ref.__path, { ...docs.get(ref.__path), ...data }),
   };
   const firestore = {
     doc: docRef,
+    collection: (path) => ({
+      __docs: () =>
+        [...docs.keys()]
+          .filter((key) => key.startsWith(`${path}/`))
+          .map((key) => ({ ...snap(key), ref: docRef(key) })),
+    }),
     runTransaction: async (cb) => cb(tx),
   };
   return { firestore, docs };

@@ -1706,6 +1706,37 @@ production.
 - [ ] **Leaving takes your part.** B leaves the Circle. Passing: A's sheet
       no longer names B as going, and a meet-up B planned is gone.
 
+## A Circle shows its week (1 January 2027)
+
+A Circle's sheet shows which days each member ran or lifted this week and
+everyone's sessions against everyone's plans, its row on Together says who
+trained today, and the finish screens say what the session did for it. The
+server counts each week when a session is saved (`onWorkoutCreated`,
+`onRunCreated` through `functions/lib/circleWeeks.js`), and the
+`circleWeek` callable brings weeks up to date, sends cheers and holds a
+member's own switch. The unit suites hold both counts to each other and the
+rules tests keep a client from writing either; two real accounts are needed
+for the rest.
+
+- [ ] **A session reaches the others.** After Deploy production has shipped
+      and both phones have a build with this in it, put accounts A and B in
+      one Circle. B saves a run. Passing: B's finish screen has the Circle's
+      card with the run in its count; within a minute, reopening the Circle
+      on A shows a run mark under today on B's row, "Ran today", and one more
+      done. Delete the run on B: the mark goes on A.
+- [ ] **A cheer.** On A, tap the hand on B's row. Passing: it fills with a
+      tick, B's tray has "A cheered you on" once, which opens Together, and
+      Recent on both says so. A second tap does nothing.
+- [ ] **Want a push.** On B, tap Want a push. Passing: A's tray says B wants
+      a push this week, and A's row for the Circle does too. Tap it again on
+      B: it goes from both.
+- [ ] **Days switched off.** On B, switch "Show my training days" off in the
+      Circle. Passing: A sees "Days not shown" on B's row with no marks, the
+      count drops B's sessions, and a session B then saves does not bring
+      them back.
+- [ ] **No signal.** In aeroplane mode, save a lift and open the Circle.
+      Passing: your own row has today's mark.
+
 ## Meet-up reminders, weekly meet-ups, pace groups and renaming a Circle (Run27 calls 10 and 11, 2026-11-15)
 
 `hourlyMeetupSweep` (half past each hour) sends each meet-up's reminder
@@ -2683,7 +2714,7 @@ console.
       second from the first, then Restrict user on the moderation page.
       On the second account (no sign-out): the feed and Space composers,
       comments, props, likes, reactions, Follow (a profile's too), Space,
-      challenge and Circle joins and a Circle check-in each say "Your
+      challenge and Circle joins and a cheer in a Circle each say "Your
       account is restricted" and nothing goes out; taking
       back props, unfollowing and leaving still work; Social & privacy
       explains it, and Contact support opens Mail.

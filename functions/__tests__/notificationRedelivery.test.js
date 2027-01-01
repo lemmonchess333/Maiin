@@ -90,21 +90,21 @@ const senders = [
   },
   {
     name: "Circle event",
-    id: "circle_milestone",
+    id: "circle_joined",
     quietMs: 0,
     deliver: (eventId, createTime) =>
       onGoalSpaceEventCreated.run(
         source(
-          "goalSpaces/circle/events/milestone",
+          "goalSpaces/circle/events/joined",
           {
             uid: FROM,
-            kind: "milestone",
+            kind: "joined",
             text: null,
             createdAt: Date.now(),
           },
           createTime
         ),
-        { eventId, params: { spaceId: "circle", eventId: "milestone" } }
+        { eventId, params: { spaceId: "circle", eventId: "joined" } }
       ),
   },
 ];

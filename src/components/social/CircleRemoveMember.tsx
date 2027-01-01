@@ -120,7 +120,7 @@ export default function CircleRemoveMember({
         Remove <span dir="auto">{step.displayName}</span> from the circle?
       </h3>
       <p className="text-xs text-muted-foreground">
-        They lose access to its members, check-ins and meet-ups.
+        They lose access to its members, week and meet-ups.
         {active &&
           " The invite code changes, so the old one won’t let them back in."}
       </p>

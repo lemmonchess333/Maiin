@@ -44,48 +44,29 @@ export type GoalSpaceVisibility = "invite_only" | "private";
  *  change, not a payload tweak. */
 export const GOAL_SPACE_EVENT_KINDS = [
   "joined",
-  "weekly_check_in",
   "session_completed",
-  "milestone",
-  "needs_support",
   "routine_shared",
+  "cheered",
 ] as const;
 
 export type GoalSpaceEventKind = (typeof GOAL_SPACE_EVENT_KINDS)[number];
 
-/**
- * SOCIAL-FOCUS-01 — the COMPLETE weekly-focus allowlist (server mirror:
- * functions/lib/goalSpaceCheckIn.js). A focus is a themed INTENT, never
- * data: counts, calories, loads, photos and routes structurally cannot
- * ride along because the server writes check-in events from validated
- * fields only. Nothing is ever auto-copied from the private Momentum
- * Check-in (users/{uid}/checkins). A FUTURE explicit share action may
- * prefill (never auto-share) only: planned_lifts → strength,
- * planned_runs → running, meal_logging → nutrition,
- * weigh_in_consistency → progress.
- */
-export const WEEKLY_FOCUS_OPTIONS = [
-  "strength",
-  "running",
-  "nutrition",
-  "progress",
-  "recovery",
-  "balanced",
-] as const;
-
-export type WeeklyFocus = (typeof WEEKLY_FOCUS_OPTIONS)[number];
-
-/** Bound mirrored from the server (MAX_FOCUS_SUPPORTERS) — parse guard
- *  truncation limit for supporterIds. */
-export const WEEKLY_FOCUS_SUPPORTERS_MAX = 16;
-
-/** Event kinds ONLY the server writes. The fence rejects client writes
- *  of these; weekly check-ins go through the goalSpaceWeeklyCheckIn
- *  callable so the deterministic ${uid}_${weekKey} event ID (one per
- *  member per week) and the closed focus enum can't be bypassed. */
+/** Event kinds ONLY the server writes. A day's cheers for one member are one
+ *  document, which the circleWeek callable holds to one cheer a person a
+ *  day; the fence and the rules refuse a client's. */
 export const SERVER_ONLY_EVENT_KINDS: ReadonlySet<GoalSpaceEventKind> = new Set(
-  ["weekly_check_in"]
+  ["cheered"]
 );
+
+/** What a member can say of their own week. The server's copy is
+ *  CIRCLE_STATUSES in functions/lib/circleWeeks.js
+ *  (circleWeek.cross.test.ts). */
+export const CIRCLE_STATUSES = ["on_track", "push", "easy"] as const;
+
+export type CircleStatus = (typeof CIRCLE_STATUSES)[number];
+
+/** Parse bound on the people who cheered one member in one day. */
+const CHEERERS_MAX = 16;
 
 /** Locked: circles are 2–8 people. */
 export const GOAL_SPACE_MAX_MEMBERS = 8;
@@ -109,7 +90,7 @@ export const LAUNCH_TEMPLATES: Array<{
   {
     type: "strength_block",
     label: "Strength Block",
-    description: "A shared 4–12 week lifting focus with weekly check-ins.",
+    description: "A shared 4–12 week lifting block, week by week.",
     namePlaceholder: "e.g. Autumn strength block",
   },
   {
@@ -125,6 +106,15 @@ export const LAUNCH_TEMPLATES: Array<{
     namePlaceholder: "e.g. Back to daily logging",
   },
 ];
+
+/** What each kind of Circle is for, in a few words under its name. */
+export const CIRCLE_PURPOSE: Record<GoalSpaceType, string> = {
+  strength_block: "Getting stronger together",
+  race: "Training for the same event",
+  hybrid: "Lifting and running together",
+  nutrition_consistency: "Keeping each other consistent",
+  body_composition: "Keeping each other consistent",
+};
 
 export interface GoalSpace {
   id: string;
@@ -152,21 +142,42 @@ export interface GoalSpaceMember {
   photoURL: string | null;
   role: "owner" | "member";
   joinedAt: number;
+  /** Their training week, server-written from their saved sessions; absent
+   *  until it is counted, and when it may not be shown. */
+  week?: CircleWeek | null;
+  /** What they said of a week, for the week it was said in. */
+  status?: { weekKey: string; value: CircleStatus; at: number } | null;
+  /** False once they have switched their days off in this Circle. */
+  sharesWeek?: boolean;
+}
+
+/**
+ * The one thing about a member's training their Circle sees: which days of
+ * the week they ran or lifted, and how many sessions they had planned.
+ * Never a weight, a distance, a time or a route. The server counts it
+ * (functions/lib/circleWeeks.js), and `ownCircleWeek` counts the viewer's
+ * own the same way from the sessions on their phone.
+ */
+export interface CircleWeek {
+  /** The week's Monday, "yyyy-MM-dd". */
+  weekKey: string;
+  /** Lifts on each day, Monday first. */
+  lifts: number[];
+  /** Runs on each day, Monday first. */
+  runs: number[];
+  /** The sessions the plan asks for in the week. */
+  planned: number;
 }
 
 export interface GoalSpaceEvent {
   id: string;
   uid: string;
   kind: GoalSpaceEventKind;
-  /** Bounded, optional note ("Would appreciate a nudge this week"). */
+  /** Bounded, optional note, sent with a shared session. */
   text: string | null;
-  /** Optional review-week key for weekly_check_in events. */
   weekKey: string | null;
-  /** SOCIAL-FOCUS-01 — optional closed-enum focus on weekly_check_in
-   *  events. Server-written only; null on every pre-focus event, which
-   *  must keep parsing and rendering ("checked in for the week"). */
-  weeklyFocus: WeeklyFocus | null;
-  /** Members who backed this focus — server-written, bounded. */
+  /** Who cheered, on a `cheered` event, whose `uid` is the person cheered.
+   *  Server-written, bounded. */
   supporterIds: string[];
   createdAt: number;
 }
@@ -245,8 +256,7 @@ export function checkEventPayload(
     return { ok: false, reason: "unknown event kind" };
   }
   if (SERVER_ONLY_EVENT_KINDS.has(payload.kind as GoalSpaceEventKind)) {
-    // Mirrors the rules: weekly check-ins are written by the
-    // goalSpaceWeeklyCheckIn callable only (deterministic weekly ID).
+    // Mirrors the rules: a cheer is written by the circleWeek callable only.
     return { ok: false, reason: "server-written kind (use the callable)" };
   }
   if (
@@ -316,16 +326,67 @@ export function parseGoalSpaceEvent(data: unknown): GoalSpaceEvent | null {
     text:
       typeof d.text === "string" ? d.text.slice(0, GOAL_SPACE_TEXT_MAX) : null,
     weekKey: typeof d.weekKey === "string" ? d.weekKey : null,
-    // Legacy events carry neither field — both default so pre-focus
-    // check-ins keep parsing and rendering unchanged.
-    weeklyFocus: WEEKLY_FOCUS_OPTIONS.includes(d.weeklyFocus as WeeklyFocus)
-      ? (d.weeklyFocus as WeeklyFocus)
-      : null,
     supporterIds: Array.isArray(d.supporterIds)
       ? d.supporterIds
           .filter((s): s is string => typeof s === "string")
-          .slice(0, WEEKLY_FOCUS_SUPPORTERS_MAX)
+          .slice(0, CHEERERS_MAX)
       : [],
     createdAt: d.createdAt,
+  };
+}
+
+const isDayKey = (value: unknown): value is string =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+/** The most of each a week is read as holding: every session is a cell on
+ *  screen. The server stores no more (functions/lib/circleWeeks.js). */
+export const DAY_SESSIONS_MAX = 9;
+export const PLANNED_MAX = 21;
+
+/** Seven whole counts, or null for anything else. */
+function parseDayCounts(value: unknown): number[] | null {
+  return Array.isArray(value) &&
+    value.length === 7 &&
+    value.every((n) => Number.isInteger(n) && n >= 0)
+    ? (value as number[]).map((n) => Math.min(n, DAY_SESSIONS_MAX))
+    : null;
+}
+
+function parseCircleWeek(data: unknown): CircleWeek | null {
+  if (data == null || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
+  const lifts = parseDayCounts(d.lifts);
+  const runs = parseDayCounts(d.runs);
+  if (!isDayKey(d.weekKey) || !lifts || !runs) return null;
+  return {
+    weekKey: d.weekKey,
+    lifts,
+    runs,
+    planned:
+      typeof d.planned === "number" && d.planned > 0
+        ? Math.min(Math.round(d.planned), PLANNED_MAX)
+        : 0,
+  };
+}
+
+function parseCircleStatus(data: unknown): GoalSpaceMember["status"] {
+  if (data == null || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
+  return isDayKey(d.weekKey) &&
+    CIRCLE_STATUSES.includes(d.value as CircleStatus) &&
+    typeof d.at === "number"
+    ? { weekKey: d.weekKey, value: d.value as CircleStatus, at: d.at }
+    : null;
+}
+
+/** A member as stored, with what is said of their week read safely: one
+ *  malformed week is a member without one, never a broken sheet. */
+export function parseGoalSpaceMember(data: unknown): GoalSpaceMember {
+  const d = data as GoalSpaceMember;
+  return {
+    ...d,
+    week: parseCircleWeek(d.week),
+    status: parseCircleStatus(d.status),
+    sharesWeek: d.sharesWeek !== false,
   };
 }

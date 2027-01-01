@@ -70,7 +70,7 @@ describe("Circle event trigger redelivery", () => {
   it("still removes a distinct twenty-first event", async () => {
     for (let i = 0; i < 20; i += 1)
       await deliver(await createEvent(`event-${i}`));
-    const extra = await createEvent("event-21", "milestone");
+    const extra = await createEvent("event-21", "joined");
     await deliver(extra);
     expect((await extra.get()).exists).toBe(false);
     expect(social.createNotification).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe("Circle event trigger redelivery", () => {
     firestore.data.set(quotaPath, {
       timestamps: Array(20).fill(at - 3_600_000 + 1),
     });
-    const ref = await createEvent("boundary", "milestone");
+    const ref = await createEvent("boundary", "joined");
     const original = await capture(ref);
     const context = { params: { spaceId: SPACE, eventId: ref.id } };
     let release;
@@ -120,7 +120,7 @@ describe("Circle event trigger redelivery", () => {
     expect(social.createNotification).not.toHaveBeenCalled();
     // Expiring slots remain available to genuinely NEW events, but cannot
     // resurrect this refused source through its stale onCreate delivery.
-    const next = await createEvent("after-boundary", "milestone");
+    const next = await createEvent("after-boundary", "joined");
     await deliver(next);
     expect((await next.get()).data()._rateLimitAccepted).toBe(true);
     expect(firestore.data.get(quotaPath).timestamps).toHaveLength(1);
@@ -129,7 +129,7 @@ describe("Circle event trigger redelivery", () => {
 
   it("retries a failed denial delete without leaving the quota transaction", async () => {
     firestore.data.set(quotaPath, { timestamps: Array(20).fill(Date.now()) });
-    const ref = await createEvent("delete-retry", "milestone");
+    const ref = await createEvent("delete-retry", "joined");
     firestore.failures.set(
       `delete:${ref.path}`,
       new Error("delete unavailable")
@@ -164,7 +164,7 @@ describe("Circle event trigger redelivery", () => {
     social.createNotification.mockRejectedValueOnce(
       new Error("notification unavailable")
     );
-    const ref = await createEvent("notify-retry", "milestone");
+    const ref = await createEvent("notify-retry", "joined");
     await expect(deliver(ref)).rejects.toThrow("notification unavailable");
     expect((await ref.get()).data()._rateLimitAccepted).toBe(true);
     await deliver(ref);
@@ -173,7 +173,7 @@ describe("Circle event trigger redelivery", () => {
   });
 
   it("does not consume quota or recreate a deleted source from a stale delivery", async () => {
-    const ref = await createEvent("removed", "milestone");
+    const ref = await createEvent("removed", "joined");
     const originalSnapshot = await capture(ref);
     await ref.delete();
     await onGoalSpaceEventCreated.run(originalSnapshot, {
@@ -185,7 +185,7 @@ describe("Circle event trigger redelivery", () => {
   });
 
   it("retries an unavailable quota decision without deleting or notifying", async () => {
-    const ref = await createEvent("quota-retry", "milestone");
+    const ref = await createEvent("quota-retry", "joined");
     firestore.failures.set(`get:${quotaPath}`, new Error("quota unavailable"));
     await expect(deliver(ref)).rejects.toThrow("quota unavailable");
     expect((await ref.get()).exists).toBe(true);
@@ -197,7 +197,7 @@ describe("Circle event trigger redelivery", () => {
   });
 
   it("reserves allowance and marks the event in one atomic commit", async () => {
-    const ref = await createEvent("atomic", "milestone");
+    const ref = await createEvent("atomic", "joined");
     firestore.failures.set(
       `update:${ref.path}`,
       new Error("receipt write failed")

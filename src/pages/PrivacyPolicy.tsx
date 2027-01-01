@@ -89,7 +89,7 @@ export default function PrivacyPolicy() {
   return (
     <LegalPage
       title="Privacy Policy"
-      note="Last updated: December 2026"
+      note="Last updated: January 2027"
       contents
     >
       {/* Data controller. UK GDPR Art. 13(1)(a) requires the identity
@@ -296,13 +296,14 @@ export default function PrivacyPolicy() {
             <strong className="text-foreground">
               Social Activity (optional):
             </strong>{" "}
-            the posts you share, comments, props, follows, Circle check-ins and
-            meet-ups, Space posts, and the reports you make about content or
-            accounts. Also the posts you hide from your feed, the people you
-            block, the challenges you join with your progress and place in them,
-            the medals they award, your weekly league standing if you join the
-            league, a race you choose to show on your profile, and who invited
-            you, if you joined from someone’s invite.
+            the posts you share, comments, props, follows, what your Circles see
+            of your week, the cheers you give there and Circle meet-ups, Space
+            posts, and the reports you make about content or accounts. Also the
+            posts you hide from your feed, the people you block, the challenges
+            you join with your progress and place in them, the medals they
+            award, your weekly league standing if you join the league, a race
+            you choose to show on your profile, and who invited you, if you
+            joined from someone’s invite.
           </li>
           <li>
             <strong className="text-foreground">
@@ -530,10 +531,20 @@ export default function PrivacyPolicy() {
           streak counted. The app does not show those three to other people, but
           anyone signed in can read them. Your logs (meals, weight, workouts and
           runs) are private to your account unless you share them. Comments on a
-          session you share are seen by whoever can see that session. Circle
-          check-ins are seen by the people in that Circle, and a Circle meet-up
-          (what it is, when, the place, note and pace groups you type, and who
-          is going) by the Circle’s members.{" "}
+          session you share are seen by whoever can see that session, and a
+          Circle meet-up (what it is, when, the place, note and pace groups you
+          type, and who is going) by the Circle’s members.
+        </p>
+        <p>
+          <strong className="text-foreground">In a Circle,</strong> its members
+          (up to eight people, by invitation) see which days of this week you
+          ran or lifted, how many sessions you had planned, how you say your
+          week is going and who cheered whom. They never see a weight, a
+          distance, a time or a route from it. You can switch your training days
+          off in any Circle, which removes your week from it. They also see a
+          session you choose to share with them, with the note you type.
+        </p>
+        <p>
           <strong className="text-foreground">
             Spaces are open to everyone signed in:
           </strong>{" "}
