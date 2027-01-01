@@ -137,6 +137,7 @@ export default function StackedCTACards({
         inProgress={lift.inProgress}
         unit={liftUnit}
         smallPlates={smallPlates}
+        isLightForLongRun={lift.isLightForLongRun}
         variant={runLeads ? "compact" : "hero"}
         readiness={runLeads ? null : liftReadiness}
         offerEasier={offerEasier}

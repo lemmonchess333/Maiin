@@ -9,9 +9,8 @@ import {
 import { pickLighterDay } from "@/features/program/easierToday";
 import { weekStepOffers } from "@/features/program/bodyweightSteps";
 import { blockPrefersShorterSessions } from "@/features/program/represcribe";
-import { painAdjustedLift } from "@/features/program/painAdjustedLift";
 import { gymDraftScope } from "@/features/program/programmeDraft";
-import { sessionPlanFor } from "@/features/program/sessionDay";
+import { sessionDayToday, sessionPlanFor } from "@/features/program/sessionDay";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { LiftSession } from "@/features/program/useLiftSession";
 import type { ProgramEngine } from "@/features/program/useProgramEngine";
@@ -130,8 +129,9 @@ export default function LiftSessionOverlays({
                 sessionMinutes={programState.sessionMinutes}
                 smallPlates={programState.settings?.smallPlates === true}
                 plan={programState}
-                day={painAdjustedLift(
+                day={sessionDayToday(
                   plan ? { ...storedDay, exercises: plan.exercises } : baseDay,
+                  sessionDayIndex,
                   sessionContext,
                   baseDay
                 )}

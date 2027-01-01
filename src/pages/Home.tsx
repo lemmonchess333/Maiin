@@ -717,6 +717,7 @@ export default function Home() {
       todayHardRun: heroRunHard,
       recentWorkouts: workouts,
       raceWeek: programState?.raceWeek,
+      lightLegs: heroLift?.isLightForLongRun,
     }
   );
   const liftReadiness = useMemo(() => {

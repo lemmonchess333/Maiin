@@ -5,7 +5,7 @@ vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 
 import { loadGridFor } from "@/features/program/loadSteps";
 import type { ProgramExercise } from "@/features/program/programTypes";
-import { unexplainedChange } from "@/test/sim/liftSeason";
+import { unexplainedChange, type LightByDesign } from "@/test/sim/liftSeason";
 
 /* The simulator's rules-sheet check has to bite: each change the sheet
    forbids is named, and each it allows passes. */
@@ -25,7 +25,7 @@ const check = (
   after: Partial<ProgramExercise>,
   lifted: number,
   reps: number[],
-  lighter: false | "a lighter week" | "an easier session" = false
+  lighter: LightByDesign = false
 ) =>
   unexplainedChange(
     squat(before),
@@ -65,6 +65,20 @@ describe("the simulator's rules-sheet check", () => {
 
   it("names a plan that ignores the weight lifted", () => {
     expect(check({}, {}, 50, [5, 5, 5])).toMatch(/didn't follow/);
+  });
+
+  it("names a plan moved by a leg lift at half weight beside the long run", () => {
+    const beside = (after: Partial<ProgramExercise>, lifted: number) =>
+      check({}, after, lifted, [5, 5, 5], "a session beside the long run");
+    expect(beside({}, 30)).toBeNull();
+    for (const moved of [
+      { weight: 30 },
+      { reps: 6 },
+      { consecutiveFailures: 1 },
+    ])
+      expect(beside(moved, 30)).toMatch(/moved in a session beside/);
+    // The person lifted more than the plan, and it follows.
+    expect(beside({ weight: 65 }, 65)).toBeNull();
   });
 
   it("names a lift lowered in a lighter week", () => {

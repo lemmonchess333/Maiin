@@ -98,6 +98,20 @@ export function heldLighter(
   );
 }
 
+/**
+ * Whether a session had a lift lighter for that day alone, its plan's weight
+ * kept with it: the leg lifts beside Sunday's long run
+ * (`withLegsBesideCarried`). `planned` is the plan's own copy, which a
+ * lighter week or a race's has down too.
+ */
+export const isLighterForTheDay = (
+  ran: Loads | undefined,
+  planned: Loads | undefined
+): boolean =>
+  !!ran &&
+  (ran.preDeloadWeight ?? 0) > ran.weight &&
+  !((planned?.preDeloadWeight ?? 0) > (planned?.weight ?? 0));
+
 /** What a last session says a person lifts at the plan's own weight. */
 export interface FullLoad {
   weight: number;

@@ -67,7 +67,7 @@ describe("sessionPlanFor", () => {
 
   it("runs the full day as stored", () => {
     expect(sessionPlanFor(DAY, "full", context)).toBeNull();
-    expect(sessionDayFor(DAY, "full", context)).toBe(DAY);
+    expect(sessionDayFor(DAY, 0, "full", context)).toBe(DAY);
   });
 
   it("trims a time-budget start to the usual time", () => {
@@ -88,7 +88,7 @@ describe("programmeDraftIdentity", () => {
       "express45",
       "express30",
     ] as const) {
-      const day = sessionDayFor(DAY, variant, context);
+      const day = sessionDayFor(DAY, 2, variant, context);
       expect(programmeDraftIdentity(DAY, 2, 4, variant, context)).toBe(
         computeDraftIdentity({
           scope: draftScopeForVariant(variant),

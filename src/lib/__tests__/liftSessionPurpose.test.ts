@@ -63,6 +63,53 @@ function purpose(programme: LiftPurposeProgramme, date = TODAY) {
   );
 }
 
+describe("a session beside Sunday's long run, done on the Monday", () => {
+  const squat = {
+    exerciseId: "squat",
+    name: "Barbell Squat",
+    movementCategory: "knee_dominant",
+    sets: 3,
+    reps: 8,
+  };
+  const day = (weight: number) =>
+    ({
+      isCustom: false,
+      exercises: [{ ...squat, weight, preDeloadWeight: 85 }],
+    }) as unknown as Parameters<typeof liftSessionPurpose>[1];
+  const programme = {
+    workouts: THREE_DAYS,
+    weekNumber: 2,
+    runDays: [
+      {
+        id: "long",
+        type: "long",
+        date: TODAY,
+        weekKey: TODAY,
+        carried: { from: "2026-10-04" },
+      },
+    ],
+  } as unknown as LiftPurposeProgramme;
+  const said = (weight: number, date = TODAY) =>
+    liftSessionPurpose(programme, day(weight), date, "intermediate");
+
+  it("says why its leg lifts are light, and that they come back", () => {
+    expect(said(42.5)).toContain(
+      "Your long run is today too, so the leg lifts are at about half weight. Your usual weights are back next time."
+    );
+  });
+
+  it("doesn't say half of a lift that had little to take off", () => {
+    expect(said(75)).toContain(
+      "Your long run is today too, so the leg lifts are lighter."
+    );
+  });
+
+  it("says nothing of it on another day, or of one at the plan's weight", () => {
+    expect(said(42.5, "2026-10-07")).not.toContain("long run is today");
+    expect(said(85)).not.toContain("long run is today");
+  });
+});
+
 describe("liftSessionPurpose", () => {
   it("says nothing without a programme, a day, or a week it can place", () => {
     expect(liftSessionPurpose(null, DAY, TODAY)).toBeNull();

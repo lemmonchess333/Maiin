@@ -133,7 +133,10 @@ import {
   openingOrder,
   raceNotRun,
 } from "@/features/program/afterRace";
-import { opensAroundCarried } from "@/features/program/carriedLifts";
+import {
+  hasLightLegsOn,
+  opensAroundCarried,
+} from "@/features/program/carriedLifts";
 import { awaitsRollover } from "@/features/program/carriedRun";
 import { legSets } from "@/features/program/legSets";
 import { countedHardRun } from "./hybridGuidance";
@@ -805,7 +808,16 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
             isHardRun(r.runDay) && r.state !== "done" && r.state !== "skipped"
         ) &&
         lifts.some(
-          (l) => l.state !== "done" && !!l.workout && isLowerBodyDay(l.workout)
+          (l) =>
+            l.state !== "done" &&
+            !!l.workout &&
+            isLowerBodyDay(l.workout) &&
+            !hasLightLegsOn(
+              l.workout,
+              programState,
+              date,
+              profile?.weekSchedule
+            )
         ),
     };
   });

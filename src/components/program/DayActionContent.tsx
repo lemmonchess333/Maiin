@@ -3,6 +3,7 @@ import OfferedTrialButton from "@/components/run/OfferedTrialButton";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import RunPlanPurpose from "@/components/run/RunPlanPurpose";
 import LiftPurpose from "@/components/program/LiftPurpose";
+import { liftAsDoneOn } from "@/features/program/carriedLifts";
 /**
  * One day's training to manage: the run (and on Home the lift), why it is
  * in the week, and what can be done to it. Drawn in two places:
@@ -1027,7 +1028,12 @@ export default function DayActionContent({
               </p>
               <LiftPurpose
                 programme={programState}
-                day={lift.workout}
+                day={liftAsDoneOn(
+                  lift.workout,
+                  programState ?? null,
+                  dateKey,
+                  profile?.weekSchedule
+                )}
                 date={dateKey}
                 experience={profile?.experience}
               />

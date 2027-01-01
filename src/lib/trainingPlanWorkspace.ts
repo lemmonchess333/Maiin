@@ -4,6 +4,7 @@ import type {
   WorkoutDay,
 } from "@/features/program/programTypes";
 import { nextUpIndex } from "@/features/program/nextUpCursor";
+import { hasLightLegsOn } from "@/features/program/carriedLifts";
 import {
   isLowerBodyDay,
   raceHasWeekLighter,
@@ -268,7 +269,13 @@ export function buildTrainingPlanWorkspace({
         title: named ? weekNames[named.index] : "Lift day",
         ...(named &&
           !raceHasWeekLighter(programState?.raceWeek) &&
-          isLowerBodyDay(named.workout) && { loadsLegs: true }),
+          isLowerBodyDay(named.workout) &&
+          !hasLightLegsOn(
+            named.workout,
+            programState,
+            day.dateKey,
+            profile?.weekSchedule
+          ) && { loadsLegs: true }),
         leadExercise: named
           ? leadExerciseOf(named.workout.exercises)
           : undefined,

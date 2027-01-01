@@ -133,3 +133,8 @@ run does. The week it is done in opens with a session that has no leg lifts,
 where the split has one (`withLiftsAroundCarried`). Only a week with nothing
 done, skipped or chosen to be next moves, and its order comes back at the next
 rollover.
+
+Since 1 January 2027 a session that stays there with leg lifts has them at half
+weight for the day (`withLegsBesideCarried`). It is worked out as the session
+is shown and opened, never stored, so the plan's weights and order are the same
+with the run moved back.
