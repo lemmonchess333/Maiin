@@ -4,11 +4,10 @@
  * Server-side word filter for Community Space posts (App Review 1.2).
  *
  * The app's posts and edits are read before they are written
- * (lib/spacePostPublish.js, lib/spacePostEdit.js). A post written straight
- * to Firestore with the SDK, which firestore.rules still take, is not. This is
- * the activity pattern (onActivityCreated) applied to posts: a trigger runs
- * the same filter over the post's text and takes a post that trips it out
- * of the space.
+ * (lib/spacePostPublish.js, lib/spacePostEdit.js). firestore.rules refuse a
+ * client create, so a new post reaches a Space only through the callable.
+ * This trigger still runs the same filter over a post's text: a write from
+ * the console, a put-back, or a document stored before the rules closed.
  *
  * "Out of the space" means deleted, where an activity is made private.
  * Activities have a visibility the rules enforce; space posts do not — any

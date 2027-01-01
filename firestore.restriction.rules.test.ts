@@ -151,27 +151,12 @@ suite("firestore.rules — a restricted account", () => {
     write: (uid: string, client: Firestore) => Promise<unknown>;
   }> = [
     {
-      name: "a public feed post",
-      write: (uid, c) =>
-        setDoc(doc(c, "activities", `${uid}-a1`), activity(uid, "public")),
-    },
-    {
-      name: "a followers-only feed post",
-      write: (uid, c) =>
-        setDoc(doc(c, "activities", `${uid}-a1`), activity(uid, "followers")),
-    },
-    {
       name: "a post held until it is read",
       write: (uid, c) =>
         setDoc(doc(c, "activities", `${uid}-a1`), {
           ...activity(uid, "private"),
           requestedVisibility: "followers",
         }),
-    },
-    {
-      name: "a Space post",
-      write: (uid, c) =>
-        setDoc(doc(c, `spaces/${SPACE}/posts/${uid}-p1`), spacePost(uid)),
     },
     {
       name: "joining a Space",
@@ -233,20 +218,38 @@ suite("firestore.rules — a restricted account", () => {
       });
     }
 
-    it("making a post seen by more people", async () => {
+    it("nobody widens a post from the client, restricted or not", async () => {
       const widen = async (uid: string, from: string, to: string) => {
         await seed(`activities/${uid}-a1`, activity(uid, from));
         return updateDoc(doc(db(uid), "activities", `${uid}-a1`), {
           visibility: to,
         });
       };
-      for (const [from, to] of [
-        ["private", "followers"],
-        ["private", "public"],
-        ["followers", "public"],
-      ]) {
-        await assertSucceeds(widen(CLEAR, from, to));
-        await assertFails(widen(RESTRICTED, from, to));
+      for (const uid of [CLEAR, RESTRICTED]) {
+        for (const [from, to] of [
+          ["private", "followers"],
+          ["private", "public"],
+          ["followers", "public"],
+        ]) {
+          await assertFails(widen(uid, from, to));
+        }
+      }
+    });
+
+    it("a shown feed post and a Space post are refused from every client", async () => {
+      for (const uid of [CLEAR, RESTRICTED]) {
+        await assertFails(
+          setDoc(
+            doc(db(uid), "activities", `${uid}-shown`),
+            activity(uid, "public")
+          )
+        );
+        await assertFails(
+          setDoc(
+            doc(db(uid), `spaces/${SPACE}/posts/${uid}-p1`),
+            spacePost(uid)
+          )
+        );
       }
     });
   });

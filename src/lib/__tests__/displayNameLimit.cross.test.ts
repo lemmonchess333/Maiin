@@ -7,8 +7,10 @@
  * (functions/profileSanitizer.js); notifications cut a copied name to it
  * (functions/lib/socialFanout.js), while feed indexes copy no name; and
  * firestore.rules caps every place
- * a name is copied: activities, space posts, challenge participants,
- * space members. When they differ, a name one side accepts is one the
+ * a name is copied from the client: activities, challenge participants,
+ * space members, and the public profile. A Space post's name is the
+ * callable's, taken from that profile (functions/lib/spacePostPublish.js).
+ * When they differ, a name one side accepts is one the
  * other refuses or cuts: the app at 30 and the rules at 100 meant a name
  * from another path could be three times what the screens were built for,
  * and a limit raised in the app alone would refuse a join or a post.
@@ -45,10 +47,12 @@ describe("display-name limit — one number everywhere", () => {
     const caps = [
       ...rules.matchAll(/\.(?:authorName|displayName)\.size\(\) <= (\d+)/g),
     ].map((m) => Number(m[1]));
-    // Activities, space posts, challenge participants, and space members on
-    // create, plus the public profile. Fewer means a cap went missing. Both
-    // participant and space member rows take no client update at all.
-    expect(caps).toHaveLength(5);
+    // Activities, challenge participants, and space members on create,
+    // plus the public profile. A Space post is written by the callable,
+    // which copies the public profile's name. Fewer means a cap went
+    // missing. Both participant and space member rows take no client
+    // update at all.
+    expect(caps).toHaveLength(4);
     for (const cap of caps) expect(cap).toBe(DISPLAY_NAME_MAX);
   });
 

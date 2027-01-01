@@ -3,7 +3,7 @@
  *
  * Pins the spaces/{id}/members + posts contract:
  *   - membership is self-owned and only for KNOWN space ids
- *   - posting requires membership; body allowlist + caps enforced
+ *   - no client creates a post; publishSpacePostCallable writes it
  *   - likeCount/commentCount are server-owned (must start neutral)
  *   - official / pinned are unforgeable without system/config.officialUids
  *   - officials can pin and moderate-delete; ordinary users cannot
@@ -173,7 +173,7 @@ suite("firestore.rules — community spaces", () => {
 
   describe("membership", () => {
     it(
-      "accepts each catalogue race for joining, posting and leaving",
+      "accepts each catalogue race for joining and leaving",
       async () => {
         /* One client for the whole loop. Every `db()` call builds a fresh
            Firestore instance with its own connection, and three of those
@@ -187,7 +187,7 @@ suite("firestore.rules — community spaces", () => {
         for (const race of RACE_DEFS) {
           try {
             await assertSucceeds(join(MEMBER, race.id, asMember));
-            await assertSucceeds(
+            await assertFails(
               setDoc(
                 doc(asMember, `spaces/${race.id}/posts/test-post`),
                 validPost(MEMBER)
@@ -345,9 +345,14 @@ suite("firestore.rules — community spaces", () => {
   });
 
   describe("posts — create", () => {
-    it("member creates a valid text post", async () => {
+    /* The app posts through publishSpacePostCallable, which reads the
+       words first. A client create would be readable by every signed-in
+       person before the trigger could take a refused post down. Shape,
+       membership and the photo URL are the callable's to check
+       (functions/__tests__/spacePostPublish.test.js). */
+    it("no client creates a post, a member included", async () => {
       await seedMember(MEMBER);
-      await assertSucceeds(
+      await assertFails(
         setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), validPost(MEMBER))
       );
     });
@@ -365,222 +370,10 @@ suite("firestore.rules — community spaces", () => {
       );
     });
 
-    describe("the attached session", () => {
-      /* The composer's snapshot (spacePostSnapshot), served to every viewer of the
-         Space. The rule checked only `is map`, which took 500 KB of anything. */
-      const run = {
-        type: "run",
-        distance: 10200,
-        avgPace: 312,
-        duration: 3180,
-        elevationGain: 42,
-        routePreview: Array.from({ length: 40 }, (_, i) => ({
-          lat: 51.5 + i / 1000,
-          lon: -0.12,
-        })),
-      };
-      const lift = {
-        type: "workout",
-        totalVolume: 8200,
-        exerciseCount: 5,
-        muscleGroups: ["squat", "hinge"],
-        duration: 3600,
-        leadExerciseId: "back-squat",
-      };
-      const post = (activity: Record<string, unknown>) => ({
-        ...validPost(MEMBER),
-        activity,
-      });
-
-      it("accepts the run and lift snapshots the composer sends", async () => {
-        await seedMember(MEMBER);
-        await assertSucceeds(
-          setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/run`), post(run))
-        );
-        await assertSucceeds(
-          setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/lift`), post(lift))
-        );
-      });
-
-      it("takes a circuit's mark on a workout only, and only as true (Circ1)", async () => {
-        await seedMember(MEMBER);
-        const circuit = {
-          type: "workout",
-          totalVolume: 0,
-          exerciseCount: 5,
-          muscleGroups: [],
-          duration: 600,
-          leadExerciseId: "bodyweight-squat",
-          circuit: true,
-        };
-        await assertSucceeds(
-          setDoc(
-            doc(db(MEMBER), `spaces/${SPACE}/posts/circuit`),
-            post(circuit)
-          )
-        );
-        await assertFails(
-          setDoc(
-            doc(db(MEMBER), `spaces/${SPACE}/posts/circuit-run`),
-            post({ ...run, circuit: true })
-          )
-        );
-        for (const [i, mark] of [false, "yes", 1, { moves: 5 }].entries())
-          await assertFails(
-            setDoc(
-              doc(db(MEMBER), `spaces/${SPACE}/posts/circuit-bad-${i}`),
-              post({ ...circuit, circuit: mark })
-            )
-          );
-      });
-
-      it("refuses a field the snapshot does not have, or a type it cannot be", async () => {
-        await seedMember(MEMBER);
-        await assertFails(
-          setDoc(
-            doc(db(MEMBER), `spaces/${SPACE}/posts/p1`),
-            post({ ...run, blob: "x".repeat(1000) })
-          )
-        );
-        await assertFails(
-          setDoc(
-            doc(db(MEMBER), `spaces/${SPACE}/posts/p2`),
-            post({ ...run, type: "swim" })
-          )
-        );
-        await assertFails(
-          setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p3`), post({}))
-        );
-      });
-
-      it("refuses a figure that is not a number in range, or a pace as text", async () => {
-        // Only the map's keys were checked: `avgPace: <1 MB>` passed. A
-        // pace's text, which older builds posted, is refused too (Compat1).
-        await seedMember(MEMBER);
-        for (const [i, activity] of [
-          { ...run, avgPace: "x".repeat(1_000_000) },
-          { ...run, avgPace: "x".repeat(17) },
-          { ...run, avgPace: "5:12" },
-          { ...run, avgPace: "5:12 /km" },
-          { ...run, avgPace: ["5:12"] },
-          { ...run, distance: "x".repeat(1000) },
-          { ...run, distance: -1 },
-          { ...run, duration: 86401 },
-          { ...run, elevationGain: "42" },
-          { ...lift, totalVolume: "8200" },
-          { ...lift, exerciseCount: 201 },
-          { ...lift, duration: [3600] },
-        ].entries()) {
-          await assertFails(
-            setDoc(
-              doc(db(MEMBER), `spaces/${SPACE}/posts/bad-${i}`),
-              post(activity)
-            )
-          );
-        }
-      }, 30_000);
-
-      it("refuses a muscle list past 600 characters, or one that is not text", async () => {
-        await seedMember(MEMBER);
-        await assertFails(
-          setDoc(
-            doc(db(MEMBER), `spaces/${SPACE}/posts/p1`),
-            post({
-              ...lift,
-              muscleGroups: Array.from({ length: 20 }, () => "x".repeat(31)),
-            })
-          )
-        );
-        await assertFails(
-          setDoc(
-            doc(db(MEMBER), `spaces/${SPACE}/posts/p2`),
-            post({ ...lift, muscleGroups: [{ big: "x".repeat(9000) }] })
-          )
-        );
-      });
-
-      it("refuses a route, a muscle list or a lead name past its size", async () => {
-        await seedMember(MEMBER);
-        const route = Array.from({ length: 101 }, () => ({ lat: 0, lon: 0 }));
-        await assertFails(
-          setDoc(
-            doc(db(MEMBER), `spaces/${SPACE}/posts/p1`),
-            post({ ...run, routePreview: route })
-          )
-        );
-        await assertFails(
-          setDoc(
-            doc(db(MEMBER), `spaces/${SPACE}/posts/p2`),
-            post({
-              ...lift,
-              muscleGroups: Array.from({ length: 21 }, () => "x"),
-            })
-          )
-        );
-        await assertFails(
-          setDoc(
-            doc(db(MEMBER), `spaces/${SPACE}/posts/p3`),
-            post({ ...lift, leadExerciseId: "x".repeat(201) })
-          )
-        );
-      });
-    });
-
-    it("refuses a createdAt that is not the server's time", async () => {
-      // The Space lists its posts newest first by it.
-      await seedMember(MEMBER);
-      await assertFails(
-        setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), {
-          ...validPost(MEMBER),
-          createdAt: new Date("2099-01-01T00:00:00Z"),
-        })
-      );
-    });
-
-    it("rejects forged likeCount / commentCount", async () => {
-      await seedMember(MEMBER);
-      await assertFails(
-        setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), {
-          ...validPost(MEMBER),
-          likeCount: 9000,
-        })
-      );
-      await assertFails(
-        setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p2`), {
-          ...validPost(MEMBER),
-          commentCount: 12,
-        })
-      );
-    });
-
-    it("ordinary member cannot claim official or pinned", async () => {
-      await seedMember(MEMBER);
-      await assertFails(
-        setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), {
-          ...validPost(MEMBER),
-          official: true,
-        })
-      );
-      await assertFails(
-        setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p2`), {
-          ...validPost(MEMBER),
-          pinned: true,
-        })
-      );
-      // …but explicitly-false values are fine.
-      await assertSucceeds(
-        setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p3`), {
-          ...validPost(MEMBER),
-          official: false,
-          pinned: false,
-        })
-      );
-    });
-
-    it("official uid (system/config) can post pinned Team posts", async () => {
+    it("an official cannot create a pinned Team post from the client", async () => {
       await seedOfficialConfig();
       await seedMember(OFFICIAL);
-      await assertSucceeds(
+      await assertFails(
         setDoc(doc(db(OFFICIAL), `spaces/${SPACE}/posts/p1`), {
           ...validPost(OFFICIAL),
           official: true,
@@ -589,89 +382,10 @@ suite("firestore.rules — community spaces", () => {
         })
       );
     });
-
-    it("rejects an over-cap body and unknown fields", async () => {
-      await seedMember(MEMBER);
-      await assertFails(
-        setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p1`), {
-          ...validPost(MEMBER),
-          body: "x".repeat(4001),
-        })
-      );
-      await assertFails(
-        setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p2`), {
-          ...validPost(MEMBER),
-          evil: "field",
-        })
-      );
-    });
-
-    it("rejects posting into an unknown space id even as a member there", async () => {
-      await seedMember(MEMBER, "made-up");
-      await assertFails(
-        setDoc(doc(db(MEMBER), `spaces/made-up/posts/p1`), validPost(MEMBER))
-      );
-    });
-
-    it("authorPhotoURL and photoUrl must sit on an allowed origin", async () => {
-      // Both render to every signed-in viewer in SpacePostCard — the
-      // avatar through Avatar, the attached photo as a bare <img src>.
-      // The composer writes profile.photoURL and the Storage download URL
-      // respectively, and omits each when there is none.
-      await seedMember(MEMBER);
-      const ref = (id: string) =>
-        doc(db(MEMBER), `spaces/${SPACE}/posts/${id}`);
-      await assertSucceeds(
-        setDoc(ref("ok"), {
-          ...validPost(MEMBER),
-          authorPhotoURL: ALLOWED_PHOTO_URLS[1],
-          photoUrl: ALLOWED_PHOTO_URLS[0],
-        })
-      );
-      for (const [i, bad] of [...REJECTED_PHOTO_URLS, 42].entries()) {
-        await assertFails(
-          setDoc(ref(`bad-author-${i}`), {
-            ...validPost(MEMBER),
-            authorPhotoURL: bad,
-          })
-        );
-        await assertFails(
-          setDoc(ref(`bad-photo-${i}`), { ...validPost(MEMBER), photoUrl: bad })
-        );
-      }
-    }, 30_000);
-
-    it("the attached photo is the author's own Space upload and nothing else", async () => {
-      // The composer uploads to space-photos/{uid}/ and the photo screen
-      // checks that folder. An avatar host, a profile photo or another
-      // member's Space photo is not a photo this post uploaded.
-      await seedMember(MEMBER);
-      const ref = (id: string) =>
-        doc(db(MEMBER), `spaces/${SPACE}/posts/${id}`);
-      const BUCKET =
-        "https://firebasestorage.googleapis.com/v0/b/adaptive-fitness-af8bb.firebasestorage.app/o/";
-      await assertSucceeds(
-        setDoc(ref("own"), {
-          ...validPost(MEMBER),
-          photoUrl: `${BUCKET}space-photos%2F${MEMBER}%2F1714521600000.jpg?alt=media&token=t`,
-        })
-      );
-      for (const [i, photoUrl] of [
-        `${BUCKET}space-photos%2F${OTHER}%2F1.jpg?alt=media`,
-        `${BUCKET}profile-photos%2F${MEMBER}%2F1.jpg?alt=media`,
-        `${BUCKET}space-photos%2F${MEMBER}%2F1.jpg/../../../x.jpg`,
-        ALLOWED_PHOTO_URLS[1],
-        ALLOWED_PHOTO_URLS[2],
-      ].entries()) {
-        await assertFails(
-          setDoc(ref(`not-own-${i}`), { ...validPost(MEMBER), photoUrl })
-        );
-      }
-    }, 30_000);
   });
 
   describe("posts — email verification gate", () => {
-    it("the same valid post is refused when email_verified is false", async () => {
+    it("a client create is refused whether or not the email is verified", async () => {
       await seedMember(MEMBER);
       await assertFails(
         setDoc(
@@ -679,9 +393,7 @@ suite("firestore.rules — community spaces", () => {
           validPost(MEMBER)
         )
       );
-      // Paired positive: the refusal above cannot be passing for an
-      // unrelated reason if this identical post lands with the claim true.
-      await assertSucceeds(
+      await assertFails(
         setDoc(doc(db(MEMBER), `spaces/${SPACE}/posts/p2`), validPost(MEMBER))
       );
     });
