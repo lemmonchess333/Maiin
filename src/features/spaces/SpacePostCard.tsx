@@ -1,7 +1,7 @@
 /**
  * Space post card (Spc1 PR3). Author row (Tropos Team badge is
  * rules-backed), title/body, optional attached-session art — the SAME
- * hero grammar as the feed's ActivityCard (RouteScene glow for runs,
+ * hero grammar as the feed's ActivityCard (proportional routes for runs,
  * the lead lift's drawing for lifts, or the muscle figure on a post that
  * names no lead lift) — read-only engagement counts, and the
  * moderation kit: author edit and delete, or report/block for everyone
@@ -32,7 +32,7 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
 import ProfileLink from "@/components/social/ProfileLink";
-import RouteScene from "@/components/social/RouteScene";
+import SpaceRunSummary from "./SpaceRunSummary";
 import MiniMuscleFigure, {
   hasMuscleFigure,
 } from "@/components/social/MiniMuscleFigure";
@@ -46,9 +46,6 @@ import type { SpacePostDoc } from "./spaceTypes";
 import type { SpacePostEdited } from "./publishSpacePost";
 import SpaceWorkoutSummary from "./SpaceWorkoutSummary";
 import SpacePostComposer from "./SpacePostComposer";
-import { distanceValue, paceMinSec } from "@/lib/runLabels";
-import { distanceUnitLabel, paceUnitLabel } from "@/lib/distanceUnits";
-import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
 import { deleteDocGuarded } from "@/lib/firestoreWrite";
@@ -97,7 +94,6 @@ export default function SpacePostCard({
   headingLevel?: 2 | 3;
 }) {
   const nameId = useId();
-  const unit = useDistanceUnit();
   // Lift18: the poster's volume, stored in kg, in the reader's unit.
   const liftUnit = useLiftUnit();
   const uid = useUid();
@@ -164,60 +160,16 @@ export default function SpacePostCard({
     <>
       {/* Attached session: keep the existing activity art and stats together,
           below the author's caption. */}
-      {isRunAttach &&
-        activity &&
-        (() => {
-          const runStats =
-            (activity.distance ?? 0) > 0 || (activity.avgPace ?? 0) > 0 ? (
-              <div
-                className={cn(
-                  "flex items-end gap-3 px-3.5",
-                  hasRunRoute && "shrink-0 pb-2.5"
-                )}
-              >
-                {(activity.distance ?? 0) > 0 && (
-                  <div className="min-w-0">
-                    <p className="text-xl font-bold font-figure leading-none text-running">
-                      {distanceValue(activity.distance ?? 0, unit, 2)}
-                    </p>
-                    <SectionLabel className="mt-0.5">
-                      {distanceUnitLabel(unit)}
-                    </SectionLabel>
-                  </div>
-                )}
-                {(activity.avgPace ?? 0) > 0 && (
-                  <div className="ml-auto min-w-0 text-right">
-                    <p className="text-sm font-bold leading-none text-foreground">
-                      {paceMinSec(activity.avgPace!, unit)}
-                    </p>
-                    <SectionLabel className="mt-0.5">
-                      {paceUnitLabel(unit)}
-                    </SectionLabel>
-                  </div>
-                )}
-              </div>
-            ) : null;
-          return (
-            <div
-              className={cn(
-                "relative border-y border-border/50",
-                hasRunRoute ? "h-24" : "py-3"
-              )}
-            >
-              {hasRunRoute ? (
-                /* The numbers in a row under the route, not over it, as on
-                    the feed's card: laid over it, a route starting at a corner
-                    drew its start ring on one. */
-                <RouteScene
-                  preview={activity.routePreview!}
-                  footer={runStats}
-                />
-              ) : (
-                runStats
-              )}
-            </div>
-          );
-        })()}
+      {isRunAttach && activity && (
+        <div
+          className={cn(
+            "border-b border-border/50 pb-4",
+            !spaceContext && "px-[16px]"
+          )}
+        >
+          <SpaceRunSummary activity={activity} />
+        </div>
+      )}
       {isLiftAttach && activity && spaceContext ? (
         <SpaceWorkoutSummary activity={activity} />
       ) : (

@@ -16,7 +16,12 @@
  * (`meetupWhen`); names come from the Circle's own member docs.
  */
 import { useState } from "react";
-import { Calendar, CalendarPlus, MapPin } from "lucide-react";
+import {
+  formatShortMonth,
+  formatShortWeekday,
+  formatTimeOfDay,
+} from "@/utils/formatters";
+import { Calendar, MapPin, Plus } from "lucide-react";
 import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { Button } from "@/components/ui/Button";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -24,7 +29,6 @@ import {
   callOffLine,
   goingLine,
   goingMembers,
-  meetupWhen,
   type CircleMeetup,
 } from "@/features/goalSpace/circleMeetups";
 import type { GoalSpaceMember } from "@/features/goalSpace/goalSpaceTypes";
@@ -59,14 +63,26 @@ export default function CircleMeetupList({
   if (meetups.length === 0 && !canPlan) return null;
   return (
     <section className="space-y-2" aria-label="Meet-ups">
-      <SectionHeading size="compact" as="h3">
+      <SectionHeading
+        size="compact"
+        as="h3"
+        action={
+          canPlan ? (
+            <Button
+              variant="ghost"
+              className="px-0 text-sm font-medium gap-1"
+              leftIcon={<Plus className="size-4" aria-hidden />}
+              onClick={onPlan}
+            >
+              Plan a meet-up
+            </Button>
+          ) : undefined
+        }
+      >
         Coming up
       </SectionHeading>
       {meetups.length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          Plan a run or a lift, with a time and a place, and the circle can say
-          they’re in.
-        </p>
+        <p className="text-xs text-muted-foreground">No meet-ups planned.</p>
       )}
       {meetups.length > 0 && (
         <ul className="space-y-2">
@@ -75,6 +91,19 @@ export default function CircleMeetupList({
             const going = m.going.includes(viewerUid);
             const canCancel = organiser || ownerUid === viewerUid;
             const busy = busyId === m.id;
+            const start = new Date(m.startsAt);
+            const simpleJoin = !going && !canCancel;
+            const rsvp = !organiser && (
+              <Button
+                variant={going ? "ghost" : "secondary"}
+                size="sm"
+                className={simpleJoin ? "min-h-[44px] ml-auto" : "min-h-[44px]"}
+                loading={busy}
+                onClick={() => onAnswer(m, !going)}
+              >
+                {going ? "Can’t make it" : "I’m in"}
+              </Button>
+            );
             const Icon = m.sport === "lift" ? LiftIcon : RunIcon;
             return (
               <li
@@ -82,25 +111,34 @@ export default function CircleMeetupList({
                 className="space-y-2 rounded-2xl bg-card p-4 surface-flat"
                 data-testid="circle-meetup"
               >
-                <div className="flex items-start gap-3">
-                  <span
-                    aria-hidden
-                    className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted"
+                <div className="flex flex-wrap items-center gap-3">
+                  <time
+                    dateTime={start.toISOString()}
+                    className="flex shrink-0 flex-col items-center self-start min-w-[44px]"
                   >
-                    <Icon
+                    <span
                       className={
                         m.sport === "lift"
-                          ? "size-5 text-lifting-strong"
-                          : "size-5 text-running-strong"
+                          ? "text-xs font-semibold text-lifting-strong"
+                          : "text-xs font-semibold text-running-strong"
                       }
-                    />
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-sm font-semibold text-foreground break-words">
+                    >
+                      {formatShortMonth(start)}
+                    </span>
+                    <span className="text-h2 font-figure font-extrabold">
+                      {start.getDate()}
+                    </span>
+                  </time>
+                  <div className="min-w-0 flex-1 basis-[9em] space-y-1">
+                    <p className="text-base font-semibold text-foreground break-words">
                       {m.title}
                     </p>
                     <p className="text-xs font-medium text-foreground">
-                      {meetupWhen(m.startsAt)}
+                      <Icon
+                        aria-hidden
+                        className="inline-block align-text-bottom size-4 mr-1"
+                      />
+                      {formatShortWeekday(start)} · {formatTimeOfDay(start)}
                       {m.repeat === "weekly" && (
                         <span className="font-normal text-muted-foreground">
                           {" "}
@@ -129,8 +167,9 @@ export default function CircleMeetupList({
                       {goingLine(goingMembers(m, members), viewerUid)}
                     </p>
                   </div>
+                  {simpleJoin && rsvp}
                 </div>
-                {confirmingId === m.id ? (
+                {simpleJoin ? null : confirmingId === m.id ? (
                   <div
                     className="space-y-2"
                     role="group"
@@ -178,28 +217,7 @@ export default function CircleMeetupList({
                         Add to calendar
                       </Button>
                     )}
-                    {!organiser &&
-                      (going ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="min-h-[44px]"
-                          loading={busy}
-                          onClick={() => onAnswer(m, false)}
-                        >
-                          Can’t make it
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="min-h-[44px]"
-                          loading={busy}
-                          onClick={() => onAnswer(m, true)}
-                        >
-                          I’m in
-                        </Button>
-                      ))}
+                    {rsvp}
                     {canCancel && (
                       <Button
                         variant="ghost"
@@ -217,17 +235,6 @@ export default function CircleMeetupList({
             );
           })}
         </ul>
-      )}
-      {canPlan && (
-        <Button
-          variant="secondary"
-          size="md"
-          className="w-full"
-          leftIcon={<CalendarPlus className="size-4" aria-hidden />}
-          onClick={onPlan}
-        >
-          Plan a meet-up
-        </Button>
       )}
     </section>
   );

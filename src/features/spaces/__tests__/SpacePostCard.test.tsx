@@ -76,6 +76,12 @@ function renderCard(post: SpacePostDoc) {
   );
 }
 
+it("shows a duration-only run without blank distance or pace", () => {
+  renderCard(makePost({ activity: { type: "run", duration: 3678 } }));
+  expect(screen.getByText("1:01:18")).toBeVisible();
+  expect(screen.queryByText("Avg pace")).toBeNull();
+  expect(screen.queryByText("Distance")).toBeNull();
+});
 describe("SpacePostCard — author badge", () => {
   it("is an article headed by its author, a step under the heading it follows", () => {
     const view = renderCard(makePost());

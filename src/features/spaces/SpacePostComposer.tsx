@@ -17,7 +17,7 @@
  * its words and nothing else, so the title, photo and session are not
  * offered.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera, ChevronDown, Globe, Users, X } from "lucide-react";
 import { AccountChangedError, isAccount } from "@/lib/accountCall";
 import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
@@ -35,6 +35,8 @@ import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import { spaceDef } from "./spaceDefs";
+import { Toggle } from "@/components/ui/Toggle";
+import SpaceRunSummary from "./SpaceRunSummary";
 import SpaceWorkoutSummary from "./SpaceWorkoutSummary";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
 import {
@@ -44,10 +46,8 @@ import {
 import VerifyEmailNotice from "@/components/social/VerifyEmailNotice";
 import RestrictedNotice from "@/components/social/RestrictedNotice";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
-import { usePrivacyZones } from "@/hooks/usePrivacyZones";
-import { ROUTE_WITHHELD_NOTE } from "@/lib/privacyZones";
 import { recentSessionDay, type RecentSession } from "./useRecentSessions";
-import { spacePostSnapshot } from "./spacePostSnapshot";
+import { sessionKey, useSpaceAttachment } from "./useSpaceAttachment";
 import {
   editSpacePost,
   isSpacePostStale,
@@ -142,20 +142,24 @@ export default function SpacePostComposer({
   const gate = useEmailVerificationGate(user);
   const { isRestricted } = useRestrictedStatus(user?.uid);
   const unit = useDistanceUnit();
-  const privacy = usePrivacyZones();
-  // A run's route goes up only once the privacy zones are known: while they
-  // load, or after they fail, the post goes without it, as a run shared to
-  // the feed does.
-  const routeWithheld = privacy.loading || privacy.error;
+  const attachment = useSpaceAttachment(
+    sessions,
+    attachLatest,
+    profile?.hideSharedRouteEnds === false
+  );
+  const {
+    session: attached,
+    activity: sharedActivity,
+    select,
+    missing,
+    omitRoute,
+    setOmitRoute,
+  } = attachment;
   const [title, setTitle] = useState("");
   const [body, setBody] = useState(editing?.body ?? "");
   /* The words the editor opened with. The page may read the post again
      behind the sheet, and an edit is made to what the author saw. */
   const [openedWith] = useState(body);
-  const [picked, setPicked] = useState<RecentSession | null>(null);
-  /* Set once the user removes the session attachLatest put there, so the
-     latest does not reattach itself on the next render. */
-  const [latestRemoved, setLatestRemoved] = useState(false);
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [busy, setBusy] = useState(false);
   const [photoFile, pickPhoto] = useState<File | null>(initialPhoto ?? null);
@@ -172,27 +176,14 @@ export default function SpacePostComposer({
     destinations && onChooseSpace && (destinations.length > 1 || !spaceId);
   const handleOpenChange = (next: boolean) => {
     if (!next) {
-      setLatestRemoved(false);
+      setOmitRoute(false);
       setShowAllSessions(false);
     }
     onOpenChange(next);
   };
 
-  /* Derived rather than copied into state: the sessions load after the
-     sheet opens, and the latest one should appear when they arrive. */
-  const attached =
-    picked ?? (attachLatest && !latestRemoved ? (sessions[0] ?? null) : null);
-
-  const workoutPreview = useMemo(
-    () =>
-      attached?.kind === "workout"
-        ? spacePostSnapshot(attached, { keepRouteEnds: false, zones: null })
-        : null,
-    [attached]
-  );
   const removeSession = () => {
-    setPicked(null);
-    setLatestRemoved(true);
+    select(null);
     setChoosingSession(true);
   };
 
@@ -206,6 +197,7 @@ export default function SpacePostComposer({
   // notice below says why.
   const canPost =
     !!spaceId &&
+    !missing &&
     (!destinations || destinations.includes(spaceId)) &&
     body.trim().length > 0 &&
     !(editing && body.trim() === openedWith.trim()) &&
@@ -274,22 +266,16 @@ export default function SpacePostComposer({
     const words = {
       ...(title.trim() ? { title: title.trim() } : {}),
       body: body.trim(),
-      ...(attached
-        ? {
-            activity: spacePostSnapshot(attached, {
-              keepRouteEnds: profile?.hideSharedRouteEnds === false,
-              zones: routeWithheld ? null : privacy.zones,
-            }),
-          }
-        : {}),
+      ...(attached ? { activity: attachment.forPost() } : {}),
     };
-    // The session by its name, not by what is sent of it: a zone's cut
-    // falls a little differently each time it is made (`applyPrivacyZones`),
-    // and the same post sent again must be the same post.
-    const session =
-      attached &&
-      (attached.kind === "run" ? attached.run.id : attached.workout.id);
-    const draft = JSON.stringify([spaceId, words.title, words.body, session]);
+    // Randomised cuts do not identify a draft. A deliberate opt-out does.
+    const draft = JSON.stringify([
+      spaceId,
+      words.title,
+      words.body,
+      attachment.selected,
+      attached?.kind === "run" && omitRoute,
+    ]);
     if (
       postRef.current?.draft !== draft ||
       postRef.current.photo !== photoFile
@@ -312,8 +298,8 @@ export default function SpacePostComposer({
       postRef.current = null;
       setTitle("");
       setBody("");
-      setPicked(null);
-      setLatestRemoved(false);
+      select(null);
+      setOmitRoute(false);
       pickPhoto(null);
       onOpenChange(false);
       onPosted?.();
@@ -447,38 +433,73 @@ export default function SpacePostComposer({
                 />
               </div>
             )}
+            {missing && (
+              <div className="flex items-center gap-2 px-3 rounded-xl bg-card surface-flat">
+                <p role="status" className="min-w-0 flex-1 text-sm py-3">
+                  This session is no longer in your recent sessions. Remove it
+                  or choose another.
+                </p>
+                <IconButton
+                  onClick={removeSession}
+                  aria-label="Remove attached session"
+                  icon={<X />}
+                />
+              </div>
+            )}
             {attached &&
-              (workoutPreview ? (
+              sharedActivity &&
+              (sharedActivity.type === "workout" ? (
                 <SpaceWorkoutSummary
-                  activity={workoutPreview}
+                  activity={sharedActivity}
                   label={attachableLabel(attached, unit)}
                   day={recentSessionDay(attached)}
                   onRemove={removeSession}
                 />
               ) : (
-                <div className="flex items-center gap-2 p-3 rounded-xl bg-card surface-flat">
-                  <RunIcon className="size-5 shrink-0 text-running" />
-                  <span className="flex-1 text-sm font-medium break-words min-w-0">
-                    {attachableLabel(attached, unit)}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {recentSessionDay(attached)}
-                  </span>
-                  <IconButton
-                    onClick={removeSession}
-                    aria-label="Remove attached session"
-                    icon={<X />}
-                    className="-m-2"
-                  />
+                <div className="bg-card surface-flat rounded-2xl p-[16px] space-y-3">
+                  <div className="flex items-center gap-2">
+                    <RunIcon className="size-5 shrink-0 text-running" />
+                    <span className="flex-1 text-sm font-medium break-words min-w-0">
+                      {attachableLabel(attached, unit)}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {recentSessionDay(attached)}
+                    </span>
+                    <IconButton
+                      onClick={removeSession}
+                      aria-label="Remove attached session"
+                      icon={<X />}
+                      className="-m-2"
+                    />
+                  </div>
+                  <SpaceRunSummary activity={sharedActivity} compact />
+                  {attachment.canInclude && (
+                    <div className="flex items-center gap-3 pt-3 border-t border-border/50">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium">Include route</p>
+                        <p className="text-xs text-muted-foreground">
+                          {omitRoute
+                            ? "Route left out of this post"
+                            : sharedActivity.routeEnds === "hidden"
+                              ? "Start and finish hidden"
+                              : "Start and finish untrimmed"}
+                        </p>
+                      </div>
+                      <Toggle
+                        label="Include route"
+                        disabled={busy}
+                        checked={!omitRoute}
+                        onChange={() => setOmitRoute((v) => !v)}
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
-            {attached?.kind === "run" &&
-              !!attached.run.routePreview?.length &&
-              routeWithheld && (
-                <p className="text-xs text-muted-foreground">
-                  {ROUTE_WITHHELD_NOTE}
-                </p>
-              )}
+            {attachment.routeNotice && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {attachment.routeNotice}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-x-[24px] border-t border-border/50 pt-2">
               {!photoFile && (
                 <Button
@@ -498,7 +519,7 @@ export default function SpacePostComposer({
                   onClick={() => setChoosingSession((value) => !value)}
                 >
                   <LiftIcon className="size-4 text-lifting" aria-hidden />
-                  {attached ? "Change session" : "Attach a session"}
+                  {attached || missing ? "Change session" : "Attach a session"}
                 </Button>
               )}
             </div>
@@ -512,12 +533,12 @@ export default function SpacePostComposer({
                 {(showAllSessions
                   ? sessions
                   : sessions.slice(0, SESSIONS_PREVIEW_LIMIT)
-                ).map((a, i) => (
+                ).map((a) => (
                   <button
-                    key={i}
+                    key={sessionKey(a)}
                     type="button"
                     onClick={() => {
-                      setPicked(a);
+                      select(sessionKey(a));
                       setChoosingSession(false);
                     }}
                     className="w-full min-h-[44px] flex items-center gap-2 p-3 rounded-xl bg-muted/40 hover:bg-muted/70 text-left transition-colors"

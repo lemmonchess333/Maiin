@@ -205,6 +205,42 @@ describe("SpacePostComposer — a run's route", () => {
     run: { ...(RUN as { run: object }).run, routePreview: ROUTE },
   } as RecentSession;
 
+  it("can post just the run stats without a route", async () => {
+    renderComposer({ sessions: [ROUTED_RUN], attachLatest: true });
+    expect(screen.getByText("Start and finish hidden")).toBeVisible();
+    const toggle = screen.getByRole("switch", { name: "Include route" });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(toggle).not.toBeChecked();
+    expect(screen.queryByRole("img", { name: "Run route map" })).toBeNull();
+    const post = await postAndRead();
+    expect(post.activity).toMatchObject({
+      type: "run",
+      distance: 10000,
+      duration: 3521,
+    });
+    expect(post.activity).not.toHaveProperty("routePreview");
+    expect(post.activity).not.toHaveProperty("routeEnds");
+  });
+
+  it("respects removing the route from a retry and never writes the location fields", async () => {
+    server.publish.mockRejectedValueOnce(
+      Object.assign(new Error("offline"), { code: "functions/unavailable" })
+    );
+    renderComposer({ sessions: [ROUTED_RUN], attachLatest: true });
+    type("Morning loop");
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("switch", { name: "Include route" }));
+    post();
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [first, second] = sent();
+    expect(first.activity).toHaveProperty("routePreview");
+    expect(second.activity).not.toHaveProperty("routePreview");
+    expect(second.activity).not.toHaveProperty("routeEnds");
+    expect(second.postId).not.toBe(first.postId);
+  });
+
   function routeOf(post: Record<string, unknown>) {
     return (post.activity as { routePreview?: { lat: number }[] })
       .routePreview!;
@@ -281,7 +317,14 @@ describe("SpacePostComposer — a run's route", () => {
     // zone is set.
     setSnapshotMetadata("users/viewer/privacyZones", { fromCache: true });
     renderComposer({ sessions: [ROUTED_RUN], attachLatest: true });
-    expect(screen.getByText(ROUTE_WITHHELD_NOTE)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Checking route privacy. If you post now, the route stays private."
+      )
+    ).toBeVisible();
+    expect(screen.queryByText(ROUTE_WITHHELD_NOTE)).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Include route" })).toBeNull();
+    expect(screen.queryByRole("img", { name: "Run route map" })).toBeNull();
 
     const post = await postAndRead();
     expect(post.activity).toMatchObject({ type: "run", distance: 10000 });
@@ -683,6 +726,49 @@ describe("SpacePostComposer — attachLatest", () => {
       body: "Morning loop.",
       activity: { type: "run", distance: 10000, duration: 3521 },
     });
+  });
+
+  function latest(sessions: RecentSession[]) {
+    return (
+      <SpacePostComposer
+        spaceId="womens-running"
+        open
+        onOpenChange={() => {}}
+        sessions={sessions}
+        attachLatest
+      />
+    );
+  }
+
+  it("keeps the run the writer saw when a newer lift syncs mid-draft", async () => {
+    const { rerender } = render(latest([RUN]));
+    type("Canal loop");
+    rerender(latest([WORKOUT, RUN]));
+    expect(screen.getByText("10.0 km run")).toBeVisible();
+    expect(screen.queryByText("Bench Press")).toBeNull();
+    post();
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).toMatchObject({
+      body: "Canal loop",
+      activity: { type: "run", distance: 10000 },
+    });
+  });
+
+  it("asks before posting if a chosen session disappears, and keeps the words", async () => {
+    const { rerender } = render(latest([RUN, WORKOUT]));
+    type("My run");
+    rerender(latest([WORKOUT]));
+    expect(
+      screen.getByRole("button", { name: "Post to Women's Running" })
+    ).toBeDisabled();
+    expect(screen.getByText(/no longer in your recent sessions/)).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove attached session" })
+    );
+    expect(screen.getByLabelText("Post body")).toHaveValue("My run");
+    post();
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).not.toHaveProperty("activity");
   });
 
   it("stays removed once the user removes it", () => {
