@@ -46,6 +46,8 @@ const tracked = execFileSync(
   ["ls-files", "--cached", "--others", "--exclude-standard"],
   {
     encoding: "utf8",
+    // The list passed Node's default of 1 MiB in January 2027.
+    maxBuffer: 64 * 1024 * 1024,
   }
 )
   .split("\n")

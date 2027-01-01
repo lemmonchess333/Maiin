@@ -3,8 +3,8 @@
  * (a) creating hands off straight into the "Your circle is ready"
  *     invite sheet with the RETURNED code (Share / Copy / Not now);
  * (b) a one-member circle's row leads with "Invite someone" and offers
- *     no check-in; multi-member circles keep the check-in; a non-owner
- *     solo member (no inviteCode) falls back to the check-in.
+ *     no cheer; a circle with others in it offers the cheer instead; a
+ *     non-owner on their own (no inviteCode) is offered neither.
  */
 import {
   describe,
@@ -48,10 +48,6 @@ vi.mock("@/lib/socialAnalytics", () => ({
 const mockUseGoalSpaces = vi.fn();
 vi.mock("@/features/goalSpace/useGoalSpaces", () => ({
   useGoalSpaces: (uid: string | undefined) => mockUseGoalSpaces(uid),
-}));
-
-vi.mock("@/components/social/CircleWeeklyFocusSheet", () => ({
-  default: () => <div data-testid="focus-sheet" />,
 }));
 
 import CirclesSection from "../CirclesSection";
@@ -106,8 +102,10 @@ function hookValue(overrides: Record<string, unknown> = {}) {
     leaveCircle: vi.fn(),
     loadDetail: vi.fn(async () => ({ members: [], events: [], meetups: [] })),
     publishEvent: vi.fn(),
-    setWeeklyFocus: vi.fn(),
-    backCheckIn: vi.fn(),
+    refreshWeeks: vi.fn().mockResolvedValue(null),
+    cheer: vi.fn(),
+    setStatus: vi.fn(),
+    setSharesWeek: vi.fn(),
     ...overrides,
   };
 }
@@ -311,8 +309,8 @@ describe("a one-member circle's row", () => {
     expect(invite.className).toContain("bg-transparent");
     expect(invite.className).not.toContain("bg-primary-strong");
     expect(invite).toHaveAccessibleDescription(/Solo Circle/);
-    // A circle of one has no check-in to offer.
-    expect(screen.queryByRole("button", { name: /check in/i })).toBeNull();
+    // A circle of one has nobody to cheer.
+    expect(screen.queryByRole("button", { name: "Cheer" })).toBeNull();
 
     fireEvent.click(invite);
     await waitFor(() =>
@@ -320,23 +318,15 @@ describe("a one-member circle's row", () => {
     );
   });
 
-  it("multi-member circles keep the check-in; a non-owner solo member falls back to it", () => {
+  it("a Circle with others, or one left alone without the code, asks for nobody", () => {
     mockUseGoalSpaces.mockReturnValue(
-      hookValue({ circles: [summary("c2", "Full Circle", 3, "code-2")] })
-    );
-    const { unmount } = render(
-      <MemoryRouter>
-        <CirclesSection uid="me" />
-      </MemoryRouter>
-    );
-    expect(
-      screen.getByRole("button", { name: /^check in$/i })
-    ).toBeInTheDocument();
-    unmount();
-
-    // Solo but NOT the owner: no inviteCode on the summary.
-    mockUseGoalSpaces.mockReturnValue(
-      hookValue({ circles: [summary("c3", "Orphan Circle", 1, null)] })
+      hookValue({
+        circles: [
+          summary("c2", "Full Circle", 3, "code-2"),
+          // Solo but NOT the owner: no inviteCode on the summary.
+          summary("c3", "Orphan Circle", 1, null),
+        ],
+      })
     );
     render(
       <MemoryRouter>
@@ -344,18 +334,18 @@ describe("a one-member circle's row", () => {
       </MemoryRouter>
     );
     expect(
+      screen.getByRole("button", { name: /Orphan Circle/ })
+    ).toBeInTheDocument();
+    expect(
       screen.queryByRole("button", { name: /invite someone/i })
     ).toBeNull();
-    expect(
-      screen.getByRole("button", { name: /^check in$/i })
-    ).toBeInTheDocument();
   });
 });
 
 describe("a circle of one leads with Invite someone in its sheet", () => {
-  /* A weekly focus, a milestone or a nudge in a circle of one reaches
-     nobody, so until someone joins the sheet's one action is the invite,
-     which opens the same hand-off as the card's. */
+  /* How your week is going reaches nobody in a circle of one, so until
+     someone joins the sheet's one action is the invite, which opens the
+     same hand-off as the card's. */
   async function openSolo(inviteCode: string | null) {
     mockUseGoalSpaces.mockReturnValue(
       hookValue({ circles: [summary("c1", "Hear", 1, inviteCode)] })
@@ -369,16 +359,16 @@ describe("a circle of one leads with Invite someone in its sheet", () => {
     return screen.findByRole("dialog");
   }
 
-  it("offers the invite and no check-ins to the owner", async () => {
+  it("draws friends’ places and offers the invite, with no status to set", async () => {
     const sheet = await openSolo("K7P49M2H");
     const invite = await within(sheet).findByRole("button", {
       name: "Invite someone",
     });
-    for (const name of ["Weekly focus", "Milestone", "Need a nudge"])
-      expect(within(sheet).queryByRole("button", { name })).toBeNull();
+    expect(within(sheet).getAllByText("A friend")).toHaveLength(2);
+    expect(within(sheet).queryByText("How’s your week?")).toBeNull();
     expect(
       within(sheet).getByText(
-        "Nothing yet. Check-ins start once someone joins."
+        "Friends see which days you trained, never your numbers."
       )
     ).toBeInTheDocument();
     fireEvent.click(invite);
@@ -388,17 +378,17 @@ describe("a circle of one leads with Invite someone in its sheet", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps the check-ins for a member left alone without the code", async () => {
+  it("keeps the status for a member left alone without the code", async () => {
     const sheet = await openSolo(null);
     expect(
-      await within(sheet).findByRole("button", { name: "Weekly focus" })
+      await within(sheet).findByRole("button", { name: "On track" })
     ).toBeInTheDocument();
     expect(
       within(sheet).queryByRole("button", { name: "Invite someone" })
     ).toBeNull();
   });
 
-  it("keeps the check-ins once someone has joined", async () => {
+  it("keeps the status once someone has joined", async () => {
     mockUseGoalSpaces.mockReturnValue(
       hookValue({ circles: [summary("c1", "Hear", 2, "K7P49M2H")] })
     );
@@ -410,7 +400,7 @@ describe("a circle of one leads with Invite someone in its sheet", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Hear/ }));
     const sheet = await screen.findByRole("dialog");
     expect(
-      await within(sheet).findByRole("button", { name: "Need a nudge" })
+      await within(sheet).findByRole("button", { name: "Want a push" })
     ).toBeInTheDocument();
     expect(
       within(sheet).queryByRole("button", { name: "Invite someone" })
@@ -421,9 +411,7 @@ describe("a circle of one leads with Invite someone in its sheet", () => {
 describe("a full circle stops offering an invite", () => {
   /* The server refuses a join into a full circle with "circle full", so
      a code sent from an 8-of-8 circle can only fail — and the failure
-     lands on the invitee, who did nothing wrong and cannot see why. The
-     sheet offered the button at any size, and the only signal was the
-     header's "8 of 8 members". */
+     lands on the invitee, who did nothing wrong and cannot see why. */
   async function openDetail(memberCount: number) {
     mockUseGoalSpaces.mockReturnValue(
       hookValue({
@@ -436,15 +424,11 @@ describe("a full circle stops offering an invite", () => {
       </MemoryRouter>
     );
     fireEvent.click(screen.getByRole("button", { name: /Autumn Crew/ }));
-    // Anchored on the sheet itself rather than on its member line: the
-    // card behind it renders a member count too, so a text anchor
-    // matches twice.
-    await screen.findByRole("dialog");
+    await within(await screen.findByRole("dialog")).findByText("Recent");
   }
 
   it("says the circle is full and withholds the code", async () => {
     await openDetail(8);
-    expect(screen.getByText("8 members · full")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /copy invite code/i })
     ).toBeNull();
@@ -456,9 +440,6 @@ describe("a full circle stops offering an invite", () => {
   it("still offers the code with one place left", async () => {
     await openDetail(7);
     expect(
-      within(screen.getByRole("dialog")).getByText("7 members")
-    ).toBeInTheDocument();
-    expect(
       screen.getByRole("button", { name: /copy invite code/i })
     ).toBeInTheDocument();
     expect(screen.queryByText(/Nobody else can join/)).toBeNull();
@@ -466,11 +447,9 @@ describe("a full circle stops offering an invite", () => {
 });
 
 describe("the circle's own actions", () => {
-  /* jsdom lays nothing out, so the wrap is read off the classes. Three
-     buttons shared a row that could not wrap, each with a floor of its
-     longest word, and at large text "Need a nudge" ran off the sheet
-     (17 px at 393 px and 200%, 90 px at 320 px). Each button's floor is
-     now its one-line width, and the row wraps when the three do not fit. */
+  /* jsdom lays nothing out, so the wrap is read off the classes: three
+     buttons on a row that could not wrap ran off the sheet at large text.
+     A button never narrows below its words, and the row wraps. */
   it("wrap to another row rather than run off the sheet", async () => {
     mockUseGoalSpaces.mockReturnValue(
       hookValue({
@@ -484,21 +463,17 @@ describe("the circle's own actions", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Autumn Crew/ }));
     const sheet = await screen.findByRole("dialog");
-    const nudge = await within(sheet).findByRole("button", {
-      name: "Need a nudge",
+    const push = await within(sheet).findByRole("button", {
+      name: "Want a push",
     });
-    const row = nudge.parentElement!;
+    const row = push.parentElement!;
     expect(row).toHaveClass("flex-wrap");
-    for (const name of ["Milestone", "Need a nudge"]) {
+    for (const name of ["On track", "Want a push", "Easy week"]) {
       expect(within(row).getByRole("button", { name })).toHaveClass(
-        "min-w-fit",
+        "whitespace-nowrap",
         "flex-1"
       );
     }
-    // The week's focus is the sheet's lead, on a row of its own.
-    expect(
-      within(row).getByRole("button", { name: "Weekly focus" })
-    ).toHaveClass("basis-full");
   });
 });
 

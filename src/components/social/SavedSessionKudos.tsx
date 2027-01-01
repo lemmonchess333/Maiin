@@ -1,11 +1,14 @@
+import { useFinishedCircle } from "@/features/goalSpace/useFinishedCircle";
 import { usePostCompletionKudos } from "@/hooks/usePostCompletionKudos";
+import CircleFinishCard from "./CircleFinishCard";
 import PostCompletionKudos from "./PostCompletionKudos";
 
-/** The props prompt on both finish screens, the lift's and the run's (App1
- *  Q30). Loaded only once the session is saved, keeping social detail out
- *  of the save path. Draws nothing, and so takes no room, unless someone
- *  the person follows also trained today: `className` places it only
- *  when it shows. */
+/** One card about the people someone trains with, on both finish screens,
+ *  the lift's and the run's: their Circle's week with this session in it,
+ *  or the props prompt (App1 Q30) for someone in no Circle. Loaded only
+ *  once the session is saved, keeping social detail out of the save path.
+ *  Draws nothing, and so takes no room, until there is one to show:
+ *  `className` places it only then. */
 export default function SavedSessionKudos({
   uid,
   fromName,
@@ -15,7 +18,18 @@ export default function SavedSessionKudos({
   fromName?: string;
   className?: string;
 }) {
-  const kudos = usePostCompletionKudos({ uid, fromName });
+  const circle = useFinishedCircle(uid);
+  const kudos = usePostCompletionKudos({
+    uid,
+    fromName,
+    enabled: circle === null,
+  });
+  if (circle)
+    return (
+      <div className={className}>
+        <CircleFinishCard circle={circle} />
+      </div>
+    );
   if (!kudos.candidate) return null;
   return (
     <div className={className}>

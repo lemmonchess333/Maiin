@@ -13,10 +13,8 @@
  * bounded (≤200 chars).
  *
  * Read cost: callers mount this component CONDITIONALLY
- * (`{shareOpen && <CircleShareSheet …/>}`), so the useGoalSpaces
- * journeys/spaces reads only ever fire when the user explicitly
- * enters the share flow — zero Firestore reads on the completion
- * screens themselves.
+ * (`{shareOpen && <CircleShareSheet …/>}`), so this sheet reads only once
+ * the person opens it.
  */
 
 import { useState } from "react";

@@ -79,7 +79,6 @@ const PROTECTED_PATHS = [
   "match /users/{uid}/privacyZones/{doc}",
   "match /users/{uid}/checkins/{weekKey}",
   "match /users/{uid}/trainingBlocks/{blockId}",
-  "match /users/{uid}/journeys/{journeyId}",
   "match /users/{uid}/nutritionCommitments/{weekKey}",
   "match /goalSpaces/{spaceId}/events/{eventId}",
   "match /users/{uid}/errors/{doc}",
@@ -150,6 +149,9 @@ const EXPLICITLY_EXEMPT = [
  * match block.
  */
 const INFRASTRUCTURE_AND_READ_ONLY = [
+  // A person's list of their Circles, written by the membership callables,
+  // which refuse an account being deleted; the executor sweeps it.
+  "match /users/{uid}/journeys/{journeyId}",
   // Push packets 17+19 (rules lock re-cut 2026-08-03 from stale #1635):
   // device tokens + the claim ledger are fully client-locked
   // (`allow read, write: if false`). Registration/revocation are the
@@ -462,6 +464,8 @@ describe("Blocker E — path-count reconciliation", () => {
     // in the app reads or writes it, so it falls to the default deny, → 38.
     // What a person adds for themselves (2026-12-30): customExercises,
     // crossTraining and customIntervals, owner-only and frozen, → 41.
-    expect(EXPECTED_PROTECTED_PATH_COUNT).toBe(41);
+    // Circles show their week (2027-01-01): /users/{uid}/journeys became
+    // server-written, → 40.
+    expect(EXPECTED_PROTECTED_PATH_COUNT).toBe(40);
   });
 });

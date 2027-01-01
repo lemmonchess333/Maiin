@@ -55,6 +55,8 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ user: h.user, profile: h.profile }),
   useUid: () => h.user.uid,
+  useOptionalProfileSelector: (pick: (p: unknown) => unknown) =>
+    pick(h.profile),
 }));
 vi.mock("@/features/challenges/myWeekLifts", () => ({
   countMyWeekLifts: async () => 0,
@@ -81,13 +83,12 @@ vi.mock("@/features/goalSpace/useGoalSpaces", () => ({
     leaveCircle: vi.fn(),
     loadDetail: vi.fn(() => new Promise(() => {})),
     publishEvent: vi.fn(),
-    setWeeklyFocus: vi.fn(),
-    backCheckIn: vi.fn(),
+    refreshWeeks: vi.fn().mockResolvedValue(null),
+    cheer: vi.fn(),
+    setStatus: vi.fn(),
+    setSharesWeek: vi.fn(),
     resolveTarget: vi.fn(),
   }),
-}));
-vi.mock("@/components/social/CircleWeeklyFocusSheet", () => ({
-  default: () => null,
 }));
 const SPACE: SpaceDirectoryEntry = {
   def: {

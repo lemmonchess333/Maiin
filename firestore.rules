@@ -2990,12 +2990,13 @@ service cloud.firestore {
       allow write: if isOwnerAndNotDeleting(uid);
     }
 
-    // User subcollection: Journeys (GOALS-CORE-01) — owner-only private
-    // goal intent. Kept separate from the shared goalSpaces object so a
-    // solo journey can gain a Circle later without migration.
+    // User subcollection: Journeys (GOALS-CORE-01), the owner's list of the
+    // Circles they are in. SERVER-written by the membership callables: the
+    // server finds the Circles to write a person's week to, and to take it
+    // off when they are restricted, from this list (circleWeeks.js).
     match /users/{uid}/journeys/{journeyId} {
       allow read: if isOwner(uid);
-      allow write: if isOwnerAndNotDeleting(uid);
+      allow write: if false;
     }
 
     // User subcollection: weekly nutrition-consistency commitments
@@ -3011,11 +3012,14 @@ service cloud.firestore {
     // Goal Spaces (GOALS-CORE-01, GsPb1 lock) — invite-only Circles.
     // Space + membership docs are SERVER-OWNED (callables via Admin
     // SDK): a client can never forge membership, counts, or another
-    // member's status. Reads are member-only. Events are the ONE
-    // client-writable surface: strict six-kind allowlist, allowlisted
-    // fields only, bounded text, author-bound — the audit's privacy
-    // contract (no calories/weight/photos/GPS) is enforced by the
-    // field allowlist: none of those fields can be written at all.
+    // member's status. A membership also holds what the Circle sees of
+    // that member's week (the days they trained, the sessions they had
+    // planned, how they say it is going), counted and written by the
+    // server alone. Reads are member-only. Events are the ONE
+    // client-writable surface: a closed list of kinds, allowlisted
+    // fields only, bounded text, author-bound. The privacy contract (no
+    // calories/weight/photos/GPS) is enforced by the field allowlist:
+    // none of those fields can be written at all.
     // ========================================
     function isGoalSpaceMember(spaceId) {
       return request.auth != null
@@ -3043,23 +3047,19 @@ service cloud.firestore {
 
     match /goalSpaces/{spaceId}/events/{eventId} {
       allow read: if isGoalSpaceMember(spaceId);
-      // SOCIAL-FOCUS-01: 'weekly_check_in' is server-only — the
-      // goalSpaceWeeklyCheckIn callable owns the deterministic
-      // ${uid}_${weekKey} event, so removing it from the
-      // client-creatable kinds makes the callable the sole check-in
-      // writer (the deterministic one-per-week ID and the closed
-      // weeklyFocus enum can't be bypassed by an auto-ID client
-      // write). Safe to tighten now: the callable is verified live in
-      // the deployed functions bundle (2026-07-18, #1636 resolved).
-      // weeklyFocus/supporterIds are server-written fields and stay
-      // OUT of the client field allowlist below either way.
+      // 'cheered' is server-only: the circleWeek callable writes one
+      // document a member a day (cheer_${uid}_${day}), so nobody cheers
+      // the same person twice in a day, cheers across a block, or puts a
+      // cheer in someone else's name. supporterIds, who cheered, is a
+      // server-written field and stays OUT of the client field allowlist
+      // below.
       allow create: if isGoalSpaceMember(spaceId)
         && exists(/databases/$(database)/documents/goalSpaces/$(spaceId))
         && get(/databases/$(database)/documents/goalSpaces/$(spaceId)).data.get('active', false) == true
         && !isWriteFrozen(request.auth.uid)
         && !isRestricted()
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.kind in ['joined', 'session_completed', 'milestone', 'needs_support', 'routine_shared']
+        && request.resource.data.kind in ['joined', 'session_completed', 'routine_shared']
         && request.resource.data.keys().hasOnly(['id', 'uid', 'kind', 'text', 'weekKey', 'createdAt'])
         // text is optional: absent or null for an event with nothing to say,
         // otherwise a string within the fence's bound.

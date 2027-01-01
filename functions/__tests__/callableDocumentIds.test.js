@@ -35,7 +35,7 @@ const {
   recreditMyLiftVolume,
 } = require("../index");
 const goalSpaceMembership = require("../lib/goalSpaceMembership");
-const goalSpaceCheckIn = require("../lib/goalSpaceCheckIn");
+const circleWeeks = require("../lib/circleWeeks");
 const goalSpaceLifecycle = require("../lib/goalSpaceLifecycle");
 const reportTargets = require("../lib/reportTargets");
 
@@ -247,7 +247,7 @@ describe("the Circle callables' ids", () => {
       },
       "goalSpaces/S/members/owner": { uid: "owner", role: "owner" },
       "goalSpaces/S/members/m1": { uid: "m1", role: "member" },
-      "goalSpaces/S/events/E": { uid: "m1", kind: "weekly_check_in" },
+      "goalSpaces/S/events/E": { uid: "m1", kind: "session_completed" },
     });
 
   const refusals = [
@@ -319,35 +319,54 @@ describe("the Circle callables' ids", () => {
         }),
     ],
     [
-      "check in",
-      (firestore) =>
-        goalSpaceCheckIn.weeklyCheckIn({
-          firestore,
+      "say how the week is going",
+      (db) =>
+        circleWeeks.setStatus({
+          db,
           uid: "m1",
           spaceId: "S/events/E",
-          weekKey: "2026-10-26",
-          weeklyFocus: null,
+          status: "push",
+          today: "2026-10-28",
           now: Date.UTC(2026, 9, 28),
         }),
     ],
     [
-      "back a check-in, with a spaceId",
-      (firestore) =>
-        goalSpaceCheckIn.backWeeklyCheckIn({
-          firestore,
-          uid: "owner",
+      "show your days",
+      (db) =>
+        circleWeeks.setSharing({
+          db,
+          uid: "m1",
           spaceId: "S/events/E",
-          eventId: "E",
+          shares: true,
         }),
     ],
     [
-      "back a check-in, with an eventId",
-      (firestore) =>
-        goalSpaceCheckIn.backWeeklyCheckIn({
-          firestore,
+      "bring the weeks up to date",
+      (db) =>
+        circleWeeks.refreshCircle({ db, uid: "m1", spaceId: "S/events/E" }),
+    ],
+    [
+      "cheer, with a spaceId",
+      (db) =>
+        circleWeeks.cheer({
+          db,
+          uid: "owner",
+          spaceId: "S/events/E",
+          to: ["m1"],
+          today: "2026-10-28",
+          now: Date.UTC(2026, 9, 28),
+        }),
+    ],
+    [
+      "cheer, with a member's uid",
+      (db) =>
+        circleWeeks.cheer({
+          db,
           uid: "owner",
           spaceId: "S",
-          eventId: "E/x/y",
+          to: ["m1/x/y"],
+          today: "2026-10-28",
+          now: Date.UTC(2026, 9, 28),
         }),
     ],
     [

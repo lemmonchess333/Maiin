@@ -4,31 +4,30 @@
  * The privacy fence is the load-bearing part: raw calories, macros,
  * bodyweight, photos, GPS and food data must be REJECTED by
  * checkEventPayload before any write is attempted. Plus: the exact
- * six-kind allowlist, the 8-member cap, launch templates excluding
+ * four-kind allowlist, the 8-member cap, launch templates excluding
  * body_composition (private-first), and boundary parse guards.
  */
 import { describe, it, expect } from "vitest";
 import {
+  DAY_SESSIONS_MAX,
+  PLANNED_MAX,
   GOAL_SPACE_EVENT_KINDS,
   GOAL_SPACE_MAX_MEMBERS,
   GOAL_SPACE_TEXT_MAX,
   LAUNCH_TEMPLATES,
-  WEEKLY_FOCUS_OPTIONS,
-  WEEKLY_FOCUS_SUPPORTERS_MAX,
   checkEventPayload,
   parseGoalSpace,
   parseGoalSpaceEvent,
+  parseGoalSpaceMember,
 } from "../goalSpaceTypes";
 
 describe("locked constants (GsPb1)", () => {
-  it("event allowlist is exactly the six audited kinds", () => {
+  it("event allowlist is exactly the four audited kinds", () => {
     expect([...GOAL_SPACE_EVENT_KINDS]).toEqual([
       "joined",
-      "weekly_check_in",
       "session_completed",
-      "milestone",
-      "needs_support",
       "routine_shared",
+      "cheered",
     ]);
   });
 
@@ -53,25 +52,14 @@ describe("locked constants (GsPb1)", () => {
       expect(t.namePlaceholder, t.type).not.toContain("—");
     }
   });
-
-  it("weekly-focus allowlist is exactly the six locked intents (SOCIAL-FOCUS-01)", () => {
-    expect([...WEEKLY_FOCUS_OPTIONS]).toEqual([
-      "strength",
-      "running",
-      "nutrition",
-      "progress",
-      "recovery",
-      "balanced",
-    ]);
-  });
 });
 
 describe("checkEventPayload — the privacy fence", () => {
   const valid = {
     id: "e1",
     uid: "u1",
-    kind: "needs_support",
-    text: "Would appreciate a nudge this week",
+    kind: "session_completed",
+    text: "Done for the week",
     weekKey: null,
     createdAt: 1,
   };
@@ -80,12 +68,11 @@ describe("checkEventPayload — the privacy fence", () => {
     expect(checkEventPayload(valid).ok).toBe(true);
   });
 
-  it("rejects client writes of the server-only weekly_check_in kind (SOCIAL-FOCUS-01)", () => {
-    // Check-ins go through the goalSpaceWeeklyCheckIn callable — the
-    // deterministic weekly event ID can't be bypassed with a client
-    // write, and the rules enforce the same restriction server-side.
+  it("rejects a client's cheer, which only the server writes", () => {
+    // One document a member a day: the circleWeek callable's, and the rules
+    // refuse a client's the same way.
     expect(
-      checkEventPayload({ ...valid, kind: "weekly_check_in", text: null }).ok
+      checkEventPayload({ ...valid, kind: "cheered", text: null }).ok
     ).toBe(false);
   });
 
@@ -176,80 +163,109 @@ describe("parse guards", () => {
     const ev = {
       id: "e1",
       uid: "u1",
-      kind: "milestone",
-      text: "First 100kg squat",
+      kind: "session_completed",
+      text: "First 100 kg squat",
       weekKey: null,
       createdAt: 1,
     };
-    expect(parseGoalSpaceEvent(ev)).toEqual({
-      ...ev,
-      weeklyFocus: null,
-      supporterIds: [],
-    });
+    expect(parseGoalSpaceEvent(ev)).toEqual({ ...ev, supporterIds: [] });
     expect(
       parseGoalSpaceEvent({ ...ev, text: "x".repeat(500) })?.text
     ).toHaveLength(GOAL_SPACE_TEXT_MAX);
   });
 
-  it("rejects events with unknown kinds", () => {
-    expect(
-      parseGoalSpaceEvent({ id: "e", uid: "u", kind: "chat", createdAt: 1 })
-    ).toBeNull();
+  it("rejects events with unknown kinds, and the ones a Circle no longer has", () => {
+    for (const kind of ["chat", "weekly_check_in", "milestone"])
+      expect(
+        parseGoalSpaceEvent({ id: "e", uid: "u", kind, createdAt: 1 }),
+        kind
+      ).toBeNull();
   });
 
-  it("legacy check-ins (no focus fields) keep parsing — weeklyFocus null, supporterIds empty", () => {
-    const legacy = parseGoalSpaceEvent({
-      id: "e-old",
+  it("filters and bounds who cheered on read", () => {
+    const base = {
+      id: "cheer_u1_2027-01-01",
       uid: "u1",
-      kind: "weekly_check_in",
+      kind: "cheered",
       text: null,
       weekKey: null,
       createdAt: 1,
-    });
-    expect(legacy).not.toBeNull();
-    expect(legacy?.weeklyFocus).toBeNull();
-    expect(legacy?.supporterIds).toEqual([]);
-  });
-
-  it("keeps a valid weeklyFocus, nulls anything outside the closed enum", () => {
-    const base = {
-      id: "e2",
-      uid: "u1",
-      kind: "weekly_check_in",
-      text: null,
-      weekKey: "2026-07-12",
-      createdAt: 1,
     };
     expect(
-      parseGoalSpaceEvent({ ...base, weeklyFocus: "running" })?.weeklyFocus
-    ).toBe("running");
+      parseGoalSpaceEvent({ ...base, supporterIds: ["a", 42, null, "b"] })
+        ?.supporterIds
+    ).toEqual(["a", "b"]);
     expect(
-      parseGoalSpaceEvent({ ...base, weeklyFocus: "calories" })?.weeklyFocus
-    ).toBeNull();
+      parseGoalSpaceEvent({
+        ...base,
+        supporterIds: Array.from({ length: 100 }, (_, i) => `s${i}`),
+      })?.supporterIds
+    ).toHaveLength(16);
+  });
+});
+
+describe("parseGoalSpaceMember", () => {
+  const member = {
+    uid: "u1",
+    displayName: "Maya Chen",
+    photoURL: null,
+    role: "member",
+    joinedAt: 1,
+  };
+  const week = {
+    weekKey: "2026-12-28",
+    lifts: [1, 0, 0, 0, 0, 0, 0],
+    runs: [0, 1, 0, 0, 0, 0, 0],
+    planned: 4,
+  };
+
+  it("reads a member's week and status, and shows their days until they say not to", () => {
+    const status = { weekKey: "2026-12-28", value: "push", at: 5 };
+    expect(
+      parseGoalSpaceMember({
+        ...member,
+        week: { ...week, extra: 9 },
+        status,
+      })
+    ).toEqual({ ...member, week, status, sharesWeek: true });
+    expect(
+      parseGoalSpaceMember({ ...member, sharesWeek: false }).sharesWeek
+    ).toBe(false);
   });
 
-  it("filters and bounds supporterIds on read", () => {
-    const parsed = parseGoalSpaceEvent({
-      id: "e3",
-      uid: "u1",
-      kind: "weekly_check_in",
-      text: null,
-      weekKey: "2026-07-12",
-      weeklyFocus: "strength",
-      supporterIds: ["a", 42, null, "b"],
-      createdAt: 1,
+  it("drops a malformed week or status and keeps the member", () => {
+    for (const bad of [
+      { week: { ...week, lifts: [1] } },
+      { week: { ...week, runs: [0, 0, 0, 0, 0, 0, -1] } },
+      { week: { ...week, runs: [0, 0, 0, 0, 0, 0, "2"] } },
+      { week: { ...week, weekKey: "this week" } },
+      { week: "busy" },
+      { status: { weekKey: "2026-12-28", value: "injured", at: 1 } },
+      { status: { weekKey: "2026-12-28", value: "push" } },
+    ]) {
+      const parsed = parseGoalSpaceMember({ ...member, ...bad });
+      expect(parsed, JSON.stringify(bad)).toMatchObject(member);
+      expect(parsed.week, JSON.stringify(bad)).toBeNull();
+      expect(parsed.status, JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it("reads no more of a week than can be drawn", () => {
+    const { week: read } = parseGoalSpaceMember({
+      ...member,
+      week: { ...week, lifts: [1e9, 0, 0, 0, 0, 0, 0], planned: 1e12 },
     });
-    expect(parsed?.supporterIds).toEqual(["a", "b"]);
-    const flood = parseGoalSpaceEvent({
-      id: "e4",
-      uid: "u1",
-      kind: "weekly_check_in",
-      text: null,
-      weekKey: "2026-07-12",
-      weeklyFocus: "strength",
-      supporterIds: Array.from({ length: 100 }, (_, i) => `s${i}`),
-      createdAt: 1,
+    expect(read).toMatchObject({
+      lifts: [DAY_SESSIONS_MAX, 0, 0, 0, 0, 0, 0],
+      planned: PLANNED_MAX,
     });
-    expect(flood?.supporterIds).toHaveLength(WEEKLY_FOCUS_SUPPORTERS_MAX);
+  });
+
+  it("reads a plan it cannot use as none planned", () => {
+    for (const planned of [undefined, "4", -2, NaN])
+      expect(
+        parseGoalSpaceMember({ ...member, week: { ...week, planned } }).week
+          ?.planned
+      ).toBe(0);
   });
 });

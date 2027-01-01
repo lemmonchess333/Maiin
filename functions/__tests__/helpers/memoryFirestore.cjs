@@ -263,6 +263,11 @@ function fieldDelete() {
   return { __delete: true };
 }
 function isFieldDelete(v) {
-  return !!v && typeof v === "object" && v.__delete === true;
+  // The Admin SDK's own FieldValue.delete() too, for code that makes one.
+  return (
+    !!v &&
+    typeof v === "object" &&
+    (v.__delete === true || v.constructor?.name === "DeleteTransform")
+  );
 }
 module.exports = { memoryFirestore, increment, fieldDelete };

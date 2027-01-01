@@ -5,8 +5,8 @@
  *     renders one short card, whose Start a circle opens the
  *     five-option goal selector, with "Private progress" routing to
  *     /review and never creating a circle; (c) each circle is a row
- *     (title tap-target + its check-in), and the featured one (the
- *     first active) is fed by exactly ONE eager loadDetail.
+ *     (title tap-target + its one next step), and the first three live
+ *     ones are each read in full, once; the rest are not.
  */
 import {
   describe,
@@ -49,13 +49,6 @@ vi.mock("@/features/goalSpace/useGoalSpaces", () => ({
   useGoalSpaces: (uid: string | undefined) => mockUseGoalSpaces(uid),
 }));
 
-/* Shallow mock — the focus sheet's own contract is pinned in
-   CircleWeeklyFocusSheet.test.tsx; this suite only cares that the
-   section composes around it. */
-vi.mock("@/components/social/CircleWeeklyFocusSheet", () => ({
-  default: () => <div data-testid="focus-sheet" />,
-}));
-
 import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 import CirclesSection from "../CirclesSection";
 import { CIRCLES_CARD_HEIGHT } from "../CirclesCardHeld";
@@ -92,8 +85,10 @@ function hookValue(overrides: Record<string, unknown> = {}) {
       .fn()
       .mockResolvedValue({ members: [], events: [], meetups: [] }),
     publishEvent: vi.fn(),
-    setWeeklyFocus: vi.fn(),
-    backCheckIn: vi.fn(),
+    refreshWeeks: vi.fn().mockResolvedValue(null),
+    cheer: vi.fn(),
+    setStatus: vi.fn(),
+    setSharesWeek: vi.fn(),
     ...overrides,
   };
 }
@@ -273,11 +268,13 @@ describe("CirclesSection (SOCIAL-HOME-01 Together surface)", () => {
     expect(pressed[0]).toHaveTextContent("Hybrid");
   });
 
-  it("each circle is a row with its check-in, and only the featured one is read in detail", async () => {
+  it("each circle is a row, and no more than three are read in full", async () => {
     const value = hookValue({
       circles: [
         circle("c1", "Autumn Strength Crew"),
         circle("c2", "Second Circle"),
+        circle("c3", "Third Circle"),
+        circle("c4", "Fourth Circle"),
       ],
     });
     mockUseGoalSpaces.mockReturnValue(value);
@@ -287,21 +284,19 @@ describe("CirclesSection (SOCIAL-HOME-01 Together surface)", () => {
       </MemoryRouter>
     );
 
-    // Each row: a tap target named by the circle's title, and its one
-    // next step, the check-in.
-    expect(
-      screen.getByRole("button", { name: /autumn strength crew/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /second circle/i })
-    ).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Check in" })).toHaveLength(2);
+    for (const name of [/autumn strength crew/i, /second circle/i, /fourth/i])
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
 
-    await waitFor(() => expect(value.loadDetail).toHaveBeenCalledTimes(1));
-    expect(value.loadDetail).toHaveBeenCalledWith("c1");
+    await waitFor(() => expect(value.loadDetail).toHaveBeenCalledTimes(3));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(value.loadDetail.mock.calls.map(([id]) => id)).toEqual([
+      "c1",
+      "c2",
+      "c3",
+    ]);
   });
 
-  it("skips inactive circles when picking the featured card", async () => {
+  it("reads no ended circle", async () => {
     const value = hookValue({
       circles: [
         circle("c1", "Ended Block", false),
@@ -351,46 +346,42 @@ describe("the name suggestion follows the chosen template", () => {
   });
 });
 
-/* The featured card's eager detail (the "N of M focusing" pulse, the
-   Set/Change focus label) belongs to one circle. When another circle takes
-   the lead, its card must not carry the previous circle's pulse, including
-   in the commit before the new circle's own read lands. The mocked hook
-   runs at the top of every render, so it sees what the previous commit
-   left in the DOM: that is how the commit in between is observed. */
-describe("featured circle change", () => {
-  it("the next featured circle never shows the previous one's focus pulse", async () => {
-    const thisWeek = localWeekKey();
+/* A Circle's line and week belong to it alone. When another takes the lead,
+   its row must not carry the previous one's, including in the commit before
+   its own read lands. The mocked hook runs at the top of every render, so
+   it sees what the previous commit left in the DOM: that is how the commit
+   in between is observed. */
+describe("the first circle changing", () => {
+  it("the next one never shows the previous one's week", async () => {
+    const weekKey = localWeekKey();
     const member = (uid: string) => ({
       uid,
       displayName: uid,
       photoURL: null,
       role: "member" as const,
       joinedAt: 1,
+      week: {
+        weekKey,
+        lifts: [1, 0, 0, 0, 0, 0, 0],
+        runs: [0, 0, 0, 0, 0, 0, 0],
+        planned: 3,
+      },
     });
     const firstDetail = {
       members: [member("me"), member("friend")],
-      events: [
-        {
-          id: `me_${thisWeek}`,
-          uid: "me",
-          kind: "weekly_check_in" as const,
-          text: null,
-          weekKey: thisWeek,
-          weeklyFocus: "strength" as const,
-          supporterIds: [],
-          createdAt: 1,
-        },
-      ],
+      events: [],
       meetups: [],
     };
-    // The second circle's read never lands: anything focus-shaped on its
-    // card could only be the first circle's.
+    // The second circle's read never lands: any week on its row could only
+    // be the first circle's.
     const loadDetail = vi.fn((spaceId: string) =>
       spaceId === "c1" ? Promise.resolve(firstDetail) : new Promise(() => {})
     );
+    const refreshWeeks = vi.fn(async () => null);
     let value = hookValue({
       circles: [circle("c1", "Autumn Strength Crew"), circle("c2", "Second")],
       loadDetail,
+      refreshWeeks,
     });
     const domAtRender: string[] = [];
     mockUseGoalSpaces.mockImplementation(() => {
@@ -402,11 +393,15 @@ describe("featured circle change", () => {
         <CirclesSection uid="me" />
       </MemoryRouter>
     );
-    // POSITIVE anchor: the first circle's pulse is showing.
-    expect(await screen.findByText(/focusing this week/)).toBeInTheDocument();
+    // POSITIVE anchor: the first circle's week is showing.
+    expect(await screen.findByText("2 of 6 this week")).toBeInTheDocument();
 
     // The first circle leaves the list; the second takes the lead.
-    value = hookValue({ circles: [circle("c2", "Second")], loadDetail });
+    value = hookValue({
+      circles: [circle("c2", "Second")],
+      loadDetail,
+      refreshWeeks,
+    });
     view.rerender(
       <MemoryRouter>
         <CirclesSection uid="me" />
@@ -420,16 +415,14 @@ describe("featured circle change", () => {
       ...domAtRender.filter((dom) => !dom.includes("Autumn Strength Crew")),
       document.body.textContent ?? "",
     ];
-    expect(afterSwitch.filter((dom) => dom.includes("focusing"))).toEqual([]);
-    expect(
-      screen.getByRole("button", { name: "Check in" })
-    ).toBeInTheDocument();
+    expect(afterSwitch.filter((dom) => dom.includes("this week"))).toEqual([]);
+    expect(screen.getByText("3 members")).toBeInTheDocument();
   });
 });
 
-/* The first Circle's line, its next meet-up and who is focusing, is read
-   after the list is drawn and adds to its row. */
-describe("the list while the first Circle's detail is read", () => {
+/* Each Circle's line and week are read after the list is drawn, and add to
+   its row. */
+describe("the list while the Circles are read", () => {
   const card = () =>
     screen.getByRole("list", { name: "Your circles" })
       .parentElement as HTMLElement;
@@ -482,49 +475,42 @@ describe("the list while the first Circle's detail is read", () => {
   });
 });
 
-/* Together pass: a Circle of one shows no focus pulse. "1 of 1 focusing
-   this week" sat above the prompt to invite someone. */
+/* "1 of 3 this week" over a prompt to invite someone is only the person's
+   own plan, said twice. */
 describe("a Circle of one", () => {
-  it("has no focus pulse", async () => {
-    const thisWeek = localWeekKey();
-    const loadDetail = vi.fn(() =>
-      Promise.resolve({
-        members: [
-          {
-            uid: "me",
-            displayName: "me",
-            photoURL: null,
-            role: "owner" as const,
-            joinedAt: 1,
+  it("has no week on its row", async () => {
+    const loadDetail = vi.fn(async () => ({
+      members: [
+        {
+          uid: "me",
+          displayName: "me",
+          photoURL: null,
+          role: "owner" as const,
+          joinedAt: 1,
+          week: {
+            weekKey: localWeekKey(),
+            lifts: [1, 0, 0, 0, 0, 0, 0],
+            runs: [0, 0, 0, 0, 0, 0, 0],
+            planned: 3,
           },
-        ],
-        events: [
-          {
-            id: `me_${thisWeek}`,
-            uid: "me",
-            kind: "weekly_check_in" as const,
-            text: null,
-            weekKey: thisWeek,
-            weeklyFocus: "strength" as const,
-            supporterIds: [],
-            createdAt: 1,
-          },
-        ],
-        meetups: [],
-      })
-    );
-    mockUseGoalSpaces.mockImplementation(() =>
-      hookValue({ circles: [circle("solo", "Just Me")], loadDetail })
-    );
+        },
+      ],
+      events: [],
+      meetups: [],
+    }));
+    const value = hookValue({
+      circles: [circle("solo", "Just Me")],
+      loadDetail,
+    });
+    mockUseGoalSpaces.mockReturnValue(value);
     render(
       <MemoryRouter>
         <CirclesSection uid="me" />
       </MemoryRouter>
     );
-    expect(await screen.findByText("Just Me")).toBeInTheDocument();
     await waitFor(() => expect(loadDetail).toHaveBeenCalled());
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByText(/focusing this week/)).not.toBeInTheDocument();
+    await waitFor(() => expect(value.refreshWeeks).toHaveBeenCalled());
+    expect(screen.queryByText(/this week/)).not.toBeInTheDocument();
   });
 });
 

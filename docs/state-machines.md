@@ -225,7 +225,7 @@ code can hold that it should not, and what would make it explicit.
 ### 7. Crowded screens. Risk: low; they are slow to change safely.
 
 `src/pages/Food.tsx` (40 `useState`, 15 of them booleans),
-`src/components/social/CirclesSection.tsx` (26 and 10),
+`src/components/social/CirclesSection.tsx` (30 and 15),
 `src/pages/Program.tsx` (10 and 5, since its day's session moved to
 `src/components/program/LiftSessionView.tsx`, 7 and 3, and
 `src/features/program/useLiftSession.ts`, 5 and 1, in TrainWk1 step 3),

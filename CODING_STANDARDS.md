@@ -52,11 +52,11 @@ These are distilled from the project's own rework history — classes of mistake
   `functions/__tests__/` reports "unpinned" for anything whose pin lives
   in a `src/` cross-test. Hit twice in one sitting on 2026-09-14:
   `RECENT_AUTH_MAX_AGE_SECONDS` (the 5-minute re-auth freshness gate on
-  account deletion) and `MAX_FOCUS_SUPPORTERS` both read as unheld
+  account deletion) and `MAX_FOCUS_SUPPORTERS` (gone since January 2027) both read as unheld
   server-side and are in fact pinned — the first by
   `src/lib/__tests__/accountDeletionAuth.test.ts` with a literal plus
   both boundary seconds, the second by
-  `src/features/goalSpace/__tests__/weeklyFocus.cross.test.ts`. Both were
+  a cross-test in `src/features/goalSpace/__tests__/`. Both were
   a sentence away from being written up as security findings. Run the
   mutation against `npm run test` from the repo root as well as the
   `functions/` suite before concluding anything is unpinned, and grep the

@@ -1,7 +1,7 @@
 /**
  * CIRCLE-TARGET-LIFECYCLE — the owner of a still-active Circle whose
  * target date has passed sees the continue/wrap prompt under the featured
- * Circle's row (in place of its check-in or invite). Continue
+ * Circle's row (in place of its cheer or invite). Continue
  * reveals a date input and calls resolveTarget("continue", date); Wrap
  * calls resolveTarget("wrap"). Non-owners and future-dated targets never
  * see it.
@@ -44,10 +44,6 @@ vi.mock("@/features/goalSpace/useGoalSpaces", () => ({
   useGoalSpaces: (uid: string | undefined) => mockUseGoalSpaces(uid),
 }));
 
-vi.mock("@/components/social/CircleWeeklyFocusSheet", () => ({
-  default: () => <div data-testid="focus-sheet" />,
-}));
-
 import CirclesSection from "../CirclesSection";
 
 function summary(
@@ -68,7 +64,7 @@ function summary(
       active: true,
       createdAt: 1,
     },
-    // Multi-member so the default step is the check-in, not invite.
+    // Multi-member so the default step is the cheer, not invite.
     inviteCode: null,
     inviteCodeExpiresAt: null,
   };
@@ -85,8 +81,10 @@ function hookValue(overrides: Record<string, unknown> = {}) {
     leaveCircle: vi.fn(),
     loadDetail: vi.fn(async () => ({ members: [], events: [], meetups: [] })),
     publishEvent: vi.fn(),
-    setWeeklyFocus: vi.fn(),
-    backCheckIn: vi.fn(),
+    refreshWeeks: vi.fn().mockResolvedValue(null),
+    cheer: vi.fn(),
+    setStatus: vi.fn(),
+    setSharesWeek: vi.fn(),
     resolveTarget: vi.fn(async () => true),
     ...overrides,
   };
@@ -155,7 +153,7 @@ describe("target reached — owner prompt", () => {
 });
 
 describe("target reached — not shown", () => {
-  it("a non-owner with a passed target sees the check-in, no prompt", () => {
+  it("a non-owner with a passed target sees no prompt", () => {
     mockUseGoalSpaces.mockReturnValue(
       hookValue({ circles: [summary("someone-else", PAST)] })
     );
@@ -165,9 +163,7 @@ describe("target reached — not shown", () => {
       </MemoryRouter>
     );
     expect(screen.queryByText(/reached your target date/i)).toBeNull();
-    expect(
-      screen.getByRole("button", { name: /^check in$/i })
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Wrap up" })).toBeNull();
   });
 
   it("an owner whose target is still in the future sees no prompt", () => {
@@ -180,9 +176,7 @@ describe("target reached — not shown", () => {
       </MemoryRouter>
     );
     expect(screen.queryByText(/reached your target date/i)).toBeNull();
-    expect(
-      screen.getByRole("button", { name: /^check in$/i })
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Wrap up" })).toBeNull();
   });
 });
 

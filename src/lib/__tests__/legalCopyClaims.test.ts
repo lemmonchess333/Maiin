@@ -751,7 +751,15 @@ describe("who sees what, as the code lets them", () => {
         /match \/goalSpaces\/\{spaceId\}\/meetups\/\{meetupId\} \{ allow read: if isGoalSpaceMember\(spaceId\);/.test(
           FIRESTORE_RULES
         ),
-        /Circle check-ins and meet-ups/,
+        /Circle meet-ups/,
+      ],
+      [
+        /const week = memberWeek\(\{/.test(FUNCTIONS("circleWeeks.js")),
+        /what your Circles see of your week/,
+      ],
+      [
+        /kind: "cheered"/.test(FUNCTIONS("circleWeeks.js")),
+        /the cheers you give there/,
       ],
       [
         /'currentValue', 'tierAchieved', 'joinedAt', 'displayName', 'photoURL', 'uid'/.test(
@@ -782,6 +790,24 @@ describe("who sees what, as the code lets them", () => {
       expect(evidence, String(words)).toBe(true);
       expect(social).toMatch(words);
     }
+  });
+
+  it("says what a Circle sees of a member's week, and that it can be switched off", () => {
+    const WEEKS = FUNCTIONS("circleWeeks.js");
+    // All a week holds of their training.
+    expect(WEEKS).toMatch(
+      /return \{ weekKey, lifts, runs: ran, planned: Math\.min\( circlePlanned\(profile, programState, weekKey, todayKey\), PLANNED_MAX \), \};/
+    );
+    const sharing = SHARING();
+    expect(sharing).toMatch(
+      /see which days of this week you ran or lifted, how many sessions you had planned, how you say your week is going and who cheered whom/
+    );
+    expect(sharing).toMatch(
+      /never see a weight, a distance, a time or a route from it/
+    );
+    expect(sharing).toMatch(
+      /switch your training days off in any Circle, which removes your week from it/
+    );
   });
 
   it("says who sees a meet-up, a challenge place and a league standing", () => {

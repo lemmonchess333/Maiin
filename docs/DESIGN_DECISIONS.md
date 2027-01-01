@@ -1179,7 +1179,7 @@ Benchmarked against Runna, Hevy, and Strava:
 - **A run in the feed leads with its distance.** The figure stands large in coral with its unit on the same line, and the route is drawn beside it in its own proportions, as a lift's card leads with its weight beside the lift. The route used to run the card's whole width over the same distance in small. A run with no route leads with its distance alone; one posted with a map keeps the map.
 - **The share card lists the session.** A lift's card has the day's name, up to four lifts with their loads, its new bests first and in gold, then the total. A **Colour** background (violet for a lift, coral for a run) stands beside Dark, Clear and Photo. Dark is still the one it opens on; which should be is the owner's.
 - **A challenge opens on its medal and how far you are.** The medal the person is working toward, their own figure large, and what is left in words ("13.6 km to silver"). Before they join, the goal takes the figure's place and Join is the sheet's one filled button. The name is the sheet's title, so the page does not say it again.
-- **A Circle's sheet is its people.** Faces first, the week's focus as its one filled button, and the circle's upkeep (its code, its name, leaving) as rows on one plate at the foot. Seven buttons of one weight had set leaving beside checking in.
+- **A Circle's sheet is its people.** Faces first, the week's focus as its one filled button, and the circle's upkeep (its code, its name, leaving) as rows on one plate at the foot. Seven buttons of one weight had set leaving beside checking in. STATUS 2027-01-01: the week took the focus's place (§14bh); the upkeep is still one plate at the foot.
 - **Everyone has their month and their year.** "Your December", offered for the first week of January, and "Your 2026" with it: the sessions over a photograph with the days they fell on, the best moment with its drawing, every new best beside what it was, to scale, and Share. It is `TrainingRecapStory`; the recap of what Pro did (`YearRecap`) is still its own. A quieter month is not told it was one, and under four sessions it points at the next session.
 - **An award can be sent.** A badge and a league week that went up or held have Share, as a medal has. A week moved down has none.
 
@@ -1541,3 +1541,17 @@ The last of the 23 agreed screens. The usual week was edited in "Edit weekly lay
 - **Unsaved changes are asked about before they are dropped from either way in.** From Your plan they were dropped without a word. "Keep current week" says it itself, so it does not ask.
 - **Large text**: a day has room for its letter and icon, and the numbers become rows. On the narrowest phone at double size the buttons scroll with the page.
 - `BottomSheet` gained `backLabel`: a chevron before the title, for a sheet's second step.
+
+### 14bh. A Circle shows its week (owner asked, 1 January 2027)
+
+"One of the most lackluster features." A Circle asked for a check-in and then showed a list of who had checked in, so a Circle whose people were all training looked empty. Drawn first, from the layout Together has.
+
+- **Who trained, without anyone saying so.** The sheet opens on everyone's sessions against everyone's plans ("13 of 17"), a bar with a cell a session in its sport's colour, and a row a person: the week's seven days with a run's circle and a lift's diamond on the ones they trained, and one short line ("Ran today", "2 of 4 done"). Never a weight, a distance or a time.
+- **It ranks nobody.** You are first and the rest stand in the order they joined. The one figure is everyone's.
+- **One hand a person a day**, for someone who trained or asked for a push. Given, it fills with a tick, as props do on a post (the drawing had a plain tick).
+- **"How's your week?"** has three answers, On track, Want a push and Easy week, and a second tap takes one back. There is no weekly question and no form.
+- **The row on Together says the day**: a meet-up today or tomorrow, else who trained or wants a push, else what it always said. Faces lead it, a thin bar shows the week, and its one next step is a cheer.
+- **A Circle of one shows what it will be**: two friends' places under your own row, over Invite someone. It names nobody and counts nothing that has not happened.
+- **A finished session says what it did for the Circle**, on the finish screens: the bar with it in, and one cheer to send. It takes the props prompt's place for someone in a Circle, so there is still one card about other people there.
+- **Your days can be switched off** in the sheet's upkeep. Your row then says "Days not shown", and the count leaves you out.
+- **At large text** the days go under the name, in the same columns as their letters.

@@ -3,25 +3,23 @@
  * of Social → Together's You section, with no heading of its own.
  *
  * v1 scope (GsPb1 lock): invite-only via a paste code (spaceId.code —
- * shared out-of-band, no public discovery), the three launch
- * templates, member row + summary-only event feed, and three explicit
- * publish actions (set weekly focus / milestone / need a nudge).
- * Milestone/nudge events pass the checkEventPayload privacy fence
- * client-side AND the rules allowlist server-side; the weekly
- * check-in (SOCIAL-FOCUS-01) is SERVER-owned via the
- * goalSpaceWeeklyCheckIn callable — deterministic one-per-week event,
- * optional closed-enum focus, "Cheer on" response loop — so
- * raw health data structurally cannot enter either path.
+ * shared out-of-band, no public discovery) and the three launch
+ * templates. What a Circle shows is its week: which days each member ran
+ * or lifted and how many sessions they had planned, counted by the server
+ * from what they save, so nobody has to post for it to fill in
+ * (`circleWeek.ts`). Never a weight, a distance or a time. Cheers, how a
+ * week is going and the switch that hides someone's days all go through
+ * the `circleWeek` callable.
  *
  * Each Circle is a compact row with its one next step (`CircleRow`):
- * Invite someone while the owner is its only member, the check-in
- * otherwise. The first active Circle is the featured one, read in detail
- * by an eager one-shot loadDetail for AT MOST that circle (its focus
- * count, whether you have checked in); the others stay summary rows (no
- * extra reads). Start a circle and Join with code are one quiet line
- * under the rows. A failed list read renders a retry block; a
- * genuinely-empty list renders the start-or-join card, whose Start a
- * circle is the page's one filled button.
+ * Invite someone while the owner is its only member, a cheer once someone
+ * has trained today or asked for a push. The first ROWS_READ_MAX live
+ * Circles are read in full (`useCircleDetails`), for the faces, the day's
+ * line and the week's bar; any past those stay summary rows until they are
+ * opened. Start a circle and Join with code are one quiet line under the
+ * rows. A failed list read renders a retry block; a genuinely-empty list
+ * renders the start-or-join card, whose Start a circle is the page's one
+ * filled button.
  *
  * PROGRAM-CIRCLE-01 (slice 4a): the "Train together" hand-off — the
  * Programme surfaces deep-link here with ?circleCreate/&circleTitle/
@@ -42,21 +40,24 @@ import {
   type ReactNode,
 } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, Copy, UserPlus, Users } from "lucide-react";
+import { Check, ChevronDown, Copy, UserPlus, Users } from "lucide-react";
+import { PropsIcon } from "@/components/icons/TroposIcons";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
-import { FocusCheer } from "./FocusCheer";
 import { Button } from "@/components/ui/Button";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cardClasses } from "@/components/ui/cardClasses";
+import { Toggle } from "@/components/ui/Toggle";
+import CircleFaces from "./CircleFaces";
+import CircleRecent from "./CircleRecent";
 import CircleRow from "./CircleRow";
 import CircleRemoveMember from "./CircleRemoveMember";
 import CircleSheetRow from "./CircleSheetRow";
-import ProfileLink from "./ProfileLink";
-import Avatar from "@/components/Avatar";
+import CircleStatusPicker from "./CircleStatusPicker";
+import CircleWeekBar from "./CircleWeekBar";
+import CircleWeekCard from "./CircleWeekCard";
 import {
-  PRESS_CARD,
   PRESS_BUTTON,
   SECONDARY_ON_CARD_WHITE,
   optionTile,
@@ -64,43 +65,42 @@ import {
 import { ErrorState } from "@/components/ui/ErrorState";
 import { OptionMark } from "@/components/ui/OptionMark";
 import type { DistanceUnit } from "@/lib/distanceUnits";
-import SectionHeading from "@/components/ui/SectionHeading";
 import { Spinner } from "@/components/ui/Spinner";
 import { useRememberedHeight } from "@/hooks/useRememberedHeight";
 import CirclesCardHeld, { CIRCLES_CARD_HEIGHT } from "./CirclesCardHeld";
-import { getTimeAgo } from "@/lib/timeAgo";
 import { formatDayMonth } from "@/utils/formatters";
-import { localWeekKey, localDateString } from "@/lib/dateHelpers";
+import { localDateString, localWeekKey } from "@/lib/dateHelpers";
 import {
+  CIRCLE_PURPOSE,
   LAUNCH_TEMPLATES,
-  type GoalSpaceEvent,
+  type CircleStatus,
   type GoalSpaceMember,
   type GoalSpaceType,
-  type WeeklyFocus,
 } from "@/features/goalSpace/goalSpaceTypes";
 import {
-  checkInTimelineCopy,
-  countWeeklyFocusSet,
-} from "@/features/goalSpace/weeklyFocus";
+  circleRecent,
+  circleWeekView,
+  withCheers,
+  withoutCheers,
+  type CircleWeekView,
+} from "@/features/goalSpace/circleWeek";
 import {
   useGoalSpaces,
   type CircleDetail,
   type CircleSummary,
 } from "@/features/goalSpace/useGoalSpaces";
-import {
-  isFull,
-  leadsWithInvite,
-  memberLine,
-} from "@/features/goalSpace/circleCapacity";
+import { useCircleDetails } from "@/features/goalSpace/useCircleDetails";
+import { useOwnCircleWeek } from "@/features/goalSpace/useOwnCircleWeek";
+import { isFull, leadsWithInvite } from "@/features/goalSpace/circleCapacity";
 import {
   inviteCodeExpiryLine,
   isInviteCodeExpired,
 } from "@/features/goalSpace/inviteCode";
-import CircleWeeklyFocusSheet from "./CircleWeeklyFocusSheet";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { useLoadAhead } from "@/hooks/useLoadAhead";
 import {
   defaultMeetupSport,
+  meetupIsSoon,
   meetupTypedWords,
   meetupWhen,
   upcomingMeetups,
@@ -129,18 +129,13 @@ const SHEETS_AHEAD = [loadMeetupList, loadMeetupSheet];
 const MEETUP_OBJECTIONABLE_MESSAGE =
   "This meet-up contains objectionable language. Reword it and try again.";
 
-// weekly_check_in copy is dynamic (checkInTimelineCopy — the focus
-// changes the sentence); the static map covers every other kind.
-const EVENT_COPY: Record<
-  Exclude<GoalSpaceEvent["kind"], "weekly_check_in">,
-  string
-> = {
-  joined: "joined the circle",
-  session_completed: "completed a session",
-  milestone: "hit a milestone",
-  needs_support: "would appreciate a nudge",
-  routine_shared: "shared a routine",
-};
+/** How many live Circles are read in full for their rows. A Tropos
+ *  heuristic: most people are in one or two, and each costs three queries. */
+const ROWS_READ_MAX = 3;
+
+/** How many friends' places a Circle of one draws: enough to show that it
+ *  is for more than you. */
+const FRIENDS_DRAWN = 2;
 
 // A short invite code is our 8-char base32 token (no dashes stored);
 // legacy codes are UUIDs (36 chars, dashed). Only short codes can be
@@ -243,6 +238,25 @@ function circleMeta(
     );
   return null;
 }
+
+/** What a Circle is for and until when, under its name in its sheet. */
+function circleAbout(space: CircleSummary["space"]): string {
+  const purpose = CIRCLE_PURPOSE[space.type];
+  if (!space.active)
+    return space.targetDate
+      ? `Ended ${formatTargetDate(space.targetDate)}`
+      : "Ended";
+  return space.targetDate && space.targetDate >= localTodayKey()
+    ? `${purpose} · until ${formatTargetDate(space.targetDate)}`
+    : purpose;
+}
+
+/** What someone says of this week, as the server will have it. */
+const saidNow = (value: CircleStatus) => ({
+  weekKey: localWeekKey(),
+  value,
+  at: Date.now(),
+});
 
 /** Today's local calendar day as YYYY-MM-DD — the same string basis the
  *  targetDate is stored in, so the comparison is a plain string compare
@@ -361,9 +375,10 @@ export default function CirclesSection({
     leaveCircle,
     removeMember,
     loadDetail,
-    publishEvent,
-    setWeeklyFocus,
-    backCheckIn,
+    refreshWeeks,
+    cheer,
+    setStatus,
+    setSharesWeek,
     resolveTarget,
     planMeetup,
     setMeetupGoing,
@@ -385,7 +400,7 @@ export default function CirclesSection({
   );
 
   /* A restricted account can read its Circles and leave them, but not
-     start, join, check in, back a check-in or share (S4e). The section
+     start, join, cheer or say how their week is going (S4e). The section
      says so once, at the top; each of those taps says why. */
   const { isRestricted } = useRestrictedStatus(uid);
   const refused = (): boolean => {
@@ -406,15 +421,6 @@ export default function CirclesSection({
     else onStateChange("solo");
   }, [onStateChange, loading, loadFailed, circles]);
 
-  /* SOC-P1d: publish the real reload for the shell's pull-to-refresh
-     (effect-time sync — latest-ref pattern). reload carries its own
-     generation guard (CIRCLE-INDEX-TRUST-01), so an overlapping pull
-     can't overwrite newer state. */
-  useEffect(() => {
-    if (!refreshRef) return;
-    refreshRef.current = reload;
-  }, [refreshRef, reload]);
-
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [showCreate, setShowCreate] = useState(false);
@@ -427,14 +433,11 @@ export default function CirclesSection({
   /* When the detail sheet was opened (or its code last replaced): the
      moment its invite code's expiry is read against. */
   const [detailSeenAt, setDetailSeenAt] = useState(0);
-  const [members, setMembers] = useState<GoalSpaceMember[] | null>(null);
   /** The open Circle could not be read: the sheet says so and offers to try
    *  again, and nothing that needs its members. */
   const [detailFailed, setDetailFailed] = useState(false);
-  const [events, setEvents] = useState<GoalSpaceEvent[]>([]);
-  /* Run26 call 4: the open Circle's meet-ups, the plan sheet, and which
-     meet-up an answer or a call-off is in flight for. */
-  const [meetups, setMeetups] = useState<CircleMeetup[]>([]);
+  /* Run26 call 4: the plan sheet, and which meet-up an answer or a
+     call-off is in flight for. */
   const [meetupSheetOpen, setMeetupSheetOpen] = useState(false);
   /* The plan sheet mounts the first time it is asked for, and stays, so it
      can animate closed. */
@@ -478,16 +481,6 @@ export default function CirclesSection({
   } | null>(null);
   const [joinInput, setJoinInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [focusSheetOpen, setFocusSheetOpen] = useState(false);
-  /* SOCIAL-HOME-01 — the ONE CircleWeeklyFocusSheet instance serves two
-     opening surfaces; this records which one opened it so the sheet's
-     circleType/currentFocus/hasCheckedIn come from the right state. */
-  const [focusSource, setFocusSource] = useState<"featured" | "detail">(
-    "detail"
-  );
-  const [focusBusy, setFocusBusy] = useState(false);
-  const [publishBusy, setPublishBusy] = useState(false);
-  const publishBusyRef = useRef(false);
   /* CIRCLE-TARGET-LIFECYCLE — the reached-target prompt on the featured
      hero. `extendOpen` reveals the date input; `newTargetDate` holds it;
      `targetBusy` guards the in-flight callable (continue OR wrap). */
@@ -531,53 +524,45 @@ export default function CirclesSection({
 
   /* The featured circle: the first active one with someone else in it,
      else the first active one, else the first. It is the first row, so a
-     live Circle leads the page. Only THIS circle gets an eager detail
-     read; the remaining circles stay summary rows (no extra reads). */
+     live Circle leads the page. */
   const featured =
     circles.find((c) => c.space.active && c.space.memberCount >= 2) ??
     circles.find((c) => c.space.active) ??
     circles[0] ??
     null;
-  const featuredId = featured?.space.id ?? null;
   const rows = featured
     ? [featured, ...circles.filter((c) => c !== featured)]
     : circles;
   const liveRows = rows.filter((c) => c.space.active);
   const endedRows = rows.filter((c) => !c.space.active);
   const listRows = showEnded ? [...liveRows, ...endedRows] : liveRows;
-  /* Deliberately separate from the detail-sheet's members/events state —
-     the sheet keeps its own load flow when opened. One-shot reads only;
-     loadDetail never opens a listener. Stamped with the viewer and the
-     circle it was read for, so a different featured circle (or account)
-     reads as not loaded yet from its first render — never with the
-     previous circle's members and focus. */
-  const featuredKey = featuredId ? `${uid}:${featuredId}` : null;
-  const [featuredRead, setFeaturedRead] = useState<{
-    key: string;
-    /** Null when it could not be read: the row is then its summary. */
-    detail: CircleDetail | null;
-    /** When it landed: the moment its meet-ups are read as over or not. */
-    at: number;
-  } | null>(null);
-  const featuredSettled =
-    featuredRead !== null && featuredRead.key === featuredKey;
-  const featuredDetail = featuredSettled ? featuredRead.detail : null;
+  const readRows = liveRows.slice(0, ROWS_READ_MAX).map((c) => c.space.id);
+  const { read, reread, patch, today } = useCircleDetails({
+    uid,
+    eager: readRows,
+    loadDetail,
+    refreshWeeks,
+  });
+  const rowsSettled = readRows.every((id) => read(id) !== undefined);
+  const [round, setRound] = useState(0);
+  const ownWeek = useOwnCircleWeek({
+    uid: liveRows.length > 0 ? uid : undefined,
+    today,
+    round,
+  });
+
+  /* SOC-P1d: the shell's pull-to-refresh awaits this section's real reads
+     (effect-time sync, latest-ref pattern): the list, each Circle on show,
+     and the person's own week. `reload` carries its own generation guard
+     (CIRCLE-INDEX-TRUST-01), so an overlapping pull can't overwrite newer
+     state. */
   useEffect(() => {
-    if (!featuredKey || !featuredId) return;
-    let cancelled = false;
-    void loadDetail(featuredId).then((detail) => {
-      if (!cancelled)
-        setFeaturedRead({
-          key: featuredKey,
-          // Taken out of it: the list has been read again without it.
-          detail: detail === "left" ? null : detail,
-          at: Date.now(),
-        });
-    });
-    return () => {
-      cancelled = true;
+    if (!refreshRef) return;
+    refreshRef.current = async () => {
+      setRound((n) => n + 1);
+      await Promise.all([reload(), ...readRows.map((id) => reread(id))]);
     };
-  }, [featuredKey, featuredId, loadDetail]);
+  });
 
   /* PROGRAM-CIRCLE-01 — consume the Train-together params ONCE on
      arrival. A hand-off that arrives while the section is mounted is read
@@ -640,47 +625,16 @@ export default function CirclesSection({
   const isBlockedOther = (otherUid: string) =>
     otherUid !== uid && !!blockedUsers?.has(otherUid);
 
-  // SOCIAL-FOCUS-01 — this LOCAL week's state, derived from the loaded
-  // events (one-shot reads; deliberately no listeners). Departed
-  // members' events survive leaving (only account deletion sweeps
-  // them), so the pulse count and the backable rows filter to CURRENT
-  // members — otherwise "3 of 2 focusing" and permanently-erroring
-  // Back buttons appear after a mid-week departure.
-  const thisWeek = localWeekKey();
-  const visibleMembers =
-    members === null ? null : members.filter((m) => !isBlockedOther(m.uid));
-  const visibleEvents = events.filter((e) => !isBlockedOther(e.uid));
-  const memberUids = new Set((visibleMembers ?? []).map((m) => m.uid));
-  const myCheckIn =
-    events.find(
-      (e) =>
-        e.kind === "weekly_check_in" && e.uid === uid && e.weekKey === thisWeek
-    ) ?? null;
-  const focusSetCount = countWeeklyFocusSet(
-    visibleEvents,
-    thisWeek,
-    memberUids
-  );
-
-  /* Featured-card equivalents of the sheet derivations above, from the
-     eager featuredDetail (member-filtered for the same mid-week-
-     departure reason). */
-  const featuredVisibleMembers = (featuredDetail?.members ?? []).filter(
-    (m) => !isBlockedOther(m.uid)
-  );
-  const featuredMemberUids = new Set(featuredVisibleMembers.map((m) => m.uid));
-  const featuredMyCheckIn =
-    featuredDetail?.events.find(
-      (e) =>
-        e.kind === "weekly_check_in" && e.uid === uid && e.weekKey === thisWeek
-    ) ?? null;
-  const featuredFocusCount = featuredDetail
-    ? countWeeklyFocusSet(
-        featuredDetail.events.filter((e) => !isBlockedOther(e.uid)),
-        thisWeek,
-        featuredMemberUids
-      )
-    : 0;
+  /** A Circle as this person sees it: nobody from either side of a block,
+   *  in its people, its figures or its cheers. */
+  const seen = (detail: CircleDetail) => {
+    const members = detail.members.filter((m) => !isBlockedOther(m.uid));
+    const events = detail.events.filter((e) => !isBlockedOther(e.uid));
+    const uids = new Set(members.map((m) => m.uid));
+    return { members, events, uids };
+  };
+  const weekOf = (detail: CircleDetail): CircleWeekView =>
+    circleWeekView({ ...seen(detail), viewerUid: uid, ownWeek, today });
 
   const detailSpaceIdRef = useRef<string | null>(null);
   useEffect(() => {
@@ -688,57 +642,129 @@ export default function CirclesSection({
   }, [detailOf?.space.id]);
 
   const detailGenRef = useRef(0);
-  /** Opens a Circle's sheet and reads it. False when it could not be read,
-   *  or another opened meanwhile. */
-  const openDetail = async (c: CircleSummary): Promise<boolean> => {
+  /** Opens a Circle's sheet, on what is already read of it, and reads it
+   *  again. */
+  const openDetail = async (c: CircleSummary): Promise<void> => {
     haptic("light");
     const gen = ++detailGenRef.current;
     setDetailOf(c);
     setDetailSeenAt(Date.now());
-    setMembers(null);
     setDetailFailed(false);
     setRenameDraft(null);
     setConfirmingLeave(false);
-    const detail = await loadDetail(c.space.id);
-    if (gen !== detailGenRef.current) return false;
-    if (detail === "left") {
+    const found = await reread(c.space.id);
+    if (gen !== detailGenRef.current) return;
+    if (found === "left") {
       // Its owner took them out since the list was read, and the list no
       // longer has it.
       setDetailOf(null);
       toast.error("You’re no longer in this circle.");
-      return false;
+      return;
     }
-    if (!detail) {
-      setDetailFailed(true);
-      return false;
-    }
-    setMembers(detail.members);
-    setEvents(detail.events);
-    setMeetups(detail.meetups);
-    // The row's own read may have failed: it draws from this one then.
-    if (featuredKey && c.space.id === featuredId)
-      setFeaturedRead({ key: featuredKey, detail, at: Date.now() });
-    return true;
+    setDetailFailed(found === null);
   };
 
-  /* Meet-ups change in two copies, as check-ins do: the open sheet's and
-     the featured row's, so the row's next meet-up and the sheet agree. */
+  const openRead = detailOf ? read(detailOf.space.id) : undefined;
+  const open = openRead?.detail ?? null;
+  const openSeen = open && seen(open);
+  const openView = open && weekOf(open);
+
   const patchMeetups = (
     spaceId: string,
-    patch: (prev: CircleMeetup[]) => CircleMeetup[]
-  ) => {
-    if (detailOf?.space.id === spaceId) setMeetups(patch);
-    if (spaceId === featuredId) {
-      setFeaturedRead((prev) =>
-        prev?.detail && prev.key === featuredKey
-          ? {
-              ...prev,
-              detail: { ...prev.detail, meetups: patch(prev.detail.meetups) },
-            }
-          : prev
-      );
-    }
+    change: (prev: CircleMeetup[]) => CircleMeetup[]
+  ) => patch(spaceId, (d) => ({ ...d, meetups: change(d.meetups) }));
+
+  /* Each of the three below is shown at once, and taken back if the server
+     would not have it. Once saved it is put back: a read of the Circle that
+     began while it was being sent can land without it. */
+
+  /** Cheer everyone in `to`, each once a day. */
+  const sendCheers = async (spaceId: string, to: string[]) => {
+    if (refused()) return;
+    haptic("light");
+    const day = localDateString();
+    patch(spaceId, (d) => ({
+      ...d,
+      events: withCheers(d.events, to, uid, day, Date.now()),
+    }));
+    const cheered = (await cheer(spaceId, to)) ?? [];
+    const missed = to.filter((u) => !cheered.includes(u));
+    patch(spaceId, (d) => ({
+      ...d,
+      events: withoutCheers(
+        withCheers(d.events, cheered, uid, day, Date.now()),
+        missed,
+        uid,
+        day
+      ),
+    }));
+    if (cheered.length === 0) toast.error("Couldn’t send it. Try again.");
   };
+
+  /** A row's Cheer: everyone in it there is a cheer to give. */
+  const cheerAll = (c: CircleSummary) => {
+    const detail = read(c.space.id)?.detail;
+    if (detail) void sendCheers(c.space.id, weekOf(detail).cheerable);
+  };
+
+  const patchOwn = (spaceId: string, own: Partial<GoalSpaceMember>) =>
+    patch(spaceId, (d) => ({
+      ...d,
+      members: d.members.map((m) => (m.uid === uid ? { ...m, ...own } : m)),
+    }));
+  const openOwn = open?.members.find((m) => m.uid === uid);
+  /** Who its owner is, for everyone else in a live one. */
+  const openLead =
+    detailOf?.space.active && detailOf.space.ownerId !== uid
+      ? openSeen?.members.find((m) => m.uid === detailOf.space.ownerId)
+      : undefined;
+  const openStatus =
+    openOwn?.status?.weekKey === localWeekKey() ? openOwn.status : null;
+
+  /* What someone says of themselves is sent one at a time, so two quick
+     taps reach the server in the order they were made: days switched on and
+     off again must end off. `saved` is what the server last took, which is
+     what a refusal goes back to. */
+  const ownSaves = useRef(
+    new Map<string, { turn: Promise<unknown>; saved: unknown }>()
+  );
+  const saveOwn = async <K extends "status" | "sharesWeek">(
+    spaceId: string,
+    field: K,
+    value: GoalSpaceMember[K],
+    send: () => Promise<boolean>
+  ) => {
+    const key = `${spaceId}:${field}`;
+    const save = ownSaves.current.get(key) ?? {
+      turn: Promise.resolve(),
+      saved: openOwn?.[field],
+    };
+    ownSaves.current.set(key, save);
+    patchOwn(spaceId, { [field]: value });
+    const turn = save.turn.then(send);
+    save.turn = turn;
+    const taken = await turn;
+    if (taken) save.saved = value;
+    else toast.error("Couldn’t save that. Try again.");
+    // A later tap is already on show, and answers for itself.
+    if (save.turn !== turn) return;
+    patchOwn(spaceId, { [field]: save.saved });
+    ownSaves.current.delete(key);
+  };
+
+  const pickStatus = (value: CircleStatus | null) => {
+    if (!detailOf || refused()) return;
+    haptic("light");
+    const spaceId = detailOf.space.id;
+    void saveOwn(spaceId, "status", value && saidNow(value), () =>
+      setStatus(spaceId, value)
+    );
+  };
+
+  const showDays = (spaceId: string, shares: boolean) =>
+    void saveOwn(spaceId, "sharesWeek", shares, () =>
+      setSharesWeek(spaceId, shares)
+    );
 
   const submitMeetup = async (plan: MeetupPlan): Promise<boolean> => {
     if (!detailOf || refused()) return false;
@@ -856,11 +882,10 @@ export default function CirclesSection({
     } else toast.error("Couldn’t leave. Try again.");
   };
   const leaveLines =
-    confirmingLeave && uid && members ? ownerLeaveLines(members, uid) : null;
+    confirmingLeave && open ? ownerLeaveLines(open.members, uid) : null;
 
-  /* The owner takes someone out of the open Circle: out of both copies of
-     its members, with the new invite code and count carried into the open
-     sheet, as a renewed code is. */
+  /* The owner takes someone out of the open Circle, with the new invite
+     code and count carried into the open sheet, as a renewed code is. */
   const removeFromCircle = async (m: GoalSpaceMember): Promise<boolean> => {
     if (!detailOf) return false;
     const spaceId = detailOf.space.id;
@@ -869,10 +894,11 @@ export default function CirclesSection({
       toast.error("Couldn’t remove them. Try again.");
       return false;
     }
-    const without = (list: GoalSpaceMember[]) =>
-      list.filter((x) => x.uid !== m.uid);
+    patch(spaceId, (d) => ({
+      ...d,
+      members: d.members.filter((x) => x.uid !== m.uid),
+    }));
     if (detailSpaceIdRef.current === spaceId) {
-      setMembers((prev) => prev && without(prev));
       // The old code has stopped working, so it is not offered again even
       // when the new one could not be read.
       setDetailOf(
@@ -887,33 +913,8 @@ export default function CirclesSection({
       );
       setDetailSeenAt(Date.now());
     }
-    setFeaturedRead((prev) =>
-      prev?.detail && prev.key === `${uid}:${spaceId}`
-        ? {
-            ...prev,
-            detail: { ...prev.detail, members: without(prev.detail.members) },
-          }
-        : prev
-    );
     toast.success(`Removed ${m.displayName}.`);
     return true;
-  };
-
-  /* A row's check-in: the weekly focus sheet, for the Circle it is on.
-     The featured Circle's own check-in is already read; any other opens
-     its sheet first, which reads it, and the focus sheet over that. So
-     does the featured one when it could not be read: the focus sheet has
-     to know whether this week's is already set. */
-  const checkIn = async (c: CircleSummary) => {
-    haptic("light");
-    if (c.space.id === featuredId && !(featuredSettled && !featuredDetail)) {
-      setFocusSource("featured");
-      setFocusSheetOpen(true);
-      return;
-    }
-    if (!(await openDetail(c))) return;
-    setFocusSource("detail");
-    setFocusSheetOpen(true);
   };
 
   /* CIRCLE-INVITE-ACTIVATION-01 — the moment a circle exists, the ONE
@@ -1077,117 +1078,6 @@ export default function CirclesSection({
     }
   };
 
-  const publish = async (kind: "milestone" | "needs_support") => {
-    if (!detailOf || publishBusyRef.current || refused()) return;
-    const spaceId = detailOf.space.id;
-    const gen = detailGenRef.current;
-    publishBusyRef.current = true;
-    setPublishBusy(true);
-    haptic("light");
-    try {
-      const ok = await publishEvent(spaceId, kind);
-      if (ok) {
-        const detail = await loadDetail(spaceId);
-        if (
-          gen === detailGenRef.current &&
-          detailSpaceIdRef.current === spaceId &&
-          detail &&
-          detail !== "left"
-        ) {
-          setEvents(detail.events);
-        }
-        toast.success("Shared with your circle.");
-      } else {
-        toast.error("Couldn’t share. Try again.");
-      }
-    } finally {
-      publishBusyRef.current = false;
-      setPublishBusy(false);
-    }
-  };
-
-  // Mutations patch the events state LOCALLY from the callable's
-  // result instead of refetching the whole detail: the callable told
-  // us exactly what changed, and a refetch costs a full members+events
-  // round trip.
-  //
-  // SOCIAL-HOME-01: the submit targets whichever surface opened the
-  // sheet (featured card or detail sheet) and refreshes BOTH copies of
-  // that circle's events — the featured read whenever the submitted
-  // circle IS the featured one, and the detail-sheet state
-  // whenever that surface is open on it — so the card label/pulse and
-  // the sheet timeline can never disagree.
-  const submitFocus = async (focus: WeeklyFocus | null) => {
-    const target = focusSource === "featured" ? featured : detailOf;
-    if (!target || refused()) return;
-    const spaceId = target.space.id;
-    setFocusBusy(true);
-    const res = await setWeeklyFocus(spaceId, focus);
-    setFocusBusy(false);
-    if (!res) {
-      toast.error("Couldn’t update your focus. Try again.");
-      return;
-    }
-    setFocusSheetOpen(false);
-    if (res.duplicate) {
-      toast.success("Already set for this week.");
-      return; // nothing changed server-side
-    }
-    const patch = (prev: GoalSpaceEvent[]): GoalSpaceEvent[] => {
-      const existing = prev.find((e) => e.id === res.eventId);
-      if (existing) {
-        return prev.map((e) =>
-          e.id === res.eventId ? { ...e, weeklyFocus: focus } : e
-        );
-      }
-      const created: GoalSpaceEvent = {
-        id: res.eventId,
-        uid,
-        kind: "weekly_check_in",
-        text: null,
-        weekKey: thisWeek,
-        weeklyFocus: focus,
-        supporterIds: [],
-        createdAt: Date.now(),
-      };
-      return [created, ...prev];
-    };
-    if (spaceId === featuredId) {
-      setFeaturedRead((prev) =>
-        prev?.detail && prev.key === featuredKey
-          ? {
-              ...prev,
-              detail: { ...prev.detail, events: patch(prev.detail.events) },
-            }
-          : prev
-      );
-    }
-    if (detailOf?.space.id === spaceId) {
-      setEvents(patch);
-    }
-    if (res.updated) toast.success("Focus updated.");
-    else toast.success("Shared with your circle.");
-  };
-
-  const cheer = async (eventId: string) => {
-    if (!detailOf || refused()) return null;
-    const spaceId = detailOf.space.id;
-    haptic("light");
-    const res = await backCheckIn(spaceId, eventId);
-    if (!res?.ok) return false;
-    // A member can post a focus in multiple circles with the same event id.
-    if (detailSpaceIdRef.current === spaceId) {
-      setEvents((prev) =>
-        prev.map((e) =>
-          e.id === eventId && !e.supporterIds.includes(uid)
-            ? { ...e, supporterIds: [...e.supporterIds, uid] }
-            : e
-        )
-      );
-    }
-    return true;
-  };
-
   return (
     <div className="space-y-3">
       {isRestricted && <RestrictedNotice />}
@@ -1238,8 +1128,8 @@ export default function CirclesSection({
                 Train with a few friends
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                A small, invite-only group around one goal. Numbers and photos
-                stay private.
+                See which days each of you trained, cheer each other on and plan
+                a session together. Never your numbers or photos.
               </p>
             </div>
           </div>
@@ -1276,10 +1166,7 @@ export default function CirclesSection({
       )}
 
       {/* The Circles as compact rows, each with its one next step, and
-          Start a circle and Join with code as one quiet line under them.
-          The featured circle (the first active one) is the only one read
-          in detail, for its focus count and whether the person has
-          checked in this week; the rest stay summary rows. */}
+          Start a circle and Join with code as one quiet line under them. */}
       {!loading && !loadFailed && circles.length > 0 && (
         <div
           ref={measureCard}
@@ -1289,12 +1176,11 @@ export default function CirclesSection({
             padded: false,
             className: "overflow-hidden",
           })}
-          /* The first Circle's line (its next meet-up, who is focusing)
-             is read after the list. Until it is in, the card keeps the
-             height it last had, so a line that adds to the row lands in
-             room already there. */
+          /* Each Circle's line and its week are read after the list. Until
+             they are in, the card keeps the height it last had, so what
+             they add to a row lands in room already there. */
           style={
-            featuredId !== null && !featuredSettled && lastCardHeight !== null
+            !rowsSettled && lastCardHeight !== null
               ? { minHeight: lastCardHeight }
               : undefined
           }
@@ -1302,7 +1188,11 @@ export default function CirclesSection({
           {listRows.length > 0 && (
             <ul aria-label="Your circles" className="divide-y divide-border/40">
               {listRows.map((c) => {
-                const isFeatured = c.space.id === featuredId;
+                const { active } = c.space;
+                const inFull = active ? read(c.space.id) : undefined;
+                const detail = inFull?.detail ?? null;
+                const view = detail && weekOf(detail);
+                const others = view?.rows.filter((row) => !row.isYou) ?? null;
                 const targetReached = isTargetReached(c.space, uid);
                 const title = (
                   <>
@@ -1315,53 +1205,43 @@ export default function CirclesSection({
                     )}
                   </>
                 );
-                /* Chosen-focus pulse, a count and never a ranking, in place
-                 of the member count once anyone has set a focus. Not in a
-                 Circle of one, where "1 of 1 focusing" says nothing. */
-                const pulse =
-                  isFeatured &&
-                  featuredDetail &&
-                  featuredVisibleMembers.length >= 2 &&
-                  featuredFocusCount > 0;
-                /* The featured Circle's next meet-up, when it has one,
-                 is its line: the most useful thing to know about it this
-                 week (Run26 call 4). */
-                const nextMeetup =
-                  isFeatured && featuredDetail
-                    ? (upcomingMeetups(
-                        featuredDetail.meetups,
-                        featuredMemberUids,
-                        featuredRead?.at ?? 0
-                      )[0] ?? null)
-                    : null;
-                const meta = nextMeetup ? (
+                /* What the Circle has for them today: a meet-up today or
+                 tomorrow, who has trained or wants a push, the next
+                 meet-up, or its size and date. */
+                const nextMeetup = detail
+                  ? (upcomingMeetups(
+                      detail.meetups,
+                      seen(detail).uids,
+                      inFull?.at ?? 0
+                    )[0] ?? null)
+                  : null;
+                const meetupLine = nextMeetup && (
                   <>
                     {nextMeetup.title}
                     {"\u00A0· "}
                     {meetupWhen(nextMeetup.startsAt)}
                   </>
-                ) : pulse ? (
-                  <>
-                    {featuredFocusCount} of {featuredVisibleMembers.length}{" "}
-                    focusing this week
-                  </>
-                ) : (
-                  circleMeta(
-                    c.space.memberCount,
-                    c.space.targetDate,
-                    c.space.active
-                  )
                 );
+                const meta =
+                  (nextMeetup &&
+                    meetupIsSoon(nextMeetup.startsAt, today) &&
+                    meetupLine) ||
+                  view?.headline ||
+                  meetupLine ||
+                  circleMeta(c.space.memberCount, c.space.targetDate, active);
                 /* The one next step: a Circle of one that its owner can
-                 invite to asks for someone to invite; any other active
-                 Circle asks for this week's check-in. An ended Circle,
-                 or one whose target date has passed, has none here. */
+                 invite to asks for someone to invite; any other live one
+                 offers a cheer once there is someone to cheer. */
                 const step =
-                  !c.space.active || targetReached
+                  !active || targetReached
                     ? null
                     : leadsWithInvite(c)
                       ? "invite"
-                      : "check-in";
+                      : view && view.cheerable.length > 0
+                        ? "cheer"
+                        : view?.allCheered
+                          ? "cheered"
+                          : null;
                 return (
                   <CircleRow
                     key={c.space.id}
@@ -1369,21 +1249,47 @@ export default function CirclesSection({
                     meta={meta}
                     circle={c}
                     onOpen={openDetail}
-                    actionLabel={
-                      step === "invite"
-                        ? "Invite someone"
-                        : step === "check-in"
-                          ? isFeatured && featuredMyCheckIn
-                            ? "Change focus"
-                            : "Check in"
-                          : undefined
-                    }
-                    actionIcon={
-                      step === "invite" ? (
-                        <UserPlus className="size-4" aria-hidden />
+                    faces={
+                      c.space.memberCount > 1 && active ? (
+                        <CircleFaces
+                          people={others}
+                          count={c.space.memberCount - 1}
+                        />
                       ) : undefined
                     }
-                    onAction={step === "invite" ? openInvite : checkIn}
+                    week={
+                      view &&
+                      others &&
+                      others.length > 0 &&
+                      view.planned > 0 ? (
+                        <>
+                          <CircleWeekBar bar={view.bar} thin />
+                          <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+                            {view.done} of {view.planned} this week
+                          </span>
+                        </>
+                      ) : undefined
+                    }
+                    action={
+                      step === "invite"
+                        ? {
+                            label: "Invite someone",
+                            icon: <UserPlus className="size-4" aria-hidden />,
+                          }
+                        : step === "cheer"
+                          ? {
+                              label: "Cheer",
+                              icon: <PropsIcon className="size-4" />,
+                            }
+                          : step === "cheered"
+                            ? {
+                                label: "Sent",
+                                icon: <Check className="size-4" aria-hidden />,
+                                done: true,
+                              }
+                            : undefined
+                    }
+                    onAction={step === "invite" ? openInvite : cheerAll}
                   >
                     {targetReached && (
                       /* CIRCLE-TARGET-LIFECYCLE: the deadline arrived. The
@@ -1538,7 +1444,7 @@ export default function CirclesSection({
         open={chooserOpen}
         onOpenChange={setChooserOpen}
         title="What support would help?"
-        description="Circles are small, invite-only groups around one shared goal. Numbers and photos stay private."
+        description="A circle is up to eight people you invite, around one shared goal. You see which days each of you trained, never anyone’s numbers."
       >
         <div className="overflow-y-auto min-h-0 px-[16px] space-y-2 pb-2">
           {COLD_START_OPTIONS.map((t) => (
@@ -1596,7 +1502,7 @@ export default function CirclesSection({
           }
         }}
         title="Start a circle"
-        description="Invite-only, 2–8 people. The circle sees check-ins and meet-ups, never your numbers, meals or photos."
+        description="Invite-only, up to 8 people. The circle sees which days you trained, never your numbers, meals or photos."
       >
         <div className="overflow-y-auto min-h-0 px-[16px] space-y-3 pb-2">
           {goalPrechosen ? (
@@ -1760,7 +1666,7 @@ export default function CirclesSection({
         open={showJoin}
         onOpenChange={setShowJoin}
         title="Join a circle"
-        description="Paste the invite code a friend shared with you."
+        description="Paste the invite code a friend shared with you. They’ll see which days you trained, never your numbers, meals or photos."
       >
         <div className="overflow-y-auto min-h-0 px-[16px] space-y-3 pb-3">
           <input
@@ -1792,15 +1698,14 @@ export default function CirclesSection({
           if (!open) {
             detailGenRef.current += 1;
             setDetailOf(null);
-            setFocusSheetOpen(false);
           }
         }}
         title={detailOf ? circleTitle(detailOf.space, wordFilter) : ""}
-        description={detailOf ? memberLine(detailOf.space) : undefined}
+        description={detailOf ? circleAbout(detailOf.space) : undefined}
       >
         {detailOf && (
           <div className="overflow-y-auto min-h-0 px-[16px] space-y-4 pb-2">
-            {visibleMembers === null &&
+            {(!open || !openView || !openSeen) &&
               (detailFailed ? (
                 <ErrorState
                   title="Couldn’t load this circle"
@@ -1813,108 +1718,50 @@ export default function CirclesSection({
                 </div>
               ))}
 
-            {visibleMembers !== null && (
+            {open && openView && openSeen && (
               <>
-                {/* Who is in it, as faces: a Circle is its people, and a
-                    row of name chips read as a row of filters. Someone
-                    blocked is already out of `visibleMembers`. */}
-                <ul
-                  aria-label="Members"
-                  className="flex flex-wrap gap-x-2 gap-y-3 pt-3"
-                >
-                  {visibleMembers.map((m) => (
-                    <li key={m.uid} className="w-[max(76px,4rem)]">
-                      <ProfileLink
-                        uid={m.uid}
-                        onClick={() => setDetailOf(null)}
-                        className={cn(
-                          "flex flex-col items-center gap-1.5 text-center",
-                          PRESS_CARD
-                        )}
-                      >
-                        <Avatar
-                          photoURL={m.photoURL}
-                          displayName={m.displayName}
-                          size="xl"
-                        />
-                        <span className="w-full">
-                          <span
-                            dir="auto"
-                            className="line-clamp-2 text-xs font-semibold break-words text-foreground"
-                          >
-                            {m.displayName}
-                          </span>
-                          {m.role === "owner" && (
-                            <>
-                              {" "}
-                              <span className="block text-xs text-muted-foreground">
-                                Owner
-                              </span>
-                            </>
-                          )}
-                        </span>
-                      </ProfileLink>
-                    </li>
-                  ))}
-                </ul>
+                <CircleWeekCard
+                  view={openView}
+                  showDays={detailOf.space.active}
+                  friends={leadsWithInvite(detailOf) ? FRIENDS_DRAWN : 0}
+                  onCheer={(to) => void sendCheers(detailOf.space.id, [to])}
+                  onOpenProfile={() => setDetailOf(null)}
+                />
 
                 {/* A circle of one leads with Invite someone, which opens the
                     hand-off to share its code. */}
                 {leadsWithInvite(detailOf) && !detailCodeExpired && (
-                  <Button
-                    fullWidth
-                    leftIcon={<UserPlus className="size-4" aria-hidden />}
-                    onClick={() => openInvite(detailOf)}
-                  >
-                    Invite someone
-                  </Button>
+                  <div className="space-y-2">
+                    <Button
+                      fullWidth
+                      leftIcon={<UserPlus className="size-4" aria-hidden />}
+                      onClick={() => openInvite(detailOf)}
+                    >
+                      Invite someone
+                    </Button>
+                    <p className="text-center text-xs text-muted-foreground">
+                      Friends see which days you trained, never your numbers.
+                    </p>
+                  </div>
                 )}
 
-                {/* The week's focus is the sheet's one filled button; the two
-                    quick posts stand under it as a pair, and wrap when a
-                    label does not fit on one line (`min-w-fit`), so at
-                    large text "Need a nudge" takes a row of its own instead
-                    of running off the sheet. Not in a circle of one the owner can invite
-                    to: a check-in there reaches nobody, so Invite someone
-                    is the sheet's one action until someone joins. */}
-                {!leadsWithInvite(detailOf) && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="lg"
-                      className="min-w-fit basis-full"
-                      onClick={() => {
-                        haptic("light");
-                        setFocusSource("detail");
-                        setFocusSheetOpen(true);
-                      }}
-                    >
-                      Weekly focus
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      className="min-w-fit flex-1"
-                      disabled={publishBusy}
-                      onClick={() => void publish("milestone")}
-                    >
-                      Milestone
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      className="min-w-fit flex-1"
-                      disabled={publishBusy}
-                      onClick={() => void publish("needs_support")}
-                    >
-                      Need a nudge
-                    </Button>
-                  </div>
+                {/* Not in a circle of one the owner can invite to: what
+                    they say there reaches nobody until someone joins. */}
+                {detailOf.space.active && !leadsWithInvite(detailOf) && (
+                  <CircleStatusPicker
+                    value={openStatus?.value ?? null}
+                    onPick={pickStatus}
+                  />
                 )}
 
                 <Suspense fallback={null}>
                   <CircleMeetupList
-                    meetups={upcomingMeetups(meetups, memberUids, detailSeenAt)}
-                    members={visibleMembers}
+                    meetups={upcomingMeetups(
+                      open.meetups,
+                      openSeen.uids,
+                      detailSeenAt
+                    )}
+                    members={openSeen.members}
                     viewerUid={uid}
                     ownerUid={detailOf.space.ownerId}
                     canPlan={
@@ -1932,80 +1779,45 @@ export default function CirclesSection({
                   />
                 </Suspense>
 
-                <div className="space-y-2">
-                  <SectionHeading size="compact" as="h3">
-                    Recent
-                  </SectionHeading>
-                  {/* Chosen-focus pulse — a count, never a ranking. */}
-                  {focusSetCount > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      {focusSetCount} of {visibleMembers.length} focusing this
-                      week
-                    </p>
-                  )}
-                  {visibleEvents.length === 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      {leadsWithInvite(detailOf)
-                        ? "Nothing yet. Check-ins start once someone joins."
-                        : "Quiet so far. Setting a weekly focus gets things moving."}
-                    </p>
-                  )}
-                  {visibleEvents.length > 0 && (
-                    <div className="rounded-2xl bg-card px-4 surface-flat">
-                      {visibleEvents.map((e) => {
-                        const author = visibleMembers.find(
-                          (m) => m.uid === e.uid
-                        );
-                        const name = author?.displayName ?? "Someone";
-                        const copy =
-                          e.kind === "weekly_check_in"
-                            ? checkInTimelineCopy(e.weeklyFocus)
-                            : EVENT_COPY[e.kind];
-                        const backable =
-                          e.kind === "weekly_check_in" &&
-                          e.weeklyFocus !== null &&
-                          e.uid !== uid &&
-                          // Departed author → the server rejects the back;
-                          // don't render a button that can only error.
-                          memberUids.has(e.uid);
-                        const backed = backable && e.supporterIds.includes(uid);
-                        return (
-                          <div
-                            key={e.id}
-                            className="row-divider flex min-h-[60px] flex-wrap items-center gap-x-3 gap-y-1 py-2.5 [--row-start:48px] [--row-end:0px]"
-                          >
-                            <Avatar
-                              photoURL={author?.photoURL}
-                              displayName={name}
-                              size="md"
-                            />
-                            <p className="min-w-0 flex-1 basis-[9em] text-sm text-foreground">
-                              <span className="font-semibold">{name}</span>{" "}
-                              <span className="text-muted-foreground">
-                                {copy}
-                                {e.text ? `: “${e.text}”` : ""} ·{" "}
-                                {getTimeAgo(new Date(e.createdAt))}
-                              </span>
-                            </p>
-                            {backable && (
-                              <FocusCheer
-                                key={detailOf.space.id}
-                                name={name}
-                                cheered={backed}
-                                onCheer={() => cheer(e.id)}
-                              />
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                {!leadsWithInvite(detailOf) && (
+                  <CircleRecent
+                    lines={circleRecent({
+                      ...openSeen,
+                      viewerUid: uid,
+                      today,
+                    })}
+                  />
+                )}
 
                 {/* The circle's own upkeep, as rows on one plate at the foot:
                     five buttons of one size and width gave leaving the same
-                    call as setting the week's focus. */}
+                    call as the circle's own week. */}
                 <div className="rounded-2xl bg-card px-4 surface-flat">
+                  {detailOf.space.active && (
+                    <div className="row-divider flex min-h-[56px] items-center gap-3 py-2 [--row-end:0px]">
+                      <p className="min-w-0 flex-1 text-sm font-medium text-foreground">
+                        Show my training days
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          The days you ran or lifted, never your numbers
+                        </span>
+                      </p>
+                      <Toggle
+                        checked={openOwn?.sharesWeek !== false}
+                        onChange={() =>
+                          showDays(
+                            detailOf.space.id,
+                            openOwn?.sharesWeek === false
+                          )
+                        }
+                        label="Show my training days"
+                      />
+                    </div>
+                  )}
+                  {openLead && (
+                    <p className="row-divider py-3 text-sm break-words text-muted-foreground [--row-end:0px]">
+                      {openLead.displayName} looks after this circle
+                    </p>
+                  )}
                   {/* A full circle cannot take another member — the server
                       refuses the join with "circle full" — so the code is
                       not worth sending. The button used to sit here at 8 of
@@ -2129,9 +1941,9 @@ export default function CirclesSection({
                     block is out of the rest of the sheet and still in the
                     circle, so leaving them out here would leave them in it
                     for good: blocking the owner would be enough. */}
-                  {detailOf.space.ownerId === uid && members && (
+                  {detailOf.space.ownerId === uid && (
                     <CircleRemoveMember
-                      members={members.filter((m) => m.uid !== uid)}
+                      members={open.members.filter((m) => m.uid !== uid)}
                       active={detailOf.space.active}
                       onRemove={removeFromCircle}
                     />
@@ -2208,7 +2020,7 @@ export default function CirclesSection({
           if (!o) setInviteHandoff(null);
         }}
         title="Your circle is ready"
-        description="Invite 1–7 people. The circle sees check-ins and meet-ups, never your numbers, meals or photos."
+        description="Invite up to 7 people. The circle sees which days you trained, never your numbers, meals or photos."
       >
         {inviteHandoff && (
           <div className="px-[16px] space-y-3 pb-2">
@@ -2261,8 +2073,7 @@ export default function CirclesSection({
         )}
       </BottomSheet>
 
-      {/* ── Plan a meet-up (Run26 call 4) ── over the detail sheet, as
-          the weekly focus sheet is. */}
+      {/* ── Plan a meet-up (Run26 call 4) ── over the detail sheet. */}
       {meetupSheetMounted && (
         <Suspense fallback={null}>
           <CircleMeetupSheet
@@ -2275,27 +2086,6 @@ export default function CirclesSection({
           />
         </Suspense>
       )}
-
-      {/* ── Weekly focus sheet (SOCIAL-FOCUS-01) ──
-          Exactly ONE instance; its inputs come from whichever surface
-          opened it (SOCIAL-HOME-01: featured card or detail sheet). */}
-      {(() => {
-        const focusCircle = focusSource === "featured" ? featured : detailOf;
-        const focusOwnCheckIn =
-          focusSource === "featured" ? featuredMyCheckIn : myCheckIn;
-        if (!focusCircle) return null;
-        return (
-          <CircleWeeklyFocusSheet
-            open={focusSheetOpen}
-            onOpenChange={setFocusSheetOpen}
-            circleType={focusCircle.space.type}
-            currentFocus={focusOwnCheckIn?.weeklyFocus ?? null}
-            hasCheckedIn={focusOwnCheckIn !== null}
-            busy={focusBusy}
-            onSubmit={(focus) => void submitFocus(focus)}
-          />
-        );
-      })()}
     </div>
   );
 }

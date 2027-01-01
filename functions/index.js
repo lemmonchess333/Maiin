@@ -71,6 +71,7 @@ const medals = lazyMod("./lib/medals");
 const raceCohorts = lazyMod("./lib/raceCohorts");
 const spaceFeed = lazyMod("./lib/spaceFeed");
 const spaceWeeks = lazyMod("./lib/spaceWeeks");
+const circleWeeks = lazyMod("./lib/circleWeeks");
 const restrictedIdentities = lazyMod("./lib/restrictedIdentities");
 const {
   mergeChangedFields,
@@ -5002,8 +5003,9 @@ exports.onSpaceMemberWritten = functions
 /**
  * A restriction set or lifted (resolveReport, liftRestriction): a
  * restricted account reaches no one (S4e), so its posts leave every
- * Space's list and its sessions stop counting in every Space's week; once
- * lifted, its recent public posts and this week come back.
+ * Space's list, its sessions stop counting in every Space's week, and its
+ * week comes off every Circle it is in; once lifted, its recent public posts
+ * and this week come back.
  */
 exports.onRestrictionWritten = functions
   .runWith({ ...TRIGGER_CAP, failurePolicy: true })
@@ -5019,6 +5021,7 @@ exports.onRestrictionWritten = functions
         : spaceFeed.restoreAuthorRows(db, uid)
     );
     await steps.run("weeks", () => spaceWeeks.syncAuthorWeeks(db, uid));
+    await steps.run("circles", () => circleWeeks.syncMemberCircles(db, uid));
     steps.settle();
     return null;
   });
@@ -5922,6 +5925,8 @@ exports.onWorkoutCreated = functions
     // session's week, and those Spaces' weeks counted again. Recounted from
     // the sessions, so a retry is safe.
     await spaceWeeks.refreshMemberWeeks(db, uid, sessionDays);
+    // Their week in each Circle they are in, counted again the same way.
+    await circleWeeks.refreshMemberCircles(db, uid, sessionDays);
     const data = snap.data();
     // Which day this session belongs to — the workout's own local date,
     // NOT trigger delivery time. Drives challenge-window attribution.
@@ -6115,6 +6120,8 @@ exports.onRunCreated = functions
     // session's week, and those Spaces' weeks counted again. Recounted from
     // the sessions, so a retry is safe.
     await spaceWeeks.refreshMemberWeeks(db, uid, sessionDays);
+    // Their week in each Circle they are in, counted again the same way.
+    await circleWeeks.refreshMemberCircles(db, uid, sessionDays);
     const data = snap.data();
     // The run's own local day — drives challenge-window attribution, so a
     // run flushed offline in a later month still credits the right window.
@@ -6491,6 +6498,8 @@ exports.onWorkoutUpdated = functions
     // session's week, and those Spaces' weeks counted again. Recounted from
     // the sessions, so a retry is safe.
     await spaceWeeks.refreshMemberWeeks(db, uid, sessionDays);
+    // Their week in each Circle they are in, counted again the same way.
+    await circleWeeks.refreshMemberCircles(db, uid, sessionDays);
     // Run30 call 3: a workout shared, unshared, corrected or moved to
     // another day changes its efforts or which of them may be shown, so
     // they and its board entries are written again from the workout now.
@@ -6550,6 +6559,8 @@ exports.onRunUpdated = functions
     // session's week, and those Spaces' weeks counted again. Recounted from
     // the sessions, so a retry is safe.
     await spaceWeeks.refreshMemberWeeks(db, uid, sessionDays);
+    // Their week in each Circle they are in, counted again the same way.
+    await circleWeeks.refreshMemberCircles(db, uid, sessionDays);
     // A renamed run's post takes the new name (lib/runRename), read from
     // the current documents, so a retry writes it once.
     if (
@@ -6695,6 +6706,8 @@ exports.onWorkoutDeleted = functions
     // session's week, and those Spaces' weeks counted again. Recounted from
     // the sessions, so a retry is safe.
     await spaceWeeks.refreshMemberWeeks(db, uid, sessionDays);
+    // Their week in each Circle they are in, counted again the same way.
+    await circleWeeks.refreshMemberCircles(db, uid, sessionDays);
     // Each reversal runs whatever happens to the other, and a failure
     // fails the event so failurePolicy delivers it again. The source is
     // already gone, so nothing else would ever re-fire: caught and logged,
@@ -6792,6 +6805,8 @@ exports.onRunDeleted = functions
     // session's week, and those Spaces' weeks counted again. Recounted from
     // the sessions, so a retry is safe.
     await spaceWeeks.refreshMemberWeeks(db, uid, sessionDays);
+    // Their week in each Circle they are in, counted again the same way.
+    await circleWeeks.refreshMemberCircles(db, uid, sessionDays);
     const data = snap.data() || {};
     // No isVolumeEligibleRun re-check here, unlike the create side. An
     // ineligible run never credited, so it has no markers and every
@@ -10921,72 +10936,106 @@ exports.removeGoalSpaceMember = functions
     return { ok: true };
   });
 
-// ── SOCIAL-FOCUS-01 — server-owned weekly check-in + focus backing.
-// The rules drop 'weekly_check_in' from the client-creatable event
-// kinds: these callables are the ONLY check-in writers, which is what
-// makes the deterministic ${uid}_${weekKey} event ID (one check-in
-// per member per week; focus changes update in place) enforceable.
-const goalSpaceCheckIn = lazyMod("./lib/goalSpaceCheckIn");
+// ── A Circle's week (1 January 2027) — which days each member trained,
+// how they say their week is going, and cheering one another on. The
+// session triggers count each member's week (lib/circleWeeks); this one
+// callable moves older weeks on, switches the caller's days off and on,
+// and writes their status and their cheers. A status and a cheer reach the
+// other members, so a restricted account is refused them; switching its own
+// days off stays open (S4e).
 
-exports.goalSpaceWeeklyCheckIn = functions
+/** What a member can call in ten minutes, by what it does. */
+const CIRCLE_WEEK_LIMITS = { refresh: 40, share: 20, status: 20, cheer: 40 };
+
+/** Tell members of a Circle what someone in it did, by name. Each notice has
+ *  a fixed id, so the same thing again is not news. A failed notice is
+ *  logged: what it is about has happened either way. */
+async function notifyCircleWeek({ spaceId, fromUid, to, type, verb, id }) {
+  if (to.length === 0) return;
+  try {
+    const fromName = await circleMemberName(spaceId, fromUid);
+    await Promise.all(
+      to.map((toUid) =>
+        socialFanout.createNotification({
+          firestore: admin.firestore(),
+          fromUid,
+          toUid,
+          data: { type, fromName, message: `${fromName} ${verb}` },
+          serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+          notificationId: `${spaceId}_${id}`,
+          keepExisting: true,
+        })
+      )
+    );
+  } catch (err) {
+    functions.logger.warn("circleWeek.notification_failed", {
+      spaceId,
+      type,
+      message: err && err.message,
+    });
+  }
+}
+
+exports.circleWeek = functions
   .runWith(DEFAULT_HTTP_CAP)
   .https.onCall(async (data, context) => {
-    const uid = await goalSpaceCallableGate(context, "goalSpaceCheckIn", 10, {
-      reachesOthers: true,
-    });
-    try {
-      return await goalSpaceCheckIn.weeklyCheckIn({
-        firestore: admin.firestore(),
-        uid,
-        spaceId: String(data?.spaceId || ""),
-        weekKey: data?.weekKey,
-        weeklyFocus: data?.weeklyFocus,
-        now: Date.now(),
-      });
-    } catch (err) {
-      throw mapGoalSpaceError(err);
+    const action = String(data?.action || "");
+    if (!Object.hasOwn(CIRCLE_WEEK_LIMITS, action)) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Unknown action."
+      );
     }
-  });
-
-exports.backGoalSpaceCheckIn = functions
-  .runWith(DEFAULT_HTTP_CAP)
-  .https.onCall(async (data, context) => {
-    const uid = await goalSpaceCallableGate(context, "goalSpaceBack", 20, {
-      reachesOthers: true,
-    });
+    const uid = await goalSpaceCallableGate(
+      context,
+      `circleWeek_${action}`,
+      CIRCLE_WEEK_LIMITS[action],
+      { reachesOthers: action === "status" || action === "cheer" }
+    );
+    const asked = { db: admin.firestore(), uid, spaceId: data?.spaceId };
     try {
-      const result = await goalSpaceCheckIn.backWeeklyCheckIn({
-        firestore: admin.firestore(),
-        uid,
-        spaceId: String(data?.spaceId || ""),
-        eventId: String(data?.eventId || ""),
-      });
-      if (!result.alreadyBacked) {
-        // Generic AND anonymous by design: the copy never carries the
-        // focus, and `anonymous` keeps the backer's uid out of the
-        // stored doc (the recipient can read their own notification
-        // docs — UI-only anonymity would not be anonymity). No push.
-        // A notification failure is non-fatal — the back is recorded,
-        // and a retry would be alreadyBacked (no duplicate notify).
-        try {
-          await socialFanout.createNotification({
-            firestore: admin.firestore(),
+      switch (action) {
+        case "refresh":
+          return await circleWeeks.refreshCircle(asked);
+        case "share":
+          return await circleWeeks.setSharing({
+            ...asked,
+            shares: data?.shares,
+          });
+        case "status": {
+          const { weekKey, tell } = await circleWeeks.setStatus({
+            ...asked,
+            status: data?.status ?? null,
+            today: data?.today,
+          });
+          // Once a week: taking it back and asking again is not news.
+          await notifyCircleWeek({
+            spaceId: asked.spaceId,
             fromUid: uid,
-            toUid: result.authorUid,
-            anonymous: true,
-            data: {
-              type: "circle_focus_backed",
-              message: "A Circle member cheered you on",
-            },
-            serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+            to: tell,
+            type: "circle_needs_support",
+            verb: "wants a push this week",
+            id: `push_${uid}_${weekKey}`,
           });
-        } catch (notifErr) {
-          functions.logger.warn("backGoalSpaceCheckIn.notification_failed", {
-            message: notifErr && notifErr.message,
+          return { ok: true };
+        }
+        default: {
+          const { cheered, already } = await circleWeeks.cheer({
+            ...asked,
+            to: data?.to,
+            today: data?.today,
           });
+          await notifyCircleWeek({
+            spaceId: asked.spaceId,
+            fromUid: uid,
+            to: cheered,
+            type: "circle_cheer",
+            verb: "cheered you on",
+            id: `cheer_${uid}_${data.today}`,
+          });
+          return { cheered: [...cheered, ...already] };
         }
       }
-      return { ok: true, alreadyBacked: result.alreadyBacked };
     } catch (err) {
       throw mapGoalSpaceError(err);
     }
@@ -11221,19 +11270,17 @@ exports.hourlyMeetupSweep = functions
 
 // ── CIRCLE-ACTIVITY-NOTIFICATIONS — fan an in-app notification to the
 // other Circle members when a co-member publishes a high-signal event.
-// Only these four kinds notify: session_completed is too frequent (and
-// already shows in the timeline), and weekly_check_in has its own
-// SOCIAL-FOCUS-01 backing loop. NAMED (unlike circle_focus_backed): a
-// co-member can already see the author + event in the shared timeline,
-// so naming the actor is consistent, not a leak. No push (matches the
-// SOCIAL-FOCUS-01 lock). Deterministic notification id per recipient
-// (`${spaceId}_${eventId}`) makes the at-least-once trigger idempotent.
+// Only these kinds notify: session_completed is too frequent (and
+// already shows in the timeline), and the circleWeek callable tells
+// people of a cheer or a push asked for itself. NAMED: a co-member can
+// already see the author + event in the shared timeline, so naming the
+// actor is consistent, not a leak. No push. Deterministic notification
+// id per recipient (`${spaceId}_${eventId}`) makes the at-least-once
+// trigger idempotent.
 /** How many events one member may add to one Circle in an hour. */
 const CIRCLE_EVENTS_PER_HOUR = 20;
 
 const CIRCLE_EVENT_NOTIFICATION_TYPES = {
-  milestone: "circle_milestone",
-  needs_support: "circle_needs_support",
   joined: "circle_joined",
   routine_shared: "circle_routine_shared",
 };
@@ -11276,14 +11323,15 @@ exports.onGoalSpaceEventCreated = functions
     // A member writes events straight to Firestore, as fast as a client can
     // send them, and each notifying one reaches every co-member (survey
     // item 20). Past twenty an hour in one Circle, far past a real day's
-    // sessions and milestones, an event comes out before anyone is told of
-    // it. The weekly check-in is the callable's, one per week, so it is not
-    // counted. Acceptance is marked on the source in the SAME quota
-    // transaction: an at-least-once redelivery must never count again and
-    // delete an event that was already accepted. A failed count throws for
-    // retry before any delete/notification, keeping what the member wrote.
+    // sessions, an event comes out before anyone is told of it. Acceptance
+    // is marked on the source in the SAME quota transaction: an
+    // at-least-once redelivery must never count again and delete an event
+    // that was already accepted. A failed count throws for retry before any
+    // delete/notification, keeping what the member wrote. A cheer is the
+    // circleWeek callable's, one a member a day, and its `uid` is the person
+    // cheered, so it is not counted against them.
     if (
-      event.kind !== "weekly_check_in" &&
+      event.kind !== "cheered" &&
       (await rateLimiter.isRateLimited(
         db,
         authorUid,

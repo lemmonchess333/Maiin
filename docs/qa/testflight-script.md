@@ -209,7 +209,7 @@ Not launch blockers. Worth one pass on the TestFlight build, a section at a time
 
 ### A restriction stops what reaches other people
 
-- [ ] With two test accounts, report the second from the first. Then, as an admin, tap Restrict user on /admin/moderation. On the second account, without signing out: posting, commenting, props, likes, reactions, Follow, joining a Space, challenge or Circle and a Circle check-in should each say 'Your account is restricted'. Unfollowing, removing props and leaving should still work.
+- [ ] With two test accounts, report the second from the first. Then, as an admin, tap Restrict user on /admin/moderation. On the second account, without signing out: posting, commenting, props, likes, reactions, Follow, joining a Space, challenge or Circle and a cheer in a Circle should each say 'Your account is restricted'. Unfollowing, removing props and leaving should still work.
 - [ ] On /admin/moderation → Restricted accounts, tap Lift for the second account. Within a minute, without signing out, everything on that account should work again. The report in the Firebase console should show restrictionLiftedBy.
 
 ### The lifting system, Lift4

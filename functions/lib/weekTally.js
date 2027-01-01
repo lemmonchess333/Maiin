@@ -140,6 +140,7 @@ function tallySharedWeek(workouts, runs) {
 }
 
 module.exports = {
+  addDays,
   weekKeyOf,
   localMidnightMs,
   currentWeek,

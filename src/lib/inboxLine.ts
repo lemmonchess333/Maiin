@@ -13,11 +13,9 @@ import {
 export type InboxSport = "run" | "lift";
 
 /** News that comes from Tropos, a Circle or a league: its row has an icon
- *  where the others have a face, and never a name. A Circle backing is one
- *  of these by design (SOCIAL-FOCUS-01): it says neither who nor what. */
+ *  where the others have a face, and never a name. */
 const FROM_NOBODY: ReadonlySet<NotificationType> = new Set([
   "challenge_milestone",
-  "circle_focus_backed",
   "circle_meetup_reminder",
   "circle_handed_on",
   "league_result",
@@ -48,12 +46,10 @@ function fallbackMessage(n: NotificationItem): string {
       return `${who} accepted your follow request`;
     case "challenge_milestone":
       return "You hit a challenge milestone";
-    case "circle_focus_backed":
-      return "A Circle member cheered you on";
-    case "circle_milestone":
-      return `${who} hit a milestone`;
+    case "circle_cheer":
+      return `${who} cheered you on`;
     case "circle_needs_support":
-      return `${who} could use a nudge`;
+      return `${who} wants a push this week`;
     case "circle_joined":
       return `${who} joined your circle`;
     case "circle_routine_shared":
@@ -97,11 +93,7 @@ export function inboxSentence(
   n: NotificationItem,
   sport?: InboxSport
 ): { name?: string; say: string } {
-  // Never echo an older focus message that might name a member or goal.
-  const whole =
-    n.type === "circle_focus_backed"
-      ? fallbackMessage(n)
-      : n.message || fallbackMessage(n);
+  const whole = n.message || fallbackMessage(n);
   const name =
     isFromPerson(n) && n.fromName && whole.startsWith(`${n.fromName} `)
       ? n.fromName

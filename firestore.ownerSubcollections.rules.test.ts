@@ -245,7 +245,6 @@ suite(
         "privacyZones",
         "checkins",
         "trainingBlocks",
-        "journeys",
         "nutritionCommitments",
       ];
 
@@ -275,6 +274,22 @@ suite(
           await assertFails(setDoc(ref, { createdAt: 2 }));
           await assertFails(deleteDoc(ref));
         });
+      }
+    });
+
+    it("journeys: the owner reads their list of Circles, and only the server writes it", async () => {
+      const path = `users/${OWNER}/journeys/c1`;
+      await seed(path, { goalSpaceId: "c1" });
+      const own = doc(asOwner(), path);
+      await assertSucceeds(getDoc(own));
+      await assertFails(updateDoc(own, { goalSpaceId: "c2" }));
+      await assertFails(deleteDoc(own));
+      await assertFails(
+        setDoc(doc(asOwner(), `users/${OWNER}/journeys/c2`), { createdAt: 1 })
+      );
+      for (const db of [asOther(), asAnon()]) {
+        await assertFails(getDoc(doc(db, path)));
+        await assertFails(setDoc(doc(db, path), { createdAt: 1 }));
       }
     });
 

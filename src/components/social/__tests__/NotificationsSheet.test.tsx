@@ -157,7 +157,7 @@ describe("NotificationsSheet", () => {
     renderSheet([
       item({
         id: "m",
-        type: "circle_milestone",
+        type: "circle_cheer",
         message: undefined,
         fromName: "Mia",
       }),
@@ -180,25 +180,27 @@ describe("NotificationsSheet", () => {
         fromName: "Ravi",
       }),
     ]);
-    expect(row("Mia hit a milestone")).toBeInTheDocument();
-    expect(row("Nas could use a nudge")).toBeInTheDocument();
+    expect(row("Mia cheered you on")).toBeInTheDocument();
+    expect(row("Nas wants a push this week")).toBeInTheDocument();
     expect(row("Jo joined your circle")).toBeInTheDocument();
     expect(row("Ravi shared a routine")).toBeInTheDocument();
   });
 
-  it("a named Circle event deep-links to the actor (unlike anonymous focus-backed)", () => {
+  it("someone who joined opens their profile; a cheer and an ask open the Circles", () => {
+    const from = { message: undefined, fromName: "Mia", fromUserId: "u-mia" };
     const { onOpenChange } = renderSheet([
-      item({
-        id: "m",
-        type: "circle_milestone",
-        message: undefined,
-        fromName: "Mia",
-        fromUserId: "u-mia",
-      }),
+      item({ id: "j", type: "circle_joined", ...from }),
+      item({ id: "c", type: "circle_cheer", ...from }),
+      item({ id: "n", type: "circle_needs_support", ...from }),
     ]);
-    fireEvent.click(row("Mia hit a milestone"));
+    fireEvent.click(row("Mia joined your circle"));
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(navigateMock).toHaveBeenCalledWith("/user/u-mia");
+    for (const name of ["Mia cheered you on", "Mia wants a push this week"]) {
+      navigateMock.mockClear();
+      fireEvent.click(row(name));
+      expect(navigateMock).toHaveBeenCalledWith("/social?tab=together");
+    }
   });
 
   it("a league result says how the week went and opens the league, naming nobody", () => {
@@ -721,18 +723,16 @@ describe("NotificationsSheet — what a row says", () => {
       // A sender's name that slipped through is still never shown.
       item({
         id: "f",
-        type: "circle_focus_backed",
+        type: "challenge_milestone",
         fromUserId: "u-sam",
         fromName: "Sam",
-        message: "A Circle member backed your weekly focus",
+        message: undefined,
       }),
     ]);
     expect(screen.getByText("A")).toBeInTheDocument();
     expect(
-      screen.getByText("A Circle member cheered you on").closest("button")
-    ).toBeDisabled();
-    expect(screen.getByText("Weekly focus")).toBeInTheDocument();
-    expect(screen.queryByText(/backed your weekly focus/)).toBeNull();
+      screen.getByText("You hit a challenge milestone")
+    ).toBeInTheDocument();
     expect(screen.queryByText("S")).toBeNull();
     expect(screen.queryByText(/Sam/)).toBeNull();
   });

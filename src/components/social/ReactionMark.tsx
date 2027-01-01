@@ -1,41 +1,16 @@
-import { Check, Megaphone } from "lucide-react";
+import { Check } from "lucide-react";
 import { PropsIcon } from "@/components/icons/TroposIcons";
 import { cn } from "@/lib/utils";
 import "./reactions.css";
 
 /** Rays are a short acknowledgement of a tap. Success still depends on
  * the caller's write, including when it takes longer than the animation. */
-function Rays({ cheer = false }: { cheer?: boolean }) {
+function Rays() {
   return (
     <span aria-hidden className="reaction-rays">
-      {(cheer ? [1, 34, 67] : [-92, -58, -24, 10, 44, 78]).map((angle) => (
+      {[-92, -58, -24, 10, 44, 78].map((angle) => (
         <span key={angle} style={{ transform: `rotate(${angle}deg)` }} />
       ))}
-    </span>
-  );
-}
-
-export function CheerMark({
-  done,
-  active,
-}: {
-  done: boolean;
-  active: boolean;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "relative inline-flex size-[19px] shrink-0",
-        active && "reaction-cheer",
-        done && "reaction-sent"
-      )}
-    >
-      {(!done || active) && (
-        <Megaphone className="absolute inset-0 size-full reaction-megaphone" />
-      )}
-      {active && <Rays cheer />}
-      {done && <Check className="size-full reaction-tick" />}
     </span>
   );
 }

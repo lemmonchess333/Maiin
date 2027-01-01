@@ -60,15 +60,14 @@ export const TRAY_NOTIFICATION_TYPES = [
   // their profile, which the recipient now follows.
   "follow_accepted",
   "challenge_milestone",
-  // SOCIAL-FOCUS-01 — a Circle member backed the recipient's weekly
-  // focus. Deliberately generic: the copy never names the backer or
-  // the focus, and the tray row doesn't deep-link to a profile.
-  "circle_focus_backed",
-  // CIRCLE-ACTIVITY-NOTIFICATIONS — a co-member published a high-signal
-  // Circle event. Named (the recipient already sees them in the shared
-  // timeline) and deep-links to the actor's profile.
-  "circle_milestone",
+  // A Circle's week — a co-member cheered the recipient on, or asked the
+  // Circle for a push. Named, as the Circle itself names them; the row
+  // opens Together, where the Circle is.
+  "circle_cheer",
   "circle_needs_support",
+  // CIRCLE-ACTIVITY-NOTIFICATIONS — a co-member joined, or shared a
+  // routine. Named (the recipient already sees them in the shared
+  // timeline) and deep-links to the actor's profile.
   "circle_joined",
   "circle_routine_shared",
   // Run26 call 4 — a co-member planned a meet-up in the recipient's

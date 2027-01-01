@@ -7,7 +7,6 @@ import {
   HeartHandshake,
   Lock,
   Medal,
-  Megaphone,
   MessageCircle,
   Shield,
   UserCheck,
@@ -33,8 +32,7 @@ const TYPE_ICON: Record<NotificationType, LucideIcon | TroposIcon> = {
   follow_request: UserPlus,
   follow_accepted: UserCheck,
   challenge_milestone: Medal,
-  circle_focus_backed: Megaphone,
-  circle_milestone: Medal,
+  circle_cheer: PropsIcon,
   circle_needs_support: HeartHandshake,
   circle_joined: UserPlus,
   circle_routine_shared: ClipboardList,
@@ -61,7 +59,7 @@ const TYPE_ICON: Record<NotificationType, LucideIcon | TroposIcon> = {
  */
 export default function InboxRow({
   item,
-  about: post,
+  about,
   photo,
   fresh,
   onOpen,
@@ -73,11 +71,7 @@ export default function InboxRow({
   fresh: boolean;
   onOpen: () => void;
 }) {
-  const cheer = item.type === "circle_focus_backed";
-  const about: InboxDetail | undefined = cheer
-    ? { title: "Weekly focus" }
-    : post;
-  const opens = !cheer && item.type !== "report_outcome";
+  const opens = item.type !== "report_outcome";
   const Icon = TYPE_ICON[item.type] ?? Bell;
   const { name, say } = inboxSentence(item, about?.sport);
   /* A comment's last word is the run or the workout, once it is read: a

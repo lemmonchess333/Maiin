@@ -1,17 +1,3 @@
-/* The icon can finish before a slow request. Only show the tick when
-   confirmed, and never replay it for a cheer loaded from the server. */
-.focus-cheer.focus-cheer {
-  --cheer-tone: var(--ds-dial-accent);
-  color: var(--cheer-tone);
-  background: color-mix(in srgb, var(--cheer-tone) 11%, hsl(var(--card)));
-}
-.focus-cheer.focus-cheer[data-confirmed] {
-  --cheer-tone: var(--ds-dial-done);
-  background: color-mix(in srgb, var(--cheer-tone) 7%, hsl(var(--card)));
-}
-.reaction-sent .reaction-megaphone {
-  visibility: hidden;
-}
 .reaction-rays {
   display: none;
 }
@@ -53,28 +39,6 @@
     --grow: 1.27;
     animation: reaction-tip 480ms var(--ease-out);
   }
-  .reaction-cheer .reaction-megaphone {
-    --tip: -13deg;
-    --grow: 1.2;
-    animation: reaction-tip 500ms var(--ease-out);
-  }
-  .reaction-cheer.reaction-sent .reaction-megaphone {
-    animation-name: reaction-tip, cheer-confirm;
-    animation-duration: 500ms, 320ms;
-    animation-timing-function: var(--ease-out), linear;
-  }
-  @keyframes cheer-confirm {
-    0%,
-    99% {
-      visibility: visible;
-    }
-    100% {
-      visibility: hidden;
-    }
-  }
-  .reaction-cheer .reaction-tick {
-    animation: cheer-finish 180ms var(--ease-out) 320ms backwards;
-  }
   .reaction-rays,
   .reaction-rays > span {
     pointer-events: none;
@@ -96,11 +60,6 @@
     opacity: 0;
     background: currentColor;
     animation: reaction-rise 336ms linear;
-  }
-  .reaction-cheer .reaction-rays > span::after {
-    --from-ray: -12px;
-    --to-ray: -25px;
-    animation-duration: 350ms;
   }
   .props-joining {
     animation: cheer-finish 180ms var(--ease-out) 220ms backwards;

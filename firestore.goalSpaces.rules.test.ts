@@ -18,8 +18,8 @@
  *
  * The goal-space EVENT create rule carries five separate security clauses —
  * member gate, uid binding, a closed `kind` enum that deliberately excludes
- * the server-owned `weekly_check_in`, a `hasOnly` field allowlist keeping
- * `weeklyFocus`/`supporterIds` server-written, and a 200-char text cap.
+ * the server-owned `cheered`, a `hasOnly` field allowlist keeping
+ * `supporterIds` server-written, and a 200-char text cap.
  * Each is asserted against its own rejection, alongside an acceptance so
  * that "deny everything" cannot pass this file.
  *
@@ -249,36 +249,44 @@ suite("firestore.rules — goal spaces and server-only ledgers", () => {
       /* Enumerated rather than sampled: the list is the contract, and a
          kind quietly dropped from it would silently stop a feature. */
       const db = asMember();
-      for (const kind of [
-        "joined",
-        "session_completed",
-        "milestone",
-        "needs_support",
-        "routine_shared",
-      ]) {
+      for (const kind of ["joined", "session_completed", "routine_shared"]) {
         await assertSucceeds(
           setDoc(eventRef(db, `ok-${kind}`), validEvent({ kind }))
         );
       }
-      for (const kind of ["weekly_check_in", "admin", "arbitrary"]) {
+      for (const kind of [
+        "cheered",
+        "weekly_check_in",
+        "milestone",
+        "needs_support",
+        "arbitrary",
+      ]) {
         await assertFails(
           setDoc(eventRef(db, `no-${kind}`), validEvent({ kind }))
         );
       }
     });
 
-    it("keeps weekly_check_in server-only", async () => {
+    it("keeps a cheer server-only", async () => {
       /* Called out separately from the sweep above because it is the one
-         with a live server owner: `goalSpaceWeeklyCheckIn` writes a
-         deterministic ${uid}_${weekKey} id, and a client auto-id write
-         would bypass both the one-per-week guarantee and the closed
-         weeklyFocus enum. */
+         with a live server owner: `circleWeek` writes one document a member
+         a day, and a client's own would cheer twice, or for someone else. */
       await assertFails(
         setDoc(
-          eventRef(asMember(), `${MEMBER}_2026-08-10`),
-          validEvent({ kind: "weekly_check_in" })
+          eventRef(asMember(), `cheer_${OTHER}_2027-01-01`),
+          validEvent({ kind: "cheered" })
         )
       );
+    });
+
+    it("keeps what the Circle sees of a member's week server-only", async () => {
+      const mine = doc(asMember(), "goalSpaces", SPACE, "members", MEMBER);
+      for (const change of [
+        { week: { weekKey: "2026-12-28", planned: 7 } },
+        { status: { weekKey: "2026-12-28", value: "push", at: 1 } },
+        { sharesWeek: false },
+      ])
+        await assertFails(updateDoc(mine, change));
     });
 
     it("refuses a non-member's event", async () => {
@@ -305,9 +313,9 @@ suite("firestore.rules — goal spaces and server-only ledgers", () => {
     });
 
     it("refuses server-written fields smuggled in by the client", async () => {
-      /* `weeklyFocus` and `supporterIds` are server-owned; the `hasOnly`
-         allowlist is what keeps them that way. Asserted with the exact
-         field names the rule's comment names, plus an arbitrary one. */
+      /* `supporterIds`, who cheered, is server-owned; the `hasOnly`
+         allowlist is what keeps it that way. Asserted with the exact
+         field name the rule's comment names, plus arbitrary ones. */
       const db = asMember();
       await assertFails(
         setDoc(eventRef(db, "f1"), validEvent({ weeklyFocus: "consistency" }))
@@ -406,13 +414,11 @@ suite("firestore.rules — goal spaces and server-only ledgers", () => {
       await env.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(
           doc(ctx.firestore(), "goalSpaces", SPACE, "events", "seeded"),
-          { id: "seeded", uid: MEMBER, kind: "milestone" }
+          { id: "seeded", uid: MEMBER, kind: "session_completed" }
         );
       });
       const db = asMember();
-      await assertFails(
-        updateDoc(eventRef(db, "seeded"), { kind: "needs_support" })
-      );
+      await assertFails(updateDoc(eventRef(db, "seeded"), { kind: "joined" }));
       await assertFails(deleteDoc(eventRef(db, "seeded")));
     });
 
@@ -420,7 +426,7 @@ suite("firestore.rules — goal spaces and server-only ledgers", () => {
       await env.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(
           doc(ctx.firestore(), "goalSpaces", SPACE, "events", "seeded"),
-          { id: "seeded", uid: MEMBER, kind: "milestone" }
+          { id: "seeded", uid: MEMBER, kind: "session_completed" }
         );
       });
       await assertSucceeds(getDoc(eventRef(asMember(), "seeded")));
@@ -431,7 +437,7 @@ suite("firestore.rules — goal spaces and server-only ledgers", () => {
       await env.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(
           doc(ctx.firestore(), "goalSpaces", SPACE, "events", "seeded"),
-          { id: "seeded", uid: MEMBER, kind: "milestone" }
+          { id: "seeded", uid: MEMBER, kind: "session_completed" }
         );
       });
       const db = env.unauthenticatedContext().firestore();

@@ -217,8 +217,8 @@ suite("firestore.rules — a restricted account", () => {
         setDoc(doc(c, `goalSpaces/${CIRCLE}/events/${uid}-e1`), {
           id: `${uid}-e1`,
           uid,
-          kind: "needs_support",
-          text: "Struggling this week",
+          kind: "session_completed",
+          text: "Done for the week",
           // The writer's clock in ms, as the app writes it.
           createdAt: Date.now(),
         }),

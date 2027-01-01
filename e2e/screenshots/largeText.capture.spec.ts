@@ -1406,7 +1406,7 @@ test.describe("large text", () => {
       expect(found).toEqual([]);
     });
 
-    // seed:circles: a Circle of two whose code works for another day,
+    // seed:circles: a Circle of four whose code works for another day,
     // in the sheet its card opens.
     test(`a Circle's invite code at ${width}px`, async ({ page }) => {
       test.setTimeout(180_000);

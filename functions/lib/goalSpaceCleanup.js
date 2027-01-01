@@ -58,8 +58,8 @@ async function cleanupGoalSpacesForUser({ firestore, uid, logger = console }) {
       for (const eventDoc of eventsSnap.docs) {
         await eventDoc.ref.delete();
       }
-      // 1a-ii. Backs the user gave OTHERS (SOCIAL-FOCUS-01): their uid
-      // sits in other members' check-in supporterIds arrays — the one
+      // 1a-ii. Cheers the user gave OTHERS (circleWeeks.js): their uid
+      // sits in the supporterIds of other members' cheers — the one
       // cross-user uid embedding in goalSpace event docs. Sweep it so
       // a deleted account leaves no uid readable by remaining members.
       const backedSnap = await firestore

@@ -26,7 +26,7 @@
  * semantics (which gate on `active`) don't change.
  */
 
-const { GoalSpaceError } = require("./goalSpaceMembership");
+const { GoalSpaceError, takeWeeksOff } = require("./goalSpaceMembership");
 const { isCalendarDate, DATE_KEY_RE } = require("./dateUtils");
 const { isDocumentId } = require("./documentId");
 
@@ -117,6 +117,10 @@ async function resolveTarget({
     // wrap: end the Circle. Mirrors the owner-leave deactivation
     // (active:false) but keeps ownership + membership so the finished
     // Circle stays readable; endedAt records when.
+    const members = await tx.get(
+      firestore.collection(`goalSpaces/${spaceId}/members`)
+    );
+    takeWeeksOff(tx, members.docs);
     tx.update(spaceRef, { active: false, endedAt: now });
     return { ok: true, action, targetDate: space.targetDate ?? null };
   });
