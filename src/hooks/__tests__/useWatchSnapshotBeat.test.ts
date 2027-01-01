@@ -8,9 +8,7 @@ import type { WatchRunPhase } from "@/lib/watchRunBridge";
 beforeEach(() => {
   vi.useFakeTimers();
 });
-afterEach(() => {
-  restoreRealTimers();
-});
+afterEach(restoreRealTimers);
 
 describe("useWatchSnapshotBeat", () => {
   it("publishes on a beat, not on every render", () => {

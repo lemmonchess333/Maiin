@@ -89,6 +89,11 @@ describe("each lift's line", () => {
     expect(screen.getByTestId("lift-status")).toHaveTextContent(
       "Best on 21 Aug, 4 sessions ago"
     );
+    // "ago" may wrap: kept with its count, it ran past the card at twice the
+    // text size on a 320 px phone.
+    expect(screen.getByTestId("lift-status").textContent).toContain(
+      "4\u00A0sessions ago"
+    );
   });
 
   it("puts gold on a new best and nowhere else", () => {

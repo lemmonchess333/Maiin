@@ -292,6 +292,25 @@ test("the run's reward for a first, its summary, and its reward for a new best",
   await hideEmulatorBanner(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signInAsTestUser(page, { email, password });
+  /** Home by its card: the runner, and the coral glow. */
+  const home = async (name: string, heading: string) => {
+    await page.goto("");
+    await expect(
+      page.getByRole("heading", { name: heading, exact: true })
+    ).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(800);
+    for (const dark of [false, true]) {
+      await theme(page, dark);
+      await settleImages(page);
+      await page.screenshot({
+        path: `screenshots/${name}-393-${dark ? "dark" : "light"}.png`,
+        animations: "disabled",
+      });
+    }
+    await theme(page, false);
+  };
+  // No run today yet, so the card offers one.
+  await home("home-free-run", "Free run");
   await page.goto("program");
   await page.addStyleTag({
     content: ".firebase-emulator-warning { pointer-events: none !important; }",
@@ -393,19 +412,10 @@ test("the run's reward for a first, its summary, and its reward for a new best",
     });
   }
 
-  // Home's free-run hero, the runner and its coral glow, with this week's
-  // three runs on its line.
-  await page.goto("");
+  // Home's card is now the newest of the three, and another is a smaller
+  // button.
+  await home("home-run-done", "5 km run");
   await expect(
-    page.getByRole("heading", { name: "Free run", exact: true })
-  ).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(800);
-  for (const dark of [false, true]) {
-    await theme(page, dark);
-    await settleImages(page);
-    await page.screenshot({
-      path: `screenshots/home-free-run-393-${dark ? "dark" : "light"}.png`,
-      animations: "disabled",
-    });
-  }
+    page.getByRole("button", { name: "Start another run" })
+  ).toBeVisible();
 });

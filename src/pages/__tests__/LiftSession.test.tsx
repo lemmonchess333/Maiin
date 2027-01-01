@@ -379,12 +379,21 @@ describe("a lift's own page", () => {
     expect(row(name)).toBeNull();
   };
 
+  /** Undo, and the toast gone: its timer outlives the page, and would draw
+   *  on one that is no longer there if this test were the file's last. */
+  const undo = async (name: string) => {
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(row(name)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByText(`Removed ${name}`)).toBeNull()
+    );
+  };
+
   it("brings a removed exercise back from the toast's Undo", async () => {
     const { name } = state.workouts[0].exercises[0];
     removable();
     await remove(name);
-    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(row(name)).toBeInTheDocument());
+    await undo(name);
   });
 
   it("offers Undo for the last exercise removed alone", async () => {
@@ -395,8 +404,7 @@ describe("a lift's own page", () => {
     await waitFor(() =>
       expect(screen.queryByText(`Removed ${first.name}`)).toBeNull()
     );
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(row(second.name)).toBeInTheDocument());
+    await undo(second.name);
     expect(row(first.name)).toBeNull();
   });
 

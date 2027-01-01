@@ -125,6 +125,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  // An answered sheet stays open to tick its answer until the post settles,
+  // and no sheet is drawn here to close it for the next test.
+  resolveCompose(null);
 });
 
 describe("work that adds to a post once it exists (a run's map)", () => {

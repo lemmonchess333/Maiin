@@ -192,6 +192,9 @@ vi.mock("maplibre-gl", () => {
 
 import RunFlyoverModal from "../RunFlyoverModal";
 import { RibbonLayer } from "@/lib/flyover/ribbonLayer";
+// The app loads this with the first video asked for. Loaded here, so that
+// the first test to ask for one does not count that wait as its flight.
+import "@/lib/flyover/film";
 
 interface View {
   center: [number, number];
