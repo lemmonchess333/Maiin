@@ -372,9 +372,12 @@ shot before the launch and after it, with the same wait, the app has to
 be running, and the display that showed the home screen has to show the
 app (a folded-away display stays dark). The job summary has the table,
 and the screenshots are the `ios-simulator-duo` artifact. The step fails
-by name if a later image's Xcode has no Duo. Nothing else is exercised.
-A green compile is required before this gate is considered ready for the
-signed TestFlight and paired-device checks below.
+by name if a later image's Xcode has no Duo. Both launches run under
+`scripts/verify_simulator_step.py`: 20 minutes each, the simulator
+cleared away afterwards (by force if it will not switch off), and one
+more try for a launch that hung, never for one that failed. Nothing else
+is exercised. A green compile is required before this gate is considered
+ready for the signed TestFlight and paired-device checks below.
 
 The TestFlight workflow runs the same checks on the archive and on the
 exported IPA, and for a pilot also checks that the Watch app is signed

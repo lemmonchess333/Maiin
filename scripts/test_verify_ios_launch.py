@@ -229,6 +229,16 @@ class LaunchStepTests(unittest.TestCase):
             waits = [int(w) for w in waited.read_text().split()]
             return done.returncode, done.stdout + done.stderr, waits
 
+    def test_both_launches_run_under_the_clock(self):
+        # It is the clock, too, that switches the simulator off after them.
+        workflow = (ROOT / ".github/workflows/ios-native-compile.yml").read_text()
+        for step in (PHONE_STEP, DUO_STEP):
+            self.assertIn(
+                f"- name: {step}\n"
+                "        shell: python3 scripts/verify_simulator_step.py --minutes 20 {0}\n",
+                workflow,
+            )
+
     def test_an_app_that_has_drawn_passes_at_the_first_look(self):
         code, said, waits = self.launch(PHONE_STEP, phone="drawn")
         self.assertEqual((code, waits), (0, [25]), said)

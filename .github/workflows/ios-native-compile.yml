@@ -28,6 +28,7 @@ on:
       - "scripts/verify_ios_watch.py"
       - "scripts/verify_ios_push.py"
       - "scripts/verify_ios_launch.py"
+      - "scripts/verify_simulator_step.py"
       - "scripts/verify_ios_xcode.py"
       - ".github/workflows/ios-native-compile.yml"
   schedule:
@@ -174,10 +175,17 @@ jobs:
       # it 45 s later. The clock is the limit and not a number of looks,
       # since one look takes that Mac over a minute. An app that has stopped
       # fails at the next look, and one that never draws still fails.
+      #
+      # Each launch's shell is verify_simulator_step.py, which gives it 20
+      # minutes, clears the simulator away after it, and runs it once more
+      # if it hung, as three did from 30 December to 1 January, until the
+      # job's own limit. The slowest of twelve that passed had drawn in 15.
+      #
       # The compile-only Firebase plist is given IDs in Firebase's own
       # formats inside the built app, so its checks at launch pass; nothing
       # it sends can reach a project.
       - name: Launch the standard build on a simulator
+        shell: python3 scripts/verify_simulator_step.py --minutes 20 {0}
         run: |
           set -euo pipefail
           APP="$RUNNER_TEMP/tropos-ios-build/Build/Products/Release-iphonesimulator/App.app"
@@ -212,7 +220,8 @@ jobs:
           print(next(p for p in covered if p[0] == newest)[2])
           ')
           xcrun simctl list devices | grep "$UDID"
-          xcrun simctl boot "$UDID"
+          # bootstatus -b starts it too, where a second try finds it half up.
+          xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
           LAUNCHED=$(xcrun simctl launch "$UDID" com.tropos.app)
@@ -237,11 +246,11 @@ jobs:
           done
           if [ "$BLANK" -ne 0 ]; then
             echo "The app's log since it was installed:"
-            xcrun simctl spawn "$UDID" log show --last 10m --style compact \
+            perl -e 'alarm shift; exec @ARGV' 120 \
+              xcrun simctl spawn "$UDID" log show --last 10m --style compact \
               --predicate 'process == "App"' | tail -n 120 || true
             exit 1
           fi
-          xcrun simctl shutdown "$UDID"
       - name: Keep the launch screenshot
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -251,6 +260,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Launch the standard build on the iPhone Duo simulator
+        shell: python3 scripts/verify_simulator_step.py --minutes 20 {0}
         run: |
           set -euo pipefail
           APP="$RUNNER_TEMP/tropos-ios-build/Build/Products/Release-iphonesimulator/App.app"
@@ -294,8 +304,7 @@ jobs:
           ).strip())
           ')
           xcrun simctl list devices | grep "$UDID"
-          xcrun simctl boot "$UDID"
-          trap 'xcrun simctl shutdown "$UDID" || true' EXIT
+          xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           sleep 10
           # A screenshot of a device with two displays has to name one, and
@@ -400,7 +409,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           if ! kill -0 "$PID" 2>/dev/null || [ -n "$MISSING" ] || [ -z "$DRAWING" ]; then
             echo "The app's log since it was installed:"
-            xcrun simctl spawn "$UDID" log show --last 10m --style compact \
+            perl -e 'alarm shift; exec @ARGV' 120 \
+              xcrun simctl spawn "$UDID" log show --last 10m --style compact \
               --predicate 'process == "App"' | tail -n 120 || true
           fi
           if ! kill -0 "$PID" 2>/dev/null; then
