@@ -1,7 +1,7 @@
 /**
  * Space post card (Spc1 PR3). Author row (Tropos Team badge is
  * rules-backed), title/body, optional attached-session art — the SAME
- * hero grammar as the feed's ActivityCard (RouteScene glow for runs,
+ * hero grammar as the feed's ActivityCard (proportional routes for runs,
  * the lead lift's drawing for lifts, or the muscle figure on a post that
  * names no lead lift) — read-only engagement counts, and the
  * moderation kit: author edit and delete, or report/block for everyone
@@ -10,6 +10,7 @@
  */
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { doc, type Timestamp } from "firebase/firestore";
 import {
   Ban,
@@ -32,7 +33,7 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
 import ProfileLink from "@/components/social/ProfileLink";
-import RouteScene from "@/components/social/RouteScene";
+import SpaceRunSummary from "./SpaceRunSummary";
 import MiniMuscleFigure, {
   hasMuscleFigure,
 } from "@/components/social/MiniMuscleFigure";
@@ -44,10 +45,9 @@ import RollingNumber from "@/components/ui/RollingNumber";
 import SectionLabel from "@/components/ui/SectionLabel";
 import type { SpacePostDoc } from "./spaceTypes";
 import type { SpacePostEdited } from "./publishSpacePost";
+import SpaceWorkoutSummary from "./SpaceWorkoutSummary";
 import SpacePostComposer from "./SpacePostComposer";
-import { distanceValue, paceMinSec } from "@/lib/runLabels";
-import { distanceUnitLabel, paceUnitLabel } from "@/lib/distanceUnits";
-import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import SpaceSessionLead from "./SpaceSessionLead";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
 import { deleteDocGuarded } from "@/lib/firestoreWrite";
@@ -67,6 +67,8 @@ export default function SpacePostCard({
   commentDelta = 0,
   onOpenComments,
   spaceContext,
+  embeddedHref,
+  openPost,
   headingLevel = 2,
 }: {
   spaceId: string;
@@ -87,14 +89,18 @@ export default function SpacePostCard({
    *  server-owned value plus this session's delta. */
   commentDelta?: number;
   onOpenComments?: () => void;
-  /** In the joined feed, links to the Space and its post in the author row. */
+  /** In the joined feed, the Space link below the author. */
   spaceContext?: ReactNode;
+  /** The post's own page, given when the post is drawn inside its Space's
+   *  card on the Feed: it then has no card of its own, and its words and
+   *  its session open that page. */
+  embeddedHref?: string;
+  openPost?: ReactNode;
   /** The author's name is the post's heading, one step under the heading
    *  the post comes after. */
   headingLevel?: 2 | 3;
 }) {
   const nameId = useId();
-  const unit = useDistanceUnit();
   // Lift18: the poster's volume, stored in kg, in the reader's unit.
   const liftUnit = useLiftUnit();
   const uid = useUid();
@@ -161,61 +167,20 @@ export default function SpacePostCard({
     <>
       {/* Attached session: keep the existing activity art and stats together,
           below the author's caption. */}
-      {isRunAttach &&
-        activity &&
-        (() => {
-          const runStats =
-            (activity.distance ?? 0) > 0 || (activity.avgPace ?? 0) > 0 ? (
-              <div
-                className={cn(
-                  "flex items-end gap-3 px-3.5",
-                  hasRunRoute && "shrink-0 pb-2.5"
-                )}
-              >
-                {(activity.distance ?? 0) > 0 && (
-                  <div className="min-w-0">
-                    <p className="text-xl font-bold font-figure leading-none text-running">
-                      {distanceValue(activity.distance ?? 0, unit, 2)}
-                    </p>
-                    <SectionLabel className="mt-0.5">
-                      {distanceUnitLabel(unit)}
-                    </SectionLabel>
-                  </div>
-                )}
-                {(activity.avgPace ?? 0) > 0 && (
-                  <div className="ml-auto min-w-0 text-right">
-                    <p className="text-sm font-bold leading-none text-foreground">
-                      {paceMinSec(activity.avgPace!, unit)}
-                    </p>
-                    <SectionLabel className="mt-0.5">
-                      {paceUnitLabel(unit)}
-                    </SectionLabel>
-                  </div>
-                )}
-              </div>
-            ) : null;
-          return (
-            <div
-              className={cn(
-                "relative border-y border-border/50",
-                hasRunRoute ? "h-24" : "py-3"
-              )}
-            >
-              {hasRunRoute ? (
-                /* The numbers in a row under the route, not over it, as on
-                    the feed's card: laid over it, a route starting at a corner
-                    drew its start ring on one. */
-                <RouteScene
-                  preview={activity.routePreview!}
-                  footer={runStats}
-                />
-              ) : (
-                runStats
-              )}
-            </div>
-          );
-        })()}
-      {isLiftAttach &&
+      {isRunAttach && activity && (
+        <div
+          className={cn(
+            "border-b border-border/50 pb-4",
+            !spaceContext && "px-[16px]"
+          )}
+        >
+          <SpaceRunSummary activity={activity} />
+        </div>
+      )}
+      {isLiftAttach && activity && spaceContext ? (
+        <SpaceWorkoutSummary activity={activity} />
+      ) : (
+        isLiftAttach &&
         activity &&
         (() => {
           const hasArt = Boolean(leadArt || hasMuscleArt);
@@ -296,7 +261,56 @@ export default function SpacePostCard({
               )}
             </div>
           );
-        })()}
+        })()
+      )}
+    </>
+  );
+
+  // Keep Edited and Pinned beside the time so they never squeeze the name.
+  const postTime = (
+    <p className="text-micro text-muted-foreground">
+      {[
+        (post.createdAt as Timestamp)?.toDate
+          ? getTimeAgo((post.createdAt as Timestamp).toDate())
+          : "",
+        post.editedAt ? "Edited" : "",
+        post.pinned ? "Pinned" : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </p>
+  );
+
+  const words = (
+    <>
+      {post.title && (
+        <p
+          className={cn(
+            "font-bold break-words",
+            spaceContext ? "text-h3" : "text-sm text-foreground"
+          )}
+        >
+          {post.title}
+        </p>
+      )}
+      <p
+        className={cn(
+          "break-words whitespace-pre-wrap",
+          spaceContext ? "text-body" : "text-sm text-foreground/90 leading-snug"
+        )}
+      >
+        {post.body}
+      </p>
+
+      {/* PR4 photo slice renders here when photoUrl is present. */}
+      {post.photoUrl && (
+        <img
+          src={post.photoUrl}
+          alt=""
+          loading="lazy"
+          className="w-full max-h-80 object-cover rounded-xl"
+        />
+      )}
     </>
   );
 
@@ -304,18 +318,31 @@ export default function SpacePostCard({
     <article
       aria-labelledby={nameId}
       className={cn(
-        "relative rounded-2xl bg-card surface-flat touch-manipulation",
-        menu.open ? "overflow-visible z-10" : "overflow-hidden"
+        "relative touch-manipulation",
+        !embeddedHref &&
+          (spaceContext
+            ? "border-b border-border/50 pb-1"
+            : "rounded-2xl bg-card surface-flat"),
+        menu.open ? "overflow-visible z-10" : !embeddedHref && "overflow-hidden"
       )}
     >
       {/* Padding and gaps in px, so larger text does not take the room
           its own words need. */}
-      <div className="p-[16px] space-y-2">
+      <div
+        className={cn(
+          "@container space-y-2",
+          embeddedHref
+            ? "px-[16px] pt-[12px]"
+            : spaceContext
+              ? "pt-3 pb-4"
+              : "p-[16px]"
+        )}
+      >
         {/* The picture gives its room to the name and the time under 10em
             of card (2× text on the phone), where beside it and the menu
             "Pinned" had a column too narrow for the word. The badge wraps
             under the name rather than off the card. */}
-        <div className="@container flex items-center gap-[10px]">
+        <div className="flex items-center gap-[10px]">
           <ProfileLink
             uid={!post.official ? post.authorId : null}
             ariaLabel={`View ${post.authorName}’s profile`}
@@ -360,21 +387,7 @@ export default function SpacePostCard({
                 </span>
               )}
             </div>
-            {/* Pinned and Edited ride the time line, not the name row:
-                beside the name and the Team badge Pinned squeezed the name
-                to "Tropos T…". */}
-            <p className="text-micro text-muted-foreground">
-              {[
-                (post.createdAt as Timestamp)?.toDate
-                  ? getTimeAgo((post.createdAt as Timestamp).toDate())
-                  : "",
-                post.editedAt ? "Edited" : "",
-                post.pinned ? "Pinned" : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            {spaceContext}
+            {!spaceContext && postTime}
           </div>
           {uid && (
             <div className="relative">
@@ -464,40 +477,63 @@ export default function SpacePostCard({
             </div>
           )}
         </div>
-
-        {post.title && (
-          <p className="text-sm font-bold text-foreground">{post.title}</p>
+        {/* Keep the avatar and menu lined up with the name even when the
+            Space link wraps. The link and the time share the second line. */}
+        {spaceContext && (
+          <div className="-mt-[12px] flex flex-wrap items-baseline gap-x-2 gap-y-1 pl-[46px] pr-11 @max-[10em]:mt-0 @max-[10em]:px-0">
+            {postTime}
+            {spaceContext}
+          </div>
         )}
-        <p className="text-sm text-foreground/90 leading-snug whitespace-pre-wrap">
-          {post.body}
-        </p>
 
-        {/* PR4 photo slice renders here when photoUrl is present. */}
-        {post.photoUrl && (
-          <img
-            src={post.photoUrl}
-            alt=""
-            loading="lazy"
-            className="w-full max-h-80 object-cover rounded-xl"
-          />
+        {embeddedHref ? (
+          <Link to={embeddedHref} className="block space-y-2">
+            {words}
+          </Link>
+        ) : (
+          words
         )}
       </div>
-      {attachedSession}
-      <div className="px-[16px] pb-[16px]">
+      {!embeddedHref
+        ? attachedSession
+        : activity &&
+          (isRunAttach || isLiftAttach) && (
+            <Link
+              to={embeddedHref}
+              tabIndex={-1}
+              className="block px-[16px] pt-[8px]"
+            >
+              <SpaceSessionLead activity={activity} />
+            </Link>
+          )}
+      <div
+        className={
+          embeddedHref
+            ? "px-[16px] pt-[8px] pb-[12px]"
+            : spaceContext
+              ? undefined
+              : "px-[16px] pb-[16px]"
+        }
+      >
         {/* Engagement row. SOC-P2c: the hand is a real toggle when the
             page supplies onToggleLike (props for the post — the same
             grammar as the feed's ActivityCard); the count is the stored
             server-owned value plus this session's optimistic delta.
             Comment counts open the comment sheet via onOpenComments
             (P2g shipped them — this line used to call them a later slice);
-            zero comment counts render nothing rather than dead chrome. */}
+            the joined feed names both actions even before the first response. */}
         {(() => {
           const displayLikeCount = Math.max(
             0,
             (post.likeCount ?? 0) + likeDelta
           );
           return (
-            <div className="flex items-center gap-4 pt-1 text-muted-foreground">
+            <div
+              className={cn(
+                "flex items-center gap-4 pt-1 text-muted-foreground",
+                spaceContext && "flex-wrap gap-y-0"
+              )}
+            >
               {onToggleLike ? (
                 <button
                   type="button"
@@ -515,7 +551,9 @@ export default function SpacePostCard({
                   }
                   aria-pressed={liked}
                   className={cn(
-                    "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
+                    spaceContext
+                      ? "flex items-center gap-1.5 text-sm font-medium text-foreground min-h-[44px] min-w-[44px]"
+                      : "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
                     PRESS_ROUND,
                     liked && "text-foreground"
                   )}
@@ -530,6 +568,8 @@ export default function SpacePostCard({
                       value={displayLikeCount}
                       formatted={String(displayLikeCount)}
                     />
+                  ) : spaceContext ? (
+                    "Props"
                   ) : (
                     ""
                   )}
@@ -547,6 +587,11 @@ export default function SpacePostCard({
                   0,
                   (post.commentCount ?? 0) + commentDelta
                 );
+                const noneYet = embeddedHref
+                  ? "Reply"
+                  : spaceContext
+                    ? "Comment"
+                    : "";
                 return onOpenComments ? (
                   <button
                     type="button"
@@ -554,15 +599,17 @@ export default function SpacePostCard({
                     aria-label={
                       displayCommentCount > 0
                         ? `${displayCommentCount} ${displayCommentCount === 1 ? "comment" : "comments"}`
-                        : "Comments"
+                        : noneYet || "Comments"
                     }
                     className={cn(
-                      "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
+                      spaceContext
+                        ? "flex items-center gap-1.5 text-sm font-medium text-foreground min-h-[44px] min-w-[44px]"
+                        : "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
                       PRESS_ROUND
                     )}
                   >
                     <MessageCircle className="size-4" aria-hidden />
-                    {displayCommentCount > 0 ? displayCommentCount : ""}
+                    {displayCommentCount > 0 ? displayCommentCount : noneYet}
                   </button>
                 ) : (
                   displayCommentCount > 0 && (
@@ -573,6 +620,7 @@ export default function SpacePostCard({
                   )
                 );
               })()}
+              {openPost}
             </div>
           );
         })()}

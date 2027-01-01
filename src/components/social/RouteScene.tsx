@@ -20,6 +20,7 @@ import {
   ROUTE_BESIDE_VIEWBOX,
   ROUTE_SCENE_VIEWBOX,
   routeSceneGeometry,
+  type RouteLayout,
 } from "@/lib/routeSceneGeometry";
 import { dataColour } from "../../lib/theme";
 
@@ -28,21 +29,20 @@ const CORAL = dataColour("running");
 
 export default function RouteScene({
   preview,
-  beside = false,
+  layout = "band",
   footer,
 }: {
   preview: RouteCoordinate[];
-  /** Beside the card's figure: the route in its own proportions, at the
-   *  right of the box, without the soft halo a wide band needs. */
-  beside?: boolean;
+  layout?: RouteLayout;
   /** What the card says beside the art, in a row under the drawing. */
   footer?: ReactNode;
 }) {
-  const { paths, start, finish } = routeSceneGeometry(preview, beside);
-  const box = beside ? ROUTE_BESIDE_VIEWBOX : ROUTE_SCENE_VIEWBOX;
+  const proportional = layout !== "band";
+  const { paths, start, finish } = routeSceneGeometry(preview, layout);
+  const box = proportional ? ROUTE_BESIDE_VIEWBOX : ROUTE_SCENE_VIEWBOX;
   const [sx, sy] = start;
   const [fx, fy] = finish;
-  const layers: { w: number; o: number }[] = beside
+  const layers: { w: number; o: number }[] = proportional
     ? [{ w: 3, o: 1 }]
     : [
         { w: 7, o: 0.16 },
@@ -57,7 +57,9 @@ export default function RouteScene({
         <svg
           viewBox={`0 0 ${box.width} ${box.height}`}
           className="absolute inset-0 size-full"
-          preserveAspectRatio={beside ? "xMaxYMax meet" : "xMidYMid meet"}
+          preserveAspectRatio={
+            layout === "beside" ? "xMaxYMax meet" : "xMidYMid meet"
+          }
           role="img"
           aria-label="Run route map"
         >

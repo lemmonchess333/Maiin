@@ -618,7 +618,7 @@ function ActivityCard({
         )}
         {routePreview && (
           <div className="h-[96px] min-w-0 flex-1 @max-[16em]:flex-none">
-            <RouteScene preview={routePreview} beside />
+            <RouteScene preview={routePreview} layout="beside" />
           </div>
         )}
       </div>

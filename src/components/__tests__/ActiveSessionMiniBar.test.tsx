@@ -337,6 +337,24 @@ describe("ActiveSessionMiniBar", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
+  it("says Finish once every set is done, as Home and Train do", async () => {
+    seedFirestore({ [PLAN]: plan() });
+    const draft = keptDay(plan(), 0);
+    mockInFlight.drafts = [
+      {
+        ...draft,
+        setLogs: draft.setLogs.map((sets) =>
+          sets.map((set) => ({ ...set, completed: true }))
+        ),
+      },
+    ];
+    renderBar("/food");
+    const link = await screen.findByRole("link", { name: /Upper A/i });
+    expect(link).toHaveTextContent("4/4 sets");
+    expect(link).toHaveTextContent("Finish");
+    expect(link).not.toHaveTextContent("Resume");
+  });
+
   it("shows a resume bar with set-completion hairline for an active programme workout draft", async () => {
     seedFirestore({ [PLAN]: plan() });
     mockInFlight.drafts = [keptDay(plan(), 0)];

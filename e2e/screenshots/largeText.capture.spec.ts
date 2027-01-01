@@ -937,6 +937,11 @@ test.describe("large text", () => {
       await ready(page, page.getByText("Maya Chen").first());
       await measure(page, "social-feed", width, found, wholeSources);
 
+      // The two Spaces the seeded user is in, then the ones to join.
+      await page.goto("social?tab=feed&feed=communities");
+      await ready(page, page.getByRole("link", { name: /^Open Women/ }));
+      await measure(page, "social-feed-spaces", width, found, wholeSources);
+
       // A Space the seeded user has joined, with posts in it.
       await page.goto("space/womens-running");
       await ready(

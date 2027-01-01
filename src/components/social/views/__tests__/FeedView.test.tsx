@@ -1,11 +1,18 @@
 /** Feed source navigation, joined-Space engagement, and empty states. */
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import {
+  render,
+  screen,
+  cleanup,
+  fireEvent,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { MutableRefObject } from "react";
 import FeedView from "../FeedView";
 import { writeString, remove } from "@/lib/localStore";
 import { socialPreferenceKey } from "@/lib/socialPreferenceKeys";
+import { SPACE_DEFS, spaceDef } from "@/features/spaces/spaceDefs";
 
 const emptyFeed = {
   items: [] as unknown[],
@@ -32,9 +39,9 @@ const post = (id: string) => ({
   summary: "",
   createdAt: null,
 });
-const joinedSpacePost = (authorId = "member-1") => ({
+const joinedSpacePost = (authorId = "member-1", postId = "post-1") => ({
   spaceId: "runners",
-  postId: "post-1",
+  postId,
   post: {
     authorId,
     authorName: "Priya S.",
@@ -82,10 +89,22 @@ vi.mock("@/lib/auth", () => ({
    the sub-tab's composition can be pinned without Firestore. */
 const mockCommunitiesFeed = vi.fn();
 const mockToggleSpaceLike = vi.fn(async () => {});
+/** The stream as the hook hands it back, read and holding `items`. */
+const stream = (items: unknown[] = [], refresh = vi.fn(async () => {})) => ({
+  items,
+  unread: [],
+  more: [],
+  readCount: 1,
+  loaded: true,
+  loading: false,
+  refresh,
+  edit: vi.fn(),
+  remove: vi.fn(),
+});
 /** Runners joined, Lifters not; a test may change it before rendering. */
 const JOINED_RUNNERS = [
-  { def: { id: "runners" }, joined: true, memberCount: 3 },
-  { def: { id: "lifters" }, joined: false, memberCount: 2 },
+  { def: spaceDef("runners"), joined: true, memberCount: null },
+  { def: spaceDef("lifters"), joined: false, memberCount: null },
 ];
 const directory = vi.hoisted(() => ({
   entries: [] as unknown[],
@@ -107,6 +126,11 @@ vi.mock("@/features/spaces/useCommunitiesFeed", () => ({
     return mockCommunitiesFeed();
   },
 }));
+/* Who trained today is read and worded in its own suites. */
+const refreshToday = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/features/spaces/useSpacesToday", () => ({
+  useSpacesToday: () => ({ today: {}, loaded: true, refresh: refreshToday }),
+}));
 vi.mock("@/features/spaces/useSpacePostLikes", () => ({
   useSpacePostLikes: () => ({
     liked: new Set<string>(),
@@ -121,16 +145,21 @@ vi.mock("@/features/spaces/SpacePostCard", () => ({
     onOpenComments,
     commentDelta,
     spaceContext,
+    embeddedHref,
+    openPost,
   }: {
     postId: string;
     onToggleLike?: () => void;
     onOpenComments?: () => void;
     commentDelta: number;
     spaceContext?: React.ReactNode;
+    embeddedHref?: string;
+    openPost?: React.ReactNode;
   }) => (
     <div data-testid="space-post" data-comment-delta={commentDelta}>
-      {postId}
+      {embeddedHref ? <a href={embeddedHref}>{postId}</a> : postId}
       {spaceContext}
+      {openPost}
       {onToggleLike && <button onClick={onToggleLike}>Give props</button>}
       {onOpenComments && <button onClick={onOpenComments}>Comments</button>}
     </div>
@@ -221,13 +250,7 @@ beforeEach(() => {
   social.people = [];
   social.suggestionsActive = [];
   mockGetPersonalTrajectory.mockResolvedValue(trajectory(2));
-  mockCommunitiesFeed.mockReturnValue({
-    items: [],
-    loaded: true,
-    loading: false,
-    refresh: vi.fn(async () => {}),
-    remove: vi.fn(),
-  });
+  mockCommunitiesFeed.mockReturnValue(stream());
 });
 
 /** Minimal PersonalTrajectory fixture — sessions drive the zero-week branch. */
@@ -758,7 +781,7 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
   });
 
   it("is offered to someone in no Space, from their first day (App1 Q6)", () => {
-    directory.entries = [{ def: { id: "lifters" }, joined: false }];
+    directory.entries = [{ def: spaceDef("lifters"), joined: false }];
     const { selectFeedSubTab } = setup({ feedSubTab: "communities" });
     expect(screen.getByRole("radio", { name: "Spaces" })).toHaveAttribute(
       "aria-checked",
@@ -775,35 +798,37 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
   });
 
   it.each([0, 3])(
-    "renders joined-space posts with %i follows",
+    "draws the joined Space's newest post in its card and the next under it, with %i follows",
     (followingCount) => {
-      mockCommunitiesFeed.mockReturnValue({
-        items: [joinedSpacePost()],
-        loaded: true,
-        loading: false,
-        refresh: vi.fn(async () => {}),
-        remove: vi.fn(),
-      });
+      mockCommunitiesFeed.mockReturnValue(
+        stream([joinedSpacePost(), joinedSpacePost("member-2", "post-2")])
+      );
       setup({ feedSubTab: "communities", followingCount });
-      expect(screen.getByTestId("space-post")).toHaveTextContent("post-1");
-      expect(screen.getByRole("link", { name: "Runners" })).toHaveAttribute(
+      const card = within(screen.getByRole("region", { name: "Runners" }));
+      expect(card.getByRole("link", { name: "post-1" })).toHaveAttribute(
+        "href",
+        "/space/runners/post/post-1"
+      );
+      expect(card.getByRole("link", { name: "Open Runners" })).toHaveAttribute(
+        "href",
+        "/space/runners"
+      );
+      const rest = within(
+        screen.getByRole("region", { name: "More from your Spaces" })
+      );
+      expect(rest.getByTestId("space-post")).toHaveTextContent("post-2");
+      expect(rest.getByRole("link", { name: "Runners" })).toHaveAttribute(
         "href",
         "/space/runners"
       );
       expect(
-        screen.getByRole("link", { name: "Open post in Runners" })
-      ).toHaveAttribute("href", "/space/runners/post/post-1");
+        rest.getByRole("link", { name: "Open post in Runners" })
+      ).toHaveAttribute("href", "/space/runners/post/post-2");
     }
   );
 
   it("lets a reader give props and comment without leaving Feed", () => {
-    mockCommunitiesFeed.mockReturnValue({
-      items: [joinedSpacePost()],
-      loaded: true,
-      loading: false,
-      refresh: vi.fn(async () => {}),
-      remove: vi.fn(),
-    });
+    mockCommunitiesFeed.mockReturnValue(stream([joinedSpacePost()]));
     setup({ feedSubTab: "communities" });
     fireEvent.click(screen.getByRole("button", { name: "Give props" }));
     expect(mockToggleSpaceLike).toHaveBeenCalledWith("post-1");
@@ -820,19 +845,13 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
   });
 
   it("holds Space posts until blocks load, then hides blocked authors", () => {
-    mockCommunitiesFeed.mockReturnValue({
-      items: [joinedSpacePost()],
-      loaded: true,
-      loading: false,
-      refresh: vi.fn(async () => {}),
-      remove: vi.fn(),
-    });
+    mockCommunitiesFeed.mockReturnValue(stream([joinedSpacePost()]));
     const { rerender } = setup({
       feedSubTab: "communities",
       blockedReady: false,
     });
     expect(screen.queryByTestId("space-post")).toBeNull();
-    expect(screen.queryByText("Your spaces are quiet right now")).toBeNull();
+    expect(screen.queryByText(/No posts yet/)).toBeNull();
     rerender({
       feedSubTab: "communities",
       blockedReady: true,
@@ -842,48 +861,43 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
   });
 
   it("never renders a cached post from a Space this account has not joined", () => {
-    mockCommunitiesFeed.mockReturnValue({
-      items: [joinedSpacePost()],
-      loaded: true,
-      loading: false,
-      refresh: vi.fn(async () => {}),
-      remove: vi.fn(),
-    });
-    directory.entries = [{ def: { id: "runners" }, joined: false }];
+    mockCommunitiesFeed.mockReturnValue(stream([joinedSpacePost()]));
+    directory.entries = [{ def: spaceDef("runners"), joined: false }];
     setup({ feedSubTab: "communities" });
     expect(screen.queryByTestId("space-post")).toBeNull();
     expect(
-      screen.getByText("Join a space to fill this feed")
+      screen.getByRole("heading", { name: "Join a Space" })
     ).toBeInTheDocument();
   });
 
-  it("empty stream shows the honest join prompt, never a blank column", () => {
+  it("a joined Space nobody has posted in says so in its card, never a blank column", () => {
     setup({ feedSubTab: "communities" });
     expect(
-      screen.getByText(/your spaces are quiet right now/i)
+      within(screen.getByRole("region", { name: "Runners" })).getByText(
+        "No posts yet. Share a session or ask a question."
+      )
     ).toBeInTheDocument();
   });
 
-  it("with no space joined, the empty stream asks you to join one", () => {
-    directory.entries = [
-      { def: { id: "runners" }, joined: false, memberCount: 3 },
-    ];
+  it("with no space joined, offers the Spaces to join", () => {
+    directory.entries = [{ def: spaceDef("runners"), joined: false }];
     const { openTogether } = setup({ feedSubTab: "communities" });
-    expect(
-      screen.getByText("Join a space to fill this feed")
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/your spaces are quiet right now/i)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Browse spaces" }));
+    expect(screen.getByRole("link", { name: /^Runners/ })).toHaveAttribute(
+      "href",
+      "/space/runners"
+    );
+    expect(screen.queryByText(/No posts yet/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Browse all" }));
     expect(openTogether).toHaveBeenCalled();
   });
 
   it("with the joined Spaces unread, says so and reads them again", () => {
     // On a phone just signed in with poor signal this asked a member of
     // Runners to join a Space.
-    directory.entries = [{ def: { id: "runners" }, joined: false }];
+    directory.entries = [{ def: spaceDef("runners"), joined: false }];
     directory.failed = true;
     const { refreshRef } = setup({ feedSubTab: "communities" });
-    expect(screen.queryByText("Join a space to fill this feed")).toBeNull();
+    expect(screen.queryByText("Join a Space")).toBeNull();
     expect(
       screen.getByText("Couldn’t load posts from your Spaces")
     ).toBeInTheDocument();
@@ -895,30 +909,26 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
   });
 
   it("discloses the bounded stream when someone joined more than six Spaces", () => {
-    directory.entries = Array.from({ length: 7 }, (_, i) => ({
-      def: { id: `space-${i}` },
+    directory.entries = SPACE_DEFS.slice(0, 7).map((def) => ({
+      def,
       joined: true,
     }));
     const { openTogether } = setup({ feedSubTab: "communities" });
     const browseAll = screen.getByRole("button", { name: "Browse all" });
     expect(browseAll.parentElement).toHaveTextContent(
-      /Showing posts from 6 of your 7 Spaces/
+      /Showing 6 of your 7 Spaces/
     );
     fireEvent.click(browseAll);
     expect(openTogether).toHaveBeenCalled();
   });
 
-  it("pull-to-refresh refreshes My communities while it is the source shown", () => {
-    const communitiesRefresh = vi.fn(async () => {});
-    mockCommunitiesFeed.mockReturnValue({
-      items: [],
-      loaded: true,
-      loading: false,
-      refresh: communitiesRefresh,
-      remove: vi.fn(),
-    });
+  it("pull-to-refresh reads the posts and who trained today, while Spaces is the source shown", async () => {
+    const refreshPosts = vi.fn(async () => {});
+    mockCommunitiesFeed.mockReturnValue(stream([], refreshPosts));
     const { refreshRef, rerender } = setup({ feedSubTab: "communities" });
-    expect(refreshRef.current).toBe(communitiesRefresh);
+    await refreshRef.current?.();
+    expect(refreshPosts).toHaveBeenCalledTimes(1);
+    expect(refreshToday).toHaveBeenCalledTimes(1);
     rerender({ feedSubTab: "explore" });
     expect(refreshRef.current).toBe(emptyFeed.refresh);
   });
