@@ -1,7 +1,10 @@
 """Offline checks for the launch screenshot check in ios-native-compile.yml."""
 
+import os
 import struct
+import subprocess
 import tempfile
+import textwrap
 from pathlib import Path
 import unittest
 import zlib
@@ -127,6 +130,160 @@ class LaunchScreenshotTests(unittest.TestCase):
             missing = Path(tmp) / "missing.png"
             self.assertEqual(verifier.main(["--screenshot", str(garbled)]), 2)
             self.assertEqual(verifier.main(["--screenshot", str(missing)]), 2)
+
+
+ROOT = Path(__file__).resolve().parent.parent
+PHONE_STEP = "Launch the standard build on a simulator"
+DUO_STEP = "Launch the standard build on the iPhone Duo simulator"
+
+# A stand-in for Xcode's simulator. Each display's looks are read from
+# $LOOKS/<display>, one word a screenshot, the last one repeated.
+XCRUN = r"""#!/bin/bash
+case "$*" in
+  *--show-sdk-version*) echo 27.1 ;;
+  *"list devicetypes"*) echo '{"devicetypes":[{"name":"iPhone Duo","identifier":"duo"}]}' ;;
+  *"list devices"*json*)
+    echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-1":['
+    echo '{"name":"iPhone 18","udid":"PHONE","deviceTypeIdentifier":"phone"},'
+    echo '{"name":"iPhone Duo","udid":"DUO","deviceTypeIdentifier":"duo"}]}}' ;;
+  *"list devices"*) echo "PHONE DUO" ;;
+  *" launch "*) echo "com.tropos.app: $APP_PID" ;;
+  *" log show "*) echo "a line of the app's log" ;;
+  *"DUO screenshot --display="*)
+    look "${5#--display=}" "$6" ;;
+  *"DUO screenshot "*)
+    echo "--display=3 LCD-1 (primary-1) 2007x2853"
+    echo "--display=1 LCD (primary) 1398x2034"
+    exit 1 ;;
+  *"PHONE screenshot "*) look phone "$5" ;;
+esac
+"""
+# The step's own clock moves by what it waits, and by what a look costs.
+CLOCK = r"""
+sleep() { echo "$1" >> "$WAITED"; SECONDS=$((SECONDS + $1)); }
+python3() {
+  local code=0
+  command python3 "$@" || code=$?
+  if [ "$1" = scripts/verify_ios_launch.py ]; then SECONDS=$((SECONDS + LOOK_TAKES)); fi
+  return "$code"
+}
+"""
+LOOK = r"""#!/bin/bash
+read -r -a looks < "$LOOKS/$1"
+cp "$LOOKS/${looks[0]}.png" "$2"
+if [ "${#looks[@]}" -gt 1 ]; then echo "${looks[@]:1}" > "$LOOKS/$1"; fi
+"""
+
+
+def step_script(name):
+    """The bash of one step of ios-native-compile.yml, as the runner gets it."""
+    workflow = (ROOT / ".github/workflows/ios-native-compile.yml").read_text()
+    step = workflow.split(f"      - name: {name}\n", 1)[1]
+    body = step.split("        run: |\n", 1)[1].split("\n      - ", 1)[0]
+    return textwrap.dedent(body)
+
+
+class LaunchStepTests(unittest.TestCase):
+    """The workflow's two launch steps, run with a stand-in simulator."""
+
+    def launch(self, step, running=True, look_takes=0, **looks):
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir, shots = Path(tmp) / "bin", Path(tmp) / "looks"
+            bin_dir.mkdir()
+            shots.mkdir()
+            waited = Path(tmp) / "waited"
+            for name, body in {
+                "xcrun": XCRUN,
+                "look": LOOK,
+                "plutil": "#!/bin/bash\n",
+            }.items():
+                (bin_dir / name).write_text(body)
+                (bin_dir / name).chmod(0o755)
+            (shots / "white.png").write_bytes(png(40, 80, WHITE))
+            (shots / "black.png").write_bytes(png(40, 80, (0, 0, 0, 255)))
+            (shots / "drawn.png").write_bytes(png(40, 80, PAGE, mark=(12, 30, 16, WHITE)))
+            (shots / "garbled.png").write_bytes(b"not a png")
+            for display, seen in looks.items():
+                (shots / {"outer": "1", "inner": "3"}.get(display, display)).write_text(seen + "\n")
+            pid = os.getpid()
+            if not running:
+                gone = subprocess.Popen(["true"])
+                gone.wait()
+                pid = gone.pid
+            done = subprocess.run(
+                ["bash", "-e", "-c", CLOCK + step_script(step)],
+                cwd=ROOT,
+                env={
+                    **os.environ,
+                    "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                    "RUNNER_TEMP": tmp,
+                    "GITHUB_STEP_SUMMARY": str(Path(tmp) / "summary"),
+                    "APP_PID": str(pid),
+                    "LOOKS": str(shots),
+                    "WAITED": str(waited),
+                    "LOOK_TAKES": str(look_takes),
+                },
+                capture_output=True,
+                text=True,
+            )
+            waits = [int(w) for w in waited.read_text().split()]
+            return done.returncode, done.stdout + done.stderr, waits
+
+    def test_both_launches_run_under_the_clock(self):
+        # It is the clock, too, that switches the simulator off after them.
+        workflow = (ROOT / ".github/workflows/ios-native-compile.yml").read_text()
+        for step in (PHONE_STEP, DUO_STEP):
+            self.assertIn(
+                f"- name: {step}\n"
+                "        shell: python3 scripts/verify_simulator_step.py --minutes 20 {0}\n",
+                workflow,
+            )
+
+    def test_an_app_that_has_drawn_passes_at_the_first_look(self):
+        code, said, waits = self.launch(PHONE_STEP, phone="drawn")
+        self.assertEqual((code, waits), (0, [25]), said)
+
+    def test_a_page_still_loading_is_looked_at_again(self):
+        # 1 January 2027: the one look, 25 s after the launch, was 45 s early.
+        code, said, waits = self.launch(PHONE_STEP, phone="white white white drawn")
+        self.assertEqual((code, waits), (0, [25, 15, 15, 15]), said)
+
+    def test_a_screen_that_never_draws_fails_after_four_minutes(self):
+        code, said, waits = self.launch(PHONE_STEP, phone="black")
+        self.assertEqual((code, sum(waits)), (1, 250), said)
+        self.assertIn("a line of the app's log", said)
+
+    def test_slow_looks_are_held_to_the_same_four_minutes(self):
+        # One look took the busy Mac over a minute: seventeen of them, by
+        # count, would have been half an hour.
+        code, said, waits = self.launch(PHONE_STEP, look_takes=100, phone="white")
+        self.assertEqual((code, waits), (1, [25, 15, 15]), said)
+        code, said, waits = self.launch(PHONE_STEP, look_takes=100, phone="white white drawn")
+        self.assertEqual((code, waits), (0, [25, 15, 15]), said)
+
+    def test_an_app_that_has_stopped_fails_at_once(self):
+        code, said, waits = self.launch(PHONE_STEP, running=False, phone="white")
+        self.assertEqual((code, waits), (1, [25]), said)
+        self.assertIn("no longer running", said)
+
+    def test_a_shot_it_cannot_read_is_not_waited_on(self):
+        code, said, waits = self.launch(PHONE_STEP, phone="garbled")
+        self.assertEqual((code, waits), (1, [25]), said)
+
+    def test_the_duo_waits_for_the_display_that_was_showing(self):
+        # Its first look is the home screen, before the launch.
+        code, said, waits = self.launch(DUO_STEP, outer="drawn white white drawn", inner="black")
+        self.assertEqual((code, waits), (0, [10, 25, 15, 15]), said)
+
+    def test_the_duo_fails_a_display_that_never_shows_the_app(self):
+        code, said, waits = self.launch(DUO_STEP, outer="drawn black", inner="black")
+        self.assertEqual((code, sum(waits)), (1, 10 + 250), said)
+        self.assertIn("not drawing on the iPhone Duo's outer display", said)
+
+    def test_the_duo_fails_an_app_that_has_stopped_at_once(self):
+        code, said, waits = self.launch(DUO_STEP, running=False, outer="drawn", inner="black")
+        self.assertEqual((code, waits), (1, [10, 25]), said)
+        self.assertIn("no longer running", said)
 
 
 if __name__ == "__main__":

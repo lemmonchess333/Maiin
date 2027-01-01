@@ -356,23 +356,28 @@ text; the pilot one embedded Watch app, both gates on and the expanded text.
 It uses a synthetic Firebase plist and placeholder web Firebase settings
 (without an API key the web app never mounts), and signs neither app. It
 launches the standard build once on a simulator (iPhone, the image's newest
-iOS) and fails if the app is not running and drawing 25 seconds later
-(`scripts/verify_ios_launch.py`): the app uses the UIScene life cycle
-(`ios/App/App/SceneDelegate.swift`, required of iOS 27 SDK builds, see
-`docs/ios/iphone-duo.md`), and a scene wired wrongly launches to a black
-screen that a compile cannot see. A dark launch is named by its colour (black
-is no window; the page's colour is a web app that did not mount) and the
-app's log is printed. The screenshot is kept as the run's
-`ios-simulator-launch` artifact. That phone is never the iPhone Duo, whose
-two displays make a screenshot name one. The Duo gets a launch of its own
-(Xcode 27.1 carries its simulator): each display is shot before the launch
-and 25 seconds after it, the app has to be running, and the display that
-showed the home screen has to show the app (a folded-away display stays
-dark). The job summary has the table, and the screenshots are the
-`ios-simulator-duo` artifact. The step fails by name if a later image's
-Xcode has no Duo. Nothing else is exercised. A green compile
-is required before this gate is considered ready for the signed TestFlight
-and paired-device checks below.
+iOS) and fails if the app is not running and drawing
+(`scripts/verify_ios_launch.py`). It looks 25 seconds after the launch,
+and while the screen is blank it looks again until four minutes have
+passed, since a busy Mac can still be loading the page. The app uses the
+UIScene life cycle (`ios/App/App/SceneDelegate.swift`, required of iOS
+27 SDK builds, see `docs/ios/iphone-duo.md`), and a scene wired wrongly
+launches to a black screen that a compile cannot see. A dark launch is
+named by its colour (black is no window; the page's colour is a web app
+that did not mount) and the app's log is printed. The screenshot is kept
+as the run's `ios-simulator-launch` artifact. That phone is never the
+iPhone Duo, whose two displays make a screenshot name one. The Duo gets
+a launch of its own (Xcode 27.1 carries its simulator): each display is
+shot before the launch and after it, with the same wait, the app has to
+be running, and the display that showed the home screen has to show the
+app (a folded-away display stays dark). The job summary has the table,
+and the screenshots are the `ios-simulator-duo` artifact. The step fails
+by name if a later image's Xcode has no Duo. Both launches run under
+`scripts/verify_simulator_step.py`: 20 minutes each, the simulator
+cleared away afterwards (by force if it will not switch off), and one
+more try for a launch that hung, never for one that failed. Nothing else
+is exercised. A green compile is required before this gate is considered
+ready for the signed TestFlight and paired-device checks below.
 
 The TestFlight workflow runs the same checks on the archive and on the
 exported IPA, and for a pilot also checks that the Watch app is signed
