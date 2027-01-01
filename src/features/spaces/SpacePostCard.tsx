@@ -10,6 +10,7 @@
  */
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { doc, type Timestamp } from "firebase/firestore";
 import {
   Ban,
@@ -46,6 +47,7 @@ import type { SpacePostDoc } from "./spaceTypes";
 import type { SpacePostEdited } from "./publishSpacePost";
 import SpaceWorkoutSummary from "./SpaceWorkoutSummary";
 import SpacePostComposer from "./SpacePostComposer";
+import SpaceSessionLead from "./SpaceSessionLead";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
 import { deleteDocGuarded } from "@/lib/firestoreWrite";
@@ -65,6 +67,7 @@ export default function SpacePostCard({
   commentDelta = 0,
   onOpenComments,
   spaceContext,
+  embeddedHref,
   openPost,
   headingLevel = 2,
 }: {
@@ -88,6 +91,10 @@ export default function SpacePostCard({
   onOpenComments?: () => void;
   /** In the joined feed, the Space link below the author. */
   spaceContext?: ReactNode;
+  /** The post's own page, given when the post is drawn inside its Space's
+   *  card on the Feed: it then has no card of its own, and its words and
+   *  its session open that page. */
+  embeddedHref?: string;
   openPost?: ReactNode;
   /** The author's name is the post's heading, one step under the heading
    *  the post comes after. */
@@ -274,15 +281,49 @@ export default function SpacePostCard({
     </p>
   );
 
+  const words = (
+    <>
+      {post.title && (
+        <p
+          className={cn(
+            "font-bold break-words",
+            spaceContext ? "text-h3" : "text-sm text-foreground"
+          )}
+        >
+          {post.title}
+        </p>
+      )}
+      <p
+        className={cn(
+          "break-words whitespace-pre-wrap",
+          spaceContext ? "text-body" : "text-sm text-foreground/90 leading-snug"
+        )}
+      >
+        {post.body}
+      </p>
+
+      {/* PR4 photo slice renders here when photoUrl is present. */}
+      {post.photoUrl && (
+        <img
+          src={post.photoUrl}
+          alt=""
+          loading="lazy"
+          className="w-full max-h-80 object-cover rounded-xl"
+        />
+      )}
+    </>
+  );
+
   return (
     <article
       aria-labelledby={nameId}
       className={cn(
         "relative touch-manipulation",
-        spaceContext
-          ? "border-b border-border/50 pb-1"
-          : "rounded-2xl bg-card surface-flat",
-        menu.open ? "overflow-visible z-10" : "overflow-hidden"
+        !embeddedHref &&
+          (spaceContext
+            ? "border-b border-border/50 pb-1"
+            : "rounded-2xl bg-card surface-flat"),
+        menu.open ? "overflow-visible z-10" : !embeddedHref && "overflow-hidden"
       )}
     >
       {/* Padding and gaps in px, so larger text does not take the room
@@ -290,7 +331,11 @@ export default function SpacePostCard({
       <div
         className={cn(
           "@container space-y-2",
-          spaceContext ? "pt-3 pb-4" : "p-[16px]"
+          embeddedHref
+            ? "px-[16px] pt-[12px]"
+            : spaceContext
+              ? "pt-3 pb-4"
+              : "p-[16px]"
         )}
       >
         {/* The picture gives its room to the name and the time under 10em
@@ -441,39 +486,35 @@ export default function SpacePostCard({
           </div>
         )}
 
-        {post.title && (
-          <p
-            className={
-              spaceContext
-                ? "text-h3 font-bold break-words"
-                : "text-sm font-bold text-foreground"
-            }
-          >
-            {post.title}
-          </p>
-        )}
-        <p
-          className={
-            spaceContext
-              ? "text-body break-words whitespace-pre-wrap"
-              : "text-sm text-foreground/90 leading-snug whitespace-pre-wrap"
-          }
-        >
-          {post.body}
-        </p>
-
-        {/* PR4 photo slice renders here when photoUrl is present. */}
-        {post.photoUrl && (
-          <img
-            src={post.photoUrl}
-            alt=""
-            loading="lazy"
-            className="w-full max-h-80 object-cover rounded-xl"
-          />
+        {embeddedHref ? (
+          <Link to={embeddedHref} className="block space-y-2">
+            {words}
+          </Link>
+        ) : (
+          words
         )}
       </div>
-      {attachedSession}
-      <div className={spaceContext ? undefined : "px-[16px] pb-[16px]"}>
+      {!embeddedHref
+        ? attachedSession
+        : activity &&
+          (isRunAttach || isLiftAttach) && (
+            <Link
+              to={embeddedHref}
+              tabIndex={-1}
+              className="block px-[16px] pt-[8px]"
+            >
+              <SpaceSessionLead activity={activity} />
+            </Link>
+          )}
+      <div
+        className={
+          embeddedHref
+            ? "px-[16px] pt-[8px] pb-[12px]"
+            : spaceContext
+              ? undefined
+              : "px-[16px] pb-[16px]"
+        }
+      >
         {/* Engagement row. SOC-P2c: the hand is a real toggle when the
             page supplies onToggleLike (props for the post — the same
             grammar as the feed's ActivityCard); the count is the stored
@@ -546,6 +587,11 @@ export default function SpacePostCard({
                   0,
                   (post.commentCount ?? 0) + commentDelta
                 );
+                const noneYet = embeddedHref
+                  ? "Reply"
+                  : spaceContext
+                    ? "Comment"
+                    : "";
                 return onOpenComments ? (
                   <button
                     type="button"
@@ -553,7 +599,7 @@ export default function SpacePostCard({
                     aria-label={
                       displayCommentCount > 0
                         ? `${displayCommentCount} ${displayCommentCount === 1 ? "comment" : "comments"}`
-                        : "Comments"
+                        : noneYet || "Comments"
                     }
                     className={cn(
                       spaceContext
@@ -563,11 +609,7 @@ export default function SpacePostCard({
                     )}
                   >
                     <MessageCircle className="size-4" aria-hidden />
-                    {displayCommentCount > 0
-                      ? displayCommentCount
-                      : spaceContext
-                        ? "Comment"
-                        : ""}
+                    {displayCommentCount > 0 ? displayCommentCount : noneYet}
                   </button>
                 ) : (
                   displayCommentCount > 0 && (

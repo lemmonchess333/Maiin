@@ -19,10 +19,12 @@ import { Timestamp } from "firebase/firestore";
 import { useCommunitiesFeed } from "../useCommunitiesFeed";
 import {
   deferReads,
+  failNextFirestore,
   releaseAllReads,
   resetFirestore,
   resumeReads,
   seedFirestore,
+  setSnapshotMetadata,
 } from "@/test/firestoreHarness";
 import { __resetFeedSnapshotsForTests } from "@/lib/feedSnapshots";
 
@@ -154,6 +156,87 @@ describe("useCommunitiesFeed", () => {
     await waitFor(() => expect(result.current.items).toHaveLength(2));
     act(() => result.current.remove("runners", "shared-id"));
     expect(keys(result.current.items)).toEqual(["lifters/shared-id"]);
+  });
+});
+
+describe("useCommunitiesFeed — what a card can say about its Space", () => {
+  const BOTH = ["runners", "lifters"];
+
+  it("keeps a quiet Space's old post however busy the others are", async () => {
+    seedFirestore({
+      ...Object.fromEntries(
+        ["runners", "trail-running", "hybrid-training"].flatMap((space) =>
+          Array.from({ length: 10 }, (_, i) => [
+            `spaces/${space}/posts/p${i}`,
+            memberPost("Priya", "Easy run.", i + 1),
+          ])
+        )
+      ),
+      "spaces/lifters/posts/old": memberPost("Jo", "Deadlift PR.", 900),
+    });
+    const { result } = renderHook(() =>
+      useCommunitiesFeed(true, [
+        "runners",
+        "trail-running",
+        "hybrid-training",
+        "lifters",
+      ])
+    );
+    await waitFor(() => expect(result.current.items).toHaveLength(31));
+    expect(keys(result.current.items).at(-1)).toBe("lifters/old");
+    expect(result.current.more).toEqual([
+      "runners",
+      "trail-running",
+      "hybrid-training",
+    ]);
+  });
+
+  it("names the Space whose posts could not be read, and keeps the others'", async () => {
+    seedFirestore({
+      "spaces/runners/posts/p1": memberPost("Priya", "First 10K done.", 2),
+      "spaces/lifters/posts/p1": memberPost("Jo", "Deadlift PR.", 1),
+    });
+    failNextFirestore("getDocs", { path: "spaces/lifters/posts" });
+    const { result } = renderHook(() => useCommunitiesFeed(true, BOTH));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(keys(result.current.items)).toEqual(["runners/p1"]);
+    expect(result.current.unread).toEqual(["lifters"]);
+    expect(result.current.error).toBe(false);
+
+    await act(() => result.current.refresh());
+    expect(result.current.unread).toEqual([]);
+    expect(keys(result.current.items)).toEqual(["lifters/p1", "runners/p1"]);
+
+    // Failing once read, it keeps the posts it had.
+    failNextFirestore("getDocs", { path: "spaces/lifters/posts" });
+    await act(() => result.current.refresh());
+    expect(result.current.unread).toEqual([]);
+    expect(keys(result.current.items)).toEqual(["lifters/p1", "runners/p1"]);
+  });
+
+  it("with no signal, a Space never read on this phone is unread, not empty", async () => {
+    setSnapshotMetadata("spaces/runners/posts", { fromCache: true });
+    setSnapshotMetadata("spaces/lifters/posts", { fromCache: true });
+    const { result } = renderHook(() => useCommunitiesFeed(true, BOTH));
+    await waitFor(() => expect(result.current.error).toBe(true));
+    expect(result.current.items).toEqual([]);
+  });
+
+  it("shows an edited post's new words", async () => {
+    seedFirestore({
+      "spaces/runners/posts/p1": memberPost("Priya", "First 10K done.", 2),
+    });
+    const { result } = renderHook(() => useCommunitiesFeed(true, ["runners"]));
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+    act(() =>
+      result.current.edit("runners", "p1", {
+        body: "First 10K, 58:20.",
+        edited: true,
+      })
+    );
+    const { post } = result.current.items[0];
+    expect(post.body).toBe("First 10K, 58:20.");
+    expect(post.editedAt).toBeDefined();
   });
 });
 

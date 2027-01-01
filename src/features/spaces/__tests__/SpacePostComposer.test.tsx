@@ -163,7 +163,7 @@ beforeEach(() => {
     // As the wire carries it: nothing undefined survives.
     const { postId } = normaliseSpacePost(JSON.parse(JSON.stringify(data)), {
       uid: "viewer",
-      spaceIds: ["womens-running"],
+      spaceIds: ["womens-running", "runners"],
     });
     return { data: { postId, repeated: false } };
   });
@@ -661,42 +661,43 @@ describe("Posting from the joined Spaces feed", () => {
       </output>
     );
   }
+  const close = vi.fn();
   const feed = (ids: string[], refresh = vi.fn(async () => {})) => (
     <MemoryRouter>
-      <FeedSpaceComposer ids={ids} onRefresh={refresh} />
+      <FeedSpaceComposer
+        uid={h.user.uid}
+        ids={ids}
+        from="womens-running"
+        onClose={close}
+        onRefresh={refresh}
+      />
       <Location />
     </MemoryRouter>
   );
-  it("does not load sessions while browsing and never retargets a draft after a membership change", async () => {
-    recent.mockClear();
+  const choose = () =>
+    screen.getByRole("combobox", { name: "Post destination" });
+  it("opens on the card's Space and never retargets a draft after a membership change", async () => {
+    close.mockClear();
     const refresh = vi.fn(async () => {});
     const { rerender } = render(feed(["womens-running", "runners"], refresh));
-    expect(recent).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /Write a post…/ }));
     expect(screen.getByText("Visible to everyone on Tropos")).toBeVisible();
-    expect(recent).toHaveBeenCalled();
+    expect(choose()).toHaveValue("womens-running");
     type("Morning loop.");
-    const choose = () =>
-      screen.getByRole("combobox", { name: "Post destination" });
-    expect(choose()).toHaveValue("");
     expect(
-      screen.getByRole("button", { name: "Choose a Space" })
-    ).toBeDisabled();
-    fireEvent.change(choose(), { target: { value: "runners" } });
-    expect(
-      screen.getByRole("button", { name: "Post to Runners" })
+      screen.getByRole("button", { name: "Post to Women's Running" })
     ).toBeEnabled();
-    rerender(feed(["womens-running"], refresh));
+    rerender(feed(["runners"], refresh));
     expect(choose()).toHaveValue("");
     expect(
       screen.getByRole("button", { name: "Choose a Space" })
     ).toBeDisabled();
     expect(screen.getByLabelText("Post body")).toHaveValue("Morning loop.");
-    fireEvent.change(choose(), { target: { value: "womens-running" } });
-    post();
+    fireEvent.change(choose(), { target: { value: "runners" } });
+    fireEvent.click(screen.getByRole("button", { name: "Post to Runners" }));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(close).toHaveBeenCalled();
     expect(sent()).toMatchObject([
-      { spaceId: "womens-running", body: "Morning loop." },
+      { spaceId: "runners", body: "Morning loop." },
     ]);
     expect(sent()[0]).not.toHaveProperty("activity");
   });
@@ -705,9 +706,6 @@ describe("Posting from the joined Spaces feed", () => {
       .mockRejectedValueOnce({ code: "functions/deadline-exceeded" })
       .mockRejectedValueOnce({ code: "functions/resource-exhausted" });
     const { rerender } = render(feed(["womens-running", "runners"]));
-    fireEvent.click(screen.getByRole("button", { name: /Write a post…/ }));
-    const choose = () => screen.getByLabelText("Post destination");
-    fireEvent.change(choose(), { target: { value: "womens-running" } });
     type("Hello");
     post();
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
@@ -732,20 +730,17 @@ describe("Posting from the joined Spaces feed", () => {
       code: "functions/failed-precondition",
     });
     render(feed(["womens-running", "runners"]));
-    fireEvent.click(screen.getByRole("button", { name: /Write a post…/ }));
-    const choose = screen.getByLabelText("Post destination");
-    fireEvent.change(choose, { target: { value: "womens-running" } });
     type("Morning miles");
     post();
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(choose).toBeEnabled();
-    fireEvent.change(choose, { target: { value: "runners" } });
+    expect(choose()).toBeEnabled();
+    fireEvent.change(choose(), { target: { value: "runners" } });
     expect(
       screen.getByRole("button", { name: "Post to Runners" })
     ).toBeEnabled();
   });
 
-  it("opens the picker without attaching a session until selected, and opens the destination beyond the feed limit", async () => {
+  it("attaches no session until one is chosen, and opens the destination beyond the feed limit", async () => {
     recent.mockReturnValue([WORKOUT]);
     const refresh = vi.fn(async () => {});
     render(
@@ -754,17 +749,12 @@ describe("Posting from the joined Spaces feed", () => {
         refresh
       )
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Write a post with a session" })
-    );
     expect(
       screen.queryByRole("button", { name: "Remove attached session" })
     ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Attach a session" }));
     fireEvent.click(screen.getByText("Bench Press"));
     expect(screen.getByText("kg volume")).toBeVisible();
-    fireEvent.change(screen.getByLabelText("Post destination"), {
-      target: { value: "womens-running" },
-    });
     await postAndRead();
     await screen.findByText("/space/womens-running?view=posts");
     expect(refresh).not.toHaveBeenCalled();
@@ -774,7 +764,7 @@ describe("Posting from the joined Spaces feed", () => {
     });
     recent.mockReturnValue([]);
   });
-  it("opens with the photo selected from the feed and releases its preview on removal", () => {
+  it("shows a chosen photo, releases its preview on removal and offers no choice of one Space", () => {
     const revoke = vi.fn();
     vi.stubGlobal("URL", {
       ...URL,
@@ -782,14 +772,8 @@ describe("Posting from the joined Spaces feed", () => {
       revokeObjectURL: revoke,
     });
     try {
-      const { container } = render(feed(["womens-running"]));
-      const picker = container.querySelector('input[type="file"]')!;
-      const click = vi.spyOn(picker as HTMLInputElement, "click");
-      fireEvent.click(
-        screen.getByRole("button", { name: "Write a post with a photo" })
-      );
-      expect(click).toHaveBeenCalledOnce();
-      fireEvent.change(picker, {
+      render(feed(["womens-running"]));
+      fireEvent.change(document.querySelector('input[type="file"]')!, {
         target: {
           files: [new File(["jpeg"], "test.jpg", { type: "image/jpeg" })],
         },

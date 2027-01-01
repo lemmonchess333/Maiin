@@ -116,8 +116,6 @@ export default function SpacePostComposer({
   onPosted,
   destinations,
   onChooseSpace,
-  initialPhoto,
-  showSessions = false,
   sessions = NO_SESSIONS,
   attachLatest = false,
   editing,
@@ -129,8 +127,6 @@ export default function SpacePostComposer({
   /** Only the joined feed offers a choice. A Space's own composer stays pinned. */
   destinations?: string[];
   onChooseSpace?: (id: string) => void;
-  initialPhoto?: File;
-  showSessions?: boolean;
   /** The caller's recent sessions, newest first (`useRecentSessions`). */
   sessions?: RecentSession[];
   /** Start with the newest of `sessions` attached — the empty space's
@@ -164,8 +160,8 @@ export default function SpacePostComposer({
   const [openedWith] = useState(body);
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [photoFile, pickPhoto] = useState<File | null>(initialPhoto ?? null);
-  const [choosingSession, setChoosingSession] = useState(showSessions);
+  const [photoFile, pickPhoto] = useState<File | null>(null);
+  const [choosingSession, setChoosingSession] = useState(false);
   // A timeout may mean the server wrote the post and only its reply was lost.
   // Pin the server key across edits. Never store the GPS trace here.
   const [pending, setPending] = useState<{

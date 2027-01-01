@@ -1,39 +1,33 @@
-import { useRef, useState } from "react";
+/**
+ * Writing a post from the Feed's Spaces. It opens on the Space whose card
+ * was tapped and can go to any other the writer is in. Draw it only while
+ * writing: the writer's sessions are read for as long as it is there.
+ */
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Camera } from "lucide-react";
-import { LiftIcon } from "@/components/icons/TroposIcons";
-import Avatar from "@/components/Avatar";
-import IconButton from "@/components/ui/IconButton";
-import { Button } from "@/components/ui/Button";
-import { useAuth } from "@/lib/auth";
 import { isAccount } from "@/lib/accountCall";
 import { MAX_SPACES_IN_FEED } from "./useCommunitiesFeed";
 import { useRecentSessions } from "./useRecentSessions";
 import SpacePostComposer from "./SpacePostComposer";
 
-type Start = "words" | "session" | File;
-
-interface Props {
-  ids: string[];
-  onRefresh: () => Promise<void>;
-}
-
-/** Mount the session readers only while writing. The feed knows membership,
- * but its bounded list may not include the Space the writer chooses. */
-function Draft({
-  ids,
-  onRefresh,
-  start,
-  onClose,
+export default function FeedSpaceComposer({
   uid,
-}: Props & {
-  start: Start;
-  onClose: () => void;
+  ids,
+  from,
+  onClose,
+  onRefresh,
+}: {
   uid: string;
+  /** The Spaces the writer is in, the ones with a card on the Feed first. */
+  ids: string[];
+  /** The Space whose card was tapped. */
+  from: string;
+  onClose: () => void;
+  onRefresh: () => Promise<void>;
 }) {
   const navigate = useNavigate();
   const sessions = useRecentSessions();
-  const [chosen, setChosen] = useState(ids.length === 1 ? ids[0] : "");
+  const [chosen, setChosen] = useState(from);
   const spaceId = ids.includes(chosen) ? chosen : "";
   return (
     <SpacePostComposer
@@ -41,8 +35,6 @@ function Draft({
       spaceId={spaceId}
       destinations={ids}
       onChooseSpace={setChosen}
-      initialPhoto={typeof start === "string" ? undefined : start}
-      showSessions={start === "session"}
       sessions={sessions}
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -54,59 +46,5 @@ function Draft({
         } else void onRefresh();
       }}
     />
-  );
-}
-
-export default function FeedSpaceComposer({ ids, onRefresh }: Props) {
-  const { user, profile } = useAuth();
-  const [start, setStart] = useState<Start | null>(null);
-  const picker = useRef<HTMLInputElement>(null);
-  if (!user) return null;
-  return (
-    <div className="flex items-center border-b border-border/50 pb-3">
-      <Button
-        variant="ghost"
-        onClick={() => setStart("words")}
-        className="min-w-0 flex-1 justify-start px-0 gap-[12px] text-left text-body font-normal text-muted-foreground"
-      >
-        <span aria-hidden="true">
-          <Avatar
-            displayName={profile?.displayName}
-            photoURL={profile?.photoURL}
-          />
-        </span>
-        Write a post…
-      </Button>
-      <IconButton
-        aria-label="Write a post with a session"
-        icon={<LiftIcon className="size-5" />}
-        onClick={() => setStart("session")}
-      />
-      <IconButton
-        aria-label="Write a post with a photo"
-        icon={<Camera className="size-5" />}
-        onClick={() => picker.current?.click()}
-      />
-      <input
-        ref={picker}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          if (file) setStart(file);
-          event.currentTarget.value = "";
-        }}
-      />
-      {start && (
-        <Draft
-          ids={ids}
-          start={start}
-          uid={user.uid}
-          onClose={() => setStart(null)}
-          onRefresh={onRefresh}
-        />
-      )}
-    </div>
   );
 }

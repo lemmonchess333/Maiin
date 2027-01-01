@@ -13,6 +13,15 @@ export interface SpaceWeekRead {
   week: SpaceWeek | null;
 }
 
+/** The week a Space's stored figures give, or null where they say nothing. */
+export async function readSpaceWeek(
+  spaceId: string,
+  weekKey: string
+): Promise<SpaceWeek | null> {
+  const snap = await getDoc(doc(db, "spaces", spaceId, "weeks", weekKey));
+  return snap.exists() ? parseSpaceWeek(snap.data()) : null;
+}
+
 /**
  * A Space's figures for the viewer's current week,
  * `spaces/{spaceId}/weeks/{weekKey}` (Run27 call 11), read once per Space
@@ -33,13 +42,9 @@ export function useSpaceWeek(spaceId: string | undefined): SpaceWeekRead {
   useEffect(() => {
     if (!spaceId || !key) return;
     let live = true;
-    getDoc(doc(db, "spaces", spaceId, "weeks", weekKey))
-      .then((snap) => {
-        if (live)
-          setRead({
-            key,
-            week: snap.exists() ? parseSpaceWeek(snap.data()) : null,
-          });
+    readSpaceWeek(spaceId, weekKey)
+      .then((week) => {
+        if (live) setRead({ key, week });
       })
       .catch((err) => {
         logger.warn("[spaceWeek] read failed", err);

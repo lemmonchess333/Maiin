@@ -77,7 +77,10 @@ const PLACES: [string, string, (authorId: string) => ReactNode][] = [
         postId="p1"
         post={post(authorId) as unknown as SpacePostDoc}
         uid="me"
+        readCount={1}
         onRemoved={vi.fn()}
+        onEdited={vi.fn()}
+        onStale={vi.fn()}
       />
     ),
   ],
