@@ -379,13 +379,21 @@ describe("a lift's own page", () => {
     expect(row(name)).toBeNull();
   };
 
-  /** Undo, and the toast gone: its timer outlives the page, and would draw
-   *  on one that is no longer there if this test were the file's last. */
+  /** Undo, and the toast gone for good. Its timer outlives the page, and
+   *  would draw on one that is no longer there if this test were the file's
+   *  last. And sonner says it has gone two frames later, by an id the next
+   *  test's toast shares, which took that one down on a busy machine. */
   const undo = async (name: string) => {
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() => expect(row(name)).toBeInTheDocument());
     await waitFor(() =>
       expect(screen.queryByText(`Removed ${name}`)).toBeNull()
+    );
+    await act(
+      () =>
+        new Promise<void>((gone) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => gone()));
+        })
     );
   };
 
