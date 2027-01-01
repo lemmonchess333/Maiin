@@ -1483,7 +1483,7 @@ Five of the last six agreed drawings: Home, a workout under way, Food, Load the 
 **Which swaps stay.**
 
 - **Each swap has its own answer**, all ticked at first, with the planned lift dim beside the one done and "Starts at 28 kg × 8" under it. That figure is the save's own step asked early, so it is what the plan then holds. The button says how many are kept. One answer used to cover them all.
-- **Every way out saves the workout.** Closing the question left a finished workout unsaved behind it; it now saves, with the swaps just for today.
+- **Every way out saves the workout.** Closing the question left a finished workout unsaved behind it; it now saves, with the swaps just for today. So does putting the app away with it up (owner, 1 January 2027): nothing was stored until it was answered, so a phone back in a pocket left the session out of the history, and a day later it was gone. Saving first and asking after was looked at and left: the answer is part of the one write that moves the plan on, and a second write would have to undo part of the first.
 - **A saved routine is not asked.** Its answer went nowhere, and its finish already offers Update saved routine.
 
 **Every sheet.** On a phone, a tap on a question standing over a sheet closed the sheet too: "Edit" on a meal's high figure threw the meal away, and "Keep workout" left the workout. The library tells a sheet about a finger's tap once the finger lifts, when the question has already gone. `BottomSheet` now leaves such a tap alone. A mouse never showed it, so check a new question with `touchscreen.tap`, not `click`.

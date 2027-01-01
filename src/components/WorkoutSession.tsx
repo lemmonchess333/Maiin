@@ -220,6 +220,7 @@ import {
   removeWorkoutDraft,
 } from "@/hooks/useWorkoutDraft";
 import { logger } from "@/lib/logger";
+import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { useScrollEdges } from "@/hooks/useScrollEdges";
 import WorkoutHeaderPhoto from "@/components/workout/WorkoutHeaderPhoto";
 import WorkoutProgress from "@/components/workout/WorkoutProgress";
@@ -3182,6 +3183,40 @@ export default function WorkoutSession({
       if (finishRef.current.kind === "saving") sendFinish({ type: "failed" });
     }
   };
+
+  /* Put away with the question about today's swaps up, which is another way
+     out of it: the workout saves, with every swap left just for today.
+     Nothing was saved until the question was answered, so one left on screen
+     with the phone back in a pocket stayed out of the history, and was gone
+     for good a day later, when an unfinished session expires. Coming back
+     finds it saved, and a swap made again is asked about again. */
+  const leaveSwapsForToday = useLatestCallback(() => {
+    if (!keepQuestion.open || !keepQuestion.asked) return;
+    let left = keepQuestion.asked.prescription;
+    let question: SwapQuestion | null = keepQuestion.asked.question;
+    // One question at a time, so there can be another behind it.
+    while (question) {
+      const settled = swapsAtFinish(
+        answerSwaps(left, { ...question, kind: "today" }, false)
+      );
+      left = settled.prescription;
+      question = settled.question;
+    }
+    setPrescription(left);
+    setKeepQuestion((shown) => ({ ...shown, open: false }));
+    void handleFinish(left);
+  });
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") leaveSwapsForToday();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", leaveSwapsForToday);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", leaveSwapsForToday);
+    };
+  }, [leaveSwapsForToday]);
 
   /** This workout starts with another one left as it is, or deleted: its
    *  clock is from now, not from when the question came up. */
