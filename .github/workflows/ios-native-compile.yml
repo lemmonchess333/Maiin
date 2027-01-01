@@ -167,7 +167,12 @@ jobs:
       # delegate the manifest names wrongly, or a scene with no window,
       # launches to a black screen while the process stays up. So the
       # standard build is launched on a simulator, before the pilot build
-      # replaces it, and must still be running and drawing after 25 s.
+      # replaces it, and must be running and drawing. The first look is 25 s
+      # after the launch, and a blank one is taken again, every 15 s for
+      # four minutes, before it counts: on 1 January 2027 a Mac busy enough
+      # to need two minutes to boot the phone was still loading the page at
+      # the only look there was, and drew it 45 s later. An app that has
+      # stopped fails at the next look, and one that never draws still fails.
       # The compile-only Firebase plist is given IDs in Firebase's own
       # formats inside the built app, so its checks at launch pass; nothing
       # it sends can reach a project.
@@ -212,15 +217,24 @@ jobs:
           LAUNCHED=$(xcrun simctl launch "$UDID" com.tropos.app)
           echo "$LAUNCHED"
           PID="${LAUNCHED##* }"
-          sleep 25
-          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/launch.png"
-          if ! kill -0 "$PID" 2>/dev/null; then
-            echo "::error::The app was no longer running 25 s after launch"
-            exit 1
-          fi
-          if ! python3 scripts/verify_ios_launch.py --screenshot "$RUNNER_TEMP/launch.png"; then
+          SECONDS=0
+          for WAIT in 25 15 15 15 15 15 15 15 15 15 15 15 15 15 15 15 15; do
+            sleep "$WAIT"
+            SAW=$SECONDS
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/launch.png"
+            if ! kill -0 "$PID" 2>/dev/null; then
+              echo "::error::The app was no longer running $SAW s after launch"
+              exit 1
+            fi
+            BLANK=0
+            echo "$SAW s after the launch:"
+            python3 scripts/verify_ios_launch.py --screenshot "$RUNNER_TEMP/launch.png" || BLANK=$?
+            # 1 is a blank screen; anything else will not change by waiting.
+            [ "$BLANK" -eq 1 ] || break
+          done
+          if [ "$BLANK" -ne 0 ]; then
             echo "The app's log since it was installed:"
-            xcrun simctl spawn "$UDID" log show --last 5m --style compact \
+            xcrun simctl spawn "$UDID" log show --last 10m --style compact \
               --predicate 'process == "App"' | tail -n 120 || true
             exit 1
           fi
@@ -339,42 +353,52 @@ jobs:
           LAUNCHED=$(xcrun simctl launch "$UDID" com.tropos.app)
           echo "$LAUNCHED"
           PID="${LAUNCHED##* }"
-          sleep 25
+          # Looked at again while a display is missing the app, as the
+          # iPhone above is.
+          SECONDS=0
+          for WAIT in 25 15 15 15 15 15 15 15 15 15 15 15 15 15 15 15 15; do
+            sleep "$WAIT"
+            SAW=$SECONDS
+            ROWS=""
+            DRAWING=""
+            MISSING=""
+            while read -r NUMBER NAME SIZE; do
+              [ -n "$NUMBER" ] || continue
+              echo "The $NAME display ($SIZE), $SAW s after the launch:"
+              shoot "$NUMBER" "$RUNNER_TEMP/duo-$NAME.png"
+              BEFORE=dark
+              case "$SHOWING" in *" $NAME "*) BEFORE="home screen" ;; esac
+              if lit "$RUNNER_TEMP/duo-$NAME.png"; then
+                DRAWING="$DRAWING $NAME"
+                AFTER="the app drawing"
+              else
+                AFTER=dark
+                if [ "$BEFORE" != dark ]; then
+                  MISSING="$MISSING $NAME"
+                  cat "$RUNNER_TEMP/duo-$NAME.png.err"
+                elif [ -z "$SHOWING" ]; then
+                  cat "$RUNNER_TEMP/duo-$NAME.png.err"
+                fi
+              fi
+              ROWS="$ROWS| $NAME ($NUMBER) | $SIZE | $BEFORE | $AFTER |"$'\n'
+            done <<< "$DISPLAYS"
+            if ! kill -0 "$PID" 2>/dev/null; then break; fi
+            if [ -z "$MISSING" ] && [ -n "$DRAWING" ]; then break; fi
+          done
           {
             echo "### The iPhone Duo simulator"
             echo
-            echo "| Display | Size (px) | Before the launch | 25 s after it |"
+            echo "| Display | Size (px) | Before the launch | $SAW s after it |"
             echo "| --- | --- | --- | --- |"
+            printf '%s' "$ROWS"
           } >> "$GITHUB_STEP_SUMMARY"
-          DRAWING=""
-          MISSING=""
-          while read -r NUMBER NAME SIZE; do
-            [ -n "$NUMBER" ] || continue
-            echo "The $NAME display ($SIZE), 25 s after the launch:"
-            shoot "$NUMBER" "$RUNNER_TEMP/duo-$NAME.png"
-            BEFORE=dark
-            case "$SHOWING" in *" $NAME "*) BEFORE="home screen" ;; esac
-            if lit "$RUNNER_TEMP/duo-$NAME.png"; then
-              DRAWING="$DRAWING $NAME"
-              AFTER="the app drawing"
-            else
-              AFTER=dark
-              if [ "$BEFORE" != dark ]; then
-                MISSING="$MISSING $NAME"
-                cat "$RUNNER_TEMP/duo-$NAME.png.err"
-              elif [ -z "$SHOWING" ]; then
-                cat "$RUNNER_TEMP/duo-$NAME.png.err"
-              fi
-            fi
-            echo "| $NAME ($NUMBER) | $SIZE | $BEFORE | $AFTER |" >> "$GITHUB_STEP_SUMMARY"
-          done <<< "$DISPLAYS"
           if ! kill -0 "$PID" 2>/dev/null || [ -n "$MISSING" ] || [ -z "$DRAWING" ]; then
             echo "The app's log since it was installed:"
-            xcrun simctl spawn "$UDID" log show --last 5m --style compact \
+            xcrun simctl spawn "$UDID" log show --last 10m --style compact \
               --predicate 'process == "App"' | tail -n 120 || true
           fi
           if ! kill -0 "$PID" 2>/dev/null; then
-            echo "::error::The app was no longer running on the iPhone Duo 25 s after launch"
+            echo "::error::The app was no longer running on the iPhone Duo $SAW s after launch"
             exit 1
           fi
           if [ -n "$MISSING" ]; then
@@ -382,7 +406,7 @@ jobs:
             exit 1
           fi
           if [ -z "$DRAWING" ]; then
-            echo "::error::Neither of the iPhone Duo's displays shows the app 25 s after launch"
+            echo "::error::Neither of the iPhone Duo's displays shows the app $SAW s after launch"
             exit 1
           fi
           if [ -z "$SHOWING" ]; then
