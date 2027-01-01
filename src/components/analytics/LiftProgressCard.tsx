@@ -30,8 +30,8 @@ function statusLine(row: LiftProgressRow, unit: LiftUnit): string {
   if (row.holding) {
     const n = row.holding.sessionsSince;
     return `Best on ${day(row.holding.best.date)}, ${keepTogether(
-      `${n} ${n === 1 ? "session" : "sessions"} ago`
-    )}`;
+      `${n} ${n === 1 ? "session" : "sessions"}`
+    )} ago`;
   }
   // Short enough for one line beside the drawing. The climb is in the line
   // and the two numbers, so only the other two directions are said.

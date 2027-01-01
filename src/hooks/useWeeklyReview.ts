@@ -117,6 +117,14 @@ function exerciseBest(map: PRMap, exerciseName: string): ExercisePR | null {
   return top;
 }
 
+/** How a count of new bests treats what has nothing before the period. */
+interface NewBestsOptions {
+  /** Measure it from where it began inside the period. A month or a year
+   *  asks for this: a first year has nothing before it at all, and each of
+   *  its bests would be a step up from nowhere. A week does not. */
+  fromFirst?: boolean;
+}
+
 /**
  * The week's new bests: how many the sessions set, and the one that
  * moved furthest past the exercise's best from before the week (by
@@ -134,9 +142,12 @@ function exerciseBest(map: PRMap, exerciseName: string): ExercisePR | null {
  */
 export function weekNewBests(
   baseline: WorkoutDocLite[],
-  weekWorkouts: WorkoutDocLite[]
+  weekWorkouts: WorkoutDocLite[],
+  { fromFirst = false }: NewBestsOptions = {}
 ): { count: number; best: LiftWeekBest | null } {
   const beforeWeek = buildPRMap(baseline);
+  /* Each exercise's best as its first session of the period ended. */
+  const began = new Map<string, ExercisePR>();
   let map = beforeWeek;
   const sessionCounts: Record<string, number> = {};
   for (const w of baseline) {
@@ -177,7 +188,9 @@ export function weekNewBests(
           /* A later best of an exercise had to beat the earlier ones to
              fire, so against this fixed starting point the week's top
              best of each exercise is also its biggest gain. */
-          const previous = exerciseBest(beforeWeek, ex.exerciseName);
+          const previous =
+            exerciseBest(beforeWeek, ex.exerciseName) ??
+            (fromFirst ? (began.get(ex.exerciseName) ?? null) : null);
           const gain = previous
             ? epley1RMExact(set.weightKg, set.reps) /
                 epley1RMExact(previous.weight, previous.reps) -
@@ -211,6 +224,9 @@ export function weekNewBests(
     for (const ex of w.exercises) {
       sessionCounts[ex.exerciseName] =
         (sessionCounts[ex.exerciseName] || 0) + 1;
+      const first = exerciseBest(map, ex.exerciseName);
+      if (first && !began.has(ex.exerciseName))
+        began.set(ex.exerciseName, first);
     }
   }
   return { count: fired.size, best };
@@ -239,7 +255,8 @@ type RunBestDoc = Pick<
  */
 export function weekNewRunBests(
   baselineRuns: readonly RunBestDoc[],
-  weekRuns: readonly RunBestDoc[]
+  weekRuns: readonly RunBestDoc[],
+  { fromFirst = false }: NewBestsOptions = {}
 ): { count: number; best: RunWeekBest | null; gain: number } {
   const baselineVol = baselineRuns.filter((r) => isVolumeEligible(r));
   const baselinePace = baselineRuns.filter((r) => isPaceEligible(r));
@@ -256,14 +273,14 @@ export function weekNewRunBests(
     }
   }
 
-  let baselineLongest: { meters: number; date: string } | null = null;
-  if (baselineVol.length >= LONGEST_RUN_MIN_EARLIER) {
-    for (const run of baselineVol) {
-      if (!baselineLongest || run.distance > baselineLongest.meters) {
-        baselineLongest = { meters: run.distance, date: run.day };
-      }
+  let longest: { meters: number; date: string } | null = null;
+  for (const run of baselineVol) {
+    if (!longest || run.distance > longest.meters) {
+      longest = { meters: run.distance, date: run.day };
     }
   }
+  let volumeRuns = baselineVol.length;
+  let baselineLongest = volumeRuns >= LONGEST_RUN_MIN_EARLIER ? longest : null;
 
   const runningFastest = new Map<number, number>();
   for (const [m, rec] of baselineFastest.entries()) {
@@ -282,8 +299,14 @@ export function weekNewRunBests(
     if (isPaceEligible(run)) {
       for (const meters of FASTEST_EFFORT_METERS) {
         const prev = baselineFastest.get(meters);
-        if (!prev) continue;
         const sec = runEffortSeconds(run, meters);
+        if (!prev) {
+          if (fromFirst && sec !== null) {
+            baselineFastest.set(meters, { seconds: sec, date: run.day });
+            runningFastest.set(meters, sec);
+          }
+          continue;
+        }
         const toBeat = runningFastest.get(meters);
         if (sec !== null && toBeat !== undefined && sec < toBeat) {
           runningFastest.set(meters, sec);
@@ -329,6 +352,15 @@ export function weekNewRunBests(
             date: baselineLongest.date,
           },
         };
+      }
+    } else if (!baselineLongest && fromFirst && isVolumeEligible(run)) {
+      if (!longest || run.distance > longest.meters) {
+        longest = { meters: run.distance, date: run.day };
+      }
+      volumeRuns += 1;
+      if (volumeRuns >= LONGEST_RUN_MIN_EARLIER) {
+        baselineLongest = longest;
+        runningLongest = longest.meters;
       }
     }
   }

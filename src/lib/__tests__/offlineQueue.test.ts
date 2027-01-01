@@ -67,8 +67,14 @@ vi.stubGlobal("crypto", { randomUUID: () => "test-uuid-" + Math.random() });
 const UID_A = "user-a";
 const UID_B = "user-b";
 
+/** jsdom's own, before any test below says what the connection is. */
+const realNavigator = navigator;
+
 describe("offlineQueue", () => {
   beforeEach(() => {
+    // A test that went offline leaves the next one offline otherwise, and
+    // the next one differs each night in the shuffled run.
+    vi.stubGlobal("navigator", realNavigator);
     resetFirestore();
     localStorage.clear();
     auth.currentUser = { uid: UID_A };

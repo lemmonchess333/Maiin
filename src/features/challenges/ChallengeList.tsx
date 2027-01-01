@@ -223,9 +223,7 @@ export function ChallengeList({
           : discover.length > 0 && (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <SectionHeading as="h3" size="compact">
-                    Challenges
-                  </SectionHeading>
+                  <SectionHeading>Challenges</SectionHeading>
                   {discoverMonthLeft && (
                     <p className="text-xs text-muted-foreground">
                       {discoverMonthLeft}
