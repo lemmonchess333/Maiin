@@ -95,7 +95,7 @@ export function useSpacesFeed({
   return {
     loading,
     failed,
-    joinedCount: joinedIds.length,
+    joinedIds,
     cardIds,
     toJoin,
     posts,

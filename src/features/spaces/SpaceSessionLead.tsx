@@ -80,7 +80,7 @@ export default function SpaceSessionLead({
       : null;
   const muscles = activity.muscleGroups ?? [];
   const art = route ? (
-    <RouteScene preview={route} beside />
+    <RouteScene preview={route} layout="beside" />
   ) : drawing ? (
     <img
       src={formArtCutoutUrl(drawing)}

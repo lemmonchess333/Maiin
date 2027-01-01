@@ -8,39 +8,13 @@ import { Skeleton } from "@/components/LoadingSkeleton";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import SectionHeading from "@/components/ui/SectionHeading";
-import SpacePostComposer from "@/features/spaces/SpacePostComposer";
+import FeedSpaceComposer from "@/features/spaces/FeedSpaceComposer";
 import { SpaceTile, SpaceTileRow } from "@/features/spaces/SpaceTiles";
 import { spaceDef } from "@/features/spaces/spaceDefs";
 import { splitSpacePosts } from "@/features/spaces/splitSpacePosts";
-import { useRecentSessions } from "@/features/spaces/useRecentSessions";
 import type { SpacesFeedState } from "@/features/spaces/useSpacesFeed";
 import SpaceFeedCard from "./SpaceFeedCard";
 import SpaceFeedPost from "./SpaceFeedPost";
-
-/** The composer with the viewer's own sessions to attach, which are read
- *  only once someone writes. */
-function Composer({
-  spaceId,
-  open,
-  onOpenChange,
-  onPosted,
-}: {
-  spaceId: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onPosted: () => void;
-}) {
-  const sessions = useRecentSessions();
-  return (
-    <SpacePostComposer
-      spaceId={spaceId}
-      open={open}
-      onOpenChange={onOpenChange}
-      onPosted={onPosted}
-      sessions={sessions}
-    />
-  );
-}
 
 /** A Space's card before it is read: its photo, its newest post, its two
  *  ways on. */
@@ -92,11 +66,8 @@ export default function SpacesFeed({
   spaces: SpacesFeedState;
   openTogether: () => void;
 }) {
-  const { cardIds, joinedCount, posts, toJoin } = spaces;
-  const [composer, setComposer] = useState<{
-    spaceId: string;
-    open: boolean;
-  } | null>(null);
+  const { cardIds, joinedIds, posts, toJoin } = spaces;
+  const [writingIn, setWritingIn] = useState<string | null>(null);
   const { order, newest, rest } = useMemo(
     () => splitSpacePosts(posts, cardIds, uid),
     [posts, cardIds, uid]
@@ -132,7 +103,7 @@ export default function SpacesFeed({
           <CardSkeleton stagger={0} />
           <CardSkeleton stagger={1} />
         </div>
-      ) : joinedCount === 0 ? (
+      ) : joinedIds.length === 0 ? (
         <section aria-label="Join a Space" className="space-y-2">
           <SectionHeading action={browse}>Join a Space</SectionHeading>
           <div
@@ -150,10 +121,10 @@ export default function SpacesFeed({
       ) : (
         <div className="space-y-6">
           <div className="space-y-3">
-            {joinedCount > cardIds.length && (
+            {joinedIds.length > cardIds.length && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3.5 py-2">
                 <p className="text-xs text-muted-foreground">
-                  Showing {cardIds.length} of your {joinedCount} Spaces.
+                  Showing {cardIds.length} of your {joinedIds.length} Spaces.
                 </p>
                 <Button variant="ghost" onClick={openTogether}>
                   Browse all
@@ -171,7 +142,7 @@ export default function SpacesFeed({
                     today={spaces.today[id]}
                     newest={newest.get(id)}
                     spaces={spaces}
-                    onWrite={() => setComposer({ spaceId: id, open: true })}
+                    onWrite={() => setWritingIn(id)}
                   />
                 )
               );
@@ -220,13 +191,14 @@ export default function SpacesFeed({
           )}
         </div>
       )}
-      {composer && (
-        <Composer
-          key={composer.spaceId}
-          spaceId={composer.spaceId}
-          open={composer.open}
-          onOpenChange={(open) => setComposer({ ...composer, open })}
-          onPosted={() => void spaces.refreshPosts()}
+      {uid && writingIn && (
+        <FeedSpaceComposer
+          key={uid}
+          uid={uid}
+          ids={joinedIds}
+          from={writingIn}
+          onClose={() => setWritingIn(null)}
+          onRefresh={spaces.refreshPosts}
         />
       )}
     </>

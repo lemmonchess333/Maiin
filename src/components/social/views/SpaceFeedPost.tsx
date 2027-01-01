@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import SpacePostCard from "@/features/spaces/SpacePostCard";
 import SpaceCommentSheet from "@/features/spaces/SpaceCommentSheet";
@@ -59,21 +60,24 @@ export default function SpaceFeedPost({
           ? { embeddedHref: postPath }
           : {
               spaceContext: (
-                <div className="flex flex-wrap items-center gap-x-2 text-xs">
+                <span className="text-sm text-muted-foreground min-w-0 break-words">
+                  in{" "}
                   <Link
                     to={spacePath}
-                    className="inline-flex min-h-11 min-w-0 items-center break-words font-medium text-foreground hover:underline"
+                    className="relative font-medium text-foreground hover:underline before:absolute before:inset-x-0 before:-inset-y-[12px] before:content-['']"
                   >
                     {spaceName}
                   </Link>
-                  <Link
-                    to={postPath}
-                    className="inline-flex min-h-11 items-center text-muted-foreground hover:text-foreground hover:underline"
-                    aria-label={`Open post in ${spaceName}`}
-                  >
-                    Open post
-                  </Link>
-                </div>
+                </span>
+              ),
+              openPost: (
+                <Link
+                  to={postPath}
+                  className="ml-auto inline-flex min-h-[44px] items-center gap-1 text-sm hover:text-foreground hover:underline"
+                  aria-label={`Open post in ${spaceName}`}
+                >
+                  Open post <ChevronRight className="size-4" aria-hidden />
+                </Link>
               ),
             })}
         liked={likes.liked.has(postId)}

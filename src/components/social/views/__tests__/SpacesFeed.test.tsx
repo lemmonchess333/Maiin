@@ -50,21 +50,34 @@ const sessionsRead = vi.hoisted(() => vi.fn(() => []));
 vi.mock("@/features/spaces/useRecentSessions", () => ({
   useRecentSessions: sessionsRead,
 }));
+vi.mock("@/lib/accountCall", async (original) => ({
+  ...(await original<typeof import("@/lib/accountCall")>()),
+  isAccount: (uid: string) => uid === "me",
+}));
 vi.mock("@/features/spaces/SpacePostComposer", () => ({
   default: ({
     spaceId,
-    open,
+    destinations,
+    onOpenChange,
     onPosted,
   }: {
     spaceId: string;
-    open: boolean;
+    destinations?: string[];
+    onOpenChange: (open: boolean) => void;
     onPosted?: () => void;
-  }) =>
-    open ? (
-      <div role="dialog" aria-label={`Composer for ${spaceId}`}>
-        <button onClick={onPosted}>Posted</button>
-      </div>
-    ) : null,
+  }) => (
+    <div role="dialog" aria-label={`Composer for ${spaceId}`}>
+      {destinations?.join(", ")}
+      <button
+        onClick={() => {
+          onOpenChange(false);
+          onPosted?.();
+        }}
+      >
+        Posted
+      </button>
+    </div>
+  ),
 }));
 
 import { Timestamp } from "firebase/firestore";
@@ -296,6 +309,20 @@ describe("a Space's card", () => {
     seedFirestore(post("runners", "new", "First post here.", 0));
     fireEvent.click(screen.getByRole("button", { name: "Posted" }));
     expect(await runners.findByText("First post here.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("writes in the card's Space, with every other joined Space to choose", async () => {
+    seedFirestore({ ...member("runners"), ...member("lifters") });
+    render(tab());
+    const lifters = await card("Lifters");
+    fireEvent.click(
+      lifters.getByRole("button", { name: "Write a post in Lifters" })
+    );
+    expect(sessionsRead).toHaveBeenCalled();
+    const sheet = screen.getByRole("dialog", { name: "Composer for lifters" });
+    expect(sheet).toHaveTextContent(/runners/);
+    expect(sheet).toHaveTextContent(/lifters/);
   });
 });
 

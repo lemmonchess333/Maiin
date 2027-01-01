@@ -146,6 +146,7 @@ vi.mock("@/features/spaces/SpacePostCard", () => ({
     commentDelta,
     spaceContext,
     embeddedHref,
+    openPost,
   }: {
     postId: string;
     onToggleLike?: () => void;
@@ -153,10 +154,12 @@ vi.mock("@/features/spaces/SpacePostCard", () => ({
     commentDelta: number;
     spaceContext?: React.ReactNode;
     embeddedHref?: string;
+    openPost?: React.ReactNode;
   }) => (
     <div data-testid="space-post" data-comment-delta={commentDelta}>
       {embeddedHref ? <a href={embeddedHref}>{postId}</a> : postId}
       {spaceContext}
+      {openPost}
       {onToggleLike && <button onClick={onToggleLike}>Give props</button>}
       {onOpenComments && <button onClick={onOpenComments}>Comments</button>}
     </div>

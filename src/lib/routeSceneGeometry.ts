@@ -1,19 +1,8 @@
 import { splitRouteSegments, type RouteCoordinate } from "@/lib/routeSegments";
 
-/**
- * Where the run card's route scene (`RouteScene.tsx`) draws a route: the
- * trace stretched to fill one band of the drawing, its start and its
- * finish.
- *
- * The band is the whole drawing. It used to sit in the top half of a
- * taller one, leaving the bottom for the distance numeral a card lays
- * over the art. That ground was measured in the drawing's units and the
- * numeral in the page's, so it never held: the drawing scales to fit its
- * box and the numeral grows with the text size, and a route that started
- * bottom-left put its start ring on the number. The numeral now has its
- * own row under the drawing (`RouteScene`'s `footer`), so nothing in the
- * drawing can reach it at any width or text size.
- */
+/** The wide route band, a trace beside a result, or a full row of
+ * its own. Only the band stretches. The other layouts scale uniformly. */
+export type RouteLayout = "band" | "beside" | "center";
 
 /** The drawing's size, in its own units. */
 export const ROUTE_SCENE_VIEWBOX = { width: 200, height: 58 } as const;
@@ -40,7 +29,7 @@ export const ROUTE_BESIDE_VIEWBOX = { width: 200, height: 96 } as const;
  */
 export function routeSceneGeometry(
   preview: RouteCoordinate[],
-  beside = false
+  layout: RouteLayout = "band"
 ): RouteSceneGeometry {
   const lats = preview.map((p) => p.lat);
   const lons = preview.map((p) => p.lon);
@@ -50,21 +39,29 @@ export function routeSceneGeometry(
   const maxLon = Math.max(...lons);
   const rLat = maxLat - minLat || 0.001;
   const rLon = maxLon - minLon || 0.001;
-  const box = beside ? ROUTE_BESIDE_VIEWBOX : ROUTE_SCENE_VIEWBOX;
-  const pad = beside ? ROUTE_SCENE_PAD.y : ROUTE_SCENE_PAD.x;
+  const proportional = layout !== "band";
+  const box = proportional ? ROUTE_BESIDE_VIEWBOX : ROUTE_SCENE_VIEWBOX;
+  const pad = proportional ? ROUTE_SCENE_PAD.y : ROUTE_SCENE_PAD.x;
   let w: number = box.width - 2 * pad;
   let h: number = box.height - 2 * ROUTE_SCENE_PAD.y;
   let left: number = pad;
   let top: number = ROUTE_SCENE_PAD.y;
-  if (beside) {
+  if (proportional) {
+    const centered = layout === "center";
     // A degree of longitude is shorter than one of latitude away from the
     // equator, by the cosine of the latitude.
-    const across = rLon * Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
-    const scale = Math.min(w / across, h / rLat);
-    left += w - across * scale;
-    top += h - rLat * scale;
+    const across =
+      (centered ? maxLon - minLon : rLon) *
+      Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
+    const tall = centered ? maxLat - minLat : rLat;
+    const scale = across || tall ? Math.min(w / across, h / tall) : 0;
+    // A route with its own row sits centrally. Beside a figure it still
+    // aligns with the right edge and the foot of the figure.
+    const anchor = centered ? 0.5 : 1;
+    left += (w - across * scale) * anchor;
+    top += (h - tall * scale) * anchor;
     w = across * scale;
-    h = rLat * scale;
+    h = tall * scale;
   }
   const toXY = (p: { lat: number; lon: number }): [number, number] => [
     ((p.lon - minLon) / rLon) * w + left,

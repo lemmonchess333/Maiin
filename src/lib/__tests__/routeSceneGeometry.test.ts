@@ -78,3 +78,42 @@ describe("routeSceneGeometry", () => {
     expect(Number.isFinite(start[0]) && Number.isFinite(start[1])).toBe(true);
   });
 });
+
+it("centres the trace in a row without stretching it or drawing over a privacy gap", () => {
+  const { paths, start, finish } = routeSceneGeometry(
+    [
+      { lat: 0, lon: 0 },
+      { lat: 1, lon: 0 },
+      { lat: 1, lon: 1, breakBefore: true },
+      { lat: 0, lon: 1 },
+    ],
+    "center"
+  );
+  expect(paths).toHaveLength(2);
+  expect((start[0] + finish[0]) / 2).toBeCloseTo(100);
+  expect(finish[0] - start[0]).toBeCloseTo(84, 1);
+});
+
+it("centres a due north route", () => {
+  const { start, finish } = routeSceneGeometry(
+    [
+      { lat: 0, lon: 1 },
+      { lat: 0.002, lon: 1 },
+    ],
+    "center"
+  );
+  expect(start[0]).toBe(100);
+  expect(finish[0]).toBe(100);
+  expect(start[1]).toBeGreaterThan(finish[1]);
+});
+
+it("keeps the existing side layout aligned to the right", () => {
+  const { finish } = routeSceneGeometry(
+    [
+      { lat: 0, lon: 0 },
+      { lat: 0.002, lon: 0.001 },
+    ],
+    "beside"
+  );
+  expect(finish[0]).toBeCloseTo(194);
+});

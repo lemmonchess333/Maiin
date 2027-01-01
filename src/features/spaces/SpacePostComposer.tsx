@@ -18,7 +18,8 @@
  * offered.
  */
 import { useEffect, useRef, useState } from "react";
-import { Camera, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Camera, ChevronDown, Globe, Users, X } from "lucide-react";
 import { AccountChangedError, isAccount } from "@/lib/accountCall";
 import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { useAuth } from "@/lib/auth";
@@ -31,8 +32,13 @@ import { uploadSpacePostPhoto } from "@/lib/spacePhotoUpload";
 import { PhotoRefusedError } from "@/lib/photoScreen";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import SustainedOfflineBanner from "@/components/ui/SustainedOfflineBanner";
+import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
-import SectionLabel from "@/components/ui/SectionLabel";
+import { spaceEditorialImage } from "@/lib/editorialImages";
+import { spaceDef } from "./spaceDefs";
+import { Toggle } from "@/components/ui/Toggle";
+import SpaceRunSummary from "./SpaceRunSummary";
+import SpaceWorkoutSummary from "./SpaceWorkoutSummary";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
 import {
   isRestrictedRefusal,
@@ -41,14 +47,13 @@ import {
 import VerifyEmailNotice from "@/components/social/VerifyEmailNotice";
 import RestrictedNotice from "@/components/social/RestrictedNotice";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
-import { usePrivacyZones } from "@/hooks/usePrivacyZones";
-import { ROUTE_WITHHELD_NOTE } from "@/lib/privacyZones";
 import { recentSessionDay, type RecentSession } from "./useRecentSessions";
-import { spacePostSnapshot } from "./spacePostSnapshot";
+import { sessionKey, useSpaceAttachment } from "./useSpaceAttachment";
 import {
   editSpacePost,
   isSpacePostStale,
   newSpacePostId,
+  postOutcomeUnknown,
   publishSpacePost,
   spacePostFailure,
   type SpacePostEdited,
@@ -88,11 +93,29 @@ function attachableLabel(a: RecentSession, unit: DistanceUnit): string {
   return `${names}${a.workout.exercises.length > 2 ? "…" : ""}`;
 }
 
+function PhotoPreview({ file }: { file: File }) {
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    if (ref.current) ref.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return (
+    <img
+      ref={ref}
+      className="w-full max-h-64 object-cover"
+      alt="Attachment preview"
+    />
+  );
+}
+
 export default function SpacePostComposer({
   spaceId,
   open,
   onOpenChange,
   onPosted,
+  destinations,
+  onChooseSpace,
   sessions = NO_SESSIONS,
   attachLatest = false,
   editing,
@@ -101,6 +124,9 @@ export default function SpacePostComposer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPosted?: () => void;
+  /** Only the joined feed offers a choice. A Space's own composer stays pinned. */
+  destinations?: string[];
+  onChooseSpace?: (id: string) => void;
   /** The caller's recent sessions, newest first (`useRecentSessions`). */
   sessions?: RecentSession[];
   /** Start with the newest of `sessions` attached — the empty space's
@@ -114,62 +140,55 @@ export default function SpacePostComposer({
   const gate = useEmailVerificationGate(user);
   const { isRestricted } = useRestrictedStatus(user?.uid);
   const unit = useDistanceUnit();
-  const privacy = usePrivacyZones();
-  // A run's route goes up only once the privacy zones are known: while they
-  // load, or after they fail, the post goes without it, as a run shared to
-  // the feed does.
-  const routeWithheld = privacy.loading || privacy.error;
+  const attachment = useSpaceAttachment(
+    sessions,
+    attachLatest,
+    profile?.hideSharedRouteEnds === false
+  );
+  const {
+    session: attached,
+    activity: sharedActivity,
+    select,
+    missing,
+    omitRoute,
+    setOmitRoute,
+  } = attachment;
   const [title, setTitle] = useState("");
   const [body, setBody] = useState(editing?.body ?? "");
   /* The words the editor opened with. The page may read the post again
      behind the sheet, and an edit is made to what the author saw. */
   const [openedWith] = useState(body);
-  const [picked, setPicked] = useState<RecentSession | null>(null);
-  /* Set once the user removes the session attachLatest put there, so the
-     latest does not reattach itself on the next render. */
-  const [latestRemoved, setLatestRemoved] = useState(false);
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [busy, setBusy] = useState(false);
-  /* Photo attach (Spc1 PR4 — the operator's Runna-parity amendment).
-     Preview via object URL, revoked on remove/replace/unmount. */
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
-  const photoPreviewRef = useRef<string | null>(null);
-  /* The post this draft makes, by name: the same words tried again after a
-     lost answer are the same post, and changed words are a new one. */
-  const postRef = useRef<{ draft: string; postId: string } | null>(null);
+  const [photoFile, pickPhoto] = useState<File | null>(null);
+  const [choosingSession, setChoosingSession] = useState(false);
+  // A timeout may mean the server wrote the post and only its reply was lost.
+  // Pin the server key across edits. Never store the GPS trace here.
+  const [pending, setPending] = useState<{
+    uid: string;
+    spaceId: string;
+    postId: string;
+    mayHaveRoute: boolean;
+    published: boolean;
+  } | null>(null);
+  const retryToast = useRef<string | number | undefined>(undefined);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const pickPhoto = (file: File | null) => {
-    setPhotoPreview((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      const next = file ? URL.createObjectURL(file) : null;
-      photoPreviewRef.current = next;
-      return next;
-    });
-    setPhotoFile(file);
-    if (!file && fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  useEffect(
-    () => () => {
-      if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
-    },
-    []
-  );
-
+  const destination = spaceDef(spaceId);
+  const image = spaceEditorialImage(spaceId);
+  const canChoose =
+    destinations && onChooseSpace && (destinations.length > 1 || !spaceId);
   const handleOpenChange = (next: boolean) => {
     if (!next) {
-      setLatestRemoved(false);
+      setOmitRoute(false);
       setShowAllSessions(false);
     }
     onOpenChange(next);
   };
 
-  /* Derived rather than copied into state: the sessions load after the
-     sheet opens, and the latest one should appear when they arrive. */
-  const attached =
-    picked ?? (attachLatest && !latestRemoved ? (sessions[0] ?? null) : null);
+  const removeSession = () => {
+    select(null);
+    setChoosingSession(true);
+  };
 
   // The word filter loads as the sheet opens; posting waits for it.
   const wordFilter = useWordFilter(open);
@@ -180,6 +199,13 @@ export default function SpacePostComposer({
   // and a restricted account (S4e), so the action is held here and the
   // notice below says why.
   const canPost =
+    !!spaceId &&
+    !missing &&
+    (!pending ||
+      (pending.uid === user?.uid &&
+        pending.spaceId === spaceId &&
+        !pending.published)) &&
+    (!destinations || destinations.includes(spaceId)) &&
     body.trim().length > 0 &&
     !(editing && body.trim() === openedWith.trim()) &&
     !!wordFilter &&
@@ -196,6 +222,10 @@ export default function SpacePostComposer({
         "Posts need a connection. Try again when you’re back online."
       );
       return;
+    }
+    if (retryToast.current != null) {
+      toast.dismiss(retryToast.current);
+      retryToast.current = undefined;
     }
     setBusy(true);
     if (editing) {
@@ -247,58 +277,84 @@ export default function SpacePostComposer({
     const words = {
       ...(title.trim() ? { title: title.trim() } : {}),
       body: body.trim(),
-      ...(attached
-        ? {
-            activity: spacePostSnapshot(attached, {
-              keepRouteEnds: profile?.hideSharedRouteEnds === false,
-              zones: routeWithheld ? null : privacy.zones,
-            }),
-          }
-        : {}),
+      ...(attached ? { activity: attachment.forPost() } : {}),
     };
-    // The session by its name, not by what is sent of it: a zone's cut
-    // falls a little differently each time it is made (`applyPrivacyZones`),
-    // and the same post sent again must be the same post.
-    const session =
-      attached &&
-      (attached.kind === "run" ? attached.run.id : attached.workout.id);
-    const draft = JSON.stringify([
+    // Firestore deduplicates by Space and post ID, never by draft contents.
+    // Even a missing read cannot rule out an earlier call still in flight.
+    const postId = pending?.postId ?? newSpacePostId(spaceId);
+    const attempt = {
+      uid: user.uid,
       spaceId,
-      words.title,
-      words.body,
-      session,
-      photoPreview,
-    ]);
-    if (postRef.current?.draft !== draft) {
-      postRef.current = { draft, postId: newSpacePostId(spaceId) };
-    }
+      postId,
+      mayHaveRoute: !!(pending?.mayHaveRoute || words.activity?.routePreview),
+    };
     try {
-      await publishSpacePost(user.uid, {
+      const reply = await publishSpacePost(user.uid, {
         spaceId,
-        postId: postRef.current.postId,
+        postId,
         ...words,
         ...(photoUrl ? { photoUrl } : {}),
       });
+      if (reply.repeated) {
+        // A repeated call never updates the saved post, even when the
+        // author removed the route before retrying.
+        setPending({ ...attempt, published: true });
+        return;
+      }
       haptic("light");
       toast.success("Posted");
-      postRef.current = null;
+      setPending(null);
       setTitle("");
       setBody("");
-      setPicked(null);
-      setLatestRemoved(false);
+      select(null);
+      setOmitRoute(false);
       pickPhoto(null);
       onOpenChange(false);
       onPosted?.();
     } catch (err) {
       if (err instanceof AccountChangedError) return;
       haptic("error");
-      logger.warn("[SpacePostComposer] post not made", err);
-      if (isRestrictedRefusal(err)) showRestrictedToast();
+      logger.warn("[SpacePostComposer] post not confirmed", err);
+      if (postOutcomeUnknown(err)) {
+        setPending({ ...attempt, published: false });
+        retryToast.current = toast.error("Couldn’t confirm your post.");
+      } else if (isRestrictedRefusal(err)) showRestrictedToast();
       else toast.error(spacePostFailure(err, "Couldn’t post. Try again."));
     } finally {
       setBusy(false);
     }
   };
+
+  if (pending && user?.uid !== pending.uid) return null;
+  if (pending?.published) {
+    return (
+      <BottomSheet
+        open={open}
+        onOpenChange={onOpenChange}
+        title="Already posted"
+      >
+        <div className="px-4 pb-5 space-y-3 overflow-y-auto">
+          <p role="status" className="text-body">
+            Your original post is in{" "}
+            {spaceDef(pending.spaceId)?.name ?? "the Space"}. Your retry didn’t
+            change it.
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {pending.mayHaveRoute && "Your route may still be visible. "}
+            To replace the post, open Post options and choose Delete post before
+            sharing again.
+          </p>
+          <Link
+            className="inline-flex items-center min-h-[44px] font-semibold underline"
+            to={`/space/${encodeURIComponent(pending.spaceId)}/post/${encodeURIComponent(pending.postId)}`}
+            onClick={() => onOpenChange(false)}
+          >
+            View original post
+          </Link>
+        </div>
+      </BottomSheet>
+    );
+  }
 
   return (
     <BottomSheet
@@ -308,29 +364,80 @@ export default function SpacePostComposer({
     >
       {/* Scrollable form body above a sticky submit footer so "Post to space"
           is always visible regardless of photo previews or session rows. */}
-      <div className="px-[16px] pb-4 space-y-4 overflow-y-auto min-h-0 flex-1">
+      <div className="px-[16px] pb-4 space-y-2 overflow-y-auto min-h-0 flex-1">
         {/* A composer opened while already offline gets no 30s grace: its
             own mount is the first chance to say what will happen. */}
         <SustainedOfflineBanner thresholdMs={0} bannerKey="space-post-offline">
           Posts need a connection. Try again when you’re back online.
         </SustainedOfflineBanner>
         {!editing && (
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value.slice(0, TITLE_MAX))}
-            placeholder="Title (optional)"
-            aria-label="Post title"
-            className="ds-input text-sm font-semibold"
-          />
+          <>
+            <div className="flex items-center gap-[12px] border-b border-border/50 pb-3">
+              {image ? (
+                <img
+                  alt=""
+                  className="size-12 shrink-0 rounded-xl object-cover"
+                  src={image}
+                />
+              ) : (
+                <Users
+                  aria-hidden
+                  className="size-7 shrink-0 text-muted-foreground"
+                />
+              )}
+              <div className="min-w-0">
+                <div className="relative flex items-center gap-1 font-semibold text-body rounded-lg focus-within:ring-2 focus-within:ring-primary">
+                  <span className="break-words min-w-0">
+                    {destination?.name ??
+                      (spaceId ? "Space" : "Choose a Space")}
+                  </span>
+                  {canChoose && (
+                    <>
+                      <ChevronDown className="size-4 shrink-0" aria-hidden />
+                      <Select
+                        aria-label="Post destination"
+                        className="absolute inset-x-0 top-1/2 -translate-y-1/2 opacity-0"
+                        value={spaceId}
+                        disabled={busy || !!pending}
+                        onChange={(event) => onChooseSpace(event.target.value)}
+                      >
+                        <option value="" disabled>
+                          Choose a Space
+                        </option>
+                        {destinations.map((id) => (
+                          <option key={id} value={id}>
+                            {spaceDef(id)?.name ?? id}
+                          </option>
+                        ))}
+                      </Select>
+                    </>
+                  )}
+                </div>
+                <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Globe className="size-3.5 shrink-0" aria-hidden />
+                  Visible to everyone on Tropos
+                </p>
+              </div>
+            </div>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value.slice(0, TITLE_MAX))}
+              placeholder="Title (optional)"
+              aria-label="Post title"
+              className="ds-input block text-h3 font-bold px-0 not-focus:border-transparent! not-focus:shadow-none! bg-transparent!"
+              disabled={busy}
+            />
+          </>
         )}
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value.slice(0, BODY_MAX))}
-          placeholder="Share something with the space…"
+          placeholder="Write a post…"
+          disabled={busy}
           aria-label="Post body"
           rows={4}
-          className="ds-input resize-none text-sm leading-snug"
+          className="ds-input block resize-none text-body p-0 not-focus:border-transparent! not-focus:shadow-none! bg-transparent!"
         />
         {profane && (
           <p
@@ -344,8 +451,7 @@ export default function SpacePostComposer({
         {/* Photo attach — hidden input, Button trigger, preview with
             remove. accept="image/*" surfaces camera + library on iOS. */}
         {!editing && (
-          <div className="space-y-2">
-            <SectionLabel>Photo</SectionLabel>
+          <fieldset disabled={busy} className="min-w-0 space-y-3">
             <input
               ref={fileInputRef}
               type="file"
@@ -358,13 +464,9 @@ export default function SpacePostComposer({
                 e.target.value = "";
               }}
             />
-            {photoPreview ? (
+            {photoFile && (
               <div className="relative rounded-xl overflow-hidden">
-                <img
-                  src={photoPreview}
-                  alt="Attachment preview"
-                  className="w-full max-h-64 object-cover"
-                />
+                <PhotoPreview file={photoFile} />
                 <IconButton
                   onClick={() => pickPhoto(null)}
                   aria-label="Remove photo"
@@ -372,56 +474,117 @@ export default function SpacePostComposer({
                   className="absolute top-2 right-2 rounded-full bg-card/90 hover:bg-card"
                 />
               </div>
-            ) : (
-              <Button
-                variant="secondary"
-                fullWidth
-                leftIcon={<Camera className="size-4" />}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Add a photo
-              </Button>
             )}
-          </div>
-        )}
-
-        {/* Attach a recent session */}
-        {!editing && sessions.length > 0 && (
-          <div className="space-y-2">
-            <SectionLabel>Attach a session</SectionLabel>
-            {attached ? (
-              <div className="flex items-center gap-2 p-3 rounded-xl bg-muted/60">
-                {attached.kind === "run" ? (
-                  <RunIcon className="size-5 shrink-0 text-running" />
-                ) : (
-                  <LiftIcon className="size-5 shrink-0 text-lifting" />
-                )}
-                <span className="flex-1 text-sm font-medium text-foreground truncate">
-                  {attachableLabel(attached, unit)}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {recentSessionDay(attached)}
-                </span>
+            {missing && (
+              <div className="flex items-center gap-2 px-3 rounded-xl bg-card surface-flat">
+                <p role="status" className="min-w-0 flex-1 text-sm py-3">
+                  This session is no longer in your recent sessions. Remove it
+                  or choose another.
+                </p>
                 <IconButton
-                  onClick={() => {
-                    setPicked(null);
-                    setLatestRemoved(true);
-                  }}
+                  onClick={removeSession}
                   aria-label="Remove attached session"
                   icon={<X />}
-                  className="-m-2 text-muted-foreground hover:text-foreground"
                 />
               </div>
-            ) : (
+            )}
+            {attached &&
+              sharedActivity &&
+              (sharedActivity.type === "workout" ? (
+                <SpaceWorkoutSummary
+                  activity={sharedActivity}
+                  label={attachableLabel(attached, unit)}
+                  day={recentSessionDay(attached)}
+                  onRemove={removeSession}
+                />
+              ) : (
+                <div className="bg-card surface-flat rounded-2xl p-[16px] space-y-3">
+                  <div className="flex items-center gap-2">
+                    <RunIcon className="size-5 shrink-0 text-running" />
+                    <span className="flex-1 text-sm font-medium break-words min-w-0">
+                      {attachableLabel(attached, unit)}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {recentSessionDay(attached)}
+                    </span>
+                    <IconButton
+                      onClick={removeSession}
+                      aria-label="Remove attached session"
+                      icon={<X />}
+                      className="-m-2"
+                    />
+                  </div>
+                  <SpaceRunSummary activity={sharedActivity} compact />
+                  {attachment.canInclude && (
+                    <div className="flex items-center gap-3 pt-3 border-t border-border/50">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium">Include route</p>
+                        <p className="text-xs text-muted-foreground">
+                          {omitRoute
+                            ? pending
+                              ? "This retry won’t send a route"
+                              : "Route left out of this post"
+                            : sharedActivity.routeEnds === "hidden"
+                              ? "Start and finish hidden"
+                              : "Start and finish untrimmed"}
+                        </p>
+                      </div>
+                      <Toggle
+                        label="Include route"
+                        disabled={busy}
+                        checked={!omitRoute}
+                        onChange={() => setOmitRoute((v) => !v)}
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+            {!pending && attachment.routeNotice && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {attachment.routeNotice}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-x-[24px] border-t border-border/50 pt-2">
+              {!photoFile && (
+                <Button
+                  variant="ghost"
+                  className="px-0 font-medium"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Camera className="size-4" aria-hidden />
+                  Add a photo
+                </Button>
+              )}
+              {sessions.length > 0 && (
+                <Button
+                  variant="ghost"
+                  className="px-0 font-medium"
+                  aria-expanded={choosingSession}
+                  onClick={() => setChoosingSession((value) => !value)}
+                >
+                  <LiftIcon className="size-4 text-lifting" aria-hidden />
+                  {attached || missing ? "Change session" : "Attach a session"}
+                </Button>
+              )}
+            </div>
+            {choosingSession && (
               <div className="space-y-2">
+                {!sessions.length && (
+                  <p className="text-sm text-muted-foreground">
+                    No recent sessions to attach.
+                  </p>
+                )}
                 {(showAllSessions
                   ? sessions
                   : sessions.slice(0, SESSIONS_PREVIEW_LIMIT)
-                ).map((a, i) => (
+                ).map((a) => (
                   <button
-                    key={i}
+                    key={sessionKey(a)}
                     type="button"
-                    onClick={() => setPicked(a)}
+                    onClick={() => {
+                      select(sessionKey(a));
+                      setChoosingSession(false);
+                    }}
                     className="w-full min-h-[44px] flex items-center gap-2 p-3 rounded-xl bg-muted/40 hover:bg-muted/70 text-left transition-colors"
                   >
                     {a.kind === "run" ? (
@@ -455,14 +618,7 @@ export default function SpacePostComposer({
                 )}
               </div>
             )}
-            {attached?.kind === "run" &&
-              !!attached.run.routePreview?.length &&
-              routeWithheld && (
-                <p className="text-xs text-muted-foreground">
-                  {ROUTE_WITHHELD_NOTE}
-                </p>
-              )}
-          </div>
+          </fieldset>
         )}
 
         {isRestricted ? (
@@ -474,6 +630,14 @@ export default function SpacePostComposer({
         )}
       </div>
       <div className="shrink-0 border-t border-border/40 px-4 pt-3 pb-5 bg-background">
+        {pending && (
+          <p role="alert" className="mb-2 text-sm">
+            Your post may already be visible in{" "}
+            {spaceDef(pending.spaceId)?.name ?? "the Space"}
+            {pending.mayHaveRoute ? ", including your route" : ""}. Retrying
+            won’t change a published post.
+          </p>
+        )}
         <Button
           variant="primary"
           fullWidth
@@ -481,7 +645,13 @@ export default function SpacePostComposer({
           loading={busy}
           disabled={!canPost}
         >
-          {editing ? "Save" : "Post to space"}
+          {editing
+            ? "Save"
+            : !spaceId
+              ? "Choose a Space"
+              : destination
+                ? `Post to ${destination.name}`
+                : "Post to space"}
         </Button>
       </div>
     </BottomSheet>

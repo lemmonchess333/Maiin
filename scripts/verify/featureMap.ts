@@ -900,7 +900,7 @@ export const FEATURES: Feature[] = [
       { see: { role: "link", name: "Open Hybrid Training" } },
       { see: { role: "heading", name: "Join another", level: 2 } },
       { click: { role: "button", name: "Write a post in Women's Running" } },
-      { see: { role: "button", name: "Post to space" } },
+      { see: { role: "button", name: "Post to Women's Running" } },
     ],
     expected:
       "Explore's posts from the seeded athletes (Maya Chen's morning run " +

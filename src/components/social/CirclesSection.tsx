@@ -51,6 +51,8 @@ import { Button } from "@/components/ui/Button";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cardClasses } from "@/components/ui/cardClasses";
 import CircleRow from "./CircleRow";
+import CircleUpdateActions, { type UpdateKind } from "./CircleUpdateActions";
+import { EVENT_COPY } from "@/features/goalSpace/circleEventCopy";
 import CircleRemoveMember from "./CircleRemoveMember";
 import CircleSheetRow from "./CircleSheetRow";
 import ProfileLink from "./ProfileLink";
@@ -128,19 +130,6 @@ const SHEETS_AHEAD = [loadMeetupList, loadMeetupSheet];
 
 const MEETUP_OBJECTIONABLE_MESSAGE =
   "This meet-up contains objectionable language. Reword it and try again.";
-
-// weekly_check_in copy is dynamic (checkInTimelineCopy — the focus
-// changes the sentence); the static map covers every other kind.
-const EVENT_COPY: Record<
-  Exclude<GoalSpaceEvent["kind"], "weekly_check_in">,
-  string
-> = {
-  joined: "joined the circle",
-  session_completed: "completed a session",
-  milestone: "hit a milestone",
-  needs_support: "would appreciate a nudge",
-  routine_shared: "shared a routine",
-};
 
 // A short invite code is our 8-char base32 token (no dashes stored);
 // legacy codes are UUIDs (36 chars, dashed). Only short codes can be
@@ -1077,15 +1066,20 @@ export default function CirclesSection({
     }
   };
 
-  const publish = async (kind: "milestone" | "needs_support") => {
-    if (!detailOf || publishBusyRef.current || refused()) return;
+  const publish = async (kind: UpdateKind, note: string) => {
+    if (!detailOf?.space.active || publishBusyRef.current || refused())
+      return false;
+    if (!wordFilter || wordFilter.containsProfanity(note)) {
+      toast.error("Check the wording of your note and try again.");
+      return false;
+    }
     const spaceId = detailOf.space.id;
     const gen = detailGenRef.current;
     publishBusyRef.current = true;
     setPublishBusy(true);
     haptic("light");
     try {
-      const ok = await publishEvent(spaceId, kind);
+      const ok = await publishEvent(spaceId, kind, note || undefined);
       if (ok) {
         const detail = await loadDetail(spaceId);
         if (
@@ -1100,6 +1094,7 @@ export default function CirclesSection({
       } else {
         toast.error("Couldn’t share. Try again.");
       }
+      return ok;
     } finally {
       publishBusyRef.current = false;
       setPublishBusy(false);
@@ -1820,7 +1815,7 @@ export default function CirclesSection({
                     blocked is already out of `visibleMembers`. */}
                 <ul
                   aria-label="Members"
-                  className="flex flex-wrap gap-x-2 gap-y-3 pt-3"
+                  className="flex flex-wrap gap-x-2 gap-y-3 pt-2"
                 >
                   {visibleMembers.map((m) => (
                     <li key={m.uid} className="w-[max(76px,4rem)]">
@@ -1835,7 +1830,7 @@ export default function CirclesSection({
                         <Avatar
                           photoURL={m.photoURL}
                           displayName={m.displayName}
-                          size="xl"
+                          size="lg"
                         />
                         <span className="w-full">
                           <span
@@ -1870,45 +1865,22 @@ export default function CirclesSection({
                   </Button>
                 )}
 
-                {/* The week's focus is the sheet's one filled button; the two
-                    quick posts stand under it as a pair, and wrap when a
-                    label does not fit on one line (`min-w-fit`), so at
-                    large text "Need a nudge" takes a row of its own instead
-                    of running off the sheet. Not in a circle of one the owner can invite
-                    to: a check-in there reaches nobody, so Invite someone
-                    is the sheet's one action until someone joins. */}
-                {!leadsWithInvite(detailOf) && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="lg"
-                      className="min-w-fit basis-full"
-                      onClick={() => {
-                        haptic("light");
-                        setFocusSource("detail");
-                        setFocusSheetOpen(true);
-                      }}
-                    >
-                      Weekly focus
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      className="min-w-fit flex-1"
-                      disabled={publishBusy}
-                      onClick={() => void publish("milestone")}
-                    >
-                      Milestone
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      className="min-w-fit flex-1"
-                      disabled={publishBusy}
-                      onClick={() => void publish("needs_support")}
-                    >
-                      Need a nudge
-                    </Button>
-                  </div>
+                {detailOf.space.active && !leadsWithInvite(detailOf) && (
+                  <CircleUpdateActions
+                    key={JSON.stringify([uid, detailOf.space.id])}
+                    title={circleTitle(detailOf.space, wordFilter)}
+                    author={
+                      visibleMembers.find((m) => m.uid === uid)?.displayName ||
+                      "Someone"
+                    }
+                    busy={publishBusy}
+                    refused={refused}
+                    onFocus={() => {
+                      setFocusSource("detail");
+                      setFocusSheetOpen(true);
+                    }}
+                    onShare={publish}
+                  />
                 )}
 
                 <Suspense fallback={null}>
@@ -1933,16 +1905,20 @@ export default function CirclesSection({
                 </Suspense>
 
                 <div className="space-y-2">
-                  <SectionHeading size="compact" as="h3">
+                  <SectionHeading
+                    size="compact"
+                    as="h3"
+                    action={
+                      focusSetCount > 0 ? (
+                        <span className="text-xs font-normal text-muted-foreground">
+                          {focusSetCount} of {visibleMembers.length} focusing
+                          this week
+                        </span>
+                      ) : undefined
+                    }
+                  >
                     Recent
                   </SectionHeading>
-                  {/* Chosen-focus pulse — a count, never a ranking. */}
-                  {focusSetCount > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      {focusSetCount} of {visibleMembers.length} focusing this
-                      week
-                    </p>
-                  )}
                   {visibleEvents.length === 0 && (
                     <p className="text-xs text-muted-foreground">
                       {leadsWithInvite(detailOf)
@@ -1972,21 +1948,31 @@ export default function CirclesSection({
                         return (
                           <div
                             key={e.id}
-                            className="row-divider flex min-h-[60px] flex-wrap items-center gap-x-3 gap-y-1 py-2.5 [--row-start:48px] [--row-end:0px]"
+                            className="row-divider flex min-h-[60px] flex-wrap items-start gap-x-3 gap-y-1 py-3 [--row-start:48px] [--row-end:0px]"
                           >
                             <Avatar
                               photoURL={author?.photoURL}
                               displayName={name}
                               size="md"
                             />
-                            <p className="min-w-0 flex-1 basis-[9em] text-sm text-foreground">
-                              <span className="font-semibold">{name}</span>{" "}
-                              <span className="text-muted-foreground">
-                                {copy}
-                                {e.text ? `: “${e.text}”` : ""} ·{" "}
+                            <div className="min-w-0 flex-1 basis-[9em] text-sm [overflow-wrap:anywhere]">
+                              <p>
+                                <span className="font-semibold" dir="auto">
+                                  {name}
+                                </span>{" "}
+                                <span className="text-muted-foreground">
+                                  {copy}
+                                </span>
+                              </p>
+                              {e.text && (
+                                <p dir="auto" className="mt-1">
+                                  {e.text}
+                                </p>
+                              )}
+                              <p className="mt-1 text-xs text-muted-foreground">
                                 {getTimeAgo(new Date(e.createdAt))}
-                              </span>
-                            </p>
+                              </p>
+                            </div>
                             {backable && (
                               <FocusCheer
                                 key={detailOf.space.id}
