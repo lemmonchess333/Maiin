@@ -46,6 +46,9 @@ const tracked = execFileSync(
   ["ls-files", "--cached", "--others", "--exclude-standard"],
   {
     encoding: "utf8",
+    // Node stops a command at 1 MB of output unless told, and this list of
+    // 17,000 paths reached it on 1 January 2027.
+    maxBuffer: 256 * 1024 * 1024,
   }
 )
   .split("\n")
