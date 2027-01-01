@@ -96,7 +96,7 @@ afterEach(() => {
 });
 
 const reviewSwitch = () =>
-  screen.getByRole("switch", { name: "Toggle weekly review notification" });
+  screen.getByRole("switch", { name: "Weekly review" });
 
 describe("NotificationsSection — the weekly review", () => {
   it("has its own switch, on once notifications are allowed, saying when it comes", async () => {

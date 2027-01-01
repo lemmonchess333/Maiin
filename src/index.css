@@ -1237,8 +1237,24 @@ input:not(.ds-input):not([type="range"]):not([type="checkbox"]):not(
 textarea:not(.ds-input):focus,
 select:not(.ds-input):focus {
   border-color: hsl(var(--primary));
+  /* Pointer focus keeps the faint glow. It is not a focus indicator:
+     12% primary is far under 3:1. */
   box-shadow: 0 0 0 3px hsl(var(--primary) / 0.12);
-  outline: none;
+}
+/* One ring on a focused field (DESIGN_DECISIONS §14ab, DESIGN_GUIDE §8):
+   keyboard focus is the 2px --primary outline alone. The glow is cleared
+   so it does not sit inside that ring. Live workout set weight and reps
+   boxes are these plain inputs; outline:none on :focus had left them
+   with only the glow. Pointer focus still drops the outline via
+   :focus:not(:focus-visible). */
+input:not(.ds-input):not([type="range"]):not([type="checkbox"]):not(
+    [type="radio"]
+  ):not([type="hidden"]):focus-visible,
+textarea:not(.ds-input):focus-visible,
+select:not(.ds-input):focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+  box-shadow: none;
 }
 input:disabled,
 textarea:disabled,

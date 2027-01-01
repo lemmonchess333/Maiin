@@ -65,4 +65,28 @@ describe("ToastProvider — two-action toast layout", () => {
     expect(height).toBeGreaterThanOrEqual(44);
     expect(gutter).toBeGreaterThanOrEqual((right ?? 0) + (width ?? 20));
   });
+
+  it("gives Undo and Retry the 44px touch target the close control has", () => {
+    const { container } = render(<ToastProvider />);
+    const css = (container.querySelector("style")?.textContent ?? "").replace(
+      /\/\*[\s\S]*?\*\//g,
+      ""
+    );
+    const last = (selector: string, property: string) =>
+      [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+        .filter((m) => m[1].trim() === selector)
+        .flatMap((m) => [
+          ...m[2].matchAll(
+            new RegExp(`(?:^|;)\\s*${property}:\\s*([\\d.]+)px`, "g")
+          ),
+        ])
+        .map((m) => Number(m[1]))
+        .at(-1);
+    expect(
+      last("[data-sonner-toast] [data-button]", "height")
+    ).toBeGreaterThanOrEqual(44);
+    expect(
+      last("[data-sonner-toast] [data-button]", "min-height")
+    ).toBeGreaterThanOrEqual(44);
+  });
 });

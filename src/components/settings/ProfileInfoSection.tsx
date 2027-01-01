@@ -14,6 +14,7 @@ import type {
 } from "@/lib/auth";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
+  formatBodyWeight,
   kgToLb,
   kgToStonePounds,
   lbToKg,
@@ -21,7 +22,7 @@ import {
   stonePoundsToKg,
   type BodyWeightUnit,
 } from "@/lib/weightUnits";
-import { HEIGHT_CM } from "@/lib/bodyMetrics";
+import { HEIGHT_CM, heightRangeInFeet } from "@/lib/bodyMetrics";
 import { DISPLAY_NAME_MAX, validateDisplayName } from "@/lib/displayName";
 import { loadWordFilter } from "@/lib/wordFilter";
 import { useWordFilter } from "@/hooks/useWordFilter";
@@ -75,6 +76,37 @@ function feetInches(cm: number): { feet: number; inches: number } {
 const FIELD_NAME = "text-base font-medium text-foreground";
 /** A field that holds a number, beside its name: four digits wide. */
 const SHORT_FIELD = "ds-input w-[92px] min-w-0 text-right";
+
+/** Settings keeps a wider weight gate than onboarding (20–350 kg). */
+const SETTINGS_WEIGHT_KG = { min: 20, max: 350 } as const;
+
+function weightRangeMessage(unit: BodyWeightUnit): string {
+  if (unit === "st") {
+    return `Enter a weight between ${formatBodyWeight(SETTINGS_WEIGHT_KG.min, "st")} and ${formatBodyWeight(SETTINGS_WEIGHT_KG.max, "st")}.`;
+  }
+  if (unit === "lbs") {
+    return `Enter a weight between ${formatBodyWeight(SETTINGS_WEIGHT_KG.min, "lbs")} and ${formatBodyWeight(SETTINGS_WEIGHT_KG.max, "lbs")}.`;
+  }
+  return `Enter a weight between ${SETTINGS_WEIGHT_KG.min} and ${SETTINGS_WEIGHT_KG.max} kg.`;
+}
+
+function heightRangeMessage(unit: "cm" | "ft"): string {
+  return unit === "ft"
+    ? `Enter a height from ${heightRangeInFeet()}.`
+    : `Enter a height between ${HEIGHT_CM.min} and ${HEIGHT_CM.max} cm.`;
+}
+
+function FieldError({ id, message }: { id: string; message: string }) {
+  return (
+    <span
+      id={id}
+      role="alert"
+      className="mt-1 block text-xs text-destructive-strong"
+    >
+      {message}
+    </span>
+  );
+}
 
 interface ProfileInfoSectionProps {
   profile: UserProfile;
@@ -181,6 +213,8 @@ export default function ProfileInfoSection({
   const [inches, setInches] = useState(() =>
     String(feetInches(savedCm).inches)
   );
+  const [weightError, setWeightError] = useState<string | null>(null);
+  const [heightError, setHeightError] = useState<string | null>(null);
 
   const sexShown: SexChoice = isSex(profile.sex) ? profile.sex : "unset";
   /* A new sex, year of birth or height changes the targets, which are
@@ -262,8 +296,10 @@ export default function ProfileInfoSection({
     // writing it; same 20-350 kg gate as the Home weigh-in sheet.
     if (!Number.isFinite(kg) || kg < 20 || kg > 350) {
       setWeight(shown);
+      setWeightError(weightRangeMessage(weightUnit));
       return;
     }
+    setWeightError(null);
     // A weight changed here is today's weigh-in, as one from Home is: the
     // log, Home's tile and trend, and the macros all follow it. A bare
     // profile write left Home showing the last logged weight and the stored
@@ -302,8 +338,10 @@ export default function ProfileInfoSection({
     const kg = valid ? stonePoundsToKg(st, lb) : NaN;
     if (!Number.isFinite(kg) || kg < 20 || kg > 350) {
       restore();
+      setWeightError(weightRangeMessage("st"));
       return;
     }
+    setWeightError(null);
     try {
       queueWeightEntry(profile.uid, localDateString(), kg);
       setSavedHereKg(kg);
@@ -338,8 +376,10 @@ export default function ProfileInfoSection({
       next > HEIGHT_CM.max
     ) {
       restore();
+      setHeightError(heightRangeMessage(heightUnit));
       return;
     }
+    setHeightError(null);
     const roundedCm = unchanged ? savedCm : Number(next.toFixed(1));
     const targets = targetsWith({ heightCm: roundedCm });
     const result = await saveField("height", {
@@ -449,8 +489,15 @@ export default function ProfileInfoSection({
                   type="number"
                   inputMode="numeric"
                   aria-label="Weight, stone"
+                  aria-invalid={weightError ? true : undefined}
+                  aria-describedby={
+                    weightError ? "profile-weight-error" : undefined
+                  }
                   value={stone}
-                  onChange={(e) => setStone(e.target.value)}
+                  onChange={(e) => {
+                    setStone(e.target.value);
+                    setWeightError(null);
+                  }}
                   className={SHORT_FIELD}
                 />
                 <input
@@ -458,13 +505,24 @@ export default function ProfileInfoSection({
                   inputMode="decimal"
                   autoComplete="off"
                   aria-label="Weight, pounds"
+                  aria-invalid={weightError ? true : undefined}
+                  aria-describedby={
+                    weightError ? "profile-weight-error" : undefined
+                  }
                   value={stonePounds}
-                  onChange={(e) => setStonePounds(e.target.value)}
+                  onChange={(e) => {
+                    setStonePounds(e.target.value);
+                    setWeightError(null);
+                  }}
                   className={SHORT_FIELD}
                 />
               </div>
             }
-          />
+          >
+            {weightError && (
+              <FieldError id="profile-weight-error" message={weightError} />
+            )}
+          </SettingsRow>
         ) : (
           <SettingsRow
             label={
@@ -479,13 +537,24 @@ export default function ProfileInfoSection({
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
+                aria-invalid={weightError ? true : undefined}
+                aria-describedby={
+                  weightError ? "profile-weight-error" : undefined
+                }
                 value={weight}
-                onChange={(e) => setWeight(e.target.value)}
+                onChange={(e) => {
+                  setWeight(e.target.value);
+                  setWeightError(null);
+                }}
                 onBlur={() => void commitWeight()}
                 className={SHORT_FIELD}
               />
             }
-          />
+          >
+            {weightError && (
+              <FieldError id="profile-weight-error" message={weightError} />
+            )}
+          </SettingsRow>
         )}
         {heightUnit === "ft" ? (
           <SettingsRow
@@ -497,10 +566,15 @@ export default function ProfileInfoSection({
                   type="number"
                   inputMode="numeric"
                   aria-label="Height, feet"
+                  aria-invalid={heightError ? true : undefined}
+                  aria-describedby={
+                    heightError ? "profile-height-error" : undefined
+                  }
                   value={feet}
                   onChange={(e) => {
                     heightRevision.current++;
                     setFeet(e.target.value);
+                    setHeightError(null);
                   }}
                   className={SHORT_FIELD}
                 />
@@ -508,16 +582,25 @@ export default function ProfileInfoSection({
                   type="number"
                   inputMode="numeric"
                   aria-label="Height, inches"
+                  aria-invalid={heightError ? true : undefined}
+                  aria-describedby={
+                    heightError ? "profile-height-error" : undefined
+                  }
                   value={inches}
                   onChange={(e) => {
                     heightRevision.current++;
                     setInches(e.target.value);
+                    setHeightError(null);
                   }}
                   className={SHORT_FIELD}
                 />
               </div>
             }
-          />
+          >
+            {heightError && (
+              <FieldError id="profile-height-error" message={heightError} />
+            )}
+          </SettingsRow>
         ) : (
           <SettingsRow
             label={<label htmlFor="profile-height">Height (cm)</label>}
@@ -527,10 +610,15 @@ export default function ProfileInfoSection({
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
+                aria-invalid={heightError ? true : undefined}
+                aria-describedby={
+                  heightError ? "profile-height-error" : undefined
+                }
                 value={heightCmText}
                 onChange={(e) => {
                   heightRevision.current++;
                   setHeightCmText(e.target.value);
+                  setHeightError(null);
                 }}
                 onBlur={() =>
                   void commitHeight(
@@ -541,7 +629,11 @@ export default function ProfileInfoSection({
                 className={SHORT_FIELD}
               />
             }
-          />
+          >
+            {heightError && (
+              <FieldError id="profile-height-error" message={heightError} />
+            )}
+          </SettingsRow>
         )}
 
         <SettingsItem>

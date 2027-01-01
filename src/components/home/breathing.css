@@ -77,3 +77,12 @@
     box-shadow: none;
   }
 }
+/* Same attribute the rest of the app already uses (`index.css`,
+   21 November 2026): iPhone never matches the media query. */
+:root[data-reduced-transparency] .breathing-guide {
+  background-image: none !important;
+}
+:root[data-reduced-transparency] .breathing-dial > span {
+  background: none;
+  box-shadow: none;
+}

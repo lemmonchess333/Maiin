@@ -47,7 +47,7 @@ function renderWith(aiAnalysisEnabled: boolean | undefined) {
   );
   return {
     updateProfile,
-    toggle: screen.getByRole("switch", { name: "Toggle AI food analysis" }),
+    toggle: screen.getByRole("switch", { name: "AI food analysis" }),
   };
 }
 

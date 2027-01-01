@@ -134,9 +134,7 @@ describe("while the phone lets nothing through", () => {
     ).toBeInTheDocument();
     // Said once for the group. The switches keep their place.
     expect(screen.getAllByText("On hold").length).toBeGreaterThan(0);
-    expect(
-      screen.getByRole("switch", { name: "Toggle meal reminders" })
-    ).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Meals" })).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: /^Meals/ }));
     expect(screen.getByLabelText("dinner reminder time")).toBeEnabled();
   });
@@ -203,7 +201,7 @@ it.each(["meal", "workout"] as const)(
         update,
     });
     const toggle = screen.getByRole("switch", {
-      name: `Toggle ${kind} reminders`,
+      name: kind === "meal" ? "Meals" : "Workouts",
     });
     expect(toggle).toBeEnabled();
     fireEvent.click(
@@ -241,7 +239,9 @@ it.each(["meal", "workout"] as const)(
         update,
     });
     fireEvent.click(
-      screen.getByRole("switch", { name: `Toggle ${kind} reminders` })
+      screen.getByRole("switch", {
+        name: kind === "meal" ? "Meals" : "Workouts",
+      })
     );
     await waitFor(() =>
       expect(state.error).toHaveBeenCalledWith(
@@ -258,9 +258,7 @@ it("offers retry for failed reads without enabling unknown settings", async () =
     mealStatus: { loading: false, failed: true, saving: false, retry },
   });
   expect(screen.getByText("Reminder settings unavailable")).toBeInTheDocument();
-  expect(
-    screen.getByRole("switch", { name: "Toggle meal reminders" })
-  ).toBeDisabled();
+  expect(screen.getByRole("switch", { name: "Meals" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(retry).toHaveBeenCalledOnce();
 });

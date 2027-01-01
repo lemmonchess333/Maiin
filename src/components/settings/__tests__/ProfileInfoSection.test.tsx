@@ -622,6 +622,10 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
     expect(updateProfile).not.toHaveBeenCalled();
     expect(queueWeightEntry).not.toHaveBeenCalled();
     expect(input.value).toBe("75");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter a weight between 20 and 350 kg."
+    );
+    expect(input).toHaveAttribute("aria-invalid", "true");
   });
 
   it("logs a plausible changed weight as today's weigh-in", async () => {
@@ -664,6 +668,10 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
     await Promise.resolve();
     expect(updateProfile).not.toHaveBeenCalled();
     expect(input.value).toBe("175"); // profile.heightCm
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter a height between 120 and 230 cm."
+    );
+    expect(input).toHaveAttribute("aria-invalid", "true");
   });
 
   it("still writes a plausible changed height", async () => {

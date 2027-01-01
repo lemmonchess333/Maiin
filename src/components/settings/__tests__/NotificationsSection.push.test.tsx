@@ -117,20 +117,14 @@ function renderSection(overrides: Partial<Props> = {}) {
   };
 }
 
-const REMINDER_SWITCHES = [
-  "Toggle meal reminders",
-  "Toggle workout reminders",
-  "Toggle weekly review notification",
-  "Toggle streak reminder",
-];
+const REMINDER_SWITCHES = ["Meals", "Workouts", "Weekly review", "Streak"];
 const PUSH_ONLY_SWITCHES = [
-  "Toggle Badge unlocked push",
-  "Toggle Monthly challenges push",
-  "Toggle Challenge reminders push",
+  "Badge unlocked",
+  "Monthly challenges",
+  "Challenge reminders",
 ];
 
-const streakSwitch = () =>
-  screen.getByRole("switch", { name: "Toggle streak reminder" });
+const streakSwitch = () => screen.getByRole("switch", { name: "Streak" });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -254,7 +248,7 @@ describe("NotificationsSection — the app picks push", () => {
     await act(async () => {
       fireEvent.click(
         screen.getByRole("switch", {
-          name: "Toggle weekly review notification",
+          name: "Weekly review",
         })
       );
     });
@@ -353,7 +347,7 @@ describe("NotificationsSection — badges and monthly challenges", () => {
     for (const name of PUSH_ONLY_SWITCHES)
       expect(screen.getByRole("switch", { name })).toBeInTheDocument();
     expect(
-      screen.getByRole("switch", { name: "Toggle Monthly challenges push" })
+      screen.getByRole("switch", { name: "Monthly challenges" })
     ).toHaveAttribute("aria-checked", "false");
     expect(
       screen.getByText(/Near the start of each month/)
@@ -373,9 +367,7 @@ describe("NotificationsSection — badges and monthly challenges", () => {
 
   it("saves only the chosen flag while push is on", async () => {
     renderSection();
-    fireEvent.click(
-      screen.getByRole("switch", { name: "Toggle Monthly challenges push" })
-    );
+    fireEvent.click(screen.getByRole("switch", { name: "Monthly challenges" }));
     await waitFor(() =>
       expect(state.update).toHaveBeenCalledWith({ challenges: true })
     );
@@ -386,7 +378,7 @@ describe("NotificationsSection — badges and monthly challenges", () => {
   it("keeps closing reminders off and saves them independently of announcements", async () => {
     renderSection();
     const toggle = screen.getByRole("switch", {
-      name: "Toggle Challenge reminders push",
+      name: "Challenge reminders",
     });
     expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(
@@ -404,7 +396,7 @@ describe("NotificationsSection — badges and monthly challenges", () => {
     state.consent.enabled = false;
     renderSection();
     const badge = screen.getByRole("switch", {
-      name: "Toggle Badge unlocked push",
+      name: "Badge unlocked",
     });
     expect(badge).toHaveAttribute("aria-checked", "false");
     await act(async () => {
@@ -423,9 +415,7 @@ describe("NotificationsSection — badges and monthly challenges", () => {
 
   const turnOn = (kind: string) =>
     act(async () => {
-      fireEvent.click(
-        screen.getByRole("switch", { name: `Toggle ${kind} push` })
-      );
+      fireEvent.click(screen.getByRole("switch", { name: kind }));
     });
   const ALLOW =
     "Allow notifications for Tropos in your device settings, then try again.";
@@ -488,10 +478,7 @@ describe("NotificationsSection — badges and monthly challenges", () => {
 
   it("keeps the streak and review switches disabled until their choices are read", () => {
     renderSection({ remindersLoading: true });
-    for (const name of [
-      "Toggle streak reminder",
-      "Toggle weekly review notification",
-    ])
+    for (const name of ["Streak", "Weekly review"])
       expect(screen.getByRole("switch", { name })).toBeDisabled();
   });
 });
@@ -506,9 +493,7 @@ describe("NotificationsSection — a switch turned while push is being set up", 
       })
     );
     const { change } = renderSection();
-    fireEvent.click(
-      screen.getByRole("switch", { name: "Toggle Badge unlocked push" })
-    );
+    fireEvent.click(screen.getByRole("switch", { name: "Badge unlocked" }));
     await waitFor(() => expect(state.request).toHaveBeenCalled());
     // Off, both, while iOS's sheet is up.
     change({

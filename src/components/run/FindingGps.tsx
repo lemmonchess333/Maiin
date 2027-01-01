@@ -12,7 +12,7 @@ import { TreadmillIcon } from "@/components/icons/TroposIcons";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { Button } from "@/components/ui/Button";
 import type { GPSSignalQuality } from "@/hooks/useGPS";
-import { gpsSignalBars } from "@/lib/gpsSignal";
+import { gpsSignalBars, gpsSignalQualityLabel } from "@/lib/gpsSignal";
 import { isRoughLocation } from "@/lib/gpsStart";
 import { DURATION_FAST, EASE_OUT } from "@/lib/motion";
 import { THEME } from "@/lib/theme";
@@ -44,6 +44,11 @@ function Signal({
             style={{ height, ...(i < lit ? { background: colour } : {}) }}
           />
         ))}
+      </span>
+      {/* The bars are hidden from VoiceOver, and weak vs good is colour
+          and count alone. The quality is named here so it is not. */}
+      <span className="sr-only" aria-live="polite">
+        {gpsSignalQualityLabel(quality)}
       </span>
       {accuracy !== null && (
         <span className="font-mono text-base font-semibold leading-none tabular-nums text-muted-foreground">

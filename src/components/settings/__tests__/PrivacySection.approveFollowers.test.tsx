@@ -51,7 +51,7 @@ function renderWith(approveFollowers: boolean | undefined) {
   );
   return {
     updateProfile,
-    toggle: screen.getByRole("switch", { name: "Toggle approving followers" }),
+    toggle: screen.getByRole("switch", { name: "Approve followers" }),
   };
 }
 
