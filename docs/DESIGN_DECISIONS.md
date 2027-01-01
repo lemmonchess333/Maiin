@@ -1405,7 +1405,7 @@ The next six of the twenty-three agreed drawings: the session bar, When saving g
 **The session bar**, over the tabs while a run or a workout waits.
 
 - **Solid, where it was glass**, with the page fading out behind it: the diary's words showed through its own. It rises from behind the tabs and goes back the same way, and the page keeps clear of it by its measured height.
-- **The button names the tap.** "Review & save" for a finished run that is not saved (the one session that can be lost, so the one solid button), "Resume" for one paused or a workout, "View" for a run still going, whose clock ticks and whose icon breathes. A thin line in the sport's colour fills when there is something to measure against.
+- **The button names the tap.** "Review & save" for a finished run that is not saved (the one session that can be lost, so the one solid button), "Resume" for one paused or a workout, "Finish" once every set of the workout is done (1 January 2027, as Home and Train already said), "View" for a run still going, whose clock ticks and whose icon breathes. A thin line in the sport's colour fills when there is something to measure against.
 - **What it says is one function** (`sessionBar.ts`), apart from the drawing.
 
 **When saving goes wrong.**
