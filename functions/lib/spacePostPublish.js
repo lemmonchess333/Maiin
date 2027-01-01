@@ -10,11 +10,11 @@
  * cannot filter a list), so publishSpacePostCallable reads the text first
  * and writes the post second.
  *
- * It takes what firestore.rules takes of a post made directly, field for
- * field: `spacePostPublish.test.js` holds the attached session's keys and
- * ranges to the rule. The author's name and photo come from their public
- * profile, never from the request. `official` and `pinned` are not taken:
- * the Tropos Team posts from the console.
+ * firestore.rules refuse a client create, so this is the only way a post
+ * is written. The attached session's keys are held to the composer's by
+ * spacePostSnapshot.cross.test.ts. The author's name and photo come from
+ * their public profile, never from the request. `official` and `pinned`
+ * are not taken: the Tropos Team posts from the console.
  *
  * The app names the post (`postId`, a new Firestore id). A request sent
  * again after its answer was lost finds the post there and answers the
