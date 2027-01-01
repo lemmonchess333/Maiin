@@ -16,9 +16,12 @@ that ends by itself, passed or failed, keeps its answer.
 
 import argparse
 import os
+import shutil
 import signal
 import subprocess
 import sys
+import threading
+import time
 
 # What the runner's own bash steps run with.
 BASH = ["bash", "--noprofile", "--norc", "-eo", "pipefail"]
@@ -29,37 +32,49 @@ def say(line):
     print(line, flush=True)
 
 
-def bounded(command, seconds):
-    """Run a tidying command that may itself hang; True if it finished."""
+def answer(command, seconds, **options):
+    """What a tidying command printed, or None if it ran out of time. It may
+    hang so hard that even a kill does not end it, which subprocess.run waits
+    on for ever, so after the kill it is left behind."""
     try:
-        subprocess.run(
-            command, timeout=seconds, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        asked = subprocess.Popen(
+            command, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **options
         )
-        return True
-    except subprocess.TimeoutExpired:
-        return False
     except OSError as error:
         say(f"{command[0]}: {error}")
-        return True
+        return ""
+    try:
+        return asked.communicate(timeout=seconds)[0] or ""
+    except subprocess.TimeoutExpired:
+        asked.kill()
+        return None
+
+
+def read(command, seconds):
+    return answer(command, seconds, stdout=subprocess.PIPE, text=True, errors="replace")
 
 
 def name_what_is_running(group):
     """The step's own processes: the command it hung in is among them."""
-    try:
-        listed = subprocess.run(
-            ["ps", "-Ao", "pgid,pid,etime,command"],
-            timeout=30,
-            capture_output=True,
-            text=True,
-            errors="replace",
-        ).stdout.splitlines()
-    except (OSError, subprocess.TimeoutExpired) as error:
-        say(f"Could not list what was running: {error}")
-        return
     say("Still running when its time was up (process group, id, time, command):")
-    for line in listed:
+    for line in (read(["ps", "-Ao", "pgid,pid,etime,command"], 30) or "").splitlines():
         if line.split(None, 1)[:1] == [str(group)]:
             say(line[:300])
+
+
+def watch_the_mac(stopped, every):
+    """Say how full the Mac is while a step runs. These hangs take the whole
+    Mac with them, so what filled up has to be read from the minutes before,
+    or from how close a run that passed came."""
+    began = time.monotonic()
+    while True:
+        load = os.getloadavg()[0]
+        free = shutil.disk_usage("/").free / 1e9
+        swap = (read(["sysctl", "-n", "vm.swapusage"], 10) or "not known").strip()
+        minutes = (time.monotonic() - began) / 60
+        say(f"[the Mac at {minutes:.0f} min] load {load:.1f}, disk free {free:.1f} GB, swap {swap}")
+        if stopped.wait(every):
+            return
 
 
 def end(step):
@@ -80,12 +95,12 @@ def end(step):
 def clear_the_simulator(seconds):
     """Switch every simulator off, and by force if they will not go. One left
     running keeps the Mac too busy for the steps after it."""
-    if bounded(["xcrun", "simctl", "shutdown", "all"], seconds):
+    if answer(["xcrun", "simctl", "shutdown", "all"], seconds) is not None:
         return
     say("::warning::The simulator would not switch off, so it was stopped by force")
     # Every process of a simulated phone runs from a CoreSimulator folder,
     # and the service that answers simctl starts again when it is next asked.
-    bounded(["pkill", "-9", "-f", "CoreSimulator"], 30)
+    answer(["pkill", "-9", "-f", "CoreSimulator"], 30)
 
 
 def main(argv=None):
@@ -98,6 +113,9 @@ def main(argv=None):
     # The runner stops a step with SIGINT, then SIGTERM. The step has a
     # process group of its own, so it is stopped from here.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
+    # On a thread of its own, so nothing it asks can hold the clock.
+    stopped = threading.Event()
+    threading.Thread(target=watch_the_mac, args=(stopped, 120), daemon=True).start()
     for attempt in range(1, args.tries + 1):
         step = subprocess.Popen([*BASH, args.script], start_new_session=True)
         try:
@@ -110,6 +128,7 @@ def main(argv=None):
                 end(step)
         clear_the_simulator(args.shutdown_seconds)
         if code is not None:
+            stopped.set()
             return code
         again = "trying once more" if attempt < args.tries else "giving up"
         level = "warning" if attempt < args.tries else "error"

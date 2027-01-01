@@ -1,5 +1,6 @@
 """Offline checks for the clock around ios-native-compile.yml's simulator steps."""
 
+import importlib.util
 import os
 import signal
 import subprocess
@@ -8,9 +9,15 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 STEP = ROOT / "scripts/verify_simulator_step.py"
+
+
+spec = importlib.util.spec_from_file_location("verify_simulator_step", STEP)
+simulator_step = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(simulator_step)
 
 
 class SimulatorStepTests(unittest.TestCase):
@@ -100,6 +107,23 @@ class SimulatorStepTests(unittest.TestCase):
         self.assertEqual(code, 0, said)
         self.assertIn("pkill -9 -f CoreSimulator", self.asked.read_text())
         self.assertIn("stopped by force", said)
+
+    def test_a_command_that_outlives_its_kill_is_left_behind(self):
+        # One stuck in the kernel is never reaped: every wait on it times out.
+        stuck = mock.Mock()
+        stuck.communicate.side_effect = subprocess.TimeoutExpired("xcrun", 1)
+        stuck.wait.side_effect = AssertionError("waited with no limit")
+        with mock.patch.object(simulator_step.subprocess, "Popen", return_value=stuck):
+            simulator_step.clear_the_simulator(1)
+        self.assertEqual(stuck.kill.call_count, 2)
+
+    def test_it_says_how_full_the_mac_is(self):
+        self.stand_in("sysctl", 'echo "total = 2048.00M  used = 900.00M"')
+        code, said = self.run_step("sleep 0.3\n", "--minutes", "1")
+        self.assertEqual(code, 0, said)
+        self.assertRegex(
+            said, r"\[the Mac at 0 min\] load [\d.]+, disk free [\d.]+ GB, swap total = 2048"
+        )
 
     def test_stopping_it_stops_the_step(self):
         step = self.start('echo $$ > "$TMP_DIR/up"\nsleep 61\n', "--minutes", "1")
