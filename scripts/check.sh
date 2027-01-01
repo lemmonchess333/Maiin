@@ -82,7 +82,10 @@ run() { # name, then the command
 }
 
 if [ -n "$web" ]; then
-  run types timeout 240 npx tsc -b
+  # tsc -b peaks near 3 GB; Node's default heap is ~2 GB on a machine
+  # whose V8 limit follows a small RAM figure, and the check then dies
+  # with "JavaScript heap out of memory" rather than a type error.
+  run types timeout 240 env NODE_OPTIONS=--max-old-space-size=4096 npx tsc -b
   run unit timeout 240 node scripts/run-unit-tests.mjs run "${scans[@]}" ${beside[@]+"${beside[@]}"}
 fi
 if [ -n "$lintable" ]; then

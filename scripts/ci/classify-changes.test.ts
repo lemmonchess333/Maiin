@@ -359,6 +359,9 @@ describe("reading git", () => {
     git("init", "-q", "-b", "main");
     git("config", "user.email", "ci@example.test");
     git("config", "user.name", "ci");
+    // Same isolation as stamp.test.ts: a machine that signs every commit
+    // must not make this throwaway repo wait on the signer.
+    git("config", "commit.gpgsign", "false");
     write("src/a.ts", "a\n");
     write("src/gone.ts", "gone\n");
     git("add", ".");

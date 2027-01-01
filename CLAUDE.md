@@ -281,7 +281,12 @@ delete them all). The purge's dry run on 21 November 2026, Actions run
   nothing, and CI is the only thing that will say so. `tsc -b` also
   covers `scripts/` and `e2e/` through `tsconfig.scripts.json`: a seed script
   importing a deleted `src/` export is a build error, not a capture-run
-  surprise.
+  surprise. `tsc -b` itself peaks near 3 GB. Node's default heap is about
+  2 GB when V8 sizes it from a small RAM figure, and the process then dies
+  with "JavaScript heap out of memory" rather than a type error. `npm run
+  typecheck`, `npm run build` and `scripts/check.sh` start tsc with a 4096 MB
+  heap; a bare `tsc -b` on such a machine needs the same
+  (`NODE_OPTIONS=--max-old-space-size=4096 npx tsc -b`).
 - **`npm run lint`'s LAST line is not its verdict.** eslint ends with
   "0 errors and N warnings potentially fixable with the `--fix` option" —
   a count of what `--fix` could repair, which is `0 errors` even when the

@@ -61,6 +61,9 @@ beforeEach(() => {
   git("init", "-q", "-b", "work");
   git("config", "user.email", "test@tropos.test");
   git("config", "user.name", "Test");
+  // A throwaway repo inherits the machine's commit.gpgsign. `--no-verify`
+  // skips hooks, not signing, and a hung signer blows the 10 s hook timeout.
+  git("config", "commit.gpgsign", "false");
   git("add", "-A");
   git("commit", "-q", "-m", "start", "--no-verify");
 });
