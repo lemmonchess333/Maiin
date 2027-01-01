@@ -26,7 +26,8 @@ on:
       - "codex/**"
   pull_request:
     branches: ["main"]
-  # Nightly run executes capture-specs and journeys without taxing every PR.
+  # Nightly run executes capture-specs and the multi-week journeys.
+  # The day-one launch journeys run on every pull request (`launch-journeys`).
   schedule:
     - cron: "17 5 * * *"
   # Manual trigger so the workflow can be re-run on demand
@@ -441,7 +442,7 @@ jobs:
   journeys:
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -517,6 +518,85 @@ jobs:
         with:
           name: journeys-report
           path: journeys-report/
+          retention-days: 7
+
+  # ── Launch journeys on every pull request ───────────────────────────
+  #
+  # The day-one paths a launch cannot ship without: setup through the
+  # plan reveal, Save your plan, the trial offer, Home, a lift, a run,
+  # food, the free-tier Pro locks, and joining a Circle. The multi-week
+  # journeys stay on the nightly job above. These are short, use the
+  # same `journeys` project (UTC, isolated accounts, retries 0), and
+  # run here so a broken first week cannot merge unnoticed.
+  launch-journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - run: npm ci
+      - run: npm ci --prefix functions
+
+      - name: Get Playwright version
+        id: playwright-version
+        run: |
+          PW_VERSION=$(node -e "console.log(require('./node_modules/@playwright/test/package.json').version)")
+          echo "version=$PW_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+      - name: Install Chromium for Playwright
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 13
+        run: bash scripts/ci/install-playwright-chromium.sh install 200
+      - name: Install Chromium deps only (cache hit path)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        timeout-minutes: 10
+        run: bash scripts/ci/install-playwright-chromium.sh install-deps 140
+
+      - run: npm install -g firebase-tools@15.34.0
+
+      - name: Build app with emulator wiring
+        run: npm run build:e2e
+        env:
+          VITE_USE_EMULATORS: "true"
+          VITE_FIREBASE_API_KEY: emulator-dummy-key
+          VITE_FIREBASE_AUTH_DOMAIN: demo-tropos.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: demo-tropos
+          VITE_FIREBASE_STORAGE_BUCKET: demo-tropos.appspot.com
+          VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
+          VITE_FIREBASE_APP_ID: "1:000000000000:web:0000000000000000000000"
+
+      - name: Run launch journeys
+        env:
+          E2E_AUTH_EMULATOR: "1"
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+          FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+          GCLOUD_PROJECT: demo-tropos
+          TZ: UTC
+          PLAYWRIGHT_HTML_OUTPUT_DIR: launch-journeys-report
+        run: |
+          firebase emulators:exec --only auth,firestore --project demo-tropos \
+            'npm run test:e2e:journeys -- launch-'
+
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launch-journeys-report
+          path: launch-journeys-report/
           retention-days: 7
 
   # ── Signed-out specs (owner-answers A11) ────────────────────────────

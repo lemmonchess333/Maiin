@@ -338,6 +338,15 @@ async function next(page: Page) {
   await button(page, SETUP.continue).click();
 }
 
+/** Pauses a setup walk so a spec can read the plan reveal or the trial
+ *  offer before the walk leaves them. Existing journeys pass nothing. */
+export interface SetUpPlanWatch {
+  /** Setup's plan reveal, with Save my plan on screen. */
+  onReveal?: () => Promise<void>;
+  /** The trial offer, with Not now on screen. */
+  onTrialOffer?: () => Promise<void>;
+}
+
 /**
  * Setup's screens, as a person answers them, then the review's button.
  * Signed out (`signUp`) it is Save my plan, and Save your plan makes the email
@@ -348,7 +357,8 @@ async function next(page: Page) {
  */
 export async function setUpPlan(
   page: Page,
-  answers: SetupAnswers
+  answers: SetupAnswers,
+  watch?: SetUpPlanWatch
 ): Promise<void> {
   // DS12 call 2: the sport first, then a lifter's aim. Running first asks
   // no lifting aim or lifting week.
@@ -498,8 +508,11 @@ export async function setUpPlan(
 
   const notNow = button(page, TRIAL_OFFER.notNow);
   const pending = pendingAccounts.get(page);
+  const revealCta = button(page, pending ? SETUP.saveNext : SETUP.start);
+  await expect(revealCta).toBeVisible({ timeout: 20_000 });
+  if (watch?.onReveal) await watch.onReveal();
   // Signed out, the review's button leads to Save your plan (A6).
-  await button(page, pending ? SETUP.saveNext : SETUP.start).click();
+  await revealCta.click();
   if (pending) {
     pendingAccounts.delete(page);
     await saveYourPlanWithEmail(page, pending.email, JOURNEY_PASSWORD);
@@ -508,6 +521,8 @@ export async function setUpPlan(
       await emulatorAdmin().auth.getUserByEmail(pending.email)
     ).uid;
   }
+  await expect(notNow).toBeVisible({ timeout: 30_000 });
+  if (watch?.onTrialOffer) await watch.onTrialOffer();
   await notNow.click({ timeout: 30_000 });
   await expect(
     page.getByRole("heading", { name: HOME.heading, level: 1 })

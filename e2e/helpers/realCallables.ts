@@ -36,6 +36,9 @@ export type PlanCallable =
 export type SpaceCallable =
   "publishSpacePostCallable" | "editSpacePostCallable";
 
+/** The callables a Circle's screens send. */
+export type CircleCallable = "createGoalSpace" | "joinGoalSpace";
+
 /** The callables a post's photos and maps go through (`photoServer.ts`). */
 export type PhotoCallable = "uploadPhoto" | "readActivityMedia";
 
@@ -237,7 +240,11 @@ async function answer(route: Route, name: string, handler: CallableHandler) {
 export async function routeRealCallables(
   page: Page,
   names: readonly (
-    PlanCallable | SpaceCallable | PhotoCallable | ModerationCallable
+    | PlanCallable
+    | SpaceCallable
+    | PhotoCallable
+    | ModerationCallable
+    | CircleCallable
   )[] = PLAN_CALLABLES
 ): Promise<void> {
   const exported = require("../../functions/index.js") as Record<
