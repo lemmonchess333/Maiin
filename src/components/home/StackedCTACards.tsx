@@ -134,6 +134,7 @@ export default function StackedCTACards({
         startTarget={lift.startTarget}
         isStartable={lift.isStartable}
         status={lift.status}
+        movedFrom={lift.movedFrom}
         inProgress={lift.inProgress}
         unit={liftUnit}
         smallPlates={smallPlates}

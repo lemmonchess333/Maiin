@@ -1,5 +1,5 @@
 import { AnimatePresence } from "framer-motion";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ScanBarcode } from "lucide-react";
 import {
   KettlebellIcon,
   LiftIcon,
@@ -128,6 +128,10 @@ interface FoodTimelineProps {
   /** The day on screen is today: an empty diary says where today's meals
    *  will show rather than that a past day had none. */
   isToday?: boolean;
+  /** Opens the scanner on Barcode, from an empty diary: the box's camera
+   *  does not say that it reads one. Left out where there is a usual meal
+   *  to log instead, and on a past day. */
+  onScanBarcode?: (from: DOMRect) => void;
   /** What the log is headed: "Today’s log", "Friday’s log". */
   heading?: string;
 }
@@ -252,6 +256,7 @@ function FoodTimeline({
   onEdit,
   onRepeat,
   isToday = true,
+  onScanBarcode,
   heading = "Today’s log",
 }: FoodTimelineProps) {
   // A serving step must copy/remove an equivalent recorded portion.
@@ -348,7 +353,10 @@ function FoodTimeline({
   });
 
   const emptyMealsNotice = (
-    <div data-food-diary-empty="" className="flex items-center gap-3.5 py-3">
+    <div
+      data-food-diary-empty=""
+      className="flex flex-wrap items-center gap-x-3.5 gap-y-3 py-3"
+    >
       <img
         src={foodArtUrl("plate")}
         alt=""
@@ -360,9 +368,22 @@ function FoodTimeline({
           "bg-card object-contain p-0.5 opacity-60 grayscale"
         )}
       />
-      <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+      <p className="min-w-[6.5rem] flex-1 text-sm text-muted-foreground">
         {emptyDiaryLine(isToday)}
       </p>
+      {/* On the row, so the water under it stays where it was; at larger
+          text it takes a line of its own. */}
+      {onScanBarcode && (
+        <Button
+          variant="secondary"
+          leftIcon={<ScanBarcode className="size-4" />}
+          onClick={(e) =>
+            onScanBarcode(e.currentTarget.getBoundingClientRect())
+          }
+        >
+          Scan a barcode
+        </Button>
+      )}
     </div>
   );
 

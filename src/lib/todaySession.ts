@@ -233,6 +233,10 @@ export interface TodayLift {
   status: Exclude<LiftSlotStatus, "skipped">;
   /** Up to three muscle groups, "Chest · Shoulders · Triceps". */
   muscleGroups: string;
+  /** The earlier day of this week it was first on, for a lift not done then
+   *  and laid on today. Null on its own day, and for one brought forward:
+   *  the person chose that. */
+  movedFrom?: string | null;
   /** This workout is under way: the card offers Resume in Start's place.
    *  Absent reads as not. */
   inProgress?: SessionInProgress | null;
@@ -618,6 +622,10 @@ function todayLift(
     isStartable: !done,
     status: done ? "completed" : "planned",
     muscleGroups: muscleGroupsOf(lift.workout),
+    movedFrom:
+      !done && lift.movedFrom && lift.date && lift.movedFrom < lift.date
+        ? lift.movedFrom
+        : null,
   };
 }
 

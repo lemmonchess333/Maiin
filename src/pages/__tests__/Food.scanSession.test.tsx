@@ -101,19 +101,34 @@ vi.mock("@/components/food/FoodHeroCard", () => ({ default: () => null }));
 vi.mock("@/components/food/HeroDrillDownSheet", () => ({
   default: () => null,
 }));
-vi.mock("@/components/food/FoodTimeline", () => ({ default: () => null }));
+vi.mock("@/components/food/FoodTimeline", () => ({
+  default: ({ onScanBarcode }: { onScanBarcode?: (from: DOMRect) => void }) =>
+    onScanBarcode ? (
+      <button type="button" onClick={() => onScanBarcode(new DOMRect())}>
+        Scan a barcode
+      </button>
+    ) : null,
+}));
 vi.mock("@/components/ManualFoodLogger", () => ({
   ManualFoodLogger: () => null,
 }));
 
 vi.mock("@/components/FoodAnalyzer", () => ({
-  default: function StubAnalyzer() {
+  default: function StubAnalyzer({
+    openOnBarcode,
+  }: {
+    openOnBarcode?: boolean;
+  }) {
     const [cameraOpen, setCameraOpen] = useState(true);
     useEffect(() => {
       analyzer.mounts += 1;
     }, []);
     return (
-      <div data-testid="stub-analyzer" data-camera={String(cameraOpen)}>
+      <div
+        data-testid="stub-analyzer"
+        data-camera={String(cameraOpen)}
+        data-barcode={String(!!openOnBarcode)}
+      >
         <button type="button" onClick={() => setCameraOpen(false)}>
           stub-close-camera
         </button>
@@ -152,5 +167,24 @@ describe("Food — the camera button", () => {
     });
     await waitFor(() => expect(analyzer.mounts).toBe(2));
     expect(screen.getByTestId("stub-analyzer").dataset.camera).toBe("true");
+  });
+
+  it("opens on Barcode from the empty diary's button, for Pro too, and on Food from the camera", async () => {
+    render(
+      <MemoryRouter>
+        <Food />
+      </MemoryRouter>
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Scan a barcode" })
+    );
+    expect((await screen.findByTestId("stub-analyzer")).dataset.barcode).toBe(
+      "true"
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Scan a meal" }));
+    });
+    await waitFor(() => expect(analyzer.mounts).toBe(2));
+    expect(screen.getByTestId("stub-analyzer").dataset.barcode).toBe("false");
   });
 });

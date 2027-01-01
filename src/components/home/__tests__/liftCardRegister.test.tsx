@@ -51,6 +51,25 @@ function renderLift(over: Record<string, unknown> = {}) {
   );
 }
 
+describe("the lift card, for a lift whose day passed", () => {
+  // 28 December 2026 is a Monday.
+  const MONDAY = "2026-12-28";
+
+  it("says which day it moved from, and claims nothing of this one", () => {
+    const { container } = renderLift({ movedFrom: MONDAY });
+    expect(screen.getByText("moved from Monday")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/today/i);
+  });
+
+  it("says nothing on its own day, or once it is done", () => {
+    renderLift();
+    expect(screen.queryByText(/moved from/)).toBeNull();
+    cleanup();
+    renderLift({ movedFrom: MONDAY, status: "completed", isStartable: false });
+    expect(screen.queryByText(/moved from/)).toBeNull();
+  });
+});
+
 describe("the lift card's line against last time", () => {
   /* After a save the day holds next time's load, and the saved session
      is last time (`lastSetsOf`, as Train's "Last:" line reads it). */
