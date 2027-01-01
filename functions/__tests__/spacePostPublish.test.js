@@ -180,6 +180,20 @@ describe("normaliseSpacePost", () => {
       totalVolume: 1000000,
       exerciseCount: 200,
     });
+    expect([...SNAPSHOT_KEYS]).toEqual([
+      "type",
+      "distance",
+      "avgPace",
+      "duration",
+      "elevationGain",
+      "routePreview",
+      "routeEnds",
+      "totalVolume",
+      "exerciseCount",
+      "muscleGroups",
+      "leadExerciseId",
+      "circuit",
+    ]);
     expect(BODY_MAX).toBe(4000);
     expect(TITLE_MAX).toBe(120);
   });
