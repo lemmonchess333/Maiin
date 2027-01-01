@@ -23,7 +23,7 @@ import {
   isWorkoutExportLocallyDisabled,
   readWorkoutExportLocalConsent,
 } from "./connectedTrainingPrefs";
-import { CONNECTED_TRAINING_RELEASED } from "./connectedTrainingRelease";
+import { HEALTH_WORKOUT_EXPORT_RELEASED } from "./healthWorkoutExportRelease";
 import { readJson, readString, writeString } from "./localStore";
 import {
   confirmHealthWorkoutDeletion,
@@ -121,7 +121,7 @@ export function queueHealthWorkoutExport(
   optedIn: boolean,
   options: { provisional?: boolean; preparedAtMs?: number } = {}
 ): boolean {
-  if (!CONNECTED_TRAINING_RELEASED || !isNativePlatform()) return true;
+  if (!HEALTH_WORKOUT_EXPORT_RELEASED || !isNativePlatform()) return true;
   if (!isCurrentUser(uid) || !runId) return false;
   if (isWorkoutExportLocallyDisabled(uid)) return true;
   if (!optedIn && !options.provisional) return true;
@@ -181,7 +181,7 @@ export function pendingHealthWorkoutExports(
     .filter(
       (record) =>
         record.state !== "exported" &&
-        (CONNECTED_TRAINING_RELEASED ||
+        (HEALTH_WORKOUT_EXPORT_RELEASED ||
           record.state === "pending-delete" ||
           record.state === "native-deleted")
     )
@@ -343,7 +343,7 @@ async function reconcile(uid: string): Promise<void> {
     (record) =>
       record.state === "pending-delete" ||
       record.state === "native-deleted" ||
-      (CONNECTED_TRAINING_RELEASED && record.state !== "exported")
+      (HEALTH_WORKOUT_EXPORT_RELEASED && record.state !== "exported")
   );
   if (!records.length || !isCurrentUser(uid)) return;
   const plugin = (await getNativeWorkoutCleanupPlugin())?.plugin;
@@ -362,7 +362,7 @@ async function reconcile(uid: string): Promise<void> {
   // absent with an `attempted` receipt and stopped for good. Without
   // access, an export waits on this phone until it is given.
   const canWriteNewWorkout =
-    CONNECTED_TRAINING_RELEASED &&
+    HEALTH_WORKOUT_EXPORT_RELEASED &&
     (await isWorkoutWriteAvailable()) &&
     (await getWorkoutWriteAuthorization()) === "authorized";
   if (

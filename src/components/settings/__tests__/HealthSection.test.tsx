@@ -39,6 +39,12 @@ vi.mock("@/lib/connectedTrainingRelease", () => ({
     return release.enabled;
   },
 }));
+const exportRelease = vi.hoisted(() => ({ enabled: true }));
+vi.mock("@/lib/healthWorkoutExportRelease", () => ({
+  get HEALTH_WORKOUT_EXPORT_RELEASED() {
+    return exportRelease.enabled;
+  },
+}));
 vi.mock("@/lib/auth", () => ({ useUid: () => "u1" }));
 const pro = vi.hoisted(() => ({ isPro: true }));
 vi.mock("@/lib/subscription", () => ({
@@ -136,6 +142,7 @@ beforeEach(() => {
   localStorage.clear();
   setWatchRunLocallyDisabled("u1", false);
   release.enabled = true;
+  exportRelease.enabled = true;
   platform.native = false;
   exports.pending = [];
   exports.arrived = true;
@@ -307,9 +314,10 @@ describe("HealthSection", () => {
     ).toBeDisabled();
   });
 
-  it("shows steps and runs while the release gate is off, with no Watch or export rows", async () => {
+  it("shows workout export while the Watch gate is off, with no Watch row", async () => {
     // A standard build embeds no Watch app, so it offers no switch for one
-    // and no "not available in this version" to explain the switch.
+    // and no "not available in this version" to explain the switch. Export
+    // is its own choice and stays.
     release.enabled = false;
     watch.status = {
       available: true,
@@ -326,24 +334,51 @@ describe("HealthSection", () => {
     };
     render(<HealthSection />);
     expect(screen.getByText("So far today")).toBeInTheDocument();
-    expect(
-      screen.getByText("Steps, and runs from Apple Health")
-    ).toBeInTheDocument();
-    expect(screen.queryByText("To Apple Health")).toBeNull();
+    expect(screen.getByText("Steps, runs, workout export")).toBeInTheDocument();
+    expect(screen.getByText("To Apple Health")).toBeInTheDocument();
     expect(screen.getByTestId("health-runs-setting")).toBeInTheDocument();
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(
+      screen.getByRole("switch", { name: "Save workouts to Apple Health" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("switch", { name: "Use Apple Watch" })
+    ).toBeNull();
     expect(screen.queryByText("Apple Watch")).toBeNull();
     expect(screen.queryByText(/in this version/)).toBeNull();
     expect(prefs.value.update).not.toHaveBeenCalled();
   });
 
-  it("hides the failed-load notice for choices a standard build does not show", () => {
+  it("hides workout export when its own gate is off, even if the Watch is on", async () => {
+    exportRelease.enabled = false;
+    render(<HealthSection />);
+    expect(screen.getByText("Steps, runs, Apple Watch")).toBeInTheDocument();
+    expect(screen.queryByText("To Apple Health")).toBeNull();
+    expect(
+      screen.queryByRole("switch", { name: "Save workouts to Apple Health" })
+    ).toBeNull();
+    expect(
+      await screen.findByRole("switch", { name: "Use Apple Watch" })
+    ).toBeInTheDocument();
+  });
+
+  it("shows the failed-load notice when export choices cannot be read", () => {
     release.enabled = false;
     prefs.value.failed = true;
     render(<HealthSection />);
     expect(screen.getByText("From Apple Health")).toBeInTheDocument();
     expect(
-      screen.queryByText("Couldn’t load your connected training choices.")
+      screen.getByText("Couldn’t load your Apple Health choices.")
+    ).toBeInTheDocument();
+  });
+
+  it("hides the failed-load notice when neither Watch nor export is shown", () => {
+    release.enabled = false;
+    exportRelease.enabled = false;
+    prefs.value.failed = true;
+    render(<HealthSection />);
+    expect(screen.getByText("From Apple Health")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Couldn’t load your Apple Health choices.")
     ).toBeNull();
   });
 
@@ -576,7 +611,9 @@ describe("HealthSection", () => {
       expect(
         screen.getByText("1 run to remove from Apple Health.")
       ).toBeInTheDocument();
-      expect(screen.queryByRole("switch")).toBeNull();
+      expect(
+        screen.queryByRole("switch", { name: "Use Apple Watch" })
+      ).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
       await waitFor(() => expect(exports.reconcile).toHaveBeenCalledWith("u1"));
     });

@@ -1,6 +1,6 @@
 # Heart rate and Apple Health workout export
 
-**Implementation status, 31 October 2026:** The phone-led Apple Watch run path and server Health workout receipts are implemented behind `VITE_CONNECTED_TRAINING_ENABLED=true` and a separate native iOS Release flag. Both are off by default until the macOS build and paired-device HealthKit checks pass. The product contract and acceptance matrix are in [the connected training proposal](proposals/connected-training.md).
+**Implementation status, 31 October 2026:** The phone-led Apple Watch run path is implemented behind `VITE_CONNECTED_TRAINING_ENABLED=true` and a separate native iOS Release flag. Both are off by default until the macOS build and paired-device HealthKit checks pass. Workout export is independent of that Watch gate and is on in a standard build, still default-off for the person until they turn on Save workouts. The product contract and acceptance matrix are in [the connected training proposal](proposals/connected-training.md).
 
 ## Live heart rate
 
@@ -32,4 +32,4 @@ The current run detail screen does not edit a saved run's workout time, distance
 
 ## Release gate
 
-The default-off flag remains until the macOS simulator compile gate and a paired iPhone and Watch test prove heart-rate delivery and acknowledged controls with the phone locked, reliable review after process death, and one Health workout and activity-ring contribution when write-back is on. Test write-back off as well: a Watch heart-rate session must leave no saved Health workout. Exercise the reinstall case with an opaque HealthKit read grant and confirm that the server receipt prevents a duplicate. Delete an exported run on web or another device and confirm native cleanup on the exporting iPhone. The native target and embedded Watch app must pass signing and installation checks. See [iOS release checks](ios-release.md).
+The Watch flag remains default-off until the macOS simulator compile gate and a paired iPhone and Watch test prove heart-rate delivery and acknowledged controls with the phone locked, reliable review after process death, and one Health workout and activity-ring contribution when write-back is on. Workout export no longer waits on that Watch flag. Test write-back off as well: a Watch heart-rate session must leave no saved Health workout. Exercise the reinstall case with an opaque HealthKit read grant and confirm that the server receipt prevents a duplicate. Delete an exported run on web or another device and confirm native cleanup on the exporting iPhone. The native target and embedded Watch app must pass signing and installation checks. See [iOS release checks](ios-release.md).

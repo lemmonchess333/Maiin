@@ -80,24 +80,23 @@ def validate_connected_training_flags(iphone_info, watch_info, expected):
 
 
 def validate_health_usage(iphone_info, expected):
-    """The pilot asks for heart rate on Apple Watch runs and workout export; a
-    standard build reads steps and readiness signals (resting heart rate
-    among them, so "heart rate" alone no longer marks the pilot) and writes
-    nothing."""
+    """Every build that writes workouts names export. The pilot also asks for
+    heart rate on Apple Watch runs. A standard build reads steps and
+    readiness signals (resting heart rate among them, so "heart rate" alone
+    no longer marks the pilot) and must not name the Watch."""
     texts = {}
     for key in (HEALTH_SHARE, HEALTH_UPDATE):
         text = iphone_info.get(key)
         if not isinstance(text, str) or not text.strip() or "$(" in text:
             raise ValueError(f"The iPhone app's {key} is missing or was not resolved.")
         texts[key] = text.lower()
-    pilot_text = "apple watch" in texts[HEALTH_SHARE] or "export" in texts[HEALTH_UPDATE]
-    if expected == "YES" and not (
-        "apple watch" in texts[HEALTH_SHARE] and "export" in texts[HEALTH_UPDATE]
-    ):
+    if "export" not in texts[HEALTH_UPDATE]:
+        raise ValueError("Every build must say that Tropos can save workouts to Health.")
+    if expected == "YES" and "apple watch" not in texts[HEALTH_SHARE]:
         raise ValueError(
             "A pilot build must carry the expanded Health text: Apple Watch heart rate and workout export."
         )
-    if expected == "NO" and pilot_text:
+    if expected == "NO" and "apple watch" in texts[HEALTH_SHARE]:
         raise ValueError("A standard build must carry the short Health text, not the pilot's.")
 
 
@@ -169,7 +168,7 @@ def main(argv=None):
     except ValueError as error:
         raise SystemExit(f"::error::Connected training packaging check failed: {error}") from None
     if args.expected_connected_training == "NO":
-        print("Verified a standard build: no Watch app, the gate off and the short Health text.")
+        print("Verified a standard build: no Watch app, the gate off and Health text without the Watch.")
     else:
         print("Verified a pilot build: one Watch app, both gates on and the expanded Health text.")
         if not args.unsigned:

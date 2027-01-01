@@ -29,9 +29,6 @@ final class WatchRunPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private let coordinator = WatchRunCoordinator.shared
     private let workouts = HealthWorkoutStore()
-    private var releaseEnabled: Bool {
-        Bundle.main.object(forInfoDictionaryKey: "TroposConnectedTrainingEnabled") as? String == "YES"
-    }
 
     override func load() {
         coordinator.onEvent = { [weak self] event, payload in
@@ -296,7 +293,10 @@ final class WatchRunPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func isWorkoutWriteAvailable(_ call: CAPPluginCall) {
-        call.resolve(["available": releaseEnabled && workouts.isAvailable])
+        // Workout write is independent of the Watch companion gate. A
+        // standard build still has HealthKit; the Watch app is what stays
+        // closed until paired-device proof.
+        call.resolve(["available": workouts.isAvailable])
     }
 
     @objc func getWorkoutWriteAuthorization(_ call: CAPPluginCall) {
@@ -304,10 +304,6 @@ final class WatchRunPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func requestWorkoutWritePermission(_ call: CAPPluginCall) {
-        guard releaseEnabled else {
-            call.unavailable("Connected training is not enabled in this build")
-            return
-        }
         workouts.requestAuthorization { result in
             DispatchQueue.main.async {
                 switch result {
@@ -334,10 +330,6 @@ final class WatchRunPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func exportWorkout(_ call: CAPPluginCall) {
-        guard releaseEnabled else {
-            call.unavailable("Connected training is not enabled in this build")
-            return
-        }
         guard let runId = call.getString("runId"), !runId.isEmpty,
               let revision = call.getString("revision"), !revision.isEmpty,
               let startMs = call.getDouble("startMs"), startMs.isFinite, startMs > 0, startMs < 8.64e15,

@@ -45,8 +45,11 @@ vi.mock("../connectedTrainingPrefs", () => ({
   isWorkoutExportLocallyDisabled: () => locallyDisabled(),
   readWorkoutExportLocalConsent: () => localConsent(),
 }));
+vi.mock("../healthWorkoutExportRelease", () => ({
+  HEALTH_WORKOUT_EXPORT_RELEASED: true,
+}));
 vi.mock("../connectedTrainingRelease", () => ({
-  CONNECTED_TRAINING_RELEASED: true,
+  CONNECTED_TRAINING_RELEASED: false,
 }));
 vi.mock("@capacitor/app", () => ({ App: { addListener: vi.fn() } }));
 
@@ -558,6 +561,25 @@ describe("Apple Health export reconciliation", () => {
     await reconcilePendingHealthExports("u1");
     expect(writer.deleteWorkout).toHaveBeenCalledTimes(3);
     expect(writer.exportWorkout).not.toHaveBeenCalled();
+  });
+
+  it("writes a finished run once across a retry and a second Save", async () => {
+    seedRun("run-1");
+    queueHealthWorkoutExport("u1", "run-1", true);
+    await reconcilePendingHealthExports("u1");
+    expect(writer.exportWorkout).toHaveBeenCalledOnce();
+    writer.getWorkoutExportStatus.mockResolvedValue({
+      status: "present",
+      workoutId: "hk-1",
+      revision: writer.exportWorkout.mock.calls[0][0].revision,
+    });
+    queueHealthWorkoutExport("u1", "run-1", true);
+    await reconcilePendingHealthExports("u1");
+    expect(writer.exportWorkout).toHaveBeenCalledOnce();
+    expect(readDoc("users/u1/healthWorkoutExports/run-1")).toMatchObject({
+      state: "exported",
+      workoutId: "hk-1",
+    });
   });
 
   it("never exports when a durable intent cannot be stored", async () => {
