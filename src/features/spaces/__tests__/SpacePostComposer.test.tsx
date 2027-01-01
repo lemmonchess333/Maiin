@@ -55,7 +55,7 @@ vi.mock("@/hooks/useRestrictedStatus", () => ({
   useRestrictedStatus: () => restriction,
 }));
 vi.mock("@/lib/toast", () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
 }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
@@ -238,7 +238,62 @@ describe("SpacePostComposer — a run's route", () => {
     expect(first.activity).toHaveProperty("routePreview");
     expect(second.activity).not.toHaveProperty("routePreview");
     expect(second.activity).not.toHaveProperty("routeEnds");
-    expect(second.postId).not.toBe(first.postId);
+    expect(second.postId).toBe(first.postId);
+  });
+
+  it("a committed run with a lost reply stays one post when the retry omits the route", async () => {
+    // Model the server transaction. A repeat returns the existing post unchanged.
+    vi.mocked(toast.error).mockReturnValueOnce("first-post");
+    const saved = new Map<string, Record<string, unknown>>();
+    server.publish.mockImplementation(async (_name, data) => {
+      const key = data.spaceId + "/" + data.postId;
+      if (saved.has(key))
+        return { data: { postId: data.postId, repeated: true } };
+      saved.set(key, data);
+      if (saved.size === 1)
+        throw Object.assign(new Error("Reply lost"), {
+          code: "functions/unavailable",
+        });
+      return { data: { postId: data.postId, repeated: false } };
+    });
+    const onPosted = vi.fn();
+    render(
+      <MemoryRouter>
+        <SpacePostComposer
+          spaceId="womens-running"
+          open
+          onOpenChange={() => {}}
+          onPosted={onPosted}
+          sessions={[ROUTED_RUN]}
+          attachLatest
+        />
+      </MemoryRouter>
+    );
+    type("Morning loop");
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("switch", { name: "Include route" }));
+    type("Morning loop without a map");
+    post();
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(saved.size).toBe(1);
+    expect(toast.dismiss).toHaveBeenCalledWith("first-post");
+    const [first, second] = sent();
+    expect(second.postId).toBe(first.postId);
+    expect(second.activity).not.toHaveProperty("routePreview");
+    expect(second.activity).not.toHaveProperty("routeEnds");
+    expect([...saved.values()][0].activity).toHaveProperty("routePreview");
+    const link = await screen.findByRole("link", {
+      name: "View original post",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      "/space/womens-running/post/" + first.postId
+    );
+    expect(screen.getByText(/Delete post/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Post to/ })).toBeNull();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(onPosted).not.toHaveBeenCalled();
   });
 
   function routeOf(post: Record<string, unknown>) {
@@ -362,8 +417,8 @@ describe("SpacePostComposer — a post that does not go up", () => {
       "Too many posts. Try again in a few minutes.",
       "Too many posts. Try again in a few minutes.",
     ],
-    ["unavailable", "UNAVAILABLE", "Couldn’t post. Try again."],
-    ["internal", "INTERNAL", "Couldn’t post. Try again."],
+    ["unavailable", "UNAVAILABLE", "Couldn’t confirm your post."],
+    ["internal", "INTERNAL", "Couldn’t confirm your post."],
   ])("%s: says %s", async (code, message, shown) => {
     refuse(code, message);
     renderComposer({ sessions: [] });
@@ -387,7 +442,7 @@ describe("SpacePostComposer — a post that does not go up", () => {
     );
   });
 
-  it("tries the same words as the same post, and changed words as a new one", async () => {
+  it("keeps an unanswered post ID even after changing the words", async () => {
     refuse("unavailable");
     refuse("unavailable");
     renderComposer({ sessions: [] });
@@ -402,7 +457,7 @@ describe("SpacePostComposer — a post that does not go up", () => {
     const ids = sent().map((p) => p.postId);
     expect(ids[0]).toBeTruthy();
     expect(ids[1]).toBe(ids[0]);
-    expect(ids[2]).not.toBe(ids[0]);
+    expect(ids[2]).toBe(ids[0]);
   });
 
   it("tries a run cut by a privacy zone as the same post, however the cut falls", async () => {
@@ -645,6 +700,51 @@ describe("Posting from the joined Spaces feed", () => {
     ]);
     expect(sent()[0]).not.toHaveProperty("activity");
   });
+  it("holds the original Space through timeouts, refusals and membership changes", async () => {
+    server.publish
+      .mockRejectedValueOnce({ code: "functions/deadline-exceeded" })
+      .mockRejectedValueOnce({ code: "functions/resource-exhausted" });
+    const { rerender } = render(feed(["womens-running", "runners"]));
+    fireEvent.click(screen.getByRole("button", { name: /Write a post…/ }));
+    const choose = () => screen.getByLabelText("Post destination");
+    fireEvent.change(choose(), { target: { value: "womens-running" } });
+    type("Hello");
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(choose()).toBeDisabled();
+    expect(screen.getByText(/may already be visible/)).toBeVisible();
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    expect(choose()).toBeDisabled();
+    rerender(feed(["runners"]));
+    expect(
+      screen.getByRole("button", { name: "Choose a Space" })
+    ).toBeDisabled();
+    rerender(feed(["womens-running", "runners"]));
+    post();
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(new Set(sent().map((p) => p.postId)).size).toBe(1);
+    expect(sent().every((p) => p.spaceId === "womens-running")).toBe(true);
+  });
+
+  it("keeps the destination editable after a definite first refusal", async () => {
+    server.publish.mockRejectedValueOnce({
+      code: "functions/failed-precondition",
+    });
+    render(feed(["womens-running", "runners"]));
+    fireEvent.click(screen.getByRole("button", { name: /Write a post…/ }));
+    const choose = screen.getByLabelText("Post destination");
+    fireEvent.change(choose, { target: { value: "womens-running" } });
+    type("Morning miles");
+    post();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(choose).toBeEnabled();
+    fireEvent.change(choose, { target: { value: "runners" } });
+    expect(
+      screen.getByRole("button", { name: "Post to Runners" })
+    ).toBeEnabled();
+  });
+
   it("opens the picker without attaching a session until selected, and opens the destination beyond the feed limit", async () => {
     recent.mockReturnValue([WORKOUT]);
     const refresh = vi.fn(async () => {});

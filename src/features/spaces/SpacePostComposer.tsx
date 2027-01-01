@@ -18,6 +18,7 @@
  * offered.
  */
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Camera, ChevronDown, Globe, Users, X } from "lucide-react";
 import { AccountChangedError, isAccount } from "@/lib/accountCall";
 import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
@@ -52,6 +53,7 @@ import {
   editSpacePost,
   isSpacePostStale,
   newSpacePostId,
+  postOutcomeUnknown,
   publishSpacePost,
   spacePostFailure,
   type SpacePostEdited,
@@ -164,11 +166,16 @@ export default function SpacePostComposer({
   const [busy, setBusy] = useState(false);
   const [photoFile, pickPhoto] = useState<File | null>(initialPhoto ?? null);
   const [choosingSession, setChoosingSession] = useState(showSessions);
-  const postRef = useRef<{
-    draft: string;
+  // A timeout may mean the server wrote the post and only its reply was lost.
+  // Pin the server key across edits. Never store the GPS trace here.
+  const [pending, setPending] = useState<{
+    uid: string;
+    spaceId: string;
     postId: string;
-    photo: File | null;
+    mayHaveRoute: boolean;
+    published: boolean;
   } | null>(null);
+  const retryToast = useRef<string | number | undefined>(undefined);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const destination = spaceDef(spaceId);
   const image = spaceEditorialImage(spaceId);
@@ -198,6 +205,10 @@ export default function SpacePostComposer({
   const canPost =
     !!spaceId &&
     !missing &&
+    (!pending ||
+      (pending.uid === user?.uid &&
+        pending.spaceId === spaceId &&
+        !pending.published)) &&
     (!destinations || destinations.includes(spaceId)) &&
     body.trim().length > 0 &&
     !(editing && body.trim() === openedWith.trim()) &&
@@ -215,6 +226,10 @@ export default function SpacePostComposer({
         "Posts need a connection. Try again when you’re back online."
       );
       return;
+    }
+    if (retryToast.current != null) {
+      toast.dismiss(retryToast.current);
+      retryToast.current = undefined;
     }
     setBusy(true);
     if (editing) {
@@ -268,34 +283,31 @@ export default function SpacePostComposer({
       body: body.trim(),
       ...(attached ? { activity: attachment.forPost() } : {}),
     };
-    // Randomised cuts do not identify a draft. A deliberate opt-out does.
-    const draft = JSON.stringify([
+    // Firestore deduplicates by Space and post ID, never by draft contents.
+    // Even a missing read cannot rule out an earlier call still in flight.
+    const postId = pending?.postId ?? newSpacePostId(spaceId);
+    const attempt = {
+      uid: user.uid,
       spaceId,
-      words.title,
-      words.body,
-      attachment.selected,
-      attached?.kind === "run" && omitRoute,
-    ]);
-    if (
-      postRef.current?.draft !== draft ||
-      postRef.current.photo !== photoFile
-    ) {
-      postRef.current = {
-        draft,
-        photo: photoFile,
-        postId: newSpacePostId(spaceId),
-      };
-    }
+      postId,
+      mayHaveRoute: !!(pending?.mayHaveRoute || words.activity?.routePreview),
+    };
     try {
-      await publishSpacePost(user.uid, {
+      const reply = await publishSpacePost(user.uid, {
         spaceId,
-        postId: postRef.current.postId,
+        postId,
         ...words,
         ...(photoUrl ? { photoUrl } : {}),
       });
+      if (reply.repeated) {
+        // A repeated call never updates the saved post, even when the
+        // author removed the route before retrying.
+        setPending({ ...attempt, published: true });
+        return;
+      }
       haptic("light");
       toast.success("Posted");
-      postRef.current = null;
+      setPending(null);
       setTitle("");
       setBody("");
       select(null);
@@ -306,13 +318,47 @@ export default function SpacePostComposer({
     } catch (err) {
       if (err instanceof AccountChangedError) return;
       haptic("error");
-      logger.warn("[SpacePostComposer] post not made", err);
-      if (isRestrictedRefusal(err)) showRestrictedToast();
+      logger.warn("[SpacePostComposer] post not confirmed", err);
+      if (postOutcomeUnknown(err)) {
+        setPending({ ...attempt, published: false });
+        retryToast.current = toast.error("Couldn’t confirm your post.");
+      } else if (isRestrictedRefusal(err)) showRestrictedToast();
       else toast.error(spacePostFailure(err, "Couldn’t post. Try again."));
     } finally {
       setBusy(false);
     }
   };
+
+  if (pending && user?.uid !== pending.uid) return null;
+  if (pending?.published) {
+    return (
+      <BottomSheet
+        open={open}
+        onOpenChange={onOpenChange}
+        title="Already posted"
+      >
+        <div className="px-4 pb-5 space-y-3 overflow-y-auto">
+          <p role="status" className="text-body">
+            Your original post is in{" "}
+            {spaceDef(pending.spaceId)?.name ?? "the Space"}. Your retry didn’t
+            change it.
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {pending.mayHaveRoute && "Your route may still be visible. "}
+            To replace the post, open Post options and choose Delete post before
+            sharing again.
+          </p>
+          <Link
+            className="inline-flex items-center min-h-[44px] font-semibold underline"
+            to={`/space/${encodeURIComponent(pending.spaceId)}/post/${encodeURIComponent(pending.postId)}`}
+            onClick={() => onOpenChange(false)}
+          >
+            View original post
+          </Link>
+        </div>
+      </BottomSheet>
+    );
+  }
 
   return (
     <BottomSheet
@@ -356,7 +402,7 @@ export default function SpacePostComposer({
                         aria-label="Post destination"
                         className="absolute inset-x-0 top-1/2 -translate-y-1/2 opacity-0"
                         value={spaceId}
-                        disabled={busy}
+                        disabled={busy || !!pending}
                         onChange={(event) => onChooseSpace(event.target.value)}
                       >
                         <option value="" disabled>
@@ -479,7 +525,9 @@ export default function SpacePostComposer({
                         <p className="text-sm font-medium">Include route</p>
                         <p className="text-xs text-muted-foreground">
                           {omitRoute
-                            ? "Route left out of this post"
+                            ? pending
+                              ? "This retry won’t send a route"
+                              : "Route left out of this post"
                             : sharedActivity.routeEnds === "hidden"
                               ? "Start and finish hidden"
                               : "Start and finish untrimmed"}
@@ -495,7 +543,7 @@ export default function SpacePostComposer({
                   )}
                 </div>
               ))}
-            {attachment.routeNotice && (
+            {!pending && attachment.routeNotice && (
               <p role="status" className="text-xs text-muted-foreground">
                 {attachment.routeNotice}
               </p>
@@ -586,6 +634,14 @@ export default function SpacePostComposer({
         )}
       </div>
       <div className="shrink-0 border-t border-border/40 px-4 pt-3 pb-5 bg-background">
+        {pending && (
+          <p role="alert" className="mb-2 text-sm">
+            Your post may already be visible in{" "}
+            {spaceDef(pending.spaceId)?.name ?? "the Space"}
+            {pending.mayHaveRoute ? ", including your route" : ""}. Retrying
+            won’t change a published post.
+          </p>
+        )}
         <Button
           variant="primary"
           fullWidth

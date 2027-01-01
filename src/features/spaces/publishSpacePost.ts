@@ -34,11 +34,15 @@ export function newSpacePostId(spaceId: string): string {
 
 /** Posts as the account `uid`, and as no other (`callForAccount`): a post
  *  waits for its photo first. */
-export async function publishSpacePost(
-  uid: string,
-  post: SpacePostRequest
-): Promise<void> {
-  await callForAccount(uid, "publishSpacePostCallable", post);
+export async function publishSpacePost(uid: string, post: SpacePostRequest) {
+  const reply = await callForAccount<
+    SpacePostRequest,
+    { postId: string; repeated: boolean }
+  >(uid, "publishSpacePostCallable", post);
+  // Only an acknowledgement of this write can resolve an ambiguous timeout.
+  if (reply?.postId !== post.postId || typeof reply.repeated !== "boolean")
+    throw new Error("Missing Space post confirmation");
+  return reply;
 }
 
 export interface SpacePostEdit {
@@ -89,6 +93,16 @@ const REFUSALS = new Set<unknown>([
   "functions/aborted",
   "functions/not-found",
 ]);
+
+/** A transport failure can arrive after the transaction committed. */
+export function postOutcomeUnknown(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return (
+    !REFUSALS.has(code) &&
+    code !== "functions/invalid-argument" &&
+    code !== "functions/unauthenticated"
+  );
+}
 
 /**
  * What to say when a post or an edit did not go up: the server's own
