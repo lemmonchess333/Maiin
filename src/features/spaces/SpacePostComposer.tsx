@@ -31,6 +31,7 @@ import { uploadSpacePostPhoto } from "@/lib/spacePhotoUpload";
 import { PhotoRefusedError } from "@/lib/photoScreen";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import SustainedOfflineBanner from "@/components/ui/SustainedOfflineBanner";
+import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import { spaceDef } from "./spaceDefs";
@@ -335,7 +336,7 @@ export default function SpacePostComposer({
     >
       {/* Scrollable form body above a sticky submit footer so "Post to space"
           is always visible regardless of photo previews or session rows. */}
-      <div className="px-[16px] pb-4 space-y-4 overflow-y-auto min-h-0 flex-1">
+      <div className="px-[16px] pb-4 space-y-2 overflow-y-auto min-h-0 flex-1">
         {/* A composer opened while already offline gets no 30s grace: its
             own mount is the first chance to say what will happen. */}
         <SustainedOfflineBanner thresholdMs={0} bannerKey="space-post-offline">
@@ -365,9 +366,9 @@ export default function SpacePostComposer({
                   {canChoose && (
                     <>
                       <ChevronDown className="size-4 shrink-0" aria-hidden />
-                      <select
+                      <Select
                         aria-label="Post destination"
-                        className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-full min-h-[44px] w-full opacity-0"
+                        className="absolute inset-x-0 top-1/2 -translate-y-1/2 opacity-0"
                         value={spaceId}
                         disabled={busy}
                         onChange={(event) => onChooseSpace(event.target.value)}
@@ -380,7 +381,7 @@ export default function SpacePostComposer({
                             {spaceDef(id)?.name ?? id}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </>
                   )}
                 </div>
@@ -396,7 +397,7 @@ export default function SpacePostComposer({
               onChange={(e) => setTitle(e.target.value.slice(0, TITLE_MAX))}
               placeholder="Title (optional)"
               aria-label="Post title"
-              className="block w-full bg-transparent text-h3 font-bold placeholder:text-muted-foreground rounded-md focus-visible:ring-2 focus-visible:ring-primary"
+              className="ds-input block text-h3 font-bold px-0 not-focus:border-transparent! not-focus:shadow-none! bg-transparent!"
               disabled={busy}
             />
           </>
@@ -408,7 +409,7 @@ export default function SpacePostComposer({
           disabled={busy}
           aria-label="Post body"
           rows={4}
-          className="block w-full resize-none bg-transparent text-body placeholder:text-muted-foreground rounded-md focus-visible:ring-2 focus-visible:ring-primary"
+          className="ds-input block resize-none text-body p-0 not-focus:border-transparent! not-focus:shadow-none! bg-transparent!"
         />
         {profane && (
           <p
@@ -480,25 +481,25 @@ export default function SpacePostComposer({
               )}
             <div className="flex flex-wrap items-center gap-x-[24px] border-t border-border/50 pt-2">
               {!photoFile && (
-                <button
-                  type="button"
-                  className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium"
+                <Button
+                  variant="ghost"
+                  className="px-0 font-medium"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Camera className="size-4" aria-hidden />
                   Add a photo
-                </button>
+                </Button>
               )}
               {sessions.length > 0 && (
-                <button
-                  type="button"
-                  className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium"
+                <Button
+                  variant="ghost"
+                  className="px-0 font-medium"
                   aria-expanded={choosingSession}
                   onClick={() => setChoosingSession((value) => !value)}
                 >
                   <LiftIcon className="size-4 text-lifting" aria-hidden />
                   {attached ? "Change session" : "Attach a session"}
-                </button>
+                </Button>
               )}
             </div>
             {choosingSession && (

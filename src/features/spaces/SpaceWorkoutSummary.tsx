@@ -68,7 +68,7 @@ export default function SpaceWorkoutSummary({
           <div className="flex flex-wrap gap-x-[24px] gap-y-2 mt-2 text-sm text-muted-foreground">
             {volume > 0 && (
               <div className="min-w-0">
-                <p className="font-figure font-bold text-h2 leading-tight text-foreground break-words">
+                <p className="font-figure font-extrabold text-h2 text-foreground break-words">
                   {Math.round(liftVolumeIn(volume, unit)).toLocaleString()}
                 </p>
                 {liftUnitLabel(unit)} volume
@@ -76,7 +76,7 @@ export default function SpaceWorkoutSummary({
             )}
             {count > 0 && (
               <div>
-                <p className="font-figure font-bold text-h2 leading-tight text-foreground">
+                <p className="font-figure font-extrabold text-h2 text-foreground">
                   {count}
                 </p>
                 {activity.circuit

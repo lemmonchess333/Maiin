@@ -196,18 +196,15 @@ function CircleShareDraft({ open, onOpenChange, uid }: CircleShareSheetProps) {
                   </p>
                 </div>
                 {circles.length > 1 && (
-                  <button
-                    type="button"
-                    className={cn(
-                      "flex items-center gap-1 text-sm text-muted-foreground min-h-[44px]",
-                      PRESS_BUTTON
-                    )}
+                  <Button
+                    variant="ghost"
+                    className="px-0 gap-1 text-muted-foreground font-medium"
                     disabled={busy}
                     aria-expanded={choosing}
                     onClick={() => setChoosing((v) => !v)}
                   >
                     Change <ChevronDown className="size-4" aria-hidden />
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -291,15 +288,12 @@ function CircleShareDraft({ open, onOpenChange, uid }: CircleShareSheetProps) {
                     )}
                   </div>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
                   disabled={busy}
                   aria-expanded={editingNote}
                   onClick={() => setEditingNote((v) => !v)}
-                  className={cn(
-                    "flex items-center gap-1.5 min-h-[44px] text-sm font-medium",
-                    PRESS_BUTTON
-                  )}
+                  className="px-0 gap-1.5 font-medium"
                 >
                   <Pencil className="size-4" aria-hidden />
                   {editingNote
@@ -307,7 +301,7 @@ function CircleShareDraft({ open, onOpenChange, uid }: CircleShareSheetProps) {
                     : note.trim()
                       ? "Edit note"
                       : "Add a note"}
-                </button>
+                </Button>
                 {editingNote && (
                   <input
                     type="text"

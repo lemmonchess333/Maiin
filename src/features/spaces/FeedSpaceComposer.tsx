@@ -4,10 +4,9 @@ import { Camera } from "lucide-react";
 import { LiftIcon } from "@/components/icons/TroposIcons";
 import Avatar from "@/components/Avatar";
 import IconButton from "@/components/ui/IconButton";
-import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
+import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth";
 import { isAccount } from "@/lib/accountCall";
-import { cn } from "@/lib/utils";
 import { MAX_SPACES_IN_FEED } from "./useCommunitiesFeed";
 import { useRecentSessions } from "./useRecentSessions";
 import SpacePostComposer from "./SpacePostComposer";
@@ -65,13 +64,10 @@ export default function FeedSpaceComposer({ ids, onRefresh }: Props) {
   if (!user) return null;
   return (
     <div className="flex items-center border-b border-border/50 pb-3">
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         onClick={() => setStart("words")}
-        className={cn(
-          "flex min-h-[44px] min-w-0 flex-1 items-center gap-[12px] rounded-xl text-left text-body text-muted-foreground",
-          PRESS_BUTTON
-        )}
+        className="min-w-0 flex-1 justify-start px-0 gap-[12px] text-left text-body font-normal text-muted-foreground"
       >
         <span aria-hidden="true">
           <Avatar
@@ -80,7 +76,7 @@ export default function FeedSpaceComposer({ ids, onRefresh }: Props) {
           />
         </span>
         Write a post…
-      </button>
+      </Button>
       <IconButton
         aria-label="Write a post with a session"
         icon={<LiftIcon className="size-5" />}
