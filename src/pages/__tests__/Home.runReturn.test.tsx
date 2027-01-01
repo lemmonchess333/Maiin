@@ -23,6 +23,7 @@ import {
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addLocalDays, localDateString, localWeekKey } from "@/lib/dateHelpers";
+import { generateSchedule } from "@/lib/scheduleUtils";
 import { DEFAULT_CONFIG } from "@/components/run/runConfigDefaults";
 import {
   clearStoredRun,
@@ -400,13 +401,29 @@ const findSheet = (name: string | RegExp) =>
 const findRunHero = () =>
   screen.findByRole("region", { name: RUN_RETURN.region }, { timeout: 3000 });
 
+/* Each week is the seven days setup saves. Home reads an empty one as its
+   default week, whose lifts lead Home on their days, so the run's welcome
+   would depend on the day these tests run. */
 const freeRunner = () => ({
   uid: "u1",
   displayName: "Test",
   athleteType: "Runner",
   runMode: "freeform",
-  weekSchedule: [],
+  weeklyWorkoutsTarget: 0,
+  weekSchedule: generateSchedule(0, 0),
 });
+/** Lifts too, three days a week, and today is not one of them. */
+const freeHybrid = () => {
+  const lifts = [1, 3, 5].map((n) => addLocalDays(new Date(), n).getDay());
+  return {
+    ...freeRunner(),
+    athleteType: "Hybrid",
+    weeklyWorkoutsTarget: 3,
+    weekSchedule: generateSchedule(0, 0).map((day) =>
+      lifts.includes(day.day) ? { ...day, type: "lift" as const } : day
+    ),
+  };
+};
 const racePlan = () => ({
   uid: "u1",
   displayName: "Test",
@@ -416,7 +433,8 @@ const racePlan = () => ({
     distance: "half",
     targetDate: localDateString(addLocalDays(new Date(), 70)),
   },
-  weekSchedule: [],
+  weeklyWorkoutsTarget: 0,
+  weekSchedule: generateSchedule(0, 3),
 });
 const programState = (overrides: Record<string, unknown> = {}) => ({
   currentPhase: "base",
@@ -687,7 +705,7 @@ describe("Home — a free runner's welcome back", () => {
     it("gives way to a surface that comes first on the new visit", async () => {
       const view = renderHome();
       await findRunHero();
-      h.profile = { ...freeRunner(), athleteType: "Hybrid" };
+      h.profile = freeHybrid();
       h.workouts = [
         { id: "w1", date: daysAgo(30), exercises: [{ sets: [{}] }] },
       ];
@@ -923,7 +941,7 @@ describe("Home — one welcome back at a time", () => {
   });
 
   it("lets the lift's return go first, and greets the running next visit", async () => {
-    h.profile = { ...freeRunner(), athleteType: "Hybrid" };
+    h.profile = freeHybrid();
     h.workouts = [{ id: "w1", date: daysAgo(30), exercises: [{ sets: [{}] }] }];
     h.runReturn = {
       daysAway: 30,
