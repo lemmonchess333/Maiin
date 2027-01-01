@@ -21,9 +21,7 @@ import { WARM_TABS_AFTER_MS, warmTabs } from "../preloadTab";
 beforeEach(() => {
   vi.useFakeTimers();
 });
-afterEach(() => {
-  restoreRealTimers();
-});
+afterEach(restoreRealTimers);
 
 it("leaves the first page alone, then fetches each tab once", async () => {
   warmTabs(["/food", "/history"]);

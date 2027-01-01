@@ -32,6 +32,8 @@ import * as fc from "fast-check";
 import {
   HARMLESS_PHRASES,
   MORE_WORDS,
+  REFUSED_PHRASES,
+  STARRED_WORDS,
   UNLISTED_WORDS,
   containsProfanity as clientContains,
   cleanProfanity as clientClean,
@@ -54,6 +56,15 @@ const spacePost = require("../../../functions/lib/spacePostPublish.js");
    and non-string input. The one actual profanity is the mildest that
    leo-profanity's English list carries. */
 const CORPUS: string[] = [
+  "f*** this hill",
+  "sh*t weather",
+  "*but* slower",
+  "3*8 press",
+  "clusterfuck",
+  "go kill yourself",
+  "don't kill yourself",
+  "half-caste",
+  "a great tit on the towpath",
   "",
   "   ",
   "\n\t",
@@ -100,6 +111,12 @@ const CORPUS: string[] = [
   "butt kicks",
   "cock-a-leekie",
   "A55 and back",
+  // Words the lists add, and the sayings that hold one.
+  "Big boobies",
+  "slag heap",
+  "Spotted dick, then custard",
+  "finger prick",
+  "Bonked at mile 20",
 ];
 
 const NON_STRINGS: unknown[] = [undefined, null, 0, 42, {}, [], true];
@@ -113,11 +130,21 @@ describe("profanity filter — TS and JS copies agree", () => {
     expect([...server.UNLISTED_WORDS]).toEqual([...UNLISTED_WORDS]);
     expect([...server.MORE_WORDS]).toEqual([...MORE_WORDS]);
     expect([...server.HARMLESS_PHRASES]).toEqual([...HARMLESS_PHRASES]);
+    expect([...server.REFUSED_PHRASES]).toEqual([...REFUSED_PHRASES]);
+    expect([...server.STARRED_WORDS]).toEqual([...STARRED_WORDS]);
   });
 
   it("agrees on any text, and never leaves a refused word in a record", () => {
     const piece = fc.constantFrom(
       "suck",
+      "f",
+      "*",
+      "#",
+      "blow",
+      "job",
+      "kill",
+      "yourself",
+      "to",
       "butt",
       "kick",
       "s",

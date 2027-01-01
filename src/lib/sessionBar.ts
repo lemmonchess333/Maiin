@@ -1,6 +1,7 @@
 import type { SessionsInFlight } from "@/hooks/useSessionsInFlight";
 import { RESUME_PARAM } from "@/lib/resumeParam";
 import type { SessionInProgress } from "@/lib/sessionsInFlight";
+import { standing } from "@/lib/sessionStanding";
 import { formatClock } from "@/utils/formatters";
 
 /** What the bar over the tabs says of the session that waits. */
@@ -10,7 +11,7 @@ export interface SessionBar {
   detail: string;
   /** What the tap does, and where it goes. A finished run is the one that
    *  can be lost, so its button is the solid one. */
-  action: "Review & save" | "Resume" | "View";
+  action: "Review & save" | "Resume" | "Finish" | "View";
   to: string;
   /** Still going: its clock ticks and its icon breathes. */
   live: boolean;
@@ -72,7 +73,8 @@ function workoutBar(workout: SessionInProgress): SessionBar {
     sport: "lift",
     title: workout.name,
     detail: done > 0 ? `${done}/${total}\u00a0sets\u00a0· ${clock}` : clock,
-    action: "Resume",
+    // Every set done: what is left is to finish it, as Home and Train say.
+    action: standing(workout) === "ready to finish" ? "Finish" : "Resume",
     to: workout.resumeTarget,
     live: false,
     progress: total > 0 ? done / total : null,

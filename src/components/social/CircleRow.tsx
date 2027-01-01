@@ -42,7 +42,9 @@ export default function CircleRow({
 }) {
   const titleId = useId();
   return (
-    <li className="p-3 space-y-3">
+    /* 16px in at the left, where the card's other rows start. The step has
+       12px of its own at the right. */
+    <li className="py-3 pr-3 pl-4 space-y-3">
       {/* The step drops under the name, at the right, once the name would
           be narrower than 10em beside it (larger text on a narrow phone). */}
       <div className="flex flex-wrap items-center justify-end gap-x-[8px] gap-y-1">

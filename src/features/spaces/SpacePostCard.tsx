@@ -86,7 +86,7 @@ export default function SpacePostCard({
    *  server-owned value plus this session's delta. */
   commentDelta?: number;
   onOpenComments?: () => void;
-  /** In the joined feed, links to the Space and its post. */
+  /** In the joined feed, the Space link below the author. */
   spaceContext?: ReactNode;
   openPost?: ReactNode;
   /** The author's name is the post's heading, one step under the heading
@@ -259,6 +259,21 @@ export default function SpacePostCard({
     </>
   );
 
+  // Keep Edited and Pinned beside the time so they never squeeze the name.
+  const postTime = (
+    <p className="text-micro text-muted-foreground">
+      {[
+        (post.createdAt as Timestamp)?.toDate
+          ? getTimeAgo((post.createdAt as Timestamp).toDate())
+          : "",
+        post.editedAt ? "Edited" : "",
+        post.pinned ? "Pinned" : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </p>
+  );
+
   return (
     <article
       aria-labelledby={nameId}
@@ -273,13 +288,16 @@ export default function SpacePostCard({
       {/* Padding and gaps in px, so larger text does not take the room
           its own words need. */}
       <div
-        className={spaceContext ? "pt-3 pb-4 space-y-2" : "p-[16px] space-y-2"}
+        className={cn(
+          "@container space-y-2",
+          spaceContext ? "pt-3 pb-4" : "p-[16px]"
+        )}
       >
         {/* The picture gives its room to the name and the time under 10em
             of card (2× text on the phone), where beside it and the menu
             "Pinned" had a column too narrow for the word. The badge wraps
             under the name rather than off the card. */}
-        <div className="@container flex items-center gap-[10px]">
+        <div className="flex items-center gap-[10px]">
           <ProfileLink
             uid={!post.official ? post.authorId : null}
             ariaLabel={`View ${post.authorName}’s profile`}
@@ -316,7 +334,6 @@ export default function SpacePostCard({
                   </ProfileLink>
                 )}
               </p>
-              {spaceContext}
               {post.official && (
                 /* The success tint with its AA text step: the fixed green
                    as ink measured 2.24:1 on the light card. */
@@ -325,20 +342,7 @@ export default function SpacePostCard({
                 </span>
               )}
             </div>
-            {/* Pinned and Edited ride the time line, not the name row:
-                beside the name and the Team badge Pinned squeezed the name
-                to "Tropos T…". */}
-            <p className="text-micro text-muted-foreground">
-              {[
-                (post.createdAt as Timestamp)?.toDate
-                  ? getTimeAgo((post.createdAt as Timestamp).toDate())
-                  : "",
-                post.editedAt ? "Edited" : "",
-                post.pinned ? "Pinned" : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
+            {!spaceContext && postTime}
           </div>
           {uid && (
             <div className="relative">
@@ -428,6 +432,14 @@ export default function SpacePostCard({
             </div>
           )}
         </div>
+        {/* Keep the avatar and menu lined up with the name even when the
+            Space link wraps. The link and the time share the second line. */}
+        {spaceContext && (
+          <div className="-mt-[12px] flex flex-wrap items-baseline gap-x-2 gap-y-1 pl-[46px] pr-11 @max-[10em]:mt-0 @max-[10em]:px-0">
+            {postTime}
+            {spaceContext}
+          </div>
+        )}
 
         {post.title && (
           <p
