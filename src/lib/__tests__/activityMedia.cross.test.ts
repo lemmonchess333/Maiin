@@ -4,7 +4,7 @@
  * (functions/lib/activityMedia.js, src/lib/activityMedia.ts).
  */
 import { createRequire } from "node:module";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const call = vi.hoisted(() => vi.fn());
 vi.mock("firebase/functions", () => ({
@@ -77,11 +77,13 @@ describe("the address of a post's file", () => {
 describe("readActivityMedia", () => {
   const media = { activityId: "post-1", kind: "photo", id: "Photo00001" };
   const url = `${mediaAddress(BUCKETS[0], mediaPath("author", media))}?alt=media&token=secret`;
-
-  it("sends the file's name and never the stored link, and answers with its bytes", async () => {
+  beforeEach(() => {
     call.mockResolvedValue({
       data: { base64: "/9j/", contentType: "image/jpeg" },
     });
+  });
+
+  it("sends the file's name and never the stored link, and answers with its bytes", async () => {
     const image = await readActivityMedia(activityMediaRef(url)!);
     expect(call.mock.lastCall).toEqual(["readActivityMedia", media]);
     expect(image.type).toBe("image/jpeg");

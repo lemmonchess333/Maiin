@@ -203,7 +203,7 @@ describe("useActivityMedia", () => {
       await act(() => vi.advanceTimersByTimeAsync(60_000));
       expect(H.read).toHaveBeenCalledTimes(3);
     } finally {
-      restoreRealTimers();
+      await restoreRealTimers();
     }
   });
 
@@ -234,7 +234,7 @@ describe("useActivityMedia", () => {
       await settle(() => window.dispatchEvent(new Event("online")));
       expect(H.read).toHaveBeenCalledTimes(7);
     } finally {
-      restoreRealTimers();
+      await restoreRealTimers();
     }
   });
 
