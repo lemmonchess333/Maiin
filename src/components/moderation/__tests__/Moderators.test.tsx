@@ -34,7 +34,7 @@ const MO = {
   uid: "mo",
   displayName: "Mo Farrow",
   photoURL: null,
-  addedAt: Date.UTC(2026, 11, 28, 12),
+  addedAt: new Date(2026, 11, 28, 12).getTime(),
 };
 const OFFLINE = Object.assign(new Error("internal"), {
   code: "functions/internal",

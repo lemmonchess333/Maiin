@@ -19,7 +19,7 @@ vi.mock("sonner", () => ({
 
 import { resetFirestore, writeLog } from "@/test/firestoreHarness";
 import { toast } from "sonner";
-import { groupText } from "@/test/localeGrouping";
+import { group } from "@/test/localeGrouping";
 import GoalReachedSheet from "../GoalReachedSheet";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 
@@ -140,7 +140,7 @@ describe("GoalReachedSheet", () => {
     });
     expect(vi.mocked(toast.success).mock.calls).toEqual([
       [
-        `Your plan is at maintenance. The ${groupText(1900)} kcal target you set stays until you change it in Settings.`,
+        `Your plan is at maintenance. The ${group(1900)} kcal target you set stays until you change it in Settings.`,
         expect.objectContaining({ duration: 6000 }),
       ],
     ]);

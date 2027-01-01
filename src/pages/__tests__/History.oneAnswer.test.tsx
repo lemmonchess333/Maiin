@@ -6,7 +6,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addLocalDays, localDateString } from "@/lib/dateHelpers";
-import { groupText } from "@/test/localeGrouping";
+import { group } from "@/test/localeGrouping";
 
 const h = vi.hoisted(() => ({
   profile: {} as Record<string, unknown>,
@@ -201,7 +201,7 @@ describe("one answer across a page of Progress", () => {
         (_, el) =>
           el?.tagName === "P" &&
           el.textContent ===
-            `${groupText(1200)} kcal is the lowest target Tropos sets, so expect about 0.3 kg a week.`
+            `${group(1200)} kcal is the lowest target Tropos sets, so expect about 0.3 kg a week.`
       )
     ).toBeInTheDocument();
     cleanup();

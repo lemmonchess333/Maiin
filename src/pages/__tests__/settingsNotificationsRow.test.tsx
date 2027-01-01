@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { groupText } from "@/test/localeGrouping";
+import { groupRe } from "@/test/localeGrouping";
 
 const state = vi.hoisted(() => ({
   permission: "granted" as string,
@@ -141,7 +141,7 @@ describe("the Settings list's values", () => {
         lastAppliedAt: "2026-05-01T00:00:00.000Z",
       },
     };
-    const kcal = (n: number) => new RegExp(`^Nutrition${groupText(n)} kcal$`);
+    const kcal = (n: number) => new RegExp(`^Nutrition${groupRe(n)} kcal$`);
     renderList();
     expect(await row(kcal(2300))).toBeInTheDocument();
     cleanup();
