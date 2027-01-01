@@ -158,6 +158,16 @@ case "$*" in
   *"PHONE screenshot "*) look phone "$5" ;;
 esac
 """
+# The step's own clock moves by what it waits, and by what a look costs.
+CLOCK = r"""
+sleep() { echo "$1" >> "$WAITED"; SECONDS=$((SECONDS + $1)); }
+python3() {
+  local code=0
+  command python3 "$@" || code=$?
+  if [ "$1" = scripts/verify_ios_launch.py ]; then SECONDS=$((SECONDS + LOOK_TAKES)); fi
+  return "$code"
+}
+"""
 LOOK = r"""#!/bin/bash
 read -r -a looks < "$LOOKS/$1"
 cp "$LOOKS/${looks[0]}.png" "$2"
@@ -176,7 +186,7 @@ def step_script(name):
 class LaunchStepTests(unittest.TestCase):
     """The workflow's two launch steps, run with a stand-in simulator."""
 
-    def launch(self, step, running=True, **looks):
+    def launch(self, step, running=True, look_takes=0, **looks):
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir, shots = Path(tmp) / "bin", Path(tmp) / "looks"
             bin_dir.mkdir()
@@ -186,7 +196,6 @@ class LaunchStepTests(unittest.TestCase):
                 "xcrun": XCRUN,
                 "look": LOOK,
                 "plutil": "#!/bin/bash\n",
-                "sleep": '#!/bin/bash\necho "$1" >> "$WAITED"\n',
             }.items():
                 (bin_dir / name).write_text(body)
                 (bin_dir / name).chmod(0o755)
@@ -202,7 +211,7 @@ class LaunchStepTests(unittest.TestCase):
                 gone.wait()
                 pid = gone.pid
             done = subprocess.run(
-                ["bash", "-e", "-c", step_script(step)],
+                ["bash", "-e", "-c", CLOCK + step_script(step)],
                 cwd=ROOT,
                 env={
                     **os.environ,
@@ -212,6 +221,7 @@ class LaunchStepTests(unittest.TestCase):
                     "APP_PID": str(pid),
                     "LOOKS": str(shots),
                     "WAITED": str(waited),
+                    "LOOK_TAKES": str(look_takes),
                 },
                 capture_output=True,
                 text=True,
@@ -230,8 +240,16 @@ class LaunchStepTests(unittest.TestCase):
 
     def test_a_screen_that_never_draws_fails_after_four_minutes(self):
         code, said, waits = self.launch(PHONE_STEP, phone="black")
-        self.assertEqual((code, sum(waits)), (1, 25 + 4 * 60), said)
+        self.assertEqual((code, sum(waits)), (1, 250), said)
         self.assertIn("a line of the app's log", said)
+
+    def test_slow_looks_are_held_to_the_same_four_minutes(self):
+        # One look took the busy Mac over a minute: seventeen of them, by
+        # count, would have been half an hour.
+        code, said, waits = self.launch(PHONE_STEP, look_takes=100, phone="white")
+        self.assertEqual((code, waits), (1, [25, 15, 15]), said)
+        code, said, waits = self.launch(PHONE_STEP, look_takes=100, phone="white white drawn")
+        self.assertEqual((code, waits), (0, [25, 15, 15]), said)
 
     def test_an_app_that_has_stopped_fails_at_once(self):
         code, said, waits = self.launch(PHONE_STEP, running=False, phone="white")
@@ -249,7 +267,7 @@ class LaunchStepTests(unittest.TestCase):
 
     def test_the_duo_fails_a_display_that_never_shows_the_app(self):
         code, said, waits = self.launch(DUO_STEP, outer="drawn black", inner="black")
-        self.assertEqual((code, sum(waits)), (1, 10 + 25 + 4 * 60), said)
+        self.assertEqual((code, sum(waits)), (1, 10 + 250), said)
         self.assertIn("not drawing on the iPhone Duo's outer display", said)
 
     def test_the_duo_fails_an_app_that_has_stopped_at_once(self):

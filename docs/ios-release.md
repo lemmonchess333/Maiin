@@ -358,8 +358,8 @@ It uses a synthetic Firebase plist and placeholder web Firebase settings
 launches the standard build once on a simulator (iPhone, the image's newest
 iOS) and fails if the app is not running and drawing
 (`scripts/verify_ios_launch.py`). It looks 25 seconds after the launch,
-and looks again every 15 seconds for four minutes while the screen is
-blank, since a busy Mac can still be loading the page. The app uses the
+and while the screen is blank it looks again until four minutes have
+passed, since a busy Mac can still be loading the page. The app uses the
 UIScene life cycle (`ios/App/App/SceneDelegate.swift`, required of iOS
 27 SDK builds, see `docs/ios/iphone-duo.md`), and a scene wired wrongly
 launches to a black screen that a compile cannot see. A dark launch is
