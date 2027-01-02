@@ -3583,9 +3583,13 @@ export default function Onboarding() {
                 )}
 
               {validBody && <DailyTarget {...dailyTarget} />}
+              {/* Opens by itself for an answer to put right, never for a name
+                  the word filter has yet to read: a tap meanwhile shut it. */}
               <details
                 open={
-                  !answersValid || !displayNameValidation.valid || undefined
+                  !answersValid ||
+                  (!displayNameValidation.valid && !nameLoading) ||
+                  undefined
                 }
                 className="group rounded-2xl bg-card surface-flat px-4"
               >
