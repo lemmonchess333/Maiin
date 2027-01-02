@@ -13,6 +13,10 @@ const functions = require("firebase-functions/v1");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("./lib/adminSdk");
 
+// Before anything below can fail: a plain console.error has no level in
+// Cloud Logging, and the owner's error alert reads the level.
+require("./lib/errorLevel").giveConsoleErrorsTheirLevel();
+
 // Idempotent — admin keeps an app registry as module-level state
 // that survives Vitest's per-file module-cache reset. Without this
 // guard, a second test file that requires `../index` (e.g.

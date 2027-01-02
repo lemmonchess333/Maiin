@@ -184,12 +184,15 @@ protect the service or that people meet on day one.
       Passing: the page lists a finished backup, the first two read as on,
       the command said it was done, the practice is timed, and the only
       database listed is `(default)`.
-- [ ] **15. You hear about spending.** Google Cloud console, Billing,
+      2 January 2027: the backup, the recovery and the delete protection are
+      on. Left: a finished backup, then the practice.
+- [x] **15. You hear about spending.** Google Cloud console, Billing,
       Budgets & alerts, Create budget: £50 a month, the whole project, email
       at 50%, 90% and 100%. It warns and stops nothing. If you add a cap as
       well, put it on Vertex AI alone, never on Cloud Functions: that would
       stop the whole app's server. Passing: the budget is in the list with
-      three alerts and your address.
+      three alerts and your address. Seen on 2 January 2027: monthly,
+      alerts only, at all three, for half the amount above.
 - [ ] **16. You hear when something breaks.** Google Cloud console,
       Monitoring, Alerting, Edit notification channels: add your email.
       Logs Explorer: search `resource.type="cloud_function" severity>=ERROR`,
@@ -205,6 +208,8 @@ protect the service or that people meet on day one.
       with failures in it or stopped running. No email is not proof that all
       is well, because the email itself can fail: Firestore,
       `jobRuns/dailyJobWatch`, says when the last check finished.)
+      2 January 2027: the error alert is on, and its test email arrived.
+      Left: the two uptime checks, and Watch on GitHub.
 - [ ] **17. Nothing reaches `main` unchecked.** GitHub, Settings, Rules,
       the `main` ruleset: turn on "Require a pull request before merging"
       (no approvals needed) and add `emulator-tests` beside `unit`.
