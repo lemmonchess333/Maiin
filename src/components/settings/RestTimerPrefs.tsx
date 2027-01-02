@@ -41,7 +41,7 @@ export default function RestTimerPrefs({
         trailing={
           <Toggle
             checked={autoRestTimer}
-            label="Toggle auto-start rest timer"
+            label="Auto-start rest timer"
             onChange={async () => {
               haptic("light");
               const mine = ++latestAutoRef.current;

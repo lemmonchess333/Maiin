@@ -112,7 +112,7 @@ export default function PrivacySection({
             trailing={
               <Toggle
                 checked={profile?.approveFollowers !== false}
-                label="Toggle approving followers"
+                label="Approve followers"
                 onChange={async () => {
                   haptic("light");
                   const next = profile?.approveFollowers === false;
@@ -138,7 +138,7 @@ export default function PrivacySection({
             trailing={
               <Toggle
                 checked={profile?.showStreakOnProfile === true}
-                label="Toggle showing streak on public profile"
+                label="Show streak on public profile"
                 onChange={async () => {
                   haptic("light");
                   const next = profile?.showStreakOnProfile !== true;
@@ -180,7 +180,7 @@ export default function PrivacySection({
             trailing={
               <Toggle
                 checked={profile?.hideSharedRouteEnds !== false}
-                label="Toggle hiding route ends on shared runs"
+                label={`Hide the first and last ${DEFAULT_CLIP_METERS} m`}
                 onChange={async () => {
                   haptic("light");
                   const currentlyOn = profile?.hideSharedRouteEnds !== false;
@@ -381,7 +381,7 @@ export default function PrivacySection({
             trailing={
               <Toggle
                 checked={profile?.aiAnalysisEnabled === true}
-                label="Toggle AI food analysis"
+                label="AI food analysis"
                 onChange={async () => {
                   haptic("light");
                   const next = profile?.aiAnalysisEnabled !== true;

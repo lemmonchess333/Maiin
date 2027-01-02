@@ -161,6 +161,18 @@ describe("NutritionSection — editing the calorie override", () => {
     ).toBeNull();
   });
 
+  it("puts an out-of-range override back and says the allowed range", async () => {
+    const { input, updateProfile } = setup(2400);
+    fireEvent.change(input, { target: { value: "10001" } });
+    await act(async () => fireEvent.blur(input));
+    expect(updateProfile).not.toHaveBeenCalled();
+    expect(input).toHaveValue(2400);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /Enter a calorie target between/
+    );
+    expect(input).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("still permits a below-floor override without silently clamping it", async () => {
     const { input, updateProfile } = setup();
     fireEvent.change(input, { target: { value: "900" } });
@@ -1115,8 +1127,70 @@ describe("NutritionSection — the age field", () => {
       expect(updateProfile).not.toHaveBeenCalled();
       expect(input.value).toBe("30");
       expect(inUse()).toBe("30");
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Enter an age between 18 and 120."
+      );
+      expect(input).toHaveAttribute("aria-invalid", "true");
     }
   );
+});
+
+describe("NutritionSection — activity level radiogroup keys", () => {
+  it("moves with the arrow keys, Home and End", async () => {
+    const updateProfile = vi.fn(
+      async (_data: Partial<UserProfile>) =>
+        ({ ok: true }) as UpdateProfileResult
+    );
+    function Harness() {
+      const [activityLevel, setActivityLevel] =
+        useState<ActivityLevel>("moderate");
+      return (
+        <NutritionSection
+          profile={{ uid: "u-1", age: 30 } as UserProfile}
+          age={30}
+          setAge={vi.fn()}
+          activityLevel={activityLevel}
+          setActivityLevel={setActivityLevel}
+          currentKg={75}
+          goalWeightKg={76.5}
+          setGoalWeightKg={vi.fn()}
+          weeklyRateKg={0.5}
+          setWeeklyRateKg={vi.fn()}
+          goalPlan={goalPlan}
+          tdee={DEFAULT_TDEE}
+          updateProfile={updateProfile}
+          inline
+        />
+      );
+    }
+    render(<Harness />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /Daily burn calculator/ })
+    );
+    const moderate = screen.getByRole("radio", {
+      name: "Moderate (regular training)",
+    });
+    moderate.focus();
+    fireEvent.keyDown(moderate, { key: "ArrowDown" });
+    const active = screen.getByRole("radio", {
+      name: "Active (a lot of training)",
+    });
+    expect(active).toHaveAttribute("aria-checked", "true");
+    expect(active).toHaveFocus();
+    fireEvent.keyDown(active, { key: "Home" });
+    expect(
+      screen.getByRole("radio", { name: "Sedentary (little or no training)" })
+    ).toHaveAttribute("aria-checked", "true");
+    fireEvent.keyDown(
+      screen.getByRole("radio", { name: "Sedentary (little or no training)" }),
+      { key: "End" }
+    );
+    expect(
+      screen.getByRole("radio", {
+        name: "Very active (long training most days)",
+      })
+    ).toHaveAttribute("aria-checked", "true");
+  });
 });
 
 describe("NutritionSection — BMI 18.5 calorie-deficit guard (legal audit 6.4)", () => {
