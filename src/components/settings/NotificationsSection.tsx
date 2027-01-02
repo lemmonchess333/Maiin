@@ -325,7 +325,7 @@ export default function NotificationsSection({
             <Toggle
               held={held}
               checked={mealReminders.enabled}
-              label="Toggle meal reminders"
+              label="Meals"
               disabled={
                 mealStatus?.loading ||
                 mealStatus?.failed ||
@@ -375,7 +375,7 @@ export default function NotificationsSection({
             <Toggle
               held={held}
               checked={workoutReminders.enabled}
-              label="Toggle workout reminders"
+              label="Workouts"
               disabled={
                 workoutStatus?.loading ||
                 workoutStatus?.failed ||
@@ -425,7 +425,7 @@ export default function NotificationsSection({
             <Toggle
               held={held}
               checked={streakReminderOn}
-              label="Toggle streak reminder"
+              label="Streak"
               disabled={remindersLoading}
               onChange={async () => {
                 haptic("light");
@@ -471,7 +471,7 @@ export default function NotificationsSection({
               <Toggle
                 held={held}
                 checked={reviewReminderOn}
-                label="Toggle weekly review notification"
+                label="Weekly review"
                 disabled={remindersLoading}
                 onChange={async () => {
                   haptic("light");
@@ -529,7 +529,7 @@ export default function NotificationsSection({
                 <Toggle
                   held={held}
                   checked={pushConsent.enabled && pushConsent[type]}
-                  label={`Toggle ${label} push`}
+                  label={label}
                   disabled={pushLoading || pushBusy || remindersLoading}
                   onChange={async () => {
                     if (pushBusyRef.current || pushBusy || pushLoading) return;

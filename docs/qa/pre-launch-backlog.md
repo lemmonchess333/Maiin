@@ -14,6 +14,11 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## The barcode button on an empty diary (DESIGN_DECISIONS §14bh, 1 January 2027)
+
+- [ ] On Food with nothing logged today, tap Scan a barcode. Passing: Apple's
+      scanner opens on Barcode, on a free account and on a Pro one.
+
 ## Leaving the app on the swaps question (1 January 2027)
 
 - [ ] **It saves.** In a workout from the plan, swap an exercise for today, do
@@ -9998,6 +10003,12 @@ Known and left:
 
 ### Runs and lifts (30 December 2026)
 
+- [ ] **Lighter leg lifts beside the long run** (1 January 2027). On a plan with
+      three full-body days, move Sunday's long run to Monday. Passing: the
+      question says Monday's lift stays "with its leg lifts at about half
+      weight"; on the Monday, Train's list and the workout open the squat at
+      half, the upper-body lifts as planned, and Wednesday's squat is back at
+      its own weight.
 - [ ] **A long locked run.** Record one, lock the phone for 10 minutes, force
       quit and reopen. Passing: the distance matches a watch or a second phone.
 - [ ] **A run cut off.** Force quit during a run and open the app more than 6

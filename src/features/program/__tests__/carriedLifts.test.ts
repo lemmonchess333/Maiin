@@ -21,18 +21,27 @@ import { buildOnboardingPlan } from "@/lib/onboardingPlan";
 import type { OnboardingDraft } from "@/lib/onboardingDraft";
 import { liftWeekDayNames } from "@/lib/liftDayLabel";
 import { isLongScheduledRun } from "@/lib/runSpacing";
+import { todaySession } from "@/lib/todaySession";
+import { buildTrainingPlanWorkspace } from "@/lib/trainingPlanWorkspace";
 import {
   completionLandsOn,
   workoutCompletionDayIdentity,
 } from "@/lib/workoutCompletion";
 import { generateSchedule, type ScheduleDay } from "@/lib/scheduleUtils";
 import {
+  isLiftBesideCarried,
+  liftAsDoneOn,
   liftBesideCarried,
   liftBesideCarriedLine,
+  withLegsBesideCarried,
   withLiftsAroundCarried,
 } from "../carriedLifts";
 import { carriedToMonday, carryUndone } from "../carriedRun";
-import { isLowerBodyDay } from "../easierToday";
+import {
+  buildEasierSession,
+  isLowerBodyDay,
+  loadsTheLegs,
+} from "../easierToday";
 import { liftPlanInput, savedLiftPlan } from "../liftPlanInput";
 import { backToBackPairs, sessionsBeforeLongRuns } from "../overlapModel";
 import { buildPlan } from "../planBuilder";
@@ -251,7 +260,7 @@ describe("upper and lower days, four lifts, the long run on Sunday", () => {
     expect(said(home, marked({ completed: true }, 0), MONDAY)).toBeNull();
     // One chosen stays, and is named.
     expect(said(home, { ...own, nextWorkoutOverride: 0 }, MONDAY)).toMatch(
-      /^Monday’s lift stays: Lower [AB], which works your legs\.$/
+      /^Monday’s lift stays: Lower [AB], with its leg lifts at about half weight\.$/
     );
   });
 
@@ -299,7 +308,7 @@ describe.each([
     const all = done(home.state);
     const line = said(home, all, SUNDAY);
     expect(line).toMatch(
-      /^Monday’s lift stays: Full Body [ABC], which works your legs\.$/
+      /^Monday’s lift stays: Full Body [ABC], with its leg lifts at about half weight\.$/
     );
     const monday = roll(home, carriedOn(home, all, SUNDAY), MONDAY);
     expect(monday.workouts).toEqual(roll(home, all, MONDAY).workouts);
@@ -318,6 +327,194 @@ describe.each([
     expect(monday.workouts).toEqual(saturday.workouts);
     // On the Monday, one done is that day's.
     expect(said(home, saturday, MONDAY)).toBeNull();
+  });
+});
+
+describe("the full-body session beside the long run", () => {
+  const home = setUp(3, 3);
+  const schedule = home.profile.weekSchedule!;
+  const weighted = (state: ProgramState): ProgramState => ({
+    ...state,
+    workouts: state.workouts.map((day) => ({
+      ...day,
+      exercises: day.exercises.map((ex) =>
+        ex.movementCategory === "core" ? ex : { ...ex, weight: 60 }
+      ),
+    })),
+  });
+  const all = done(weighted(home.state));
+  const monday = roll(home, carriedOn(home, all, SUNDAY), MONDAY);
+  const [stored] = monday.workouts;
+  const asDone = liftAsDoneOn(stored, monday, MONDAY, schedule);
+  const longRun = monday.runDays!.find((rd) => rd.carried)!;
+  const withRun = (change: Partial<typeof longRun>): ProgramState => ({
+    ...monday,
+    runDays: monday.runDays!.map((rd) =>
+      rd === longRun ? { ...rd, ...change } : rd
+    ),
+  });
+
+  it("has its leg lifts at half weight that day, and the rest as planned", () => {
+    expect(stored.exercises.some(loadsTheLegs)).toBe(true);
+    asDone.exercises.forEach((ex, i) => {
+      const planned = stored.exercises[i];
+      if (!loadsTheLegs(planned)) return expect(ex).toBe(planned);
+      expect(ex.weight, ex.name).toBeGreaterThan(0);
+      expect(ex.weight, ex.name).toBeLessThanOrEqual(planned.weight * 0.6);
+      // The plan's weight goes with it, for what the day is read against.
+      expect(ex.preDeloadWeight).toBe(planned.weight);
+      // The work is the plan's: only the weight is lighter.
+      expect([ex.sets, ex.reps]).toEqual([planned.sets, planned.reps]);
+    });
+  });
+
+  it("leaves the plan as it was, and every other day at its own weights", () => {
+    const own = structuredClone(monday);
+    liftAsDoneOn(stored, monday, MONDAY, schedule);
+    expect(monday).toEqual(own);
+    expect(liftAsDoneOn(stored, monday, plus(MONDAY, 2), schedule)).toBe(
+      stored
+    );
+    expect(liftAsDoneOn(stored, monday, plus(MONDAY, 7), schedule)).toBe(
+      stored
+    );
+  });
+
+  it("is light with the run still to do or done, and not once it is skipped or back on Sunday", () => {
+    const beside = (state: ProgramState | null) =>
+      isLiftBesideCarried(state, MONDAY, schedule);
+    expect(beside(monday)).toBe(true);
+    expect(beside(withRun({ status: "completed_exact" }))).toBe(true);
+    expect(beside(withRun({ status: "skipped" }))).toBe(false);
+    const back = carryUndone(monday, longRun.id!, MONDAY, schedule)!;
+    expect(beside(back)).toBe(false);
+    expect(beside(null)).toBe(false);
+  });
+
+  it("is not light once a session is done or skipped, which makes the next one another day's", () => {
+    expect(isLiftBesideCarried(done(monday, 1), MONDAY, schedule)).toBe(false);
+    const skipped = {
+      ...monday,
+      workouts: monday.workouts.map((day, i) =>
+        i === 0 ? { ...day, skipped: true } : day
+      ),
+    };
+    expect(isLiftBesideCarried(skipped, MONDAY, schedule)).toBe(false);
+  });
+
+  it("is not light on a Monday the week has no lift on", () => {
+    const rested = schedule.map((d) =>
+      d.day === 1 ? { ...d, type: "rest" as const } : d
+    );
+    expect(isLiftBesideCarried(monday, MONDAY, rested)).toBe(false);
+    expect(isLiftBesideCarried(monday, MONDAY, undefined)).toBe(false);
+  });
+
+  it("waits for the Monday: nothing is light on the Sunday the run is moved", () => {
+    const moved = carriedOn(home, all, SUNDAY);
+    for (const day of [SUNDAY, MONDAY])
+      expect(isLiftBesideCarried(moved, day, schedule), day).toBe(false);
+  });
+
+  it("promises no lighter leg lifts where none can be", () => {
+    const line = (state: ProgramState) => said(home, done(state), SUNDAY);
+    const at = (weight: number) =>
+      weighted(home.state).workouts.map((day) => ({
+        ...day,
+        exercises: day.exercises.map((ex) =>
+          loadsTheLegs(ex) ? { ...ex, weight } : ex
+        ),
+      }));
+    expect(line({ ...home.state, workouts: at(0) })).toMatch(
+      /, which works your legs\.$/
+    );
+    expect(line({ ...home.state, workouts: at(60) })).toMatch(
+      /, with its leg lifts at about half weight\.$/
+    );
+  });
+
+  it("says a lift already open keeps its weights", () => {
+    const kept = roll(home, all, MONDAY);
+    const line = (underWay: boolean) =>
+      liftBesideCarriedLine(
+        liftBesideCarried(kept, MONDAY, schedule, underWay)
+      );
+    expect(line(false)).toMatch(/at about half weight\.$/);
+    expect(line(true)).toMatch(/, which works your legs\.$/);
+  });
+
+  it("is not warned of as heavy legs beside a hard run, and Home knows why it is light", () => {
+    const shown = (programState: ProgramState) => {
+      const input = {
+        today: MONDAY,
+        profile: home.profile,
+        programState,
+        workouts: [],
+        runs: [],
+        claimMap: new Map(),
+      };
+      const week = layOutWeek({ weekKey: MONDAY, ...input });
+      const [first] = buildTrainingPlanWorkspace({
+        ...input,
+        todayKey: MONDAY,
+      }).days;
+      return {
+        clash: week.days[0].clash,
+        loadsLegs: first.activities.some((a) => a.loadsLegs),
+        isLightForLongRun: todaySession({
+          ...input,
+          week,
+          createdAtMs: 0,
+          nowMs: parseLocalDate(MONDAY).getTime(),
+          lifetimeRuns: 3,
+          lifetimeMeals: 3,
+        }).lift!.isLightForLongRun,
+      };
+    };
+    expect(shown(monday)).toEqual({
+      clash: false,
+      loadsLegs: false,
+      isLightForLongRun: true,
+    });
+    // A long run planned on the Monday leaves the lift as it is, and is.
+    expect(shown(withRun({ carried: undefined }))).toEqual({
+      clash: true,
+      loadsLegs: true,
+      isLightForLongRun: undefined,
+    });
+  });
+
+  it("doesn't take half of an easier session's weight", () => {
+    const easier = buildEasierSession(stored);
+    const light = withLegsBesideCarried(
+      { ...stored, exercises: easier.exercises },
+      monday.settings,
+      stored
+    );
+    light.exercises.forEach((ex, i) => {
+      if (loadsTheLegs(ex))
+        expect(ex.weight, ex.name).toBe(asDone.exercises[i].weight);
+      expect(ex.sets).toBe(easier.exercises[i].sets);
+    });
+  });
+
+  it("doesn't blame a lift's last drop for the day's weight", () => {
+    const at = stored.exercises.findIndex(loadsTheLegs);
+    const lowered = {
+      exerciseId: stored.exercises[at].exerciseId,
+      from: 70,
+      unit: "kg" as const,
+      target: 5,
+    };
+    const day = {
+      ...stored,
+      exercises: stored.exercises.map((ex, i) =>
+        i === at ? { ...ex, lowered } : ex
+      ),
+    };
+    expect(
+      withLegsBesideCarried(day, monday.settings).exercises[at].lowered
+    ).toEqual({ ...lowered, shown: true });
   });
 });
 

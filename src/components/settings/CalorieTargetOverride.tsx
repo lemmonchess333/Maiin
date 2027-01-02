@@ -23,7 +23,9 @@ export default function CalorieTargetOverride({
 }: Props) {
   const blankGives = learnedTarget ?? calculatedTarget;
   const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const revision = useRef(0);
+  const rangeMessage = `Enter a calorie target between ${formatCalories(0)} and ${formatCalories(10000)}.`;
 
   async function save(next: number | undefined) {
     const submitted = ++revision.current;
@@ -73,25 +75,42 @@ export default function CalorieTargetOverride({
         inputMode="numeric"
         min={0}
         max={10000}
-        aria-describedby="tdee-custom-target-help"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={
+          error
+            ? "tdee-custom-target-error tdee-custom-target-help"
+            : "tdee-custom-target-help"
+        }
         value={draft ?? value ?? ""}
         onChange={(e) => {
           revision.current++;
           setDraft(e.target.value);
+          setError(null);
         }}
         onBlur={(e) => {
           if (draft === null) return;
           if (!e.target.validity.valid) {
             revision.current++;
             setDraft(null);
+            setError(rangeMessage);
             return;
           }
+          setError(null);
           const next = draft === "" ? undefined : Number(draft) || undefined;
           void save(next);
         }}
         placeholder={String(blankGives)}
         className="ds-input w-full font-mono tabular-nums"
       />
+      {error && (
+        <p
+          id="tdee-custom-target-error"
+          role="alert"
+          className="text-xs text-destructive-strong mt-1"
+        >
+          {error}
+        </p>
+      )}
       {/* Preserve the owner-approved warning, not clamping, below the
           calculated target floor. The input bounds match profile storage. */}
       {typeof value === "number" &&

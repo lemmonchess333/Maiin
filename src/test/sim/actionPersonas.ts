@@ -144,6 +144,14 @@ export const HALF_LONG_RUN_ON_MONDAY: LiftPersona = {
     sundaysOut: { weeks: [3, 5, 10, 12], onMonday: true },
   },
 };
+/** The same Sundays, for someone who also lifts three full-body days: the
+ *  session on the Monday works the legs whichever it is, so its leg lifts
+ *  are at half weight beside the long run (H3's STATUS of 1 January 2027). */
+export const HYBRID_LONG_RUN_ON_MONDAY: LiftPersona = {
+  ...HYBRID_3_4_TRIM,
+  name: "hybrid-long-run-on-monday",
+  actions: { sundaysOut: { weeks: [3, 5, 10, 12], onMonday: true } },
+};
 export const HALF_MISSES_SUNDAYS: LiftPersona = {
   ...HALF_LONG_RUN_ON_MONDAY,
   name: "half-misses-sundays",
@@ -233,6 +241,7 @@ export const ACTION_PERSONAS: readonly {
   { persona: HYBRID_LIGHTER_WEEK, weeks: 22 },
   { persona: HALF_MOVES_LONG_RUN, weeks: 20 },
   { persona: HALF_LONG_RUN_ON_MONDAY, weeks: 20 },
+  { persona: HYBRID_LONG_RUN_ON_MONDAY, weeks: 22 },
   { persona: HALF_CROWDED_WEEKS, weeks: 20 },
   { persona: SORE_KNEE_HALF, weeks: 20 },
   { persona: LADDER_50K, weeks: 26 },

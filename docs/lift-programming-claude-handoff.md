@@ -704,6 +704,18 @@ where every session has leg lifts, as the default two and three lift weeks do:
 the offer and the notice then name the lift that stays, before the person
 agrees. The lifts keep their weights and sets either way.
 
+STATUS 2027-01-01 (H3's Sunday long run with D4, owner's call): where the lift
+on that Monday stays and works the legs, its leg lifts are at half weight for
+the day, by race week's own rule (`withLightLegs`, `withLegsBesideCarried` in
+`src/features/program/carriedLifts.ts`; a Tropos heuristic). Their sets and
+reps, and the upper-body lifts, are the plan's. Nothing is stored: the session
+opens at the lighter weights (`sessionDayToday`), so moving the run back, or
+skipping it, gives the usual ones back. What is lifted then moves no leg lift
+down and counts no miss (`isLighterForTheDay`, `applySessionProgression`), and
+the next session of each is back at its own weight. An intermediate on three
+full-body days squats 42.5 kg for 85 on the Monday, and 85 again on the
+Wednesday.
+
 STATUS 2026-12-25 (H3): the race just run decides its own weeks before the
 next race's taper does (`raceLiftWeek`). Booked two or three weeks on, the next
 race made the week after a marathon its taper, with the leg lifts at full

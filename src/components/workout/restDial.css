@@ -121,3 +121,8 @@
     background: var(--ds-dial-surface);
   }
 }
+/* Same attribute the rest of the app already uses (`index.css`,
+   21 November 2026): iPhone never matches the media query. */
+:root[data-reduced-transparency] .rest-screen {
+  background: var(--ds-dial-surface);
+}

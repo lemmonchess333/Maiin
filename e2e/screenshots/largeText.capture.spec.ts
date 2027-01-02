@@ -1400,6 +1400,19 @@ test.describe("large text", () => {
       ) {
         await manage.click();
         await ready(page, page.getByText("Manage run", { exact: true }));
+        // "Count Monday’s run for this" names the day of the run it would
+        // count, so the word it has to fit changes with today. It is
+        // measured at the longest of the seven.
+        await page
+          .getByRole("button", { name: /^Count .+’s run for this$/ })
+          .evaluateAll((buttons) => {
+            for (const node of buttons.flatMap((b) => [...b.childNodes]))
+              if (node.nodeType === Node.TEXT_NODE && node.textContent)
+                node.textContent = node.textContent.replace(
+                  /\w+day/,
+                  "Wednesday"
+                );
+          });
         await measure(page, "run-session", width, found);
       } else {
         test.info().annotations.push({

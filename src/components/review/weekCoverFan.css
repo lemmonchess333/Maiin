@@ -84,3 +84,9 @@
     padding-top: 6%;
   }
 }
+/* Same attribute the rest of the app already uses (`index.css`,
+   21 November 2026): iPhone never matches the media query. */
+:root[data-reduced-transparency] .review-covers > [data-cover-day]::after {
+  background: hsl(var(--stage));
+  padding-top: 6%;
+}

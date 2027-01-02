@@ -1,5 +1,5 @@
 import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
 import { formatSigned, withSign } from "@/utils/formatters";
 import { m } from "framer-motion";
@@ -138,6 +138,8 @@ export default function NutritionSection({
 }: NutritionSectionProps) {
   /** The age as typed, while the field is being edited. */
   const [ageDraft, setAgeDraft] = useState<string | null>(null);
+  const [ageError, setAgeError] = useState<string | null>(null);
+  const activityRefs = useRef<(HTMLButtonElement | null)[]>([]);
   // The macros' colours from the shared palette, as everywhere else in the
   // app: each figure in the text colour, its macro's swatch beside its
   // name (DS10 call 3).
@@ -427,16 +429,20 @@ export default function NutritionSection({
                 cleared field stays empty instead of becoming a default the
                 next digit is typed after. Only an age the profile keeps
                 (bodyMetrics' AGE_YEARS, the server's range) reaches the
-                calculation or the save; any other is put back on blur. */}
+                calculation or the save; any other is put back on blur, with
+                the allowed range said under the field. */}
               <input
                 id="tdee-age"
                 type="number"
                 inputMode="numeric"
                 min={AGE_YEARS.min}
                 max={AGE_YEARS.max}
+                aria-invalid={ageError ? true : undefined}
+                aria-describedby={ageError ? "tdee-age-error" : undefined}
                 value={ageDraft ?? String(age)}
                 onChange={(e) => {
                   setAgeDraft(e.target.value);
+                  setAgeError(null);
                   const years = parseAgeYears(e.target.value);
                   if (years !== null) setAge(years);
                 }}
@@ -446,14 +452,27 @@ export default function NutritionSection({
                   setAgeDraft(null);
                   if (years === null) {
                     setAge(prev);
+                    setAgeError(
+                      `Enter an age between ${AGE_YEARS.min} and ${AGE_YEARS.max}.`
+                    );
                     return;
                   }
+                  setAgeError(null);
                   if (years === prev) return;
                   const result = await updateProfile({ age: years });
                   if (!result.ok) setAge(prev);
                 }}
                 className="ds-input mt-1 text-sm font-mono tabular-nums"
               />
+              {ageError && (
+                <p
+                  id="tdee-age-error"
+                  role="alert"
+                  className="text-xs text-destructive-strong mt-1"
+                >
+                  {ageError}
+                </p>
+              )}
             </div>
           )}
 
@@ -478,23 +497,63 @@ export default function NutritionSection({
             >
               {(
                 Object.entries(ACTIVITY_LABELS) as [ActivityLevel, string][]
-              ).map(([key, label]) => (
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={activityLevel === key}
-                  key={key}
-                  onClick={() => void saveLevel(key, "chosen")}
-                  className={cn(
-                    "w-full min-h-11 text-left px-3 py-2.5 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                    activityLevel === key
-                      ? "bg-primary/10 text-foreground font-medium"
-                      : "bg-muted/40 dark:bg-muted chip-edge text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
+              ).map(([key, label], index, levels) => {
+                const selectedIndex = levels.findIndex(
+                  ([level]) => level === activityLevel
+                );
+                const tabbable = selectedIndex >= 0 ? selectedIndex : 0;
+                const move = (next: number) => {
+                  const option = levels[next];
+                  if (!option) return;
+                  activityRefs.current[next]?.focus();
+                  if (option[0] !== activityLevel)
+                    void saveLevel(option[0], "chosen");
+                };
+                const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+                  const last = levels.length - 1;
+                  const next =
+                    e.key === "ArrowRight" || e.key === "ArrowDown"
+                      ? index === last
+                        ? 0
+                        : index + 1
+                      : e.key === "ArrowLeft" || e.key === "ArrowUp"
+                        ? index === 0
+                          ? last
+                          : index - 1
+                        : e.key === "Home"
+                          ? 0
+                          : e.key === "End"
+                            ? last
+                            : e.key === " " || e.key === "Enter"
+                              ? index
+                              : null;
+                  if (next === null) return;
+                  e.preventDefault();
+                  move(next);
+                };
+                return (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={activityLevel === key}
+                    tabIndex={index === tabbable ? 0 : -1}
+                    key={key}
+                    ref={(el) => {
+                      activityRefs.current[index] = el;
+                    }}
+                    onClick={() => void saveLevel(key, "chosen")}
+                    onKeyDown={onKeyDown}
+                    className={cn(
+                      "w-full min-h-11 text-left px-3 py-2.5 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                      activityLevel === key
+                        ? "bg-primary/10 text-foreground font-medium"
+                        : "bg-muted/40 dark:bg-muted chip-edge text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
             {planLevel && !followsPlan && (
               <Button

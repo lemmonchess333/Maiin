@@ -12,6 +12,7 @@ import {
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import RunPurpose from "@/components/run/RunPurpose";
 import LiftPurpose from "@/components/program/LiftPurpose";
+import { liftAsDoneOn } from "@/features/program/carriedLifts";
 import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
@@ -488,7 +489,15 @@ export default function DayPeekCard({
           {plannedLiftName && !pastDay && (
             <LiftPurpose
               programme={programState}
-              day={dayLift.workout}
+              day={
+                dayLift.workout &&
+                liftAsDoneOn(
+                  dayLift.workout,
+                  programState,
+                  dateKey,
+                  profile?.weekSchedule
+                )
+              }
               date={dateKey}
               experience={profile?.experience}
               className={UNDER_ROW}

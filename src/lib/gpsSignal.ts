@@ -18,6 +18,22 @@ export interface GpsSignalBars {
   colour: string;
 }
 
+/** The signal as VoiceOver reads it: the bars are colour and count alone. */
+export function gpsSignalQualityLabel(quality: GPSSignalQuality): string {
+  switch (quality) {
+    case "strong":
+      return "Strong GPS signal";
+    case "good":
+      return "Good GPS signal";
+    case "fair":
+      return "Fair GPS signal";
+    case "weak":
+      return "Weak GPS signal";
+    default:
+      return "Searching for GPS";
+  }
+}
+
 export function gpsSignalBars(quality: GPSSignalQuality): GpsSignalBars {
   switch (quality) {
     case "strong":

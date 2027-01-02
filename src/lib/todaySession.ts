@@ -69,6 +69,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import { liftAsDoneOn } from "@/features/program/carriedLifts";
 import { sessionDayContext } from "@/features/program/sessionDay";
 import {
   getScheduledRunStatus,
@@ -231,8 +232,14 @@ export interface TodayLift {
   /** To do, done, or "none" for a lifting day with no workout. Never
    *  skipped: a skipped lift is not the day's (`layOutWeek`). */
   status: Exclude<LiftSlotStatus, "skipped">;
+  /** Its leg lifts are light, with Sunday's long run on today too. */
+  isLightForLongRun?: boolean;
   /** Up to three muscle groups, "Chest · Shoulders · Triceps". */
   muscleGroups: string;
+  /** The earlier day of this week it was first on, for a lift not done then
+   *  and laid on today. Null on its own day, and for one brought forward:
+   *  the person chose that. */
+  movedFrom?: string | null;
   /** This workout is under way: the card offers Resume in Start's place.
    *  Absent reads as not. */
   inProgress?: SessionInProgress | null;
@@ -509,7 +516,7 @@ export function todaySession(input: TodaySessionInput): TodaySession {
     type,
     restContext: plannedRestContext(profile, programState),
     lift: liftToday
-      ? todayLift(programState, liftToday)
+      ? todayLift(programState, liftToday, today, profile)
       : noWorkouts
         ? {
             workout: null,
@@ -605,11 +612,19 @@ function isUntypedDistance(run: SavedRunToday): boolean {
 /** Today's card for the lift the week lays on today. */
 function todayLift(
   programState: ProgramState | null,
-  lift: LayoutLift
+  lift: LayoutLift,
+  today: string,
+  profile: UserProfile | null
 ): TodayLift {
   const done = lift.state === "done";
+  // Its leg lifts at the weights Train opens it with beside Sunday's long
+  // run.
+  const workout =
+    lift.workout &&
+    liftAsDoneOn(lift.workout, programState, today, profile?.weekSchedule);
   return {
-    workout: lift.workout,
+    workout,
+    ...(workout !== lift.workout && { isLightForLongRun: true }),
     index: lift.index,
     ...liftTargets(lift.index),
     name: lift.workout
@@ -618,6 +633,10 @@ function todayLift(
     isStartable: !done,
     status: done ? "completed" : "planned",
     muscleGroups: muscleGroupsOf(lift.workout),
+    movedFrom:
+      !done && lift.movedFrom && lift.date && lift.movedFrom < lift.date
+        ? lift.movedFrom
+        : null,
   };
 }
 

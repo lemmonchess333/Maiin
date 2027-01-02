@@ -11,6 +11,7 @@
  *   - Isolations, and other compounds on a machine, final set:
  *                                          "Last set. OK to go to your limit."
  *   - Step-back (deload) week:              overrides everything
+ *   - A leg lift beside Sunday's long run:  its own line, as easy
  *
  * Copy rules honoured (docs/voice-and-tone.md): no decode-metaphors ("in
  * the tank" failed rule 5), no banned vocabulary ("grind"), "Step-back
@@ -47,12 +48,24 @@ export function effortCueFor(
     exerciseId: string;
     isAccessory?: boolean;
   },
-  opts: { isLastSet: boolean; deloadWeek: boolean }
+  opts: {
+    isLastSet: boolean;
+    deloadWeek: boolean;
+    /** A leg lift made lighter beside Sunday's long run
+     *  (`isLighterForTheDay`): no set of it goes near the limit. */
+    lighterToday?: boolean;
+  }
 ): EffortCue | null {
   if (opts.deloadWeek) {
     return {
       kind: "deload",
       text: "Lighter week. Keep everything comfortably easy.",
+    };
+  }
+  if (opts.lighterToday) {
+    return {
+      kind: "deload",
+      text: "Lighter for today’s long run. Keep it easy.",
     };
   }
   if (exercise.movementCategory === "core") return null;

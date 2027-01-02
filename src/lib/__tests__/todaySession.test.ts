@@ -270,11 +270,36 @@ describe("todaySession — the lift the week lays on the day", () => {
     });
     const session = todaySession(given);
     expect(session.type).toBe("lift");
-    expect(session.lift).toMatchObject({ index: 0, status: "planned" });
+    expect(session.lift).toMatchObject({
+      index: 0,
+      status: "planned",
+      movedFrom: MONDAY,
+    });
     expect(given.week.days[2].sessions[0]).toMatchObject({
       index: 0,
       movedFrom: MONDAY,
     });
+  });
+
+  it("says a lift moved only while it is a day late and still to do", () => {
+    const on = (today: string, workouts: ReturnType<typeof workoutDay>[]) =>
+      todaySession(
+        input({
+          today,
+          profile: MWF,
+          programState: programStateWith({ workouts }),
+          workouts: workouts
+            .filter((day) => day.completed)
+            .map((day) => ({
+              id: (day as { completedWorkoutId?: string }).completedWorkoutId!,
+              date: today,
+            })),
+        })
+      ).lift?.movedFrom;
+    // On its own day.
+    expect(on(MONDAY, [PUSH, PULL, LEGS])).toBeNull();
+    // Monday's, done on Wednesday: the card says it is done.
+    expect(on(WEDNESDAY, [done(PUSH, "w1"), PULL, LEGS])).toBeNull();
   });
 
   it("names the next lift on the day the week lays it, not the weekday's slot", () => {

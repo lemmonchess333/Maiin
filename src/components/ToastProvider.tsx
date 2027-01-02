@@ -165,16 +165,16 @@ export function ToastProvider() {
            that reads as a third-party artefact (the "Refresh" button on the
            update toast). Restyle to the app’s filled button: the text
            colour filled with the page's colour on it, pill radius,
-           semibold. 36px matches the Button primitive’s sm size (the
-           sanctioned inline-control height). */
+           semibold. 44px is the touch-target floor every control gets,
+           the same as the close button. */
         [data-sonner-toast] [data-button] {
           background: hsl(var(--primary-strong)) !important;
           color: hsl(var(--primary-foreground)) !important;
           border-radius: 999px !important;
           font-weight: 600 !important;
           font-size: 12px !important;
-          height: 36px !important;
-          min-height: 36px !important;
+          height: 44px !important;
+          min-height: 44px !important;
           padding: 0 14px !important;
           /* sonner pushes each button to the right on its own, which left
              a hole between two of them. The row's gap spaces them. */

@@ -52,6 +52,10 @@ import { buildOnboardingPlan } from "@/lib/onboardingPlan";
 import type { OnboardingDraft } from "@/lib/onboardingDraft";
 import { todaySession, type TodaySession } from "@/lib/todaySession";
 import { layOutWeek, nextPlanLiftIndex } from "@/lib/layOutWeek";
+import {
+  isLiftBesideCarried,
+  withLegsBesideCarried,
+} from "@/features/program/carriedLifts";
 import { lighterAfterCarry, longRunOffer } from "@/features/program/carriedRun";
 import type { SavedRun } from "@/lib/savedRuns";
 import {
@@ -170,7 +174,7 @@ import {
   loadContextFrom,
   weightAfterExerciseSwap,
 } from "@/features/program/startingLoads";
-import { planWeightOf } from "@/features/program/fullLoad";
+import { isLighterForTheDay, planWeightOf } from "@/features/program/fullLoad";
 import {
   replacementLoads,
   standInLoads,
@@ -880,6 +884,13 @@ function outcomeOf(
   return "hold";
 }
 
+/** Why a session, or a lift in it, is light on purpose. */
+export type LightByDesign =
+  | false
+  | "a lighter week"
+  | "an easier session"
+  | "a session beside the long run";
+
 /**
  * Why a change to a loaded lift's numbers after a session is not one the
  * rules sheet allows (`liftRules.ts`, Lift4 (6)-(8)), or null when it is.
@@ -896,6 +907,9 @@ function outcomeOf(
  *   and never under the empty bar or to nothing (`lowerWithinKit`);
  * - in a lighter week, or a session taken easier today, it never comes
  *   down;
+ * - a leg lift at half weight beside Sunday's long run leaves the plan as it
+ *   was, whatever was done with it, unless the person lifted more than the
+ *   plan (H3's STATUS of 1 January 2027);
  * - the reps climb only when every set hit its target.
  */
 export function unexplainedChange(
@@ -903,8 +917,9 @@ export function unexplainedChange(
   after: ProgramExercise,
   lifted: number,
   reps: readonly number[],
-  /** The session is light by design: which kind, or false. */
-  lighter: false | "a lighter week" | "an easier session",
+  /** The session, or this lift in it, is light by design: which kind, or
+   *  false. */
+  lighter: LightByDesign,
   grid: LoadGrid
 ): string | null {
   const e = 1e-6;
@@ -922,6 +937,13 @@ export function unexplainedChange(
   const from = before.lowered?.unit === "kg" ? before.lowered.from : null;
   const what = `${String(w0)} kg × ${String(target)} → ${String(w1)} kg × ${String(after.reps)}, lifted ${String(lifted)} kg × [${done.join(",")}]`;
 
+  if (lighter === "a session beside the long run" && lifted <= w0 + e) {
+    const isSame =
+      Math.abs(w1 - w0) < e &&
+      after.reps === before.reps &&
+      (after.consecutiveFailures ?? 0) === (before.consecutiveFailures ?? 0);
+    return isSame ? null : `moved in ${lighter}: ${what}`;
+  }
   if (lighter) {
     if (w1 < w0 - e) return `came down in ${lighter}: ${what}`;
     if (w1 > w0 + e && Math.abs(w1 - lifted) > e)
@@ -1861,10 +1883,18 @@ export function simulateLiftSeason(
       const easier =
         actions?.easierToday !== undefined &&
         lifter.chance(actions.easierToday);
+      // Beside Sunday's long run its leg lifts are at half weight
+      // (`sessionDayToday`).
+      const beside =
+        profile.weekSchedule !== undefined &&
+        isLiftBesideCarried(before, date, profile.weekSchedule);
+      const variant = easier
+        ? { ...stored, exercises: buildEasierSession(stored, rest).exercises }
+        : stored;
       let prescription = sessionPrescription(
-        easier
-          ? { ...stored, exercises: buildEasierSession(stored, rest).exercises }
-          : stored,
+        beside
+          ? withLegsBesideCarried(variant, before.settings, stored)
+          : variant,
         completionId,
         stored.exercises,
         answers.equipment
@@ -2199,7 +2229,9 @@ export function simulateLiftSeason(
             ? "a lighter week"
             : easier
               ? "an easier session"
-              : false,
+              : isLighterForTheDay(prescription.exercises[k], plan)
+                ? "a session beside the long run"
+                : false,
           loadGridFor(plan.exerciseId, before.settings?.smallPlates ?? false)
         );
         if (why)

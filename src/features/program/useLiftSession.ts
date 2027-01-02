@@ -15,6 +15,7 @@ import {
 import type { EasierTodayRecommendation } from "./easierToday";
 import type { SessionVariant } from "./expressSession";
 import { nextPlanLiftIndex } from "@/lib/layOutWeek";
+import { isLiftBesideCarried, withLegsBesideCarried } from "./carriedLifts";
 import type { WeekRun } from "@/lib/weekRuns";
 import { localDateString, localWeekKey } from "@/lib/dateHelpers";
 import { openLiftSession } from "./openLiftSession";
@@ -183,13 +184,29 @@ export function useLiftSession({
   useBackDismiss(sessionOpen, closeSession);
 
   const hardRunBefore = useHardRunBefore();
+  /* The lift the week lays on today, where Sunday's long run is today too:
+     its leg lifts open at half weight. */
+  const besideLongRun =
+    todayIndex >= 0 &&
+    isLiftBesideCarried(
+      programState,
+      localDateString(new Date()),
+      profile?.weekSchedule
+    )
+      ? todayIndex
+      : undefined;
+  const offeredIndex = expressChooserDay ?? todayIndex;
+  const offeredDay = programState?.workouts[offeredIndex];
   const easierRecommendation = useEasierTodayRecommendation(
-    programState?.workouts[expressChooserDay ?? todayIndex],
+    offeredDay,
     programState?.raceWeek,
     runsAreOff(programState?.runPlan?.pause)
       ? undefined
       : programState?.runDays,
-    runClaims
+    runClaims,
+    !!offeredDay &&
+      besideLongRun === offeredIndex &&
+      withLegsBesideCarried(offeredDay, programState?.settings) !== offeredDay
   );
 
   const planLifts = useMemo(
@@ -201,7 +218,10 @@ export function useLiftSession({
   // only a plan from before then still trims to the person's usual time.
   const liftBudget = profile?.liftTimeBudgetMinutes;
   const usualBudget = usualLiftBudget(programState, liftBudget);
-  const sessionContext = sessionDayContext(programState, profile);
+  const sessionContext: SessionDayContext = {
+    ...sessionDayContext(programState, profile),
+    ...(besideLongRun !== undefined && { besideLongRun }),
+  };
 
   // A plan built to fit the person's time (Lift4 (5)) starts in full;
   // one built before that still trims to their usual time at Start.

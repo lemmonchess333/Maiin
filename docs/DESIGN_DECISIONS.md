@@ -1541,3 +1541,10 @@ The last of the 23 agreed screens. The usual week was edited in "Edit weekly lay
 - **Unsaved changes are asked about before they are dropped from either way in.** From Your plan they were dropped without a word. "Keep current week" says it itself, so it does not ask.
 - **Large text**: a day has room for its letter and icon, and the numbers become rows. On the narrowest phone at double size the buttons scroll with the page.
 - `BottomSheet` gained `backLabel`: a chevron before the title, for a sheet's second step.
+
+### 14bh. Two gaps from a product review (owner, 1 January 2027)
+
+The owner sent a review's quick wins. Each was checked against the code first; these are the two with a gap and no earlier decision against them.
+
+- **Today's lift and "Up next" are the same lift, and Home says when it has moved.** The review had read them as able to differ. Over every week of two to six lift days, with each mix of done, skipped and brought forward (36,046 weeks), they never did. What was true is that Home gave Friday a push day that was Monday's with no word of it. The card's line of facts now ends "moved from Monday", as the week's day card says it. Only for a lift that is late and still to do, never one the person brought forward, and with no claim about the day itself (ADR-0002, `liftCardRegister.test.tsx`).
+- **An empty diary offers "Scan a barcode".** The box above says to type, and its camera does not say it reads a barcode, which is the one scan a free account has. The button stands on the empty row, so the water under it stays put, and opens the scanner on Barcode for everyone. Today only, and gone once anything is logged or there is a usual meal to offer. "What fits today?" still waits for its week of logs (Food12).

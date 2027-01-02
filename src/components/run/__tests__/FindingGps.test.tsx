@@ -49,6 +49,7 @@ describe("FindingGps", () => {
       screen.getByText("Your run starts by itself when GPS finds you.")
     ).toBeVisible();
     expect(screen.getByText("±45 m")).toBeInTheDocument();
+    expect(screen.getByText("Weak GPS signal")).toBeInTheDocument();
     expect(startNow().className).not.toContain("bg-running-fill");
     expect(row(/^On a treadmill/)).toBeVisible();
     expect(row(/^Track without GPS/)).toBeNull();

@@ -11,14 +11,16 @@
  * Each session remembers its place (`placeBeforeRace`), so Undo and the next
  * rollover both give the plan's own order back.
  *
- * Where every session has leg lifts nothing moves, and the offer names the
- * one that stays (`liftBesideCarried`), before the person agrees. Nor does it
- * in a week with a session done or skipped, or one chosen to be next. All of
- * it is a Tropos heuristic.
+ * Where every session has leg lifts nothing moves, and the one that stays has
+ * them at half weight for the day, as race week's are (`withLegsBesideCarried`;
+ * the owner, 1 January 2027). The offer names it (`liftBesideCarried`) before
+ * the person agrees. Nothing moves in a week with a session done or skipped,
+ * or one chosen to be next. All of it is a Tropos heuristic.
  *
  * On the Monday the server decides what is stored: `functions/lib/
  * carriedRun.js` has its copy, held to this one by
- * `carriedRun.cross.test.ts`.
+ * `carriedRun.cross.test.ts`. The lighter leg lifts are never stored: the
+ * plan keeps its own weights, and the session is opened at half of them.
  */
 import {
   parseLocalDate,
@@ -26,11 +28,20 @@ import {
   localDateString,
 } from "@/lib/dateHelpers";
 import { liftWeekDayNames } from "@/lib/liftDayLabel";
-import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
-import { liftDatesOf, openingOrder } from "./afterRace";
-import { isLowerBodyDay } from "./easierToday";
+import type { LiftUnit } from "@/lib/liftLoad";
+import {
+  getScheduledRunStatus,
+  isScheduledRunCompleted,
+} from "@/lib/scheduledRunStatus";
+import {
+  legsAtHalf,
+  liftDatesOf,
+  openingOrder,
+  withLightLegs,
+} from "./afterRace";
+import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
 import { nextUpIndex } from "./nextUpCursor";
-import type { ProgramState, WorkoutDay } from "./programTypes";
+import type { ProgramExercise, ProgramState, WorkoutDay } from "./programTypes";
 
 /** What moving the lifts reads of the plan, and changes. */
 export type CarriedLiftsState = Partial<
@@ -203,12 +214,141 @@ export function withLiftsBack<S extends CarriedLiftsState>(state: S): S {
   };
 }
 
+/** Whether Sunday's long run is on `date`, its Monday: still to run or run,
+ *  not skipped there, and not waiting in its own week for the rollover. */
+export const isCarriedOn = (
+  state: Pick<CarriedLiftsState, "runDays"> | null | undefined,
+  date: string
+): boolean =>
+  !!state?.runDays?.some((run) => {
+    const status = getScheduledRunStatus(run);
+    return (
+      !!run.carried &&
+      run.date === date &&
+      run.weekKey === date &&
+      (status === "planned" || isScheduledRunCompleted(status))
+    );
+  });
+
+/**
+ * Whether the lift the week lays on `date` shares it with Sunday's long run,
+ * so its leg lifts are light. In a week with a session done or skipped the
+ * next one up is another day's.
+ */
+export function isLiftBesideCarried(
+  state: CarriedLiftsState | null | undefined,
+  date: string,
+  weekSchedule: Schedule | null | undefined
+): boolean {
+  return (
+    !!weekSchedule?.length &&
+    isCarriedOn(state, date) &&
+    (state!.liftWeekKey ?? date) === date &&
+    !!state!.workouts?.every(toDo) &&
+    liftDatesOf(date, weekSchedule).includes(date)
+  );
+}
+
+/**
+ * The session beside a carried long run, with each leg lift at half the
+ * plan's weight (`withLightLegs`, race week's own rule) and the rest as they
+ * are. The day alone: the plan is not changed, and its weight goes with the
+ * lift (`preDeloadWeight`), so the session's sets are read as a lighter
+ * day's. `planned` is the plan's own copy where `day` is a shorter or an
+ * easier one: half is half of that, and never less. The same `day` where
+ * nothing in it can go lighter.
+ */
+export function withLegsBesideCarried(
+  day: WorkoutDay,
+  settings: { smallPlates?: boolean; loadUnit?: LiftUnit } | undefined,
+  planned: WorkoutDay = day
+): WorkoutDay {
+  const light = withLightLegs(
+    planned,
+    settings?.smallPlates === true,
+    settings?.loadUnit ?? "kg"
+  );
+  let isLighter = false;
+  const exercises = day.exercises.map((ex): ProgramExercise => {
+    const own = light.exercises.find(
+      (it, i) =>
+        it !== planned.exercises[i] &&
+        it.instanceId === ex.instanceId &&
+        it.exerciseId === ex.exerciseId
+    );
+    if (!own || own.weight >= ex.weight) return ex;
+    isLighter = true;
+    // What the plan last did to the lift is for its next session at the
+    // plan's own weight: "Down from 100 kg" is not why it is at 45 today.
+    const { stretched: _line, ...rest } = ex;
+    return {
+      ...rest,
+      weight: own.weight,
+      preDeloadWeight: own.preDeloadWeight,
+      ...(ex.lowered ? { lowered: { ...ex.lowered, shown: true } } : {}),
+    };
+  });
+  return isLighter ? { ...day, exercises } : day;
+}
+
+/** The lift the week lays on `date`, as it is done that day: with its leg
+ *  lifts light beside Sunday's long run. What a screen shows of it. */
+export function liftAsDoneOn(
+  day: WorkoutDay,
+  state: (CarriedLiftsState & Partial<Pick<ProgramState, "settings">>) | null,
+  date: string,
+  weekSchedule: Schedule | null | undefined
+): WorkoutDay {
+  return isLiftBesideCarried(state, date, weekSchedule)
+    ? withLegsBesideCarried(day, state?.settings)
+    : day;
+}
+
+/** Whether the lift the week lays on `date` has its leg lifts light beside
+ *  Sunday's long run, so nothing warns of heavy legs next to a hard run, or
+ *  offers an easier session for the run's sake. `day` is the plan's own. */
+export const hasLightLegsOn = (
+  day: WorkoutDay,
+  state: Parameters<typeof liftAsDoneOn>[1],
+  date: string,
+  weekSchedule: Schedule | null | undefined
+): boolean => liftAsDoneOn(day, state, date, weekSchedule) !== day;
+
+/** What a session beside a carried long run says of its leg lifts, as it is
+ *  done that day (`liftAsDoneOn`). Null where none of them went lighter. */
+export function besideCarriedNote(
+  day: Partial<Pick<WorkoutDay, "exercises">>,
+  plan: Partial<Pick<ProgramState, "settings">>
+): string | null {
+  const isLighter = day.exercises?.some(
+    (ex) => loadsTheLegs(ex) && (ex.preDeloadWeight ?? 0) > ex.weight
+  );
+  if (!isLighter) return null;
+  return legsAtHalf(plan, day)
+    ? "Your long run is today too, so the leg lifts are at about half weight."
+    : "Your long run is today too, so the leg lifts are lighter.";
+}
+
 /** The lift on the Monday a carried long run goes on, by its name in its
  *  week, where it has leg lifts: the one that stays, or the one that moves
  *  later in the week for the session named in `instead`. */
 export interface LiftBesideCarried {
   lift: string;
   instead: string | null;
+  /** What the leg lifts of the one that stays are at that day: about half
+   *  weight, a little lighter where the kit has nothing near half, or the
+   *  plan's own, with no load to take off or the lift already open. */
+  legs: "half" | "lighter" | "usual";
+}
+
+/** `LiftBesideCarried.legs` for a session that stays. */
+function legsOf(
+  day: WorkoutDay,
+  settings: ProgramState["settings"]
+): LiftBesideCarried["legs"] {
+  const light = withLegsBesideCarried(day, settings);
+  if (light === day) return "usual";
+  return legsAtHalf({ settings }, light) ? "half" : "lighter";
 }
 
 /**
@@ -216,10 +356,14 @@ export interface LiftBesideCarried {
  * has none, or one with no leg lifts. `today` is the run's Sunday or the
  * Monday after it: on the Sunday the week isn't built, and this is the order
  * the rollover opens it in. On the Monday no lift moves while one is
- * `underWay`, open on the phone or not saved yet, so the offer says it stays.
+ * `underWay`, open on the phone or not saved yet, so the offer says it stays,
+ * at the weights it was opened with.
  */
 export function liftBesideCarried(
-  state: CarriedLiftsState | null | undefined,
+  state:
+    | (CarriedLiftsState & Partial<Pick<ProgramState, "settings">>)
+    | null
+    | undefined,
   today: string,
   weekSchedule: Schedule | null | undefined,
   underWay = false
@@ -252,7 +396,14 @@ export function liftBesideCarried(
         ? state
         : withLiftsAroundCarried(state, monday, weekSchedule);
     const first = moved === state ? null : moved.workouts![0].placeBeforeRace!;
-    return { lift: names[up], instead: first === null ? null : names[first] };
+    return {
+      lift: names[up],
+      instead: first === null ? null : names[first],
+      legs:
+        first === null && plan.every(toDo) && !(underWay && !isSunday)
+          ? legsOf(plan[up], state.settings)
+          : "usual",
+    };
   }
   const rotated = openingOrder(
     plan,
@@ -265,6 +416,7 @@ export function liftBesideCarried(
   return {
     lift: names[opens],
     instead: first === opens ? null : names[first],
+    legs: first === opens ? legsOf(plan[opens], state.settings) : "usual",
   };
 }
 
@@ -273,7 +425,11 @@ export function liftBesideCarriedLine(
   beside: LiftBesideCarried | null
 ): string | null {
   if (!beside) return null;
-  return beside.instead
-    ? `Monday’s lift becomes ${beside.instead}, and ${beside.lift} moves later in the week.`
-    : `Monday’s lift stays: ${beside.lift}, which works your legs.`;
+  if (beside.instead)
+    return `Monday’s lift becomes ${beside.instead}, and ${beside.lift} moves later in the week.`;
+  const stays = `Monday’s lift stays: ${beside.lift}`;
+  if (beside.legs === "usual") return `${stays}, which works your legs.`;
+  return beside.legs === "half"
+    ? `${stays}, with its leg lifts at about half weight.`
+    : `${stays}, with its leg lifts lighter.`;
 }

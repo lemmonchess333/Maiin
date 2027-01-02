@@ -9,6 +9,7 @@ import {
   setSnapshotMetadata,
 } from "@/test/firestoreHarness";
 import { writeFeel } from "@/lib/readinessFeel";
+import type { LighterThan } from "@/features/program/fullLoad";
 import {
   isScheduledHardRun,
   savedWorkoutLoadsLegs,
@@ -82,6 +83,29 @@ describe("savedWorkoutLoadsLegs", () => {
         ],
       })
     ).toBe(false);
+  });
+
+  it("ignores leg lifts the plan had at about half weight, and no others", () => {
+    const loads = (weightKg: number, lighterThan?: LighterThan) =>
+      savedWorkoutLoadsLegs({
+        exercises: [
+          {
+            exerciseId: "barbell-squat",
+            exerciseName: "Barbell Back Squat",
+            category: "Legs",
+            caloriesBurned: 120,
+            sets: [{ setNumber: 1, reps: 8, weightKg, type: "working" }],
+            lighterThan,
+          },
+        ],
+      });
+    const own = { weightKg: 100, reps: 8 };
+    expect(loads(50, own)).toBe(false);
+    // Lifted heavier than asked, a lighter week's 90%, or the way back up.
+    expect(loads(80, own)).toBe(true);
+    expect(loads(90, own)).toBe(true);
+    expect(loads(50, { ...own, climbing: true })).toBe(true);
+    expect(loads(50, { ...own, easier: true })).toBe(true);
   });
 });
 
@@ -195,6 +219,30 @@ describe("useTodayReadiness — bidirectional leg interference and feel sync", (
     expect(result.current.lift?.reasons.map((r) => r.kind)).toEqual([
       "hard_run_yesterday",
     ]);
+  });
+
+  it("finds no run a reason to ease leg lifts that are light for one already", async () => {
+    seedFirestore({
+      "users/athlete-1/runs/r1": {
+        date: "2026-09-13",
+        completedAt: Timestamp.fromDate(new Date(2026, 8, 13, 9, 0, 0)),
+        distance: 16000,
+        duration: 5600,
+        activityType: "long",
+        source: "gps",
+      },
+    });
+    const squats = {
+      exercises: [{ name: "Barbell Squat", movementCategory: "knee_dominant" }],
+    } as unknown as Parameters<typeof useTodayReadiness>[0];
+    const { result } = renderHook(() => [
+      useTodayReadiness(squats),
+      useTodayReadiness(squats, null, { lightLegs: true }),
+    ]);
+    await flushSnapshots();
+    expect(
+      result.current.map((r) => r.lift?.reasons.map((reason) => reason.kind))
+    ).toEqual([["hard_run_yesterday"], []]);
   });
 
   it("stays quiet when yesterday was a leg day but today is an easy run", () => {

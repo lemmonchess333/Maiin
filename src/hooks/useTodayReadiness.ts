@@ -15,6 +15,7 @@ import { SAVED_RUNS, type RunWindow } from "@/lib/savedRuns";
 import {
   SAVED_WORKOUTS,
   type Workout,
+  type WorkoutExercise,
   type WorkoutWindow,
 } from "@/lib/savedWorkouts";
 import {
@@ -57,7 +58,27 @@ export interface TodayReadinessOptions {
    *  light already the lift keeps its word and its fact, and offers no
    *  easier session, as Train doesn't (`raceHasWeekLighter`). */
   raceWeek?: RaceLiftWeek;
+  /** Today's leg lifts are light beside Sunday's long run
+   *  (`TodayLift.isLightForLongRun`): no hard run is a reason to take them
+   *  easier. */
+  lightLegs?: boolean;
 }
+
+/** How much of its own weight a lift at "about half" can be: a dumbbell and
+ *  a stack have no exact half to go to. */
+const ABOUT_HALF = 2 / 3;
+
+/** Whether the plan had a saved lift at about half its weight that day,
+ *  beside a long run or around a race: it was light so the run could be
+ *  done, and is no reason to ease the run. */
+const wasHalved = (
+  lighterThan: WorkoutExercise["lighterThan"],
+  weightKg: number
+): boolean =>
+  !!lighterThan &&
+  !lighterThan.climbing &&
+  !lighterThan.easier &&
+  weightKg <= lighterThan.weightKg * ABOUT_HALF;
 
 const LOWER_BODY_CATEGORY_RE =
   /^(legs|quads|hamstrings|glutes|calves|lower body)$/i;
@@ -74,6 +95,8 @@ export function savedWorkoutLoadsLegs(
       (s) => s.type !== "warmup" && ((s.reps ?? 0) > 0 || (s.weightKg ?? 0) > 0)
     );
     if (workingSets.length === 0) return false;
+    const heaviest = Math.max(...workingSets.map((s) => s.weightKg ?? 0));
+    if (wasHalved(ex.lighterThan, heaviest)) return false;
     const category = matchMovementCategory(ex.exerciseName, ex.exerciseId);
     if (category === "knee_dominant" || category === "hip_dominant") {
       return true;
@@ -117,7 +140,9 @@ export function useTodayReadiness(
     [today]
   );
 
-  const todayLoadsLegs = day ? isLowerBodyDay(day) : false;
+  const todayLoadsLegs = day
+    ? isLowerBodyDay(day) && !options.lightLegs
+    : false;
   const todayHardRun = options.todayHardRun === true;
 
   // Only subscribe to yesterday's runs when today's lift loads the legs.

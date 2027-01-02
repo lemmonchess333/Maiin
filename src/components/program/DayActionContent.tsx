@@ -3,6 +3,7 @@ import OfferedTrialButton from "@/components/run/OfferedTrialButton";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import RunPlanPurpose from "@/components/run/RunPlanPurpose";
 import LiftPurpose from "@/components/program/LiftPurpose";
+import { liftAsDoneOn } from "@/features/program/carriedLifts";
 /**
  * One day's training to manage: the run (and on Home the lift), why it is
  * in the week, and what can be done to it. Drawn in two places:
@@ -644,7 +645,7 @@ export default function DayActionContent({
                 (run.status === "skipped" &&
                   hasSameDateExtra &&
                   !isRaceTemplate)) && (
-                <div className="space-y-2">
+                <div className="@container space-y-2">
                   {hasSameDateExtra && !isRaceTemplate && (
                     <p
                       role="status"
@@ -667,9 +668,14 @@ export default function DayActionContent({
                       is reversible). */}
                   {!isRaceTemplate && (
                     <>
+                      {/* The tick is hidden where the longest day's label
+                          needs its room: "Wednesday’s" and the tick are
+                          wider than this button on a 320px phone at twice
+                          the text size. */}
                       <Button
                         variant="outline"
                         fullWidth
+                        className="@max-[8.5em]:[&>span:has(>svg)]:hidden"
                         disabled={pending}
                         leftIcon={<Check className="size-4" />}
                         {...(markAsksRanAll
@@ -1027,7 +1033,12 @@ export default function DayActionContent({
               </p>
               <LiftPurpose
                 programme={programState}
-                day={lift.workout}
+                day={liftAsDoneOn(
+                  lift.workout,
+                  programState ?? null,
+                  dateKey,
+                  profile?.weekSchedule
+                )}
                 date={dateKey}
                 experience={profile?.experience}
               />
