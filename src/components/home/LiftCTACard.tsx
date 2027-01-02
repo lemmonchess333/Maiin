@@ -19,6 +19,8 @@ import {
   type LastSetsOf,
 } from "@/lib/homeHero";
 import type { LiftUnit } from "@/lib/liftLoad";
+import { parseLocalDate } from "@/lib/dateHelpers";
+import { formatWeekday } from "@/utils/formatters";
 import ResumeButton from "@/components/session/ResumeButton";
 import EasierLink from "@/components/home/EasierLink";
 import HeroActions from "@/components/home/HeroActions";
@@ -69,6 +71,7 @@ export default function LiftCTACard({
   startTarget,
   isStartable = true,
   status,
+  movedFrom = null,
   rest,
   dayLabel,
   inProgress = null,
@@ -96,6 +99,9 @@ export default function LiftCTACard({
    *  card names its status and offers no Start. */
   isStartable?: boolean;
   status?: "none" | "planned" | "completed";
+  /** The earlier day it was first on ("yyyy-MM-dd"), when it was not done
+   *  then: lifts are done in order, so Wednesday can hold Monday's. */
+  movedFrom?: string | null;
   /** How the session's timer will rest, so the minutes price it. */
   rest?: RestContext;
   /** The day as Train names it in its week ("Pull B", `liftDayNameIn`).
@@ -161,6 +167,11 @@ export default function LiftCTACard({
     focus || `${count} ${count === 1 ? "exercise" : "exercises"}`,
     ...(state !== "completed" && minutes !== null
       ? [aboutMinutes(minutes)]
+      : []),
+    /* As the week's day card says it (`DayPeekCard`). Without it, a push day
+       on Friday read as the plan having lost its place. */
+    ...(state === "planned" && movedFrom
+      ? [`moved from ${formatWeekday(parseLocalDate(movedFrom))}`]
       : []),
   ];
 

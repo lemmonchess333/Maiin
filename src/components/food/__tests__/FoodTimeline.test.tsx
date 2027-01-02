@@ -50,7 +50,7 @@ function legacyMeal(id: string, foodName: string, extra: Partial<Meal> = {}) {
   } as Meal;
 }
 
-function diary(meals: Meal[]) {
+function diary(meals: Meal[], onScanBarcode?: (from: DOMRect) => void) {
   return (
     <FoodTimeline
       meals={meals}
@@ -58,6 +58,7 @@ function diary(meals: Meal[]) {
       setOpenRowId={() => {}}
       onDelete={() => {}}
       onEdit={() => {}}
+      onScanBarcode={onScanBarcode}
     />
   );
 }
@@ -90,6 +91,20 @@ describe("FoodTimeline — an empty day", () => {
       screen.getByText("Meals you log today show here.")
     ).toBeInTheDocument();
     expect(screen.queryByText(/above/)).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("offers the barcode scan, and hands over where it was tapped", () => {
+    const scan = vi.fn();
+    render(diary([], scan));
+    fireEvent.click(screen.getByRole("button", { name: "Scan a barcode" }));
+    expect(scan).toHaveBeenCalledOnce();
+    expect(scan.mock.calls[0][0]).toHaveProperty("width");
+  });
+
+  it("stops offering it once something is logged", () => {
+    render(diary([meal("m1", "Porridge")], vi.fn()));
+    expect(screen.queryByRole("button", { name: "Scan a barcode" })).toBeNull();
   });
 });
 

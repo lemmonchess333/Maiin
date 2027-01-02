@@ -106,6 +106,9 @@ interface Props {
   /** Photo scanning is not on this account's tier: the scanner opens on
    *  Barcode and its photo tabs carry the Pro offer. See PhotoLock. */
   photoLock?: PhotoLock | null;
+  /** Opened from a button that says "Scan a barcode": on that tab, for a Pro
+   *  account too. */
+  openOnBarcode?: boolean;
   /** The day's AI reads are used (`useScanUsage`). */
   noReadsLeft?: boolean;
   /** Permission before a photo goes to Google (src/lib/aiConsent.ts).
@@ -340,6 +343,7 @@ export default function FoodAnalyzer({
   onRequestManualLog,
   effectiveDailyTarget,
   photoLock = null,
+  openOnBarcode = false,
   noReadsLeft = false,
   aiConsent,
   onCameraShown,
@@ -364,7 +368,7 @@ export default function FoodAnalyzer({
   /* The mode a reopened scanner starts on: Retake on a barcode result
      goes back to Barcode, on a label photo back to Label. */
   const [cameraTab, setCameraTab] = useState<ScanMode>(
-    notFoundProduct ? "barcode" : "food"
+    notFoundProduct || openOnBarcode ? "barcode" : "food"
   );
   const lastCaptureModeRef = useRef<"food" | "label">("food");
   /* Ref mirror for async capture handlers: `onCaptureBase64` awaits a

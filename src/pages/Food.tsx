@@ -588,15 +588,23 @@ export default function Food() {
   const handleUpgrade = () => {
     setShowProModal(true);
   };
-  const scanOverrides = useScanButtonOverrides(scanUsage.isPro, (origin) => {
+  const [scanOnBarcode, setScanOnBarcode] = useState(false);
+  const openScanner = (origin?: DOMRect, barcode = false) => {
     haptic();
     setScannerShown(false);
     setScanGrowFrom(origin && !reducedMotion ? origin : null);
     setScanFork(null);
     setDescribeHint(false);
+    setScanOnBarcode(barcode);
     setScanSession((n) => n + 1);
     setScanOpen(true);
-  });
+  };
+  const scanOverrides = useScanButtonOverrides(scanUsage.isPro, (origin) =>
+    openScanner(origin)
+  );
+  const scanBarcode = useLatestCallback((origin: DOMRect) =>
+    openScanner(origin, true)
+  );
 
   /* The read starts the day before the week in view: that covers the week
      strip's seven days and the day before any day in the week (Copy
@@ -3001,6 +3009,7 @@ export default function Food() {
               setTimeout(() => setManualOpen(true), 50);
             }}
             notFoundProduct={scanFork}
+            openOnBarcode={scanOnBarcode}
             onDescribeProduct={() => {
               // F2d's primary choice: the composer, asking what the
               // product is, with nothing typed for the person.
@@ -3065,6 +3074,9 @@ export default function Food() {
             onEdit={setEditingGroup}
             onRepeat={repeatDiaryRow}
             isToday={isToday}
+            /* Until there is a usual meal to offer, which stands in its
+               place under the box. */
+            onScanBarcode={isToday && !usual ? scanBarcode : undefined}
             heading={logHeading(selectedDate, todayStr)}
           />
         </div>

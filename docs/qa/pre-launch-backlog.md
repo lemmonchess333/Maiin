@@ -14,6 +14,11 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## The barcode button on an empty diary (DESIGN_DECISIONS §14bh, 1 January 2027)
+
+- [ ] On Food with nothing logged today, tap Scan a barcode. Passing: Apple's
+      scanner opens on Barcode, on a free account and on a Pro one.
+
 ## The iPhone's own tab bar (DESIGN_DECISIONS §14z, 19 December 2026)
 
 On iPhone the five tabs are UIKit's `UITabBar` (`TroposTabBarPlugin.swift`),
