@@ -112,8 +112,16 @@ suite("firestore.rules — a post held until it is read", () => {
     for (const requestedVisibility of ["private", "everyone", "", null, 1, []])
       await assertFails(create(AUTHOR, { requestedVisibility }));
     // Held means private: one already shown is not waiting for anything.
-    for (const visibility of ["public", "followers"])
+    for (const visibility of ["public", "followers"]) {
       await assertFails(create(AUTHOR, { visibility }));
+      // And a create that skips the hold entirely, with no request.
+      await assertFails(
+        setDoc(doc(db(AUTHOR), "activities", "p1"), {
+          ...withoutRequest(held(AUTHOR)),
+          visibility,
+        })
+      );
+    }
   });
 
   it("holds a post to what every public post is held to", async () => {

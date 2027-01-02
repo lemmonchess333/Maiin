@@ -247,6 +247,13 @@ suite(
         "trainingBlocks",
         "journeys",
         "nutritionCommitments",
+        "meals",
+        "workouts",
+        "runs",
+        "bodyweightLogs",
+        "programState",
+        "dailyNutrition",
+        "waterLog",
       ];
 
       for (const sub of OWNER_WRITABLE) {

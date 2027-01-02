@@ -2,8 +2,9 @@
  * A Community Space post, read before it is written
  * (lib/spacePostPublish.js, wired as publishSpacePostCallable).
  *
- * What the call takes is held to what firestore.rules takes of a post made
- * directly, so the two ways in admit the same posts while both are open.
+ * The rules refuse a client create, so this call is the only way a post
+ * reaches a Space. Its session keys are held to the composer's by
+ * spacePostSnapshot.cross.test.ts.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
@@ -159,27 +160,42 @@ describe("normaliseSpacePost", () => {
     ]);
   });
 
-  it("takes the session keys and ranges firestore.rules takes", () => {
+  it("is the only way a post is written: the rules refuse a client create", () => {
     const rules = readFileSync(
       fileURLToPath(new URL("../../firestore.rules", import.meta.url)),
       "utf8"
     );
     const posts = rules.slice(rules.indexOf("match /posts/{postId}"));
-    const [, keys] = posts.match(/activity\.keys\(\)\.hasOnly\(\[([^\]]*)\]\)/);
-    // Only the call takes `routeEnds`: a build that posts directly has no
-    // such field to send.
-    expect([...keys.matchAll(/'([^']+)'/g)].map((m) => m[1])).toEqual(
-      SNAPSHOT_KEYS.filter((key) => key !== "routeEnds")
+    const create = posts.slice(
+      posts.indexOf("allow create:"),
+      posts.indexOf("allow update:")
     );
-    const ranges = Object.fromEntries(
-      [...posts.matchAll(/spaceSnapshotNumber\('(\w+)', (\d+)\)/g)].map((m) => [
-        m[1],
-        Number(m[2]),
-      ])
-    );
-    expect(ranges).toEqual({ ...SNAPSHOT_NUMBERS });
-    expect(posts).toContain(`body.size() <= ${BODY_MAX}`);
-    expect(posts).toContain(`title.size() <= ${TITLE_MAX}`);
+    expect(create).toMatch(/allow create:\s*if false;/);
+    // The ranges the call still holds a session to, the ones the closed
+    // client create used to check.
+    expect({ ...SNAPSHOT_NUMBERS }).toEqual({
+      distance: 500000,
+      duration: 86400,
+      elevationGain: 20000,
+      totalVolume: 1000000,
+      exerciseCount: 200,
+    });
+    expect([...SNAPSHOT_KEYS]).toEqual([
+      "type",
+      "distance",
+      "avgPace",
+      "duration",
+      "elevationGain",
+      "routePreview",
+      "routeEnds",
+      "totalVolume",
+      "exerciseCount",
+      "muscleGroups",
+      "leadExerciseId",
+      "circuit",
+    ]);
+    expect(BODY_MAX).toBe(4000);
+    expect(TITLE_MAX).toBe(120);
   });
 });
 

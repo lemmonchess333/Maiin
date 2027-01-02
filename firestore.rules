@@ -1661,17 +1661,16 @@ service cloud.firestore {
         && !isWriteFrozen(request.auth.uid)
         // Feed posts are public content — verified email only.
         && isEmailVerified()
-        // A restricted account may keep a private post, not share one.
-        && (request.resource.data.visibility == 'private' || !isRestricted())
-        // A post held until the server has read it (App Review 1.2,
-        // functions/lib/heldPosts.js): private, with the audience it asks
-        // for. Only the server gives it that audience. No update below may
-        // touch the field, so an author can neither add it later nor
-        // change it.
+        // A feed post is written private (App Review 1.2). One that asks
+        // for an audience carries requestedVisibility; settleHeldPost
+        // gives it that audience once the word filter has read it. A
+        // create that is already public or followers-only would be
+        // readable before anything had read it. A restricted account may
+        // keep a private post, not ask to share one.
+        && request.resource.data.visibility == 'private'
         && (
           !('requestedVisibility' in request.resource.data.keys())
-          || (request.resource.data.visibility == 'private'
-              && request.resource.data.requestedVisibility in ['public', 'followers']
+          || (request.resource.data.requestedVisibility in ['public', 'followers']
               && !isRestricted())
         )
         && request.resource.data.authorId == request.auth.uid
@@ -1917,6 +1916,18 @@ service cloud.firestore {
             && (
               resource.data.get('flagged', false) != true
               || request.resource.data.visibility == 'private'
+            )
+            // Narrowing stays open: public to followers or private,
+            // followers to private. Widening is the server's, after the
+            // word filter. A client that could make a private post public
+            // would skip the hold, and onActivitySpaceRows would only
+            // catch it after other people could already read it.
+            && (
+              request.resource.data.visibility == resource.data.visibility
+              || (resource.data.visibility == 'public'
+                  && request.resource.data.visibility in ['followers', 'private'])
+              || (resource.data.visibility == 'followers'
+                  && request.resource.data.visibility == 'private')
             )
             // A restricted account may narrow who sees a post, never widen it.
             && (
@@ -2361,118 +2372,16 @@ service cloud.firestore {
       match /posts/{postId} {
         allow read: if request.auth != null;
 
-        allow create: if request.auth != null
-          && isKnownSpaceId(spaceId)
-          && !isWriteFrozen(request.auth.uid)
-          // Space posts are public content — verified email only.
-          && isEmailVerified()
-          && !isRestricted()
-          && request.resource.data.authorId == request.auth.uid
-          // Posting requires membership (Spc1 engineering pin).
-          && exists(/databases/$(database)/documents/spaces/$(spaceId)/members/$(request.auth.uid))
-          && request.resource.data.keys().hasOnly([
-            'authorId', 'authorName', 'authorPhotoURL', 'title', 'body',
-            'activity', 'photoUrl', 'official', 'pinned',
-            'likeCount', 'commentCount', 'createdAt'
-          ])
-          && request.resource.data.body is string
-          && request.resource.data.body.size() >= 1
-          && request.resource.data.body.size() <= 4000
-          && request.resource.data.authorName is string
-          && request.resource.data.authorName.size() >= 1
-          && request.resource.data.authorName.size() <= 50
-          && (
-            !('title' in request.resource.data)
-            || (request.resource.data.title is string
-                && request.resource.data.title.size() <= 120)
-          )
-          && (
-            !('authorPhotoURL' in request.resource.data)
-            || isAllowedPhotoUrl(request.resource.data.authorPhotoURL)
-          )
-          && (
-            !('photoUrl' in request.resource.data)
-            || isOwnSpacePhotoUrl(request.resource.data.photoUrl)
-          )
-          // The attached session is the composer's snapshot
-          // (src/features/spaces/spacePostSnapshot.ts, whose key list
-          // spacePostSnapshot.cross.test.ts pins to this one), served to
-          // every viewer of the Space. `is map` alone took 500 KB of
-          // anything.
-          && (
-            !('activity' in request.resource.data)
-            || (request.resource.data.activity is map
-                && request.resource.data.activity.keys().hasOnly([
-                     'type', 'distance', 'avgPace', 'duration',
-                     'elevationGain', 'routePreview', 'totalVolume',
-                     'exerciseCount', 'muscleGroups', 'leadExerciseId',
-                     'circuit'
-                   ])
-                && request.resource.data.activity.get('type', null)
-                     in ['run', 'workout']
-                // The composer downsamples a route to 40 points. The
-                // points are maps the rules cannot look inside, so
-                // onSpacePostWritten removes a post past 64 KB.
-                && (
-                  !('routePreview' in request.resource.data.activity)
-                  || (request.resource.data.activity.routePreview is list
-                      && request.resource.data.activity.routePreview.size() <= 100)
-                )
-                && (
-                  !('muscleGroups' in request.resource.data.activity)
-                  || (request.resource.data.activity.muscleGroups is list
-                      && request.resource.data.activity.muscleGroups.size() <= 20
-                      && request.resource.data.activity.muscleGroups.join('').size() <= 600)
-                )
-                // The session's figures, each a number in the range a
-                // feed post holds it to (the activities rule above).
-                && spaceSnapshotNumber('distance', 500000)
-                && spaceSnapshotNumber('duration', 86400)
-                && spaceSnapshotNumber('elevationGain', 20000)
-                && spaceSnapshotNumber('totalVolume', 1000000)
-                && spaceSnapshotNumber('exerciseCount', 200)
-                // Seconds a kilometre (Compat1: no longer a pace's text).
-                && (
-                  !('avgPace' in request.resource.data.activity)
-                  || request.resource.data.activity.avgPace is number
-                )
-                && (
-                  !('leadExerciseId' in request.resource.data.activity)
-                  || (request.resource.data.activity.leadExerciseId is string
-                      && request.resource.data.activity.leadExerciseId.size() <= 200)
-                )
-                // A circuit (Circ1): a workout's mark that its count is of
-                // moves. Only ever true.
-                && (
-                  !('circuit' in request.resource.data.activity)
-                  || (request.resource.data.activity.circuit == true
-                      && request.resource.data.activity.type == 'workout')
-                ))
-          )
-          // The server's time, as the composer sends it: the Space's
-          // posts are listed newest first by it.
-          && request.resource.data.createdAt == request.time
-          && (
-            !('likeCount' in request.resource.data)
-            || request.resource.data.likeCount == 0
-          )
-          && (
-            !('commentCount' in request.resource.data)
-            || request.resource.data.commentCount == 0
-          )
-          && (
-            (
-              (
-                !('official' in request.resource.data)
-                || request.resource.data.official == false
-              )
-              && (
-                !('pinned' in request.resource.data)
-                || request.resource.data.pinned == false
-              )
-            )
-            || isOfficialUid()
-          );
+        /* A Space post is written only by publishSpacePostCallable
+           (functions/lib/spacePostPublish.js), which reads the words
+           first and writes second (App Review 1.2). Anyone signed in
+           may read a Space the moment a post lands, and the rules
+           cannot hold a list, so a client create would be public
+           before onSpacePostWritten could take a refused one down.
+           The callable writes with the Admin SDK, which these rules
+           do not apply to. Shape, membership, verified email and
+           restriction are checked there. */
+        allow create: if false;
 
         // Officials may (un)pin any post: the curation lever. No author
         // updates a post here: that would put words in front of the Space

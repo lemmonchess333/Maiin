@@ -614,7 +614,8 @@ suite("firestore.rules — users/{uid}/public/{doc}", () => {
         authorId: OWNER_UID,
         authorName: "Owner",
         type: "run",
-        visibility: "public",
+        visibility: "private",
+        requestedVisibility: "public",
         createdAt: serverTimestamp(),
         kudosCount: 0,
         commentCount: 0,
@@ -1785,7 +1786,8 @@ suite("firestore.rules — tombstone freeze (completed deletion)", () => {
         authorId: ALICE,
         authorName: "Alice",
         type: "run",
-        visibility: "public",
+        visibility: "private",
+        requestedVisibility: "public",
         createdAt: serverTimestamp(),
         kudosCount: 0,
         commentCount: 0,
@@ -2016,7 +2018,8 @@ suite("firestore.rules — R1A operational collections", () => {
 const FOLLOWER_UID = "follower-uid";
 const STRANGER_UID = "stranger-uid";
 
-function makeValidActivity(overrides: Record<string, unknown> = {}) {
+/** A post as it stands after the server has given it an audience. */
+function makeStoredActivity(overrides: Record<string, unknown> = {}) {
   return {
     authorId: OWNER_UID,
     authorName: "Owner",
@@ -2025,6 +2028,16 @@ function makeValidActivity(overrides: Record<string, unknown> = {}) {
     createdAt: serverTimestamp(),
     kudosCount: 0,
     commentCount: 0,
+    ...overrides,
+  };
+}
+
+/** What postActivity writes: private, asking for a public audience. */
+function makeValidActivity(overrides: Record<string, unknown> = {}) {
+  return {
+    ...makeStoredActivity(),
+    visibility: "private",
+    requestedVisibility: "public",
     ...overrides,
   };
 }
@@ -2066,7 +2079,7 @@ suite("firestore.rules — /activities visibility-aware reads (audit #1)", () =>
     await env.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
       await setDoc(doc(db, "activities", activityId), {
-        ...makeValidActivity({ visibility }),
+        ...makeStoredActivity({ visibility }),
         createdAt: new Date(),
       });
       if (follower) {
@@ -2278,7 +2291,7 @@ suite(
           doc(ownerDb, "activities", "valid-full"),
           makeValidActivity({
             type: "workout",
-            visibility: "followers",
+            requestedVisibility: "followers",
             authorPhotoURL:
               "https://firebasestorage.googleapis.com/v0/b/adaptive-fitness-af8bb.firebasestorage.app/o/profile-photos%2Fowner-uid%2Ffoo.jpg",
             workoutName: "Push day",
@@ -3093,7 +3106,7 @@ suite(
       await env.withSecurityRulesDisabled(async (ctx) => {
         const db = ctx.firestore();
         await setDoc(doc(db, "activities", "A1"), {
-          ...makeValidActivity(),
+          ...makeStoredActivity(),
           createdAt: new Date(),
         });
       });
@@ -3109,7 +3122,7 @@ suite(
       await env.withSecurityRulesDisabled(async (ctx) => {
         const db = ctx.firestore();
         await setDoc(doc(db, "activities", "A1"), {
-          ...makeValidActivity(),
+          ...makeStoredActivity(),
           createdAt: new Date(),
         });
         await setDoc(doc(db, "kudos", "A1", "users", OWNER_UID), {
@@ -3126,7 +3139,7 @@ suite(
       await env.withSecurityRulesDisabled(async (ctx) => {
         const db = ctx.firestore();
         await setDoc(doc(db, "activities", "A1"), {
-          ...makeValidActivity(),
+          ...makeStoredActivity(),
           createdAt: new Date(),
         });
       });
@@ -3154,7 +3167,7 @@ suite(
       await env.withSecurityRulesDisabled(async (ctx) => {
         const db = ctx.firestore();
         await setDoc(doc(db, "activities", "A1"), {
-          ...makeValidActivity(),
+          ...makeStoredActivity(),
           createdAt: new Date(),
         });
       });
@@ -3172,7 +3185,7 @@ suite(
       await env.withSecurityRulesDisabled(async (ctx) => {
         const db = ctx.firestore();
         await setDoc(doc(db, "activities", "A1"), {
-          ...makeValidActivity(),
+          ...makeStoredActivity(),
           createdAt: new Date(),
         });
       });
@@ -3191,7 +3204,7 @@ suite(
     it("owner can change visibility only to one of the three values", async () => {
       await env.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(doc(ctx.firestore(), "activities", "A1"), {
-          ...makeValidActivity(),
+          ...makeStoredActivity(),
           createdAt: new Date(),
         });
       });
@@ -3221,7 +3234,7 @@ suite(
       await env.withSecurityRulesDisabled(async (ctx) => {
         const db = ctx.firestore();
         await setDoc(doc(db, "activities", "A1"), {
-          ...makeValidActivity({ visibility: "private" }),
+          ...makeStoredActivity({ visibility: "private" }),
           flagged: true,
           createdAt: new Date(),
         });
@@ -3238,21 +3251,46 @@ suite(
       }
     });
 
-    it("an unflagged private activity can still be made public (the flag is what holds it)", async () => {
+    it("an unflagged private activity cannot be widened from the client", async () => {
+      // Widening skipped the hold: the post was readable the moment the
+      // write landed, and the word filter only ran afterwards.
       await env.withSecurityRulesDisabled(async (ctx) => {
         const db = ctx.firestore();
         await setDoc(doc(db, "activities", "A1"), {
-          ...makeValidActivity({ visibility: "private" }),
+          ...makeStoredActivity({ visibility: "private" }),
           createdAt: new Date(),
         });
       });
       const ownerDb = env.authenticatedContext(OWNER_UID).firestore();
+      for (const visibility of ["public", "followers"]) {
+        await assertFails(
+          setDoc(
+            doc(ownerDb, "activities", "A1"),
+            { visibility },
+            { merge: true }
+          )
+        );
+      }
+    });
+
+    it("a create that is already public or followers-only is refused", async () => {
+      const ownerDb = env.authenticatedContext(OWNER_UID, VERIFIED).firestore();
+      for (const visibility of ["public", "followers"]) {
+        await assertFails(
+          setDoc(
+            doc(ownerDb, "activities", `shown-${visibility}`),
+            makeStoredActivity({ visibility })
+          )
+        );
+      }
+      // Anchor: the held shape the app writes still lands.
       await assertSucceeds(
-        setDoc(
-          doc(ownerDb, "activities", "A1"),
-          { visibility: "public" },
-          { merge: true }
-        )
+        setDoc(doc(ownerDb, "activities", "held-ok"), makeValidActivity())
+      );
+      // A private post that asks for no audience stays private.
+      const { requestedVisibility: _asked, ...kept } = makeValidActivity();
+      await assertSucceeds(
+        setDoc(doc(ownerDb, "activities", "kept-private"), kept)
       );
     });
 
@@ -3281,7 +3319,7 @@ suite(
       async function seedRun(id: string, extra: Record<string, unknown> = {}) {
         await env.withSecurityRulesDisabled(async (ctx) => {
           await setDoc(doc(ctx.firestore(), "activities", id), {
-            ...makeValidActivity({ routePreview: ROUTE }),
+            ...makeStoredActivity({ routePreview: ROUTE }),
             createdAt: new Date(),
             ...extra,
           });
@@ -3396,7 +3434,7 @@ suite(
         await seedRun("W1", { type: "workout", routePreview: [] });
         await env.withSecurityRulesDisabled(async (ctx) => {
           await setDoc(doc(ctx.firestore(), "activities", "W2"), {
-            ...makeValidActivity({ type: "workout" }),
+            ...makeStoredActivity({ type: "workout" }),
             createdAt: new Date(),
           });
         });
@@ -3553,7 +3591,7 @@ suite(
       async function seedPost(id: string, extra: Record<string, unknown> = {}) {
         await env.withSecurityRulesDisabled(async (ctx) => {
           await setDoc(doc(ctx.firestore(), "activities", id), {
-            ...makeValidActivity(),
+            ...makeStoredActivity(),
             createdAt: new Date(),
             ...extra,
           });
@@ -3792,7 +3830,7 @@ suite(
       await env.withSecurityRulesDisabled(async (ctx) => {
         const db = ctx.firestore();
         await setDoc(doc(db, "activities", "A1"), {
-          ...makeValidActivity(),
+          ...makeStoredActivity(),
           createdAt: new Date(),
         });
       });
@@ -3874,7 +3912,7 @@ suite(
       await env.withSecurityRulesDisabled(async (ctx) => {
         const db = ctx.firestore();
         await setDoc(doc(db, "activities", "A1"), {
-          ...makeValidActivity(),
+          ...makeStoredActivity(),
           createdAt: new Date(),
         });
         await setDoc(doc(db, "kudos", "A1", "users", OWNER_UID), {
