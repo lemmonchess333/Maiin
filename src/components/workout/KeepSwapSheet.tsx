@@ -31,9 +31,10 @@ export interface SwapToKeep {
  * from the next session, starting from today's sets; not kept, the plan
  * keeps its lift, which today's sets say nothing about.
  *
- * Every way out saves the workout, the close button and the backdrop too:
- * they are "just for today". Closing it used to leave a finished workout
- * unsaved behind the sheet.
+ * Every way out saves the workout, the close button, the backdrop and
+ * putting the app away too (`leaveSwapsForToday` in WorkoutSession): they
+ * are "just for today". Closing it used to leave a finished workout unsaved
+ * behind the sheet.
  */
 export default function KeepSwapSheet({
   open,

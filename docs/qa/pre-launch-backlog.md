@@ -19,6 +19,15 @@ Manual checks deferred from work that already shipped to a feature branch. Burn 
 - [ ] On Food with nothing logged today, tap Scan a barcode. Passing: Apple's
       scanner opens on Barcode, on a free account and on a Pro one.
 
+## Leaving the app on the swaps question (1 January 2027)
+
+- [ ] **It saves.** In a workout from the plan, swap an exercise for today, do
+      its sets, press Save workout, and lock the phone on "Keep … in Push?".
+      Wait a minute and unlock. Passing: the workout is saved, the question is
+      gone, and the plan still has its own exercise next time. The same again,
+      going to the Home Screen and closing Tropos from the app switcher in
+      place of locking: on the next launch the workout is in the history once.
+
 ## The iPhone's own tab bar (DESIGN_DECISIONS §14z, 19 December 2026)
 
 On iPhone the five tabs are UIKit's `UITabBar` (`TroposTabBarPlugin.swift`),

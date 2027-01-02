@@ -387,6 +387,61 @@ describe("Swap for today", () => {
     expect(complete.mock.calls[0][1].setLogs[0]).toHaveLength(2);
   });
 
+  /* Nothing was stored until the question was answered, so a phone put away
+     on it kept the workout out of the history. */
+  describe("the app is put away with the question up", () => {
+    const putAway = () => {
+      const state = vi
+        .spyOn(document, "visibilityState", "get")
+        .mockReturnValue("hidden");
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      state.mockRestore();
+    };
+
+    it("saves the workout, and leaves the plan as it was", async () => {
+      const complete = openSession();
+      await swapBench();
+      await finish(complete);
+      putAway();
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(swapsSaved(complete)).toEqual([{ index: 0, keep: false }]);
+      expect(complete.mock.calls[0][1].setLogs[0]).toHaveLength(2);
+      expect(
+        screen.queryByText(/in Push\?$/)?.closest("[role=dialog]") ?? null
+      ).not.toHaveAttribute("data-state", "open");
+      // Once: a second sign that the app is going saves nothing more.
+      act(() => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+      expect(complete).toHaveBeenCalledOnce();
+    });
+
+    it("leaves every swap of several for today", async () => {
+      const complete = openSession();
+      await swapBench();
+      await swapBench("Cable Fly", "Pec Deck");
+      await finish(complete, "Which swaps stay in Push?");
+      putAway();
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(swapsSaved(complete)).toEqual([
+        { index: 0, keep: false },
+        { index: 1, keep: false },
+      ]);
+    });
+
+    it("does nothing in the middle of a workout", async () => {
+      const complete = openSession();
+      await swapBench();
+      putAway();
+      expect(complete).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole("heading", { name: "Dumbbell Bench Press" })
+      ).toBeInTheDocument();
+    });
+  });
+
   it("says where the swap would start in the plan", async () => {
     const complete = openSession();
     await swapBench();
