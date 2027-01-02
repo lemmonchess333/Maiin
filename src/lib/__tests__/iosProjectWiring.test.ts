@@ -212,14 +212,13 @@ describe("iOS project wiring — what the TestFlight workflow would build", () =
     }
   });
 
-  it("asks Health for steps, readiness's sleep and heart and running workouts in a standard build, and for Watch heart rate and workout export only in the pilot", () => {
+  it("asks Health for steps, readiness, running workouts and workout export in a standard build, and for Watch heart rate only in the pilot", () => {
     // A standard build reads steps, sleep and heart for readiness once a
-    // Pro account adds them (whole-app grill Q39-Q43), and running workouts
-    // once the person says yes to adding them as runs (Run31), so its
-    // Health prompt says that and nothing more. The pilot's expanded text names
-    // the Watch's heart rate and the workout export it adds. One switch,
-    // WATCH_RUN_RELEASE_ENABLED, picks the text, the Watch app and the
-    // native gate together.
+    // Pro account adds them (whole-app grill Q39-Q43), running workouts
+    // once the person says yes to adding them as runs (Run31), and writes
+    // a completed run when export is on. The pilot's expanded text also
+    // names the Watch's heart rate. WATCH_RUN_RELEASE_ENABLED still picks
+    // the Watch app and the Watch heart-rate text.
     for (const configuration of ["Debug", "Release"]) {
       const standardShare = appInfoPlistString(
         "NSHealthShareUsageDescription",
@@ -232,11 +231,12 @@ describe("iOS project wiring — what the TestFlight workflow would build", () =
         configuration
       );
       expect(standardShare).toBe(
-        "Tropos reads your daily step count from Health to check the activity level your calorie target assumes, and, if you add them, your sleep, resting heart rate and heart rate variability to say how ready you are for today's session. If you say yes, it reads your running workouts to add them to Tropos as runs."
+        "Tropos reads your daily step count from Health to check the activity level your calorie target assumes, and, if you add them, your sleep, resting heart rate and heart rate variability to say how ready you are for today's session. If you say yes, it reads your running workouts to add them to Tropos as runs. It also reads workouts it saved, to avoid duplicates."
       );
       expect(standardUpdate).toBe(
-        "Tropos does not add workouts or any other data to Health."
+        "Tropos saves completed runs as Apple Health workouts when you turn on export, and may correct or remove workouts it previously added."
       );
+      expect(standardShare).not.toMatch(/Apple Watch runs/);
       expect(
         appInfoPlistString(
           "NSHealthShareUsageDescription",

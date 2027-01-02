@@ -16,8 +16,8 @@ vi.mock("../offlineQueue", () => ({
   subscribeSyncedRunWrites: () => () => {},
 }));
 vi.mock("../platform", () => ({ isNativePlatform: () => true }));
-vi.mock("../connectedTrainingRelease", () => ({
-  CONNECTED_TRAINING_RELEASED: false,
+vi.mock("../healthWorkoutExportRelease", () => ({
+  HEALTH_WORKOUT_EXPORT_RELEASED: false,
 }));
 vi.mock("@capacitor/app", () => ({ App: { addListener: vi.fn() } }));
 

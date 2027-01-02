@@ -31,6 +31,7 @@ import { useBodySignalsAccess } from "@/hooks/useBodySignals";
 import { useSteps } from "@/hooks/useSteps";
 import { useConnectedTrainingPrefs } from "@/hooks/useConnectedTrainingPrefs";
 import { CONNECTED_TRAINING_RELEASED } from "@/lib/connectedTrainingRelease";
+import { HEALTH_WORKOUT_EXPORT_RELEASED } from "@/lib/healthWorkoutExportRelease";
 import {
   isWatchRunLocallyDisabled,
   isWorkoutExportLocallyDisabled,
@@ -61,9 +62,9 @@ import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
  * Pro and were asked for on Home alone. To Apple Health: the runs Tropos
  * records, then the Apple Watch. Each is its own choice.
  *
- * A build without connected training (every standard build) shows the
- * first direction only, plus any Apple Health cleanup a pilot build left
- * waiting: that is the one card at the top (`HealthWaitingCard`).
+ * A standard build shows the first direction and the export choice. The
+ * Watch companion stays off until its own release. Cleanup a later build
+ * left waiting is the card at the top (`HealthWaitingCard`).
  *
  * iOS never says whether reading was refused, so a day of no steps is
  * "None yet today" and where to look, never "denied". It does say for
@@ -230,7 +231,7 @@ export default function HealthSection({
                   ? "Active workout"
                   : "Ready for your next session";
   const exportOn =
-    CONNECTED_TRAINING_RELEASED &&
+    HEALTH_WORKOUT_EXPORT_RELEASED &&
     writeAvailable === true &&
     prefs.saveWorkoutsToHealth &&
     !!uid &&
@@ -334,7 +335,7 @@ export default function HealthSection({
 
   const handleExportToggle = async () => {
     if (
-      !CONNECTED_TRAINING_RELEASED ||
+      !HEALTH_WORKOUT_EXPORT_RELEASED ||
       busy ||
       loading ||
       failed ||
@@ -400,9 +401,13 @@ export default function HealthSection({
       icon={<HeartPulse className="size-5 text-primary" />}
       title="Apple Health"
       subtitle={
-        CONNECTED_TRAINING_RELEASED
+        CONNECTED_TRAINING_RELEASED && HEALTH_WORKOUT_EXPORT_RELEASED
           ? "Steps, runs, Apple Watch, workout export"
-          : "Steps, and runs from Apple Health"
+          : CONNECTED_TRAINING_RELEASED
+            ? "Steps, runs, Apple Watch"
+            : HEALTH_WORKOUT_EXPORT_RELEASED
+              ? "Steps, runs, workout export"
+              : "Steps, and runs from Apple Health"
       }
     >
       <HealthWaitingCard
@@ -524,7 +529,7 @@ export default function HealthSection({
         </Card>
       )}
 
-      {CONNECTED_TRAINING_RELEASED && (
+      {HEALTH_WORKOUT_EXPORT_RELEASED && (
         <SettingsGroup title="To Apple Health">
           <SettingsRow
             icon={RunIcon}
@@ -610,17 +615,18 @@ export default function HealthSection({
         </SettingsGroup>
       )}
 
-      {CONNECTED_TRAINING_RELEASED && failed && (
-        <Banner
-          variant="neutral"
-          title="Couldn’t load your connected training choices."
-          action={
-            <Button variant="secondary" onClick={retry}>
-              Try again
-            </Button>
-          }
-        />
-      )}
+      {(CONNECTED_TRAINING_RELEASED || HEALTH_WORKOUT_EXPORT_RELEASED) &&
+        failed && (
+          <Banner
+            variant="neutral"
+            title="Couldn’t load your Apple Health choices."
+            action={
+              <Button variant="secondary" onClick={retry}>
+                Try again
+              </Button>
+            }
+          />
+        )}
     </AccordionSection>
   );
 }

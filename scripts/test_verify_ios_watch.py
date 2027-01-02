@@ -10,8 +10,8 @@ from unittest.mock import Mock
 import verify_ios_watch as verifier
 
 STANDARD_HEALTH = {
-    "NSHealthShareUsageDescription": "Tropos reads your daily step count from Health to check the activity level your calorie target assumes, and, if you add them, your sleep, resting heart rate and heart rate variability to say how ready you are for today's session.",
-    "NSHealthUpdateUsageDescription": "Tropos does not add workouts or any other data to Health.",
+    "NSHealthShareUsageDescription": "Tropos reads your daily step count from Health to check the activity level your calorie target assumes, and, if you add them, your sleep, resting heart rate and heart rate variability to say how ready you are for today's session. If you say yes, it reads your running workouts to add them to Tropos as runs. It also reads workouts it saved, to avoid duplicates.",
+    "NSHealthUpdateUsageDescription": "Tropos saves completed runs as Apple Health workouts when you turn on export, and may correct or remove workouts it previously added.",
 }
 WATCH_HEALTH = {
     "NSHealthShareUsageDescription": "Tropos reads heart rate during a run you start on your iPhone.",

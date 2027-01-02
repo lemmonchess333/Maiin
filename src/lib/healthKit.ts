@@ -33,7 +33,7 @@ import { localDateString } from "./dateHelpers";
 import type { DailyValue, SleepSampleLike } from "./bodySignals";
 import type { HealthPlugin } from "@capgo/capacitor-health";
 import type { Plugin } from "@capacitor/core";
-import { CONNECTED_TRAINING_RELEASED } from "./connectedTrainingRelease";
+import { HEALTH_WORKOUT_EXPORT_RELEASED } from "./healthWorkoutExportRelease";
 
 export interface NativeWorkoutExportPlugin extends Plugin {
   isWorkoutWriteAvailable(): Promise<{ available: boolean }>;
@@ -85,7 +85,7 @@ let workoutPluginPromise: Promise<{
 export async function getNativeWorkoutExportPlugin(): Promise<{
   plugin: NativeWorkoutExportPlugin;
 } | null> {
-  if (!CONNECTED_TRAINING_RELEASED) return null;
+  if (!HEALTH_WORKOUT_EXPORT_RELEASED) return null;
   return getNativeWorkoutCleanupPlugin();
 }
 

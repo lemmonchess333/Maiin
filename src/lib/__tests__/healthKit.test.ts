@@ -24,7 +24,12 @@ vi.mock("@capgo/capacitor-health", () => {
 
 /* The settings link is the app's own WatchRun plugin: the Health plugin
    opens nothing on iOS. */
-const watchRun = { openAppSettings: vi.fn() };
+const watchRun = {
+  openAppSettings: vi.fn(),
+  isWorkoutWriteAvailable: vi.fn(),
+  requestWorkoutWritePermission: vi.fn(),
+  getWorkoutWriteAuthorization: vi.fn(),
+};
 const registered: string[] = [];
 vi.mock("@capacitor/core", () => ({
   registerPlugin: (name: string) => {
@@ -44,6 +49,9 @@ import {
   requestBodySignalsReadPermission,
   requestStepsReadPermission,
   requestWorkoutsReadPermission,
+  isWorkoutWriteAvailable,
+  requestWorkoutWritePermission,
+  getWorkoutWriteAuthorization,
 } from "../healthKit";
 
 beforeEach(() => {
@@ -66,8 +74,12 @@ describe("on the web", () => {
     expect(await requestWorkoutsReadPermission()).toBe("denied");
     expect(await readRunningWorkouts(new Date(), new Date())).toBeNull();
     await openHealthSettings();
+    expect(await isWorkoutWriteAvailable()).toBe(false);
+    expect(await requestWorkoutWritePermission()).toBe(false);
+    expect(await getWorkoutWriteAuthorization()).toBe("unavailable");
     for (const fn of Object.values(plugin)) expect(fn).not.toHaveBeenCalled();
     expect(watchRun.openAppSettings).not.toHaveBeenCalled();
+    expect(watchRun.isWorkoutWriteAvailable).not.toHaveBeenCalled();
   });
 });
 
@@ -165,6 +177,19 @@ describe("in the iOS app", () => {
     expect(registered).toContain("WatchRun");
     watchRun.openAppSettings.mockRejectedValueOnce(new Error("x"));
     await expect(openHealthSettings()).resolves.toBeUndefined();
+  });
+
+  it("asks WatchRun for workout write without the Watch companion gate", async () => {
+    watchRun.isWorkoutWriteAvailable.mockResolvedValueOnce({ available: true });
+    expect(await isWorkoutWriteAvailable()).toBe(true);
+    watchRun.getWorkoutWriteAuthorization.mockResolvedValueOnce({
+      status: "notDetermined",
+    });
+    expect(await getWorkoutWriteAuthorization()).toBe("notDetermined");
+    watchRun.requestWorkoutWritePermission.mockResolvedValueOnce({
+      granted: true,
+    });
+    expect(await requestWorkoutWritePermission()).toBe(true);
   });
 });
 

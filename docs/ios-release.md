@@ -282,15 +282,15 @@ install on a small iPhone and an upgrade with a saved plan on a phone with
 a Dynamic Island. Swap light and dark. Repeat with larger text and Reduce
 Motion.
 
-| Try this                                                                                  | What to look for                                                                                                                                                                                                   |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Open from a force quit, then reopen from the background.                                  | Time five of each on the same phone against the previous build. Record the median and slowest tap to a usable Home. One mark settles at top left. No flash or flight with Reduce Motion.                           |
-| Start signed out. Tap Build my week. Edit the draft and reopen setup.                     | The draft keeps the edits. Save my plan opens sign-up. Signing back into the older account keeps its plan and history.                                                                                             |
-| Try every tab. Log a meal in Food.                                                        | The sheet clears the bar. The dial, macros and log all reflect the same meal, once.                                                                                                                                |
-| Log a set. Lock through a rest. Finish offline and reopen online.                         | With Live Activities enabled on iOS 16.2+, one card counts down and stops at zero. Turn on Hide lifting details and check the card and alert omit the exercise and load. Finish clears the card. Retry saves once. |
-| Refuse location, then try outdoors with access on.                                        | Tracking without GPS remains available. A slow search offers it after 15 seconds. Do phone check 13 in the launch list for the locked run. Compare the route, paused time and saved totals.                        |
-| Decline Health access. On a test device with a known run, allow imports and reopen twice. | A blank step count never claims access was refused. The run appears once. No workout export switch.                                                                                                                |
-| Open Monthly mileage. Preview a locked medal, then reopen the board.                      | The earned tier stays put. Its distance and unit match the threshold. An upgrade turns once on the live board and stays still with Reduce Motion.                                                                  |
+| Try this                                                                                                                                                                        | What to look for                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Open from a force quit, then reopen from the background.                                                                                                                        | Time five of each on the same phone against the previous build. Record the median and slowest tap to a usable Home. One mark settles at top left. No flash or flight with Reduce Motion.                           |
+| Start signed out. Tap Build my week. Edit the draft and reopen setup.                                                                                                           | The draft keeps the edits. Save my plan opens sign-up. Signing back into the older account keeps its plan and history.                                                                                             |
+| Try every tab. Log a meal in Food.                                                                                                                                              | The sheet clears the bar. The dial, macros and log all reflect the same meal, once.                                                                                                                                |
+| Log a set. Lock through a rest. Finish offline and reopen online.                                                                                                               | With Live Activities enabled on iOS 16.2+, one card counts down and stops at zero. Turn on Hide lifting details and check the card and alert omit the exercise and load. Finish clears the card. Retry saves once. |
+| Refuse location, then try outdoors with access on.                                                                                                                              | Tracking without GPS remains available. A slow search offers it after 15 seconds. Do phone check 13 in the launch list for the locked run. Compare the route, paused time and saved totals.                        |
+| Decline Health access. On a test device with a known run, allow imports and reopen twice. Turn on Save workouts, allow write access, finish an outdoor run, then save it again. | A blank step count never claims access was refused. The imported run appears once. The export switch is there with the Watch off. Fitness shows one workout for that run, not two.                                 |
+| Open Monthly mileage. Preview a locked medal, then reopen the board.                                                                                                            | The earned tier stays put. Its distance and unit match the threshold. An upgrade turns once on the live board and stays still with Reduce Motion.                                                                  |
 
 **Then about ten outside people, for a week,** on the build that will be
 submitted. Include lifters, runners and people who do both, none of whom
@@ -325,12 +325,12 @@ email them the store link (launch list, "Release day").
 One build setting, `WATCH_RUN_RELEASE_ENABLED`, decides what kind of build
 the project makes, and the committed Release configuration sets it to `NO`:
 
-|                                  | Standard build (`NO`, the default)                           | Connected training pilot (`YES`)               |
-| -------------------------------- | ------------------------------------------------------------ | ---------------------------------------------- |
-| `App.app/Watch`                  | absent: no Watch app                                         | `TroposWatch.app`, signed with its own profile |
-| `TroposConnectedTrainingEnabled` | `NO` in the iPhone app                                       | `YES` in the iPhone and Watch apps             |
-| Health usage text                | steps, runs and optional readiness data                      | also Watch heart rate and workout export       |
-| Settings → Apple Health          | steps, run imports, sleep and heart for Pro, pending cleanup | also Watch runs and workout export             |
+|                                  | Standard build (`NO`, the default)                          | Connected training pilot (`YES`)               |
+| -------------------------------- | ----------------------------------------------------------- | ---------------------------------------------- |
+| `App.app/Watch`                  | absent: no Watch app                                        | `TroposWatch.app`, signed with its own profile |
+| `TroposConnectedTrainingEnabled` | `NO` in the iPhone app                                      | `YES` in the iPhone and Watch apps             |
+| Health usage text                | steps, runs, optional readiness data, workout export        | also Watch heart rate                          |
+| Settings → Apple Health          | steps, run imports, sleep and heart for Pro, workout export | also Watch runs                                |
 
 The App target always builds `TroposWatch`, so every compile checks it, but
 its "Embed Watch Content" phase copies the Watch app only when the setting is
@@ -342,7 +342,8 @@ build with no Watch app. The two Health usage strings in `Info.plist` read
 same setting picks from a `_NO` and a `_YES` text in the App target's build
 settings. `iosProjectWiring.test.ts` resolves both kinds of build from the
 project file, and the web gate `VITE_CONNECTED_TRAINING_ENABLED` hides the
-Settings rows the same way. Because the Watch target is always built, a
+Watch Settings rows the same way. Workout export is independent
+(`healthWorkoutExportRelease.ts`) and stays on in a standard build. Because the Watch target is always built, a
 standard archive still signs it, so its App ID and profile are needed for
 every run.
 

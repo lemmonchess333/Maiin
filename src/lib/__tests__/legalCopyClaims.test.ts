@@ -398,7 +398,7 @@ describe("Apple Health permissions and storage match the policy", () => {
     expect(read("../../../ios/App/TroposWatch/Info.plist")).toMatch(
       /<key>NSHealthUpdateUsageDescription<\/key>\s*<string>[^<]*The Watch saves no workout to Health/
     );
-    expect(PRIVACY_PROSE).toMatch(/If you separately turn on workout export/);
+    expect(PRIVACY_PROSE).toMatch(/If you turn on workout export/);
     // A Bluetooth heart rate sensor reads heart rate the same way, with no
     // Watch: on the device until the run is saved, never to analytics.
     expect(PRIVACY_PROSE).toMatch(
@@ -408,8 +408,8 @@ describe("Apple Health permissions and storage match the policy", () => {
       /Raw\s+readings are held on your device until you save or discard the\s+run/
     );
     expect(PRIVACY_PROSE).toMatch(/without a GPS route/);
-    // The pilot build, which carries Watch runs and workout export, says
-    // so where iOS asks; a standard build asks for steps alone.
+    // Every build that can write a workout says so where iOS asks. The
+    // pilot also names Watch heart rate.
     const pilotShare = appInfoPlistString(
       "NSHealthShareUsageDescription",
       "YES"
@@ -428,14 +428,15 @@ describe("Apple Health permissions and storage match the policy", () => {
     expect(share).toMatch(
       /your sleep, resting heart rate and heart rate variability/
     );
-    expect(share).not.toMatch(/during Apple Watch runs|exported workouts/);
+    expect(share).not.toMatch(/during Apple Watch runs/);
+    expect(share).toMatch(/workouts it saved, to avoid duplicates/);
     // Run31: every build reads running workouts once the person says yes,
     // and both prompts say so in the same words.
     for (const text of [share, pilotShare])
       expect(text).toMatch(
-        /If you say yes, it reads your running workouts to add them to Tropos as runs\.$/
+        /If you say yes, it reads your running workouts to add them to Tropos as runs/
       );
-    expect(update).toMatch(/does not add workouts/);
+    expect(update).toMatch(/workouts when you turn on export/);
   });
 
   it("runs added from Apple Health keep what the policy says and nothing more", () => {
@@ -1026,22 +1027,23 @@ describe("what the fact-check of #3408 found left out, as the code keeps it", ()
 });
 
 describe("what the policy says about the build, food searches, alerts and errors holds", () => {
-  it("says Watch runs and workout export are not in the App Store version while its build leaves them out", () => {
+  it("says Watch runs are not in the App Store version while its build leaves them out", () => {
     // A standard (Release) build sets the connected training gate off: no
-    // Watch app embedded and no workout write. The policy describes both
-    // "when available". Flip the gate for release and this fails until the
-    // policy stops saying they are not there yet.
+    // Watch app embedded. Workout export is independent and live. Flip the
+    // Watch gate for release and this fails until the policy stops saying
+    // Watch runs are not there yet.
     const released =
       resolvedSetting("App", "Release", "WATCH_RUN_RELEASE_ENABLED") === "YES";
     const notYet =
-      /Apple Watch runs and workout export are not yet in the App Store version of Tropos/;
+      /Apple Watch runs are not yet in the App Store version of Tropos/;
     if (released) {
       expect(PRIVACY_PROSE).not.toMatch(notYet);
     } else {
       expect(PRIVACY_PROSE).toMatch(notYet);
       expect(PRIVACY_PROSE).toMatch(/When available, Apple Watch runs/);
-      expect(PRIVACY_PROSE).toMatch(
-        /when available, run heart rate and workout export/
+      expect(PRIVACY_PROSE).toMatch(/when available, run heart rate/);
+      expect(PRIVACY_PROSE).not.toMatch(
+        /workout export are not yet in the App Store/
       );
     }
   });
