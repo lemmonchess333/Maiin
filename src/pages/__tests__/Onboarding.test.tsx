@@ -54,10 +54,12 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-const { complete, refresh, signOut } = vi.hoisted(() => ({
+const { complete, refresh, signOut, wordFilterLoad } = vi.hoisted(() => ({
   complete: vi.fn(),
   refresh: vi.fn().mockResolvedValue(undefined),
   signOut: vi.fn().mockResolvedValue(undefined),
+  // Held, the page is in the moment before the word filter has loaded.
+  wordFilterLoad: { held: false },
 }));
 import { noteAnalyticsNoticeShown } from "@/lib/analyticsProvider";
 import {
@@ -88,6 +90,15 @@ vi.mock("@/lib/analyticsProvider", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/analyticsProvider")>()),
   noteAnalyticsNoticeShown: vi.fn(),
 }));
+vi.mock("@/hooks/useWordFilter", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/hooks/useWordFilter")>();
+  return {
+    useWordFilter: (active?: boolean) => {
+      const filter = actual.useWordFilter(active);
+      return wordFilterLoad.held ? null : filter;
+    },
+  };
+});
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 /* A race date about seven months ahead, from the clock: a literal here
@@ -148,6 +159,7 @@ beforeAll(async () => {
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
+  wordFilterLoad.held = false;
   // Setup starts distances on the phone's own unit, and jsdom's is a US one.
   setDeviceLanguage("en-GB");
   // jsdom draws no layout: Start my plan scrolls to a name it still needs.
@@ -3999,6 +4011,48 @@ describe("the plan revealed at setup's end", () => {
       localDateString(new Date())
     );
     expect(built.profileUpdates.weeklyRunDaysTarget).toBe(0);
+  });
+
+  /* Coming back to the review opened "Your answers" by itself until the
+     word filter had read the name, so a tap in that moment shut it. */
+  it("leaves the answers folded while the name is still being checked, and a tap then opens them for good", () => {
+    wordFilterLoad.held = true;
+    saveOnboardingDraft("setup-test", { ...draft });
+    const page = (
+      <MemoryRouter initialEntries={["/onboarding"]}>
+        <Onboarding />
+      </MemoryRouter>
+    );
+    const { rerender } = render(page);
+    const answers = () =>
+      screen.getByText("Your answers").closest("details") as HTMLDetailsElement;
+    expect(
+      screen.getByRole("button", { name: "Start my plan" })
+    ).toBeDisabled();
+    expect(answers().open).toBe(false);
+
+    fireEvent.click(screen.getByText("Your answers"));
+    expect(answers().open).toBe(true);
+    wordFilterLoad.held = false;
+    rerender(
+      <MemoryRouter initialEntries={["/onboarding"]}>
+        <Onboarding />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("button", { name: "Start my plan" })).toBeEnabled();
+    expect(answers().open).toBe(true);
+  });
+
+  it("opens the answers by itself for a name that can't be used", () => {
+    saveOnboardingDraft("setup-test", { ...draft, displayName: "" });
+    open();
+    expect(
+      (
+        screen
+          .getByText("Your answers")
+          .closest("details") as HTMLDetailsElement
+      ).open
+    ).toBe(true);
   });
 
   it("walks through newly required lifting steps when switching from Running to Both at Review", () => {
