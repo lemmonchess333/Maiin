@@ -84,11 +84,54 @@ export const SAVE_PLAN = {
   signInInstead: "Sign in",
 } as const;
 
-/** The trial offer that ends setup (A6 call 2): its kicker, and Not now,
- *  which goes Home (`TrialOffer.test.tsx`). */
+/** The trial offer that ends setup (A6 call 2): its kicker, the 7-day
+ *  heading, Continue, and Not now, which goes Home (`TrialOffer.test.tsx`).
+ *  The e2e build sells (`vite.config.ts`), so the heading is the trial's. */
 export const TRIAL_OFFER = {
   kicker: "Your plan is ready",
   notNow: "Not now",
+  trialTitle: "Try Pro free for 7 days",
+  continue: "Continue",
+} as const;
+
+/** Setup's plan reveal, the review at the end of the questions
+ *  (`Onboarding.test.tsx`, "the plan revealed at setup's end"). */
+export const PLAN_REVEAL = {
+  week: "Your first week",
+  lifting: "Your lifting",
+  weekRegion: "Your week",
+} as const;
+
+/** Food, as a launch journey logs a meal (`Food.tsx`). */
+export const FOOD = {
+  composer: "What did you eat",
+  searchOnline: (query: string) => `Search online for “${query}”`,
+  scan: "Scan a meal",
+  barcode: "Barcode",
+  meal: "Meal",
+  typeNumber: "Type the number",
+  barcodeNumber: "Barcode number",
+  lookUp: "Look up",
+  logFood: "Log food",
+  logTo: /^Log to /,
+  usualLog: "Log",
+} as const;
+
+/** Circles on Social → Together (`CirclesSection`). */
+export const CIRCLE = {
+  joinWithCode: "Join with code",
+  inviteCode: "Invite code",
+  join: "Join",
+  joined: "You’re in.",
+} as const;
+
+/** Pro locks a free account meets (`FoodCameraModal`, `History`). */
+export const PRO_LOCK = {
+  photoScan: "Photo scanning is part of Pro",
+  photoLogging: "Photo logging is part of Pro",
+  scoreDetails: "Score details, Pro",
+  sixMonths: /^6M\s*,\s*Pro$/,
+  oneYear: /^1Y\s*,\s*Pro$/,
 } as const;
 
 /** The answers on setup's screens that the journeys give, by question.

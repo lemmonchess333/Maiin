@@ -26,13 +26,18 @@ import RunPurpose from "@/components/run/RunPurpose";
 import { runSessionAbout } from "@/lib/runSessionAbout";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import {
+  CIRCLE,
+  FOOD,
   HOME,
   LIFT_WEEK_BANNER,
   PLAN,
+  PLAN_REVEAL,
+  PRO_LOCK,
   RUN_ABOUT,
   RUN_RECOVERY,
   TABS,
   TRAIN,
+  TRIAL_OFFER,
   WORKOUT,
   runWeekLabel,
   runWeekTabName,
@@ -40,6 +45,7 @@ import {
   shownLiftDayName,
   trainRowText,
 } from "../journeyScreens";
+import { TRIAL_OFFER_COPY } from "@/lib/trialOffer";
 
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/preloadTab", () => ({ preloadTab: vi.fn() }));
@@ -346,6 +352,65 @@ describe("the lift week's banner in the weeks a race plan turns", () => {
       />
     );
     expect(screen.getByRole("region", { name })).toBeInTheDocument();
+  });
+});
+
+describe("the launch journeys' names", () => {
+  it("pins the trial offer, the plan reveal, Food, Circles and the Pro locks", () => {
+    expect(TRIAL_OFFER.kicker).toBe(TRIAL_OFFER_COPY.kicker);
+    expect(TRIAL_OFFER.notNow).toBe(TRIAL_OFFER_COPY.notNow);
+    expect(TRIAL_OFFER.trialTitle).toBe(TRIAL_OFFER_COPY.title(true));
+    const reveal = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../../lib/planReveal.ts"
+      ),
+      "utf8"
+    );
+    expect(reveal).toContain(`title: "${PLAN_REVEAL.week}"`);
+    const camera = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../../components/FoodCameraModal.tsx"
+      ),
+      "utf8"
+    );
+    expect(camera).toContain(`"${PRO_LOCK.photoScan}"`);
+    expect(camera).toContain(`label: "${FOOD.barcode}"`);
+    expect(camera).toContain(`label: "${FOOD.meal}"`);
+    const circles = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../../components/social/CirclesSection.tsx"
+      ),
+      "utf8"
+    );
+    expect(circles).toContain(CIRCLE.joinWithCode);
+    expect(circles).toContain(`aria-label="${CIRCLE.inviteCode}"`);
+    const score = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../../components/analytics/PerformanceSection.tsx"
+      ),
+      "utf8"
+    );
+    expect(score).toContain(`"${PRO_LOCK.scoreDetails}"`);
+    const ranges = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../../components/analytics/RangeLabel.tsx"
+      ),
+      "utf8"
+    );
+    expect(ranges).toContain("6M, Pro");
+    const foodHint = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../../components/food/FoodProHint.tsx"
+      ),
+      "utf8"
+    );
+    expect(foodHint).toContain(PRO_LOCK.photoLogging);
   });
 });
 
