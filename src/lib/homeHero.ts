@@ -210,6 +210,10 @@ export function aboutMinutes(minutes: number): string {
 export const FIRST_WEIGHT_NOTE =
   "A starting weight. Change it if it feels off.";
 
+/** Why a leg lift is under its usual weight beside Sunday's long run
+ *  (`withLegsBesideCarried`), as the workout's own line begins. */
+export const LIGHT_FOR_LONG_RUN = "Lighter for today’s long run";
+
 /** The step a lift with no last time and no weight from the plan takes:
  *  the weight is the person's to pick, with reps in reserve (the plan
  *  starts at RIR 3). */
@@ -294,10 +298,16 @@ export function liftHeroLine(
   unit: LiftUnit,
   lastSetsOf: LastSetsOf,
   /** The plan's own setting, as Train's rows take it (`targetLoadIn`). */
-  smallPlates = false
+  smallPlates = false,
+  /** The day's leg lifts are light beside Sunday's long run. */
+  lightForLongRun = false
 ): HeroLine | null {
   const lead = heroLeadExercise(exercises);
-  return lead && liftLine(lead, exercises, unit, lastSetsOf, smallPlates).line;
+  if (!lead) return null;
+  const { line } = liftLine(lead, exercises, unit, lastSetsOf, smallPlates);
+  return lightForLongRun && (lead.preDeloadWeight ?? 0) > (lead.weight ?? 0)
+    ? { ...line, detail: LIGHT_FOR_LONG_RUN, mark: "down" }
+    : line;
 }
 
 /**

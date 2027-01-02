@@ -12,10 +12,12 @@
  */
 import { describe, it, expect } from "vitest";
 import { sessionDayContext, sessionDayFor } from "../sessionDay";
+import { lighterThan } from "../fullLoad";
 import {
   applySessionProgression,
   sessionPrescription,
   toSessionProgression,
+  type SessionPrescription,
 } from "../sessionCompletion";
 import { markDayDone } from "@/lib/workoutCompletion";
 import {
@@ -222,6 +224,120 @@ describe("a finished session, applied", () => {
   );
 });
 
+describe("leg lifts at half weight beside Sunday's long run", () => {
+  /** A squat and a bench on the one day. */
+  const fullBody = (): ProgramState => {
+    const state = plan();
+    return normalizeProgramState({
+      ...state,
+      workouts: [
+        { ...state.workouts[0], exercises: [squat, bench] },
+        state.workouts[1],
+      ],
+    });
+  };
+  const DATE = "2026-09-14";
+  const beside = (state: ProgramState) => ({
+    ...sessionDayContext(state, null),
+    besideLongRun: 0,
+  });
+  const finished = (
+    state: ProgramState,
+    sets: { weight: number; reps: number }[],
+    change: (
+      ex: SessionPrescription["exercises"]
+    ) => SessionPrescription["exercises"] = (ex) => ex,
+    swaps?: SessionPrescription["swaps"]
+  ) => {
+    const day = state.workouts[0];
+    const ran = sessionDayFor(day, 0, "full", beside(state));
+    const prescription = sessionPrescription(ran, "c1", day.exercises);
+    return applySessionProgression(state, 0, {
+      completionId: "c1",
+      date: DATE,
+      prescription: {
+        ...prescription,
+        exercises: change(prescription.exercises),
+        ...(swaps ? { swaps } : {}),
+      },
+      setLogs: [
+        sets.map((set) => ({ ...set, completed: true })),
+        [0, 1, 2].map(() => ({ weight: 60, reps: 8, completed: true })),
+      ],
+    }).workouts[0].exercises;
+  };
+
+  it("are opened that day only, on that session only", () => {
+    const state = fullBody();
+    const day = state.workouts[0];
+    const [leg, upper] = sessionDayFor(day, 0, "full", beside(state)).exercises;
+    expect(leg.weight).toBe(50);
+    expect(leg.sets).toBe(3);
+    expect(upper.name).toBe("Bench press");
+    expect(upper).toBe(day.exercises[1]);
+    expect(sessionDayFor(day, 1, "full", beside(state))).toBe(day);
+    expect(sessionDayFor(day, 0, "full", sessionDayContext(state, null))).toBe(
+      day
+    );
+  });
+
+  it.each([
+    ["every rep", 5],
+    ["reps missed", 2],
+  ])(
+    "leave the plan's weight and its record alone with %s, and the other lifts move on",
+    (_, reps) => {
+      const state = fullBody();
+      const [leg, upper] = finished(
+        state,
+        [0, 1, 2].map(() => ({ weight: 50, reps }))
+      );
+      expect(leg).toEqual(state.workouts[0].exercises[0]);
+      expect(upper.performanceHistory?.length).toBeGreaterThan(0);
+    }
+  );
+
+  it("follow the person up, when they lifted more than the plan anyway", () => {
+    const [leg] = finished(
+      fullBody(),
+      [0, 1, 2].map(() => ({ weight: 105, reps: 5 }))
+    );
+    expect(leg.weight).toBe(105);
+    expect(leg.preDeloadWeight).toBeUndefined();
+  });
+
+  it("are saved as lighter than the plan's, so next time is a usual weight and not a gain", () => {
+    const state = fullBody();
+    const day = state.workouts[0];
+    const [leg] = sessionDayFor(day, 0, "full", beside(state)).exercises;
+    expect(lighterThan(leg, day.exercises[0])).toEqual({
+      weightKg: 100,
+      reps: 5,
+    });
+  });
+
+  it("keep a swap in the plan at its full weight", () => {
+    const [leg] = finished(
+      fullBody(),
+      [0, 1, 2].map(() => ({ weight: 60, reps: 5 })),
+      ([, ...rest]) => [
+        {
+          ...squat,
+          exerciseId: "leg-press",
+          name: "Leg press",
+          weight: 60,
+          preDeloadWeight: 120,
+        },
+        ...rest,
+      ],
+      [{ index: 0, keep: true }] as SessionPrescription["swaps"]
+    );
+    expect(leg.exerciseId).toBe("leg-press");
+    expect(leg.weight).toBe(120);
+    expect(leg.preDeloadWeight).toBeUndefined();
+  });
+});
+
 describe("pain on running and the day's lifts", () => {
   it.each(["sore", "stopped", "ladder"] as const)(
     "protects only lower-body work during %s, without a miss or a permanent change",
@@ -233,7 +349,7 @@ describe("pain on running and the day's lifts", () => {
       } as ProgramState["runPlan"];
       const day = state.workouts[0];
       const ctx = sessionDayContext(state, null);
-      const adjusted = sessionDayFor(day, "full", ctx);
+      const adjusted = sessionDayFor(day, 0, "full", ctx);
       const [leg, upper] = adjusted.exercises;
       expect(leg.weight).toBe(kind === "stopped" ? 50 : 85);
       expect(leg.sets).toBe(2);
@@ -244,7 +360,7 @@ describe("pain on running and the day's lifts", () => {
         "easier_today",
         "time_budget",
       ] as const) {
-        const trimmed = sessionDayFor(day, variant, ctx);
+        const trimmed = sessionDayFor(day, 0, variant, ctx);
         expect(trimmed.exercises[0].weight).toBe(leg.weight);
         expect(trimmed.exercises[0].sets).toBeLessThanOrEqual(leg.sets);
       }
@@ -256,9 +372,9 @@ describe("pain on running and the day's lifts", () => {
       });
       expect(result.workouts[0].exercises[0]).toEqual(day.exercises[0]);
       const usual = sessionDayContext({ ...state, runPlan: undefined }, null);
-      expect(sessionDayFor(day, "full", usual)).toBe(day);
+      expect(sessionDayFor(day, 0, "full", usual)).toBe(day);
       const done = { ...day, completed: true };
-      expect(sessionDayFor(done, "full", ctx)).toBe(done);
+      expect(sessionDayFor(done, 0, "full", ctx)).toBe(done);
     }
   );
 });

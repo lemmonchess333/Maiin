@@ -79,6 +79,7 @@ import {
 } from "@/features/program/sessionRemove";
 import { generateInstanceId } from "@/features/program/programTypes";
 import { workoutSourceForScope } from "@/features/program/emptyWorkout";
+import { isLighterForTheDay } from "@/features/program/fullLoad";
 import {
   leaveSuperset,
   nextInSuperset,
@@ -3413,6 +3414,10 @@ export default function WorkoutSession({
             -1
           ),
         deloadWeek,
+        lighterToday: isLighterForTheDay(
+          currentExercise,
+          prescription.progressionBaseline[safeExIndex]
+        ),
       })
     : null;
 

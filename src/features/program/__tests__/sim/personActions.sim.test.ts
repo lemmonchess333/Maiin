@@ -144,6 +144,9 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      the person's choice, and the check reads the long run on both its days,
      a week's plan being noted on its Sunday. */
   "half-long-run-on-monday": ["back-to-back", "spike", "volume-jump"],
+  /* The same three, for the same choice, and none of the lifting: the
+     Mondays at half weight leave no lift waiting and none missed. */
+  "hybrid-long-run-on-monday": ["back-to-back", "spike", "volume-jump"],
   /* D1: the plan's own, with or without the crowded weeks. The check reads
      what the plan held, so the cut moves nothing. */
   "half-crowded-weeks": ["spike"],

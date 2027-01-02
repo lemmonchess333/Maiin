@@ -408,6 +408,27 @@ describe("the lift line: today's lead lift against last time", () => {
     });
   });
 
+  it("says a leg lift is light for the long run on the same day, with a last time or none", () => {
+    const line = (
+      last: Parameters<typeof liftHeroLine>[2],
+      over: Partial<HeroExercise> = { preDeloadWeight: 105 }
+    ) =>
+      liftHeroLine(
+        [{ ...row({ weight: 52.5 }), ...over }],
+        "kg",
+        last,
+        false,
+        true
+      );
+    const light = { detail: "Lighter for today’s long run", mark: "down" };
+    expect(line(lastOf({ "barbell-row": sets(105, 8, 8, 6) }))).toMatchObject(
+      light
+    );
+    expect(line(lastOf({}))).toMatchObject(light);
+    // A lift that kept its weight has its usual line.
+    expect(line(lastOf({}), {})).toMatchObject({ detail: FIRST_WEIGHT_NOTE });
+  });
+
   it("is the last time Train's row lists, not the plan's own record", () => {
     /* The owner's Pull A (23 Nov 2026): Train's row read "Last: 60 kg ×
        10, 10" while the hero said "7.5 kg less than last time", against

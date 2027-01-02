@@ -90,6 +90,22 @@ describe("effortCueFor (backlog #4 — effort cues as words)", () => {
   });
 });
 
+describe("a leg lift made lighter beside Sunday's long run", () => {
+  it("is kept easy, on its last set too, and a lighter week still speaks first", () => {
+    // A leg extension's last set says "OK to go to your limit" on any other
+    // day.
+    const extension = ex("leg-extension", "knee_dominant", true);
+    const cue = (deloadWeek: boolean) =>
+      effortCueFor(extension, {
+        isLastSet: true,
+        deloadWeek,
+        lighterToday: true,
+      })?.text;
+    expect(cue(false)).toBe("Lighter for today’s long run. Keep it easy.");
+    expect(cue(true)).toBe("Lighter week. Keep everything comfortably easy.");
+  });
+});
+
 describe("rpeReserveWords", () => {
   it("covers every chip on the session RPE scale", () => {
     // A chip value without words here would render a bare number scale,

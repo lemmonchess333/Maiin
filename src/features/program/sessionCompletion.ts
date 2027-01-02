@@ -20,6 +20,7 @@ import { keptSwap, type SessionSwap } from "./sessionSwap";
 import type { SessionSuperset } from "./superset";
 
 import { withCalfRaiseChoice } from "./calfRaise";
+import { isLighterForTheDay } from "./fullLoad";
 import { legCaution, legWork } from "./painAdjustedLift";
 import { loadsTheLegs } from "./easierToday";
 import { plannedSupersets } from "./planSupersets";
@@ -246,6 +247,12 @@ function liftedSinceRest(ex: ProgramExercise): ProgramExercise {
     : ex;
 }
 
+/** A lift the day had lighter, at the plan's own weight. */
+function atPlanWeight(ex: ProgramExercise): ProgramExercise {
+  const { preDeloadWeight, ...own } = ex;
+  return { ...own, weight: Math.max(ex.weight, preDeloadWeight ?? 0) };
+}
+
 /** Called only within the transaction that creates this session's workout. */
 export function applySessionProgression(
   before: ProgramState,
@@ -325,8 +332,12 @@ export function applySessionProgression(
               // A lowered lift's line is this session's alone (Lift4), and
               // so is a stretched target's (Pgm7 A3). A kept swap takes the
               // lift's place, and today's sets are its first session.
+              const isLightToday = isLighterForTheDay(sessionEx, expected);
               const start = swap
-                ? keptSwap(baseline, session.prescription.exercises[inputIndex])
+                ? keptSwap(
+                    baseline,
+                    isLightToday ? atPlanWeight(sessionEx) : sessionEx
+                  )
                 : afterItsLine(baseline);
               // Lift4: every working set counts, and a set not done is just
               // not done, so a session cut short counts like any other.
@@ -345,6 +356,18 @@ export function applySessionProgression(
                 legWork(start)
               )
                 return swap ? start : stored;
+              // So are leg lifts done beside Sunday's long run: the plan's
+              // weight is next time's, unless the person lifted more anyway.
+              if (isLightToday) {
+                const lifted = liftedLoad(start.exerciseId, read.weight);
+                if (lifted !== null && lifted > start.weight)
+                  return withoutAddLoadPrompt({
+                    ...start,
+                    weight: lifted,
+                    lastAttemptedWeight: lifted,
+                  });
+                return swap ? start : legacy ? baseline : stored;
+              }
               // An easier session's weights are lighter by design, and a
               // lighter week's sessions are easy by design: either can move
               // a weight up, never down, and says nothing else (Lift4 (8)).

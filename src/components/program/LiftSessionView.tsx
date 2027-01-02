@@ -35,7 +35,8 @@ const GymProfileSheet = lazyRetry(loadGymSheet);
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
 import RunPauseBanner from "@/components/program/RunPauseBanner";
-import { painAdjustedLift } from "@/features/program/painAdjustedLift";
+import { besideCarriedNote } from "@/features/program/carriedLifts";
+import { sessionDayToday } from "@/features/program/sessionDay";
 import { ADJUST_WEEK_PATH, liftsWait } from "@/lib/runPause";
 import {
   generatedDayType,
@@ -531,7 +532,7 @@ export default function LiftSessionView({
   const storedWorkout: WorkoutDay | undefined = displayWorkouts[idx];
   const selectedWorkout =
     storedWorkout && !isViewingHistory
-      ? painAdjustedLift(storedWorkout, sessionContext)
+      ? sessionDayToday(storedWorkout, idx, sessionContext)
       : storedWorkout;
   /* The week's days as the screen names them (Lift19): Push A … Legs B on
      a 6-day week. The stored names stay the engine's keys. */
@@ -709,11 +710,23 @@ export default function LiftSessionView({
   const smallPlates = programState?.settings?.smallPlates === true;
   const sessionLine =
     toTrain && secondarySession
-      ? liftHeroLine(toTrain.exercises, liftUnit, lastSetsOf, smallPlates)
+      ? liftHeroLine(
+          toTrain.exercises,
+          liftUnit,
+          lastSetsOf,
+          smallPlates,
+          sessionContext.besideLongRun === idx
+        )
       : null;
   const cardNote =
     toTrain && !secondarySession
       ? liftCardNote(toTrain.exercises, liftUnit, lastSetsOf, smallPlates)
+      : null;
+  // The list under the card shows weights the plan does not have, so the
+  // card says why, whatever its note would be.
+  const besideNote =
+    toTrain && sessionContext.besideLongRun === idx
+      ? besideCarriedNote(toTrain, programState)
       : null;
 
   /* A new day comes in 16 px from the side it was reached from, over
@@ -785,7 +798,7 @@ export default function LiftSessionView({
                   ) : undefined
                 }
                 line={sessionLine}
-                description={cardNote ?? undefined}
+                description={besideNote ?? cardNote ?? undefined}
                 meta={
                   status === "completed" || missed
                     ? []
@@ -1563,13 +1576,15 @@ export default function LiftSessionView({
       </BottomSheet>
 
       {/* Switchable Gym & Travel Profile Sheet (non-destructive today override) */}
-      {showGymProfileSheet && selectedWorkout && (
+      {showGymProfileSheet && storedWorkout && (
         <Suspense fallback={null}>
           <GymProfileSheet
             open
             onClose={() => setShowGymProfileSheet(false)}
             uid={user?.uid}
-            day={selectedWorkout}
+            /* The plan's own weights: the session is made lighter for the
+               day from the adapted copy, once (`sessionDayToday`). */
+            day={storedWorkout}
             defaultEquipment={profile?.equipment}
             defaultBarbellAtHome={profile?.barbellAtHome}
             defaultPullUpBar={profile?.pullUpBar}

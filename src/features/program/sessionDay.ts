@@ -3,6 +3,7 @@ import {
   painAdjustedLift,
   type LegCaution,
 } from "./painAdjustedLift";
+import { withLegsBesideCarried } from "./carriedLifts";
 import type { ProgramState, WorkoutDay } from "./programTypes";
 import type { RestContext } from "./restTime";
 import type { LiftUnit } from "@/lib/liftLoad";
@@ -33,6 +34,9 @@ export interface SessionDayContext {
   smallPlates: boolean;
   loadUnit?: LiftUnit;
   legCaution?: LegCaution;
+  /** The session on today beside Sunday's long run, as an index into the
+   *  plan's lifts (`isLiftBesideCarried`): its leg lifts are light. */
+  besideLongRun?: number;
 }
 
 /**
@@ -101,15 +105,41 @@ export function sessionPlanFor(
   }
 }
 
+/**
+ * A session as today has it done: its leg lifts light beside Sunday's long
+ * run, and its leg work lighter while something hurts. Each is worked out
+ * from `original`, the plan's own weights, so the two don't multiply, nor
+ * either with an easier session's. What is stored is never changed.
+ */
+export function sessionDayToday(
+  day: WorkoutDay,
+  dayIndex: number,
+  context: Pick<
+    SessionDayContext,
+    "smallPlates" | "loadUnit" | "legCaution" | "besideLongRun"
+  >,
+  original: WorkoutDay = day
+): WorkoutDay {
+  const isBeside =
+    context.besideLongRun === dayIndex && !day.completed && !day.skipped;
+  return painAdjustedLift(
+    isBeside ? withLegsBesideCarried(day, context, original) : day,
+    context,
+    original
+  );
+}
+
 /** The day as the workout screen receives it for a variant. */
 export function sessionDayFor(
   storedDay: WorkoutDay,
+  dayIndex: number,
   variant: SessionVariant,
   context: SessionDayContext
 ): WorkoutDay {
   const plan = sessionPlanFor(storedDay, variant, context);
-  return painAdjustedLift(
+  return sessionDayToday(
     plan ? { ...storedDay, exercises: plan.exercises } : storedDay,
+    dayIndex,
     context,
     storedDay
   );
@@ -124,7 +154,7 @@ export function programmeDraftIdentity(
   variant: SessionVariant,
   context: SessionDayContext
 ): string {
-  const day = sessionDayFor(storedDay, variant, context);
+  const day = sessionDayFor(storedDay, dayIndex, variant, context);
   return computeDraftIdentity({
     scope: draftScopeForVariant(variant),
     epoch: weekNumber,

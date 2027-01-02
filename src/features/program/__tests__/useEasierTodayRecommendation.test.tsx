@@ -235,6 +235,23 @@ describe("optional lighter lifting around planned hard runs", () => {
     expect(result.current?.recommended).toBe(false);
   });
 
+  it("asks nothing for a run's sake where the leg lifts are light for one already, and still hears the person", async () => {
+    seedFirestore({ [path]: run() });
+    const { result } = renderHook(() =>
+      useEasierTodayRecommendation(
+        lower,
+        undefined,
+        [tomorrow, today],
+        new Map(),
+        true
+      )
+    );
+    await flushSnapshots();
+    expect(result.current?.recommended).toBe(false);
+    act(() => writeFeel("runner", "2026-09-13", "tired"));
+    expect(result.current?.reason).toBe("you said you’re tired today");
+  });
+
   it("ignores completed, skipped, swapped, unverified or distant sessions and protects the taper", async () => {
     const ineligible: ScheduledRunDay[] = [
       { ...today, status: "skipped", skipReason: "crowded" },

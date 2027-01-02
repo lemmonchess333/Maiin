@@ -58,12 +58,15 @@ export function useHardRunBefore(): (startedAt: number) => boolean {
 
 /** Advice for the actual cursor/chooser day; never writes a prescription.
  *  Recommends nothing in a week a race has light already
- *  (`raceHasWeekLighter`, which Home follows too). */
+ *  (`raceHasWeekLighter`, which Home follows too), and nothing for a run's
+ *  sake where the leg lifts are light for one already. */
 export function useEasierTodayRecommendation(
   day: WorkoutDay | undefined,
   raceWeek?: RaceLiftWeek,
   runDays?: readonly ScheduledRunDay[],
-  runClaims?: Map<string, ClaimState>
+  runClaims?: Map<string, ClaimState>,
+  /** The day's leg lifts are light beside Sunday's long run. */
+  hasLightLegs = false
 ) {
   const uid = useUid();
   const { runs, evidenceReady } = useRunningStats(2);
@@ -83,7 +86,7 @@ export function useEasierTodayRecommendation(
       return { recommended: false, reason: null };
     }
     const yesterday = localDateString(addLocalDays(parseLocalDate(today), -1));
-    const lowerBodyDay = isLowerBodyDay(day);
+    const lowerBodyDay = isLowerBodyDay(day) && !hasLightLegs;
     const hardRunToday =
       evidenceReady &&
       runs.some(
@@ -122,7 +125,17 @@ export function useEasierTodayRecommendation(
       if (reason) return { recommended: true, reason };
     }
     return training;
-  }, [day, raceWeek, runs, evidenceReady, today, feel, runDays, runClaims]);
+  }, [
+    day,
+    raceWeek,
+    runs,
+    evidenceReady,
+    today,
+    feel,
+    runDays,
+    runClaims,
+    hasLightLegs,
+  ]);
 }
 
 function upcomingRunReason(

@@ -461,7 +461,7 @@ function live(life: Life) {
     const day = state.workouts[index];
     const planned = day.exercises;
     const context = sessionDayContext(state, profile);
-    const offered = sessionDayFor(day, "full", context);
+    const offered = sessionDayFor(day, index, "full", context);
     const isSwapped =
       life.change === "swap for today" && today >= plus(RACE_WEEK, 7);
     const exercises = offered.exercises.map((ex) =>

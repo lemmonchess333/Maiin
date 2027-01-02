@@ -43,6 +43,10 @@ import {
 } from "@/features/program/weekPrescription";
 import { isRunStepBackWeek } from "@/features/program/runPlanTiming";
 import { legCaution, legWork } from "@/features/program/painAdjustedLift";
+import {
+  besideCarriedNote,
+  isCarriedOn,
+} from "@/features/program/carriedLifts";
 import { loadsTheLegs } from "@/features/program/easierToday";
 import {
   lastRaceWas,
@@ -312,6 +316,13 @@ export function liftSessionPurpose(
   // A leg lift added to a race's lighter week is at its usual weight.
   const heavyLegs = usualWeightLine(programme, day);
 
+  // On the Monday Sunday's long run is done on (`withLegsBesideCarried`).
+  const beside = isCarriedOn(programme, date)
+    ? besideCarriedNote(day, programme)
+    : null;
+  if (beside)
+    sentences.push(`${beside} Your usual weights are back next time.`);
+
   if (programme.currentPhase === "deload") {
     const raceWeek = programme.raceWeek;
     if (raceWeek === "race") {
@@ -367,8 +378,10 @@ export function liftSessionPurpose(
   // Heavy legs the day before a long run or a key session stay the
   // person's choice: said once, here, and nothing moves (Lift4 (10)). Not in
   // race week, nor where the days before or after a race have the leg lifts
-  // at half weight: neither has anything heavy for the legs.
+  // at half weight, nor beside Sunday's long run: none has anything heavy for
+  // the legs.
   if (
+    !beside &&
     programme.raceWeek !== "race" &&
     !(
       (programme.raceWeek === "after" || programme.raceWeek === "taper") &&
